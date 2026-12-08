@@ -201,6 +201,17 @@ describe('New bill (S2)', () => {
   });
 });
 
+describe('the profile’s due days (MUT-1420)', () => {
+  it('a new bill is due after the profile’s days, with chips On the bill date · N · 60', async () => {
+    portal(`${BILLS}?newBill=1`, {}, me([{ ...firmProfile(), billTermDays: 45 }]));
+    const drawer = await screen.findByRole('dialog', { name: 'New bill' });
+    expect(within(drawer).getByLabelText(/^Due date/)).toHaveValue(day(45));
+    const chips = within(drawer).getByRole('group', { name: 'Due' });
+    expect(within(chips).getAllByRole('button').map((b) => b.textContent)).toEqual(['On the bill date', '45 days', '60 days']);
+    expect(within(chips).getByRole('button', { name: '45 days' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
 describe('the bill drawer (S3)', () => {
   it('shows a partly paid bill: Total, Paid, Left, its payments, no Delete', async () => {
     const shown = partlyPaid();

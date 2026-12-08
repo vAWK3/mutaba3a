@@ -3,6 +3,17 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — "How was it paid?" in the expense drawer and the scan review; the profile's bill due days (MUT-1420, epic MUT-1402, ADR-481)
+**Why:** an expense was saved with no record of how or whether it was paid (Basel's pick A: ask in the form, one answer, tap again to clear). Stacked on MUT-1423.
+- **The question** (`PaidHowRow`, in `HostedExpenseFields`): Cash · Card · Cheque · Bank transfer, and Not paid yet where bills may be written. Asked on business and firm profiles, never on a personal one, never on an expense a bill payment posted. The four paid answers save `paidWith` (create, approve, PATCH only when changed). No answer saves none (Later). Text choices; no icon.
+- **Not paid yet** shows the due date (expense date + the profile's days, chips On the bill date · N · 60, changeable) and saves a bill: the drawer creates the expense then `POST /v1/expenses/{id}/make-bill` (also on an edit); the scan review's old Expense · Bill switch is replaced by this answer (it opens the bill form, `?as=bill`). A customer on the form refuses at the field; make-bill's refusals (NOT_A_BUSINESS, FROM_STATEMENT, LINKED_TO_CUSTOMER, MONTH_CLOSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE) are worded (`hosted.paidHow.errors.*`).
+- **Due days:** the profile edit pane has "Bills due after (days)" (0 to 365, business profiles, `billTermDays`); the bill forms default and their chips follow it (`termDaysOf`, `termChips`).
+- **Analytics 2.53.0:** `expense_paid_answered {answer, source: scan|manual}`, `bill_term_days_changed {days}`.
+- **Waits for MUT-1472 (not built here, nothing invented):** the vendor's last answer as the pre-selection ("As last time", AC5), the card/bank account line (MUT-1473). **Deviations:** the row sits after the fields (not directly under the date: the shared `ExpenseFormFields` is the local app's too); a paid answer chosen before Not paid yet in the scan review is not carried to the bill form; make-bill on a new expense is two calls (create, then make-bill), so a refusal leaves the saved expense.
+- **Hebrew:** the bill strings say חשבון (MUT-1423).
+- **QA:** `portal.expenses.paid-how-review|not-paid-bill|paid-later`, `portal.profiles.bill-due-days`; `portal.bills.from-receipt` follows the new answer. Fake API: make-bill, `billTermDays`. Specs written, not run.
+- **Tests:** `PaidHow.test.tsx`, `ProfileBillTermDays.test.tsx`, `data/__tests__/paidHow.test.ts`, `Bills.test.tsx` (due days), `BillsElsewhere.test.tsx` (the answer replaces the switch).
+
 ## 2026-12-08 — Bills on every business profile; Bills and Needs receipt filters; Record payment takes Card, Cheque and a receipt (MUT-1423, epic MUT-1402)
 **Why:** the two lists "billed, not paid" and "paid, no document" (Bills, Needs receipt) on every business profile, with Supplier and Date filters, and a bill payment that asks for its receipt (Basel's pick A: an optional slot in the form).
 - **Bills on every business profile:** `billsVisible`/`billsWritable` (`src/hosted/data/billRules.ts`) read `profile.access.bills` only, not `profile.firm` (ADR-480).

@@ -49,9 +49,9 @@ test('A To-review receipt becomes a bill in one step and leaves To review', { ta
   const receipt = libraryReceipt(1, { filename: 'invoice-88231.jpg', suggested: read, receivedOn: TODAY });
   const api = new FakeApi({ profiles: [FIRM], receipts: [receipt] });
 
-  await step('Open a To-review receipt and choose Bill', async () => {
+  await step('Open a To-review receipt and answer Not paid yet', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses/receipts/${receipt.id}`);
-    await page.getByRole('tablist', { name: 'Save as' }).getByRole('tab', { name: 'Bill' }).click();
+    await page.getByRole('group', { name: 'How was it paid?' }).getByRole('button', { name: 'Not paid yet' }).click();
     await expect(page.getByLabel(/^Vendor(?!['’])/)).toHaveValue('Al-Quds Office Supplies');
     await expect(page.getByLabel(/^Amount\b/)).toHaveValue('1170.00');
     await expect(page.getByLabel(/^Bill date/)).toHaveValue(TODAY);

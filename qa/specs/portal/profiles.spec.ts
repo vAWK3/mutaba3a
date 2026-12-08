@@ -659,3 +659,23 @@ test('The main owner asks the co-owner to take over; the receiver takes over fro
     await expect(owners.getByRole('button', { name: /^Leave/ })).toHaveCount(0);
   });
 });
+
+test('The owner sets Bills due after 45 days and a new bill defaults to it', { tag: '@portal.profiles.bill-due-days' }, async ({ page, step }) => {
+  const books = { ...office(OFFICE_A, 'Nour Studio'), bills: true };
+  const api = new FakeApi({ profiles: [books] });
+
+  await step('Open a business profile’s edit pane and set Bills due after (days) to 45', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?view=bills&editProfile=${OFFICE_A}`);
+    const pane = page.getByRole('dialog', { name: 'Nour Studio' });
+    await pane.getByLabel('Bills due after (days)').fill('45');
+    await pane.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => api.calls('PATCH', `/v1/profiles/${OFFICE_A}`).length).toBe(1);
+    expect(api.last('PATCH', `/v1/profiles/${OFFICE_A}`)?.body).toMatchObject({ billTermDays: 45 });
+  });
+  await step('Open Add bill on a profile that reads bills', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses?view=bills&newBill=1`);
+    const drawer = page.getByRole('dialog', { name: 'New bill' });
+    await expect(drawer.getByRole('group', { name: 'Due' }).getByRole('button', { name: '45 days' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+

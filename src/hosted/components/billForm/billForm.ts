@@ -43,7 +43,7 @@ export const billFormSchema = z
 
 export type BillFormValues = z.infer<typeof billFormSchema>;
 
-export function emptyBillValues(today: string, currency: Currency): BillFormValues {
+export function emptyBillValues(today: string, currency: Currency, termDays?: number): BillFormValues {
   return {
     vendor: '',
     currency: (HOSTED_CURRENCIES as readonly string[]).includes(currency) ? (currency as BillFormValues['currency']) : 'ILS',
@@ -51,7 +51,7 @@ export function emptyBillValues(today: string, currency: Currency): BillFormValu
     vatTreatment: '',
     vatRate: '',
     issueDate: today,
-    dueDate: defaultDueDate(today),
+    dueDate: defaultDueDate(today, termDays),
     title: '',
     reference: '',
     categoryId: '',

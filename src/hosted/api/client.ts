@@ -205,6 +205,7 @@ export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
 export type Bill = Schemas['Bill'];
 export type BillDetail = Schemas['BillDetail'];
 export type BillPayment = Schemas['BillPayment'];
+export type MakeBillFromExpenseRequest = Schemas['MakeBillFromExpenseRequest'];
 export type RecordedBillPayment = Schemas['RecordedBillPayment'];
 export type CreateBillRequest = Schemas['CreateBillRequest'];
 export type UpdateBillRequest = Schemas['UpdateBillRequest'];
@@ -1305,6 +1306,9 @@ export const api = {
     request<Expense>('POST', '/v1/expenses', { profileId, body, idempotencyKey, keepalive }),
   updateExpense: (profileId: string, expenseId: string, body: UpdateExpenseRequest, version: string) =>
     request<Expense>('PATCH', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId, body, ifMatchVersion: version }),
+  /** MUT-1468: an expense that was not paid yet becomes a bill, atomically (the expense is deleted, its receipts move). */
+  makeBill: (profileId: string, expenseId: string, body: MakeBillFromExpenseRequest, version: string, idempotencyKey: string) =>
+    request<Bill>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/make-bill`, { profileId, body, ifMatchVersion: version, idempotencyKey }),
   deleteExpense: (profileId: string, expenseId: string) =>
     request<void>('DELETE', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId }),
   /** MUT-307: an owner or bookkeeper approves or rejects a waiting expense (If-Match; a reason to reject). */

@@ -1,5 +1,6 @@
 import type { HostedProfile, Me, ProfileType, UpdateProfileRequest } from '../api/client';
 import type { HostedCurrency } from '../format/currencies';
+import { parseTermDays, termDaysOf } from './billRules';
 import { personStandingOf } from './trialPrompt';
 
 /**
@@ -108,6 +109,8 @@ export interface ProfileEditValues {
   name: string;
   defaultCurrency: HostedCurrency;
   type: ProfileType;
+  /** MUT-1420: "Bills due after N days" as typed; a business profile's form only. */
+  billTermDays?: string;
 }
 
 /** The PATCH body: only what changed. Never a type for the built-in Personal profile. */
@@ -117,6 +120,8 @@ export function changedFields(profile: HostedProfile, values: ProfileEditValues)
   if (name !== profile.name) patch.name = name;
   if (values.defaultCurrency !== profile.defaultCurrency) patch.defaultCurrency = values.defaultCurrency;
   if (!profile.isPersonalDefault && values.type !== profile.type) patch.type = values.type;
+  const days = values.billTermDays === undefined ? null : parseTermDays(values.billTermDays);
+  if (days !== null && days !== termDaysOf(profile)) patch.billTermDays = days;
   return patch;
 }
 

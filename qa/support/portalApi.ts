@@ -3078,13 +3078,13 @@ export class FakeApi {
     }
     if (e.method === 'PATCH') {
       if (e.headers['if-match'] !== String(state.version)) return conflict('VERSION_MISMATCH');
-      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL'; issuesInvoicesElsewhere?: boolean };
+      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL'; issuesInvoicesElsewhere?: boolean; billTermDays?: number };
       const typeChanged = body.type !== undefined && body.type !== state.stub.type;
       const nextType = body.type ?? state.stub.type;
       // MUT-1296: only a Business profile issues elsewhere (409 NOT_BUSINESS); leaving Business clears it.
       if (body.issuesInvoicesElsewhere === true && nextType !== 'BUSINESS') return conflict('NOT_BUSINESS');
       const elsewhere = nextType === 'BUSINESS' && (body.issuesInvoicesElsewhere ?? state.stub.issuesInvoicesElsewhere === true);
-      state.stub = { ...state.stub, name: body.name ?? state.stub.name, type: nextType, issuesInvoicesElsewhere: elsewhere };
+      state.stub = { ...state.stub, name: body.name ?? state.stub.name, type: nextType, issuesInvoicesElsewhere: elsewhere, ...(body.billTermDays !== undefined ? { billTermDays: body.billTermDays } : {}) };
       state.defaultCurrency = body.defaultCurrency ?? state.defaultCurrency;
       state.version += 1;
       const profile = this.me().profiles.find((p) => p.id === id);
@@ -3381,6 +3381,11 @@ export class FakeApi {
     }
     const found = this.expenses.find((x) => x.id === id && (!x.profileId || x.profileId === e.headers['x-mutaba3a-profile']));
     if (!found) return notFound();
+    if (sub === 'make-bill' && e.method === 'POST') {
+      if (e.headers['if-match'] !== String(found.version)) return conflict('VERSION_MISMATCH');
+      const b = this.billsFake.makeBill(found, String((e.body as { dueDate: string }).dueDate));
+      return b;
+    }
     if (sub === 'move-preview' && e.method === 'GET') return this.expenseMoveAnswer(found, e.headers['x-mutaba3a-profile'], e.query.get('profileId') ?? '', null);
     if (sub === 'move' && e.method === 'POST') {
       const b = e.body as { profileId: string; expectedVersion: number };

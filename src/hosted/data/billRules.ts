@@ -12,8 +12,27 @@ import { amountToMinor, minorToDecimal } from '../lib/expenseVat';
 export const DUE_SOON_DAYS = 7;
 /** D5: a new bill is due this many days after its bill date unless changed. */
 export const DEFAULT_TERM_DAYS = 30;
-/** The due-date chips in the bill form (0 = on the bill date). */
-export const TERM_CHIPS = [0, 30, 60] as const;
+/** The profile's "Bills due after N days" is a whole number of days from 0 to 365 (MUT-1468, `billTermDays`). */
+export const TERM_DAYS_MAX = 365;
+
+/** The profile's setting, or the fallback while an older server has none (MUT-1420). */
+export function termDaysOf(profile: { billTermDays?: number | null }): number {
+  return typeof profile.billTermDays === 'number' ? profile.billTermDays : DEFAULT_TERM_DAYS;
+}
+
+/** The due-date chips in the bill form: on the bill date, the profile's N days, and 60 (90 once N reaches 60). */
+export function termChips(days: number): number[] {
+  const far = days >= 60 ? 90 : 60;
+  return [...new Set([0, days, far])].sort((a, b) => a - b);
+}
+
+/** The setting as typed: a whole number of days in range, else null. */
+export function parseTermDays(text: string): number | null {
+  if (!/^\d{1,3}$/.test(text.trim())) return null;
+  // A whole number of days, not an amount: read digit by digit (the portal reads no money with Number).
+  const days = [...text.trim()].reduce((sum, digit) => sum * 10 + (digit.charCodeAt(0) - 48), 0);
+  return days <= TERM_DAYS_MAX ? days : null;
+}
 /** How many bills Home's Bills due group names. */
 export const HOME_BILLS_SHOWN = 5;
 
@@ -50,8 +69,8 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((utc(to) - utc(from)) / DAY_MS);
 }
 
-export function defaultDueDate(issueDate: string): string {
-  return addDays(issueDate, DEFAULT_TERM_DAYS);
+export function defaultDueDate(issueDate: string, days: number = DEFAULT_TERM_DAYS): string {
+  return addDays(issueDate, days);
 }
 
 type BillState = Pick<Bill, 'status' | 'dueDate' | 'paid' | 'outstanding'>;

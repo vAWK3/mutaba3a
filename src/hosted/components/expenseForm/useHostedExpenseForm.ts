@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -8,6 +9,7 @@ import { currencyExponent } from '../../../lib/utils';
 import type { CreateExpenseRequest, Expense, ExpenseCategory } from '../../api/client';
 import { basisPointsToPercent, percentToBasisPoints, VAT_TREATMENTS } from '../../lib/expenseVat';
 import { useExpenseCategories } from '../../data/expenseQueries';
+import { PAID_ANSWERS } from '../../data/paidHow';
 import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { todayInZone, todayLocalISO } from '../../format/dates';
 import { useMatterCascade } from '../useMatterCascade';
@@ -37,6 +39,8 @@ export const hostedExpenseSchema = expenseFormFieldsSchema
     vatRate: z.string(),
     // MUT-557 (ADR-246): '' = none. Spaces and dashes are allowed, as invoices print it; nine digits otherwise.
     allocationNumber: z.string(),
+    // MUT-1420 (ADR-481): how it was paid; '' = no answer (Later).
+    paidWith: z.union([z.literal(''), z.enum(PAID_ANSWERS)]).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.allocationNumber.trim() && allocationDigits(data.allocationNumber) === null) {
@@ -87,6 +91,7 @@ export function emptyExpenseValues(timezone?: string): HostedExpenseFormValues {
     vatTreatment: '',
     vatRate: '',
     allocationNumber: '',
+    paidWith: '',
   };
 }
 
@@ -154,6 +159,7 @@ export function createExpenseBody(values: HostedExpenseFormValues, options: { fi
     notes: values.notes || undefined,
     ...(vat ? { vat } : {}),
     ...(allocationNumber ? { allocationNumber } : {}),
+    ...(values.paidWith ? { paidWith: values.paidWith } : {}),
   };
 }
 
@@ -174,6 +180,8 @@ export interface HostedExpenseForm {
   /** The client field's flash counter (useMatterCascade). */
   clientFlash: number;
   picks: ReturnType<typeof usePendingPicks>;
+  /** MUT-1420: Not paid yet is a route, not a stored answer: the save makes a bill due on `dueOn`. */
+  unpaid: { on: boolean; set: (on: boolean) => void; dueOn: string; setDueOn: (date: string) => void };
 }
 
 export function useHostedExpenseForm({ profileId, timezone, initialValues }: UseHostedExpenseFormOptions): HostedExpenseForm {
@@ -185,6 +193,8 @@ export function useHostedExpenseForm({ profileId, timezone, initialValues }: Use
   });
   const clientFlash = useMatterCascade(form, profileId, 'clientId');
   const picks = usePendingPicks();
+  const [unpaidOn, setUnpaidOn] = useState(false);
+  const [dueOn, setDueOn] = useState('');
 
   const errorLabels: ExpenseErrorLabels = {
     categoryArchived: t('hosted.expenses.errors.categoryArchived'),
@@ -216,5 +226,7 @@ export function useHostedExpenseForm({ profileId, timezone, initialValues }: Use
     amountError: t('hosted.expenses.drawer.amountError'),
   };
 
-  return { form, categories, categoriesLoading, labels, errorLabels, clientFlash, picks };
+  // '' = the due date follows the expense's date and the profile's days until the person picks one (`effectiveDueOn`).
+  const unpaid = { on: unpaidOn, set: setUnpaidOn, dueOn, setDueOn };
+  return { form, categories, categoriesLoading, labels, errorLabels, clientFlash, picks, unpaid };
 }

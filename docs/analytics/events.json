@@ -1,5 +1,5 @@
 {
-  "version": "2.52.0",
+  "version": "2.53.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -282,6 +282,21 @@
       "properties": {
         "view": { "type": "enum", "values": ["review", "bills", "receipts", "needs"], "description": "The view Expenses opened on." },
         "filter": { "type": "enum", "values": ["supplier", "date"], "description": "MUT-1423: set when the person narrowed Bills or Needs receipt by Supplier or Date; the event then reports that use of the filter, not a new view." }
+      }
+    },
+    "expense_paid_answered": {
+      "emitters": ["portal"],
+      "description": "MUT-1420 (epic MUT-1402, contract 2.53.0): how an expense was paid was answered when it was saved: one of the four paid answers, Not paid yet (it became a bill), or none (saved with no answer). Never an amount, a vendor or a bill.",
+      "properties": {
+        "answer": { "type": "enum", "values": ["cash", "card", "cheque", "bank", "unpaid", "none"], "description": "The answer saved; none = the question was shown and left unanswered." },
+        "source": { "type": "enum", "values": ["scan", "manual"], "description": "scan = approving a receipt in review; manual = the Log expense drawer." }
+      }
+    },
+    "bill_term_days_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1420 (contract 2.53.0): the owner changed the profile's \"Bills due after N days\" setting.",
+      "properties": {
+        "days": { "type": "integer", "description": "The new number of days, 0 to 365." }
       }
     },
     "bill_receipt_asked": {

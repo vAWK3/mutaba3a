@@ -6109,3 +6109,5 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - QA: `portal.support.signed-out` (manual, covers the entry points).
 
 - MUT-1423: `Bills.test.tsx` (Bills on a non-firm business profile, the four methods, receipt slot: filed / later / wrong type, Supplier and Date filters in the URL, `bill_receipt_*` and `expense_view_opened.filter`), `data/__tests__/billRules.test.ts`, `data/__tests__/supplierDateFilter.test.ts`. QA: `portal.bills.business-profile|pay-card-add-receipt|pay-later`, `portal.expenses.filters-supplier-date`.
+
+- MUT-1420: `pages/__tests__/PaidHow.test.tsx` (asked on business/firm, not personal; the four answers and Not paid yet; tap clears; Later saves none; make-bill with the due date; refusal words; `expense_paid_answered`), `components/__tests__/ProfileBillTermDays.test.tsx` (the setting, range, `bill_term_days_changed`), `data/__tests__/paidHow.test.ts`. QA: `portal.expenses.paid-how-review|not-paid-bill|paid-later`, `portal.profiles.bill-due-days`.

@@ -114,6 +114,21 @@ export function useRecordBillPayment(profileId: string) {
   });
 }
 
+/** MUT-1420: Not paid yet on a saved expense: it leaves the spent figures and appears in Bills (make-bill, MUT-1468). */
+export function useMakeBill(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ expenseId, dueDate, version, idempotencyKey }: { expenseId: string; dueDate: string; version: string; idempotencyKey: string }) =>
+      api.makeBill(profileId, expenseId, { dueDate }, version, idempotencyKey),
+    onSuccess: () => {
+      invalidateExpenses(queryClient, profileId);
+      invalidateBills(queryClient, profileId);
+      // The expense's receipts moved onto the bill.
+      invalidateReceipts(queryClient, profileId);
+    },
+  });
+}
+
 export function useReverseBillPayment(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({

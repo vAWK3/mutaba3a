@@ -474,4 +474,48 @@ features:
     expect:
       - Only that supplier's bill is listed and the address carries supplier=
       - No row is listed under that range, and Clear removes it from the address
+  # MUT-1420 (epic MUT-1402, ADR-481): "How was it paid?" in the Log expense drawer and the scan review.
+  - id: paid-how-review
+    title: A scan under review is answered Card and approved with it
+    tier: secondary
+    tickets: [MUT-1420]
+    paths:
+      - src/hosted/components/expenseForm/PaidHowRow.tsx
+      - src/hosted/data/paidHow.ts
+      - src/hosted/pages/views/ReceiptReview.tsx
+    steps:
+      - Open a To-review receipt on a business profile
+      - Choose Card under How was it paid?
+      - Approve and file
+    expect:
+      - The approval is sent with paidWith CARD
+      - A personal profile's review has no question
+  - id: not-paid-bill
+    title: Log expense answered Not paid yet becomes a bill due in 30 days
+    tier: secondary
+    tickets: [MUT-1420]
+    paths:
+      - src/hosted/components/expenseForm/PaidHowRow.tsx
+      - src/hosted/components/ExpenseDrawer.tsx
+      - src/hosted/data/paidHow.ts
+    steps:
+      - Open Log expense on a business profile and type a vendor, an amount and a category
+      - Choose Not paid yet
+      - Save
+      - Open Bills
+    expect:
+      - The due date reads 30 days after the expense date before saving
+      - make-bill is sent with that due date, and Bills lists the bill with it
+  - id: paid-later
+    title: Saving with no answer keeps the expense unanswered
+    tier: secondary
+    tickets: [MUT-1420]
+    paths:
+      - src/hosted/components/expenseForm/PaidHowRow.tsx
+      - src/hosted/components/ExpenseDrawer.tsx
+    steps:
+      - Open Log expense on a business profile and type an amount and a category
+      - Leave How was it paid? empty and Save
+    expect:
+      - The expense is created without paidWith
 

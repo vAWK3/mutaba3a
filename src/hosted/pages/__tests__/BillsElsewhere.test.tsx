@@ -72,11 +72,11 @@ describe('Review receipt › Bill (S7, D1)', () => {
     [`GET /v1/receipts/${RX1}/download`]: () => ok({ url: 'https://storage.test/rx', expiresAt: '2099-01-01T00:00:00Z', filename: r.filename, mimeType: r.mimeType }),
   });
 
-  it('offers Expense · Bill on a firm profile; Bill files the receipt to a new bill in one call', async () => {
+  it('offers Not paid yet beside the paid answers on a firm profile; it files the receipt to a new bill in one call', async () => {
     const created = bill({ id: B3, receiptIds: [RX1] });
     const { user, router, api } = portal(REVIEW, { ...receiptRoutes(), 'POST /v1/bills': () => ok(created, 201) });
-    const choice = await screen.findByRole('tablist', { name: 'Save as' });
-    await user.click(within(choice).getByRole('tab', { name: 'Bill' }));
+    const question = await screen.findByRole('group', { name: 'How was it paid?' });
+    await user.click(within(question).getByRole('button', { name: 'Not paid yet' }));
     expect(locationOf(router)).toContain('as=bill');
     // The receipt's reading fills the bill: vendor, amount, currency, and its date as the bill date.
     expect(screen.getByLabelText(/^Vendor(?!['’])/)).toHaveValue('Al-Quds Office Supplies');
@@ -94,7 +94,7 @@ describe('Review receipt › Bill (S7, D1)', () => {
   it('keeps the expense form and no switch on a profile without bills', async () => {
     portal(REVIEW, receiptRoutes(), me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' } })]));
     expect(await screen.findByRole('button', { name: 'Approve and file' })).toBeInTheDocument();
-    expect(screen.queryByRole('tablist', { name: 'Save as' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Not paid yet' })).not.toBeInTheDocument();
   });
 
   it('says a receipt filed on a bill is on that bill, and opens it', async () => {
@@ -105,8 +105,8 @@ describe('Review receipt › Bill (S7, D1)', () => {
 
   it('refuses a receipt already filed meanwhile, and offers what it is on', async () => {
     const { user } = portal(REVIEW, { ...receiptRoutes(), 'POST /v1/bills': () => fail(409, 'CONFLICT', { reason: 'RECEIPT_ALREADY_FILED' }) });
-    const choice = await screen.findByRole('tablist', { name: 'Save as' });
-    await user.click(within(choice).getByRole('tab', { name: 'Bill' }));
+    const question = await screen.findByRole('group', { name: 'How was it paid?' });
+    await user.click(within(question).getByRole('button', { name: 'Not paid yet' }));
     await user.click(screen.getByRole('button', { name: 'Save bill' }));
     expect(await screen.findByText('This receipt is already filed.')).toBeInTheDocument();
   });
