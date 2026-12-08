@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Get-the-app URL reads config/hosts.json (MUT-1419, fix)
+**Why:** `GET_APP_URL` hardcoded `https://mtb3a.com/get`, so `no-hardcoded-hosts.test.ts` (MUT-326, ADR-155) failed on mac-main.
+- `GET_APP_URL` is now the landing origin from `config/hosts.json` (via `resolveHosts`) plus `/get`; its test compares against the same derivation.
+**Files:** `src/hosted/components/waysRules.ts`, `src/hosted/components/__tests__/WaysToLog.test.tsx`.
+
 ## 2026-12-08 — Hebrew on the 13 portal guides (MUT-1454, epic MUT-672)
 **Why:** Basel signed off the Hebrew copy in chat on 2026-12-08 (gate D). Lawyer review is not recorded in this change; the entry relies on Basel's sign-off alone.
 - **Guides:** every portal guide in `src/content/guides/` has a `he` line on each text (title, lead, steps, note, ifStuck). The portal already shows `he` when the language is Hebrew; the website and phone read the same files.
