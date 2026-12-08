@@ -78,6 +78,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'support-reply': { staffName: null, lines: ['Please sign out and in again.', 'Tell us if it still fails.'], link: 'https://portal.example.test/support/abc' },
   'support-alert-p1': { category: 'signin', priority: 'P1', replyBy: { day: { year: 2026, month: 12, day: 9 }, time: '14:30' }, minutesLeft: 125, link: 'https://portal.example.test/operator/support/abc', incidentProcedure: null },
   'support-nudge': { stage: 'due_soon', category: 'security', priority: 'P1', replyBy: { day: { year: 2026, month: 12, day: 9 }, time: '14:30' }, minutesLeft: 40, link: 'https://portal.example.test/operator/support/abc', incidentProcedure: 'docs/operations/incident-procedure.md' },
+  'support-weekly': { from: { year: 2026, month: 12, day: 1 }, to: { year: 2026, month: 12, day: 7 }, last: { opened: 12, withinPromisePercent: 92, p1MedianMinutes: 95, threadsPerCustomer: 0.4, costPerCustomerMinor: 250, outcomes: { product_fix: 2, guide: 4, answer: 6 } }, before: { opened: 9, withinPromisePercent: null, p1MedianMinutes: null, threadsPerCustomer: null, costPerCustomerMinor: null, outcomes: { product_fix: 0, guide: 0, answer: 0 } } },
   'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: 'https://portal.example.test/plans' },
   'receipt-email-no-plan': { plansLink: 'https://portal.example.test/plans' },
@@ -149,6 +150,8 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   'support-reply': [],
   'support-alert-p1': [mailDay({ year: 2026, month: 12, day: 9 }, 'en'), mailDay({ year: 2026, month: 12, day: 9 }, 'ar'), '14:30', 'P1', '2'],
   'support-nudge': [mailDay({ year: 2026, month: 12, day: 9 }, 'en'), mailDay({ year: 2026, month: 12, day: 9 }, 'ar'), '14:30', 'P1', '40', '1'],
+  // MUT-1246 (ADR-478 override log): the week's numbers are the whole mail: the two days, counts, percentages, minutes and the cost per customer.
+  'support-weekly': [mailDay({ year: 2026, month: 12, day: 1 }, 'en'), mailDay({ year: 2026, month: 12, day: 1 }, 'ar'), mailDay({ year: 2026, month: 12, day: 7 }, 'en'), mailDay({ year: 2026, month: 12, day: 7 }, 'ar'), '₪', ...'0123456789'.split('')],
   // MUT-333 (ADR-188): the deletion day is the one date a mail may carry, in the mail's own language.
   'account-closing': [mailDay({ year: 2026, month: 11, day: 23 }, 'en'), mailDay({ year: 2026, month: 11, day: 23 }, 'ar')],
   // MUT-525 (ADR-237, overriding ADR-159 §5): a renewal notice must state its price and day.
@@ -434,6 +437,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'support-reply': { en: 'Reply from MTB3A support', ar: 'رد من دعم MTB3A' },
   'support-alert-p1': { en: 'New P1 message · Sign-in', ar: 'رسالة جديدة بأولوية P1 · تسجيل الدخول' },
   'support-nudge': { en: 'Reply due soon · Security', ar: 'الرد يقترب من موعده · الأمان' },
+  'support-weekly': { en: `Support numbers · ${mailDay({ year: 2026, month: 12, day: 1 }, 'en')} – ${mailDay({ year: 2026, month: 12, day: 7 }, 'en')}`, ar: `أرقام الدعم · ${mailDay({ year: 2026, month: 12, day: 1 }, 'ar')} – ${mailDay({ year: 2026, month: 12, day: 7 }, 'ar')}` },
   'daily-checkin': { en: 'Paid for anything for work today?', ar: 'دفعت شيئًا للعمل اليوم؟' },
   'receipt-email-cap-reached': { en: "Receipts by email: December 2026's limit is reached", ar: 'اكتمل حدّ الإيصالات بالبريد لشهر كانون الأول 2026' },
   'receipt-email-no-plan': { en: 'Receipts by email is on paid plans', ar: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة' },
@@ -567,7 +571,7 @@ describe('MUT-468 frame', () => {
     const closing = renderMail('account-closing', 'ar', SAMPLE['account-closing'], FRAME);
     expect(closing.html).toContain('data-details');
     expect(closing.text).toContain(`يوم الحذف: ${mailDay(SAMPLE['account-closing'].deleteOn, 'ar')}`);
-    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-') && t !== 'support-alert-p1' && t !== 'support-nudge')) {
+    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-') && t !== 'support-alert-p1' && t !== 'support-nudge' && t !== 'support-weekly')) {
       expect(renderMail(id, 'en', SAMPLE[id] as never, FRAME).html).not.toContain('data-details');
     }
   });

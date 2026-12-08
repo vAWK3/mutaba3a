@@ -9108,6 +9108,19 @@ Plan `.claude/designs/mut-1238/plan.md` D16; MUT-1244 plan comment. Builds on AD
 ## ADR-473: Issuing is owner or bookkeeper; issuer settings stay with the owner (MUT-1260), 2026-12-07
 Basel, 2026-12-04 (MUT-1260). Overrides the owner-only gate on issuing writes. `issuingProfileOf` takes `'read' | 'issue' | 'settings'`: `issue` (documents, original PDF, cancel a payment request, documents-due writes) passes the owner or a BOOKKEEPER member (`canIssueOn`); `settings` (issuer, defaults, logo, numbering, starting numbers, intro-seen) stays `ownsProfile`. A submitter never issues. One helper, no per-route role lists (FIRM_ROLE_MATRIX `issuing` row).
 
+## ADR-478: Support numbers are counts over local days; active = a usage payer; staff cost is 10 minutes a reply until time tracking (MUT-1246, epic MUT-1238), 2026-12-08
+Plan `.claude/designs/mut-1238/plan.md` D17; MUT-1246 ticket. Builds on ADR-470 and ADR-476. Number: renumber at merge if another branch took 478.
+
+1. **Counts only.** The metric rows (`SupportMetricRows`) hold dates, priorities, channels, categories, outcomes and a reply count: no id, text, name or address. The endpoint and the mail carry nothing more.
+2. **Local days.** A range is whole days in the desk's zone (`support_settings.timezone`), `[start of from, start of the day after to)`, so a week with a DST change runs from local midnight to local midnight. The Monday mail covers the last Monday-to-Sunday week and the one before.
+3. **Within the promise** = first reply at or before `replyBy`, over the threads opened in the range that were answered or are past their time; a thread still inside its time is not counted yet. **P1 median** = working minutes from opening to first reply (`clock.ts`) of answered P1 threads.
+4. **Active customer** = a payer holding a usage counter in the month (`usage.standing`, the Operator > Usage definition; plan D17 says "the existing active-user definition used by usage"). Customer-months weight each month by the days of it in the range, so a week and a month are comparable (`threadsPerActiveCustomerPerMonth`).
+5. **Staff minutes** = a fixed 10 per staff `reply` (never a note) until time tracking exists, said so in the response (`staff.basis = fixed_per_reply`); cost = minutes / 60 x `hourlyCostMinor` / customer-months, in agorot.
+6. **ADR-159 section 5 override (mail):** `support-weekly` carries counts, percentages, minutes, a cost per customer and the two end days of the week: the numbers are the mail's whole content. It goes to operators only, has no link and no message text.
+7. **Dark with the desk:** the job route and the Scheduler job follow `SUPPORT_DESK_ENABLED` / `support_desk`; the operator endpoint stays on like the other operator desk routes (ADR-470). No migration.
+
+**Consequences:** API 1.332.0-mut1246. A console page for these numbers is a later ticket after the wireframe pick.
+
 ## ADR-477: Reply by email joins a thread only by token and a matching sender; the desk's mail rides the receipts door (MUT-1242, epic MUT-1238), 2026-12-08
 Plan `.claude/designs/mut-1238/plan.md` D15; MUT-1242 plan comment. Builds on ADR-470, ADR-476 and the receipts-by-email door (ADR-390, ADR-458). Number: ADR-474 is MUT-1406's, 475 MUT-1430's, 476 MUT-1374's; renumber at merge if another branch took this one.
 

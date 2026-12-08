@@ -97,6 +97,25 @@ export interface SupportOperator {
 
 export type SupportNudgeStage = 'due_soon' | 'late';
 
+/**
+ * MUT-1246 (ADR-478): what the support numbers read: dates, priorities and counts. No id, no text, no address, no name.
+ * `opened` = threads created in the range; `closedOutcomes` = the outcome of each thread closed in it; `staffReplies` =
+ * the staff `reply` messages (never a note) written in it.
+ */
+export interface SupportMetricThread {
+  createdAt: Date;
+  channel: SupportChannel;
+  category: SupportCategory;
+  priority: SupportPriorityLevel;
+  replyBy: Date;
+  firstReplyAt: Date | null;
+}
+export interface SupportMetricRows {
+  opened: SupportMetricThread[];
+  closedOutcomes: SupportOutcome[];
+  staffReplies: number;
+}
+
 export type SupportSettingsInput = Omit<SupportSettingsRecord, 'updatedAt'>;
 
 export interface SupportRepository {
@@ -135,6 +154,8 @@ export interface SupportRepository {
   byReplyTokenHash(hash: string): Promise<SupportThreadRecord | null>;
   /** MUT-1242: whether a message from this Message-ID is already stored. */
   externalIdSeen(externalId: string): Promise<boolean>;
+  /** MUT-1246: the support numbers' rows for the instants [from, to). */
+  metricRows(range: { from: Date; to: Date }): Promise<SupportMetricRows>;
   /** MUT-1374: deletes the threads whose last message is older than `cutoff` (strictly), with their messages. Returns the count. */
   purgeBefore(cutoff: Date): Promise<number>;
 }

@@ -87,6 +87,8 @@ export const TEMPLATE_IDS = [
   'support-reply',
   'support-alert-p1',
   'support-nudge',
+  // MUT-1246 (ADR-478): Monday's support numbers to the operators.
+  'support-weekly',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -208,6 +210,19 @@ export interface SupportAlertMailVars {
   incidentProcedure: string | null;
 }
 
+/**
+ * MUT-1246 (ADR-478): one week's support numbers in the Monday mail. Counts, percentages and minutes; never a text, a name or an
+ * address. `null` = nothing to measure that week.
+ */
+export interface SupportWeeklyNumbers {
+  opened: number;
+  withinPromisePercent: number | null;
+  p1MedianMinutes: number | null;
+  threadsPerCustomer: number | null;
+  costPerCustomerMinor: number | null;
+  outcomes: { product_fix: number; guide: number; answer: number };
+}
+
 export interface TemplateVars {
   /** MUT-1374 (D11): the acknowledgement. The reply-by time only; never the person's text or subject (the public Ask must not relay ours with theirs). */
   'support-received': { replyBy: SupportReplyBy };
@@ -216,6 +231,8 @@ export interface TemplateVars {
   'support-alert-p1': SupportAlertMailVars;
   /** MUT-1374: `due_soon` (under a quarter of the promise left) or `late`. */
   'support-nudge': SupportAlertMailVars & { stage: 'due_soon' | 'late' };
+  /** MUT-1246: last week (Monday to Sunday, Jerusalem days) against the week before. */
+  'support-weekly': { from: CalendarDay; to: CalendarDay; last: SupportWeeklyNumbers; before: SupportWeeklyNumbers };
   /**
    * MUT-1233 (ADR-159 §5 exception, like `accountant-message`): the issue's words, written by an operator and approved for the
    * month: `subject` is the operator's line (the template adds «פרסומת:» and the month), `headline` the Markdown's first heading

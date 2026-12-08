@@ -158,5 +158,24 @@ export function describeSupportStoreContract(name: string, makeStore: () => Prom
       await store.support.setSupportName(op.user.id, null);
       expect((await store.support.staffNames([op.user.id]))[0]!.supportName).toBeNull();
     });
+
+    it('metricRows (MUT-1246): threads opened, outcomes closed and staff replies inside [from, to), no text', async () => {
+      const store = await makeStore();
+      // A window no other suite writes to, so counts are exact on a shared database.
+      const day = (d: number, h = 8) => new Date(Date.UTC(2031, 2, d, h));
+      const mk = async (over: Partial<NewSupportThread>) => (await store.support.createThread({ thread: thread({ requesterEmail: `m-${unique()}@example.test`, ...over }), message: message({ createdAt: over.createdAt ?? day(3) }) })).thread;
+      const a = await mk({ createdAt: day(3), category: 'signin', priority: 'P1', channel: 'ios', replyBy: day(3, 12) });
+      await mk({ createdAt: day(4), channel: 'email' });
+      await mk({ createdAt: day(2, 23) }); // before the window
+      await mk({ createdAt: day(5) }); // at the window's end: excluded
+      await store.support.appendMessage({ threadId: a.id, message: message({ authorKind: 'staff', kind: 'reply', createdAt: day(3, 9) }), patch: { firstReplyAt: day(3, 9) } });
+      await store.support.appendMessage({ threadId: a.id, message: message({ authorKind: 'staff', kind: 'note', createdAt: day(3, 9) }), patch: {} });
+      await store.support.updateThread(a.id, { status: 'closed', outcome: 'guide', closedAt: day(4) }, day(4));
+      const rows = await store.support.metricRows({ from: day(3, 0), to: day(5, 0) });
+      expect(rows.opened).toHaveLength(2);
+      expect(rows.opened.find((t) => t.category === 'signin')).toEqual({ createdAt: day(3), channel: 'ios', category: 'signin', priority: 'P1', replyBy: day(3, 12), firstReplyAt: day(3, 9) });
+      expect(rows.closedOutcomes).toEqual(['guide']);
+      expect(rows.staffReplies).toBe(1);
+    });
   });
 }

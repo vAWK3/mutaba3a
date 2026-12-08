@@ -462,6 +462,7 @@ const OPERATOR_OPERATIONS = [
   'DELETE /v1/operator/support/saved-replies/{id}',
   'GET /v1/operator/support/settings',
   'PUT /v1/operator/support/settings',
+  'GET /v1/operator/support/metrics',
   'GET /v1/operator/support/name',
   'PUT /v1/operator/support/name',
   // MUT-1244: an AI draft of a reply (404 while SUPPORT_AI_DRAFTS_ENABLED is off).

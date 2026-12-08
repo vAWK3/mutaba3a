@@ -164,6 +164,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'support-reply': { mood: 'hello', header: 'spot-email', chip: 'email' },
   'support-alert-p1': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   'support-nudge': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
+  // MUT-1246: Monday's numbers, a week on the calendar.
+  'support-weekly': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-1212: a window on a day; the existing calendar art only.
   'move-notice': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.

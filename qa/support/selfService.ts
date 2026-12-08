@@ -674,6 +674,14 @@ export async function runSupportSweep(): Promise<{ nudgedDueSoon: number; nudged
   return (await res.json()) as { nudgedDueSoon: number; nudgedLate: number; purged: number };
 }
 
+/** Runs Monday's support numbers job now, as Cloud Scheduler does at 08:00 Jerusalem time (the job token). */
+export async function runSupportWeekly(): Promise<{ from: string; to: string; operators: number; sent: number }> {
+  const { origin } = liveState();
+  const res = await fetch(`${origin}/jobs/v1/support/weekly`, { method: 'POST', headers: { 'x-job-token': QA_JOB_TOKEN, 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() } });
+  expect(res.status, `support weekly ${await res.clone().text()}`).toBe(200);
+  return (await res.json()) as { from: string; to: string; operators: number; sent: number };
+}
+
 // ---- MUT-1242 (epic MUT-1238, ADR-477): reply by email ------------------------------------------------------------------
 
 /**

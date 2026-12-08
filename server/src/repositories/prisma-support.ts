@@ -184,6 +184,16 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
       return claimed;
     },
 
+    metricRows: async ({ from, to }) => {
+      const range = { gte: from, lt: to };
+      const [opened, closed, staffReplies] = await Promise.all([
+        db().supportThread.findMany({ where: { createdAt: range }, select: { createdAt: true, channel: true, category: true, priority: true, replyBy: true, firstReplyAt: true } }),
+        db().supportThread.findMany({ where: { status: 'closed', closedAt: range, outcome: { not: null } }, select: { outcome: true } }),
+        db().supportMessage.count({ where: { kind: 'reply', authorKind: 'staff', createdAt: range } }),
+      ]);
+      return { opened, closedOutcomes: closed.flatMap((t) => (t.outcome ? [t.outcome] : [])), staffReplies };
+    },
+
     purgeBefore: async (cutoff) => (await db().supportThread.deleteMany({ where: { lastMessageAt: { lt: cutoff } } })).count,
   };
 }

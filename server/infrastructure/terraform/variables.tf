@@ -712,7 +712,7 @@ variable "accountant_trials" {
 }
 
 variable "support_desk" {
-  description = "MUT-1240 (epic MUT-1238, ADR-470): sets SUPPORT_DESK_ENABLED=true: people can ask for help from inside MTB3A (/v1/support/*, `support` in /v1/me features) and signed out (POST /v1/support/public, Turnstile). false (default) = those routes answer 404; the operator console's desk stays on so staff can test. MUT-1374: it also creates the 10-minute Cloud Scheduler job for POST /jobs/v1/support/sweep (nudges and retention) and turns on the support mail and pushes. Turn on once S1a-S1d are merged and the security review is done."
+  description = "MUT-1240 (epic MUT-1238, ADR-470): sets SUPPORT_DESK_ENABLED=true: people can ask for help from inside MTB3A (/v1/support/*, `support` in /v1/me features) and signed out (POST /v1/support/public, Turnstile). false (default) = those routes answer 404; the operator console's desk stays on so staff can test. MUT-1374: it also creates the 10-minute Cloud Scheduler job for POST /jobs/v1/support/sweep (nudges and retention) and turns on the support mail and pushes. MUT-1246: and the Monday 08:00 (Jerusalem) Cloud Scheduler job for POST /jobs/v1/support/weekly, the support numbers mailed to every operator. Turn on once S1a-S1d are merged and the security review is done."
   type        = bool
   default     = false
 }

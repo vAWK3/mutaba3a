@@ -3092,6 +3092,9 @@ A second mail channel reuses the first one's Worker, signed webhook, quarantine 
 ## A contract bump on a branch behind main (MUT-1297)
 When main has already taken the next analytics contract version, take main's `events.json` and its sha pin as they are, then bump on top, so the coming merge of main is clean and both pins hold.
 
+## Pure metrics over minimal rows, computed per local-day range (MUT-1246)
+The store returns only the rows a number needs (`metricRows`: dates and enums, never text); `support/metrics.ts` computes everything purely with `now` injected, and the same `supportMetricsFor` serves the operator endpoint and the Monday mail. A range is local days turned into instants with `zonedInstant`, so DST never shifts a week. Reuse it for any operator number that must hold no personal data.
+
 ## One mail door, routed by recipient (MUT-1242)
 Receipts, invoice copies and the support desk share the Cloudflare Worker, the HMAC webhook, the Cloud Task and `dev-inbound`. `receipt-email-inbound.ts` decides by RCPT TO (`supportRecipientOf`, `copiesLocalPartOf`) and each owner module takes over from there (`support/inbound.ts`), with its own on/off check answered at the webhook as 410. A new address means a new matcher in that route, the Worker's acceptance regex and a module, never a new endpoint. Pure text work (`support/reply-parser.ts`) stays free of I/O so it is fixture-tested in ar, en and he.
 

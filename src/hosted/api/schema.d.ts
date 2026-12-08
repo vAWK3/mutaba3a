@@ -44038,6 +44038,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/support/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Monday 08:00 Jerusalem: mail every operator last week’s support numbers against the week before (Cloud Scheduler)
+         * @description One mail per operator, in the operator’s locale: threads opened, the share answered within the promise, the P1 median first reply, threads and cost per active customer, and the outcome mix, for the last full Monday-to-Sunday week and the one before. Numbers only, no message text and no names. A retry or a second run in the same week sends nothing more. Additive since 1.332.0-mut1246.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The week and the run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportWeeklySummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The support desk is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/support/threads": {
         parameters: {
             query?: never;
@@ -45015,6 +45081,77 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The support numbers over a range of local days: reply times, threads per active customer, outcomes, cost (MUT-1246)
+         * @description Threads opened by channel and category; the share answered within the promise; the P1 median first reply in working minutes; threads per active customer per month; the outcome mix of the threads closed in the range; the ten busiest categories; and staff minutes × the hourly cost as a cost per active customer per month (staff minutes are a fixed 10 per staff reply until time tracking exists: `staff.basis`). The range is whole days in the desk’s time zone, both ends included (at most 366 days). The numbers hold no message text and no names. Additive since 1.332.0-mut1246.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description First local day (the desk’s time zone), included. Default: 27 days before `to`. */
+                    from?: string;
+                    /** @description Last local day, included. Default: today. */
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The numbers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportMetrics"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (`from` after `to`, or more than 366 days) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -59850,6 +59987,12 @@ export interface components {
             nudgedLate: number;
             purged: number;
         };
+        SupportWeeklySummary: {
+            from: string;
+            to: string;
+            operators: number;
+            sent: number;
+        };
         OperatorSupportQueue: {
             threads: {
                 /** Format: uuid */
@@ -60061,6 +60204,62 @@ export interface components {
             refused: "money_amount" | "tax_advice" | "refund" | "account_change" | "legal" | "no_source" | null;
             /** @enum {string} */
             locale: "ar" | "en" | "he";
+        };
+        SupportMetrics: {
+            from: string;
+            to: string;
+            timezone: string;
+            opened: {
+                total: number;
+                byChannel: {
+                    web?: number;
+                    ios?: number;
+                    android?: number;
+                    email?: number;
+                };
+                byCategory: {
+                    signin?: number;
+                    money?: number;
+                    tax_authority?: number;
+                    security?: number;
+                    how_to?: number;
+                    billing?: number;
+                    idea?: number;
+                    other?: number;
+                };
+            };
+            firstReply: {
+                /** @description Threads opened in the range that were answered or are past their reply-by time. */
+                measured: number;
+                withinPromise: number;
+                withinPromisePercent: number | null;
+            };
+            p1MedianFirstReplyWorkingMinutes: number | null;
+            p1Answered: number;
+            /** @description Threads closed in the range, by outcome. */
+            outcomes: {
+                product_fix?: number;
+                guide?: number;
+                answer?: number;
+            };
+            topCategories: {
+                category: components["schemas"]["SupportCategory"];
+                count: number;
+            }[];
+            /** @description Active customers (payers holding a usage counter, as Operator › Usage counts them) summed over the range’s months, each weighted by its days in the range. */
+            activeCustomerMonths: number;
+            threadsPerActiveCustomerPerMonth: number | null;
+            staff: {
+                replies: number;
+                /** @description A fixed 10 until time tracking exists. */
+                minutesPerReply: number;
+                minutes: number;
+                /** @enum {string} */
+                basis: "fixed_per_reply";
+                hourlyCostMinor: number;
+                /** @description Agorot per active customer per month. */
+                costPerActiveCustomerMinor: number | null;
+            };
         };
         SetReceiptAiRequest: {
             on: boolean;
