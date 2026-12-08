@@ -135,7 +135,7 @@ describe('PUT record', () => {
     expect((await read(await next(h, accountant, b.profileId))).proposed).toBe(proposed);
     const results = await Promise.all([record(h, accountant, a.profileId, { clientNumber: proposed }), record(h, accountant, b.profileId, { clientNumber: proposed })]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
-    const loser = results[0]!.status === 409 ? b : a;
+    const loser = results[0]!.status === 409 ? a : b;
     expect((await read(await next(h, accountant, loser.profileId))).proposed).toBe(proposed + 1);
   });
 
