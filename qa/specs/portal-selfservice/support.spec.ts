@@ -2,7 +2,7 @@ import { test, expect } from '../../support/qa';
 import { address, askSupport, liveSession, markOperator, operatorAccount, outbox, mailTo, runSupportSweep, seedSupportReplyBy } from '../../support/selfService';
 
 /**
- * MUT-1374 (ADR-474): the support desk's mail and sweep on the live dev API (support/selfservice-live.mjs): no portal
+ * MUT-1374 (ADR-476): the support desk's mail and sweep on the live dev API (support/selfservice-live.mjs): no portal
  * screen, so each flow asks for help over the API as the app will, reads the memory outbox, and runs the job route.
  */
 const PASSWORD = 'a long enough passphrase';

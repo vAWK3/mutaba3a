@@ -9,7 +9,7 @@ import type { SupportMessageRecord, SupportNudgeStage, SupportOperator, SupportT
 import { staffNameOf } from './settings.js';
 
 /**
- * MUT-1374 (epic MUT-1238, ADR-474, plan D11-D13): what the desk tells people. Everything here is best effort and never
+ * MUT-1374 (epic MUT-1238, ADR-476, plan D11-D13): what the desk tells people. Everything here is best effort and never
  * throws: a mail or a push is a nudge, never part of the write that asked for it (the thread is saved either way).
  *
  *   opened(thread)            the person's acknowledgement (the reply-by time only, never their text) and, for a P1 thread, an

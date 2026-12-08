@@ -5,7 +5,7 @@ import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { get, harness, json, minutes, NEWS_JOB_TOKEN, operator, passwordSignIn, person, post, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
 
 /**
- * MUT-1374 (epic MUT-1238, ADR-474): the support desk's mail, P1 alerts and reply-clock sweep, end to end on the memory
+ * MUT-1374 (epic MUT-1238, ADR-476): the support desk's mail, P1 alerts and reply-clock sweep, end to end on the memory
  * store. The harness clock is Tuesday 2026-10-27 09:00 UTC (11:00 in Jerusalem): a P2 opened then is due Wednesday 11:00
  * (09:00Z) and is "due soon" under 120 working minutes left (from Wednesday 09:01 local); a P1 is due at 15:00 (13:00Z).
  */

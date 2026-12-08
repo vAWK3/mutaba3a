@@ -82,7 +82,7 @@ export const TEMPLATE_IDS = [
   'move-notice',
   // MUT-1233 (epic MUT-1222): the monthly product-news email, approved per month by an operator; an advertisement (s.30A).
   'product-news',
-  // MUT-1374 (epic MUT-1238, ADR-474): the support desk's mail: the acknowledgement, a staff reply, a P1 alert and a nudge.
+  // MUT-1374 (epic MUT-1238, ADR-476): the support desk's mail: the acknowledgement, a staff reply, a P1 alert and a nudge.
   'support-received',
   'support-reply',
   'support-alert-p1',
@@ -186,7 +186,7 @@ export interface PilotEndMailVars {
 export type NewsInline = string | { ltr: string };
 
 /**
- * MUT-1374 (ADR-474, ADR-159 §5 override log): the support mails name a reply-by day and time (Asia/Jerusalem, 24-hour; a
+ * MUT-1374 (ADR-476, ADR-159 §5 override log): the support mails name a reply-by day and time (Asia/Jerusalem, 24-hour; a
  * calendar day and a clock time, never a money date) and, to operators, a priority and the working time left. Never a
  * message's text except in `support-reply`, where it is the staff's own reply to that person (plain lines, escaped by
  * the frame), and never an address or a name of the person.

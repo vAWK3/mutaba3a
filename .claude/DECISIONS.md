@@ -9108,7 +9108,7 @@ Plan `.claude/designs/mut-1238/plan.md` D16; MUT-1244 plan comment. Builds on AD
 ## ADR-473: Issuing is owner or bookkeeper; issuer settings stay with the owner (MUT-1260), 2026-12-07
 Basel, 2026-12-04 (MUT-1260). Overrides the owner-only gate on issuing writes. `issuingProfileOf` takes `'read' | 'issue' | 'settings'`: `issue` (documents, original PDF, cancel a payment request, documents-due writes) passes the owner or a BOOKKEEPER member (`canIssueOn`); `settings` (issuer, defaults, logo, numbering, starting numbers, intro-seen) stays `ownsProfile`. A submitter never issues. One helper, no per-route role lists (FIRM_ROLE_MATRIX `issuing` row).
 
-## ADR-474: Support mail names a reply-by time and never the person's text; alerts carry no text; the sweep claims before it sends (MUT-1374, epic MUT-1238), 2026-12-08
+## ADR-476: Support mail names a reply-by time and never the person's text; alerts carry no text; the sweep claims before it sends (MUT-1374, epic MUT-1238), 2026-12-08
 Plan `.claude/designs/mut-1238/plan.md` D11-D13; MUT-1374 plan and review comments. Builds on ADR-470. Number: ADR-472 and ADR-473 were taken; renumber at merge if another branch took this one.
 
 1. **Override of ADR-159 section 5 (no dates in mail).** `support-received` and the operator mails name a reply-by calendar day and clock time (Asia/Jerusalem, 24-hour, Levantine months in Arabic) and an operator's priority and working minutes left. Never a money date. The test fixtures list them in `NUMERIC_VARS`.

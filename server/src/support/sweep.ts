@@ -5,7 +5,7 @@ import type { SupportNudgeStage, SupportRepository, SupportThreadRecord } from '
 import type { SupportSettingsRecord } from './settings.js';
 
 /**
- * MUT-1374 (epic MUT-1238, ADR-474, plan D12): the desk's reply-clock sweep, every ten minutes by Cloud Scheduler.
+ * MUT-1374 (epic MUT-1238, ADR-476, plan D12): the desk's reply-clock sweep, every ten minutes by Cloud Scheduler.
  *
  *   - An open thread is nudged once when it enters due_soon (under a quarter of its promise left; `nudged_at`) and once
  *     when it goes late (`late_nudged_at`). A thread that is waiting on the person or closed is nobody's to answer.

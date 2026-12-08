@@ -144,7 +144,7 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   'comeback-offer': ['₪290', '₪270', '₪29', '₪9', '18', 'info@mtb3a.com'],
   // MUT-1212 (ADR-433): the move's day and its window (times, never a money date).
   'move-notice': [mailDay({ year: 2026, month: 12, day: 12 }, 'en'), mailDay({ year: 2026, month: 12, day: 12 }, 'ar'), '23:00', '00:15'],
-  // MUT-1374 (ADR-474): the reply-by day and time, an operator's priority and the working time left.
+  // MUT-1374 (ADR-476): the reply-by day and time, an operator's priority and the working time left.
   'support-received': [mailDay({ year: 2026, month: 12, day: 9 }, 'en'), mailDay({ year: 2026, month: 12, day: 9 }, 'ar'), '14:30'],
   'support-reply': [],
   'support-alert-p1': [mailDay({ year: 2026, month: 12, day: 9 }, 'en'), mailDay({ year: 2026, month: 12, day: 9 }, 'ar'), '14:30', 'P1', '2'],

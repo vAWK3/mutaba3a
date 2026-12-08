@@ -3,7 +3,7 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-08 — Support desk mail, P1 alerts and the reply-clock sweep, dark (MUT-1374, epic MUT-1238, ADR-474), API 1.327.0-mut1374
+## 2026-12-08 — Support desk mail, P1 alerts and the reply-clock sweep, dark (MUT-1374, epic MUT-1238, ADR-476), API 1.327.0-mut1374
 **Why:** a person who asks for help should get an acknowledgement with the reply-by time and an email when staff reply; staff must hear at once about a P1 thread and before a reply goes late; old threads are purged.
 - **Mail:** four templates in ar, en and he (`support-received`, `support-reply`, `support-alert-p1`, `support-nudge`), `email/templates/support-copy.ts`. The acknowledgement names the reply-by day (Levantine months) and the 24-hour Jerusalem time, never the person's text. A reply carries the staff's plain lines, the team's name (or the staff's under `first_name`/`full_name`) and, for a signed-in person, a link to the thread. Alerts carry category, priority, time and a console link, plus the incident procedure on security threads; never message text.
 - **Notifier:** `support/notify.ts` (`createSupportNotifier`), best effort, called after the write by the person, public and operator routes. At most 3 acknowledgements per address per hour, plus the mailer's own caps. Silent while `SUPPORT_DESK_ENABLED` is off.

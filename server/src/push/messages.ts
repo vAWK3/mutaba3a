@@ -70,7 +70,7 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
   },
   pilot_end: { ar: (v) => pilotEndCopy('ar', v.days ?? 1), en: (v) => pilotEndCopy('en', v.days ?? 1), he: (v) => pilotEndCopy('he', v.days ?? 1) },
   accountant_trial: { ar: (v) => accountantTrialCopy('ar', v.days ?? 0), en: (v) => accountantTrialCopy('en', v.days ?? 0), he: (v) => accountantTrialCopy('he', v.days ?? 0) },
-  // MUT-1374 (ADR-474): the category and the stage only, never a message's text.
+  // MUT-1374 (ADR-476): the category and the stage only, never a message's text.
   support_alert: { ar: (v) => supportAlertCopy('ar', v), en: (v) => supportAlertCopy('en', v), he: (v) => supportAlertCopy('he', v) },
   support_reply: { ar: (v) => supportReplyCopy('ar', v), en: (v) => supportReplyCopy('en', v), he: (v) => supportReplyCopy('he', v) },
   // MUT-1251: the operator's test push (`push:test`), the same line on every phone.

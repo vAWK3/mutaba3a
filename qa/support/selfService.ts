@@ -637,7 +637,7 @@ export async function runNewsJob(month: string): Promise<{ status: string; reaso
   return (await res.json()) as { status: string; reason: string | null; sent: number };
 }
 
-// ---- MUT-1374 (epic MUT-1238, ADR-474): the support desk's mail and reply-clock sweep ---------------------------------
+// ---- MUT-1374 (epic MUT-1238, ADR-476): the support desk's mail and reply-clock sweep ---------------------------------
 
 /** An account the support desk's alerts reach: the operator mark set in the QA database (a real mark needs a passkey, which these flows don't test). */
 export function markOperator(userId: string): void {

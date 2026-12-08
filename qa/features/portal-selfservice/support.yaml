@@ -2,7 +2,7 @@ app: portal-selfservice
 area: support
 title: Support desk mail and the reply-clock sweep
 tier: secondary
-# MUT-1374 (epic MUT-1238, ADR-474, plan D11-D13): the acknowledgement mail with the reply-by time and the nudge to
+# MUT-1374 (epic MUT-1238, ADR-476, plan D11-D13): the acknowledgement mail with the reply-by time and the nudge to
 # operators when a reply is close to its time. No portal screen: the flows ask for help over the live dev API
 # (support/selfservice-live.mjs, SUPPORT_DESK_ENABLED on, memory mailer, real Postgres) and read the mails from its dev
 # outbox; the sweep runs through its job route with the QA job token. The desk's own screens are S1c and S1d.

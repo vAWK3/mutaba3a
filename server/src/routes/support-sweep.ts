@@ -9,7 +9,7 @@ import type { SupportNotifier } from '../support/notify.js';
 import { runSupportSweep } from '../support/sweep.js';
 
 /**
- * MUT-1374 (ADR-474): the support desk's reply-clock sweep (support/sweep.ts), every ten minutes by Cloud Scheduler with
+ * MUT-1374 (ADR-476): the support desk's reply-clock sweep (support/sweep.ts), every ten minutes by Cloud Scheduler with
  * the job token, on the unguarded store. Counts only. 404 while SUPPORT_DESK_ENABLED is off, after the job token.
  */
 export function supportSweepRoutes(options: { store: LedgerStore; notifier: SupportNotifier; settings: SessionSettings; logger: Logger; enabled: boolean }): OpenAPIHono<AppEnv> {

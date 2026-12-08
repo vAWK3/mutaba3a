@@ -2190,7 +2190,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'accountant-trial-ending': { en: (v) => accountantTrialBody('ending', v, 'en'), ar: (v) => accountantTrialBody('ending', v, 'ar'), he: (v) => accountantTrialBody('ending', v, 'he') },
   'accountant-trial-ended': { en: (v) => accountantTrialBody('ended', v, 'en'), ar: (v) => accountantTrialBody('ended', v, 'ar'), he: (v) => accountantTrialBody('ended', v, 'he') },
   'move-notice': moveNotice,
-  // MUT-1374 (ADR-474): the support desk's mail (support-copy.ts).
+  // MUT-1374 (ADR-476): the support desk's mail (support-copy.ts).
   'support-received': { en: (v) => supportReceivedBody(v, 'en'), ar: (v) => supportReceivedBody(v, 'ar'), he: (v) => supportReceivedBody(v, 'he') },
   'support-reply': { en: (v) => supportReplyBody(v, 'en'), ar: (v) => supportReplyBody(v, 'ar'), he: (v) => supportReplyBody(v, 'he') },
   'support-alert-p1': { en: (v) => supportAlertBody('p1', v, 'en'), ar: (v) => supportAlertBody('p1', v, 'ar'), he: (v) => supportAlertBody('p1', v, 'he') },

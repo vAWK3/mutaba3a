@@ -4,7 +4,7 @@ import { renderMail } from '../templates/index.js';
 import { mailDay } from '../templates/copy.js';
 
 /**
- * MUT-1374 (ADR-474): the support desk's four mails in ar, en and he: the reply-by in 24-hour time with the locale's own
+ * MUT-1374 (ADR-476): the support desk's four mails in ar, en and he: the reply-by in 24-hour time with the locale's own
  * months (Levantine in Arabic), no promise sentence, the team's name or the staff's, a link only for a signed-in person, RTL
  * for ar and he, operator mails with no message text.
  */

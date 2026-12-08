@@ -6,7 +6,7 @@ import type { CustomerMailBody } from './layout.js';
 import { savedTime } from './pilot-end-copy.js';
 
 /**
- * MUT-1374 (epic MUT-1238, ADR-474, plan D11): the support desk's four mails in ar, en and he. Minimal: no promise
+ * MUT-1374 (epic MUT-1238, ADR-476, plan D11): the support desk's four mails in ar, en and he. Minimal: no promise
  * sentence, no explanation. The acknowledgement says it arrived and when the reply is due; a reply carries the staff's
  * words; the two operator mails carry the category, the priority, the time and the console link, never the person's text.
  * Arabic dates are Levantine (mailDay), times are 24-hour.

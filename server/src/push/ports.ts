@@ -11,7 +11,7 @@ import type { PushPlatform } from '../repositories/ports.js';
  */
 /** MUT-1355: `accountant_trial`, the end of an after-pilot trial an accountant gave (vars.days: 1–3 before, 0 = it ended). */
 /**
- * MUT-1374 (ADR-474): `support_alert` = to an operator's own devices: a P1 thread, or a reply close to or past its time
+ * MUT-1374 (ADR-476): `support_alert` = to an operator's own devices: a P1 thread, or a reply close to or past its time
  * (`vars.stage` 0 = P1, 1 = due soon, 2 = late; `vars.category` = the index in SUPPORT_CATEGORIES). `support_reply` = a staff
  * reply to the person (S2 sends it; the category label only, never the reply text). Neither carries a message's text.
  */
