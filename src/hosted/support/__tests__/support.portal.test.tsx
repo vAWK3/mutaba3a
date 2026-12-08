@@ -176,7 +176,7 @@ describe('Ask for help (AC3–AC9)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Ask for help' });
     await user.click(within(dialog).getByRole('button', { name: 'Screen, plan and app version are attached' }));
     const details = within(dialog).getByRole('group', { name: 'What we send with your message' });
-    expect(details).toHaveTextContent('payments');
+    expect(details).toHaveTextContent('owed');
     expect(details).toHaveTextContent('App version');
   });
 
