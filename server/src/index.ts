@@ -358,6 +358,8 @@ const app = createApp({
   productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
   // MUT-1240 (ADR-470): the support desk's person-facing routes, dark unless SUPPORT_DESK_ENABLED.
   supportDesk: config.SUPPORT_DESK_ENABLED,
+  // MUT-1456 (ADR-475): projects replace expense groups for the clients, dark unless PROJECTS_V2.
+  projectsV2: config.PROJECTS_V2,
   // MUT-1244 (ADR-471): AI drafts for staff, dark unless SUPPORT_AI_DRAFTS_ENABLED.
   ...(config.SUPPORT_AI_DRAFTS_ENABLED ? { supportDraftModel: new ClaudeSupportDraftModel(claudeMessagesClientFrom(config), config.SUPPORT_AI_MODEL) } : {}),
   // MUT-1073: receipts@mtb3a.cloud's intake; the task rides the read queue, on its own job route.

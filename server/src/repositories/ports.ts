@@ -1032,14 +1032,19 @@ export interface UpdateCustomerPatch {
 export interface ProjectRecord {
   id: string;
   organizationId: string;
-  customerId: string;
+  /** MUT-1456 (ADR-475): null = a project with no customer (expenses and Received only; no fees, no Owed). */
+  customerId: string | null;
   name: string;
-  /** ISO 4217; one currency per project (plan §3.3, ADR-004). */
-  currency: string;
+  /** ISO 4217, the fee currency (ADR-218 as amended by ADR-475); null until the project has a customer and fees. */
+  currency: string | null;
   /** Default VAT treatment for this project's items (M3). Null = inherit the customer's. */
   vatTreatment: VatTreatment | null;
   status: EntityStatus;
   archivedAt: Date | null;
+  /** MUT-1456: informational calendar dates (YYYY-MM-DD); no entry joins by date. */
+  startOn: IsoDate | null;
+  endOn: IsoDate | null;
+  notes: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -1047,16 +1052,60 @@ export interface ProjectRecord {
 
 export interface CreateProjectInput {
   organizationId: string;
-  customerId: string;
+  customerId: string | null;
   name: string;
-  currency: string;
+  currency: string | null;
   vatTreatment?: VatTreatment | null;
+  startOn?: IsoDate | null;
+  endOn?: IsoDate | null;
+  notes?: string | null;
+}
+
+/**
+ * MUT-1456: how many active no-customer projects a profile may hold; `create` refuses with InsufficientCapacity
+ * (and `unarchive` with null) past it, counted in the same transaction as the write.
+ */
+export interface ProjectCapacity {
+  noCustomerCap: number;
 }
 
 export interface UpdateProjectPatch {
   name?: string;
-  currency?: string;
+  currency?: string | null;
   vatTreatment?: VatTreatment | null;
+  startOn?: IsoDate | null;
+  endOn?: IsoDate | null;
+  notes?: string | null;
+}
+
+/** MUT-1456: one entry a project's entries call can move, by kind. */
+export type ProjectEntryKind = 'expense' | 'receivable' | 'payment';
+
+export interface ProjectEntryIds {
+  expenseIds: readonly string[];
+  receivableIds: readonly string[];
+  paymentIds: readonly string[];
+}
+
+/** An entry that changed project, with the project it was on (null = none), so a caller can undo it. */
+export interface ProjectEntryChange {
+  kind: ProjectEntryKind;
+  id: string;
+  fromProjectId: string | null;
+}
+
+/**
+ * MUT-1456: the entries a project has, by kind, for DELETE (409 when any). Soft-deleted expenses are not counted:
+ * the delete takes them off the project first.
+ */
+export interface ProjectEntryCounts {
+  expenses: number;
+  receivables: number;
+  payments: number;
+  agreements: number;
+  feeProposals: number;
+  attachments: number;
+  externalReferences: number;
 }
 
 /** Keyset cursor: rows are ordered by (createdAt, id) ascending. */
@@ -1084,7 +1133,14 @@ export interface CustomerFilter {
 export interface ProjectFilter extends CustomerFilter {
   customerId?: string;
   currency?: string;
+  /**
+   * MUT-1456: 'matters' (the default, what Malafat and phone builds before projects read) = projects with a customer
+   * and a currency; 'all' = every project; 'no-customer' = only projects with no customer.
+   */
+  kind?: ProjectListKind;
 }
+
+export type ProjectListKind = 'matters' | 'all' | 'no-customer';
 
 export type UpdateResult<T> = { kind: 'updated'; record: T } | { kind: 'stale'; record: T } | { kind: 'not_found' };
 
@@ -1104,7 +1160,12 @@ export interface CustomerRepository {
 }
 
 export interface ProjectRepository {
-  create(input: CreateProjectInput, at: Date, reference?: ExternalReferenceInput): Promise<ProjectRecord>;
+  /**
+   * With `capacity` (MUT-1456), a no-customer project past the cap is refused with InsufficientCapacity, counted in
+   * the same transaction; a project with a customer is never capped. A second active no-customer project with the
+   * same name (case-insensitive) is a UniqueViolation (`projects_no_customer_name_key`).
+   */
+  create(input: CreateProjectInput, at: Date, reference?: ExternalReferenceInput, capacity?: ProjectCapacity): Promise<ProjectRecord>;
   getById(organizationId: string, id: string): Promise<ProjectRecord | null>;
   list(organizationId: string, filter: ProjectFilter, page: PageRequest): Promise<Page<ProjectRecord>>;
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateProjectPatch, at: Date): Promise<UpdateResult<ProjectRecord>>;
@@ -1112,6 +1173,22 @@ export interface ProjectRepository {
   countActiveByCustomer(organizationId: string, customerId: string): Promise<number>;
   /** True once the project has an agreement (M3 brief, decision 3): the currency is then locked. */
   hasPostedActivity(organizationId: string, id: string): Promise<boolean>;
+  /** MUT-1456: the active project of this profile and customer (null = no customer) with this name, case-insensitive. */
+  findActiveByName(organizationId: string, customerId: string | null, name: string, exceptId?: string): Promise<ProjectRecord | null>;
+  /** MUT-1456: bring an archived project back (idempotent); null when not found or when it would pass the cap. */
+  unarchive(organizationId: string, id: string, at: Date, capacity: ProjectCapacity): Promise<ProjectRecord | null>;
+  entryCounts(organizationId: string, id: string): Promise<ProjectEntryCounts>;
+  /**
+   * MUT-1456: removes the project, after taking it off its soft-deleted expenses. The caller has checked
+   * `entryCounts` is all zero; a row that appears in between is a ForeignKeyViolation. False when not found.
+   */
+  remove(organizationId: string, id: string): Promise<boolean>;
+  /**
+   * MUT-1456: puts the entries on `projectId` (null = takes them off it), in one transaction. Only entries whose
+   * project changes are written (version + 1); `customerId`, when given, fills an expense's or payment's empty customer.
+   * Answers what changed, with the project each was on. The caller has checked every id belongs to the profile.
+   */
+  setEntries(organizationId: string, projectId: string | null, ids: ProjectEntryIds, fillCustomerId: string | null, at: Date): Promise<ProjectEntryChange[]>;
 }
 
 // ---- Milestone 3: VAT rates, agreements, installments, retainer charges, receivables ----
@@ -5855,6 +5932,8 @@ export interface ExpenseGroupRepository {
   clearOverride(organizationId: string, groupId: string, expenseId: string): Promise<boolean>;
   /** Every mark on one expense, across this organization's groups (GET /v1/expense-groups?expenseId=). */
   overridesForExpense(organizationId: string, expenseId: string): Promise<ExpenseGroupOverrideRecord[]>;
+  /** MUT-1456 (ADR-475): which project each of the profile's groups became (groupId → projectId). */
+  projectMap(organizationId: string): Promise<Record<string, string>>;
 }
 
 /** MUT-161: a logged currency conversion. MUT-194 (ADR-075): versioned and soft-deleted, like Expense. */

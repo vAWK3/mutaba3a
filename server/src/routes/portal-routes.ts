@@ -21,6 +21,7 @@ import { paymentRoutes } from './payments.js';
 import { profileRoutes } from './profiles.js';
 import { memberRoutes } from './members.js';
 import { monthCloseRoutes } from './month-close.js';
+import { projectEntryRoutes } from './project-entries.js';
 import { projectRoutes } from './projects.js';
 import { receivableRoutes } from './receivables.js';
 import { summaryRoutes } from './summaries.js';
@@ -80,6 +81,8 @@ export interface PortalRouteDependencies {
 export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => OpenAPIHono<AppEnv>> = [
   (deps) => customerRoutes(deps.store),
   (deps) => projectRoutes(deps.store),
+  // MUT-1456 (ADR-475): put entries on a project, or take them off.
+  (deps) => projectEntryRoutes(deps.store),
   (deps) => receivableRoutes(deps.store),
   (deps) => paymentRoutes(deps.store),
   (deps) => summaryRoutes(deps.store, deps.fxRates, deps.logger ?? null),

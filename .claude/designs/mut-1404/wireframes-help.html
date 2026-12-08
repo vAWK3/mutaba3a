@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTB3A Help Pattern</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Tokens mirror MColors (Brand v2), same as ../nav-shell/wireframes.html */
+:root {
+  --canvas: #FCF6ED; --surface: #FFFCF7; --line: #E6E2ED; --field: #F4F2FB;
+  --ink: #392F4B; --ink2: #564E68; --primary: #795DBA; --on-primary: #FDF8F0;
+  --lav: #E0D7FF; --lav-ink: #4D387E; --mint: #BAEBD4; --mint-ink: #00513E;
+  --rose: #FFCED5; --rose-ink: #742B35; --peach: #FED4B9; --peach-ink: #723300;
+  --butter: #F6E8B3; --butter-ink: #67450A; --glass: rgba(255,252,247,.8); --shadow: 0 6px 24px rgba(57,47,75,.12);
+  --page: #EFE9F4; --frame: #1c1726; --scrim: rgba(20,14,30,.35);
+  --sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --peach: #5F371B; --peach-ink: #FFCAA5;
+  --butter: #57451E; --butter-ink: #F0DE99; --glass: rgba(46,39,60,.82); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --scrim: rgba(0,0,0,.5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --peach: #5F371B; --peach-ink: #FFCAA5;
+  --butter: #57451E; --butter-ink: #F0DE99; --glass: rgba(46,39,60,.82); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --scrim: rgba(0,0,0,.5); color-scheme: dark }
+* { box-sizing: border-box; }
+html, body { overflow-x: hidden; }
+body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; padding: 0 16px 48px; }
+.wrap { max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-size: 24px; margin: 20px 0 0; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+.sub { color: var(--ink2); margin: 0; max-width: 85ch; }
+.bar { position: sticky; top: 0; z-index: 20; background: var(--page); padding-block: 10px; display: flex; flex-wrap: wrap; gap: 10px 18px; border-bottom: 1px solid var(--line); }
+.grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.grp > span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink2); padding: 5px 11px; border-radius: 999px; cursor: pointer; min-height: 30px; }
+.seg button[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
+.thesis { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 8px; }
+.thesis div { font-size: 13px; }
+.thesis b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); font-weight: 500; }
+.rec { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--mint); color: var(--mint-ink); margin-inline-start: 6px; vertical-align: 2px; }
+.stage { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.scroller { overflow-x: auto; max-width: 100%; flex: 1 1 760px; min-width: 0; border-radius: 16px; }
+.pscroll { overflow-x: auto; max-width: 100%; flex: none; }
+.cap { font-size: 12px; color: var(--ink2); margin: 0 0 6px; }
+/* frames */
+.desk { width: 1120px; height: 700px; background: var(--canvas); border: 1px solid var(--line); border-radius: 16px; position: relative; overflow: hidden; color: var(--ink); }
+.phone { width: 375px; height: 760px; background: var(--canvas); border: 10px solid var(--frame); border-radius: 44px; position: relative; overflow: hidden; color: var(--ink); }
+.notch { position: absolute; top: 0; inset-inline: 0; margin: auto; width: 120px; height: 26px; background: var(--frame); border-radius: 0 0 16px 16px; z-index: 9; }
+.chrome { position: absolute; top: 14px; inset-inline: 16px; display: flex; align-items: center; gap: 10px; z-index: 4; }
+.glass { background: var(--glass); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.corner { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 18px; color: var(--ink2); flex: none; }
+.corner.special { background: var(--butter); color: var(--butter-ink); }
+.corner.special.on { box-shadow: 0 0 0 2px var(--butter-ink) inset; }
+.mid { flex: 1; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.chip { height: 44px; border-radius: 22px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #D16B7A; flex: none; }
+.pill { height: 44px; border-radius: 22px; padding: 4px; display: flex; gap: 2px; }
+.pill a { padding: 0 16px; border-radius: 18px; display: flex; align-items: center; color: var(--ink2); white-space: nowrap; }
+.pill a.on { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+.island { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--lav); color: var(--lav-ink); flex: none; }
+.menu { position: absolute; top: 66px; inset-inline-start: 72px; width: 340px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 6px; z-index: 8; }
+.mrow { display: flex; gap: 12px; padding: 10px; border-radius: 12px; align-items: flex-start; cursor: pointer; }
+.mrow.hl { background: var(--field); }
+.mic { width: 36px; height: 36px; border-radius: 10px; background: var(--butter); color: var(--butter-ink); display: grid; place-items: center; font-size: 9px; flex: none; text-align: center; line-height: 1.1; }
+.mrow b { display: block; }
+.mrow span { font-size: 12px; color: var(--ink2); }
+.pg { position: absolute; inset: 78px 0 0; overflow: auto; padding: 8px 40px 40px; }
+.head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.head h4 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.crumb { font-size: 13px; color: var(--ink2); margin-bottom: 2px; }
+.grow { flex: 1; }
+.btn { font: inherit; font-size: 14px; border-radius: 12px; padding: 0 14px; min-height: 40px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.btn.pri { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: 600; }
+.btn.sm { min-height: 32px; font-size: 13px; padding: 0 10px; }
+.q { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; font-weight: 600; color: var(--ink2); flex: none; }
+.views { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+.vb { font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; padding: 0 12px; min-height: 32px; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.vb.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.vb.flt { border-style: dashed; }
+.vb.flt.on { background: var(--lav); color: var(--lav-ink); border-color: var(--lav); border-style: solid; }
+.tbl { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.tbl th { text-align: start; font-size: 12px; font-weight: 500; color: var(--ink2); padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tr.sel td { background: var(--field); }
+.amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
+.neg { color: var(--rose-ink); }
+.muted { color: var(--ink2); font-size: 12px; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; margin-inline-end: 4px; }
+.t-rose { background: var(--rose); color: var(--rose-ink); } .t-lav { background: var(--lav); color: var(--lav-ink); }
+.t-mint { background: var(--mint); color: var(--mint-ink); } .t-butter { background: var(--butter); color: var(--butter-ink); } .t-none { background: var(--field); color: var(--ink2); }
+.link { color: var(--primary); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.fig { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.fig .cur { font-size: 12px; color: var(--ink2); margin-bottom: 4px; }
+.fig dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 0; }
+.fig dt { color: var(--ink2); font-size: 13px; } .fig dd { margin: 0; text-align: end; }
+.fig dd.left { font-weight: 600; }
+.cbx { width: 18px; height: 18px; border: 1.5px solid var(--ink2); border-radius: 5px; display: inline-grid; place-items: center; font-size: 12px; vertical-align: middle; }
+.cbx.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.selbar { display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--canvas); border-radius: 14px; padding: 8px 12px; margin-bottom: 10px; position: relative; }
+.selbar .btn { background: var(--canvas); color: var(--ink); border-color: transparent; }
+.pop { position: absolute; top: 48px; inset-inline-end: 12px; width: 280px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 6px; z-index: 6; }
+.pop .h { font-size: 11px; color: var(--ink2); padding: 6px 10px 2px; text-transform: uppercase; letter-spacing: .05em; }
+.pop .o { padding: 8px 10px; border-radius: 10px; display: flex; gap: 8px; align-items: center; }
+.pop .o.hl { background: var(--field); }
+.pop .o.new { color: var(--primary); font-weight: 600; border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
+.search { border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--ink2); margin: 4px 4px 6px; font-size: 13px; background: var(--field); }
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 6; }
+.drawer { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 440px; background: var(--surface); border-inline-start: 1px solid var(--line); z-index: 7; padding: 20px; overflow: auto; box-shadow: var(--shadow); }
+.drawer h5 { margin: 0 0 14px; font-size: 20px; display: flex; align-items: center; gap: 8px; }
+.fld { margin-bottom: 12px; position: relative; }
+.fld label { display: block; font-size: 12px; color: var(--ink2); margin-bottom: 4px; }
+.inp { border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; background: var(--canvas); min-height: 42px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.inp.focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--lav); }
+.fld .pop { position: static; width: auto; margin-top: 6px; box-shadow: none; }
+.hint { font-size: 12px; color: var(--ink2); margin-top: 4px; }
+.banner { background: var(--field); border-radius: 12px; padding: 10px 14px; display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.toast { position: absolute; bottom: 20px; inset-inline-start: 50%; transform: translateX(-50%); background: var(--ink); color: var(--canvas); padding: 10px 16px; border-radius: 12px; display: flex; gap: 14px; z-index: 9; white-space: nowrap; font-size: 13px; }
+[dir="rtl"] .toast { transform: translateX(50%); }
+.toast b { color: var(--lav); }
+.empty { border: 1.5px dashed var(--line); border-radius: 16px; padding: 40px; text-align: center; background: var(--surface); }
+.ph-art { border-radius: 12px; border: 1px dashed var(--ink2); display: grid; place-items: center; font-size: 11px; color: var(--ink2); text-align: center; padding: 6px; background: var(--field); }
+.sec { margin: 18px 0 8px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+/* phone internals */
+.ptop { position: absolute; top: 34px; inset-inline: 14px; display: flex; align-items: center; gap: 8px; z-index: 4; }
+.pbody { position: absolute; inset: 84px 0 0; overflow: auto; padding: 0 14px 120px; }
+.ptitle { font-size: 24px; font-weight: 700; margin: 0 0 8px; }
+.prow { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; margin-bottom: 8px; align-items: center; }
+.prow .r { text-align: end; }
+.prow.sel { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+.pbar { position: absolute; bottom: 20px; inset-inline: 14px; height: 62px; border-radius: 31px; display: flex; align-items: center; justify-content: space-around; padding: 0 6px; z-index: 5; }
+.pbar span { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--ink2); min-width: 52px; text-align: center; }
+.pbar span.sp { color: var(--butter-ink); font-weight: 600; }
+.pbar .kpd { width: 52px; height: 52px; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-size: 20px; }
+.paction { position: absolute; bottom: 20px; inset-inline: 14px; z-index: 5; border-radius: 20px; padding: 10px 12px; display: flex; gap: 8px; align-items: center; background: var(--ink); color: var(--canvas); }
+.paction .btn { background: var(--canvas); color: var(--ink); border: 0; }
+.sheet { position: absolute; inset-inline: 0; bottom: 0; background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.18); padding: 10px 12px 30px; z-index: 7; max-height: 78%; overflow: auto; }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 10px; }
+.kp-amt { text-align: center; font-family: var(--mono); font-size: 48px; margin: 10px 0 4px; direction: ltr; }
+.kinds { display: flex; justify-content: center; gap: 6px; margin-bottom: 8px; }
+.kinds span { padding: 5px 12px; border-radius: 999px; font-size: 13px; border: 1px solid var(--line); color: var(--ink2); }
+.kinds span.on { background: var(--rose); color: var(--rose-ink); border-color: transparent; }
+.cchips { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.cchip { height: 34px; border-radius: 17px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; border: 1px solid var(--line); background: var(--surface); white-space: nowrap; }
+.cchip.set { background: var(--lav); color: var(--lav-ink); border-color: transparent; font-weight: 600; }
+.cchip.sug { border-style: dashed; border-color: var(--primary); color: var(--primary); }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.keys div { height: 50px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; font-family: var(--mono); font-size: 22px; }
+.note { font-size: 12px; color: var(--ink2); background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; }
+@media (prefers-reduced-transparency: reduce) { .glass { backdrop-filter: none; background: var(--surface); } }
+@media (max-width: 600px) { h1 { font-size: 20px; } }
+</style>
+<style>
+.status { font-size: 16px; font-weight: 600; margin: 4px 0 14px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.tile b { font-size: 15px; }
+.mailbox { font-family: var(--mono); font-size: 12px; background: var(--field); padding: 6px 10px; border-radius: 8px; direction: ltr; unicode-bidi: isolate; word-break: break-all; }
+.grow-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 12px; color: var(--ink2); max-width: 520px; }
+.grow-row:hover { background: var(--field); }
+.gicon { width: 32px; height: 32px; border-radius: 8px; border: 1px dashed var(--ink2); background: var(--field); font-size: 8px; display: grid; place-items: center; text-align: center; line-height: 1.05; flex: none; color: var(--ink2); }
+.grow-row .t { color: var(--ink); font-weight: 500; }
+.x { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--ink2); flex: none; }
+.gcard { display: flex; gap: 16px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px; margin-bottom: 16px; position: relative; }
+.gcard .ph-art { width: 200px; height: 120px; flex: none; }
+.gcard .x { position: absolute; top: 8px; inset-inline-end: 8px; }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-width: 680px; }
+.steps li { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.steps .num { width: 28px; height: 28px; border-radius: 50%; background: var(--lav); color: var(--lav-ink); display: grid; place-items: center; font-weight: 600; flex: none; font-family: var(--mono); }
+.steps .done .num { background: var(--mint); color: var(--mint-ink); }
+.tip { background: var(--butter); color: var(--butter-ink); border-radius: 16px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+.hd { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 400px; background: var(--surface); border-inline-start: 1px solid var(--line); z-index: 7; padding: 20px; overflow: auto; box-shadow: var(--shadow); }
+.hd h5 { margin: 0 0 14px; font-size: 20px; display: flex; gap: 8px; align-items: center; }
+.hrow { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 12px; border: 1px solid var(--line); margin-bottom: 8px; background: var(--canvas); }
+.hgap { font-size: 12px; color: var(--ink2); margin-bottom: 10px; }
+.chk { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; font-size: 13px; }
+.chk div { background: var(--field); border-radius: 10px; padding: 8px 10px; }
+.chk b { display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>MUT-1445 One help pattern: three alternatives</h1>
+    <p class="sub">Basel picked A on 2026-12-08; it opens by default, refined after the apple-design pass (ux.md §5). B and C stay reachable. The "?" in each page header and the Help drawer (guides for this page, then Ask for help) are decided (support desk C+A) and the same in all three. What differs is the empty page: how the ways to act and one Guide sit together. Guide entry: desktop only, once per page, can be hidden, never on a page with data, never beside a Tips card. Phone empty pages show only the ways to act.</p>
+  </header>
+
+  <div class="bar" role="toolbar" aria-label="Controls">
+    <div class="grp"><span>Alternative</span><div class="seg" id="c-alt"><button data-v="A">A Actions + guide row</button><button data-v="B">B Guide card</button><button data-v="C">C First steps</button></div></div>
+    <div class="grp"><span>Page</span><div class="seg" id="c-pg"><button data-v="inc">Income</button><button data-v="exp">Expenses</button><button data-v="cust">Customers</button><button data-v="rep">Reports</button></div></div>
+    <div class="grp"><span>State</span><div class="seg" id="c-st"><button data-v="empty">Empty</button><button data-v="hidden">Guide hidden</button><button data-v="tip">Tips card on page</button><button data-v="tipsoff">Tips switched off (pending)</button><button data-v="data">With data</button><button data-v="help">"?" open</button></div></div>
+    <div class="grp"><span>Language</span><div class="seg" id="c-lang"><button data-v="ar">عربي</button><button data-v="en">English</button></div></div>
+    <div class="grp"><span>Theme</span><div class="seg" id="c-th"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+  </div>
+
+  <section class="card" id="thesis" aria-live="polite"></section>
+
+  <div class="stage">
+    <div class="scroller"><p class="cap">Desktop portal, 1120 px</p><div id="desk"></div></div>
+    <div class="pscroll"><p class="cap">Phone (Flutter), 375 pt</p><div id="phone"></div></div>
+  </div>
+
+  <section class="card">
+    <h2>Rules each alternative keeps</h2>
+    <div class="chk">
+      <div><b>Desktop only</b>Portal ≥ 760 px. Portal at phone width and the Flutter app show no Guide entry.</div>
+      <div><b>Once per page</b>Hidden with ×, stored per person (users.prompts, emptyGuide.&lt;page&gt;), Undo for 5 s.</div>
+      <div><b>Never with data</b>Gone after the first entry, and not back if the page empties again.</div>
+      <div><b>Never beside Tips</b>If a Tips card shows on the page this session, no Guide entry. Pending Basel: also none when the person has switched Tips off.</div>
+      <div><b>After load</b>The row appears with the page, never during the skeleton; × collapses it (cross-fade under reduced motion) and focus moves to the first tile.</div>
+      <div><b>No fitting guide = none</b>Customers and Projects have no step guide today: status + actions only (gap noted).</div>
+      <div><b>Words</b>Guide (الدليل), Help (مساعدة), Tips (نصائح). Never tour, walkthrough, moment.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var S = { alt: 'A', pg: 'exp', st: 'empty', lang: 'ar', th: 'auto' };
+  try { var sv = JSON.parse(localStorage.getItem('mut1445wf2') || 'null'); if (sv && sv.alt) S = sv; } catch (e) {}
+
+  var T = {
+    home: ['الرئيسية', 'Home'], inc: ['الدخل', 'Income'], exp: ['المصاريف', 'Expenses'], cust: ['الزبائن', 'Customers'], rep: ['التقارير', 'Reports'], sp: ['ميزات خاصة', 'Special'],
+    profile: ['استوديو نور', 'Nour Studio'], help: ['مساعدة', 'Help'], ask: ['اطلب المساعدة', 'Ask for help'], undo: ['تراجع', 'Undo'], hidden: ['أُخفي', 'Hidden'],
+    start: ['ابدأ', 'Start'], copy: ['نسخ', 'Copy'], open: ['افتح', 'Open'],
+    e_inc: ['لا دخل مسجّل على هذا الملف بعد', 'No income recorded on this profile yet'],
+    e_exp: ['لا مصاريف مسجّلة على هذا الملف بعد', 'No expenses recorded on this profile yet'],
+    e_cust: ['لا زبائن على هذا الملف بعد', 'No customers on this profile yet'],
+    e_rep: ['لا شيء مسجّل في كانون الأول', 'Nothing logged in December'],
+    recInc: ['سجّل دخلاً', 'Record income'], issue: ['أصدر مستنداً', 'Issue a document'], logExp: ['سجّل مصروفاً', 'Log an expense'], addCust: ['أضف زبوناً', 'Add customer'],
+    type: ['اكتبه', 'Type it'], scan: ['امسح على الهاتف', 'Scan on your phone'], email: ['أرسل بالبريد', 'Send by email'],
+    scanP: ['امسح إيصالاً', 'Scan a receipt'], typeP: ['اكتب المبلغ', 'Type the amount'],
+    qr: ['[QR: live code from MUT-1419, opens Capture on the phone]', '[QR: live code from MUT-1419, opens Capture on the phone]'],
+    tipT: ['[Tips card: an existing tip from the Tips catalogue, e.g. scan]', '[Tips card: an existing tip from the Tips catalogue, e.g. scan]'],
+    showMe: ['أرني', 'Show me'], notNow: ['ليس الآن', 'Not now'],
+    phoneNote: ['', '']
+  };
+  /* guide per page (desktop empty entry); null = no fitting guide */
+  var G = {
+    inc: { id: 'issue-first-invoice', t: ['إصدار أول فاتورة', 'Issue your first invoice'], hero: 'guide-invoice-hero',
+      steps: [[['أكمل إعداد الفوترة', 'Finish the invoicing setup'], ['افتح الفوترة', 'Open Invoicing']], [['أصدر مستنداً', 'Issue a document'], ['أصدر', 'Issue']], [['راجع وأصدر', 'Check and issue'], null]] },
+    exp: { id: 'receipts-by-email', t: ['الإيصالات بالبريد', 'Receipts by email'], hero: 'guide-emailin-hero',
+      steps: [[['انسخ عنوان الإيصالات', 'Copy your Receipts address'], ['نسخ', 'Copy']], [['أعد توجيه إيصال من بريدك', 'Forward a receipt from your email'], null], [['راجعه في «للمراجعة»', 'Check it in To review'], ['افتح', 'Open']]] },
+    cust: null,
+    rep: { id: 'see-where-your-money-went', t: ['اعرف أين ذهب مالك ومن دفع', 'See where your money went and who paid'], hero: 'guide-reports-hero',
+      steps: [[['سجّل مصروفاً أو دفعة', 'Log an expense or a payment'], ['سجّل', 'Log']], [['اختر أسبوع أو شهر أو سنة', 'Choose Week, Month or Year'], null], [['اقرأ «أين ذهب المال»', 'Read Where it went'], null]] }
+  };
+  /* Help drawer rows: desktop (portal surface) and phone (phone surface) */
+  var HD = {
+    inc: [['issue-first-invoice', ['إصدار أول فاتورة', 'Issue your first invoice']], ['owed-and-payments', ['المستحق والدفعات', 'Owed and payments']], ['invoices-issued-elsewhere', ['فواتير أصدرتها في نظام آخر', 'Invoices issued in another system']]],
+    exp: [['receipts-by-email', ['الإيصالات بالبريد', 'Receipts by email']], ['books-check-after-upload', ['افحص دفاترك بعد رفع دفعة', 'Check your books after a batch upload']], ['record-income-and-expenses', ['تسجيل الدخل والمصروفات', 'Record income and expenses']]],
+    cust: [['owed-and-payments', ['المستحق والدفعات', 'Owed and payments']]],
+    rep: [['see-where-your-money-went', ['اعرف أين ذهب مالك ومن دفع', 'See where your money went and who paid']], ['see-what-you-kept', ['اعرف كم تبقّى لك', 'See what you kept']]]
+  };
+  var HP = {
+    inc: [['record-income-and-expenses', ['تسجيل الدخل والمصروفات', 'Record income and expenses']], ['owed-and-payments', ['المستحق والدفعات', 'Owed and payments']]],
+    exp: [['scan-a-receipt', ['مسح إيصال', 'Scan a receipt']], ['share-a-bank-text', ['مشاركة رسالة البنك', 'Share a bank text']]],
+    cust: [['owed-and-payments', ['المستحق والدفعات', 'Owed and payments']]],
+    rep: [['see-what-you-kept', ['اعرف كم تبقّى لك', 'See what you kept']]]
+  };
+  var THESIS = {
+    A: { t: 'A. Actions + one quiet Guide row (Basel picked, 2026-12-08)', rec: true, s: 'The ways to act are the page (2–3 tiles; on Expenses, MUT-1419\'s chooser). Under them one row: [guide icon] + the Guide\'s title, × to hide.',
+      best: 'Simplicity and Purpose: the first entry stays first; the Guide is one line, secondary by order and weight. Same row on every page (Familiarity). Smallest build.',
+      cost: 'Easy to miss, by design.', learn: 'Xero and Linear empty states: action first, one doc link.' },
+    B: { t: 'B. Guide card (not chosen)', rec: false, s: 'A card with the Guide\'s hero art, its title and Start (opens the Guide drawer), the ways to act below it.',
+      best: 'Discoverable; reuses each Guide\'s existing hero art.',
+      cost: 'The loudest thing on an empty page sits ahead of the action the person came for (Purpose, says only what\'s needed). Echoes Home\'s Get started card.', learn: 'Notion, Canva onboarding cards.' },
+    C: { t: 'C. First steps inline (not chosen)', rec: false, s: 'The Guide\'s first 2–3 steps listed on the empty page, each with its action button. No overlay. Collapses after the first entry.',
+      best: 'Does and teaches in one place (starts where they are).',
+      cost: 'Steps are sentences (no-explainer rule); the Guide is written twice in three languages; a checklist feels like work.', learn: 'Stripe setup steps, Appcues checklists.' }
+  };
+
+  function lg() { return S.lang === 'ar' ? 0 : 1; }
+  function L(k) { return T[k] ? T[k][lg()] : k; }
+  function tx(a) { return a ? a[lg()] : ''; }
+  function q() { return '<span class="q" aria-label="' + L('help') + '">?</span>'; }
+  function money(c, n) { return '<span class="amt">' + c + ' ' + n + '</span>'; }
+
+  function chrome() {
+    var act = S.pg;
+    var pill = [['home', L('home')], ['inc', L('inc')], ['exp', L('exp')], ['cust', L('cust')]].map(function (x) {
+      return '<a class="' + (x[0] === act ? 'on' : '') + '">' + (x[0] === 'home' ? '⌂ ' : '') + x[1] + '</a>'; }).join('');
+    return '<div class="chrome"><span class="corner glass' + (act === 'rep' ? ' special' : '') + '" aria-label="' + L('rep') + '"' + (act === 'rep' ? ' style="background:var(--lav);color:var(--lav-ink)"' : '') + '>▤</span><span class="corner special" aria-label="' + L('sp') + '">✦</span>' +
+      '<div class="mid"><div class="chip glass"><span class="dot"></span>' + L('profile') + ' ▾</div><nav class="pill glass">' + pill + '</nav></div><span class="island">ن</span></div>';
+  }
+  function pageActions() {
+    if (S.pg === 'inc') return '<span class="btn">' + L('issue') + '</span><span class="btn pri">+ ' + L('recInc') + '</span>';
+    if (S.pg === 'exp') return '<span class="btn pri">+ ' + L('logExp') + '</span>';
+    if (S.pg === 'cust') return '<span class="btn pri">+ ' + L('addCust') + '</span>';
+    return '<span class="btn">' + (lg() ? 'December ▾' : 'كانون الأول ▾') + '</span>';
+  }
+  function tiles() {
+    if (S.pg === 'exp') return '<div class="tiles"><div class="tile"><b>' + L('type') + '</b><span class="btn pri">+ ' + L('logExp') + '</span></div>' +
+      '<div class="tile"><b>' + L('scan') + '</b><div class="ph-art" style="width:120px;height:120px">' + L('qr') + '</div></div>' +
+      '<div class="tile"><b>' + L('email') + '</b><span class="mailbox">nour-studio.r7@in.mtb3a.com</span><span class="btn sm">' + L('copy') + '</span></div></div>';
+    if (S.pg === 'inc') return '<div class="tiles"><div class="tile"><b>' + L('recInc') + '</b><span class="btn pri">+ ' + L('recInc') + '</span></div><div class="tile"><b>' + L('issue') + '</b><span class="btn">' + L('issue') + '</span></div></div>';
+    if (S.pg === 'cust') return '<div class="tiles"><div class="tile"><b>' + L('addCust') + '</b><span class="btn pri">+ ' + L('addCust') + '</span></div></div>';
+    return '<div class="tiles"><div class="tile"><b>' + L('logExp') + '</b><span class="btn pri">+ ' + L('logExp') + '</span></div><div class="tile"><b>' + L('recInc') + '</b><span class="btn">+ ' + L('recInc') + '</span></div></div>';
+  }
+  function gicon(g) { return '<span class="gicon">[guide icon: ' + g.hero + ']</span>'; }
+  function guideAllowed() { return G[S.pg] && S.st === 'empty'; }
+  function emptyBody() {
+    var g = G[S.pg], h = '';
+    if (S.st === 'tip') h += '<div class="tip"><div class="ph-art" style="width:48px;height:48px;font-size:8px">[tip art]</div><div class="grow"><b>' + L('tipT') + '</b></div><span class="btn sm">' + L('showMe') + '</span><span class="btn sm">' + L('notNow') + '</span></div>';
+    var status = '<div class="status">' + L('e_' + S.pg) + '</div>';
+    if (S.alt === 'A') {
+      h += status + tiles();
+      if (guideAllowed()) h += '<div class="grow-row" role="link">' + gicon(g) + '<span class="t">' + tx(g.t) + '</span><span class="grow"></span><span class="x" aria-label="' + (lg() ? 'Hide' : 'إخفاء') + '">✕</span></div>';
+    } else if (S.alt === 'B') {
+      if (guideAllowed()) h += '<div class="gcard"><div class="ph-art">[guide hero: ' + g.hero + ']</div><div><div class="muted">' + (lg() ? 'Guide' : 'الدليل') + '</div><b style="font-size:17px">' + tx(g.t) + '</b><div style="margin-top:10px"><span class="btn pri">' + L('start') + '</span></div></div><span class="x">✕</span></div>';
+      h += status + tiles();
+    } else {
+      h += status;
+      if (guideAllowed()) h += '<ol class="steps">' + g.steps.map(function (s, i) {
+        return '<li><span class="num">' + (i + 1) + '</span><span class="grow">' + tx(s[0]) + (S.pg === 'exp' && i === 0 ? ' <span class="mailbox">nour-studio.r7@in.mtb3a.com</span>' : '') + '</span>' + (s[1] ? '<span class="btn sm">' + tx(s[1]) + '</span>' : '') + '</li>'; }).join('') + '</ol><div class="grow-row" style="margin-top:6px"><span class="link">' + (lg() ? 'Full guide' : 'الدليل كاملاً') + '</span><span class="grow"></span><span class="x">✕</span></div>';
+      else h += tiles();
+    }
+    if (!G[S.pg]) h += '<p class="note" style="margin-top:14px">No fitting step guide for this page today (gap for the housekeeper), so no Guide entry in any alternative.</p>';
+    if (S.st === 'tipsoff') h += '<p class="note" style="margin-top:14px">Pending Basel: Tips switched off in You › Notifications, so no Guide entry; the "?" still lists the guides.</p>';
+    if (S.st === 'hidden') h += '<div class="toast">' + L('hidden') + ' <b>' + L('undo') + '</b></div>';
+    return h;
+  }
+  function dataBody() {
+    if (S.pg === 'exp') return '<div class="views"><span class="vb on">' + (lg() ? 'To review' : 'للمراجعة') + ' <span class="n">5</span></span><span class="vb">' + (lg() ? 'Bills' : 'فواتير') + '</span><span class="vb">' + (lg() ? 'Receipts' : 'إيصالات') + '</span><span class="vb">' + (lg() ? 'Needs receipt' : 'ينقصها إيصال') + '</span></div>' + table([['Hostinger', '₪', '420.00'], ['Adobe', '$', '54.99'], [lg() ? 'Al-Sharq Print' : 'مطبعة الشرق', '₪', '1,200.00'], [lg() ? 'Royal Jordanian' : 'الملكية الأردنية', '₪', '1,260.00']]);
+    if (S.pg === 'inc') return '<div class="views"><span class="vb on">' + (lg() ? 'Owed' : 'المستحق') + ' <span class="n">3</span></span><span class="vb">' + (lg() ? 'Received' : 'المستلَم') + '</span><span class="vb">' + (lg() ? 'To issue' : 'للإصدار') + '</span><span class="vb">' + (lg() ? 'Documents' : 'المستندات') + '</span></div>' + table([[lg() ? 'Lina Café' : 'مقهى لينا', '₪', '4,000'], [lg() ? 'Orbit Labs' : 'أوربت لابز', '$', '1,750'], [lg() ? 'Orbit Labs' : 'أوربت لابز', '$', '1,200']]);
+    if (S.pg === 'cust') return table([[lg() ? 'Lina Café' : 'مقهى لينا', '₪', '4,000'], [lg() ? 'Orbit Labs' : 'أوربت لابز', '$', '2,950']]);
+    return '<div class="figs"><div class="fig"><div class="cur">₪ ILS</div><dl><dt>' + (lg() ? 'Where it went' : 'أين ذهب المال') + '</dt><dd>' + money('₪', '3,530') + '</dd></dl></div><div class="fig"><div class="cur">$ USD</div><dl><dt>' + (lg() ? 'Who paid' : 'من دفع') + '</dt><dd>' + money('$', '1,750') + '</dd></dl></div></div>';
+  }
+  function table(rows) { return '<table class="tbl"><tbody>' + rows.map(function (r) { return '<tr><td><b>' + r[0] + '</b></td><td style="text-align:end">' + money(r[1], r[2]) + '</td></tr>'; }).join('') + '</tbody></table>'; }
+  function helpDrawer(rows, phone) {
+    var title = L('help') + ' · ' + L(S.pg);
+    var list = rows.length ? rows.map(function (r) { return '<div class="hrow"><span class="gicon">[guide icon: ' + r[0] + ']</span><span class="grow">' + tx(r[1]) + '</span><span class="muted">' + (S.lang === 'ar' ? '‹' : '›') + '</span></div>'; }).join('') : '';
+    var body = '<h5>' + title + '<span class="grow"></span><span class="muted">✕</span></h5>' + list + '<span class="btn pri" style="width:100%;justify-content:center;margin-top:6px">' + L('ask') + '</span>';
+    return phone ? '<div class="scrim"></div><div class="sheet"><div class="grab"></div>' + body + '</div>' : '<div class="scrim"></div><div class="hd" role="dialog">' + body + '</div>';
+  }
+  function desk() {
+    var withData = S.st === 'data' || (S.st === 'help' && false);
+    var head = '<div class="head"><h4>' + L(S.pg) + '</h4><span class="grow"></span>' + ((S.st === 'data' || S.pg === 'rep') ? pageActions() : '') + q() + '</div>';
+    var body = S.st === 'data' ? dataBody() : emptyBody();
+    var over = S.st === 'help' ? helpDrawer(HD[S.pg]) : '';
+    return '<div class="desk">' + chrome() + '<div class="pg">' + head + body + '</div>' + over + '</div>';
+  }
+  function phone() {
+    var body = '<div class="ptitle">' + L(S.pg) + '</div>';
+    if (S.st === 'data') body += dataBody().replace(/class="tbl"/, 'class="tbl" style="font-size:13px"');
+    else {
+      body += '<div class="status" style="font-size:15px">' + L('e_' + S.pg) + '</div>';
+      if (S.pg === 'exp') body += '<span class="btn pri" style="width:100%;justify-content:center;min-height:48px">' + L('scanP') + '</span><span class="btn" style="width:100%;justify-content:center;margin-top:8px;min-height:48px">' + L('typeP') + '</span><div class="tile" style="margin-top:8px"><b>' + L('email') + '</b><span class="mailbox">nour-studio.r7@in.mtb3a.com</span><span class="btn sm">' + L('copy') + '</span></div>';
+      else if (S.pg === 'inc') body += '<span class="btn pri" style="width:100%;justify-content:center;min-height:48px">+ ' + L('recInc') + '</span>';
+      else if (S.pg === 'cust') body += '<span class="btn pri" style="width:100%;justify-content:center;min-height:48px">+ ' + L('addCust') + '</span>';
+      else body += '<span class="btn pri" style="width:100%;justify-content:center;min-height:48px">+ ' + L('logExp') + '</span>';
+    }
+    var top = '<div class="ptop"><span class="q">' + (S.lang === 'ar' ? '›' : '‹') + '</span><span class="grow"></span><span class="cchip"><span class="dot"></span>' + L('profile') + ' ▾</span>' + q() + '</div>';
+    var bar = S.pg === 'rep' ? '' : '<nav class="pbar glass"><span' + (S.pg === 'inc' ? ' style="color:var(--lav-ink);font-weight:600"' : '') + '>↓<br>' + L('inc') + '</span><span' + (S.pg === 'exp' ? ' style="color:var(--lav-ink);font-weight:600"' : '') + '>↑<br>' + L('exp') + '</span><span><span class="kpd">#</span></span><span' + (S.pg === 'cust' ? ' style="color:var(--lav-ink);font-weight:600"' : '') + '>☺<br>' + L('cust') + '</span><span class="sp">✦<br>' + L('sp') + '</span></nav>';
+    var over = S.st === 'help' ? helpDrawer(HP[S.pg], true) : '';
+    if (S.st === 'tip') body = '<div class="note" style="margin-bottom:8px">Phone: no Guide entry ever; a Tips card follows its own rules.</div>' + body;
+    return '<div class="phone"><div class="notch"></div>' + top + '<div class="pbody">' + body + '</div>' + bar + over + '</div>';
+  }
+  function press(id, val) { var b = document.querySelectorAll('#' + id + ' button'); for (var i = 0; i < b.length; i++) b[i].setAttribute('aria-pressed', String(b[i].getAttribute('data-v') === val)); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function render() {
+    var root = document.documentElement;
+    if (S.th === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', S.th);
+    press('c-alt', S.alt); press('c-pg', S.pg); press('c-st', S.st); press('c-lang', S.lang); press('c-th', S.th);
+    var t = THESIS[S.alt];
+    document.getElementById('thesis').innerHTML = '<h2>' + t.t + (t.rec ? '<span class="rec">chosen</span>' : '') + '</h2><p class="sub">' + esc(t.s) + '</p><div class="thesis"><div><b>Best at</b>' + esc(t.best) + '</div><div><b>Costs</b>' + esc(t.cost) + '</div><div><b>Learns from</b>' + esc(t.learn) + '</div></div>';
+    var dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    var d = document.getElementById('desk'), p = document.getElementById('phone');
+    d.innerHTML = desk(); p.innerHTML = phone();
+    [d.firstChild, p.firstChild].forEach(function (f) { f.setAttribute('dir', dir); f.setAttribute('lang', S.lang); });
+    try { localStorage.setItem('mut1445wf2', JSON.stringify(S)); } catch (e) {}
+  }
+  function bindSeg(id, key) {
+    document.getElementById(id).addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S[key] = b.getAttribute('data-v'); render(); });
+  }
+  bindSeg('c-alt', 'alt'); bindSeg('c-pg', 'pg'); bindSeg('c-st', 'st'); bindSeg('c-lang', 'lang'); bindSeg('c-th', 'th');
+  render();
+})();
+</script>
+</body>
+</html>
