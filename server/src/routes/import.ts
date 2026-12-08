@@ -199,7 +199,8 @@ async function loadState(store: LedgerStore, organizationId: string, provider: I
   }
   for (const ref of projectRefs) {
     const project = await store.projects.getById(organizationId, ref.entityId);
-    if (project) state.projectsByExternalId.set(ref.externalId, { id: project.id, name: project.name, customerId: project.customerId, currency: project.currency, status: project.status });
+    // MUT-1456: a project Malafat names always has a customer and a currency.
+    if (project && project.customerId !== null && project.currency !== null) state.projectsByExternalId.set(ref.externalId, { id: project.id, name: project.name, customerId: project.customerId, currency: project.currency, status: project.status });
   }
   return state;
 }

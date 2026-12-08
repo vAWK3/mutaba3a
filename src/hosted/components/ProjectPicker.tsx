@@ -72,7 +72,7 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
       isNew: false,
       item: p,
       // With no client chosen the list mixes every client's matters: name whose each one is (design review 1A)
-      secondary: customerId ? undefined : customers?.get(p.customerId)?.name,
+      secondary: customerId || !p.customerId ? undefined : customers?.get(p.customerId)?.name,
     }));
     if (offersAdd) results.push({ id: NEW_OPTION_ID, label: trimmed, isNew: true });
     return results;

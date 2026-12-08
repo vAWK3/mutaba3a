@@ -42,11 +42,11 @@ export function describeLedgerStoreMut100Contract(name: string, makeStore: () =>
     ...over,
   });
 
-  function agreementInput(o: Organization, p: { id: string; customerId: string }, installments: CreateInstallmentInput[] = [upfront()]): CreateAgreementInput {
+  function agreementInput(o: Organization, p: { id: string; customerId: string | null }, installments: CreateInstallmentInput[] = [upfront()]): CreateAgreementInput {
     return {
       organizationId: o.id,
       projectId: p.id,
-      customerId: p.customerId,
+      customerId: p.customerId!,
       type: 'CONTINGENCY',
       currency: 'ILS',
       pricingBasis: 'VAT_EXCLUSIVE',

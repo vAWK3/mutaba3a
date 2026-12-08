@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import { assertFeeProject } from '../projects/rules.js';
 import { keyAuth, postingActorOf, requireScope, type AppEnv } from '../auth/middleware.js';
 import { assertIsoDate, assertNotAbsurdDate, parseAmount, todayFor, validationError } from '../agreements/compose.js';
 import { agreementDetail, composePreview, createAgreementFromPreview, type PreviewBody } from '../agreements/create.js';
@@ -66,6 +67,8 @@ export function feeProposalRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const project = await store.projects.getById(organization.id, body.projectId);
       if (!project) throw validationError('PROJECT_NOT_FOUND', 'projectId does not name a project of this organization', { field: 'projectId' });
       if (project.status === 'ARCHIVED') throw validationError('PROJECT_ARCHIVED', 'The project is archived', { field: 'projectId' });
+      // MUT-1456 (ADR-475): a fee proposal needs a project with a customer and a currency.
+      assertFeeProject(project);
       const currency = project.currency as Currency;
       const proposedOn = body.proposedOn ? assertIsoDate(body.proposedOn, 'proposedOn') : today;
       assertNotAbsurdDate(proposedOn, today, 'proposedOn');

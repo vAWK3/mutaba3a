@@ -52,9 +52,15 @@ export function incomeCaptureRulesFor(writer: ProfileWriter, role: MembershipRol
  * (MUT-61) Received does too — one Malafat has an ExternalReference for, so
  * Malafat can find and allocate the payment — in the matter's currency, when a
  * matter is named (`currency` is only checked under `linked-required`).
+ * MUT-1456 (ADR-475): an Owed needs a project with a customer.
  */
 export async function resolveIncomeLinks(store: LedgerStore, organizationId: string, kind: IncomeKind, requested: IncomeLinks, currency: string, rules: IncomeCaptureRules): Promise<IncomeLinks> {
   const resolved = await resolveLinks(store, organizationId, requested);
+  // MUT-1456 (ADR-475): an Owed sits only on a project with its own customer; a Received may sit on one with none.
+  if (kind === 'owed' && resolved.projectId) {
+    const project = await store.projects.getById(organizationId, resolved.projectId);
+    if (project && project.customerId === null) throw validationError('PROJECT_CUSTOMER_MISMATCH', 'An Owed needs a project with a customer', { field: 'projectId' });
+  }
   if (kind === 'owed' && rules.owedNeedsMatter && !resolved.projectId) {
     throw validationError('PROJECT_REQUIRED_FOR_OWED', 'Owed requires a matter', { field: 'projectId' });
   }
@@ -68,8 +74,9 @@ export async function resolveIncomeLinks(store: LedgerStore, organizationId: str
     // Malafat allocates only within a payment's currency, and a matter's receivables are in its currency: a capture in
     // another currency could never be allocated to them. (A client-only capture is not checked — a client has no one
     // currency — and a matter's currency can still change until it has an agreement; both accepted in the review.)
+    // MUT-1456 (ADR-475 decision 4): kept, as it only ever applied here; a person's own projects never had it.
     const project = resolved.projectId ? await store.projects.getById(organizationId, resolved.projectId) : null;
-    if (project && project.currency !== currency) throw validationError('CURRENCY_MISMATCH', `This matter is in ${project.currency}`, { field: 'currency', projectCurrency: project.currency });
+    if (project && project.currency !== null && project.currency !== currency) throw validationError('CURRENCY_MISMATCH', `This matter is in ${project.currency}`, { field: 'currency', projectCurrency: project.currency });
   }
   return resolved;
 }
@@ -78,6 +85,13 @@ async function resolveLinks(store: LedgerStore, organizationId: string, requeste
   if (requested.projectId) {
     const project = await store.projects.getById(organizationId, requested.projectId);
     if (!project) throw validationError('PROJECT_NOT_FOUND', 'No such project in this profile', { field: 'projectId' });
+    // MUT-1456 (ADR-475): a project with no customer keeps the capture's own customer, if it names one.
+    if (project.customerId === null) {
+      if (!requested.customerId) return { customerId: null, projectId: project.id };
+      const customer = await store.customers.getById(organizationId, requested.customerId);
+      if (!customer) throw validationError('CUSTOMER_NOT_FOUND', 'No such client in this profile', { field: 'customerId' });
+      return { customerId: customer.id, projectId: project.id };
+    }
     if (requested.customerId && requested.customerId !== project.customerId) {
       throw validationError('PROJECT_CUSTOMER_MISMATCH', 'The project belongs to another client', { field: 'customerId' });
     }
