@@ -27,17 +27,19 @@ export interface FeatureEntry {
   /** Where it may be shown. */
   surfaces: readonly PromptSurface[];
   /**
-   * The guide the Show me how button opens: the id of a guide file in the portal's `src/content/guides/`, or null when
-   * there is none (the banner then has no Show me how). A test checks every id here names a file there.
+   * The guide the Show me how button opens, per surface: the id of a guide file in the portal's `src/content/guides/`
+   * whose `surfaces` include that surface. A surface without one gets `guideId: null` (the tip then has no Show me how).
+   * A test checks every id here names a file there, on its surface (MUT-1522).
    */
-  guideId: string | null;
+  guides: Readonly<Partial<Record<PromptSurface, string>>>;
 }
 
 /** In priority order: the first eligible entry wins. */
 export const FEATURE_CATALOG: readonly FeatureEntry[] = [
-  { id: 'scan', momentId: 'tip.scan', surfaces: ['portal', 'phone'], guideId: null },
-  { id: 'bankTexts', momentId: 'tip.bank_texts', surfaces: ['phone'], guideId: null },
-  { id: 'portal', momentId: 'tip.portal', surfaces: ['phone'], guideId: null },
+  // The portal's scan guide is MUT-1523; the phone's portal guide is MUT-1524.
+  { id: 'scan', momentId: 'tip.scan', surfaces: ['portal', 'phone'], guides: { phone: 'scan-a-receipt' } },
+  { id: 'bankTexts', momentId: 'tip.bank_texts', surfaces: ['phone'], guides: { phone: 'share-a-bank-text' } },
+  { id: 'portal', momentId: 'tip.portal', surfaces: ['phone'], guides: {} },
 ];
 
 /** At most one feature prompt in this many days, across every `feature.*` key. */
@@ -136,7 +138,7 @@ function dueAndTriggered(input: FeaturePromptInput): FeaturePrompt[] {
     const policy = promptPolicy(key);
     if (!policy || !promptView(resolvePrompt(input.stored, key), policy, input.now).due) continue;
     if (!eligible(entry.id, input)) continue;
-    out.push({ id: entry.id, key, guideId: entry.guideId });
+    out.push({ id: entry.id, key, guideId: entry.guides[input.surface] ?? null });
   }
   return out;
 }

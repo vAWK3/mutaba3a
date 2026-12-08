@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Tips link their guides per surface (MUT-1522, epic MUT-1222)
+**Why:** every tip had `guideId: null`, so no tip offered Show me how although guides now exist for two of them.
+- `FEATURE_CATALOG` takes `guides` per surface instead of one `guideId`; the API sends a surface only a guide that surface has. Phone: scan → `scan-a-receipt`, bank texts → `share-a-bank-text`. Portal scan tip has none until MUT-1523; the phone's portal tip none until MUT-1524.
+- Test: every linked guide is a file whose `surfaces` include the surface it is linked for.
+- No API shape change (`guideId` stays), no migration, no events.
+- Files: `server/src/prompts/feature-catalog.ts`, `server/src/prompts/__tests__/feature-catalog.test.ts`.
+
 ## 2026-12-08 — Privacy policy: writing to support (MUT-1238, approved by Basel 2026-12-08)
 **Why:** the support desk keeps threads, a context line; the policy must say what, how long, and that it goes with the account before `support_desk` goes on.
 - New section `landing.privacyPolicy.support` (en, ar) after "How we time tips and notices"; "Last updated" is now December 8, 2026. Pinned in `PrivacyPolicyPage.test.tsx`. Hebrew draft on the Review Desk only (the website policy has no Hebrew source).

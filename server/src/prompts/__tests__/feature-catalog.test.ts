@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { promptPolicy } from '../policy.js';
@@ -24,6 +24,13 @@ describe('nextFeaturePrompt', () => {
     expect(nextFeaturePrompt(input({ facts: { missingReceipts: 5 } }))).toEqual({ id: 'scan', key: 'feature.scan', guideId: null });
     expect(nextFeaturePrompt(input({ surface: 'phone', facts: { missingReceipts: 9 } }))?.id).toBe('scan');
     expect(nextFeaturePrompt(input({ facts: { missingReceipts: 4 } }))).toBeNull();
+  });
+
+  it('Show me how: each surface gets only the guide it has (MUT-1522)', () => {
+    expect(nextFeaturePrompt(input({ surface: 'phone', facts: { missingReceipts: 5 } }))?.guideId).toBe('scan-a-receipt');
+    expect(nextFeaturePrompt(input({ surface: 'portal', facts: { missingReceipts: 5 } }))?.guideId).toBeNull();
+    expect(nextFeaturePrompt(input({ surface: 'phone', facts: { handEntered: 3 } }))?.guideId).toBe('share-a-bank-text');
+    expect(nextFeaturePrompt(input({ surface: 'phone', facts: { periodReviewedOnPhone: true } }))?.guideId).toBeNull();
   });
 
   it('scan: never while the Get started card shows the scan step; once the step is done or the card gone, it can', () => {
@@ -96,7 +103,13 @@ describe('FEATURE_CATALOG', () => {
     expect(FEATURE_CATALOG.map((e) => e.id)).toEqual(['scan', 'bankTexts', 'portal']);
   });
 
-  it('every guideId names a guide file in the portal (src/content/guides/<id>.json)', () => {
-    for (const entry of FEATURE_CATALOG) if (entry.guideId !== null) expect(existsSync(resolve(__dirname, `../../../../src/content/guides/${entry.guideId}.json`))).toBe(true);
+  it('every linked guide is a guide file (src/content/guides/<id>.json) shown on the surface it is linked for', () => {
+    for (const entry of FEATURE_CATALOG) {
+      for (const [surface, id] of Object.entries(entry.guides)) {
+        expect(entry.surfaces).toContain(surface);
+        const guide = JSON.parse(readFileSync(resolve(__dirname, `../../../../src/content/guides/${id}.json`), 'utf8')) as { surfaces: string[] };
+        expect(guide.surfaces, `${entry.id} → ${id} on ${surface}`).toContain(surface);
+      }
+    }
   });
 });
