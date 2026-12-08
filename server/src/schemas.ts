@@ -2169,6 +2169,12 @@ export const MeSchema = z
      * /v1/books-check/latest. Views show no books-check entry point while this is absent. Additive since 1.286.0-mut1060.
      */
     booksCheck: z.object({ access: z.enum(['full', 'counts']) }).optional(),
+    /**
+     * MUT-1464 (ADR-479): true when any of the person's support threads has a staff reply they have not seen (the same rule as
+     * `unread` in GET /v1/support/threads; a note never counts). Present only while the support desk is on (`support` in features);
+     * absent otherwise and in a delegated Me. Additive since 1.333.0-mut1464.
+     */
+    supportUnread: z.boolean().optional(),
     /** MUT-981: unread messages from the person's accountants; absent when there are none. Additive since 1.266.0-mut981. */
     unreadAccountantMessages: z.number().int().optional(),
     /**

@@ -225,6 +225,7 @@ export const STORE_ACCESS: StoreAccess = {
     createThread: 'sessionOnly',
     getThread: 'sessionOnly',
     listMine: 'sessionOnly',
+    hasUnreadReply: 'sessionOnly',
     queue: 'operator',
     messages: 'sessionOnly',
     appendMessage: 'sessionOnly',

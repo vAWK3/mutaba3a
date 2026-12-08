@@ -443,6 +443,8 @@ components:
                 - counts
           required:
             - access
+        supportUnread:
+          type: boolean
         unreadAccountantMessages:
           type: integer
         securityAlerts:

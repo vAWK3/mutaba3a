@@ -48,6 +48,11 @@ export class MemorySupport implements SupportRepository {
       .slice(0, limit)
       .map(copyThread);
 
+  hasUnreadReply: SupportRepository['hasUnreadReply'] = async (userId) =>
+    [...this.#threads.values()].some(
+      (t) => t.userId === userId && (this.#messages.get(t.id) ?? []).some((m) => m.authorKind === 'staff' && m.kind === 'reply' && (t.personSeenAt === null || m.createdAt.getTime() > t.personSeenAt.getTime())),
+    );
+
   queue: SupportRepository['queue'] = async ({ ownerId, unassigned, priority, statuses, limit, after }) =>
     [...this.#threads.values()]
       .filter((t) => statuses.includes(t.status))

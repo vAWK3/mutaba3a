@@ -58,6 +58,65 @@ describe('Support desk: the switch (MUT-1240 AC 11)', () => {
   });
 });
 
+describe('Support desk: supportUnread on /v1/me (MUT-1464, ADR-479)', () => {
+  const meOf = async (h: Harness, token: string) => read(await get(h, '/v1/me', token));
+  const countCalls = (h: Harness) => {
+    const calls = { n: 0 };
+    const real = h.store.support.hasUnreadReply;
+    h.store.support.hasUnreadReply = async (...args) => {
+      calls.n += 1;
+      return real(...args);
+    };
+    return calls;
+  };
+
+  it('off: the field is absent and no query runs', async () => {
+    const h = harness();
+    const p = await signedIn(h);
+    const calls = countCalls(h);
+    expect(await meOf(h, p.token)).not.toHaveProperty('supportUnread');
+    expect(calls.n).toBe(0);
+  });
+
+  it('on: false with no threads, true after a staff reply, false after seen; one query per /v1/me', async () => {
+    const h = harness(ON);
+    const p = await signedIn(h);
+    const op = await operator(h);
+    const calls = countCalls(h);
+    expect((await meOf(h, p.token)).supportUnread).toBe(false);
+    expect(calls.n).toBe(1);
+    const a = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
+    const b = await read(await ask(h, p.token, { category: 'money', body: 'Total?' }));
+    expect((await meOf(h, p.token)).supportUnread).toBe(false);
+    minutes(h, 5);
+    await staff(h, op.token, a.id, { kind: 'reply', body: 'Tap Add.' });
+    minutes(h, 5);
+    await staff(h, op.token, b.id, { kind: 'reply', body: 'Checking.' });
+    expect((await meOf(h, p.token)).supportUnread).toBe(true);
+    await post(h, `/v1/support/threads/${a.id}/seen`, p.token);
+    expect((await meOf(h, p.token)).supportUnread).toBe(true);
+    await post(h, `/v1/support/threads/${b.id}/seen`, p.token);
+    expect((await meOf(h, p.token)).supportUnread).toBe(false);
+    minutes(h, 5);
+    await staff(h, op.token, a.id, { kind: 'reply', body: 'More.' });
+    expect((await meOf(h, p.token)).supportUnread).toBe(true);
+  });
+
+  it('a staff note never makes it true, and another person’s reply never counts', async () => {
+    const h = harness(ON);
+    const p = await signedIn(h);
+    const other = await signedIn(h);
+    const op = await operator(h);
+    const mine = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
+    const theirs = await read(await ask(h, other.token, { category: 'how_to', body: 'Hi' }));
+    minutes(h, 5);
+    await staff(h, op.token, mine.id, { kind: 'note', body: 'internal' });
+    await staff(h, op.token, theirs.id, { kind: 'reply', body: 'Hello' });
+    expect((await meOf(h, p.token)).supportUnread).toBe(false);
+    expect((await meOf(h, other.token)).supportUnread).toBe(true);
+  });
+});
+
 describe('Support desk: a person’s threads (MUT-1240 AC 2, 4, 5, 6)', () => {
   it('opens a thread with a priority from its category and a reply-by in working hours', async () => {
     const h = harness(ON);
