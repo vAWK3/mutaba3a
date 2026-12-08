@@ -1,6 +1,6 @@
 import type { UserLocale } from '../../repositories/ports.js';
 import type { SupportCategory } from '../../support/priority.js';
-import type { SupportAlertMailVars, SupportReplyBy, TemplateVars } from '../ports.js';
+import type { SupportAlertMailVars, SupportReplyBy, SupportWeeklyNumbers, TemplateVars } from '../ports.js';
 import { mailDay } from './copy.js';
 import type { CustomerMailBody } from './layout.js';
 import { savedTime } from './pilot-end-copy.js';
@@ -76,5 +76,40 @@ export function supportAlertBody(stage: SupportAlertStage, v: SupportAlertMailVa
     details,
     action: { label: w.open, href: v.link },
     ...(v.incidentProcedure ? { outro: [[`${w.incident}: `, { ltr: v.incidentProcedure }]] } : {}),
+  };
+}
+
+const WEEKLY_WORDS = {
+  ar: { title: 'أرقام الدعم', was: 'قبلها', opened: 'رسائل جديدة', within: 'ضمن الموعد', p1: 'وسيط الرد الأول P1', perCustomer: 'رسائل لكل عميل نشط', cost: 'الكلفة لكل عميل نشط', outcomes: 'إصلاح · دليل · جواب', min: 'د' },
+  en: { title: 'Support numbers', was: 'was', opened: 'Opened', within: 'Within promise', p1: 'P1 median first reply', perCustomer: 'Threads per active customer', cost: 'Cost per active customer', outcomes: 'Fix · guide · answer', min: 'min' },
+  he: { title: 'מספרי התמיכה', was: 'קודם', opened: 'פניות חדשות', within: 'בתוך המועד', p1: 'חציון מענה ראשון P1', perCustomer: 'פניות ללקוח פעיל', cost: 'עלות ללקוח פעיל', outcomes: 'תיקון · מדריך · תשובה', min: 'דק׳' },
+} as const;
+
+const NO_VALUE = '–';
+const number = (n: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(n);
+
+/** One row: "this week · was last". `null` is a dash. */
+function weeklyRow(label: string, pick: (n: SupportWeeklyNumbers) => string | null, v: TemplateVars['support-weekly'], locale: UserLocale): { label: string; value: string } {
+  return { label, value: `${pick(v.last) ?? NO_VALUE} · ${WEEKLY_WORDS[locale].was} ${pick(v.before) ?? NO_VALUE}` };
+}
+
+/** MUT-1246 (ADR-478): Monday's numbers to an operator: last week against the week before, nothing but numbers. */
+export function supportWeeklyBody(v: TemplateVars['support-weekly'], locale: UserLocale): CustomerMailBody {
+  const w = WEEKLY_WORDS[locale];
+  const range = `${mailDay(v.from, locale)} – ${mailDay(v.to, locale)}`;
+  const shekels = (minor: number | null) => (minor === null ? null : `₪${number(minor / 100)}`);
+  return {
+    subject: `${w.title} · ${range}`,
+    preheader: `${w.opened}: ${v.last.opened}`,
+    headline: w.title,
+    intro: [[range]],
+    details: [
+      weeklyRow(w.opened, (n) => String(n.opened), v, locale),
+      weeklyRow(w.within, (n) => (n.withinPromisePercent === null ? null : `${n.withinPromisePercent}%`), v, locale),
+      weeklyRow(w.p1, (n) => (n.p1MedianMinutes === null ? null : `${n.p1MedianMinutes} ${w.min}`), v, locale),
+      weeklyRow(w.perCustomer, (n) => (n.threadsPerCustomer === null ? null : number(n.threadsPerCustomer)), v, locale),
+      weeklyRow(w.cost, (n) => shekels(n.costPerCustomerMinor), v, locale),
+      weeklyRow(w.outcomes, (n) => `${n.outcomes.product_fix} · ${n.outcomes.guide} · ${n.outcomes.answer}`, v, locale),
+    ],
   };
 }

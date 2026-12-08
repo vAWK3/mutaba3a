@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { address, askSupport, liveSession, markOperator, operatorAccount, outbox, mailTo, runSupportSweep, seedSupportReplyAddress, seedSupportReplyBy, sendSupportMail, supportThreadOf } from '../../support/selfService';
+import { address, askSupport, liveSession, markOperator, operatorAccount, outbox, mailTo, runSupportSweep, runSupportWeekly, seedSupportReplyAddress, seedSupportReplyBy, sendSupportMail, supportThreadOf } from '../../support/selfService';
 
 /**
  * MUT-1374 (ADR-476): the support desk's mail and sweep on the live dev API (support/selfservice-live.mjs): no portal
@@ -76,5 +76,32 @@ test('Answering a support email lands in the same thread, and a stranger cannot 
     const result = await sendSupportMail({ from: address('support-stranger'), to: replyTo, body: 'Let me in.' });
     expect(result.outcome).toBe('opened_unverified');
     expect((await supportThreadOf(session, thread.id)).messages).toHaveLength(2);
+  });
+});
+
+test('Monday\'s support numbers reach an operator once, as numbers only', { tag: '@portal-selfservice.support.weekly-mail' }, async ({ step }) => {
+  const operatorEmail = address('support-weekly-operator');
+  const personEmail = address('support-weekly');
+  await step('An operator exists and a person asked for help with a question', async () => {
+    const operator = await operatorAccount(operatorEmail, 'en', PASSWORD);
+    markOperator(operator.id);
+    await operatorAccount(personEmail, 'en', PASSWORD);
+    await askSupport(await liveSession(personEmail, PASSWORD), 'how_to', QUESTION);
+  });
+  await step('The weekly job runs', async () => {
+    const summary = await runSupportWeekly();
+    expect(summary.sent).toBeGreaterThanOrEqual(1);
+  });
+  await step('Open the operator\'s mail: the week\'s numbers, each beside the week before, and none of the question', async () => {
+    const mail = await mailTo(operatorEmail, 'support-weekly');
+    expect(mail.subject).toMatch(/^Support numbers · /);
+    for (const row of ['Opened', 'Within promise', 'P1 median first reply', 'Threads per active customer', 'Cost per active customer', 'Fix · guide · answer']) expect(mail.text).toContain(`${row}: `);
+    expect(mail.text).toContain(' · was ');
+    expect(mail.text).not.toContain('5521');
+    expect(mail.text).not.toContain('expense');
+  });
+  await step('The weekly job runs again: no second mail', async () => {
+    await runSupportWeekly();
+    expect((await outbox(operatorEmail)).filter((m) => m.template === 'support-weekly')).toHaveLength(1);
   });
 });

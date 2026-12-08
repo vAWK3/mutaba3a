@@ -143,6 +143,16 @@ export class MemorySupport implements SupportRepository {
     return true;
   };
 
+  metricRows: SupportRepository['metricRows'] = async ({ from, to }) => {
+    const inRange = (d: Date) => d.getTime() >= from.getTime() && d.getTime() < to.getTime();
+    const threads = [...this.#threads.values()];
+    return {
+      opened: threads.filter((t) => inRange(t.createdAt)).map(({ createdAt, channel, category, priority, replyBy, firstReplyAt }) => ({ createdAt, channel, category, priority, replyBy, firstReplyAt })),
+      closedOutcomes: threads.flatMap((t) => (t.status === 'closed' && t.outcome !== null && t.closedAt !== null && inRange(t.closedAt) ? [t.outcome] : [])),
+      staffReplies: [...this.#messages.values()].flat().filter((m) => m.kind === 'reply' && m.authorKind === 'staff' && inRange(m.createdAt)).length,
+    };
+  };
+
   purgeBefore: SupportRepository['purgeBefore'] = async (cutoff) => {
     const gone = [...this.#threads.values()].filter((t) => t.lastMessageAt.getTime() < cutoff.getTime());
     for (const t of gone) {

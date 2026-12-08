@@ -13,6 +13,9 @@ paths:
   - server/src/support/reply-parser.ts
   - server/src/support/sweep.ts
   - server/src/routes/support-sweep.ts
+  - server/src/support/weekly.ts
+  - server/src/support/metrics.ts
+  - server/src/routes/operator-support-metrics.ts
   - server/src/email/templates/support-copy.ts
   - server/src/push/messages.ts
 features:
@@ -57,3 +60,20 @@ features:
     expect:
       - The answer is the last message in the person's thread, without the quoted mail
       - The thread has two messages after the stranger's mail, and a separate thread was opened for the stranger
+  - id: weekly-mail
+    title: Monday's support numbers reach an operator once, as numbers only
+    tier: secondary
+    # MUT-1246 (epic MUT-1238, ADR-478): no screen; the Scheduler job's route runs with the QA job token and the mail is read from
+    # the dev outbox. The operator console page for these numbers is a later ticket.
+    paths:
+      - server/src/email/templates/support-copy.ts
+      - server/src/repositories/prisma-support.ts
+    steps:
+      - An operator exists and a person asked for help with a question
+      - The weekly job runs
+      - Open the operator's mail
+      - The weekly job runs again
+    expect:
+      - The operator gets one "Support numbers" mail naming last week's days, with rows for opened, within promise, P1 median, per customer, cost and outcomes, each beside the week before
+      - The mail carries none of the question and no name
+      - The second run sends no second mail

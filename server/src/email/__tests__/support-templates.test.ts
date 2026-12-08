@@ -96,3 +96,46 @@ describe('support-alert-p1 and support-nudge', () => {
     expect(renderMail('support-nudge', 'he', { ...ALERT, stage: 'late' }).html).toContain('dir="rtl"');
   });
 });
+
+/** MUT-1246 (ADR-478): Monday's numbers: this week against last, dashes for what could not be measured, nothing but numbers. */
+describe('support-weekly', () => {
+  const none = { opened: 0, withinPromisePercent: null, p1MedianMinutes: null, threadsPerCustomer: null, costPerCustomerMinor: null, outcomes: { product_fix: 0, guide: 0, answer: 0 } };
+  const WEEK = {
+    from: { year: 2026, month: 12, day: 1 },
+    to: { year: 2026, month: 12, day: 7 },
+    last: { opened: 12, withinPromisePercent: 92, p1MedianMinutes: 95, threadsPerCustomer: 0.4, costPerCustomerMinor: 250, outcomes: { product_fix: 2, guide: 4, answer: 6 } },
+    before: none,
+  };
+
+  it.each(LOCALES)('names the week and puts each number beside the week before in %s', (locale) => {
+    const mail = renderMail('support-weekly', locale, WEEK);
+    expect(mail.text).toContain(mailDay(WEEK.from, locale));
+    expect(mail.text).toContain(mailDay(WEEK.to, locale));
+    expect(mail.text).toMatch(/12 · \S+ 0/);
+    expect(mail.text).toContain('92% · ');
+    expect(mail.text).toContain('0.4 · ');
+    expect(mail.text).toContain('₪2.5 · ');
+    expect(mail.text).toContain('2 · 4 · 6 · ');
+    expect(mail.text).toContain('– ');
+  });
+
+  it('writes minutes and a dash for what is not measured, in English', () => {
+    const text = renderMail('support-weekly', 'en', WEEK).text;
+    expect(text).toContain('P1 median first reply: 95 min · was –');
+    expect(text).toContain('Within promise: 92% · was –');
+  });
+
+  it('is right to left in Arabic and Hebrew, carries no link and no button, and never a name or a text', () => {
+    expect(renderMail('support-weekly', 'ar', WEEK).html).toContain('dir="rtl"');
+    expect(renderMail('support-weekly', 'he', WEEK).html).toContain('dir="rtl"');
+    for (const locale of LOCALES) {
+      const mail = renderMail('support-weekly', locale, WEEK);
+      expect(mail.html).not.toContain('<a ');
+      expect(mail.text).not.toMatch(/https?:/);
+    }
+  });
+
+  it('writes the Arabic month the Levantine way', () => {
+    expect(renderMail('support-weekly', 'ar', WEEK).text).toContain('كانون الأول');
+  });
+});

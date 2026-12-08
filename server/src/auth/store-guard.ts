@@ -245,6 +245,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1242: the inbound mail job's lookups (the unguarded base store).
     byReplyTokenHash: 'operator',
     externalIdSeen: 'operator',
+    // MUT-1246: the support numbers read counts across people (the operator's and the weekly job's, on the unguarded base store).
+    metricRows: 'operator',
   },
   productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their

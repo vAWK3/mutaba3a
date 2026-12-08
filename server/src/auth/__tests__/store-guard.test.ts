@@ -438,6 +438,7 @@ describe('STORE_ACCESS', () => {
       'support.createSavedReply',
       'support.deleteSavedReply',
       'support.externalIdSeen',
+      'support.metricRows',
       'support.nudgeCandidates',
       'support.operators',
       'support.purgeBefore',

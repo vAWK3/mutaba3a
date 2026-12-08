@@ -27568,6 +27568,24 @@ components:
         - nudgedDueSoon
         - nudgedLate
         - purged
+    SupportWeeklySummary:
+      type: object
+      properties:
+        from:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        to:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        operators:
+          type: integer
+        sent:
+          type: integer
+      required:
+        - from
+        - to
+        - operators
+        - sent
     OperatorSupportQueue:
       type: object
       properties:
@@ -28151,6 +28169,145 @@ components:
         - sources
         - refused
         - locale
+    SupportMetrics:
+      type: object
+      properties:
+        from:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        to:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        timezone:
+          type: string
+        opened:
+          type: object
+          properties:
+            total:
+              type: integer
+            byChannel:
+              type: object
+              properties:
+                web:
+                  type: integer
+                ios:
+                  type: integer
+                android:
+                  type: integer
+                email:
+                  type: integer
+            byCategory:
+              type: object
+              properties:
+                signin:
+                  type: integer
+                money:
+                  type: integer
+                tax_authority:
+                  type: integer
+                security:
+                  type: integer
+                how_to:
+                  type: integer
+                billing:
+                  type: integer
+                idea:
+                  type: integer
+                other:
+                  type: integer
+          required:
+            - total
+            - byChannel
+            - byCategory
+        firstReply:
+          type: object
+          properties:
+            measured:
+              type: integer
+              description: Threads opened in the range that were answered or are past their reply-by time.
+            withinPromise:
+              type: integer
+            withinPromisePercent:
+              type: integer
+              nullable: true
+          required:
+            - measured
+            - withinPromise
+            - withinPromisePercent
+        p1MedianFirstReplyWorkingMinutes:
+          type: integer
+          nullable: true
+        p1Answered:
+          type: integer
+        outcomes:
+          type: object
+          properties:
+            product_fix:
+              type: integer
+            guide:
+              type: integer
+            answer:
+              type: integer
+          description: Threads closed in the range, by outcome.
+        topCategories:
+          type: array
+          items:
+            type: object
+            properties:
+              category:
+                $ref: "#/components/schemas/SupportCategory"
+              count:
+                type: integer
+            required:
+              - category
+              - count
+          maxItems: 10
+        activeCustomerMonths:
+          type: number
+          description: Active customers (payers holding a usage counter, as Operator › Usage counts them) summed over the range’s months, each weighted by its days in the range.
+        threadsPerActiveCustomerPerMonth:
+          type: number
+          nullable: true
+        staff:
+          type: object
+          properties:
+            replies:
+              type: integer
+            minutesPerReply:
+              type: integer
+              description: A fixed 10 until time tracking exists.
+            minutes:
+              type: integer
+            basis:
+              type: string
+              enum:
+                - fixed_per_reply
+            hourlyCostMinor:
+              type: integer
+            costPerActiveCustomerMinor:
+              type: integer
+              nullable: true
+              description: Agorot per active customer per month.
+          required:
+            - replies
+            - minutesPerReply
+            - minutes
+            - basis
+            - hourlyCostMinor
+            - costPerActiveCustomerMinor
+      required:
+        - from
+        - to
+        - timezone
+        - opened
+        - firstReply
+        - p1MedianFirstReplyWorkingMinutes
+        - p1Answered
+        - outcomes
+        - topCategories
+        - activeCustomerMonths
+        - threadsPerActiveCustomerPerMonth
+        - staff
     SetReceiptAiRequest:
       type: object
       properties:
@@ -59884,6 +60041,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/support/weekly:
+    post:
+      tags:
+        - Support
+      summary: "Monday 08:00 Jerusalem: mail every operator last week’s support numbers against the week before (Cloud Scheduler)"
+      description: "One mail per operator, in the operator’s locale: threads opened, the share answered within the promise, the P1 median first reply, threads and cost per active customer, and the outcome mix, for the last full Monday-to-Sunday week and the one before. Numbers only, no message text and no names. A retry or a second run in the same week sends nothing more. Additive since 1.332.0-mut1246."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The week and the run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportWeeklySummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The support desk is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/operator/support/threads:
     get:
       tags:
@@ -60508,6 +60698,56 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "502":
           description: SUPPORT_DRAFT_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/metrics:
+    get:
+      tags:
+        - Support
+      summary: "The support numbers over a range of local days: reply times, threads per active customer, outcomes, cost (MUT-1246)"
+      description: "Threads opened by channel and category; the share answered within the promise; the P1 median first reply in working minutes; threads per active customer per month; the outcome mix of the threads closed in the range; the ten busiest categories; and staff minutes × the hourly cost as a cost per active customer per month (staff minutes are a fixed 10 per staff reply until time tracking exists: `staff.basis`). The range is whole days in the desk’s time zone, both ends included (at most 366 days). The numbers hold no message text and no names. Additive since 1.332.0-mut1246."
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: "First local day (the desk’s time zone), included. Default: 27 days before `to`."
+          required: false
+          description: "First local day (the desk’s time zone), included. Default: 27 days before `to`."
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: "Last local day, included. Default: today."
+          required: false
+          description: "Last local day, included. Default: today."
+          name: to
+          in: query
+      responses:
+        "200":
+          description: The numbers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportMetrics"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (`from` after `to`, or more than 366 days)
           content:
             application/json:
               schema:
