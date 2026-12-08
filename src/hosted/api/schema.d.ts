@@ -50163,6 +50163,7 @@ export interface components {
                 /** @enum {string} */
                 access: "full" | "counts";
             };
+            supportUnread?: boolean;
             unreadAccountantMessages?: number;
             securityAlerts?: components["schemas"]["SecurityAlert"][];
             consents?: components["schemas"]["ConsentState"][];

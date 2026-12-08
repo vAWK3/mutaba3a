@@ -277,6 +277,8 @@ export async function buildMe(
   }
   // MUT-1240 (ADR-470): the support desk is open to everyone signed in.
   if (supportOn && !features.includes('support')) features.push('support');
+  // MUT-1464 (ADR-479): the reply dot's source; one EXISTS, and no query at all while the desk is off.
+  const supportUnread = supportOn ? await store.support.hasUnreadReply(user.id) : null;
   // MUT-1456 (ADR-475): projects replace expense groups for everyone at once.
   if (projectsV2On && !features.includes('projects_v2')) features.push('projects_v2');
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
@@ -332,6 +334,8 @@ export async function buildMe(
     ...(receiptAi ? { receiptAi } : {}),
     // MUT-1060 (D10): from the same billing read: full when any of the person's profiles is covered by a paid plan.
     ...(booksCheckOn ? { booksCheck: { access: booksCheckMeAccess(billingRead ? [...billingRead.entitlements.values()] : []) } } : {}),
+    // MUT-1464 (ADR-479): present (true or false) only while the desk is on; never in a delegated Me.
+    ...(supportUnread !== null ? { supportUnread } : {}),
     // Optional in the shape so a delegated Me (delegatedMe) leaves it out; never empty while the catalog has a person-scope ask.
     ...(consents.length > 0 ? { consents } : {}),
     // MUT-981: only when there are some (absent = 0); never in a delegated Me.

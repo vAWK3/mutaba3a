@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — `supportUnread` on /v1/me for the reply dot (MUT-1464, epic MUT-1238, ADR-479), API 1.333.0-mut1464
+**Why:** the portal island and the phone avatar draw one dot; they should not fetch the thread list on every start, focus and resume.
+- **`GET /v1/me`** gains `supportUnread: boolean`: true when any of the person's threads has a staff reply after their last `seen` (the list's `unread` rule; a note never counts). Present only while `SUPPORT_DESK_ENABLED` is on (then always true or false); absent when off, where no query runs; never in a delegated Me. Additive and optional in the OpenAPI shape.
+- **One query:** `SupportRepository.hasUnreadReply(userId)` (memory; Postgres `EXISTS` over `support_threads` by `userId` then `support_messages` by thread), store guard `sessionOnly`. No migration: `support_threads(userId, lastMessageAt)` and `support_messages(threadId, createdAt)` already exist.
+- **Tests:** `__tests__/support.test.ts` (absent and no call while off; false, true after a staff reply, false after `seen` on every thread, one call per /v1/me; a note and another person's reply never count). Version pins moved to 1.333.0-mut1464.
+- **Files:** `server/src/routes/me.ts`, `schemas.ts`, `support/records.ts`, `repositories/{memory,prisma}-support.ts`, `auth/store-guard.ts`, `app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
+
 ## 2026-12-08 — Support numbers and the Monday mail, dark (MUT-1246, epic MUT-1238, ADR-478), API 1.332.0-mut1246
 **Why:** Basel sees every week whether the promise was kept and whether support is getting cheaper per customer.
 - **`GET /v1/operator/support/metrics?from&to`** (`routes/operator-support-metrics.ts`, `support/metrics.ts`): threads opened by channel and category, first reply within the promise (%), P1 median first reply in working minutes, threads per active customer per month, the outcome mix of the threads closed in the range, the ten busiest categories, and staff minutes (a fixed 10 per staff reply, `staff.basis`) x `hourlyCostMinor` as a cost per active customer per month. Range = local days in the desk's zone, default the last 28, at most 366. Counts only: no text, no name. Always on like the rest of the operator's desk.

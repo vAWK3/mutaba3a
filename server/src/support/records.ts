@@ -123,6 +123,8 @@ export interface SupportRepository {
   getThread(id: string): Promise<SupportThreadRecord | null>;
   /** A person's own threads, latest message first; keyset after (lastMessageAt, id). */
   listMine(input: { userId: string; limit: number; after: { lastMessageAt: Date; id: string } | null }): Promise<SupportThreadRecord[]>;
+  /** MUT-1464 (ADR-479): true when any of the person's threads has a staff `reply` (never a note) after their last `personSeenAt`: one query. */
+  hasUnreadReply(userId: string): Promise<boolean>;
   /** The staff queue: reply-by ascending, then id. */
   queue(filter: SupportQueueFilter): Promise<SupportThreadRecord[]>;
   /** Oldest first. Without `includeNotes`, staff notes are left out (the person's view). */

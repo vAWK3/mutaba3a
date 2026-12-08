@@ -9108,6 +9108,16 @@ Plan `.claude/designs/mut-1238/plan.md` D16; MUT-1244 plan comment. Builds on AD
 ## ADR-473: Issuing is owner or bookkeeper; issuer settings stay with the owner (MUT-1260), 2026-12-07
 Basel, 2026-12-04 (MUT-1260). Overrides the owner-only gate on issuing writes. `issuingProfileOf` takes `'read' | 'issue' | 'settings'`: `issue` (documents, original PDF, cancel a payment request, documents-due writes) passes the owner or a BOOKKEEPER member (`canIssueOn`); `settings` (issuer, defaults, logo, numbering, starting numbers, intro-seen) stays `ownsProfile`. A submitter never issues. One helper, no per-route role lists (FIRM_ROLE_MATRIX `issuing` row).
 
+## ADR-479: `supportUnread` on /v1/me is one EXISTS over the person's threads, present only while the desk is on (MUT-1464, epic MUT-1238), 2026-12-08
+Plan `.claude/designs/mut-1384-1241/plan.md` §6 G2. Builds on ADR-470. Number: renumber at merge if another branch took 479.
+
+1. **Same rule as the list.** `supportUnread` is true when any of the person's threads has a staff `reply` newer than its `personSeenAt` (or none seen yet). A note never counts; another person's thread never counts. It is exactly the list's per-thread `unread`, folded into one boolean.
+2. **One query, no migration.** `SupportRepository.hasUnreadReply(userId)`: a single `EXISTS` over `support_threads` by `userId` (`support_threads_userId_lastMessageAt_idx`) joined to each thread's `support_messages` (`support_messages_threadId_createdAt_idx`). Both indexes exist since MUT-1240; the plan asks for none.
+3. **Absent, not false, while off.** With `SUPPORT_DESK_ENABLED` off the field is left out and no query runs; on, it is always `true` or `false`. A delegated Me (Malafat) never carries it. Optional in the OpenAPI shape, so the Flutter DTO and older clients ignore it.
+4. **Refresh is the client's.** The portal and the phone read it from /v1/me on start, focus, resume and after `seen`; the server adds no push for it.
+
+**Consequences:** API 1.333.0-mut1464. MUT-1384 (portal reply dot, AC 14) and MUT-1241 (phone dot, AC 11) read it instead of fetching the list's first page.
+
 ## ADR-478: Support numbers are counts over local days; active = a usage payer; staff cost is 10 minutes a reply until time tracking (MUT-1246, epic MUT-1238), 2026-12-08
 Plan `.claude/designs/mut-1238/plan.md` D17; MUT-1246 ticket. Builds on ADR-470 and ADR-476. Number: renumber at merge if another branch took 478.
 
