@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PushRequest } from '../push/ports.js';
 import type { PushService } from '../push/service.js';
+import { SUPPORT_CATEGORIES } from '../support/priority.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { get, harness, json, minutes, NEWS_JOB_TOKEN, operator, passwordSignIn, person, post, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
 
@@ -118,6 +119,61 @@ describe('the reply mail (AC 2)', () => {
     h.outbox.clear();
     expect((await staff(h, op.token, thread.thread.id, { kind: 'reply', body: 'Hi' })).status).toBe(201);
     expect(h.outbox.list()).toHaveLength(0);
+  });
+});
+
+describe('the reply push (MUT-1463, ADR-476)', () => {
+  it('a staff reply pushes the signed-in person once: kind support_reply, the category index, the thread id and no text', async () => {
+    const { calls, push } = recordingPush();
+    const h = harness({ ...ON, push });
+    const p = await signedIn(h);
+    const op = await operator(h);
+    const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
+    calls.length = 0;
+    expect((await staff(h, op.token, id, { kind: 'reply', body: 'Secret answer 5521' })).status).toBe(201);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ userId: p.id, request: { kind: 'support_reply', vars: { category: SUPPORT_CATEGORIES.indexOf('how_to') }, data: { threadId: id } } });
+    expect(JSON.stringify(calls)).not.toContain('5521');
+  });
+
+  it('a note, a close and a signed-out thread push nothing', async () => {
+    const { calls, push } = recordingPush();
+    const h = harness({ ...ON, push });
+    const p = await signedIn(h);
+    const op = await operator(h);
+    const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
+    calls.length = 0;
+    await staff(h, op.token, id, { kind: 'note', body: 'Internal' });
+    await post(h, `/v1/operator/support/threads/${id}/status`, op.token, { status: 'closed', outcome: 'answer' });
+    await askPublic(h, { email: 'out@example.test', category: 'how_to', body: 'Question' });
+    const threads = (await read(await get(h, '/v1/operator/support/threads', op.token))).threads;
+    const outThread = threads.find((t: Loose) => t.id !== id);
+    await staff(h, op.token, outThread.id, { kind: 'reply', body: 'Answer' });
+    expect(calls.filter((c) => c.request.kind === 'support_reply')).toHaveLength(0);
+  });
+
+  it('a push that throws does not fail the reply, and the mail still goes', async () => {
+    const push: PushService = { enabled: true, notifyUser: async () => { throw new Error('fcm down'); }, sendTest: async () => [] };
+    const h = harness({ ...ON, push });
+    const p = await signedIn(h);
+    const op = await operator(h);
+    const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
+    expect((await staff(h, op.token, id, { kind: 'reply', body: 'Done.' })).status).toBe(201);
+    expect(mails(h, p.email, 'support-reply')).toHaveLength(1);
+  });
+
+  it('nothing is pushed while the desk is off', async () => {
+    const { calls, push } = recordingPush();
+    const h = harness({ push });
+    const op = await operator(h);
+    const p = await person(h);
+    const thread = await h.store.support.createThread({
+      thread: { userId: p.id, organizationId: null, requesterEmail: null, locale: 'en', category: 'other', priority: 'P2', channel: 'web', context: null, replyBy: new Date('2026-10-28T09:00:00Z'), lastMessageAt: h.clock.now, incidentLink: null, createdAt: h.clock.now },
+      message: { authorKind: 'person', authorUserId: p.id, kind: 'message', body: 'x', draftUsed: false, createdAt: h.clock.now },
+    });
+    calls.length = 0;
+    await staff(h, op.token, thread.thread.id, { kind: 'reply', body: 'Hi' });
+    expect(calls).toHaveLength(0);
   });
 });
 

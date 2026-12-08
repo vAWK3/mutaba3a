@@ -9250,5 +9250,7 @@ Plan `.claude/designs/mut-1238/plan.md` D11-D13; MUT-1374 plan and review commen
 8. **Template ids are hyphenated** (`support-received`), as every other id, not the ticket's `support_received`.
 9. **Links not yet routed.** The person's link is `{portal}/support/{threadId}` and the console's `{portal}/operator/support/{threadId}`: S1c and S1d must register those routes before `support_desk` goes on.
 
-**Consequences:** API 1.327.0-mut1374. Retention purge runs every 10 minutes on an unindexed `lastMessageAt`; fine at today's volume, index it if the table grows.
+10. **Amended by MUT-1463 (2026-12-08): the reply push is sent.** `staffReplied` (a reply, never a note) now also pushes the person with `support_reply` beside the mail: `vars.category` = the index in `SUPPORT_CATEGORIES`, `data.threadId`, `kind` added by the push service; the category label only, never the text. Account requesters only (a signed-out thread has no phone); best effort and silent with the desk (`guarded`, like the mail); a person with no live phone gets nothing from the push service. There is no per-person push setting in the API: the live device row (the phone's own permission and sign-in) is the setting. The push does not go through the moments budget (no `momentId`): it answers a person's own question. The phone shows it in the foreground too (its decision, MUT-1241).
+
+**Consequences:** API 1.327.0-mut1374 (1.335.0-mut1463 for item 10). Retention purge runs every 10 minutes on an unindexed `lastMessageAt`; fine at today's volume, index it if the table grows.
 
