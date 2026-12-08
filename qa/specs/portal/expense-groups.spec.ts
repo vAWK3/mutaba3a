@@ -42,10 +42,11 @@ test('Create a trip group and land on it with every expense in its dates, oldest
   const api = world({ groups: [] });
   const drawer = page.getByRole('dialog', { name: 'New group' });
 
-  await step('Open Expenses and choose the Groups tab', async () => {
+  await step('Open Expenses and choose Groups from the ✦ menu', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Groups' }).click();
-    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Groups' })).toHaveAttribute('aria-current', 'page');
+    await page.getByRole('button', { name: 'Special features' }).click();
+    await page.getByRole('menuitem', { name: /^Groups/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses/groups$`));
     await expect(page.getByRole('heading', { name: "Group a trip's spending" })).toBeVisible();
   });
 

@@ -484,7 +484,8 @@ test('saving an Owed offers its tax invoice, which takes the Owed over; the sett
     await income.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
     await income.getByRole('button', { name: 'Save income' }).click();
     await expect(toast).toContainText('Saved');
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
     await toast.getByRole('button', { name: 'Issue a tax invoice' }).click();
     await expect(issue).toBeVisible();

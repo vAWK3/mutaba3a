@@ -26,7 +26,7 @@ describe('destinationsFor (DR2: a submitter’s nav is Expenses only)', () => {
     expect(destinationsFor(submitter).map((d) => d.key)).toEqual(['expenses']);
   });
 
-  it('gives every other profile the four; Firm is in the chip's sheet, not the pill (MUT-1430)', () => {
+  it('gives every other profile the four; Firm is in the chip sheet, not the pill (MUT-1430)', () => {
     for (const p of [plain, bookkeeper, owner]) expect(destinationsFor(p).map((d) => d.key)).toEqual(ALL);
     expect(ALL).toEqual(['home', 'income', 'expenses', 'customers']);
   });

@@ -9075,6 +9075,17 @@ Basel, 2026-12-07, Model 2 from the epic inbox (study `ia.html`). Number: ADR-47
 7. **Accountant messages** show in the sheet for every profile where the person has received any: the API has no profile on a message.
 
 
+## ADR-474: Shell v1: the pill is Home · Income · Expenses · Customers, ✦ Special is a corner menu, Firm lives in the profile chip (MUT-1430, epic MUT-1404; overrides ADR-426 decisions 2-3), 2026-12-08
+Basel, 2026-12-08, shell B refined (artifact Vn3ZiiwWgZjNDrvURFCPas, `.claude/designs/nav-shell/plan.md`).
+
+**Override log.** What changes: ADR-426 d2 (nav Home, Income, Received, Spent, Clients, Firm) and d3 (Received is the nav label for Money in). Why: the shell should name the two directions, and views name the state; six items and a destination for a page used rarely crowded a 375 px phone in ar and he. What replaces it: the decisions below. Who and when: Basel, 2026-12-08. The page title stays **Money in**.
+1. **The pill has four items:** Home, **Income** (`/owed`), **Expenses** (`/expenses`), **Customers** (`/clients`). Destination keys: `home`, `income`, `expenses`, `customers`. ar الرئيسية · الدخل · المصاريف · الزبائن, he ראשי · הכנסות · הוצאות · לקוחות. Received and Firm leave the pill; a firm submitter's pill is Expenses only (unchanged).
+2. **Income's tabs** (`pages/views/incomeTabs.ts`): Owed · Invoices (where the inbox is on) · Received (`/payments`) · To issue (`/documents/to-issue`, where issuing is on and not issued elsewhere) · Documents (`/documents/issued`, else `/documents`). `/payments`, `/receivables`, `/documents*` and `/owed/invoices` light Income; Clients loses its Documents row; Received loses its Currency exchange row.
+3. **Expenses** keeps its tabs minus Groups; `/expenses/*`, `/check`, `/bills`, `/statements*` and `/needs-receipt` light Expenses.
+4. **✦ Special is a corner menu, not a page** (no `/special` route), a 44 px butter corner beside Reports (`--warning-subtle` / `--warning`, the icon `special.svg`, `SpecialCorner`). Rows: icon, name, one line: **Currency exchange** (`/conversions`) and **Groups** (`/expenses/groups`, not for a firm submitter). A popover under the corner on a desktop, a bottom sheet under 760 px; its state is `?special=1` (a shell overlay key, as ADR-472 d4). Hidden when no row applies. The accounting file joins when MUT-1162 ships. `/conversions` and `/firm*` light no destination (`NO_DESTINATION`).
+5. **Firm** is a row in the chip sheet's This profile group, for a firm's owner and bookkeeper (`maySeeFirmPage`); the `/firm*` paths are unchanged.
+6. **Old paths all work** (ADR-192 E1); switching profile keeps the section (ADR-472 d3), and `/payments`, `/documents` keep landing in Income.
+
 ## ADR-470: The support desk is its own data model, person-scoped; support writes are exempt from the operator step-up by one prefix; the context pack is an allow-list (MUT-1240, epic MUT-1238), 2026-12-07
 Plan `.claude/designs/mut-1238/plan.md` D1-D10, D14 (planner, 2026-12-07); design `docs/designs/support-system.md` (approved 2026-12-04). Basel 2026-12-07: "two handles": support belongs to the person (the account, one email), not to a profile. Number: ADR-469 is MUT-1352's; renumber at merge if another branch took this one.
 

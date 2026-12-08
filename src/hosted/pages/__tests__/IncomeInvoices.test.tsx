@@ -68,7 +68,7 @@ describe('the Invoices tab (AC1, 1a)', () => {
 
   it('says only Invoices when nothing waits', async () => {
     inboxPortal(OWED, { counts: () => ok({ toReview: 0, reading: 0 }) });
-    expect(within(await tabs()).getByRole('link', { name: 'Invoices' })).toBeInTheDocument();
+    expect(await within(await tabs()).findByRole('link', { name: 'Invoices' })).toBeInTheDocument();
   });
 
   it.each<[string, InboxWorld]>([
@@ -92,7 +92,7 @@ describe('the Invoices tab (AC1, 1a)', () => {
 
   it('keeps the tab, without a number, when the counts fail for another reason', async () => {
     inboxPortal(OWED, { counts: () => fail(500, 'UNKNOWN') });
-    expect(within(await tabs()).getByRole('link', { name: 'Invoices' })).toBeInTheDocument();
+    expect(await within(await tabs()).findByRole('link', { name: 'Invoices' })).toBeInTheDocument();
   });
 });
 

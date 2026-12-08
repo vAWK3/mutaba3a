@@ -21,8 +21,8 @@ const AR_HOSTED = (
   JSON.parse(fs.readFileSync(path.join(portalI18n, 'ar.json'), 'utf8')) as {
     hosted: {
       shell: { sections: string };
-      destinations: Record<'owed' | 'paid' | 'spent' | 'clients', string>;
-      deeper: Record<'receivables' | 'conversions' | 'documents', { label: string }>;
+      destinations: Record<'income' | 'expenses' | 'customers', string>;
+      special: { label: string; exchange: { name: string } };
       conversions: { title: string };
     };
   }
@@ -32,8 +32,9 @@ const AR = AR_HOSTED.shell;
 const C1 = customer(0).id;
 const C2 = customer(1).id;
 const C3 = customer(2).id;
-/** MUT-424: the four destinations, each page titled with its tab's word; MUT-657: home first. */
-const DESTINATIONS = ['Home', 'Income', 'Received', 'Spent', 'Clients'] as const;
+/** MUT-424: the destinations, each page titled with its tab's word; MUT-657: home first; MUT-1430: four in the pill (the Customers page is still titled Clients). */
+const DESTINATIONS = ['Home', 'Income', 'Expenses', 'Customers'] as const;
+const HEADING_OF: Record<(typeof DESTINATIONS)[number], string> = { Home: 'Home', Income: 'Income', Expenses: 'Expenses', Customers: 'Clients' };
 
 function seeded() {
   return new FakeApi({
@@ -98,12 +99,12 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     await expect(page.getByRole('table', { name: 'Owed' }).getByRole('row')).toHaveCount(2);
   });
 
-  await step('Visit home and each of the four destinations from the pill', async () => {
+  await step('Visit Home and each destination in the pill', async () => {
     const nav = page.getByRole('navigation', { name: 'Sections' });
     await expect(nav.getByRole('link')).toHaveText([...DESTINATIONS]);
     for (const destination of DESTINATIONS) {
       await nav.getByRole('link', { name: destination, exact: true }).click();
-      await expect(page.getByRole('heading', { level: 1, name: destination === 'Received' ? 'Money in' : destination })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: HEADING_OF[destination] })).toBeVisible();
       await expect(nav.getByRole('link', { name: destination, exact: true })).toHaveAttribute('aria-current', 'page');
     }
   });
@@ -113,9 +114,9 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     await page.getByRole('main').getByRole('button', { name: 'عربي' }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     const nav = page.getByRole('navigation', { name: AR.sections });
-    await expect(nav.getByRole('link', { name: AR_HOSTED.destinations.clients, exact: true })).toBeVisible();
-    await nav.getByRole('link', { name: AR_HOSTED.destinations.received, exact: true }).click();
-    await page.getByRole('link', { name: new RegExp(`^${AR_HOSTED.deeper.conversions.label}`) }).click();
+    await expect(nav.getByRole('link', { name: AR_HOSTED.destinations.customers, exact: true })).toBeVisible();
+    await page.getByRole('button', { name: AR_HOSTED.special.label }).click();
+    await page.getByRole('menuitem', { name: new RegExp(`^${AR_HOSTED.special.exchange.name}`) }).click();
     await expect(page.getByRole('heading', { level: 1, name: AR_HOSTED.conversions.title })).toBeVisible();
     await attachScreenshot(page, 'portal-shell-conversions-ar');
   });
@@ -132,11 +133,9 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
 /** MUT-424: [destination, its one-level-in row, the page it opens, that page's path]. */
 const ONE_LEVEL_IN = [
   ['Income', 'Owed', 'Owed', 'receivables'],
-  ['Received', 'Currency exchange', 'Currency exchange', 'conversions'],
-  ['Clients', 'Documents', 'Documents', 'documents'],
 ] as const;
 
-test('from Income, Received and Clients, the Owed list, Currency exchange and Documents are one link away, and each links back', { tag: '@portal.shell.one-level-in' }, async ({ page, step }) => {
+test('from Income, the Owed list is one link away, lights Income and links back (Currency exchange and Documents moved: MUT-1430)', { tag: '@portal.shell.one-level-in' }, async ({ page, step }) => {
   const api = seeded();
   const nav = page.getByRole('navigation', { name: 'Sections' });
   const main = page.getByRole('main');
@@ -157,7 +156,7 @@ test('from Income, Received and Clients, the Owed list, Currency exchange and Do
 
     await step(`Go back to ${destination} from the page's own link`, async () => {
       await main.getByRole('link', { name: destination, exact: true }).click();
-      await expect(page.getByRole('heading', { level: 1, name: destination === 'Received' ? 'Money in' : destination })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: destination })).toBeVisible();
     });
   }
 
@@ -168,6 +167,38 @@ test('from Income, Received and Clients, the Owed list, Currency exchange and Do
     await expect(arNav.getByRole('link', { name: AR_HOSTED.destinations.income, exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(main.getByRole('link', { name: AR_HOSTED.destinations.income, exact: true })).toBeVisible();
     await attachScreenshot(page, 'portal-shell-receivables-ar');
+  });
+});
+
+test('the ✦ Special corner opens a menu with Currency exchange and Groups, closes with Escape onto the corner, and opens Currency exchange', { tag: '@portal.shell.special-menu' }, async ({ page, step }) => {
+  const api = seeded();
+  const corner = page.getByRole('button', { name: 'Special features' });
+
+  await step('Open Expenses and press the ✦ corner', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await expect(corner).toHaveAttribute('aria-haspopup', 'menu');
+    await corner.click();
+    await expect(page.getByRole('menu', { name: 'Special features' })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses\\?special=1$`));
+    await attachScreenshot(page, 'portal-special-menu-en');
+  });
+
+  await step('Read the rows, then press Escape', async () => {
+    await expect(page.getByRole('menuitem')).toHaveText([
+      "Currency exchangeLog a currency trade at the bank's rate",
+      "GroupsKeep a trip's or a project's spending together",
+    ]);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(corner).toBeFocused();
+  });
+
+  await step('Press ✦ again and choose Currency exchange', async () => {
+    await corner.click();
+    await page.getByRole('menuitem', { name: /^Currency exchange/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/conversions$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Currency exchange' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Sections' }).locator('[aria-current="page"]')).toHaveCount(0);
   });
 });
 
@@ -684,7 +715,8 @@ test('the You island is the person only, opens You › Account lit, and a second
 
   await step('Open You again, then leave it from a tab', async () => {
     await island.click();
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/payments$`));
     await expect(island).not.toHaveAttribute('aria-current', 'page');
   });
@@ -736,7 +768,6 @@ const lastTransition = async (page: Page) => {
 test('pages slide by depth, mirrored in Arabic, the You page grows from the island, and reduced motion cross-fades', { tag: '@portal.shell.page-motion' }, async ({ page, step }) => {
   const api = seeded();
   await watchViewTransitions(page);
-  const nav = page.getByRole('navigation', { name: 'Sections' });
 
   await step('Open Owed: the browser takes view-transition types, as the router checks them', async () => {
     await page.setViewportSize(DESKTOP);
@@ -758,7 +789,7 @@ test('pages slide by depth, mirrored in Arabic, the You page grows from the isla
   });
 
   await step('Tab to tab cross-fades', async () => {
-    await nav.getByRole('link', { name: 'Received', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
     expect(await lastTransition(page)).toEqual({ types: ['fade'], incoming: ['hp-vt-fade-in'] });
   });
 
@@ -821,7 +852,7 @@ test('with reduced transparency the pill and the island are solid, with no blur'
   });
 });
 
-test('the keyboard meets Reports, the profile chip, Home and the four tabs, then the island, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
+test('the keyboard meets Reports, the ✦ corner, the profile chip, Home and the three tabs, then the island, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
   const api = seeded();
   const focused = () =>
     page.evaluate(() => {
@@ -841,7 +872,7 @@ test('the keyboard meets Reports, the profile chip, Home and the four tabs, then
       expect(now.ring, `${now.name} shows a focus ring`).not.toBe('none');
       seen.push(now);
     }
-    expect(seen.map((item) => item.name)).toEqual(['Reports', 'Profile: Nour Studio', 'Home', 'Income', 'Received', 'Spent', 'Clients', 'You']);
+    expect(seen.map((item) => item.name)).toEqual(['Reports', 'Special features', 'Profile: Nour Studio', 'Home', 'Income', 'Expenses', 'Customers', 'You']);
     expect(seen.map((item) => item.current)).toEqual([null, null, null, null, 'page', null, null, null]);
   });
 

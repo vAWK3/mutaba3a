@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Portal shell v1: Home · Income · Expenses · Customers, the ✦ Special menu, Firm in the profile chip (MUT-1430, epic MUT-1404)
+**Why:** Basel's shell B (ADR-474): the pill names directions, the rarely used pages move to a corner menu.
+- **Pill:** `DESTINATIONS` is home, income, expenses, customers; `/payments` and `/documents*` light Income, `/conversions` and `/firm*` light none; `destinationsFor` loses Firm. i18n `hosted.destinations.expenses|customers`; `received`, `spent`, `clients`, `firm`, `deeper.conversions|documents` and `groups.tabGroups` removed.
+- **✦ Special:** `shell/SpecialCorner.tsx` (menu button, `?special=1`, roving focus, Escape, outside tap, bottom sheet under 760 px), `shell/specialItems.ts` (Currency exchange, Groups by role), icon `assets/icons/source/special.svg` through `icons:generate`, `.hp-special*` in `hosted.css` (butter pair, 160 ms open, opacity-only under reduced motion), keys `hosted.special.*`.
+- **Income tabs:** `incomeTabsFor` / `useIncomeTabs` (Owed · Invoices · Received · To issue · Documents) on Owed, Invoices and Money in; Clients' Documents row and Money in's Currency exchange row removed; Expenses loses its Groups tab.
+- **Firm:** a row in the chip sheet's This profile (`hosted.shell.chip.firm`).
+- **Tests:** `destinations`, `roleAccess`, `specialItems`, `incomeTabsFor`, `SpecialCorner`, `ProfileSheet` (Firm row), `HostedShell`, `IncomeInvoices`, vocabulary; release-qa `portal.shell.special-menu` and the pill, tab and Groups steps of the specs that used the old pill.
+- **Left:** the Customers page's heading is still «Clients» in English; Accounting file row waits for MUT-1162; the Flutter icon mirror of `special.svg` is the phone repo's.
+
 ## 2026-12-08 — Arabic words: عميل for an accountant's client, زبون for a business's customer (MUT-1433, epic MUT-1404)
 **Why:** Basel's rule from the accountant meeting (2026-12-07): accountants have clients, our users have customers. Arabic strings only; no keys or logic changed. English and Hebrew unchanged (Hebrew «לקוח» for both until Basel decides).
 - **Changed:** `src/hosted/i18n/ar.json` (everything outside the accountant-side prefixes), `src/lib/i18n/translations/ar/{clients,common,landing}.json` (hero, clients chapter, phone, businesses FAQ), `content/help/ar/*.md` and `src/content/help/pages/*.json`, `src/content/guides/*.json`, `server/src/support/ai/guides.generated.ts` (regenerated), statements PDF labels, period-pack columns, `statementLinkCopy.ts`, expense preset `client_entertainment` (Arabic name), a users script line; tests and QA specs that read those words. Phone: `app_ar.arb` and `app_localizations_ar.dart` (see the phone CHANGELOG).

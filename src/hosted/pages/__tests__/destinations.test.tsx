@@ -5,7 +5,7 @@ import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { CUSTOMERS, page } from './fixtures';
 
 /**
- * MUT-424: four destinations (Income, Received, Spent, Clients; MUT-1202 renamed Owed and Paid), everything else one level in with a way back. MUT-657: home
+ * MUT-424: destinations, everything else one level in with a way back. MUT-1430 (ADR-474): the pill is Home · Income · Expenses · Customers; Received, To issue and Documents are Income's tabs, Currency exchange is in the ✦ menu. MUT-657: home
  * is the pill's first item, at the bare profile path; Owed's overview moved to `/owed`.
  */
 
@@ -43,22 +43,28 @@ function lit(nav: HTMLElement) {
 const main = () => screen.getByRole('main');
 
 describe('the shell (the floating pill, MUT-426)', () => {
-  it('shows home, then the four destinations, in order', async () => {
+  it('shows home, then the three destinations, in order', async () => {
     portal(`/p/${ORG_A}`);
     const nav = await sections();
-    expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['Home', 'Income', 'Received', 'Spent', 'Clients']);
+    expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['Home', 'Income', 'Expenses', 'Customers']);
     expect(lit(nav)).toEqual(['Home']);
   });
 
   it.each([
     ['owed', 'Income'],
     ['receivables', 'Income'],
-    ['conversions', 'Received'],
-    ['expenses/groups', 'Spent'],
-    ['documents', 'Clients'],
+    ['payments', 'Income'],
+    ['documents', 'Income'],
+    ['expenses/groups', 'Expenses'],
+    ['clients', 'Customers'],
   ])('lights the destination a page one level in belongs to (/%s → %s)', async (segment, destination) => {
     portal(`/p/${ORG_A}/${segment}`);
     expect(lit(await sections())).toEqual([destination]);
+  });
+
+  it('lights no destination on Currency exchange (✦ menu) or Firm (profile chip)', async () => {
+    portal(`/p/${ORG_A}/conversions`);
+    expect(lit(await sections())).toEqual([]);
   });
 
   it('opens Reports from its corner icon (MUT-426), lighting no destination there; MUT-448: the account-level Glance', async () => {
@@ -74,7 +80,7 @@ describe('the shell (the floating pill, MUT-426)', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     portal(`/p/${ORG_A}`);
     const nav = await screen.findByRole('navigation', { name: 'الأقسام' });
-    expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['الرئيسية', 'الدخل', 'المستلَم', 'المصروف', 'الزبائن']);
+    expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['الرئيسية', 'الدخل', 'المصاريف', 'الزبائن']);
   });
 });
 
@@ -83,8 +89,8 @@ describe('destination pages', () => {
     ['', 'Home'],
     ['/owed', 'Income'],
     ['/payments', 'Money in'],
-    ['/expenses', 'Spent'],
-    ['/expenses/groups', 'Spent'],
+    ['/expenses', 'Expenses'],
+    ['/expenses/groups', 'Expenses'],
     ['/clients', 'Clients'],
   ])('/p/:id%s is titled %s', async (suffix, title) => {
     portal(`/p/${ORG_A}${suffix}`);
@@ -93,8 +99,6 @@ describe('destination pages', () => {
 
   it.each([
     ['/owed', 'More in Income', 'Owed', '/receivables'],
-    ['/payments', 'More in Received', 'Currency exchange', '/conversions'],
-    ['/clients', 'More in Clients', 'Documents', '/documents'],
   ])('/p/:id%s links one level in', async (suffix, navName, row, target) => {
     const { user, router } = portal(`/p/${ORG_A}${suffix}`);
     const deeper = await screen.findByRole('navigation', { name: navName });
@@ -102,18 +106,22 @@ describe('destination pages', () => {
     expect(locationOf(router)).toBe(`/p/${ORG_A}${target}`);
   });
 
-  it('adds no row to Spent, whose Expenses · Groups tabs already go one level in', async () => {
-    portal(`/p/${ORG_A}/expenses`);
-    await screen.findByRole('heading', { level: 1, name: 'Spent' });
-    expect(screen.queryByRole('navigation', { name: 'More in Spent' })).toBeNull();
+  it.each([
+    ['/payments', 'More in Income'],
+    ['/clients', 'More in Customers'],
+    ['/expenses', 'More in Expenses'],
+  ])('adds no one-level-in row to %s (MUT-1430: its links are Income tabs or the ✦ menu)', async (suffix, navName) => {
+    portal(`/p/${ORG_A}${suffix}`);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('navigation', { name: navName })).toBeNull();
   });
 });
 
 describe('one level in, and back', () => {
   it.each([
     ['/receivables', 'Owed', 'Income', '/owed'],
-    ['/conversions', 'Currency exchange', 'Received', '/payments'],
-    ['/documents', 'Documents', 'Clients', '/clients'],
+    ['/conversions', 'Currency exchange', 'Home', ''],
+    ['/documents', 'Documents', 'Income', '/owed'],
   ])('%s keeps its own name and links back to its destination', async (suffix, title, back, target) => {
     const { user, router } = portal(`/p/${ORG_A}${suffix}`);
     await screen.findByRole('heading', { level: 1, name: title });

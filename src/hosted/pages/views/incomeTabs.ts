@@ -13,7 +13,7 @@ import { useProfile } from '../../session/me';
 export interface IncomeTabFacts {
   profileId: string;
   /** The invoice inbox's tab: its count of invoices to review (0: none waiting). Null: no inbox here. */
-  invoices: { toReview: number } | null;
+  invoices: { toReview: number | null } | null;
   issuing: boolean;
   issuesElsewhere: boolean;
 }

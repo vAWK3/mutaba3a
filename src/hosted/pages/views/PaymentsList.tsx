@@ -276,7 +276,7 @@ export function PaymentsPage({ search, setSearch }: { search: PaymentsPageSearch
     ) : undefined;
   return (
     <>
-      <PageHeader title={t('hosted.destinations.income')}>{addButton(true)}</PageHeader>
+      <PageHeader title={t('hosted.payments.title')}>{addButton(true)}</PageHeader>
       <SectionTabs {...tabs} />
       <PaymentsList
         filters={filters}
