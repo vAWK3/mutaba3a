@@ -1900,6 +1900,8 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
 }).openapi('AccountantClientWithStats');
 
 export const AccountantClientListSchema = z.object({ items: z.array(AccountantClientWithStatsSchema) }).openapi('AccountantClientList');
+/** MUT-1408: GET /v1/clients?idNumber= (CLIENT_IDENTITY on): the readable clients whose profile holds this ID, matched on its digest. */
+export const ClientBooksQuerySchema = z.object({ idNumber: z.string().regex(/^\d{8,9}$/, 'An ID number is 8 or 9 digits').optional().openapi({ description: 'MUT-1408: only the readable clients whose profile holds this ID number (digest match; 30 a minute per person). Since 1.343.0-mut1408.' }) });
 
 /** MUT-1151 (ADR-420, SHAAM appendix §20): an attack or impersonation attempt told to the person. */
 export const SecurityAlertSchema = z

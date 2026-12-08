@@ -5053,7 +5053,9 @@
           "window": "Pilot trials can't be changed any more.",
           "otherGrant": "Another free period covers this client."
         }
-      }
+      },
+      "search": "Name, number, ID or phone",
+      "lookingUp": "Looking up ID…"
     },
     "accountantChannel": {
       "code": {

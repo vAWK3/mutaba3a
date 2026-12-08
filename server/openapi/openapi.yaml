@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.342.0-mut1402
+  version: 1.343.0-mut1408
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -33365,6 +33365,15 @@ paths:
       security:
         - session: []
         - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{8,9}$
+            description: "MUT-1408: only the readable clients whose profile holds this ID number (digest match; 30 a minute per person). Since 1.343.0-mut1408."
+          required: false
+          description: "MUT-1408: only the readable clients whose profile holds this ID number (digest match; 30 a minute per person). Since 1.343.0-mut1408."
+          name: idNumber
+          in: query
       responses:
         "200":
           description: The client books
@@ -33373,7 +33382,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/AccountantClientList"
         "404":
-          description: Accountant access is off on this server
+          description: Accountant access is off on this server, or `idNumber` is asked while CLIENT_IDENTITY is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: more than 30 ID lookups a minute"
           content:
             application/json:
               schema:

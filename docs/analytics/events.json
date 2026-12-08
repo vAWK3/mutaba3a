@@ -1,5 +1,5 @@
 {
-  "version": "2.58.0",
+  "version": "2.59.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -329,6 +329,14 @@
       "description": "MUT-1409 (contract 2.57.0): the person put the business type off (Later on the New profile drawer, or on the Home card); the Books check says it is missing.",
       "properties": {
         "at": { "type": "enum", "values": ["setup", "prompt"], "description": "Where Later was tapped." }
+      }
+    },
+    "client_search_used": {
+      "emitters": ["portal"],
+      "description": "MUT-1408 (epic MUT-1400, contract 2.59.0): an accountant's search on the client books desk or in the send flow's Who step found a client; counted once per settled search. Never the query, a name or a number.",
+      "properties": {
+        "matched_field": { "type": "enum", "values": ["name", "owner_name", "legal_name", "trade_name", "client_number", "company_number", "id_number", "withholding_file", "phone", "email", "id_lookup"], "description": "The field of the top result that matched; id_lookup = a full ID number found by the server." },
+        "place": { "type": "enum", "values": ["desk", "who"], "description": "The desk's search box or the Who step's Pick list." }
       }
     },
     "bill_receipt_asked": {

@@ -142,6 +142,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.57.0': 'b8073fc1ba6bdfaf38d8524c55f07c2d9ba3c22a05a50be4227ec0de31a274ac',
   // MUT-1220/1209 (epic MUT-1222): voice_onboarding_opened, voice_preview_played, voice_add_to_siri_tapped, voice_card_dismissed (phone); moment gains tip_voice and the six catalog tips, prompt_shown/prompt_answered tip gains them too. On top of 2.57.0 (MUT-1409), so the moment enum also keeps ask_business_type.
   '2.58.0': '4d0ff7ec0ed5e78c72645545d2dd254d81fe4614becd656b822376827dc1b635',
+  // MUT-1408 (epic MUT-1400): client_search_used (matched_field, place), portal; on top of 2.58.0 (MUT-1209/1220 and MUT-1409's 2.57.0).
+  '2.59.0': '2d3913eb6121f9e84446511b220d67a40329098fdc9b92ac8836306a16e15e9f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -335,6 +337,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       bill_term_days_changed: ['portal', 'ios', 'android'],
       payment_account_added: ['portal', 'ios', 'android'],
       payment_account_picked: ['portal', 'ios', 'android'],
+      client_search_used: ['portal'],
       tax_identity_answered: ['portal'],
       tax_identity_later: ['portal'],
       bill_receipt_asked: ['portal', 'ios', 'android'],

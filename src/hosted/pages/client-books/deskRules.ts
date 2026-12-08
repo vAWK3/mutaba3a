@@ -1,5 +1,6 @@
 import type { AccountantClientWithStats, Schemas } from '../../api/client';
-import { isEnded, matchesClient } from './clientBooksRules';
+import { isEnded } from './clientBooksRules';
+import { matchClient, type MatchField, type SearchableClient } from './clientSearch';
 import { deskStatusOf, type ClientVat } from './vatPeriodRules';
 import { daysUntil } from '../../format/dates';
 
@@ -115,11 +116,21 @@ export function filterCounts(rows: readonly Pick<DeskRow, 'state'>[]): Record<De
   return { all: count('all'), awaiting: count('awaiting'), needcard: count('needcard'), active: count('active') };
 }
 
-/** The business, the owner or the email contains the query, ignoring case. */
-export function matchesDeskRow(row: Pick<DeskRow, 'name' | 'ownerName' | 'email'>, query: string): boolean {
-  if (matchesClient({ name: row.name, ownerName: row.ownerName }, query)) return true;
-  const q = query.trim().toLocaleLowerCase();
-  return (row.email ?? '').toLocaleLowerCase().includes(q);
+/**
+ * MUT-1408: which field of the row matches the query (the shared fold: case, Arabic and Hebrew letter variants, digits),
+ * or null. A row with no client book is searched by its business, owner and email only.
+ */
+export function matchDeskRow(row: Pick<DeskRow, 'name' | 'ownerName' | 'email' | 'client'>, query: string): MatchField | null {
+  if (row.client) {
+    const client = row.client as SearchableClient;
+    return matchClient({ ...client, name: row.name, ownerName: row.ownerName, ownerEmail: client.ownerEmail ?? row.email }, query);
+  }
+  return matchClient({ name: row.name, ownerName: row.ownerName, ownerEmail: row.email }, query);
+}
+
+/** The business, the owner, the email or any identifier contains the query. */
+export function matchesDeskRow(row: Pick<DeskRow, 'name' | 'ownerName' | 'email' | 'client'>, query: string): boolean {
+  return matchDeskRow(row, query) !== null;
 }
 
 // ---- Desk v2 (MUT-762): urgency, edge and the one pill ----------------------------------------------------------------

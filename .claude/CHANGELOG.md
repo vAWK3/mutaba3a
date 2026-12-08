@@ -3,13 +3,24 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-08 — Release integration (API 0.30.0 / web 0.13.0 / phone 0.8.0): MUT-1409, MUT-1209, MUT-1402 on one branch
+## 2026-12-08 — Find a client by any detail on the desk and in the send flow (MUT-1408, epic MUT-1400, API 1.343.0-mut1408, contract 2.59.0)
+**Why:** an accountant knows a client by number, ח.פ., ת.ז., תיק ניכויים or phone as much as by name. Dark behind `client_identity` for the new fields; name search keeps working without it.
+- `src/lib/text/searchFold.ts` + `search-fold.vectors.json`: the one fold (case, Arabic tashkeel/tatweel and letter forms, Hebrew niqqud, final letters and geresh, Arabic-Indic digits; numbers keep digits only, no leading zeros; phones as national digits). The vectors are the contract the Flutter folder (MUT-1438) runs.
+- `clientSearch.ts` `matchClient`: name, owner, legal and trade name, email, client number (prefix), company number and withholding file (anywhere), ID by its last 4, phone; three digits before a number matches; the field the query equals or starts with wins over one that only contains it. The desk lights the matched cell (name, owner, email) and shows the value under the name for a field with no column; the phone list shows it too. «Name, number, ID or phone» is the placeholder only where `client_identity` is on.
+- A typed 8 or 9 digit number no loaded row holds asks `GET /v1/clients?idNumber=` (digest match over the accountant's readable books, 30 a minute per person, 404 with the flag off); offline it reads Offline.
+- The Who step's Pick list gets the same search above it, ticks stay, the client number shows before each name.
+- Analytics 2.59.0: `client_search_used {matched_field, place: desk|who}`, once per settled search, never the query.
+- **Tests:** `searchFold.test` (vectors), `clientSearch.test`, `DeskSearch.test`, `MessagesSend.test` (Who search), server `routes-clients-id-lookup.test`. QA: `desk-search-number`, `desk-search-arabic-variant`, `desk-search-full-id` (accountant-desk), `send-who-search` (accountant-messages); written, not run.
+**Files:** `src/lib/text/*`, `src/hosted/pages/client-books/{clientSearch,deskRules,clientBooksRules,ClientBooksPage,DeskCells,DeskList}.ts*`, `messages/SendFlow.tsx`, `data/clientBooksQueries.ts`, `server/src/routes/accountants.ts`, `schemas.ts`, `app.ts`.
+
+## 2026-12-08 — Release integration (API 0.30.0 / web 0.13.0 / phone 0.8.0): MUT-1409, MUT-1209, MUT-1402, MUT-1408 on one branch
 **Why:** the three branches each took the next API version, and MUT-1409 and MUT-1209 both built moments catalog 1.6.0.
 - API_VERSION in order: 1.340.0-mut1409, 1.341.0-mut1209, 1.342.0-mut1402 (final); route test pins follow; OpenAPI and `schema.d.ts` regenerated.
 - Moments catalog 1.7.0 = MUT-1209's 1.6.0 plus `ask.business_type`; pinned in `scripts/__tests__/moments-catalog.test.ts` (1.6.0 row keeps MUT-1209's sha). `goals.test` lists both sets of not-comparable moments.
 - Analytics contract 2.58.0 carries 2.57.0 (MUT-1409) too; the `moment` enums follow the combined catalog; sha re-pinned.
 - ADRs: MUT-1384's support desk portal ADR-480 → ADR-485; MUT-1430's shell ADR-474 → ADR-486 (both were second users of the number); references updated.
 - `guides.test.ts`: `guide_opened` carries the optional `source` of contract 2.55.0.
+- Round 2: MUT-1408 on top: API 1.343.0-mut1408 (final), contract 2.59.0 after 2.58.0 (sha re-pinned); no catalog change.
 **Files:** `server/src/app.ts`, `server/src/__tests__/*` (pins), `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `server/src/moments/catalog.json`, `docs/analytics/events.json`, `scripts/__tests__/{moments-catalog,analytics-taxonomy}.test.ts`, `src/content/guides/__tests__/guides.test.ts`, `.claude/DECISIONS.md` and ADR references.
 
 ## 2026-12-08 — Needs receipt: real totals and paging (MUT-1402, MUT-1469/1487 QA failure, API 1.342.0-mut1402)
