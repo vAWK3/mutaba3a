@@ -3,7 +3,7 @@
  * src/lib/telemetry/telemetryGate.ts). The API reports to Sentry only when its runtime environment is production:
  * never the dev server, tests, CI or the local API that release-QA drives on :8787. `SENTRY_ENABLED` overrides it:
  * `false` forces reports off even in production, `true` forces them on anywhere, only to check the integration.
- * A missing DSN is always off. The API sends nothing to PostHog, so `POSTHOG_ENABLED` has nothing to switch here.
+ * A missing DSN is always off. PostHog (MUT-1018: `receipt_ai_read` only) follows the same rule with `POSTHOG_ENABLED` and `POSTHOG_PROJECT_KEY`.
  */
 
 export const SENTRY_ENABLED_FLAG = 'SENTRY_ENABLED';
@@ -27,5 +27,22 @@ export interface ServerSentryGateInput {
 /** Whether this process may send to Sentry. */
 export function serverSentryEnabled({ runtimeEnv, flag, dsn }: ServerSentryGateInput): boolean {
   if (!dsn || flag === false) return false;
+  return flag === true || runtimeEnv === 'production';
+}
+
+/** MUT-1018: the server's PostHog events (`receipt_ai_read`), under the same rule as Sentry (ADR-236). */
+export const POSTHOG_ENABLED_FLAG = 'POSTHOG_ENABLED';
+
+export interface ServerPostHogGateInput {
+  runtimeEnv: string;
+  /** POSTHOG_ENABLED, parsed. */
+  flag: boolean | undefined;
+  /** The project key (`phc_…`); missing = off. */
+  key: string | undefined;
+}
+
+/** Whether this process may send to PostHog: production only, `false` forces off, `true` forces on, no key is off. */
+export function serverPostHogEnabled({ runtimeEnv, flag, key }: ServerPostHogGateInput): boolean {
+  if (!key || flag === false) return false;
   return flag === true || runtimeEnv === 'production';
 }

@@ -677,6 +677,10 @@ const envSchema = z.object({
    * release builds, QA, e2e); `true` = report from any environment, only to check the integration.
    */
   SENTRY_ENABLED: z.enum(['true', 'false']).optional(),
+  /** MUT-1018: the Mutaba3a PostHog project key (`phc_…`, public) for the server's `receipt_ai_read`. Unset = nothing is sent. */
+  POSTHOG_PROJECT_KEY: z.string().regex(/^phc_[A-Za-z0-9]{20,}$/, 'must be a PostHog project key, phc_…').optional(),
+  /** ADR-236: `false` forces PostHog off even in production; `true` forces it on anywhere, only to check the integration. */
+  POSTHOG_ENABLED: z.enum(['true', 'false']).optional(),
   /**
    * MUT-359 (ADR-159 §5): which transport sends mail. `noop` (default) sends nothing; `log` and `memory` are for
    * development and tests only (refused in production, D14); `resend` needs every RESEND_/MAIL_ value below.
