@@ -6857,6 +6857,8 @@ export interface ProfileExportRecords {
   vendorNames: VendorNameRecord;
   /** MUT-643: refunds with their sources, so a restored ledger's statement still balances. */
   refunds: RefundRecord;
+  /** MUT-1472 (format 31): the profile's cards and bank accounts, archived ones too, so the file's `paymentAccountId` links resolve. */
+  paymentAccounts: PaymentAccountRecord;
 }
 
 export type ProfileExportField = keyof ProfileExportRecords;

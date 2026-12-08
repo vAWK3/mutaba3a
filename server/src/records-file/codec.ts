@@ -19,7 +19,20 @@ export const SNAPSHOT_FIELDS: readonly (keyof LocalSnapshotMaps)[] = [
   'vendors', 'vendorNames',
   // MUT-643 (format 22)
   'refunds',
+  // MUT-1472 (format 31)
+  'paymentAccounts',
 ];
+
+/**
+ * The format a field first appeared in. A file older than that has no such map and still restores (the local-mode
+ * migrations add it empty); every other field must be present in every file.
+ */
+export const SNAPSHOT_FIELD_SINCE: Partial<Record<keyof LocalSnapshotMaps, number>> = { vendors: 6, vendorNames: 6, refunds: 22, paymentAccounts: 31 };
+
+/** The fields a file of `formatVersion` must carry; a missing one is refused, never half-restored. */
+export function requiredSnapshotFields(formatVersion: number): readonly (keyof LocalSnapshotMaps)[] {
+  return SNAPSHOT_FIELDS.filter((field) => formatVersion >= (SNAPSHOT_FIELD_SINCE[field] ?? 0));
+}
 
 /**
  * MUT-325: a file made from a hosted account, not on a device. A label, not a format change: it sits beside `maps`,

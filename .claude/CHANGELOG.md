@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Records file download carries payment accounts (MUT-1482, fix)
+**Why:** MUT-1472 (format 31) added the `paymentAccounts` map but not to `SNAPSHOT_FIELDS`, so the hosted Download dropped a profile's cards and bank accounts and `codec.test` failed on mac-main; expenses and payments in the file still named accounts that were not there.
+- `paymentAccounts` joins `SNAPSHOT_FIELDS`; `recordsExport.profilePage` serves it in the memory store and Postgres (`PAYMENT_ACCOUNT` columns, archived ones too); `ProfileExportRecords` gains it.
+- Restoring an older file: `SNAPSHOT_FIELD_SINCE` / `requiredSnapshotFields(formatVersion)` (codec) say which maps a file of that format must carry (vendors 6, refunds 22, paymentAccounts 31); `decodeRecordsFile` no longer refuses a file for a map its format predates, and the local migrations add it empty. A map missing from a file whose format has it is still refused.
+- No API change, no version bump.
+- **Tests:** `codec.test` (passes again), `export.test` (accounts, archived, not another profile's), `store-records-export-parity.test` (memory = Postgres, test:db), `recordsFile.test` (format 30 file restores with an empty map; format 31 without it refused), `hosted-export-parity.test` (Download then Restore returns the accounts and the expense's link resolves).
+**Files:** `server/src/records-file/codec.ts`, `server/src/repositories/{ports,memory,prisma-records-export}.ts`, `src/hosted/local/recordsFile.ts`, the five test files above.
 ## 2026-12-08 — The phone's income routes name the bank account (MUT-1476, server part, API 1.338.0-mut1476)
 **Why:** MUT-1472 took `paymentAccountId` on `/v1/income` and `/v1/payments` only, so the phone's Record payment for a customer had no "Into ..." account.
 - `POST /v1/receivables/{id}/settle` and `POST /v1/receivables/settle` accept `paymentAccountId` and the payment answers with it and `paymentAccount`. CARD and BANK name a BANK account (ADR-482), CASH and CHEQUE take none, absent takes the BANK default, null names none; 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND, checked before anything is written. Rules are MUT-1472's `resolvePaymentAccount`, not new ones.

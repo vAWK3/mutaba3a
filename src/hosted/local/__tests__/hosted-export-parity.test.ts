@@ -87,6 +87,11 @@ async function hostedAccount() {
   const storageKey = new URL(started.upload.url).pathname.replace(/^\/+/, '').replace(/^upload\//, '');
   storage.put(storageKey, { sizeBytes: PDF.byteLength, contentType: 'application/pdf' }, PDF);
   await call('POST', `/v1/expenses/${String(taxi.id)}/receipts/${started.receipt.id}/complete`, personal);
+  // MUT-1482: a card and an archived bank account, and an expense that names the card.
+  const card = await json(await call('POST', '/v1/payment-accounts', personal, { kind: 'CARD', tail: '4417', label: 'Isracard' }));
+  const bank = await json(await call('POST', '/v1/payment-accounts', personal, { kind: 'BANK', tail: '0042', bankCode: '12' }));
+  await call('POST', '/v1/expenses', personal, { occurredOn: '2026-10-03', amount: '15.00', currency: 'ILS', title: 'Coffee', paidWith: 'CARD', paymentAccountId: card.id });
+  await call('DELETE', `/v1/payment-accounts/${String(bank.id)}`, personal);
   const group = await json(await call('POST', '/v1/expense-groups', personal, { name: 'Amman trip', startOn: '2026-10-01', endOn: '2026-10-05' }));
   await call('PUT', `/v1/expense-groups/${String(group.id)}/expenses/${String(taxi.id)}`, personal, { mode: 'excluded' });
   await call('POST', '/v1/conversions', personal, { occurredOn: '2026-10-04', amount: '100.00', currency: 'USD', toAmount: '365.00', toCurrency: 'ILS' });
@@ -123,7 +128,7 @@ async function restoredDevice(blob: Blob) {
 
 /** Every portal read of a profile, by path. */
 function readsOf(h: { customerId: string; groupId: string; taxiId: string }, profile: 'personal' | 'firm') {
-  const shared = ['/v1/summaries/organization', '/v1/customers', '/v1/receivables', '/v1/payments', '/v1/expenses', '/v1/expense-categories', '/v1/expense-groups', '/v1/conversions', '/v1/summaries/expenses', '/v1/attachments'];
+  const shared = ['/v1/summaries/organization', '/v1/customers', '/v1/receivables', '/v1/payments', '/v1/expenses', '/v1/expense-categories', '/v1/expense-groups', '/v1/conversions', '/v1/summaries/expenses', '/v1/attachments', '/v1/payment-accounts', '/v1/payment-accounts?includeArchived=true'];
   return profile === 'firm' ? shared : [...shared, `/v1/summaries/customers/${h.customerId}`, `/v1/expense-groups/${h.groupId}`, `/v1/expense-groups/${h.groupId}/summary`, `/v1/expenses/${h.taxiId}`];
 }
 
@@ -150,6 +155,19 @@ describe('hosted export → local restore parity (MUT-325 AC1)', () => {
         expect(withoutLinks(await here.json()), `${profile} ${path}`).toEqual(withoutLinks(await there.json()));
       }
     }
+  });
+
+  it('MUT-1482: the profile\'s cards and bank accounts, archived ones too, come back with the expense that names the card', async () => {
+    const hosted = await hostedAccount();
+    const { blob } = await exportHostedRecords({ profileIds: [hosted.personal], transport: hosted.transport });
+    const device = await restoredDevice(blob);
+
+    const accounts = (s: MemoryLedgerStore) => [...s.snapshot().maps.paymentAccounts.values()].filter((a) => a.organizationId === hosted.personal).map((a) => [a.id, a.kind, a.tail, a.bankCode, a.label, a.archivedAt === null]).sort();
+    expect(accounts(hosted.store)).toHaveLength(2);
+    expect(accounts(device.store)).toEqual(accounts(hosted.store));
+    expect(accounts(device.store).filter((a) => a[5] === false)).toHaveLength(1);
+    const named = [...device.store.snapshot().maps.exps.values()].filter((e) => e.paymentAccountId);
+    expect(named.map((e) => device.store.snapshot().maps.paymentAccounts.has(e.paymentAccountId!))).toEqual([true]);
   });
 
   it('the inbox comes back whole (local mode serves no inbox route, so compared row for row)', async () => {
