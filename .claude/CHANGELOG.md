@@ -10,7 +10,6 @@
 - **API:** `POST /v1/projects` customer and currency optional for people; PATCH/archive open to people; new `POST …/unarchive`, `DELETE /v1/projects/{id}`, `POST|DELETE /v1/projects/{id}/entries`; `GET /v1/projects?kind=`; `byCurrency` on `GET /v1/summaries/projects/{id}` (old fields kept); Owed needs a project with a customer; fees need a customer and a currency; `/v1/expense-groups*` → 410 `GONE_USE_PROJECTS` while `PROJECTS_V2` is on; `projects_v2` in `/v1/me` features.
 - **Code:** `server/src/projects/{rules,figures}.ts`, `routes/projects.ts`, `routes/project-entries.ts`, `routes/summaries.ts`, `routes/expense-groups.ts`, `income/compose.ts`, `expenses/compose.ts`, `agreements/compose.ts`, `routes/fee-proposals.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `auth/firm-roles.ts`, `config.ts`, `app.ts`, `app-shell.ts`, `routes/me.ts`, `errors.ts`.
 - **Local mode:** store format 30 (`addProjectFields`: dates and notes, null).
-- **Contract:** analytics 2.48.0 (`project_created`, `project_entry_added`).
 - **Tests:** `routes-projects-v2.test.ts` (17), `store-contract-projects-v2.ts` (memory + Prisma), local migration test; flag-off tests (`PROJECTS_V2 off: projects act exactly as before`). Branch only: `migration-mut1456.test.ts`, the Prisma contract run.
 
 ## 2026-12-08 — Arabic words: عميل for an accountant's client, زبون for a business's customer (MUT-1433, epic MUT-1404)
