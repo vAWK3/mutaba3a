@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Privacy policy: writing to support (MUT-1238, approved by Basel 2026-12-08)
+**Why:** the support desk keeps threads, a context line; the policy must say what, how long, and that it goes with the account before `support_desk` goes on.
+- New section `landing.privacyPolicy.support` (en, ar) after "How we time tips and notices"; "Last updated" is now December 8, 2026. Pinned in `PrivacyPolicyPage.test.tsx`. Hebrew draft on the Review Desk only (the website policy has no Hebrew source).
+- Screenshot sentences dropped until screenshots exist; the AI-draft sentence (Anthropic) stays.
+- Files: `src/lib/i18n/translations/{en,ar}/landing.json`, `src/pages/landing/PrivacyPolicyPage.tsx`, `docs/operations/before-release.md`.
+
 ## 2026-12-08 — Operator › Messages: Draft a reply (MUT-1386, S5b, epic MUT-1238, portal)
 **Why:** Basel added the AI draft button to this release; `support_ai_drafts` is on in production (MUT-1244 is on mac-main).
 - Draft in the composer toolbar beside Saved replies: `POST /v1/operator/support/threads/{id}/draft`; the text goes into the reply box (under what is already written, never over it) and the composer switches to Reply; nothing is sent by it. The guides it used are listed and open in the guide drawer (`?guide=`). A refusal says why (amounts, tax advice, refunds, account changes, legal, no guide covers it) and adds nothing; 429 says one a minute; other errors say it is unavailable. A 404 (switch off) hides the button for the session (`useDraftsOff`).
