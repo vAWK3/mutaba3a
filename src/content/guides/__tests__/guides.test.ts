@@ -19,7 +19,7 @@ const NEUTRAL_SCENES: readonly string[] = ['guide-invoice-2', 'guide-signup-hero
 const hasRtlTwin = (scene: string) => Object.hasOwn(SCENE_ART, `${scene}-rtl`) || NEUTRAL_SCENES.includes(scene);
 
 const contract = JSON.parse(readFileSync(resolve(__dirname, '../../../../docs/analytics/events.json'), 'utf8')) as {
-  events: Record<string, { emitters: string[]; properties?: { guide?: { type: string; values: string[] } } }>;
+  events: Record<string, { emitters: string[]; properties?: { guide?: { type: string; values: string[] }; source?: { type: string; values: string[] } } }>;
 };
 
 function guidesOf(): Guide[] {
