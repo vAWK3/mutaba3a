@@ -600,6 +600,8 @@ describe('PrivacyPolicyPage writing to support (MUT-1238)', () => {
     expect(support).toContain('a screenshot for 12 months');
     expect(support).toContain('When your account is deleted, your threads and screenshots are deleted with it');
     expect(support).toContain('holds no amount, name or document');
+    expect(support).toContain("Anthropic's AI model");
+    expect(support).toContain('your documents are never sent');
   });
 
   it('says the same in Arabic', () => {
@@ -608,5 +610,6 @@ describe('PrivacyPolicyPage writing to support (MUT-1238)', () => {
     expect(support).toContain('24 شهرًا');
     expect(support).toContain('12 شهرًا');
     expect(support).toContain('عند حذف حسابك');
+    expect(support).toContain('Anthropic');
   });
 });
