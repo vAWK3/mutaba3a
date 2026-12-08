@@ -1,5 +1,5 @@
 {
-  "version": "2.55.0",
+  "version": "2.56.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -289,7 +289,7 @@
       "description": "MUT-1420 (epic MUT-1402, contract 2.53.0): how an expense was paid was answered when it was saved: one of the four paid answers, Not paid yet (it became a bill), or none (saved with no answer). Never an amount, a vendor or a bill.",
       "properties": {
         "answer": { "type": "enum", "values": ["cash", "card", "cheque", "bank", "unpaid", "none"], "description": "The answer saved; none = the question was shown and left unanswered." },
-        "source": { "type": "enum", "values": ["scan", "manual"], "description": "scan = approving a receipt in review; manual = the Log expense drawer." }
+        "source": { "type": "enum", "values": ["scan", "manual", "quick"], "description": "scan = approving a receipt in review; manual = the Log expense drawer; quick = the phone keypad's quick log (MUT-1475)." }
       }
     },
     "bill_term_days_changed": {
@@ -312,7 +312,7 @@
       "description": "MUT-1473 (contract 2.54.0): the person chose an account from the line's list. Never the digits or the name.",
       "properties": {
         "kind": { "type": "enum", "values": ["card", "bank"], "description": "The kind of the account chosen." },
-        "place": { "type": "enum", "values": ["expense", "review", "bill", "income", "statement"], "description": "Where the line was: the Log expense drawer, the scan review, Record payment of a bill, income Received, a statement's header." },
+        "place": { "type": "enum", "values": ["expense", "review", "bill", "income", "statement", "keypad"], "description": "Where the line was: the Log expense drawer, the scan review, Record payment of a bill, income Received, a statement's header, the phone keypad's quick log (MUT-1475)." },
         "preselected": { "type": "enum", "values": ["vendor", "default", "only", "none"], "description": "What the line had chosen before the person did: the vendor's last account, the kind's default, the only one, or nothing." }
       }
     },
