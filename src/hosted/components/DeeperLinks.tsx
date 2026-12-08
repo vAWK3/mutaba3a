@@ -4,7 +4,7 @@ import { RowNavLink } from './YouRows';
 
 /**
  * "One level in" (MUT-424 E4, eng D1): a quiet list of links at the bottom of a destination page to the pages that
- * sit under it (Owed → Receivables, Paid → Conversions, Clients → Documents). The rows are drawn like the You page's
+ * sit under it (Owed → Receivables). The rows are drawn like the You page's
  * rows, carry no counts or figures (the ticket adds none), and sit outside the page's QueryView, so the way in still
  * shows while the page's own list is loading, empty or failed.
  */
@@ -12,7 +12,7 @@ import { RowNavLink } from './YouRows';
 export interface DeeperLink {
   to: string;
   /** `hosted.deeper.<key>.label`. */
-  key: 'receivables' | 'conversions' | 'documents';
+  key: 'receivables';
 }
 
 export function DeeperLinks({ destination, links }: { destination: Destination; links: DeeperLink[] }) {

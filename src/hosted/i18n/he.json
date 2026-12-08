@@ -255,28 +255,21 @@
           "coOwned": "משותף",
           "personal": "אישי",
           "member": "חבר"
-        }
+        },
+        "firm": "עסק"
       },
       "attention": "תשובה חדשה"
     },
     "destinations": {
       "home": "ראשי",
       "income": "הכנסות",
-      "received": "התקבל",
-      "spent": "הוצאות",
-      "clients": "לקוחות",
-      "firm": "עסק"
+      "expenses": "הוצאות",
+      "customers": "לקוחות"
     },
     "deeper": {
       "label": "עוד ב-{destination}",
       "receivables": {
         "label": "חובות פתוחים"
-      },
-      "conversions": {
-        "label": "החלפת מטבע"
-      },
-      "documents": {
-        "label": "מסמכים"
       }
     },
     "you": {
@@ -1164,7 +1157,6 @@
     "groups": {
       "sectionsLabel": "דפי הוצאות",
       "tabExpenses": "הוצאות",
-      "tabGroups": "קבוצות",
       "tabReceipts": "קבלות",
       "tabReceiptsCount": "קבלות · {count} לבדיקה",
       "new": "קבוצה חדשה",
@@ -6554,7 +6546,10 @@
         "label": "חלקי ההכנסות",
         "owed": "חוב פתוח",
         "invoices": "חשבוניות",
-        "invoicesCount": "חשבוניות · {count}"
+        "invoicesCount": "חשבוניות · {count}",
+        "received": "התקבל",
+        "toIssue": "להפקה",
+        "documents": "מסמכים"
       },
       "view": {
         "label": "הצגה",
@@ -6832,6 +6827,17 @@
         "not_accepted": "לא התקבלה"
       },
       "item": "חשבונית {number}"
+    },
+    "special": {
+      "label": "תכונות מיוחדות",
+      "exchange": {
+        "name": "החלפת מטבע",
+        "sub": "רישום החלפת מטבע לפי שער הבנק"
+      },
+      "groups": {
+        "name": "קבוצות",
+        "sub": "הוצאות של נסיעה או פרויקט במקום אחד"
+      }
     }
   }
 }

@@ -12,7 +12,7 @@ const submitter = profile({ firm: true, role: 'SUBMITTER' });
 const bookkeeper = profile({ firm: true, role: 'BOOKKEEPER' });
 const owner = profile({ firm: true, role: 'OWNER' });
 const plain = profile();
-const ALL = DESTINATIONS.map((d) => d.key).filter((key) => key !== 'firm');
+const ALL = DESTINATIONS.map((d) => d.key);
 
 describe('isSubmitter', () => {
   it('is the SUBMITTER role only', () => {
@@ -22,13 +22,13 @@ describe('isSubmitter', () => {
 });
 
 describe('destinationsFor (DR2: a submitter’s nav is Expenses only)', () => {
-  it('gives a submitter Spent alone', () => {
-    expect(destinationsFor(submitter).map((d) => d.key)).toEqual(['spent']);
+  it('gives a submitter Expenses alone', () => {
+    expect(destinationsFor(submitter).map((d) => d.key)).toEqual(['expenses']);
   });
 
-  it('leaves a profile without roles with the five, and gives an owner and a bookkeeper Firm as the sixth (MUT-1130)', () => {
-    expect(destinationsFor(plain).map((d) => d.key)).toEqual(ALL);
-    for (const p of [bookkeeper, owner]) expect(destinationsFor(p).map((d) => d.key)).toEqual([...ALL, 'firm']);
+  it('gives every other profile the four; Firm is in the chip's sheet, not the pill (MUT-1430)', () => {
+    for (const p of [plain, bookkeeper, owner]) expect(destinationsFor(p).map((d) => d.key)).toEqual(ALL);
+    expect(ALL).toEqual(['home', 'income', 'expenses', 'customers']);
   });
 
   it('only an owner manages members; an owner and a bookkeeper see the Firm page', () => {

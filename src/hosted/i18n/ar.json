@@ -258,28 +258,21 @@
           "coOwned": "مشترك",
           "personal": "شخصي",
           "member": "عضو"
-        }
+        },
+        "firm": "المكتب"
       },
       "attention": "رد جديد"
     },
     "destinations": {
       "home": "الرئيسية",
       "income": "الدخل",
-      "received": "المستلَم",
-      "spent": "المصروف",
-      "clients": "الزبائن",
-      "firm": "المكتب"
+      "expenses": "المصاريف",
+      "customers": "الزبائن"
     },
     "deeper": {
       "label": "المزيد في {destination}",
       "receivables": {
         "label": "المستحق"
-      },
-      "conversions": {
-        "label": "صرف العملات"
-      },
-      "documents": {
-        "label": "المستندات"
       }
     },
     "you": {
@@ -1169,7 +1162,6 @@
     "groups": {
       "sectionsLabel": "صفحات المصاريف",
       "tabExpenses": "المصاريف",
-      "tabGroups": "المجموعات",
       "tabReceipts": "الإيصالات",
       "tabReceiptsCount": "الإيصالات · {count} للمراجعة",
       "new": "مجموعة جديدة",
@@ -6934,7 +6926,10 @@
         "label": "أقسام الدخل",
         "owed": "المستحق",
         "invoices": "الفواتير",
-        "invoicesCount": "الفواتير · {count}"
+        "invoicesCount": "الفواتير · {count}",
+        "received": "المستلَم",
+        "toIssue": "للإصدار",
+        "documents": "المستندات"
       },
       "view": {
         "label": "عرض",
@@ -7224,6 +7219,17 @@
         "not_accepted": "لم تُقبل"
       },
       "item": "فاتورة {number}"
+    },
+    "special": {
+      "label": "ميزات خاصة",
+      "exchange": {
+        "name": "صرف العملات",
+        "sub": "سجّل صرف عملة بسعر البنك"
+      },
+      "groups": {
+        "name": "المجموعات",
+        "sub": "اجمع مصاريف رحلة أو مشروع في مكان واحد"
+      }
     }
   }
 }

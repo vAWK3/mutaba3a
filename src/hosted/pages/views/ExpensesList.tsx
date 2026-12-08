@@ -204,7 +204,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
 
   return (
     <>
-      <PageHeader title={t('hosted.destinations.spent')}>
+      <PageHeader title={t('hosted.destinations.expenses')}>
         {writable && (
           <button type="button" className="hp-link-button" onClick={drawers.openCategories}>
             {t('hosted.categories.title')}

@@ -411,6 +411,8 @@ export function isStaleAnchor(error: unknown): boolean {
 export interface ProfileDrawerSearch {
   /** MUT-1389: the profile chip's sheet (`?profiles=1`); what the old You › Profiles address redirects to. */
   profiles?: true | 1;
+  /** MUT-1430: the ✦ Special corner's menu (`?special=1`), so Back closes it. The menu is not a page. */
+  special?: true | 1;
   newProfile?: true;
   manageProfiles?: true;
   editProfile?: string;
@@ -463,7 +465,7 @@ export interface ProfileDrawerSearch {
    */
   portal?: 'returned' | 'card';
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal'] as const;
 
 /** MUT-674: a guide id is a lower-case slug (a guide file's name). Whether a guide with that id exists is the drawer's to say. */
 const guideId = (value: unknown): string | undefined => (typeof value === 'string' && GUIDE_ID_SHAPE.test(value) ? value : undefined);
@@ -520,6 +522,7 @@ const categoriesPane = (value: unknown): string | undefined => (value === true |
 export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
   compact({
     profiles: flag(raw.profiles),
+    special: flag(raw.special),
     newProfile: flag(raw.newProfile),
     manageProfiles: flag(raw.manageProfiles),
     editProfile: id(raw.editProfile),

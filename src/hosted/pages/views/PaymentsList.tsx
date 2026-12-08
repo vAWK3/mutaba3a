@@ -18,7 +18,8 @@ import { useCustomerDirectory, usePayments, useProjectDirectory } from '../../da
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
-import { DeeperLinks } from '../../components/DeeperLinks';
+import { SectionTabs } from '../../components/SectionTabs';
+import { useIncomeTabs } from './incomeTabs';
 import { NoMatch, PageHeader, ShowMore, StatusBadge } from './shared';
 import { CaptureSourceBadge } from '../../components/CaptureSourceBadge';
 import type { Language } from '../../../lib/i18n/types';
@@ -263,6 +264,8 @@ export function PaymentsPage({ search, setSearch }: { search: PaymentsPageSearch
   const { writable } = useWriteGate();
   const { kinds } = incomeAffordancesFor(profile, writable);
   const redate = redateAffordancesFor(profile, writable);
+  // MUT-1430: Received is one of Income's tabs
+  const tabs = useIncomeTabs();
   // The header copy carries ADD_BUTTON_ATTR (focus returns there after a save); the empty state reuses it without.
   const openAdd = () => setSearch({ ...filters, newIncome: kinds.includes('received') ? 'received' : kinds[0] });
   const addButton = (header: boolean) =>
@@ -273,14 +276,14 @@ export function PaymentsPage({ search, setSearch }: { search: PaymentsPageSearch
     ) : undefined;
   return (
     <>
-      <PageHeader title={t('hosted.payments.title')}>{addButton(true)}</PageHeader>
+      <PageHeader title={t('hosted.destinations.income')}>{addButton(true)}</PageHeader>
+      <SectionTabs {...tabs} />
       <PaymentsList
         filters={filters}
         setFilters={setSearch}
         addAction={addButton(false)}
         onRedate={redate.payments ? (paymentId) => setSearch({ ...filters, payment: paymentId }) : undefined}
       />
-      <DeeperLinks destination="received" links={[{ key: 'conversions', to: `/p/${profile.id}/conversions` }]} />
       <IncomeDrawerHost profile={profile} drawer={drawer} onClose={() => setSearch(filters)} onOpen={(next) => setSearch({ ...filters, ...next })} />
     </>
   );

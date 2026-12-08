@@ -19,7 +19,6 @@ import type { GroupsPageSearch } from '../../data/filters';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
-import { maySeeExpenseGroups } from '../../data/roleAccess';
 import { useIsLocalMode } from '../../session/mode';
 import { billsVisible } from '../../data/billRules';
 import { useBooksCheckCount, useBooksCheckEnabled } from '../../data/booksCheckQueries';
@@ -57,8 +56,7 @@ export function useExpensesTabs() {
     label: t('hosted.groups.sectionsLabel'),
     tabs: [
       { to: `/p/${profile.id}/expenses`, label: t('hosted.groups.tabExpenses'), exact: true },
-      // MUT-305 (DR2): a firm submitter's tabs are Expenses and Receipts; groups total everyone's spending.
-      ...(maySeeExpenseGroups(profile) ? [{ to: `/p/${profile.id}/expenses/groups`, label: t('hosted.groups.tabGroups') }] : []),
+      // MUT-1430: Groups left the tabs for the ✦ Special menu (its page, /expenses/groups, is unchanged)
       ...(receipts.availability === 'on'
         ? [{ to: `/p/${profile.id}/expenses/receipts`, label: receipts.toReview ? t('hosted.groups.tabReceiptsCount', { count: receipts.toReview }) : t('hosted.groups.tabReceipts') }]
         : []),
@@ -115,7 +113,7 @@ export function ExpenseGroupsList({ search, setSearch }: ExpenseGroupsListProps)
 
   return (
     <>
-      <PageHeader title={t('hosted.destinations.spent')}>{newButton}</PageHeader>
+      <PageHeader title={t('hosted.destinations.expenses')}>{newButton}</PageHeader>
       <SectionTabs {...tabs} />
       <QueryView
         queries={[groups]}
