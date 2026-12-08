@@ -2,6 +2,7 @@ import { Link, useLocation, useSearch } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
 import { useMe } from '../session/me';
+import { useDotPhase, useSupportUnread } from '../support/useSupport';
 import { initialsOf } from './initials';
 import { islandTarget, isYouPath, parseYouSearch, sectionOf, sectionPath, youPath } from './youRoutes';
 
@@ -37,11 +38,14 @@ export function ringColorOf(profileId: string): RingColor {
  * The You island (MUT-426, MUT-1389 "two handles"): the person only, an avatar. The open profile is the chip's now; the
  * ring colour moved with it. Off the You page it opens You › Account, carrying the section (`?from=`, MUT-425 D3/D8) and
  * the exact page (`?back=`, D7). On it, it is lit, and a second press goes back there: never history Back (MUT-425 D4).
- * `attention` is the reply dot (MUT-1384 fills it: a staff reply the person has not read); nothing sets it yet.
+ * `attention` is the reply dot: MUT-1384 sets it from a team reply the person has not read (`useSupportUnread`) unless a
+ * caller passes it. It settles in once and fades out when the thread is seen; no count.
  * Always a link, never a button.
  */
-export function YouIsland({ profile, attention = false }: { profile: HostedProfile | null; attention?: boolean }) {
+export function YouIsland({ profile, attention }: { profile: HostedProfile | null; attention?: boolean }) {
   const t = useT();
+  const unread = useSupportUnread();
+  const dot = useDotPhase(attention ?? unread);
   const me = useMe();
   // Only the pathname and the You search: the shell re-renders on neither a filter change nor a drawer key (MUT-425)
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -64,7 +68,7 @@ export function YouIsland({ profile, attention = false }: { profile: HostedProfi
       <span className="hp-avatar hp-island-avatar" aria-hidden="true">
         {initialsOf(me.user.displayName)}
       </span>
-      {attention && <span className="hp-island-dot" role="img" aria-label={t('hosted.shell.attention')} />}
+      {dot && <span className={`hp-island-dot hp-dot-${dot}`} role="img" aria-label={t('hosted.shell.attention')} />}
     </Link>
   );
 }

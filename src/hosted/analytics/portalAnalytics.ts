@@ -27,6 +27,7 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
 export type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | EmptyGuideEvent;
+
 /** MUT-1062 (contract 2.39.0, epic MUT-1055): the books check on the portal. Never an amount, a vendor, a document number or a hash. */
 /**
  * MUT-1334 (epic MUT-1331): the Receipts page. `receipts_filtered` (booleans per filter and the sort; never a
@@ -568,6 +569,15 @@ export function trackSaveMoment(kind: 'expense' | 'income', outcome: SaveMomentO
 }
 
 /** MUT-674: counts a guide event (anonymous, opt-in); `guide` is the guide file's id. Once per opening is the drawer's, which owns what an opening is. */
+/**
+ * MUT-1384 (contract 2.51.0, epic MUT-1238): Ask for help opened (`door`), a question accepted (`door`, `category`,
+ * `has_context`), and a thread with an unread team reply opened. Never the text, the email or an id.
+ */
+export type SupportEvent = 'support_ask_opened' | 'support_message_sent' | 'support_reply_seen';
+export function trackSupport(event: SupportEvent, properties: Record<string, string | boolean> = {}): void {
+  void trackPortal(event, properties);
+}
+
 export function trackGuide(event: GuideEvent, guide: string): void {
   // The contract's enum values are snake_case, so a guide's id goes with its dashes as underscores.
   // MUT-1432: an opening from an empty page's guide row says so, once (`guide_opened` carries `source: 'empty_page'`).

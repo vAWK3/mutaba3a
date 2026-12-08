@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<g id="support-sent">
+<g id="note" transform="rotate(-4 32 44)"><path id="note-sheet" d="M21 12H38L46 20V46H18V15A3 3 0 0 1 21 12Z" fill="#F4F2FB" stroke="#795DBA" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/><path id="note-fold" d="M38 12V17A3 3 0 0 0 41 20H46" fill="none" stroke="#795DBA" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></g>
+<path id="tray" d="M8 36H20.1a3 3 0 0 1 2.7 1.7l1.1 2.3a3 3 0 0 0 2.7 1.7h10.8a3 3 0 0 0 2.7-1.7l1.1-2.3A3 3 0 0 1 43.9 36H56V46a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6Z" fill="#F4F2FB" stroke="#795DBA" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/>
+<circle id="nuqta" cx="30.7" cy="25" r="4.5" fill="#E89960" stroke="none"/>
+</g>
+</svg>

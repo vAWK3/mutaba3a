@@ -3113,3 +3113,9 @@ Receipts, invoice copies and the support desk share the Cloudflare Worker, the H
 ## A best-effort notifier beside a pure service, and a sweep that claims before it sends (MUT-1374)
 The desk's rules (`support/service.ts`) stay pure and know nothing of mail. A `SupportNotifier` port (`support/notify.ts`) is called by the routes after the write; it never throws (a failed mail is logged, the thread is saved), is silent when the feature is off, and tests pass a recorder. A scheduled sweep selects with a pure function (`now` injected, `nudgeStageOf`) and then claims each action in the store with one conditional update (`claimNudge`) before sending, so overlapping runs send once. Use it for any job that must not repeat an operator or customer notice.
 
+
+## A drawer any component can open, without importing the shell (MUT-1384)
+Shell overlay drawers (`?guide=`, `?ask=`, `?thread=`) are opened through a small hook that only navigates (`support/useSupportDrawers.ts`: `omitShellOverlay(prev)` + the new key), never through `shell/AccountDrawers`. A component deep in the tree (QueryView's error, a record drawer's banner, the guide) can then open one with no import cycle back to the shell, which mounts the drawers in one place. The gate (`useSupportEnabled`) lives in a parent component, so the navigating child only renders where a router exists and the feature is on.
+
+## A save failure the person can't fix goes in place, not in a toast, when there is someone to ask (MUT-1384)
+`support/saveFailure.ts`: `capture(error)` takes offline, 5xx and unknown failures (only while the support desk is on) and returns true, so the caller skips its toast; `SaveFailedBanner` shows «لم يُحفظ.» with Ask for help carrying `ApiError.requestId`. Field, conflict, lapse and role errors keep the form's own mapping.

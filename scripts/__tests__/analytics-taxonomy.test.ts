@@ -126,6 +126,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.49.0': '717059bffdd8b058ff601866691a08ca0f87dfa2ef289cae10aaf82c158219a0',
   // MUT-1432 (epic MUT-1404): empty_guide_shown, empty_guide_opened, empty_guide_hidden (portal); guide_opened gains source.
   '2.50.0': '060b6de79267aacb1fc3f5abf00faf9f25fd2f6de03993f956b1cd541aa57007',
+  // MUT-1384 (epic MUT-1238): support_ask_opened, support_message_sent and support_reply_seen (portal and phone).
+  '2.51.0': '5d78a17cb0d3b321e9ae8d80acee91116c29894600313a78faec261f4556f47a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -425,6 +427,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       tips_level_changed: ['portal', 'ios', 'android'],
       // MUT-1135 (epic MUT-790): a statement's Confirm, its Undo, and No receipt (MUT-793/794/795 send them).
       statement_confirmed: ['portal', 'ios', 'android'],
+      // MUT-1384 (epic MUT-1238): the support desk's three client events.
+      support_ask_opened: ['portal', 'ios', 'android'],
+      support_message_sent: ['portal', 'ios', 'android'],
+      support_reply_seen: ['portal', 'ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
       receipt_email_address_copied: ['portal', 'ios', 'android'],
       receipt_email_sender_added: ['portal', 'ios', 'android'],

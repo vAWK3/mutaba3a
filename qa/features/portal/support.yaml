@@ -1,0 +1,145 @@
+app: portal
+area: support
+title: Ask for help and Your questions, drawers over any page (MUT-1384, epic MUT-1238)
+tier: secondary
+# Alternative 2, "Ask on the page": Ask (`?ask=`) and a thread (`?thread=`) open over the page the person is on; You › Help
+# lists their questions; `/support/<id>` (the reply mail's link) opens Home with the thread. Arabic first.
+paths:
+  - src/hosted/support/**
+  - src/hosted/pages/you/YouHelp.tsx
+  - src/hosted/pages/you/YouPage.tsx
+  - src/hosted/components/GuideDrawer.tsx
+  - src/hosted/components/QueryView.tsx
+  - src/hosted/components/SectionTabs.tsx
+  - src/hosted/components/YouRows.tsx
+  - src/hosted/components/ExpenseDrawer.tsx
+  - src/hosted/components/IncomeCaptureDrawer.tsx
+  - src/hosted/components/IssueDocumentDrawer.tsx
+  - src/hosted/pages/views/ReceiptReview.tsx
+  - src/hosted/shell/AccountDrawers.tsx
+  - src/hosted/shell/YouIsland.tsx
+  - src/hosted/data/filters.ts
+  - src/hosted/router.tsx
+  - src/hosted/pages/auth/SignInPage.tsx
+  - src/hosted/observability/errorReporting.ts
+  - src/hosted/observability/portalSentry.ts
+  - assets/illustrations/source/support-sent.svg
+  - assets/illustrations/source/support-sent-rtl.svg
+features:
+  - id: ask-from-help
+    title: Ask from You › Help, pick Money looks wrong, send, and see the reply-by time
+    tier: secondary
+    tickets: [MUT-1384]
+    steps:
+      - Open You › Help in Arabic
+      - Press Ask for help
+      - Choose Money looks wrong
+      - Write the question
+      - Press Send
+    expect:
+      - Ask is a drawer over You › Help with the eight topics in the server's order
+      - The topic shows as a chip above the message field, with the line Screen, plan and app version are attached
+      - Received shows the drawing and Reply by with a 24-hour time, with Your questions and Done
+      - Your questions now lists the question
+  - id: ask-from-error
+    title: A list that fails to load offers Ask for help, and the question carries that request's id
+    tier: secondary
+    tickets: [MUT-1384]
+    steps:
+      - Open Received while its list fails to load
+      - Press Ask for help on the error
+      - Choose Money looks wrong and open the attached line
+      - Write and send
+    expect:
+      - The error offers Try again and Ask for help
+      - Ask opens over the same page; the line reads Screen, error, plan and app version are attached
+      - Its values show the failed request's id
+      - The question sent carries that id and the page's route pattern, never the profile's id
+  - id: ask-from-guide
+    title: A guide's Need help? opens Ask with How do I… chosen, and Back returns to the guide
+    tier: secondary
+    tickets: [MUT-1384]
+    steps:
+      - Open a guide from You › Help
+      - Press Need help?
+      - Press Back
+    expect:
+      - Ask opens with How do I… already chosen and the line Guide, screen, plan and app version are attached
+      - Back returns to the guide as it was
+  - id: remove-context
+    title: Remove sends the question with nothing attached; Undo brings the line back
+    tier: secondary
+    tickets: [MUT-1384]
+    steps:
+      - Open Ask and choose a topic
+      - Press Remove, then Undo, then Remove again
+      - Write and send
+    expect:
+      - Remove reads Nothing attached · Undo with no confirm; Undo brings the line back
+      - The question is sent with context null
+  - id: see-reply
+    title: A team reply shows a dot on the You island and the Help tab; opening the thread clears it
+    tier: secondary
+    tickets: [MUT-1384, MUT-1464]
+    steps:
+      - The team replies on an open question
+      - Open the portal
+      - Open You › Help
+      - Open the question
+    expect:
+      - The You island and the Help tab carry a dot, no count
+      - The question's row is bold with MTB3A support replied
+      - The thread shows the reply under the team's name
+      - The dot is gone once the thread was opened
+  - id: reply-and-reopen
+    title: Answer on an open thread; a closed one offers Ask again with the same topic
+    tier: secondary
+    tickets: [MUT-1384]
+    steps:
+      - Open an open question and write an answer
+      - Open a closed question
+      - Press Ask again
+    expect:
+      - The answer joins the thread and the reply-by line shows again
+      - A closed thread has no composer, only Ask again
+      - Ask again opens Ask with the closed question's topic chosen
+  - id: mail-link
+    title: The reply mail's link opens Home with the thread
+    tier: secondary
+    tickets: [MUT-1384]
+    steps:
+      - Open /support/<id> for one of the person's questions
+    expect:
+      - The portal lands on the first profile's Home with the thread drawer open over it
+  - id: signed-out
+    title: Signed out, Ask from the sign-in page asks for an email and the check, and answers by email
+    tier: secondary
+    tickets: [MUT-1384]
+    manual: true
+    # Waits for the server to name `support` in GET /v1/self-service (follow-up): until then the door stays hidden.
+    steps:
+      - Open the sign-in page
+      - Press Ask for help, choose a topic, write, give an email and pass the check
+      - Press Send
+    expect:
+      - Received adds by email to the address given and has no Your questions
+  - id: desk-off
+    title: With the desk off, Help is Guides only and a guide's Need help? is the support mail
+    tier: secondary
+    tickets: [MUT-1384]
+    steps:
+      - Open You › Help with the desk off
+      - Open a guide
+    expect:
+      - Help shows the guides only, no Ask for help
+      - The guide's Need help? is a mail link
+  - id: rtl
+    title: Ask from You › Help in English and Hebrew
+    tier: secondary
+    tickets: [MUT-1384]
+    steps:
+      - Open You › Help in English and send a question
+      - Open You › Help in Hebrew and send a question
+    expect:
+      - English reads left to right with the help icon; Hebrew right to left with the help icon (not the Arabic one)
+      - Received shows the reply-by time in each language

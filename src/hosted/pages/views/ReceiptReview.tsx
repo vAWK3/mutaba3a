@@ -42,6 +42,8 @@ import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { ReceiptBillForm } from '../../components/bills/ReceiptBillForm';
 import { billsVisible, billsWritable } from '../../data/billRules';
 import { useIsLocalMode } from '../../session/mode';
+import { SaveFailedBanner } from '../../support/SaveFailedBanner';
+import { useSaveFailure } from '../../support/saveFailure';
 
 /**
  * One receipt's review page (MUT-260 D1, layout B): the original large on one side, the expense form on the other
@@ -273,8 +275,10 @@ function ReviewForm({ profile, receipt, pair = null }: { profile: HostedProfile;
 
   const goNext = (next: string | null) => void navigate({ to: next ? reviewPath(next) : `/p/${profile.id}/expenses/receipts` });
 
+  const saveFailure = useSaveFailure();
   const onSubmit = async (values: HostedExpenseFormValues) => {
     setBanner(null);
+    saveFailure.clear();
     // MUT-633: a receipt in a currency MTB3A doesn't take is never filed in the form's default currency unseen: the currency is picked by hand.
     const currencyState = form.getFieldState('currency');
     if ((prefill.unsupported ?? late?.unsupported) && !currencyState.isDirty && !currencyState.isTouched) {
@@ -325,6 +329,8 @@ function ReviewForm({ profile, receipt, pair = null }: { profile: HostedProfile;
         setBanner(t('hosted.receipts.errors.notReady'));
         return;
       }
+      // MUT-1384: a failure the person can't fix shows here with Ask for help (desk on), not as a toast.
+      if (saveFailure.capture(error)) return;
       applyExpenseApiError(error, form.setError, errorLabels, showToast);
     }
   };
@@ -346,6 +352,7 @@ function ReviewForm({ profile, receipt, pair = null }: { profile: HostedProfile;
           <span>{banner}</span>
         </div>
       )}
+      <SaveFailedBanner failure={saveFailure.failure} />
       {!writable && (
         <p className="hp-readonly" role="note">
           <LockIcon className="hp-banner-icon" />

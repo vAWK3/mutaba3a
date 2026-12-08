@@ -654,6 +654,11 @@ export interface FakeApiSeed {
    */
   moments?: boolean;
   /**
+   * MUT-1384: the support desk is on (`/v1/me` features names `support`, `supportUnread` is sent) with these threads.
+   * Each thread's messages are the person's (`you`) and the team's (`staff`); `unread` is a team reply not yet seen.
+   */
+  support?: { threads?: SupportSeedThread[] };
+  /**
    * MUT-1248: which slot the scan tip is due in (default both). `after_save` leaves Home idle quiet, so a spec can save an
    * expense and see the card. Tips Off (the seeded reminders' `tipsLevel`) and a tip answered `fewer_like_this` (until its
    * `undo`) make the tip not due, as the server's arbiter does.
@@ -1107,6 +1112,8 @@ export class FakeApi {
   /** MUT-1432: the empty pages whose guide row is hidden (prompt key `emptyGuide.<page>`). */
   private readonly emptyGuideStopped: Set<string>;
   private readonly momentsOn: boolean;
+  /** MUT-1384: the desk's threads, newest last message first when listed; null = the desk is off. */
+  private readonly support: { threads: SupportSeedThread[] } | null;
   private readonly tipSlot: 'after_save' | 'idle' | 'both';
   /** MUT-609: the invite offer's slot and the answer it was given (null = still due). */
   private readonly inviteOffer: { slot: 'after_save' | 'idle' | 'both'; answer: string | null } | null;
@@ -1236,6 +1243,7 @@ export class FakeApi {
     this.emptyGuideStopped = new Set(seed.emptyGuideStopped ?? []);
     this.featurePrompt = seed.featurePrompt ? { guideId: seed.featurePrompt.guideId, answer: null } : null;
     this.momentsOn = seed.moments ?? false;
+    this.support = seed.support ? { threads: (seed.support.threads ?? []).map((t) => ({ ...t, messages: [...t.messages] })) } : null;
     this.tipSlot = seed.tipSlot ?? 'both';
     this.inviteOffer = seed.inviteOffer ? { slot: seed.inviteOffer.slot ?? 'idle', answer: null } : null;
     this.countryLocked = seed.countryLocked ?? false;
@@ -1333,6 +1341,58 @@ export class FakeApi {
     if (this.setupLink) this.setupLink = { ...this.setupLink, state };
   }
 
+  /** MUT-1384: the person's side of the desk (MUT-1240): list, open, read, write, seen. 404 while the desk is off. */
+  private supportAnswer(method: string, threadId: string | undefined, sub: string | undefined, body: Json | null) {
+    if (!this.support) return notFound();
+    const threads = this.support.threads;
+    const view = (t: SupportSeedThread) => ({ id: t.id, category: t.category, status: t.status, replyBy: t.replyBy, firstReplyAt: null, lastMessageAt: t.lastMessageAt, unread: t.unread, createdAt: t.createdAt });
+    const replyBy = new Date(Date.now() + 24 * 3_600_000).toISOString();
+    if (!threadId && method === 'GET') {
+      const listed = [...threads].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
+      return json({ threads: listed.map((t) => ({ ...view(t), preview: t.messages.find((m) => m.from === 'you')?.body.slice(0, 120) ?? '' })), nextCursor: null });
+    }
+    if (!threadId && method === 'POST') {
+      const asked = body as { category: SupportSeedThread['category']; body: string };
+      const at = new Date().toISOString();
+      const thread: SupportSeedThread = { id: crypto.randomUUID(), category: asked.category, status: 'open', replyBy, unread: false, createdAt: at, lastMessageAt: at, messages: [{ id: 'm-1', from: 'you', staffName: null, fromTeam: false, body: asked.body, createdAt: at }] };
+      threads.push(thread);
+      return json({ ...view(thread), messages: thread.messages }, 201);
+    }
+    const thread = threads.find((t) => t.id === threadId);
+    if (!thread) return notFound();
+    if (!sub && method === 'GET') return json({ ...view(thread), messages: thread.messages });
+    if (sub === 'seen' && method === 'POST') {
+      thread.unread = false;
+      return { status: 204, body: '' };
+    }
+    if (sub === 'messages' && method === 'POST') {
+      const at = new Date().toISOString();
+      thread.messages.push({ id: `m-${thread.messages.length + 1}`, from: 'you', staffName: null, fromTeam: false, body: String((body as { body?: string }).body ?? ''), createdAt: at });
+      thread.status = 'open';
+      thread.replyBy = replyBy;
+      thread.lastMessageAt = at;
+      return json({ ...view(thread), messages: thread.messages }, 201);
+    }
+    return notFound();
+  }
+
+  /** MUT-1384: the team replies on a thread (the operator console, in the QA server's stead); the person hasn't seen it. */
+  supportReply(threadId: string, body: string, staffName: string | null = null) {
+    const thread = this.support?.threads.find((t) => t.id === threadId);
+    if (!thread) throw new Error(`No support thread ${threadId}`);
+    const at = new Date().toISOString();
+    thread.messages.push({ id: `m-${thread.messages.length + 1}`, from: 'staff', staffName, fromTeam: staffName === null, body, createdAt: at });
+    thread.status = 'waiting_on_person';
+    thread.unread = true;
+    thread.lastMessageAt = at;
+  }
+
+  /** MUT-1384: the team closed a thread. */
+  supportClose(threadId: string) {
+    const thread = this.support?.threads.find((t) => t.id === threadId);
+    if (thread) thread.status = 'closed';
+  }
+
   /** The next request matching method + path gets this answer instead (then normal service resumes). */
   once(method: string, path: RegExp, answer: OnceAnswer): void {
     this.onceQueue.push({ method, path, answer });
@@ -1374,7 +1434,9 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : [])] },
+      // MUT-1464: present only while the desk is on
+      ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
       ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
@@ -1867,6 +1929,7 @@ export class FakeApi {
       }
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
+    if (resource === 'support' && id === 'threads') return this.supportAnswer(method, sub, subId, e.body);
     // MUT-676: the Get started steps and the person's Hide.
     if (resource === 'me' && id === 'consents' && sub === 'usage_analytics') return this.consentAnswer(method, e.body);
     if (resource === 'me' && id === 'consents' && sub === 'receipt_ai') return this.agreementAnswer(method, e.body);
@@ -3519,6 +3582,18 @@ function listed(item: StubExpense) {
   const copy: Partial<StubExpense> = { ...item };
   delete copy.receipts;
   return copy;
+}
+
+/** MUT-1384: a support thread the QA server holds. */
+export interface SupportSeedThread {
+  id: string;
+  category: 'signin' | 'money' | 'tax_authority' | 'security' | 'how_to' | 'billing' | 'idea' | 'other';
+  status: 'open' | 'waiting_on_person' | 'closed';
+  replyBy: string;
+  unread: boolean;
+  createdAt: string;
+  lastMessageAt: string;
+  messages: { id: string; from: 'you' | 'staff' | 'system'; staffName: string | null; fromTeam: boolean; body: string; createdAt: string }[];
 }
 
 function json(body: unknown, status = 200) {

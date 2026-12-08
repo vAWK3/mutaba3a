@@ -6096,3 +6096,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Local mode: `src/hosted/local/__tests__/migrations-projects-v2.test.ts` (29 → 30: dates and notes; groups stay), format fingerprint.
 - QA (portal/phone tickets): `portal.projects.*`, `ios.projects.*`.
 
+
+## MUT-1384 — Ask for help, Your questions, the thread (portal) (2026-12-08)
+- Unit: `src/hosted/support/__tests__/contextPack.test.ts` (route pattern, screen, ring), `when.test.ts` (reply-by today/tomorrow/weekday/date in Asia/Jerusalem, 24-hour, Levantine months; list dates), `draft.test.ts` (blocked storage), `saveFailure.test.ts`; `observability/__tests__/errorReporting.test.ts` (`lastReportedEventId` only while the SDK runs); `scripts/__tests__/analytics-taxonomy.test.ts` (2.48.0).
+- Portal (harness): `src/hosted/support/__tests__/support.portal.test.tsx` (desk off, You › Help, Ask flow and context, Remove/Undo, draft, offline/5xx/429 with the same key, error door, thread + seen + staff name + composer + Ask again + 404, `/support/<id>`, reply dot from /v1/me, Arabic).
+- Left for the Sonnet pass: the full suite; a harness test of the expense/income save-failure banner; the signed-out drawer (needs the server's `support` door).
+- QA: `portal.support.{ask-from-help, ask-from-error, ask-from-guide, remove-context, see-reply, reply-and-reopen, mail-link, signed-out (manual until the door), desk-off, rtl}`.

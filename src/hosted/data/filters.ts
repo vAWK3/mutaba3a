@@ -491,6 +491,17 @@ export interface ProfileDrawerSearch {
   /** MUT-674: a guide in its drawer (`?guide=tax-authority`), on any page, signed in or out. The id is a guide file's name. */
   guide?: string;
   /**
+   * MUT-1384 (alternative 2, "Ask on the page"): Ask for help in its drawer over any page (`?ask=help|guide|error`),
+   * signed in where the server has support on, and signed out on the sign-in page. `askGuide` is the guide it came from,
+   * `askError` the failed request's id, `askCategory` a topic chosen before it opened (a guide's How do I…, Ask again).
+   */
+  ask?: 'help' | 'guide' | 'error';
+  askGuide?: string;
+  askError?: string;
+  askCategory?: SupportCategoryKey;
+  /** MUT-1384: one of the person's support threads in its drawer (`?thread=<id>`), over any page; the mail's link lands here. */
+  thread?: string;
+  /**
    * MUT-362 DR2: the Subscribe step inside the Billing drawer, deep-linkable (MUT-361's locked screen opens it).
    * MUT-418: `welcome`, the first-run "Your 14-day free trial has started" step.
    */
@@ -509,7 +520,13 @@ export interface ProfileDrawerSearch {
   /** MUT-1106: the pilot-end mail (or WhatsApp link) that opened the portal, `?pilot_mail=<stage>`; counted once, never acted on. */
   pilot_mail?: 'd30' | 'd14' | 'd7' | 'd1' | 'end' | 'grace_over';
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'thread'] as const;
+
+/** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
+const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
+type SupportCategoryKey = (typeof SUPPORT_CATEGORY_KEYS)[number];
+/** A server request id (`req_…` or a uuid): letters, digits, `_` and `-`, at most 100. Never shown, only sent back in a question. */
+const requestId = (value: unknown): string | undefined => (typeof value === 'string' && /^[\w-]{1,100}$/.test(value) ? value : undefined);
 
 /** MUT-674: a guide id is a lower-case slug (a guide file's name). Whether a guide with that id exists is the drawer's to say. */
 const guideId = (value: unknown): string | undefined => (typeof value === 'string' && GUIDE_ID_SHAPE.test(value) ? value : undefined);
@@ -585,6 +602,11 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     emailReceipts: flag(raw.emailReceipts),
     pilotWelcome: flag(raw.pilotWelcome),
     guide: guideId(raw.guide),
+    ask: raw.ask === 'help' || raw.ask === 'guide' || raw.ask === 'error' ? raw.ask : undefined,
+    askGuide: guideId(raw.askGuide),
+    askError: requestId(raw.askError),
+    askCategory: SUPPORT_CATEGORY_KEYS.find((key) => key === raw.askCategory),
+    thread: id(raw.thread),
     step: raw.step === 'subscribe' || raw.step === 'welcome' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,
     billingPlan: raw.billingPlan === 'starter' || raw.billingPlan === 'solo' || raw.billingPlan === 'business' || raw.billingPlan === 'firm' ? raw.billingPlan : undefined,
     billingInterval: raw.billingInterval === 'month' || raw.billingInterval === 'year' ? raw.billingInterval : undefined,
