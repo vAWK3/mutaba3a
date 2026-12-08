@@ -1515,6 +1515,9 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-operator-support-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .hp-operator-support-select { inline-size: auto; min-height: 36px; }
 .hp-operator-support-text { inline-size: 100%; min-block-size: 140px; resize: vertical; }
+/* MUT-1386: Draft beside Saved replies; what it leaned on, or why it refused, beside it. */
+.hp-operator-support-draft { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-operator-support-sources { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); color: var(--muted); font-size: var(--text-label); }
 .hp-operator-support-send, .hp-operator-support-close { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .hp-operator-support-outcomes { display: grid; gap: var(--space-1); margin: 0; padding: 0; border: 0; }
 .hp-operator-support-outcomes legend { margin-block-end: var(--space-1); font-weight: var(--weight-medium); }

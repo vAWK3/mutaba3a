@@ -331,3 +331,54 @@ describe('Operator › Messages: desk settings and saved replies (MUT-1385)', ()
     await waitFor(() => expect(api.count(`DELETE /v1/operator/support/saved-replies/${SAVED}`)).toBe(1));
   });
 });
+
+describe('Operator › Messages: Draft a reply (MUT-1386)', () => {
+  const DRAFT = `POST /v1/operator/support/threads/${CALM}/draft`;
+  const draft = (over: Partial<Schemas['SupportDraft']> = {}): Schemas['SupportDraft'] => ({
+    text: 'من المصاريف اضغط إضافة، ثم صوّر الإيصال.',
+    sources: [{ guideId: 'add-expense', title: 'Add an expense' }],
+    refused: null,
+    locale: 'ar',
+    ...over,
+  });
+
+  it('puts the draft in the reply box with its sources, and the reply sent from it says draftUsed', async () => {
+    const { api, user } = portal(`/operator/support/${CALM}`, { [DRAFT]: () => ok(draft()), [`POST /v1/operator/support/threads/${CALM}/messages`]: () => ok(thread(), 201) });
+    const dialog = within(await drawer());
+    await user.click(await dialog.findByRole('radio', { name: 'Note' }));
+    await user.click(dialog.getByRole('button', { name: 'Draft' }));
+    expect(await dialog.findByRole('textbox', { name: 'Message' })).toHaveValue('من المصاريف اضغط إضافة، ثم صوّر الإيصال.');
+    expect(dialog.getByRole('radio', { name: 'Reply' })).toBeChecked();
+    expect(dialog.getByRole('button', { name: 'Add an expense' })).toBeInTheDocument();
+    expect(api.calls.some((c) => c.url.pathname.endsWith('/messages'))).toBe(false);
+    await user.click(dialog.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(api.calls.find((c) => c.url.pathname.endsWith('/messages'))?.body).toEqual({ kind: 'reply', body: 'من المصاريف اضغط إضافة، ثم صوّر الإيصال.', draftUsed: true }));
+  });
+
+  it('adds the draft under what is already written, never over it', async () => {
+    const { user } = portal(`/operator/support/${CALM}`, { [DRAFT]: () => ok(draft()) });
+    const dialog = within(await drawer());
+    await user.type(await dialog.findByRole('textbox', { name: 'Message' }), 'Hello Sima');
+    await user.click(dialog.getByRole('button', { name: 'Draft' }));
+    await waitFor(() => expect(dialog.getByRole('textbox', { name: 'Message' })).toHaveValue('Hello Sima\n\nمن المصاريف اضغط إضافة، ثم صوّر الإيصال.'));
+  });
+
+  it('shows a refusal’s reason and leaves the box empty', async () => {
+    const { user } = portal(`/operator/support/${CALM}`, { [DRAFT]: () => ok(draft({ text: null, sources: [], refused: 'tax_advice' })) });
+    const dialog = within(await drawer());
+    await user.click(await dialog.findByRole('button', { name: 'Draft' }));
+    expect(await dialog.findByText('No draft: tax advice.')).toBeInTheDocument();
+    expect(dialog.getByRole('textbox', { name: 'Message' })).toHaveValue('');
+  });
+
+  it('hides the button when drafts are off (404), and says one a minute on 429', async () => {
+    let answer: Handler = () => fail(429, 'RATE_LIMITED');
+    const { user } = portal(`/operator/support/${CALM}`, { [DRAFT]: (r) => answer(r) });
+    const dialog = within(await drawer());
+    await user.click(await dialog.findByRole('button', { name: 'Draft' }));
+    expect(await dialog.findByText('One draft a minute.')).toBeInTheDocument();
+    answer = () => fail(404, 'NOT_FOUND');
+    await user.click(dialog.getByRole('button', { name: 'Draft' }));
+    await waitFor(() => expect(dialog.queryByRole('button', { name: 'Draft' })).toBeNull());
+  });
+});

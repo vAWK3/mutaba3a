@@ -3605,7 +3605,23 @@
           "saved": "حُفظ"
         },
         "yourName": "اسمك على الردود",
-        "yourNameSave": "احفظ"
+        "yourNameSave": "احفظ",
+        "draft": {
+          "button": "مسودة",
+          "pending": "جارٍ كتابة المسودة…",
+          "limited": "مسودة واحدة في الدقيقة.",
+          "failed": "المسودة غير متاحة. حاول مرة أخرى.",
+          "refusedAs": "لا مسودة: {reason}.",
+          "sources": "المصادر:",
+          "refused": {
+            "money_amount": "مبالغ",
+            "tax_advice": "نصيحة ضريبية",
+            "refund": "استرداد",
+            "account_change": "تغيير في الحساب",
+            "legal": "سؤال قانوني",
+            "no_source": "لا دليل يغطيها"
+          }
+        }
       }
     },
     "welcome": {

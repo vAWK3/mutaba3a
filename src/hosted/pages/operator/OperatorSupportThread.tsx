@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { LockIcon } from '../../../components/icons/generated';
 import { Button } from '../../../components/ui/Button';
@@ -10,6 +11,7 @@ import {
   SUPPORT_OUTCOMES,
   SUPPORT_PRIORITIES,
   supportDeskApi,
+  useDraftsOff,
   useSavedReplies,
   useSupportThread,
   useSupportThreadWrite,
@@ -17,8 +19,12 @@ import {
   type SupportOutcome,
   type SupportPriority,
   type SupportSavedReply,
+  type SupportDraft,
+  type SupportDraftRefusal,
 } from '../../data/operatorSupportQueries';
+import { ApiError } from '../../api/client';
 import { formatInstant } from '../../format/dates';
+import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { dayText } from '../../operator/time';
 import { closedText, useSupportClockText } from '../../operator/useSupportClockText';
 import { useMe } from '../../session/me';
@@ -187,7 +193,16 @@ function Composer({ thread }: { thread: Thread }) {
   const textId = useId();
   const savedId = useId();
   const saved = useSavedReplies();
-  const write = useSupportThreadWrite(thread.id, (input: { kind: Kind; body: string }) => supportDeskApi.write(thread.id, input.kind, input.body));
+  // MUT-1386: the reply started from an AI draft (sent with draftUsed); cleared once sent or the box is emptied.
+  const [fromDraft, setFromDraft] = useState(false);
+  const write = useSupportThreadWrite(thread.id, (input: { kind: Kind; body: string; draftUsed: boolean }) => supportDeskApi.write(thread.id, input.kind, input.body, input.draftUsed));
+
+  function takeDraft(body: string) {
+    setKind('reply');
+    setSent(false);
+    setFromDraft(true);
+    setText((current) => (current.trim() ? `${current.trimEnd()}\n\n${body}` : body));
+  }
 
   function insert(replyId: string) {
     const reply = saved.data?.replies.find((r) => r.id === replyId);
@@ -201,10 +216,11 @@ function Composer({ thread }: { thread: Thread }) {
     if (!body) return;
     setSent(false);
     write.mutate(
-      { kind, body },
+      { kind, body, draftUsed: fromDraft && kind === 'reply' },
       {
         onSuccess: () => {
           setText('');
+          if (kind === 'reply') setFromDraft(false);
           setSent(kind === 'reply');
         },
       },
@@ -241,11 +257,22 @@ function Composer({ thread }: { thread: Thread }) {
             </select>
           </span>
         )}
+        <DraftButton threadId={thread.id} onDraft={takeDraft} />
       </div>
       <label className="sr-only" htmlFor={textId}>
         {t('hosted.operator.support.message')}
       </label>
-      <textarea id={textId} className="textarea hp-operator-support-text" dir="auto" value={text} maxLength={5000} onChange={(e) => setText(e.target.value)} />
+      <textarea
+        id={textId}
+        className="textarea hp-operator-support-text"
+        dir="auto"
+        value={text}
+        maxLength={5000}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (!e.target.value.trim()) setFromDraft(false);
+        }}
+      />
       <div className="hp-operator-support-send">
         <Button type="button" variant={kind === 'reply' ? 'primary' : 'secondary'} size="sm" disabled={!text.trim() || write.isPending} onClick={send}>
           {kind === 'reply' ? t('hosted.operator.support.send') : t('hosted.operator.support.addNote')}
@@ -259,6 +286,63 @@ function Composer({ thread }: { thread: Thread }) {
       </div>
       <CloseThread thread={thread} />
     </section>
+  );
+}
+
+const REFUSAL_KEYS: Record<SupportDraftRefusal, string> = {
+  money_amount: 'hosted.operator.support.draft.refused.money_amount',
+  tax_advice: 'hosted.operator.support.draft.refused.tax_advice',
+  refund: 'hosted.operator.support.draft.refused.refund',
+  account_change: 'hosted.operator.support.draft.refused.account_change',
+  legal: 'hosted.operator.support.draft.refused.legal',
+  no_source: 'hosted.operator.support.draft.refused.no_source',
+};
+
+/**
+ * MUT-1386 (S5b; MUT-1244, ADR-471): Draft asks the server for an AI draft and puts it in the reply box to edit; it
+ * never sends. The guides it leaned on are listed and open in the guide drawer; a refusal says why and adds nothing.
+ * A 404 means drafts are switched off: the button goes away for the session.
+ */
+function DraftButton({ threadId, onDraft }: { threadId: string; onDraft: (text: string) => void }) {
+  const t = useT();
+  const [off, setOff] = useDraftsOff();
+  const guides = useAccountDrawers();
+  const [result, setResult] = useState<SupportDraft | null>(null);
+  const ask = useMutation({
+    mutationFn: () => supportDeskApi.draft(threadId),
+    onMutate: () => setResult(null),
+    onSuccess: (draft) => {
+      setResult(draft);
+      if (draft.text && !draft.refused) onDraft(draft.text);
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 404) setOff();
+    },
+  });
+  if (off) return null;
+  const limited = ask.error instanceof ApiError && ask.error.status === 429;
+  return (
+    <span className="hp-operator-support-draft">
+      <Button type="button" variant="secondary" size="sm" disabled={ask.isPending} onClick={() => ask.mutate()}>
+        {ask.isPending ? t('hosted.operator.support.draft.pending') : t('hosted.operator.support.draft.button')}
+      </Button>
+      {ask.isError && (
+        <span className="hp-field-error" role="alert">
+          {limited ? t('hosted.operator.support.draft.limited') : t('hosted.operator.support.draft.failed')}
+        </span>
+      )}
+      {result?.refused && <span role="status">{t('hosted.operator.support.draft.refusedAs', { reason: t(REFUSAL_KEYS[result.refused]) })}</span>}
+      {result && !result.refused && result.sources.length > 0 && (
+        <span className="hp-operator-support-sources">
+          {t('hosted.operator.support.draft.sources')}{' '}
+          {result.sources.map((source) => (
+            <button key={source.guideId} type="button" className="hp-link hp-link-button press" onClick={() => guides.openGuide(source.guideId)}>
+              {source.title}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
   );
 }
 

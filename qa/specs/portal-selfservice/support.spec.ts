@@ -253,3 +253,38 @@ test('An account security question is P1 and shows the incident procedure; Take 
     await expect(queueRow(page, asked.thread.id)).toBeVisible();
   });
 });
+
+test('Draft puts an AI draft in the reply box with its sources; the reply sent from it is marked as drafted', { tag: '@portal-selfservice.support.ai-draft' }, async ({ page, step }) => {
+  const DRAFT_TEXT = 'From Expenses, press Add, then photograph the receipt.';
+  let refuse = false;
+  // The QA API has no model key: the draft route answers here as MUT-1244's server does.
+  await page.route(/\/v1\/operator\/support\/threads\/[0-9a-f-]+\/draft$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(refuse ? { text: null, sources: [], refused: 'tax_advice', locale: 'en' } : { text: DRAFT_TEXT, sources: [{ guideId: 'issue-first-invoice', title: 'Issue your first invoice' }], refused: null, locale: 'en' }) }),
+  );
+  const asked = await step('A person asks how to add an expense and the operator opens it', async () => {
+    const result = await personAsks('desk-draft-person', 'how_to', QUESTION);
+    await deskOperator(page, 'desk-draft-operator');
+    await page.goto(`/operator/support/${result.thread.id}`);
+    return result;
+  });
+  const dialog = threadDrawer(page, 'How do I…');
+  await step('Press Draft', async () => {
+    await dialog.getByRole('button', { name: 'Draft' }).click();
+    await expect(dialog.getByRole('textbox', { name: 'Message' })).toHaveValue(DRAFT_TEXT);
+    await expect(dialog.getByRole('button', { name: 'Issue your first invoice' })).toBeVisible();
+    expect((await supportThreadOf(asked.session, asked.thread.id)).messages).toHaveLength(1);
+  });
+  await step('Send the draft', async () => {
+    const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith(`/v1/operator/support/threads/${asked.thread.id}/messages`));
+    await dialog.getByRole('button', { name: 'Send' }).click();
+    expect((await sent).postDataJSON()).toEqual({ kind: 'reply', body: DRAFT_TEXT, draftUsed: true });
+    await expect(dialog.getByText('Sent in app and by email')).toBeVisible();
+    expect((await supportThreadOf(asked.session, asked.thread.id)).messages.at(-1)).toMatchObject({ from: 'staff', body: DRAFT_TEXT });
+  });
+  await step('Press Draft on a question it must refuse', async () => {
+    refuse = true;
+    await dialog.getByRole('button', { name: 'Draft' }).click();
+    await expect(dialog.getByText('No draft: tax advice.')).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: 'Message' })).toHaveValue('');
+  });
+});

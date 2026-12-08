@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Operator › Messages: Draft a reply (MUT-1386, S5b, epic MUT-1238, portal)
+**Why:** Basel added the AI draft button to this release; `support_ai_drafts` is on in production (MUT-1244 is on mac-main).
+- Draft in the composer toolbar beside Saved replies: `POST /v1/operator/support/threads/{id}/draft`; the text goes into the reply box (under what is already written, never over it) and the composer switches to Reply; nothing is sent by it. The guides it used are listed and open in the guide drawer (`?guide=`). A refusal says why (amounts, tax advice, refunds, account changes, legal, no guide covers it) and adds nothing; 429 says one a minute; other errors say it is unavailable. A 404 (switch off) hides the button for the session (`useDraftsOff`).
+- A reply that started from a draft is sent with `draftUsed: true` (the server counts `support_draft_used`); the mark clears when sent or when the box is emptied.
+- No API change; no client analytics event (the server sends `support_draft_requested` / `support_draft_used`, ADR-471).
+- **Tests:** `OperatorSupportPage.test.tsx` (+4: draft fills and sends with draftUsed, appends under typed text, refusal, 429 then 404 hides). **QA:** `portal-selfservice.support.ai-draft` (draft route answered in the page; the rest live).
+**Files:** `src/hosted/pages/operator/OperatorSupportThread.tsx`, `src/hosted/data/operatorSupportQueries.ts`, `src/hosted/hosted.css`, `src/hosted/i18n/{ar,en,he}.json`, `qa/features/portal-selfservice/support.yaml`, `qa/specs/portal-selfservice/support.spec.ts`
 ## 2026-12-08 — Operator › Messages: the support desk in the console (MUT-1385, S1d, epic MUT-1238, portal)
 **Why:** the customer side of the support desk is built; staff could not answer. Basel 2026-12-08: the desk goes live in this release, so the console desk is built now.
 - `/operator/support` (queue) and `/operator/support/$threadId` (the alert and nudge mails' link: the thread as a wide drawer over the queue). `?filter=mine|unassigned|p1`, `?status=closed`, `?settings=1` in the address. A «Messages» tab after Signups, with the count of threads due soon or late.

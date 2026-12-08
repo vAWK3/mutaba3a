@@ -10,6 +10,8 @@ export type SupportQueueRow = Schemas['OperatorSupportQueue']['threads'][number]
 export type OperatorSupportThread = Schemas['OperatorSupportThread'];
 export type SupportSavedReply = Schemas['SupportSavedReply'];
 export type SupportSettings = Schemas['SupportSettings'];
+export type SupportDraft = Schemas['SupportDraft'];
+export type SupportDraftRefusal = NonNullable<SupportDraft['refused']>;
 export type SupportSettingsInput = Omit<SupportSettings, 'updatedAt'>;
 export type SupportQueueFilter = 'all' | 'mine' | 'unassigned' | 'p1';
 export type SupportQueueStatus = 'active' | 'closed';
@@ -31,7 +33,10 @@ export const supportDeskApi = {
   queue: (filter: SupportQueueFilter, status: SupportQueueStatus, signal?: AbortSignal) =>
     request<Schemas['OperatorSupportQueue']>('GET', `${BASE}/threads`, { query: { filter, status, limit: QUEUE_LIMIT }, signal }),
   thread: (id: string, signal?: AbortSignal) => request<OperatorSupportThread>('GET', threadPath(id), { signal }),
-  write: (id: string, kind: 'reply' | 'note', body: string) => request<OperatorSupportThread>('POST', `${threadPath(id)}/messages`, { body: { kind, body } }),
+  write: (id: string, kind: 'reply' | 'note', body: string, draftUsed = false) =>
+    request<OperatorSupportThread>('POST', `${threadPath(id)}/messages`, { body: draftUsed && kind === 'reply' ? { kind, body, draftUsed } : { kind, body } }),
+  /** MUT-1386 (MUT-1244, ADR-471): an AI draft to edit; never sent by itself. 404 while SUPPORT_AI_DRAFTS_ENABLED is off. */
+  draft: (id: string) => request<SupportDraft>('POST', `${threadPath(id)}/draft`),
   assign: (id: string, ownerId: string | null) => request<OperatorSupportThread>('POST', `${threadPath(id)}/assign`, { body: { ownerId } }),
   status: (id: string, status: OperatorSupportThread['status'], outcome?: SupportOutcome) =>
     request<OperatorSupportThread>('POST', `${threadPath(id)}/status`, { body: outcome ? { status, outcome } : { status } }),
@@ -116,4 +121,16 @@ export function useSupportName() {
 export function useSaveSupportName() {
   const queryClient = useQueryClient();
   return useMutation({ mutationFn: supportDeskApi.saveName, onSuccess: (saved) => queryClient.setQueryData(NAME_KEY, saved) });
+}
+
+/**
+ * MUT-1386: drafts answered 404 (the kill switch is off), so the Draft button stays hidden for the session. /v1/me says
+ * nothing about drafts, so the first 404 is how the console learns it.
+ */
+const DRAFTS_OFF_KEY = [...SUPPORT_KEY, 'drafts-off'] as const;
+
+export function useDraftsOff(): [boolean, () => void] {
+  const queryClient = useQueryClient();
+  const off = useQuery({ queryKey: DRAFTS_OFF_KEY, queryFn: () => false, initialData: false, staleTime: Infinity });
+  return [off.data, () => queryClient.setQueryData(DRAFTS_OFF_KEY, true)];
 }
