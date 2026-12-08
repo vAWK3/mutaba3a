@@ -2,7 +2,7 @@
 
 epic-ops planner, 2026-12-08. Epic MUT-1404, wave 2. Research and UX: `../mut-1404/research.md`, `../mut-1404/ux.md` Part 2. Wireframes: `../mut-1404/wireframes-help.html`, published at https://claude.ai/artifact/JFCzdvx1U77SQMyiBpmYPz.
 
-**Status:** the empty-page layout waits for Basel's pick (Epic Inbox `mut-1445-1208093522`; A recommended). Everything else below is decided (by Basel earlier, or technical by the planner).
+**Status:** Basel picked **A** (2026-12-08 09:51): the ways to act + one quiet guide row. Refined in `../mut-1404/ux.md` §2 and §5. Open, not blocking (`mut-1431-1208095139`): the row hides when Tips are Off.
 
 ## 1. The pattern in one table
 
@@ -24,7 +24,7 @@ Words people see: **Guide** (الدليل / מדריך), **Help** (مساعدة 
 
 1. Status line (existing key, e.g. `expenses.empty.title`; Income gets a new one, copy deck ux.md §2.8).
 2. The ways to act, 2–3 tiles. Expenses = MUT-1419's chooser. Income: Record income · Issue a document (when invoicing is on). Customers: Add customer. Reports: Log an expense · Record income.
-3. **A:** one quiet row: [guide hero, small] + guide title + × (Hide). **B:** guide card with Start. **C:** guide's first steps inline.
+3. One quiet row: the existing `guide.svg` icon (`GuideIcon`, 20 px) + guide title + × (Hide, 44 px). (B guide card and C inline steps were not chosen.)
 
 Guide per page (ux.md §2.2): Income → `issue-first-invoice` when invoicing is on, else none until `record-income-and-expenses` gets portal steps; Expenses → `receipts-by-email`; Reports → `see-where-your-money-went`; Customers → none (gap); Projects, Bills, Needs receipt → none (gaps). A page without a fitting guide shows no guide entry.
 
@@ -36,7 +36,7 @@ Guide per page (ux.md §2.2): Income → `issue-first-invoice` when invoicing is
 - **Opening the guide is not hiding it.** The row stays until hidden or until the page has data.
 - **Once per page:** the first time the page renders with data, the hook answers the same key `done` (stop) if it isn't stopped yet, so a page emptied later never shows the entry again. Keys are per person, so they hold across profiles (a person who has logged expenses on one profile doesn't see the Expenses entry on a new one).
 - **Analytics** (telemetry gate, opted-in only): `empty_guide_shown {page, guide}`, `empty_guide_opened {page, guide}`, `empty_guide_hidden {page}`; `guide_opened` keeps firing from GuideDrawer with `source: 'empty_page'`.
-- **Motion:** hide collapses the row in 200 ms; reduced motion removes it at once (moments-designer, MUT-1432 comment). No new art: the row uses the guide's existing `guide-*-hero` scaled down.
+- **Motion:** hide collapses the row in 200 ms; reduced motion removes it at once (moments-designer, MUT-1432 comment). No new art: the row uses the existing `guide.svg` icon (moments-designer, MUT-1432 comment 16293); nothing for Claude Design.
 
 ## 4. What each ticket builds
 
