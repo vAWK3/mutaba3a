@@ -1,7 +1,7 @@
 // MUT-307 (§5.2): a group's money totals count approved expenses only.
 import { COUNTED } from '../expenses/approval.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
-import type { Context } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { todayFor, validationError } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
@@ -43,6 +43,11 @@ const SUMMARY_PAGE = 200;
  */
 export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
+
+  // MUT-1456 (ADR-475): with PROJECTS_V2 on, groups are projects. Every group route answers 410 with the profile's
+  // group → project map for one release (phone builds before projects say "Update the app"); MUT-1460 removes them.
+  app.use('/v1/expense-groups', goneWhileProjects(store));
+  app.use('/v1/expense-groups/*', goneWhileProjects(store));
 
   function audit(c: Context<AppEnv>, action: string, entityId: string, metadata?: JsonObject) {
     const { organization, user } = sessionAuth(c);
@@ -270,4 +275,12 @@ export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   );
 
   return app;
+}
+
+function goneWhileProjects(store: LedgerStore): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    if (!c.get('projectsV2')) return next();
+    const { organization } = sessionAuth(c);
+    throw new ApiError('GONE_USE_PROJECTS', 'Expense groups are projects now', { projects: await store.expenseGroups.projectMap(organization.id) });
+  };
 }

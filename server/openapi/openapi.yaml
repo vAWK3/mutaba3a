@@ -7,7 +7,7 @@ info:
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, NO_ADDRESS, SETUP_LINK_UNUSABLE, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1206,6 +1206,7 @@ components:
                 - SUPPORT_OUTCOME_REQUIRED
                 - NO_ADDRESS
                 - SETUP_LINK_UNUSABLE
+                - GONE_USE_PROJECTS
                 - ADDRESS_NOT_ACCEPTING
                 - VALIDATION_FAILED
                 - PRODUCT_NEWS_INCOMPLETE
@@ -10358,11 +10359,16 @@ components:
           format: uuid
         customerId:
           type: string
+          nullable: true
           format: uuid
+          description: "MUT-1456 (ADR-475): null = a project with no customer (expenses and Received only). Never null in the default list (`kind=matters`), which is what Malafat and phone builds before projects read. Nullable since 1.329.0-mut1456."
         name:
           type: string
         currency:
-          $ref: "#/components/schemas/Currency"
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - nullable: true
+              description: The fee currency (ADR-218 as amended by ADR-475); null until the project has a customer and fees. A project's figures are per currency (GET /v1/summaries/projects/{projectId} byCurrency). Nullable since 1.329.0-mut1456.
         vatTreatment:
           allOf:
             - $ref: "#/components/schemas/VatTreatment"
@@ -10373,6 +10379,20 @@ components:
           type: string
           nullable: true
           format: date-time
+        startOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "MUT-1456: informational; no entry joins by date. Additive since 1.329.0-mut1456."
+        endOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "MUT-1456: informational, never before startOn. Additive since 1.329.0-mut1456."
+        notes:
+          type: string
+          nullable: true
+          description: MUT-1456. Additive since 1.329.0-mut1456.
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
         version:
@@ -10392,6 +10412,9 @@ components:
         - vatTreatment
         - status
         - archivedAt
+        - startOn
+        - endOn
+        - notes
         - externalReference
         - version
         - createdAt
@@ -10410,12 +10433,21 @@ components:
           $ref: "#/components/schemas/Currency"
         vatTreatment:
           $ref: "#/components/schemas/VatTreatment"
+        startOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        endOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        notes:
+          type: string
+          maxLength: 2000
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
       required:
-        - customerId
         - name
-        - currency
     ProjectPage:
       type: object
       properties:
@@ -10437,12 +10469,92 @@ components:
           minLength: 1
           maxLength: 200
         currency:
-          $ref: "#/components/schemas/Currency"
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - nullable: true
         vatTreatment:
           allOf:
             - $ref: "#/components/schemas/VatTreatment"
             - nullable: true
+        startOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        endOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        notes:
+          type: string
+          nullable: true
+          maxLength: 2000
       additionalProperties: false
+    ProjectEntriesAdded:
+      type: object
+      properties:
+        added:
+          type: integer
+          description: Entries that joined the project (moved ones included); entries already on it are not counted.
+        moved:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectEntryChange"
+          description: Entries that were on another project, with that project, so a client can undo by putting them back.
+      required:
+        - added
+        - moved
+    ProjectEntryChange:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - expense
+            - receivable
+            - payment
+        id:
+          type: string
+          format: uuid
+        fromProjectId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - kind
+        - id
+        - fromProjectId
+    ProjectEntriesRequest:
+      type: object
+      properties:
+        expenseIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 500
+        receivableIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 500
+        paymentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 500
+      additionalProperties: false
+    ProjectEntriesRemoved:
+      type: object
+      properties:
+        removed:
+          type: integer
+          description: Entries taken off the project; ids not on it are ignored.
+      required:
+        - removed
     ReceivablePage:
       type: object
       properties:
@@ -11704,8 +11816,42 @@ components:
               type: string
               pattern: ^\d{4}-\d{2}-\d{2}$
               description: Calendar date in the organization timezone, YYYY-MM-DD
+            byCurrency:
+              type: array
+              items:
+                $ref: "#/components/schemas/ProjectCurrencyFigures"
+              description: "MUT-1456 (ADR-475): one block per currency the project's entries use, sorted by currency, never summed. Only for a person (it counts expenses, which an API key never reads) and only while PROJECTS_V2 is on; absent otherwise. The other figures here stay as they were for Malafat and phone builds before projects, in one currency. Additive since 1.329.0-mut1456."
           required:
             - asOf
+    ProjectCurrencyFigures:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        income:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: Billed Owed net of credits, plus the part of its Received no Owed holds; null where the currency has neither (show Expenses only).
+        expenses:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Approved expenses.
+        left:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: income − expenses; null with income.
+        owed:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Owed still outstanding.
+      required:
+        - currency
+        - income
+        - expenses
+        - left
+        - owed
     ActivitySummary:
       type: object
       properties:
@@ -39470,7 +39616,7 @@ paths:
       tags:
         - Projects
       summary: Create a project
-      description: "One currency per project. With `externalReference`, creation is idempotent on that reference: a known reference returns the existing project with 200 when it belongs to the same customer, or 409 CUSTOMER_MISMATCH when it does not. A session may create a project on its own personal profile (MUT-65); it has no external reference to link, so externalReference is refused there."
+      description: "With `externalReference`, creation is idempotent on that reference: a known reference returns the existing project with 200 when it belongs to the same customer, or 409 CUSTOMER_MISMATCH when it does not. A session may create a project on its own personal profile (MUT-65); it has no external reference to link, so externalReference is refused there. MUT-1456 (ADR-475): a person may leave out the customer (422 CUSTOMER_REQUIRED with an API key or on a profile Malafat writes) and the currency (the fee currency; required with an API key), and add startOn, endOn (not before startOn, 422 END_BEFORE_START) and notes. A person's active project names are unique per customer, and among projects with no customer, case-insensitive (409 PROJECT_NAME_TAKEN); a profile holds at most 200 active projects with no customer (409 PROJECT_CAP)."
       security:
         - apiKey: []
         - session: []
@@ -39538,6 +39684,7 @@ paths:
       tags:
         - Projects
       summary: List projects
+      description: "MUT-1456: `kind` matters (the default) lists projects with a customer and a currency, as before projects; `all` every project; `no-customer` only those with no customer."
       security:
         - apiKey: []
         - session: []
@@ -39564,6 +39711,18 @@ paths:
             $ref: "#/components/schemas/EntityStatus"
           required: false
           name: status
+          in: query
+        - schema:
+            type: string
+            enum:
+              - matters
+              - all
+              - no-customer
+            default: matters
+            description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. Additive since 1.329.0-mut1456."
+          required: false
+          description: "MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. Additive since 1.329.0-mut1456."
+          name: kind
           in: query
         - schema:
             type: string
@@ -39676,9 +39835,11 @@ paths:
       tags:
         - Projects
       summary: Update a project (optimistic, If-Match)
-      description: "`currency` can change only while nothing is posted against the project; afterwards it is refused with 409 CURRENCY_LOCKED. `customerId` is immutable."
+      description: "`currency` can change only while nothing is posted against the project; afterwards it is refused with 409 CURRENCY_LOCKED. `customerId` is immutable. MUT-1456: a person may change it too (before, the key only); `startOn`, `endOn` and `notes` (null clears); a person's new name must be free (409 PROJECT_NAME_TAKEN)."
       security:
         - apiKey: []
+        - session: []
+        - deviceSession: []
       parameters:
         - schema:
             type: string
@@ -39742,14 +39903,70 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Projects
+      summary: Delete a project with nothing on it
+      description: MUT-1456. Only while no live expense, Owed, Received, agreement, fee proposal or file is on it and Malafat does not name it (409 PROJECT_NOT_EMPTY, `details.counts`). A trashed expense loses the project. 404 for an id this profile does not have.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: projectId
+          in: path
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/projects/{projectId}/archive:
     post:
       tags:
         - Projects
       summary: Archive a project
-      description: "Idempotent. Refused with 409 PROJECT_HAS_OUTSTANDING while receivables are outstanding (an Owed dated ahead counts here although the summaries leave it out until its day: it is work still to be paid, MUT-392) and 409 PROPOSAL_OPEN while a fee proposal is open (withdraw it first). Nothing is ever deleted."
+      description: "Idempotent. Refused with 409 PROJECT_HAS_OUTSTANDING while receivables are outstanding (an Owed dated ahead counts here although the summaries leave it out until its day: it is work still to be paid, MUT-392) and 409 PROPOSAL_OPEN while a fee proposal is open (withdraw it first). Nothing is ever deleted. MUT-1456: a person may archive too."
       security:
         - apiKey: []
+        - session: []
+        - deviceSession: []
       parameters:
         - schema:
             type: string
@@ -39773,6 +39990,203 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Project"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/projects/{projectId}/unarchive:
+    post:
+      tags:
+        - Projects
+      summary: Bring an archived project back
+      description: MUT-1456. Idempotent. Its name must be free again (409 PROJECT_NAME_TAKEN), and a project with no customer counts toward the 200 (409 PROJECT_CAP).
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: projectId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      responses:
+        "200":
+          description: Active again (or already was)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/projects/{projectId}/entries:
+    post:
+      tags:
+        - Projects
+      summary: Put entries on a project
+      description: MUT-1456 (ADR-475). Entries on another project move here and are listed in `moved` with that project, so Undo can put them back; entries already here are left alone. Only onto an active project (422 PROJECT_ARCHIVED). On a project with a customer, an expense or Received with another customer is refused (422 PROJECT_CUSTOMER_MISMATCH), and one with none takes the project's. An Owed needs the project's own customer (422 PROJECT_CUSTOMER_MISMATCH) and may not belong to an agreement (422 RECEIVABLE_ON_AGREEMENT). Every id must be a live entry of this profile (422 ENTRY_NOT_FOUND, `details.kind` and `details.id`); 500 ids at most in all (422 TOO_MANY_ENTRIES), at least one (422 ENTRIES_REQUIRED). An Owed or a Received needs payments:write. A firm SUBMITTER moves only their own expenses, only onto a project with no customer (403 ROLE_NOT_PERMITTED).
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: projectId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectEntriesRequest"
+      responses:
+        "200":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectEntriesAdded"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Projects
+      summary: Take entries off a project
+      description: MUT-1456 (ADR-475). Entries not on this project are left alone. Works on an archived project too. Every id must be a live entry of this profile (422 ENTRY_NOT_FOUND, `details.kind` and `details.id`); 500 ids at most in all (422 TOO_MANY_ENTRIES), at least one (422 ENTRIES_REQUIRED). An Owed or a Received needs payments:write. A firm SUBMITTER moves only their own expenses, only onto a project with no customer (403 ROLE_NOT_PERMITTED).
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: projectId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectEntriesRequest"
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectEntriesRemoved"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -41138,8 +41552,8 @@ paths:
     get:
       tags:
         - Summaries
-      summary: "One project: agreed / monthly, posted, paid, credited, buckets, pending installments and status"
-      description: "In the project's currency only: an Owed on the project in another currency is left out here and counts in that currency's block of GET /v1/summaries/customers/{customerId} (MUT-488)."
+      summary: "One project: its figures per currency, and (deprecated) agreed / monthly, posted, paid, credited, buckets, pending installments and status in one currency"
+      description: "MUT-1456 (ADR-475): `byCurrency` holds one block per currency the project's entries use, never summed: income (billed Owed net of credits, plus the part of its Received no Owed holds; null where the currency has neither), expenses (approved), left (income − expenses; null with income) and owed (outstanding). The other fields are deprecated and stay as they were for Malafat and phone builds before projects: in the project's currency only (the profile's default currency for a project with none); an Owed on the project in another currency is left out there and counts in that currency's block of GET /v1/summaries/customers/{customerId} (MUT-488)."
       security:
         - apiKey: []
         - session: []

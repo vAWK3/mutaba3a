@@ -285,7 +285,11 @@ import type {
   OrganizationRepository,
   Page,
   PageRequest,
+  ProjectCapacity,
+  ProjectEntryChange,
+  ProjectEntryIds,
   ProjectFilter,
+  ProjectListKind,
   ProjectRecord,
   ProjectRepository,
   UpdateCustomerPatch,
@@ -380,8 +384,9 @@ import { DOC_TYPE_RANK } from '../issuing/types.js';
  * 25 (MUT-788, MUT-787 accountantAt): `orgs` gained `addressLine1`, `city`, `postalCode`, `addressCountry`; `people` gained `businessAt` and `accountantAt`.
  * 26 (MUT-787): `people` gained `privateChosenAt`.
  * 27 (MUT-762): `people` gained `phone`.
+ * 30 (MUT-1456, ADR-475): `projs` gained `startOn`, `endOn` and `notes`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 29;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 30;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -4290,10 +4295,33 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   readonly projects: ProjectRepository = {
-    create: async (input: CreateProjectInput, at, reference?: ExternalReferenceInput) => {
-      const customer = this.custs.get(input.customerId);
-      if (!customer || customer.organizationId !== input.organizationId) throw new ForeignKeyViolation('projects.customerId');
-      const record: ProjectRecord = { id: randomUUID(), ...input, vatTreatment: input.vatTreatment ?? null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+    create: async (input: CreateProjectInput, at, reference?: ExternalReferenceInput, capacity?: ProjectCapacity) => {
+      if (input.customerId !== null) {
+        const customer = this.custs.get(input.customerId);
+        if (!customer || customer.organizationId !== input.organizationId) throw new ForeignKeyViolation('projects.customerId');
+      }
+      // MUT-1456: no await between the checks and the insert, so concurrent creates serialize here as Postgres's index and count do.
+      if (input.customerId === null) {
+        const live = [...this.projs.values()].filter((p) => p.organizationId === input.organizationId && p.customerId === null && p.archivedAt === null);
+        if (live.some((p) => p.name.toLowerCase() === input.name.toLowerCase())) throw new UniqueViolation('projects_no_customer_name_key');
+        if (capacity && live.length >= capacity.noCustomerCap) throw new InsufficientCapacity(input.organizationId);
+      }
+      const record: ProjectRecord = {
+        id: randomUUID(),
+        organizationId: input.organizationId,
+        customerId: input.customerId,
+        name: input.name,
+        currency: input.currency,
+        vatTreatment: input.vatTreatment ?? null,
+        status: 'ACTIVE',
+        archivedAt: null,
+        startOn: input.startOn ?? null,
+        endOn: input.endOn ?? null,
+        notes: input.notes ?? null,
+        version: 1,
+        createdAt: at,
+        updatedAt: at,
+      };
       if (reference) {
         await this.externalReferences.link({ organizationId: input.organizationId, entityType: 'PROJECT', entityId: record.id, ...reference }, at);
       }
@@ -4309,6 +4337,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const rows = [...this.projs.values()].filter(
         (p) =>
           p.organizationId === organizationId &&
+          projectKindMatches(p, filter.kind ?? 'matters') &&
           (!filter.status || p.status === filter.status) &&
           (!filter.customerId || p.customerId === filter.customerId) &&
           (!filter.currency || p.currency === filter.currency) &&
@@ -4320,9 +4349,18 @@ export class MemoryLedgerStore implements LedgerStore {
       const p = this.projs.get(id);
       if (!p || p.organizationId !== organizationId) return { kind: 'not_found' };
       if (p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
+      if (patch.name !== undefined && p.customerId === null && p.archivedAt === null) {
+        const name = patch.name.toLowerCase();
+        if ([...this.projs.values()].some((o) => o.id !== p.id && o.organizationId === organizationId && o.customerId === null && o.archivedAt === null && o.name.toLowerCase() === name)) {
+          throw new UniqueViolation('projects_no_customer_name_key');
+        }
+      }
       if (patch.name !== undefined) p.name = patch.name;
       if (patch.currency !== undefined) p.currency = patch.currency;
       if (patch.vatTreatment !== undefined) p.vatTreatment = patch.vatTreatment;
+      if (patch.startOn !== undefined) p.startOn = patch.startOn;
+      if (patch.endOn !== undefined) p.endOn = patch.endOn;
+      if (patch.notes !== undefined) p.notes = patch.notes;
       p.version += 1;
       p.updatedAt = at;
       return { kind: 'updated', record: { ...p } };
@@ -4342,6 +4380,87 @@ export class MemoryLedgerStore implements LedgerStore {
       [...this.projs.values()].filter((p) => p.organizationId === organizationId && p.customerId === customerId && p.status === 'ACTIVE').length,
     hasPostedActivity: async (organizationId, id) =>
       [...this.agrs.values()].some((a) => a.organizationId === organizationId && a.projectId === id),
+    findActiveByName: async (organizationId, customerId, name, exceptId) => {
+      const key = name.toLowerCase();
+      const found = [...this.projs.values()].find(
+        (p) => p.organizationId === organizationId && p.customerId === customerId && p.archivedAt === null && p.id !== exceptId && p.name.toLowerCase() === key,
+      );
+      return found ? { ...found } : null;
+    },
+    unarchive: async (organizationId, id, at, capacity) => {
+      const p = this.projs.get(id);
+      if (!p || p.organizationId !== organizationId) return null;
+      if (p.status === 'ACTIVE') return { ...p };
+      if (p.customerId === null) {
+        const live = [...this.projs.values()].filter((o) => o.organizationId === organizationId && o.customerId === null && o.archivedAt === null);
+        if (live.some((o) => o.name.toLowerCase() === p.name.toLowerCase())) throw new UniqueViolation('projects_no_customer_name_key');
+        if (live.length >= capacity.noCustomerCap) return null;
+      }
+      p.status = 'ACTIVE';
+      p.archivedAt = null;
+      p.version += 1;
+      p.updatedAt = at;
+      return { ...p };
+    },
+    entryCounts: async (organizationId, id) => {
+      const on = <T extends { organizationId: string; projectId: string | null }>(rows: Iterable<T>, keep: (row: T) => boolean = () => true) =>
+        [...rows].filter((r) => r.organizationId === organizationId && r.projectId === id && keep(r)).length;
+      return {
+        expenses: on(this.exps.values(), (e) => e.deletedAt === null),
+        receivables: on(this.recs.values()),
+        payments: on(this.pays.values()),
+        agreements: on(this.agrs.values()),
+        feeProposals: on(this.props.values()),
+        attachments: on(this.files.values()),
+        externalReferences: [...this.refs.values()].filter((r) => r.organizationId === organizationId && r.entityType === 'PROJECT' && r.entityId === id).length,
+      };
+    },
+    remove: async (organizationId, id) => {
+      const p = this.projs.get(id);
+      if (!p || p.organizationId !== organizationId) return false;
+      const counts = await this.projects.entryCounts(organizationId, id);
+      if (Object.values(counts).some((n) => n > 0)) throw new ForeignKeyViolation('projects.id');
+      for (const e of this.exps.values()) if (e.organizationId === organizationId && e.projectId === id) e.projectId = null;
+      this.projs.delete(id);
+      return true;
+    },
+    setEntries: async (organizationId, projectId, ids: ProjectEntryIds, fillCustomerId, at) => {
+      if (projectId !== null && this.projs.get(projectId)?.organizationId !== organizationId) throw new ForeignKeyViolation('projects.id');
+      const rows = <T extends { organizationId: string }>(map: Map<string, T>, list: readonly string[], kind: string): T[] =>
+        list.map((rowId) => {
+          const row = map.get(rowId);
+          if (!row || row.organizationId !== organizationId) throw new ForeignKeyViolation(`${kind}.id`);
+          return row;
+        });
+      // Every id is checked before anything is written, so the call is all or nothing like the Postgres transaction.
+      const expenses = rows(this.exps, ids.expenseIds, 'expenses');
+      const receivables = rows(this.recs, ids.receivableIds, 'receivables');
+      const payments = rows(this.pays, ids.paymentIds, 'payments');
+      const changes: ProjectEntryChange[] = [];
+      for (const e of expenses) {
+        if (e.projectId === projectId) continue;
+        changes.push({ kind: 'expense', id: e.id, fromProjectId: e.projectId });
+        e.projectId = projectId;
+        if (fillCustomerId !== null && e.customerId === null) e.customerId = fillCustomerId;
+        e.version += 1;
+        e.updatedAt = at;
+      }
+      for (const r of receivables) {
+        if (r.projectId === projectId) continue;
+        changes.push({ kind: 'receivable', id: r.id, fromProjectId: r.projectId });
+        r.projectId = projectId;
+        r.version += 1;
+      }
+      for (const pay of payments) {
+        if (pay.projectId === projectId) continue;
+        changes.push({ kind: 'payment', id: pay.id, fromProjectId: pay.projectId });
+        pay.projectId = projectId;
+        if (fillCustomerId !== null && pay.customerId === null) pay.customerId = fillCustomerId;
+        pay.version += 1;
+        pay.updatedAt = at;
+      }
+      return changes;
+    },
   };
 
   readonly feeProposals: FeeProposalRepository = {
@@ -5601,6 +5720,8 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     overridesForExpense: async (organizationId, expenseId) =>
       [...this.groupMarks.values()].filter((m) => m.expenseId === expenseId && m.organizationId === organizationId).map((m) => ({ ...m })),
+    // MUT-1456: a device's groups become projects only with the projects_v2 data step (branch feature/mut-1456-projects-full).
+    projectMap: async () => ({}),
   };
 
   // ---- MUT-161: conversions; MUT-194: versioned update and soft delete ------
@@ -8139,6 +8260,13 @@ export function bestVendorSuggestions(names: readonly VendorNameRecord[], vendor
 }
 
 /** `target.clear()` then repopulate from `source` — `target` is a `private readonly` field, so it is mutated in place, never reassigned. */
+/** MUT-1456: the list's `kind` (ports.ts ProjectListKind); 'matters' is what clients before projects read. */
+export function projectKindMatches(p: Pick<ProjectRecord, 'customerId' | 'currency'>, kind: ProjectListKind): boolean {
+  if (kind === 'all') return true;
+  if (kind === 'no-customer') return p.customerId === null;
+  return p.customerId !== null && p.currency !== null;
+}
+
 function replaceMap<K, V>(target: Map<K, V>, source: Map<K, V>): void {
   target.clear();
   for (const [key, value] of source) target.set(key, value);
