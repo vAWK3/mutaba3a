@@ -51684,6 +51684,7 @@ export interface components {
             openSignup: boolean;
             emailReceipts?: boolean;
             booksCheck?: boolean;
+            support: boolean;
             deviceSignupCaptcha: boolean;
         };
         SelfServiceAccepted: {

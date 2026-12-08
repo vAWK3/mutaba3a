@@ -6102,3 +6102,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Portal (harness): `src/hosted/support/__tests__/support.portal.test.tsx` (desk off, You › Help, Ask flow and context, Remove/Undo, draft, offline/5xx/429 with the same key, error door, thread + seen + staff name + composer + Ask again + 404, `/support/<id>`, reply dot from /v1/me, Arabic).
 - Left for the Sonnet pass: the full suite; a harness test of the expense/income save-failure banner; the signed-out drawer (needs the server's `support` door).
 - QA: `portal.support.{ask-from-help, ask-from-error, ask-from-guide, remove-context, see-reply, reply-and-reopen, mail-link, signed-out (manual until the door), desk-off, rtl}`.
+
+## MUT-1467 — `support` on /v1/self-service (2026-12-08)
+- `server/src/__tests__/routes-self-service.test.ts`: `support` true with the desk on, false with it off and when absent; existing door bodies carry `support: false`.
+- `src/hosted/support/__tests__/useSignedOutSupport.test.tsx`: signed-out Ask shown on `support: true`; hidden on false, absent, unreachable, and while disabled.
+- QA: `portal.support.signed-out` (manual, covers the entry points).

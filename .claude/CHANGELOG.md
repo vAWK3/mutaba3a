@@ -120,6 +120,14 @@
 - **Config:** `CLIENT_IDENTITY` (off), `PROFILE_PII_KEY`; Terraform `client_identity`, `client_identity.tf` (the key secret). Ops: `docs/operations/before-release.md` (run the backfill job once after turning it on).
 - **Tests:** `pii/__tests__/sealed-id.test.ts`, `tax-identity/__tests__/plan-write.test.ts`, `__tests__/routes-tax-identity.test.ts`, store contract `store-contract-tax-identities.ts` (memory and Postgres, with the migration backfill), store guard, boundary allowlist.
 ## 2026-12-08 — Ask for help, Your questions and the thread in the portal (MUT-1384, epic MUT-1238, ADR-480), contract 2.51.0
+## 2026-12-08 — /v1/self-service says `support` while the desk is on (MUT-1467, epic MUT-1238), API 1.334.0-mut1467
+**Why:** MUT-1384's signed-out Ask (AC16) shows only when the doors say `support: true`; no server sent it, so signed-out people never saw Ask. Must merge before `support_desk` is switched on.
+- `GET /v1/self-service` returns `support: boolean` (required): true only while `SUPPORT_DESK_ENABLED` (`createApp` passes `deps.supportDesk` into the doors' options, as it does `malafatSignIn`); false otherwise.
+- OpenAPI and `src/hosted/api/schema.d.ts` regenerated; `CLOSED_DOORS` carries `support: false`; `useSignedOutSupport` reads the typed field.
+- Tests: `routes-self-service.test.ts` (on, off, absent), `support/__tests__/useSignedOutSupport.test.tsx` (shows on true; hides on false, missing, unreachable, disabled).
+- Files: `server/src/routes/self-service.ts`, `server/src/app.ts`, `server/src/schemas.ts`, `src/hosted/session/selfServiceDoors.ts`, `src/hosted/support/useSignedOutSupport.ts`.
+
+## 2026-12-08 — Ask for help, Your questions and the thread in the portal (MUT-1384, epic MUT-1238, ADR-480), contract 2.48.0
 **Why:** the desk's API, mail and reply-by-email were built and dark; nobody could ask from the portal or see an answer. Basel picked alternative 2, "Ask on the page" (wireframes TFCV7xPQEuUJrJPLggiFad).
 - **Drawers over any page:** `?ask=help|guide|error` (+ `askGuide`, `askError`, `askCategory`) opens Ask; `?thread=<id>` opens a thread. Both are shell overlay keys (`data/filters.ts`), mounted by `AccountDrawers` through `support/SupportDrawers.tsx`, opened by `support/useSupportDrawers.ts`.
 - **Ask (`support/AskDrawer.tsx`):** 8 topics in the server's order → chip + message (1–5,000) + context line (Remove / Undo, values on a tap) → Send (`POST /v1/support/threads`, Idempotency-Key kept across Retry, reset when the question changes) → Received (D2 `support-sent(-rtl)`, D3 landing in CSS, «الرد حتى {when}», Your questions / Done). Offline, 5xx, 429 (time from Retry-After) and 422 states. Draft kept per device (`support/draft.ts`).

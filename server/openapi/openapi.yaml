@@ -2130,6 +2130,8 @@ components:
           type: boolean
         booksCheck:
           type: boolean
+        support:
+          type: boolean
         deviceSignupCaptcha:
           type: boolean
       required:
@@ -2139,6 +2141,7 @@ components:
         - signInCode
         - starterPlan
         - openSignup
+        - support
         - deviceSignupCaptcha
     SelfServiceAccepted:
       type: object
