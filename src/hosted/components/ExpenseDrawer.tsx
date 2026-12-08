@@ -28,7 +28,8 @@ import { PostedByBillNote } from './bills/PostedByBillNote';
 import { ClosedMonthNotice } from './ClosedMonthNotice';
 import { closedMonthOf } from '../data/closeRules';
 import { useOptionalProfile } from '../session/me';
-import { WaysToLog, useWaysToLog, waysBeyondTyping } from './WaysToLog';
+import { WaysToLog } from './WaysToLog';
+import { useWaysToLog, waysBeyondTyping } from './waysRules';
 import { useReceiptsAvailability } from '../data/receiptQueries';
 
 export type { HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';

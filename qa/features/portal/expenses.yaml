@@ -446,6 +446,7 @@ features:
     tickets: [MUT-1419]
     paths:
       - src/hosted/components/WaysToLog.tsx
+      - src/hosted/components/waysRules.ts
       - src/hosted/components/ExpenseDrawer.tsx
       - src/hosted/pages/views/ExpensesList.tsx
       - public/get/index.html

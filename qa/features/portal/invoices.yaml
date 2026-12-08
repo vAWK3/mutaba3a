@@ -4,7 +4,7 @@ title: Income › Invoices — invoices issued elsewhere become income (MUT-509,
 tier: secondary
 paths:
   - src/hosted/pages/views/InvoicesPage.tsx
-  - src/hosted/pages/views/incomeTabs.ts
+  - src/hosted/pages/views/incomeViews.ts
   - src/hosted/components/invoices/InvoiceDropStrip.tsx
   - src/hosted/components/invoices/InvoiceUploadList.tsx
   - src/hosted/components/invoices/InvoiceSheet.tsx
@@ -141,7 +141,7 @@ features:
     tier: secondary
     tickets: [MUT-509]
     paths:
-      - src/hosted/pages/views/OverviewPage.tsx
+      - src/hosted/pages/income/OwedStrip.tsx
       - src/hosted/router.tsx
       - src/hosted/data/filters.ts
     steps:
@@ -185,7 +185,7 @@ features:
     tier: secondary
     tickets: [MUT-1296]
     paths:
-      - src/hosted/pages/views/incomeTabs.ts
+      - src/hosted/pages/views/incomeViews.ts
       - src/hosted/shell/destinations.ts
       - src/hosted/shell/HostedShell.tsx
       - src/hosted/pages/home/InvoicesToReviewGroup.tsx

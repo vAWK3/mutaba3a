@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { HostedLanguageProvider } from '../../i18n/HostedLanguageProvider';
-import { GET_APP_URL, WaysToLog, waysBeyondTyping } from '../WaysToLog';
+import { WaysToLog } from '../WaysToLog';
+import { GET_APP_URL, waysBeyondTyping } from '../waysRules';
 
 /** MUT-1419: the three ways to log an expense and when each shows. */
 describe('waysBeyondTyping', () => {
