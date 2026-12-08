@@ -134,3 +134,41 @@ Inbox: pick `mut-1420-1208135934`, decision `mut-1420-1208135934-2`.
   creation already queues offline.
 - **Telemetry:** in A and C, no answer at save counts as `answer: none`, not a Later tap.
 - **Batch:** if A is picked, the Receipts selection bar gains C's bulk "Paid with…".
+
+## Revision 2: Basel's answers (2026-12-08, ~14:20)
+
+- **Pick: A** (ask in the form before saving; receipt slot in Record payment). **Decision: yes to
+  all four:** one "Not paid yet" with the due date shown; personal profiles are not asked; the
+  paid answers may be set in a closed month (make-bill stays refused there); Hebrew bill labels
+  say חשבון, not חשבונית.
+- **New: payment accounts** (his words: "a card that ends with 4 numbers, or bank account …
+  businesses can have multiple cards or multiple bank accounts … like how we track cheques …
+  statements when uploaded should also be linked to specific cards or specific bank accounts").
+  - **D14** A profile keeps `PaymentAccount`s: CARD by its last 4 digits, BANK by bank code and
+    last 4; label, one default per kind, archive. Only the last 4 digits ever (as MUT-791's
+    `accountTail`); no full number, expiry or CVV; a label with 5+ digits is refused; never in
+    logs, Sentry or PostHog. (`docs/admin-panel/06-SECURITY.md` is not in the repo; the rule goes
+    into the MUT-1472 ADR.)
+  - **D15** `paymentAccountId` on Expense, BillPayment and income Payment; the kind must match the
+    method; omitted → the kind's default. CASH and CHEQUE take none (cheques: MUT-1443).
+  - **D16** Statements link to an account: auto by the reader's `kind` + `accountTail`, else a
+    one-tap suggestion; confirmed rows carry `paidWith` (card statement → CARD, bank → BANK) and the
+    account. Own-transfer detection uses the accounts' tails.
+  - **D17** Not folded into MUT-1468 (already being built): new server ticket MUT-1472 after it;
+    clients MUT-1473 (portal) and MUT-1474 (phone) add the account picker to the forms MUT-1420,
+    MUT-1423, MUT-1469, MUT-1470 build, plus the income Received form and statement review.
+  - The picker sits inside A's form after Card or Bank transfer; its shape and where accounts are
+    managed are a new pick (`accounts-wireframes.html`, three alternatives).
+- **Tickets now:** MUT-1468 (server, building) → MUT-1472 (server, accounts; L, opus) → MUT-1473 /
+  MUT-1474 (accounts UI; wait for the accounts pick). MUT-1420, MUT-1423, MUT-1469, MUT-1470 build
+  A without the picker; the account tickets add it.
+- **D10 settled by pick A:** the receipt is an optional slot inside Record payment (upload on the
+  portal; scan or upload on the phone), filed onto `receiptAsk.expenseIds` after the payment
+  posts; left empty, the posted expense is in Needs receipt. No separate "Add the receipt" step.
+- **Refined A** (ux.md §8b, wireframes-a.html, https://claude.ai/artifact/85zNJALY4mpazfw4EpfBnh):
+  question under amount and date; tap the chosen answer again to clear it; due chips On the bill
+  date · N · 60 (90 when N ≥ 60); Customer hidden for Not paid yet; Hebrew חשבון everywhere.
+  Sent to Basel once as `mut-1420-1208142237` (builders follow it unless he objects).
+- **Accounts pick** `mut-1472-1208142237` (https://claude.ai/artifact/7iV5gUWL28baqDVZZS2w8B, B
+  recommended: one default line "Isracard •••• 4417 · Change", added inline) and its five rules
+  `mut-1472-1208142237-2`. MUT-1473 AC1 (a This-profile list) holds only if A is picked.

@@ -2,9 +2,17 @@
 
 epic-ops ux-architect, 2026-12-08. Inputs: `plan.md` (D1-D13), `research.md`, nav-shell plan (§10 model A,
 §11 words option 1, §13 picks), portal code on `feature/mut-1418-expenses-one-page`, phone code on
-`origin/mac-main`. Wireframes: `wireframes.html` (A, B, C; desktop 1120 wide + phone 375 pt; ar/en; light/dark;
-seven moments; four people; four states). **Recommendation: A.** Waits for Basel's pick; the refinement and the
-`/apple-design` pass come after it.
+`origin/mac-main`. Wireframes: `wireframes.html` (A, B, C as Basel saw them; kept unchanged). **Basel picked A (2026-12-08)** and said yes to
+the four rules (§0). The refined A is `wireframes-a.html` (A only, same toggles). Payment accounts (MUT-1472) are a new
+pick: `accounts-wireframes.html` and §9.
+
+## 0. Basel's answers (2026-12-08), these win over anything below
+
+1. One answer "Not paid yet", with its due date shown and changeable.
+2. Personal profiles: no question at all, no Bills view.
+3. Closed month: the four paid answers are allowed (they change no money; they show in the history). Not paid yet stays off there (make-bill refuses).
+4. Hebrew: an unpaid bill is חשבון, never חשבונית, in every string.
+5. New: which card (last 4 digits) and which bank account; statements link to their card or account (§9, MUT-1472/1473/1474).
 
 ## 1. Information architecture
 
@@ -62,7 +70,7 @@ expense → Needs receipt until a receipt or No receipt. Needs receipt row "Bill
 1. Opens on the receipt. Top rows: the ones needing the person (D1 of MUT-537); "How was it paid?" is one of them when
    nothing is pre-selected; when pre-selected it sits with the read rows, chosen, marked "As last time" / "From the receipt".
 2. Paid answer → Approve and file (portal) / Add (phone) records the expense with `paidWith`.
-3. Not paid yet → Category and Customer rows fold away (a bill has neither), the due line appears
+3. Not paid yet → the Customer row folds away (a bill has no customer; it does have a category, so Category stays), the due line appears
    ("Due · On the bill date · 30 days · 60 days · Due 7 Jan"), the button reads **Save bill**. Save creates the bill and
    files the receipt to it (existing `createBill` with receipt). This replaces the Expense · Bill switch (ADR-361 D1).
 4. No answer → saves as today, `paidWith` null (Later).
@@ -71,8 +79,8 @@ expense → Needs receipt until a receipt or No receipt. Needs receipt row "Bill
 - C: Approve as today, nothing asked.
 
 ### F2 Typed expense (Log expense drawer)
-Same row under the fields; Not paid yet → Save bill, due line, Category/Customer fold. If a Customer was set, choosing
-Not paid yet keeps the customer field shown with a field error "A bill has no customer" only on Save (never silently drop).
+Same row, placed right under amount and date; Not paid yet → Save bill, due line, Customer folds (Category stays). If a
+Customer was already set, the field stays shown with the error "A bill has no customer" on Save (never silently dropped).
 B: the drawer swaps to the question pane after Save (DESIGN.md "panes inside a drawer"). C: Save only.
 
 ### F3 Quick log (phone keypad)
@@ -123,7 +131,7 @@ On the bill date · N days · 60 days (N = the setting; when N is 60, the third 
 | Batch approve | Never asks (D7); those stay unanswered → Books check. C answers them in bulk. |
 | Posted expense (from a bill payment) | No question: its method is the payment's, shown read-only "Bank transfer · Bill". It can take a receipt or No receipt (MUT-1448). |
 | Statement-made expense | Pre-selected Bank transfer (Card when the statement is a card statement); Not paid yet not offered (make-bill refuses FROM_STATEMENT). |
-| Closed month | A closed-month banner; Not paid yet disabled (make-bill refuses); paid answers: see question Q3. Record payment into a closed month refused as today (ClosedMonthNotice). |
+| Closed month | A closed-month banner; Not paid yet disabled (make-bill refuses); the four paid answers allowed (Basel, yes). Record payment into a closed month refused as today (ClosedMonthNotice). |
 | Partial payment | Each payment posts its own expense and asks for its own receipt (A: slot per payment). |
 | Bill with a customer | make-bill refuses; A/B show the field error before saving. |
 | Two devices | `paidWith` answered on the phone shows on the portal at next read; Books check row disappears. |
@@ -193,3 +201,101 @@ Hebrew bills strings to fix in the same ticket (research: never call an unpaid b
 - **C · Never ask, answer in the list.** Best: calmest, bulk on desktop. Costs: lowest answer rate, the counter moment lost. Learns from Dext inbox, Ramp Missing items, Xero.
 
 Refinement candidate if A is picked: take C's bulk "Paid with…" into the Receipts selection bar (it already exists, MUT-1331) for the batch-approved rows.
+
+## 8b. Refined A (after Basel's pick)
+
+### What changed from what Basel saw
+
+| Change | Why | Principle |
+|---|---|---|
+| Customer hides on Not paid yet; Category stays | A bill has `categoryId` (schema); what he saw hid Category too | Grouping & mapping |
+| The question sits right under amount and date | Next to the money it describes, before Category (it was below the fields) | Grouping & mapping |
+| Tapping the chosen answer again clears it (back to Later) | A pre-selected answer is undone without a Later button | Agency (forgiveness) |
+| Phone answers 44 pt tall, 14 pt text | They were 36 pt in the keypad row and checklist | Flexibility (accessibility) |
+| Answers and buttons react on press (scale .97 on `:active`, 100 ms) | Feedback on pointer-down, not release | Response |
+| Due chips follow the profile setting: On the bill date · N · 60 (90 when N ≥ 60) | Was a fixed 0 · 30 · 60 | Familiarity (consistency) |
+| An account line appears after Card or Bank transfer | Basel's new requirement; its shape is the accounts pick (§9) | Purpose |
+| Closed month: paid answers stay on, only Not paid yet off | Basel: yes | Agency |
+| Hebrew bill strings use חשבון | Basel: yes | Familiarity |
+
+### apple-design pass (A)
+
+1. **Response.** Answers highlight on press; the button label changes to Save bill on the same frame as the Not paid yet tap (no transition lag).
+2. **Spatial consistency.** The due line grows down from the answer row and folds back into it when another answer is chosen; the Customer row folds the same way (one path in, same path out). For the moments-designer: critically damped spring, response 0.3; reduced motion = 150 ms cross-fade.
+3. **Agency.** No confirm on Save bill; the toast "Now a bill · due 7 Jan" carries Open, and make-bill from a list carries Undo. Tap again to clear an answer.
+4. **Simplicity.** One question, five words, no helper line; the source marker ("As last time", "From the receipt") is the only extra text, as for every prefilled field.
+5. **Familiarity.** The same answer order everywhere (Cash · Card · Cheque · Bank transfer · Not paid yet), the Record payment method row included; the default there stays the vendor's last, else Bank transfer.
+6. **Grouping & mapping.** Question under the amount; the account line (§9) directly under the answer it qualifies; the due line under Not paid yet.
+7. **Feedback (status, completion, warning, error).** Completion: Save bill toast. Warning: closed-month banner and Offline on the disabled answer, inline, before submit. Error: "A bill has no customer" inline at the field.
+8. **Flexibility.** 44 pt targets; the keypad row scrolls rather than shrinks at the largest text size; VoiceOver reads the group as "How was it paid?, radio group, Cash, selected, as last time".
+9. **Multimodal (phone).** A selection haptic on the answer tap, on the same frame as the highlight; a success haptic only on Save bill (a real commit). No sound.
+10. **Materials.** The Checklist sheet stays one solid surface; no glass on glass for the answer chips.
+
+## 9. Accounts: which card, which bank account (MUT-1472 server, MUT-1473 portal, MUT-1474 phone)
+
+Basel, 2026-12-08: a card is known by its last 4 digits and a bank transfer by its account, since a business can hold
+several of each; uploaded bank and card statements link to their card or account. Server model (MUT-1472): per profile
+`PaymentAccount {kind CARD|BANK, label?, tail (4 digits), bankCode? (BANK), currency?, isDefault per kind, archived}`;
+`paymentAccountId` on expenses, bill payments and income payments; statements auto-link by the reader's kind + tail,
+else a one-tap suggestion. Only the last 4 digits, ever: no full number, expiry or CVV; a label with 5+ digits is refused.
+
+### Names
+
+| Object | ar | en | he |
+|---|---|---|---|
+| Card row | بطاقة •••• 4417 | Card •••• 4417 | כרטיס •••• 4417 |
+| Bank account row | حساب •••• 5521 | Account •••• 5521 | חשבון •••• 5521 |
+| With a name | Isracard •••• 4417 / بنك لئومي •••• 5521 | Isracard •••• 4417 / Leumi •••• 5521 | ישראכרט •••• 4417 / לאומי •••• 5521 |
+| Add | إضافة بطاقة / إضافة حساب | Add card / Add bank account | הוספת כרטיס / הוספת חשבון בנק |
+| Last 4 digits | آخر 4 أرقام | Last 4 digits | 4 ספרות אחרונות |
+| Refusal | آخر 4 أرقام فقط | Only the last 4 digits | רק 4 הספרות האחרונות |
+| Change | تغيير | Change | שינוי |
+| Default | الافتراضية | Default | ברירת מחדל |
+| Statement suggestion | بطاقة •••• 1234 · إضافة | Card •••• 1234 · Add | כרטיס •••• 1234 · הוספה |
+| Income | إلى بنك لئومي •••• 5521 | Into Leumi •••• 5521 | אל לאומי •••• 5521 |
+
+The tail is always `<bdi dir="ltr">`, mono, so "•••• 4417" never flips in RTL. Card brand names stay in Latin script in
+Arabic (as Malafat does); bank names are translated.
+
+### Common to all three
+
+- The account choice sits inside pick A's form, right under the answer, only after Card or Bank transfer; the same block
+  in the review, Log expense, keypad, Record payment and income Received ("Into …").
+- Pre-chosen: the vendor's last account, else the kind's default, else none. Saving without an account is allowed.
+- 0 accounts: nothing extra is asked; an owner sees "+ Add card" / "+ Add bank account". A firm submitter picks from the
+  list and never sees Add (accounts belong to the profile owner).
+- Add is a pane in the same drawer / sheet (drawer-first, no page): kind, the last 4 digits (four boxes), bank (bank
+  only), name (optional), currency (optional, bank only), default for this kind. Returns to the form with it chosen.
+- Statements: the reader's kind + tail links automatically; no match → "Card •••• 1234 · Add" (creates and links) or
+  "One of mine" (links to an existing account). Linked statement rows show the account in Paid with.
+- Rows show "Card •••• 4417" / "Account •••• 5521" (the name when the list is narrow is dropped first); Cash as Cash.
+- Offline (phone): picking works from the cached list; Add waits for a connection ("Offline" on the button).
+- Archive, never delete: old expenses keep showing their account.
+
+### The three alternatives (`accounts-wireframes.html`)
+
+- **A · Account chips, managed in This profile.** A second row of chips (the kind's accounts, default chosen, + Add).
+  This profile › Cards and accounts lists them (make default, archive). Statement header: an account chip.
+  Best: everything visible, one tap between cards. Costs: two rows of chips even with one card. Learns from Dext's managed payment methods.
+- **B · One default line, added inline (recommended).** One quiet line "Isracard •••• 4417 · Change"; Change opens a
+  short list (radio rows, Edit per row, + Add). No settings page. Statement header: the same line.
+  Best: zero extra taps for one card and one account, the form barely grows, nothing to set up. Costs: two taps for a
+  non-default card; managing lives inside the list. Learns from Apple Wallet's default card + change, and the phone's remembered bill method.
+- **C · One merged row, learned from statements.** The answers become the accounts ("Isracard •••• 4417 · Leumi •••• 5521
+  · Cash · Cheque · Not paid yet"; plain Card / Bank transfer while none is known; Other… for the rest). Accounts come
+  mostly from statements; This profile confirms them. Best: one tap answers both. Costs: reshapes the row Basel just
+  picked; eight answers with four accounts. Learns from Dext (method from the card's last 4) and statement imports.
+
+### Why B
+
+*Nothing to set up* and *fewest decisions*: most freelancers have one card and one account, so the line is right
+without a tap, and the first card is added where it is first needed. It keeps pick A's answer row unchanged
+(*familiarity*), stays short on the 375 pt keypad (*flexibility*), and statements fill the list without typing (the
+suggestion is the same in all three). Its gap, no overview of accounts, is small; if Basel wants one, A's This-profile
+list can be added to B later without changing the form.
+
+### State inventory (accounts)
+
+Form: method without account (cash, cheque, not paid yet); card/bank with 0 / 1 / many accounts; the list open;
+the Add pane (empty, refused name, saving, offline); submitter (no Add). Statement: linked; suggestion (owner / submitter);
+linking; linked with Undo. Rows: with account, without. Manage (A, C): list, default, archived with Undo, empty.
