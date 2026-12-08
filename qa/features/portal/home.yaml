@@ -137,6 +137,22 @@ features:
       - The tip shows as a notice with its art and line, and Fewer like this
       - It closes with no dialog; the toast reads "Fewer like this from now on" with Undo; the portal writes fewer_like_this
       - Undo writes undo
+  # MUT-1209 (epic MUT-1222): the six catalog tips; the portal draws five of them with the same notice and card.
+  - id: moment-catalog-tip
+    title: A catalog tip with a guide (the co-owner tip) shows on Home with its line, and Show me how opens its guide
+    tier: secondary
+    tickets: [MUT-1209]
+    paths:
+      - src/hosted/moments/portalMoments.ts
+      - src/hosted/moments/TipCard.tsx
+      - src/hosted/moments/useTipAnswers.ts
+      - server/src/prompts/feature-catalog.ts
+    steps:
+      - Open Home with the co-owner tip due
+      - Press Show me how
+    expect:
+      - The notice reads "Add a co-owner to this profile" and "A partner sees it and manages it with you", with Show me how, Not now and Fewer like this
+      - The Add a co-owner guide opens; the tip is answered accept and gone
   - id: moment-tips-off
     title: With Tips set to Off no tip shows on Home, and the usage consent ask still does
     tier: secondary

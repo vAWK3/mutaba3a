@@ -325,6 +325,28 @@ test('Fewer like this on Home’s tip: it closes with no dialog, a toast offers 
   });
 });
 
+/** MUT-1209: a catalog tip with a guide (the co-owner tip) draws in the scan tip's place; the server's triggers are route-tested. */
+test('A catalog tip with a guide: the co-owner tip on Home shows its line, and Show me how opens its guide', { tag: '@portal.home.moment-catalog-tip' }, async ({ page, step }) => {
+  const api = tipWorld({ featurePrompt: { guideId: 'add-a-co-owner', momentId: 'tip.co_owners', key: 'feature.co-owners' } });
+  const notice = page.getByRole('region', { name: 'Add a co-owner to this profile' });
+
+  await step('Open Home: the co-owner tip is a notice with its title, its line, Show me how, Not now and Fewer like this', async () => {
+    await api.open(page, HOME);
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText('A partner sees it and manages it with you');
+    await expect(notice.getByRole('button', { name: 'Show me how' })).toBeVisible();
+    await expect(notice.getByRole('button', { name: 'Not now' })).toBeVisible();
+    await expect(notice.getByRole('button', { name: 'Fewer like this' })).toBeVisible();
+  });
+
+  await step('Press Show me how: the Add a co-owner guide opens and the tip is answered accept', async () => {
+    await notice.getByRole('button', { name: 'Show me how' }).click();
+    await expect(page.getByRole('dialog', { name: 'Add a co-owner' })).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await expect.poll(() => api.momentEvents.filter((e) => e.momentId === 'tip.co_owners' && e.kind === 'answered').map((e) => e.answer)).toEqual(['accept']);
+  });
+});
+
 test('Tips Off: no tip shows, and an ask that is not a tip (the usage consent) still does', { tag: '@portal.home.moment-tips-off' }, async ({ page, step }) => {
   const api = tipWorld({ usageConsent: {}, reminders: { rhythm: { kind: 'BIMONTHLY', recordsDueDay: 15, setBy: 'OWNER' }, tipsLevel: 'off' } });
 
