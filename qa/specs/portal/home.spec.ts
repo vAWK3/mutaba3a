@@ -261,6 +261,7 @@ test('Save an expense: the scan tip arrives as a card after Done, not a dialog, 
   await step('Open Home, then Spent through the pill, and choose Record expense', async () => {
     await api.open(page, HOME);
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Expenses' }).click();
+    await page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Receipts' }).click(); // it opens on To review while receipts wait
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await expect(page.getByRole('dialog', { name: 'Record expense' })).toBeVisible();
   });

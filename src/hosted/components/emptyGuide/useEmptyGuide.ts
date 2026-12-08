@@ -43,7 +43,7 @@ export function useEmptyGuide(page: EmptyGuidePage, state: EmptyGuideState, fact
   const needsPrefs = HIDE_WHEN_TIPS_OFF && active && !local && wide && state === 'empty';
   const prefs = useReminderPrefs(needsPrefs);
 
-  const stopped = prompts.data?.prompts[key]?.stoppedAt != null;
+  const stopped = prompts.data?.prompts?.[key]?.stoppedAt != null;
   const tipsOff = prefs.data ? (prefs.data.tipsLevel ?? (prefs.data.tips ? 'normal' : 'off')) === 'off' : false;
   const prefsSettled = !HIDE_WHEN_TIPS_OFF || local || prefs.isSuccess || prefs.isError;
 
@@ -54,7 +54,7 @@ export function useEmptyGuide(page: EmptyGuidePage, state: EmptyGuideState, fact
     },
     onMutate: (next) => {
       queryClient.setQueryData<UserPrompts>(promptsKey, (current) => {
-        const entry = current?.prompts[key] ?? { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: true };
+        const entry = current?.prompts?.[key] ?? { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: true };
         const updated = next === 'stop' ? { ...entry, lastAnswer: 'stop' as const, stoppedAt: new Date().toISOString(), due: false } : { ...entry, lastAnswer: 'undo' as const, stoppedAt: null, due: true };
         return { prompts: { ...(current?.prompts ?? {}), [key]: updated } };
       });

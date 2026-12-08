@@ -189,7 +189,7 @@ test('Owed shows Owed to us and We owe side by side, per currency, never summed'
     await expect(page.getByRole('group', { name: 'Owed to us · ILS' })).toBeVisible();
     const weOwe = page.getByRole('group', { name: 'We owe · ILS' });
     await expect(weOwe).toContainText('₪1,170.00');
-    await expect(weOwe.getByRole('link', { name: 'Bills' })).toHaveAttribute('href', BILLS);
+    await expect(weOwe.getByRole('link', { name: 'Bills' })).toHaveAttribute('href', `/p/${OFFICE_A}/expenses?view=bills`); // MUT-1418: Bills is a view of Expenses
   });
 
   await step('Switch to USD', async () => {
@@ -246,7 +246,7 @@ test('Bills read right to left in Arabic at 375 px', { tag: '@portal.bills.arabi
     await page.setViewportSize(PHONE);
     await api.open(page, BILLS, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('navigation').getByRole('link', { name: 'فواتير الموردين' })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'عروض المصاريف' }).getByRole('tab', { name: 'فواتير' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'علينا · ILS' })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Bills, Arabic, 375');
     await page.getByRole('table').getByRole('row').filter({ hasText: 'كهرباء القدس' }).click();
