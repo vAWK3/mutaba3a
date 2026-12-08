@@ -32,6 +32,10 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
+- [ ] **MUT-1456 (API 1.329.0-mut1456, ADR-475), partial and dark: migration `20261208120000_mut1456_project_fields`.**
+      Additive only (project dates and notes, an empty map table, a list index); nothing to run. Keep `PROJECTS_V2`
+      (Terraform `projects_v2`, default false) off: the data migration it needs (nullable customer, groups → projects)
+      is on branch `feature/mut-1456-projects-full`, not released.
 - [x] 2026-11-28: **Stripe › Developers › API keys › the API's restricted live key, in one edit.** Write on Products, Prices,
       Tax Rates, Coupons, Subscription Schedules, Invoices and Invoice items; Write on Subscriptions, Customers (with
       search), Checkout Sessions and Customer portal kept. (MUT-702 B, 703, 734, 532, 531, 764.)

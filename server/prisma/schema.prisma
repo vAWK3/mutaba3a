@@ -1215,6 +1215,7 @@ model Project {
   id             String        @id @default(uuid()) @db.Uuid
   organizationId String        @db.Uuid
   organization   Organization  @relation(fields: [organizationId], references: [id])
+  /// MUT-1456 (ADR-475): becomes optional with the projects_v2 data migration (branch feature/mut-1456-projects-full).
   customerId     String        @db.Uuid
   customer       Customer      @relation(fields: [customerId], references: [id])
   name           String
@@ -1223,6 +1224,10 @@ model Project {
   vatTreatment   VatTreatment?
   status         EntityStatus  @default(ACTIVE)
   archivedAt     DateTime?
+  /// MUT-1456: calendar dates (YYYY-MM-DD), for the person only; no entry joins by date.
+  startOn        String?       @db.VarChar(10)
+  endOn          String?       @db.VarChar(10)
+  notes          String?
   version        Int           @default(1)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @default(now())
@@ -1234,7 +1239,20 @@ model Project {
 
   @@index([organizationId, customerId])
   @@index([organizationId, createdAt, id])
+  /// MUT-1456: the partial list index projects_active_list_idx is raw SQL in the migration (Prisma can't express a partial index).
   @@map("projects")
+}
+
+/// MUT-1456 (ADR-475): which project each expense group became. Read by the 410 answer of /v1/expense-groups* and
+/// by MUT-1460, which drops it with the group tables. No foreign keys: it outlives the groups.
+model GroupProjectMap {
+  groupId        String   @id @db.Uuid
+  projectId      String   @db.Uuid
+  organizationId String   @db.Uuid
+  migratedAt     DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("mut1456_group_project_map")
 }
 
 /// How an external system names one of our entities. Unique per

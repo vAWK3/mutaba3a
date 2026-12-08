@@ -47,6 +47,8 @@ export const PURGE_PROFILE_TABLES = [
   'fee_proposals',
   'conversions',
   'expense_groups',
+  // MUT-1456: which project each group became (no foreign keys).
+  'mut1456_group_project_map',
   'entitlement_grants',
   'payment_counters',
   // MUT-478
