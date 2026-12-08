@@ -61,6 +61,7 @@ export { ScheduleIcon } from './ScheduleIcon';
 export { SearchIcon } from './SearchIcon';
 export { SettingsIcon } from './SettingsIcon';
 export { ShareIcon } from './ShareIcon';
+export { SpecialIcon } from './SpecialIcon';
 export { SuccessIcon } from './SuccessIcon';
 export { SupportIcon } from './SupportIcon';
 export { SwapHorizontalIcon } from './SwapHorizontalIcon';

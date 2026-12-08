@@ -70,7 +70,7 @@ test('A lawyer new to MTB3A signs in with Malafat; the consent creates the accou
   await step('Open the office, an associate cannot see Home: they land on Spent, which offers a second way to sign in, beside Malafat', async () => {
     await page.goto(`/p/${person.organizationId}`);
     await expect(page).toHaveURL(new RegExp(`/p/${person.organizationId}/expenses`));
-    await expect(page.getByRole('heading', { level: 1, name: 'Spent' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
     await expect(page.getByText('Add a second way to sign in')).toBeVisible();
     await expect(page.getByText(/next to Malafat/)).toBeVisible();
   });

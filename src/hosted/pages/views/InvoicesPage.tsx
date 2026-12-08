@@ -45,7 +45,7 @@ export function InvoicesPage(props: InvoicesPageProps) {
   return (
     <>
       <PageHeader title={t('hosted.destinations.income')} />
-      {tabs && <SectionTabs {...tabs} />}
+      <SectionTabs {...tabs} />
       {availability === 'checking' ? <Skeleton rows={SKELETON_ROWS} /> : <InvoicesBody {...props} />}
     </>
   );

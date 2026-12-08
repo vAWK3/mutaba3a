@@ -254,28 +254,21 @@
           "coOwned": "Co-owned",
           "personal": "Personal",
           "member": "Member"
-        }
+        },
+        "firm": "Firm"
       },
       "attention": "New reply"
     },
     "destinations": {
       "home": "Home",
       "income": "Income",
-      "received": "Received",
-      "spent": "Spent",
-      "clients": "Clients",
-      "firm": "Firm"
+      "expenses": "Expenses",
+      "customers": "Customers"
     },
     "deeper": {
       "label": "More in {destination}",
       "receivables": {
         "label": "Owed"
-      },
-      "conversions": {
-        "label": "Currency exchange"
-      },
-      "documents": {
-        "label": "Documents"
       }
     },
     "you": {
@@ -1131,7 +1124,6 @@
     "groups": {
       "sectionsLabel": "Expenses pages",
       "tabExpenses": "Expenses",
-      "tabGroups": "Groups",
       "tabReceipts": "Receipts",
       "tabReceiptsCount": "Receipts · {count} to review",
       "new": "New group",
@@ -6428,7 +6420,10 @@
         "label": "Income sections",
         "owed": "Owed",
         "invoices": "Invoices",
-        "invoicesCount": "Invoices · {count}"
+        "invoicesCount": "Invoices · {count}",
+        "received": "Received",
+        "toIssue": "To issue",
+        "documents": "Documents"
       },
       "view": {
         "label": "Show",
@@ -6702,6 +6697,17 @@
         "not_accepted": "Not accepted"
       },
       "item": "Invoice {number}"
+    },
+    "special": {
+      "label": "Special features",
+      "exchange": {
+        "name": "Currency exchange",
+        "sub": "Log a currency trade at the bank's rate"
+      },
+      "groups": {
+        "name": "Groups",
+        "sub": "Keep a trip's or a project's spending together"
+      }
     }
   }
 }

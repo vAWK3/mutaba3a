@@ -39,7 +39,7 @@ export function NeedsReceiptPage() {
   const { availability } = useStatementsAvailability(profile.id);
   return (
     <>
-      <PageHeader title={t('hosted.destinations.spent')} />
+      <PageHeader title={t('hosted.destinations.expenses')} />
       <SectionTabs {...tabs} />
       {availability === 'checking' && <Skeleton rows={3} />}
       {availability === 'off' && <Empty title={t('hosted.receipts.unavailable.title')} />}

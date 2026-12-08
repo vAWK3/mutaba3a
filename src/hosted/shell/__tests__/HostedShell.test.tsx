@@ -6,8 +6,8 @@ import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import type { Me } from '../../session/me';
 
 /**
- * MUT-426: the floating shell. No sidebar and no header bar: the Reports corner icon, the pill (Home · Income · Received ·
- * Spent · Clients; MUT-657 put home first) and the You island, in that order, over the page. The island carries
+ * MUT-426: the floating shell. No sidebar and no header bar: the Reports corner icon, the pill (Home · Income · Expenses ·
+ * Customers; MUT-657 put home first, MUT-1430 made it four) with the ✦ Special corner beside Reports and the You island, in that order, over the page. The island carries
  * MUT-425's contract (C3): `?from=` on the way in, the profile-less `/you`, and the lit state on You; plus the exact
  * page to return to (D7).
  */
@@ -52,8 +52,8 @@ describe('the floating shell (MUT-426)', () => {
     const chrome = container.querySelector('.hp-chrome') as HTMLElement;
     // MUT-1389: the profile chip (a button) sits between Reports and the pill; the island is the person's
     const order = [...chrome.querySelectorAll('a, button')].map((el) => el.getAttribute('aria-label') ?? el.textContent);
-    expect(order).toEqual(['Reports', 'Profile: Haddad & Partners', 'Home', 'Income', 'Received', 'Spent', 'Clients', 'You']);
-    expect(within(pill).getAllByRole('link')).toHaveLength(5);
+    expect(order).toEqual(['Reports', 'Special features', 'Profile: Haddad & Partners', 'Home', 'Income', 'Expenses', 'Customers', 'You']);
+    expect(within(pill).getAllByRole('link')).toHaveLength(4);
   });
 
   it('lights exactly one tab', async () => {
@@ -63,7 +63,7 @@ describe('the floating shell (MUT-426)', () => {
       .getAllByRole('link')
       .filter((link) => link.getAttribute('aria-current') === 'page')
       .map((link) => link.textContent);
-    expect(lit).toEqual(['Received']);
+    expect(lit).toEqual(['Income']);
   });
 
   it('opens the Glance from the corner icon with the page it left, lit there and on no tab (MUT-448)', async () => {
@@ -165,8 +165,8 @@ describe('the floating shell (MUT-426)', () => {
     it('leaves You from any tab', async () => {
       const { user, router } = portal(`/p/${ORG_A}/you/account`);
       const pill = await screen.findByRole('navigation', { name: 'Sections' });
-      await user.click(within(pill).getByRole('link', { name: 'Received' }));
-      expect(router.state.location.pathname).toBe(`/p/${ORG_A}/payments`);
+      await user.click(within(pill).getByRole('link', { name: 'Expenses' }));
+      expect(router.state.location.pathname).toBe(`/p/${ORG_A}/expenses`);
       expect(await island()).not.toHaveAttribute('aria-current');
     });
   });

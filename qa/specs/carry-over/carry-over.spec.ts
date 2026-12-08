@@ -59,7 +59,8 @@ function freeAppRecordsFile(path: string) {
 /** Signed out on the old address, money received is added; returns the Paid page's path. */
 async function oldAddressWithPayment(page: Page, amount: string): Promise<string> {
   await page.goto(`${OLD_ADDRESS}/`);
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received' }).click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
   await page.getByRole('button', { name: '+ Add income' }).first().click();
   const drawer = page.getByRole('dialog', { name: 'New income' });
   await drawer.getByRole('radio', { name: 'Received' }).click();
@@ -102,7 +103,8 @@ test('Carrying into a device that already has records warns, offers a download f
 
   await step('Have records on the new address already', async () => {
     await page.goto(`${NEW_ADDRESS}/`);
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
     await page.getByRole('button', { name: '+ Add income' }).first().click();
     const drawer = page.getByRole('dialog', { name: 'New income' });
     await drawer.getByRole('radio', { name: 'Received' }).click();
@@ -147,7 +149,8 @@ test('Carrying into a device that already has records warns, offers a download f
   await step('The device now holds the carried records, not the earlier payment', async () => {
     await receiver.getByRole('button', { name: 'Open MTB3A' }).click();
     await expect(receiver.getByRole('navigation', { name: 'Sections' })).toBeVisible();
-    await receiver.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received' }).click();
+    await receiver.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
+    await receiver.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
     await expect(receiver.getByRole('table', { name: 'Money in' })).toContainText('321.00');
     await expect(receiver.getByText('99.00')).toHaveCount(0);
   });

@@ -194,7 +194,7 @@ function settlementText(t: (key: string, vars?: Record<string, string>) => strin
 /** The Documents page's own header, as Files has it (one level in under Clients, MUT-424). */
 function IssuedHeader() {
   const { t } = useLanguage();
-  return <PageHeader title={t('hosted.documents.title')} back={useBackTo('clients')} />;
+  return <PageHeader title={t('hosted.documents.title')} back={useBackTo('income')} />;
 }
 
 /** One issued document: the PDF, what's still owed, and what can follow it. It never changes. */

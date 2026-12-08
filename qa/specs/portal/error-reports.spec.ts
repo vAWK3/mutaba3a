@@ -130,7 +130,8 @@ test('signed out, a crash sends nothing and the reporting code never loads', { t
     await page.goto('/');
     const sections = page.getByRole('navigation', { name: 'Sections' });
     await expect(sections).toBeVisible();
-    await sections.getByRole('link', { name: 'Received' }).click();
+    await sections.getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
   });
 

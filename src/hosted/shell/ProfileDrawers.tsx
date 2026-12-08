@@ -27,6 +27,8 @@ export function useProfileDrawers() {
     state,
     /** MUT-1389: the profile chip's sheet (`?profiles=1`). */
     openProfiles: () => go({ profiles: 1 }, false),
+    /** MUT-1430: the ✦ Special corner's menu (`?special=1`). */
+    openSpecial: () => go({ special: 1 }, false),
     openNew: () => go({ newProfile: true }, false),
     openManage: () => go({ manageProfiles: true }, false),
     /** Within the Manage drawer: swap panes in place, no extra history entry. */

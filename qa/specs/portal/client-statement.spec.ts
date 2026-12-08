@@ -224,7 +224,7 @@ test('Signed out, on this device, the same download works and nothing is sent to
   });
 
   await step('Open the client and press Statement: signed out, only the spreadsheet', async () => {
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Clients' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Customers' }).click();
     await page.getByRole('link', { name: 'Ramallah Bakery' }).click();
     await expect(page.getByTestId('ledger-card')).toBeVisible();
     await page.getByRole('button', { name: 'Statement' }).click();

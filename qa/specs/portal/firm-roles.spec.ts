@@ -21,10 +21,10 @@ test("A firm submitter's portal is their Expenses", { tag: '@portal.firm-roles.s
       await expect(page).toHaveURL(EXPENSES);
     }
   });
-  await step('The pill shows Spent only, and Expenses has no Groups tab', async () => {
+  await step('The pill shows Expenses only, and there is no Special corner', async () => {
     const pill = page.getByRole('navigation', { name: 'Sections' });
-    await expect(pill.getByRole('link')).toHaveText(['Spent']);
-    await expect(page.getByRole('link', { name: /^Groups/ })).toHaveCount(0);
+    await expect(pill.getByRole('link')).toHaveText(['Expenses']);
+    await expect(page.getByRole('button', { name: 'Special features' })).toHaveCount(0);
   });
 });
 
@@ -32,10 +32,12 @@ test('A firm bookkeeper keeps the whole portal', { tag: '@portal.firm-roles.book
   await step('As a firm bookkeeper, open the profile', async () => {
     await openSignedInPortal(page, { profiles: [firmAs('BOOKKEEPER')], path: `/p/${OFFICE_A}` });
   });
-  await step('Home opens, and the pill shows Home, Owed, Paid, Spent, Clients and Firm', async () => {
+  await step('Home opens, and the pill shows Home, Income, Expenses and Customers, with Firm in the profile chip', async () => {
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     const pill = page.getByRole('navigation', { name: 'Sections' });
-    await expect(pill.getByRole('link')).toHaveCount(6);
+    await expect(pill.getByRole('link')).toHaveCount(4);
+    await page.getByRole('button', { name: /^Profile:/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Profiles' }).getByRole('link', { name: /^Firm/ })).toBeVisible();
   });
 });
 
