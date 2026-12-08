@@ -1,5 +1,5 @@
 {
-  "version": "2.52.0",
+  "version": "2.54.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -282,6 +282,38 @@
       "properties": {
         "view": { "type": "enum", "values": ["review", "bills", "receipts", "needs"], "description": "The view Expenses opened on." },
         "filter": { "type": "enum", "values": ["supplier", "date"], "description": "MUT-1423: set when the person narrowed Bills or Needs receipt by Supplier or Date; the event then reports that use of the filter, not a new view." }
+      }
+    },
+    "expense_paid_answered": {
+      "emitters": ["portal"],
+      "description": "MUT-1420 (epic MUT-1402, contract 2.53.0): how an expense was paid was answered when it was saved: one of the four paid answers, Not paid yet (it became a bill), or none (saved with no answer). Never an amount, a vendor or a bill.",
+      "properties": {
+        "answer": { "type": "enum", "values": ["cash", "card", "cheque", "bank", "unpaid", "none"], "description": "The answer saved; none = the question was shown and left unanswered." },
+        "source": { "type": "enum", "values": ["scan", "manual"], "description": "scan = approving a receipt in review; manual = the Log expense drawer." }
+      }
+    },
+    "bill_term_days_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1420 (contract 2.53.0): the owner changed the profile's \"Bills due after N days\" setting.",
+      "properties": {
+        "days": { "type": "integer", "description": "The new number of days, 0 to 365." }
+      }
+    },
+    "payment_account_added": {
+      "emitters": ["portal"],
+      "description": "MUT-1473 (epic MUT-1402, contract 2.54.0): a card or bank account was added by its last 4 digits. Never the digits or the name.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["card", "bank"], "description": "The kind added." },
+        "source": { "type": "enum", "values": ["inline", "statement"], "description": "inline = from the account line in a form; statement = from a statement's suggestion." }
+      }
+    },
+    "payment_account_picked": {
+      "emitters": ["portal"],
+      "description": "MUT-1473 (contract 2.54.0): the person chose an account from the line's list. Never the digits or the name.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["card", "bank"], "description": "The kind of the account chosen." },
+        "place": { "type": "enum", "values": ["expense", "review", "bill", "income", "statement"], "description": "Where the line was: the Log expense drawer, the scan review, Record payment of a bill, income Received, a statement's header." },
+        "preselected": { "type": "enum", "values": ["vendor", "default", "only", "none"], "description": "What the line had chosen before the person did: the vendor's last account, the kind's default, the only one, or nothing." }
       }
     },
     "bill_receipt_asked": {

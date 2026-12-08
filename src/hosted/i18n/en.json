@@ -997,7 +997,8 @@
         "network": "Can't reach MTB3A. Nothing was saved. Try again.",
         "generic": "Something went wrong. Nothing was saved.",
         "changedByOwner": "Another owner or device changed this profile. Reload to see the latest, then save again.",
-        "coOwned": "A profile you share with other owners stays Business."
+        "coOwned": "A profile you share with other owners stays Business.",
+        "billTermDays": "0 to 365"
       },
       "firm": {
         "title": "Use this profile for a firm",
@@ -1091,7 +1092,8 @@
           "profileLimit": "You already own as many profiles as one person can."
         }
       },
-      "shared": "Shared with {names}"
+      "shared": "Shared with {names}",
+      "billTermDays": "Bills due after (days)"
     },
     "usage": {
       "toggle": "Share usage counts"
@@ -6875,6 +6877,48 @@
       "to": "To",
       "clear": "Clear",
       "none": "—"
+    },
+    "paidHow": {
+      "question": "How was it paid?",
+      "unpaid": "Not paid yet",
+      "nowBill": "Now a bill · due {date}",
+      "errors": {
+        "generic": "Couldn't make it a bill",
+        "NOT_A_BUSINESS": "Bills are for business profiles",
+        "FROM_STATEMENT": "Paid through a statement",
+        "LINKED_TO_CUSTOMER": "A bill has no customer",
+        "MONTH_CLOSED": "That month is closed",
+        "VENDOR_REQUIRED": "Add a vendor first",
+        "DUE_BEFORE_ISSUE": "Due before the bill date"
+      },
+      "asLast": "As last time"
+    },
+    "paymentAccounts": {
+      "card": "Card",
+      "account": "Account",
+      "addCard": "Add card",
+      "addBank": "Add bank account",
+      "add": "Add",
+      "last4": "Last 4 digits",
+      "bankCode": "Bank code",
+      "name": "Name",
+      "change": "Change",
+      "default": "Default",
+      "edit": "Edit",
+      "archive": "Archive",
+      "asLast": "As last time",
+      "intoWord": "Into",
+      "errors": {
+        "tail": "Only the last 4 digits",
+        "labelNumber": "Only the last 4 digits",
+        "label": "Up to 40 characters",
+        "bankCode": "1 to 3 digits",
+        "duplicate": "Already added",
+        "generic": "Couldn't save"
+      },
+      "whichCard": "Which card?",
+      "whichAccount": "Which account?",
+      "oneOfMine": "One of mine"
     }
   }
 }

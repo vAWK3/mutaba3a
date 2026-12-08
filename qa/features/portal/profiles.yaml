@@ -267,3 +267,19 @@ features:
       - POST /v1/profiles/{id}/handover goes with {toUserId}; the row reads "Handover to Lina Saleh · Waiting · ends {date}" with Cancel request, and Hand over is gone
       - The receiver's card reads "Basel Sader asks you to take over Sader & Haddad" and "Billing moves to you."
       - Take over sends POST /v1/owner-invites/{id}/accept-handover; your row then reads Main owner, and Leave is gone
+  - id: bill-due-days
+    title: The owner sets Bills due after 45 days and a new bill defaults to it (MUT-1420)
+    tier: secondary
+    tickets: [MUT-1420]
+    paths:
+      - src/hosted/components/ProfileEditForm.tsx
+      - src/hosted/components/billForm/BillFields.tsx
+      - src/hosted/data/billRules.ts
+    steps:
+      - Open a business profile's edit pane and set Bills due after (days) to 45
+      - Save
+      - Open Add bill on a profile that reads bills
+    expect:
+      - The profile is saved with billTermDays 45
+      - The due date is 45 days after the bill date and the chips read On the bill date · 45 days · 60 days
+

@@ -14,6 +14,9 @@ import { uploadExpenseReceipt } from '../../data/receiptUpload';
 import { useToast } from '../Toast';
 import { formatDecimal, isZeroDecimal } from '../../format/DecimalAmount';
 import { moneyDateFloor, todayInZone } from '../../format/dates';
+import { accountKindOf, mayManageAccounts } from '../../data/paymentAccountRules';
+import { useVendorLastPayment } from '../../data/paymentAccountQueries';
+import { PaymentAccountLine } from '../paymentAccounts/PaymentAccountLine';
 import { Drawer } from '../Drawer';
 import { CountingAmount } from '../CountingAmount';
 import { ErrorIcon, UploadIcon } from '../../../components/icons/generated';
@@ -50,8 +53,13 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
   const today = todayInZone(profile.timezone);
   const [amount, setAmount] = useState(bill.outstanding);
   const [paidOn, setPaidOn] = useState(today);
-  const [method, setMethod] = useState<BillPayMethod>('BANK');
+  const [pickedMethod, setPickedMethod] = useState<BillPayMethod | null>(null);
   const [reference, setReference] = useState('');
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const lastPayment = useVendorLastPayment(profile.id, bill.vendorId ?? null).data;
+  // The vendor's last way of paying is the default, until the person chooses (ux F5); else Bank transfer.
+  const lastMethod = BILL_PAY_METHODS.find((m) => m === lastPayment?.paidWith);
+  const method: BillPayMethod = pickedMethod ?? lastMethod ?? 'BANK';
   const [submitted, setSubmitted] = useState(false);
   const [serverField, setServerField] = useState<{ field: 'payAmount' | 'paidOn'; message: string } | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -105,7 +113,7 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
     setBanner(null);
     setClosedMonth(null);
     if (payAmountError(amount, bill.outstanding, bill.currency) || !paidOn) return;
-    const body = billPaymentBody(bill, { amount, paidOn, method, reference });
+    const body = billPaymentBody(bill, { amount, paidOn, method, reference, paymentAccountId: accountId });
     try {
       const payment = await record.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
       attempt.succeeded();
@@ -203,12 +211,24 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
           <div className="hp-bill-method-options">
             {BILL_PAY_METHODS.map((value) => (
               <label key={value} className="hp-bill-method-option">
-                <input type="radio" name={ids.method} value={value} checked={method === value} onChange={() => setMethod(value)} />
+                <input type="radio" name={ids.method} value={value} checked={method === value} onChange={() => setPickedMethod(value)} />
                 <span>{t(`hosted.payments.method.${value}`)}</span>
               </label>
             ))}
           </div>
         </fieldset>
+        {accountKindOf(method) && (
+          <PaymentAccountLine
+            key={method}
+            profileId={profile.id}
+            kind={accountKindOf(method)!}
+            value={accountId}
+            onChange={setAccountId}
+            canManage={mayManageAccounts(profile)}
+            surface="bill"
+            lastAccountId={lastPayment && lastPayment.paidWith === method ? lastPayment.paymentAccountId : null}
+          />
+        )}
         <div className="form-group">
           <label className="form-label" htmlFor={ids.reference}>
             {t('hosted.bills.pay.reference')}

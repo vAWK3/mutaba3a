@@ -38,7 +38,7 @@ features:
     tier: secondary
     tickets: [MUT-309]
     steps:
-      - Open a To-review receipt and choose Bill
+      - Open a To-review receipt and answer Not paid yet
       - Save bill
       - Open the bill
     expect:

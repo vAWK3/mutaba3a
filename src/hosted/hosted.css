@@ -3256,3 +3256,18 @@ div.hp-msg-row-main { cursor: default; }
 }
 .hp-way-qr svg { inline-size: 100%; block-size: 100%; }
 .hp-way .hp-copy-field { margin: 0; }
+
+/* MUT-1473: the payment account line after Card or Bank transfer, its list and its add/edit form. */
+.hp-account-line { margin: calc(-1 * var(--space-2)) 0 var(--space-4); color: var(--ink-2, inherit); }
+.hp-account-line p { margin: 0; }
+.hp-account-tail { font-family: var(--font-mono, ui-monospace, monospace); direction: ltr; unicode-bidi: isolate; }
+.hp-account-tag { color: var(--ink-3, inherit); }
+.hp-account-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-1); }
+.hp-account-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.hp-account-row { flex: 1; text-align: start; background: none; border: 0; padding: var(--space-2) 0; cursor: pointer; color: inherit; font: inherit; }
+.hp-account-row[aria-pressed='true'] { font-weight: 600; }
+.hp-account-pane { display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.hp-account-default { display: flex; gap: var(--space-2); align-items: center; }
+.hp-account-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+@media (prefers-reduced-motion: no-preference) { .hp-account-list { animation: hp-account-fold 300ms var(--ease-spring, ease-out); } }
+@keyframes hp-account-fold { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

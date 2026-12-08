@@ -38,9 +38,10 @@ import { ReceiptsUnavailable } from './ReceiptsGallery';
 import { ReviewMatchGate, type ReviewPair } from '../check/ReviewMatch';
 import { booksCheckKey, useUndoFinding } from '../../data/booksCheckQueries';
 import { PageHeader } from './shared';
-import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { ReceiptBillForm } from '../../components/bills/ReceiptBillForm';
 import { billsVisible, billsWritable } from '../../data/billRules';
+import { paidAnswerEvent, paidHowAsked } from '../../data/paidHow';
+import { PaidHowRow } from '../../components/expenseForm/PaidHowRow';
 import { useIsLocalMode } from '../../session/mode';
 import { SaveFailedBanner } from '../../support/SaveFailedBanner';
 import { useSaveFailure } from '../../support/saveFailure';
@@ -176,16 +177,19 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
               )}
               {/* MUT-1011: the one-line offer to fill the gaps with AI, only while OCR left one. */}
               {!asBill && <ReceiptAiOffer profileId={profile.id} receipt={receipt.data} />}
-              {offerBill && (
-                <SegmentedTabs<'expense' | 'bill'>
-                  className="hp-receipt-save-as"
-                  label={t('hosted.bills.receipt.saveAs')}
-                  options={[
-                    { value: 'expense', label: t('hosted.bills.receipt.expense') },
-                    { value: 'bill', label: t('hosted.bills.receipt.bill') },
-                  ]}
-                  value={asBill ? 'bill' : 'expense'}
-                  onChange={(choice) => setSearch({ ...search, as: choice === 'bill' ? 'bill' : undefined })}
+              {/* MUT-1420 (pick A): the Expense · Bill switch is the question's Not paid yet; a paid answer comes back to the expense form. */}
+              {asBill && (
+                <PaidHowRow
+                  idPrefix="hosted-receipt-bill"
+                  value=""
+                  unpaid
+                  unpaidOffered
+                  showDue={false}
+                  onPaid={() => setSearch({ ...search, as: undefined })}
+                  onUnpaid={() => setSearch({ ...search, as: undefined })}
+                  occurredOn=""
+                  dueOn=""
+                  onDue={() => undefined}
                 />
               )}
               {asBill ? (
@@ -193,7 +197,7 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
               ) : (
                 // MUT-1053/1054: a receipt the books check matched asks its question first; No opens this form.
                 <ReviewMatchGate key={receipt.data.id} profile={profile} receipt={receipt.data}>
-                  {({ pair }) => <ReviewForm key={receipt.data.id} profile={profile} receipt={receipt.data} pair={pair} />}
+                  {({ pair }) => <ReviewForm key={receipt.data.id} profile={profile} receipt={receipt.data} pair={pair} {...(offerBill ? { onUnpaid: () => setSearch({ ...search, as: 'bill' }) } : {})} />}
                 </ReviewMatchGate>
               )}
             </>
@@ -204,7 +208,7 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
   );
 }
 
-function ReviewForm({ profile, receipt, pair = null }: { profile: HostedProfile; receipt: ReceiptDetail; pair?: ReviewPair | null }) {
+function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: HostedProfile; receipt: ReceiptDetail; pair?: ReviewPair | null; onUnpaid?: () => void }) {
   const { t } = useLanguage();
   const showToast = useToast();
   const navigate = useNavigate();
@@ -295,6 +299,7 @@ function ReviewForm({ profile, receipt, pair = null }: { profile: HostedProfile;
       // A14: the same opt-in count as the drawer's new expense, its currency and nothing else. MUT-1080 (contract 2.40.0):
       // plus how the receipt came, whether the person changed what it read and, for an email, the hours it waited.
       void trackPortal('expense_recorded', { currency: values.currency, ...approvalFacts(receipt, { ...prefill.values, ...late?.values }, values) });
+      if (paidHowAsked(profile)) void trackPortal('expense_paid_answered', { answer: paidAnswerEvent(values.paidWith ?? ''), source: 'scan' });
       useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [result.expense.id], profileId: profile.id });
       // MUT-1142 (Basel's rule): no toast, banner or sentence for a first emailed approval; the email icon on the receipt carries the words.
       if (pair) {
@@ -378,6 +383,7 @@ function ReviewForm({ profile, receipt, pair = null }: { profile: HostedProfile;
             readFields={readFields}
             vendorFilled={vendorFilled}
             onVendorFill={(fills) => setVendorFilled((prev) => ({ ...prev, ...fills }))}
+            paidHow={paidHowAsked(profile) ? { surface: 'review' as const, unpaidOffered: onUnpaid !== undefined, ...(onUnpaid ? { onUnpaid } : {}) } : undefined}
           />
           </div>
         </ReadOnlyFields>

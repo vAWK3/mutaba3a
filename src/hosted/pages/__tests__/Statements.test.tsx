@@ -172,3 +172,37 @@ describe('Spent › Needs receipt (MUT-794)', () => {
     expect(screen.getByRole('region', { name: /4 rows to review/ })).toBeTruthy();
   });
 });
+
+describe('Statements link their card or account (MUT-1473, rule 5)', () => {
+  const unlinked = (accountSuggestion: StatementRead['accountSuggestion']) => read({ paymentAccountId: null, paymentAccount: null, accountSuggestion } as Partial<StatementRead>);
+
+  it('names the card the statement prints, and Add creates it and links it in one call', async () => {
+    const linked = read({ paymentAccountId: 'acc-1', paymentAccount: { id: 'acc-1', kind: 'CARD', tail: '4821', label: null }, accountSuggestion: null } as Partial<StatementRead>);
+    const { api, user } = portal(`${BASE}/statements/${READ}`, {
+      read: unlinked({ kind: 'CARD', tail: '4821' }),
+      routes: {
+        'GET /v1/payment-accounts': () => ok({ items: [] }),
+        [`PATCH /v1/bank-statements/reads/${READ}`]: () => ok(linked),
+      },
+    });
+    expect(await screen.findByText('•••• 4821')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(api.count(`PATCH /v1/bank-statements/reads/${READ}`)).toBe(1));
+    expect(api.calls.find((c) => c.method === 'PATCH')!.body).toEqual({ createAccount: { kind: 'CARD', tail: '4821' } });
+  });
+
+  it('asks Which card? when no digits were printed, and linking one sends its id', async () => {
+    const card = { id: 'acc-1', kind: 'CARD', label: 'Isracard', tail: '4417', bankCode: null, currency: 'ILS', isDefault: true, archived: false, version: 1, createdAt: '', updatedAt: '' };
+    const { api, user } = portal(`${BASE}/statements/${READ}`, {
+      read: unlinked({ kind: 'CARD', tail: null }),
+      routes: {
+        'GET /v1/payment-accounts': () => ok({ items: [card] }),
+        [`PATCH /v1/bank-statements/reads/${READ}`]: () => ok(read()),
+      },
+    });
+    expect(await screen.findByText('Which card?')).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: /Isracard/ }));
+    await waitFor(() => expect(api.count(`PATCH /v1/bank-statements/reads/${READ}`)).toBe(1));
+    expect(api.calls.find((c) => c.method === 'PATCH')!.body).toEqual({ paymentAccountId: 'acc-1' });
+  });
+});

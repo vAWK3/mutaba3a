@@ -6,7 +6,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { ApiError, apiErrorReason, type HostedProfile, type ReceiptDetail } from '../../api/client';
 import { useAttemptKey } from '../../data/attemptKey';
 import { useCreateBill } from '../../data/billQueries';
-import { defaultDueDate } from '../../data/billRules';
+import { defaultDueDate, termDaysOf } from '../../data/billRules';
 import { invalidateReceipts, nextReceiptId, useReceipts } from '../../data/receiptQueries';
 import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { todayInZone } from '../../format/dates';
@@ -40,7 +40,7 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
 
   const [prefill] = useState(() => suggestionToFormValues(receipt.suggested, { currencies: HOSTED_CURRENCIES, firm: true }));
   const [initial] = useState<BillFormValues>(() => {
-    const base = emptyBillValues(todayInZone(profile.timezone), profile.defaultCurrency);
+    const base = emptyBillValues(todayInZone(profile.timezone), profile.defaultCurrency, termDaysOf(profile));
     const issueDate = prefill.values.occurredAt ?? base.issueDate;
     return {
       ...base,
@@ -50,7 +50,7 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
       vatTreatment: prefill.values.vatTreatment ?? '',
       vatRate: prefill.values.vatRate ?? '',
       issueDate,
-      dueDate: defaultDueDate(issueDate),
+      dueDate: defaultDueDate(issueDate, termDaysOf(profile)),
     };
   });
   const form = useBillForm(initial);

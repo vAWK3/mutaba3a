@@ -205,6 +205,13 @@ export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
 export type Bill = Schemas['Bill'];
 export type BillDetail = Schemas['BillDetail'];
 export type BillPayment = Schemas['BillPayment'];
+export type PaymentAccount = Schemas['PaymentAccount'];
+export type PaymentAccountKind = Schemas['PaymentAccountKind'];
+export type CreatePaymentAccountRequest = Schemas['CreatePaymentAccountRequest'];
+export type UpdatePaymentAccountRequest = Schemas['UpdatePaymentAccountRequest'];
+export type UpdateStatementReadRequest = Schemas['UpdateStatementReadRequest'];
+export type VendorLastPayment = Schemas['VendorLastPayment'];
+export type MakeBillFromExpenseRequest = Schemas['MakeBillFromExpenseRequest'];
 export type RecordedBillPayment = Schemas['RecordedBillPayment'];
 export type CreateBillRequest = Schemas['CreateBillRequest'];
 export type UpdateBillRequest = Schemas['UpdateBillRequest'];
@@ -1305,6 +1312,16 @@ export const api = {
     request<Expense>('POST', '/v1/expenses', { profileId, body, idempotencyKey, keepalive }),
   updateExpense: (profileId: string, expenseId: string, body: UpdateExpenseRequest, version: string) =>
     request<Expense>('PATCH', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId, body, ifMatchVersion: version }),
+  // MUT-1472 (ADR-482): the profile's cards and bank accounts (last 4 digits only), and how a vendor was paid last.
+  paymentAccounts: (profileId: string) => request<Schemas['PaymentAccountList']>('GET', '/v1/payment-accounts', { profileId }),
+  createPaymentAccount: (profileId: string, body: CreatePaymentAccountRequest, idempotencyKey: string) =>
+    request<PaymentAccount>('POST', '/v1/payment-accounts', { profileId, body, idempotencyKey }),
+  updatePaymentAccount: (profileId: string, accountId: string, body: UpdatePaymentAccountRequest, version: number) =>
+    request<PaymentAccount>('PATCH', `/v1/payment-accounts/${encodeURIComponent(accountId)}`, { profileId, body, ifMatchVersion: String(version) }),
+  vendorLastPayment: (profileId: string, vendorId: string) => request<VendorLastPayment>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}/last-payment`, { profileId }),
+  /** MUT-1468: an expense that was not paid yet becomes a bill, atomically (the expense is deleted, its receipts move). */
+  makeBill: (profileId: string, expenseId: string, body: MakeBillFromExpenseRequest, version: string, idempotencyKey: string) =>
+    request<Bill>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/make-bill`, { profileId, body, ifMatchVersion: version, idempotencyKey }),
   deleteExpense: (profileId: string, expenseId: string) =>
     request<void>('DELETE', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId }),
   /** MUT-307: an owner or bookkeeper approves or rejects a waiting expense (If-Match; a reason to reject). */
@@ -1457,6 +1474,9 @@ export const api = {
   // Bank statements (MUT-793 over MUT-791/792/1135): a 404 on the list is the server with BANK_STATEMENTS off, which is how the portal learns it is off.
   statements: (profileId: string) => request<StatementList>('GET', '/v1/bank-statements/reads', { profileId }),
   statement: (profileId: string, readId: string) => request<StatementRead>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
+  /** MUT-1472: link the statement's card or bank account, or add it from the suggestion and link it. */
+  updateStatementRead: (profileId: string, readId: string, body: UpdateStatementReadRequest) =>
+    request<StatementRead>('PATCH', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId, body }),
   uploadStatement: (profileId: string, file: File) => request<StatementRead>('POST', '/v1/bank-statements/reads', { profileId, file }),
   saveStatementChoices: (profileId: string, readId: string, body: StatementChoicesRequest, version: number) =>
     request<StatementRead>('PUT', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/choices`, { profileId, body, ifMatchVersion: String(version) }),

@@ -34,7 +34,7 @@ interface StubBillPayment {
   currency: string;
   amount: string;
   paidOn: string;
-  method: 'BANK' | 'CASH';
+  method: 'BANK' | 'CASH' | 'CARD' | 'CHEQUE';
   reference: string | null;
   notes: string | null;
   status: 'POSTED' | 'REVERSED';
@@ -106,6 +106,27 @@ export class FakeBills {
     if (resource === 'bills') return this.billAnswer(method, id, query, body as Json | null, ifMatch);
     if (resource === 'bill-payments') return this.paymentAnswer(method, id, sub, body as Json | null);
     return undefined;
+  }
+
+  /** MUT-1468: make-bill, the expense's vendor, amount, currency, VAT and title become a bill dated the expense's day. */
+  makeBill(expense: { id: string; vendor: string | null; amount: string; currency: string; occurredOn: string; title: string | null; categoryId: string | null; vat: { treatment: string; rateBasisPoints: number } | null }, dueDate: string): Answer {
+    if (!expense.vendor) return invalid('VENDOR_REQUIRED');
+    if (dueDate < expense.occurredOn) return invalid('DUE_BEFORE_ISSUE');
+    const n = ++this.serial + 100;
+    const made: StubBill = {
+      ...stubBill(n, this.host.today),
+      vendor: expense.vendor,
+      currency: expense.currency,
+      amount: expense.amount,
+      vat: this.split(expense.amount, expense.currency, expense.vat),
+      issueDate: expense.occurredOn,
+      dueDate,
+      title: expense.title,
+      categoryId: expense.categoryId,
+    };
+    this.bills.push(made);
+    this.host.removeExpense(expense.id);
+    return json(this.view(made), 201);
   }
 
   private view(b: StubBill) {

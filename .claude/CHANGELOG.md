@@ -7,6 +7,27 @@
 **Why:** `GET_APP_URL` hardcoded `https://mtb3a.com/get`, so `no-hardcoded-hosts.test.ts` (MUT-326, ADR-155) failed on mac-main.
 - `GET_APP_URL` is now the landing origin from `config/hosts.json` (via `resolveHosts`) plus `/get`; its test compares against the same derivation.
 **Files:** `src/hosted/components/waysRules.ts`, `src/hosted/components/__tests__/WaysToLog.test.tsx`.
+## 2026-12-08 — Which card or bank account paid: the account line, its list, Add inline, the statement header, Into on income (MUT-1473, epic MUT-1402, ADR-482)
+**Why:** Basel's pick B and five rules: after Card or Bank transfer one quiet line names the account, added where first needed, no settings page. Built on MUT-1472's API; **this branch includes MUT-1472 (and MUT-1423, MUT-1420) and must merge after them.**
+- **The line** (`PaymentAccountLine`): "Isracard •••• 4417 · Change"; Change lists the kind's accounts (the chosen one marked, Default tag, Edit per row, + Add); Add/Edit (last 4 digits, bank code, name, default, Archive) open in place of the list inside the host form; with none, the line is "+ Add card" / "+ Add bank account". A firm submitter picks and never sees Add or Edit. Pre-chosen: the vendor's last account ("As last time"), else the kind's default, else the only one. The digits are `<bdi dir="ltr">` mono. Pure rules in `data/paymentAccountRules.ts`.
+- **Where:** the How was it paid? row (Log expense, scan review; `paymentAccountId` on create, approve and PATCH only when changed), Record payment of a bill (also defaults to the vendor's last method), income Received and Record payment ("Into Leumi •••• 5521", bank accounts), the statement review header (`StatementAccountLine`: linked, "Card •••• 1234 · Add" which creates and links, "One of mine", "Which card?" when no digits were printed).
+- **Vendor's last answer:** a vendor picked from the saved ones pre-selects its last paid answer in an untouched row ("As last time"; MUT-1420 AC5), saved only with the person's Save.
+- **Analytics 2.54.0:** `payment_account_added {kind, source: inline|statement}`, `payment_account_picked {kind, place, preselected}`. Never the digits or the name.
+- **Deviations:** Add/Edit are inline panels in the form, not a drawer pane (the line is shared by drawers, the review page and the statement header); no card-income method on the income form yet (CARD income is MUT-1401), so Into shows after Bank transfer; statement rows' Paid with column is filled by the server on linking, the portal shows no extra column.
+- **QA:** `portal.accounts.add-card-inline|change|submitter-no-add` (specs written, not run); `vendor-last`, `link-statement`, `card-into-bank` are `manual: true` here and covered by `PaymentAccounts.test.tsx` and `Statements.test.tsx`. Fake API: `paymentAccounts` seed and routes.
+- **Tests:** `PaymentAccounts.test.tsx`, `Statements.test.tsx` (link), `data/__tests__/paymentAccountRules.test.ts`.
+
+## 2026-12-08 — "How was it paid?" in the expense drawer and the scan review; the profile's bill due days (MUT-1420, epic MUT-1402, ADR-481)
+**Why:** an expense was saved with no record of how or whether it was paid (Basel's pick A: ask in the form, one answer, tap again to clear). Stacked on MUT-1423.
+- **The question** (`PaidHowRow`, in `HostedExpenseFields`): Cash · Card · Cheque · Bank transfer, and Not paid yet where bills may be written. Asked on business and firm profiles, never on a personal one, never on an expense a bill payment posted. The four paid answers save `paidWith` (create, approve, PATCH only when changed). No answer saves none (Later). Text choices; no icon.
+- **Not paid yet** shows the due date (expense date + the profile's days, chips On the bill date · N · 60, changeable) and saves a bill: the drawer creates the expense then `POST /v1/expenses/{id}/make-bill` (also on an edit); the scan review's old Expense · Bill switch is replaced by this answer (it opens the bill form, `?as=bill`). A customer on the form refuses at the field; make-bill's refusals (NOT_A_BUSINESS, FROM_STATEMENT, LINKED_TO_CUSTOMER, MONTH_CLOSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE) are worded (`hosted.paidHow.errors.*`).
+- **Due days:** the profile edit pane has "Bills due after (days)" (0 to 365, business profiles, `billTermDays`); the bill forms default and their chips follow it (`termDaysOf`, `termChips`).
+- **Analytics 2.53.0:** `expense_paid_answered {answer, source: scan|manual}`, `bill_term_days_changed {days}`.
+- **Waits for MUT-1472 (not built here, nothing invented):** the vendor's last answer as the pre-selection ("As last time", AC5), the card/bank account line (MUT-1473). **Deviations:** the row sits after the fields (not directly under the date: the shared `ExpenseFormFields` is the local app's too); a paid answer chosen before Not paid yet in the scan review is not carried to the bill form; make-bill on a new expense is two calls (create, then make-bill), so a refusal leaves the saved expense.
+- **Hebrew:** the bill strings say חשבון (MUT-1423).
+- **QA:** `portal.expenses.paid-how-review|not-paid-bill|paid-later`, `portal.profiles.bill-due-days`; `portal.bills.from-receipt` follows the new answer. Fake API: make-bill, `billTermDays`. Specs written, not run.
+- **Tests:** `PaidHow.test.tsx`, `ProfileBillTermDays.test.tsx`, `data/__tests__/paidHow.test.ts`, `Bills.test.tsx` (due days), `BillsElsewhere.test.tsx` (the answer replaces the switch).
+
 ## 2026-12-08 — Bills on every business profile; Bills and Needs receipt filters; Record payment takes Card, Cheque and a receipt (MUT-1423, epic MUT-1402)
 **Why:** the two lists "billed, not paid" and "paid, no document" (Bills, Needs receipt) on every business profile, with Supplier and Date filters, and a bill payment that asks for its receipt (Basel's pick A: an optional slot in the form).
 - **Bills on every business profile:** `billsVisible`/`billsWritable` (`src/hosted/data/billRules.ts`) read `profile.access.bills` only, not `profile.firm` (ADR-480).
@@ -27,6 +48,7 @@
 
 ## 2026-12-08 — MUT-1007: the model comparison is run and written up
 **Why:** the spike had no model results. 94 of Basel's own receipts through Haiku 5.5 and Sonnet 5.5; tables and findings in `.claude/designs/mut-1006/spike-results.md` (AI fills about 90% of each field against OCR's 30%, is wrong more often than OCR where OCR answers; Sonnet slightly better). Docs only.
+
 ## 2026-12-08 — A business's cards and bank accounts, which one paid, and which one a statement is from (MUT-1472, epic MUT-1402, ADR-482)
 **Why:** Basel, 2026-12-08: a business has several cards and bank accounts; a card payment names the card (its last 4 digits), a transfer names the account it left from (like a cheque's number), and an uploaded statement belongs to one card or account. Builds on MUT-1468's `paidWith`; accounts design B (no settings page; submitters pick but can't add; per profile; "As last time"; card income settles into a bank account; a statement with no digits asks which).
 - **Server:** `PaymentAccount` (`payment_accounts`: kind CARD|BANK, label ≤ 40, tail exactly 4 digits by CHECK, bank code on BANK only, currency, one live default per kind, archived never deleted). `server/src/payment-accounts/` (`rules.ts` pure: `looksLikeAccountNumber`, `checkedTail`, `checkedLabel`, `checkedBankCode`, `accountKindFor`, `assertAccountFits`; `compose.ts`: `resolvePaymentAccount`, `resolveAccountOnChange`, `accountSummaries`); `routes/payment-accounts.ts` (`GET/POST /v1/payment-accounts`, `GET/PATCH/DELETE /v1/payment-accounts/{id}`, `GET /v1/vendors/{vendorId}/last-payment`), domain `expenses`, submitters and accountants read only.
@@ -36,6 +58,13 @@
 - **Local mode:** snapshot format 31 (`paymentAccounts` map, migration `addPaymentAccounts`); the routes run signed out.
 - **Migration:** `20261208180000_mut1472_payment_accounts` (additive). API 1.337.0-mut1472.
 - **Tests:** `payment-accounts/__tests__/rules.test.ts`, `routes-payment-accounts.test.ts`, `routes-payment-account-links.test.ts`, `store-contract-payment-accounts.ts` (memory + Prisma), `migration-mut1472.test.ts`, `src/hosted/local/__tests__/paymentAccounts.test.ts`; inventories updated.
+
+## 2026-12-08 — Hebrew on the 13 portal guides (MUT-1454, epic MUT-672)
+**Why:** Basel signed off the Hebrew copy in chat on 2026-12-08 (gate D). Lawyer review is not recorded in this change; the entry relies on Basel's sign-off alone.
+- **Guides:** every portal guide in `src/content/guides/` has a `he` line on each text (title, lead, steps, note, ifStuck). The portal already shows `he` when the language is Hebrew; the website and phone read the same files.
+- **Phone bundle:** `guides.json` sha256 moves to `dff87e90…`; the pin in `scripts/__tests__/phone-guides.test.ts` moved with it. The phone copy in mutaba3a-flutter is NOT updated here: it moves with the phone release.
+- **Not in this change:** the record-income portal steps (MUT-1454 second criterion).
+**Files:** `src/content/guides/*.json` (13), `scripts/__tests__/phone-guides.test.ts`, `src/content/guide-drafts/hebrew/` (removed; its text is now in the live files).
 
 ## 2026-12-08 — Server PostHog sink for `receipt_ai_read`; spike results written (MUT-1018, MUT-1007, epic MUT-1006)
 **Why:** MUT-1006's success measure needs `receipt_ai_read` in PostHog; the API only logged it. MUT-1007 had no written results.
@@ -68,7 +97,6 @@
 - **Tests:** `EmptyGuide.test.tsx`, `localEmptyGuide.test.ts`, policy tests; release-qa `portal.help.*` (seven, written, not recorded).
 - **Not done:** Income's row follows the Owed view only (Received having records does not yet count as data); Customers has no guide.
 
-
 ## 2026-12-08 — Every way to log an expense on the empty page and in New expense (MUT-1419, epic MUT-1404)
 **Why:** a person did not see all the ways to log. Stacked on MUT-1418.
 - **Component:** `components/WaysToLog.tsx`: Type it, Scan with the phone (a QR of `https://mtb3a.com/get`, 120 px on a white plate, from 760 px wide) and Send by email (the person's receipts address with Copy, where the feature is on); titles only. Icons from the set (`add`, `receipt`, `email-in`). Pure `waysBeyondTyping`.
@@ -87,7 +115,6 @@
 - **Analytics:** `expense_view_opened {view}` (contract 2.49.0, portal).
 - **Not done:** an attached-document column on the expenses list rows (the list shows no receipt; the gallery layout is where receipts show); Bills for every business profile waits for MUT-1448.
 - **Tests:** `expensesViews.test.ts`; release-qa `portal.expenses.views`; unit and QA specs that used the old tabs and addresses updated (QA specs not yet re-recorded).
-
 
 ## 2026-12-08 — One Income workspace: Owed · Received · To issue · Documents are views of one page (MUT-1413, epic MUT-1404)
 **Why:** income, owed and received are the same money at different moments; the accountant wants them on one page with the next step on each row. Stacked on MUT-1430 (`feature/mut-1430-shell`).
@@ -120,8 +147,6 @@
 - **Firm:** a row in the chip sheet's This profile (`hosted.shell.chip.firm`).
 - **Tests:** `destinations`, `roleAccess`, `specialItems`, `incomeTabsFor`, `SpecialCorner`, `ProfileSheet` (Firm row), `HostedShell`, `IncomeInvoices`, vocabulary; release-qa `portal.shell.special-menu` and the pill, tab and Groups steps of the specs that used the old pill.
 - **Left:** the Customers page's heading is still «Clients» in English; Accounting file row waits for MUT-1162; the Flutter icon mirror of `special.svg` is the phone repo's.
-
-
 
 ## 2026-12-08 — Projects (server), partial and dark behind PROJECTS_V2 (MUT-1456, epic MUT-1404, ADR-475), API 1.329.0-mut1456
 **Partial (Basel, 2026-12-08: postpone projects behind a flag, merge what is built).** Off (the default), projects act exactly as before. On main: migration `20261208120000_mut1456_project_fields` (additive only: `projects.startOn/endOn/notes`, empty `mut1456_group_project_map`, `projects_active_list_idx`). Not on main (branch `feature/mut-1456-projects-full`): the nullable customer/currency and groups → projects data migration, the no-customer name index, `projects:migrate-groups`, the local groups step. The list below is the full build; the schema-dependent parts wait for that branch.
@@ -305,7 +330,6 @@
 - **QA:** `portal.guides.promoted-guides-open`, `web-built.help.promoted-guide-pages`; both pass.
 - **Files:** `src/content/guides/*`, `docs/analytics/events.json`, `src/content/help/guidePages.ts`, `src/pages/landing/help/GuideScene.tsx`, `src/hosted/data/getStarted.ts`, `qa/*`, tests.
 
-
 ## 2026-12-07 — The phone's guide bundle (MUT-677, epic MUT-672)
 **Why:** the phone shows the same guides as the portal; its words must come from the shared files, never be copied by hand.
 - **Script:** `scripts/build-phone-guides.ts` (`npm run guides:phone [-- --out <file>]`) reads `src/content/guides/*.json` (never `guide-drafts/`), keeps `surfaces` with `phone`, parses each with `parseGuide`, writes one stable `guides.json` (`{format: 1, guides}` sorted by id) and prints its sha256.
@@ -327,13 +351,11 @@
 - **Pack 3 (same day):** `guide-convert-*`, `guide-glance-*`, `guide-reports-*`, `guide-elsewhere-*` for the MUT-1381..1383 drafts: 19 scenes, `guide-elsewhere-2` and `guide-reports-2` direction-neutral.
 - **Tests:** `guideDrafts.test.ts` takes a `NEUTRAL_SCENES` list (five scenes), like `guides.test.ts`.
 
-
 ## 2026-12-07 — The phone's guide bundle (MUT-677, epic MUT-672)
 **Why:** the phone shows the same guides as the portal; its words must come from the shared files, never be copied by hand.
 - **Script:** `scripts/build-phone-guides.ts` (`npm run guides:phone [-- --out <file>]`) reads `src/content/guides/*.json` (never `guide-drafts/`), keeps `surfaces` with `phone`, parses each with `parseGuide`, writes one stable `guides.json` (`{format: 1, guides}` sorted by id) and prints its sha256.
 - **Pin:** `scripts/__tests__/phone-guides.test.ts` pins the bundle's sha256 and the three live phone guides (tax-authority, issue-first-invoice, accountant-access); the phone keeps a byte-identical copy at `assets/guides/guides.json` with the same pin. A phone guide edit moves both pins and re-copies the file.
 - **Analytics 2.46.0:** `guide_opened` and `guide_finished` are sent by `ios` and `android` too (the phone's guide sheet); `guides.test.ts` checks every phone guide is in the `guide` enum.
-
 
 ## 2026-12-07 — Exports in accounting language: one export terms map (MUT-1206, epic MUT-1201, ADR-426 amendment), server and portal
 **Why:** official output names money in accounting words from one map; in-app text keeps the ordinary words.
@@ -382,7 +404,6 @@
 - `main.tf`: `startup_probe.failure_threshold` 10 -> 40 and `resources.startup_cpu_boost = true` on the `api` service only.
 - No code change. Revert once the cause is known if the longer window is not needed.
 
-
 ## 2026-12-07 — Invoice inbox: a per-person OFF switch that wins while INVOICE_INBOX_FOR_ALL is on (MUT-1339, epic MUT-1294, ADR-466), server + operator console
 **Why:** Basel opens the inbox to everyone at the next release and still wants to switch one person off in the operator panel.
 - New closed-set feature `invoice_inbox_off` (no migration). Held: `/v1/me` drops `invoice_inbox` and `invoice_copies`; `/v1/income-invoices*` and `/v1/invoice-copies*` answer 404 (grant or for-all); email intake refuses the denied owner's mail like an unknown address (550 at the Worker). Items stay stored; removing it restores everything.
@@ -418,7 +439,6 @@
 - Read-only viewers (accountants) and lapsed profiles download; a firm submitter only their own uploads (mint and stream); shares the mint budget and the stream slots; PERIOD_DOWNLOADS off = 404.
 - Code: `period-pack/selection.ts` (rows, caps, paths, file name, index line), `period-pack/ticket.ts` (claims), `period-pack/receipts-zip.ts` (`selectionZip`), `period-pack/index.ts` (`mintSelection`), `period-pack/access.ts` (`uploadsOnlyBy`), `period-pack/columns.ts`, `routes/receipts.ts`, `routes/period-downloads.ts`, `auth/writability.ts`, `billing/gate.ts`, store filter `ids` (memory, Prisma, ports), `schemas.ts` (ticket limit 16 KB), OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
 - Tests: `routes-receipts-zip.test.ts` (21), `period-pack/__tests__/selection.test.ts`, `ticket.test.ts` (+3), store contract (+1).
-
 
 ## 2026-12-06 — Receipt thumbnails made by the server: a PDF's first page and a small image on every card (MUT-1332, epic MUT-1331, ADR-462, closes MUT-840), server + portal card, API 1.321.0-mut1332 — TESTED (QA spec written, not run)
 **Why:** PDF cards showed a "PDF" tile and photo cards loaded the full original (MBs each).
@@ -657,7 +677,6 @@ Why: the Tax Authority's software registration form needs the Hebrew name in Heb
 - `POST /v1/receipts/{id}/approve`: optional `fileWith` (exactly the other documents of an open R2 with `expenseId: null`); 422 NOT_IN_PAIR, 409 BOOKS_CHECK_STALE (finding STALE), 403 PLAN_REQUIRED on counts; response `filedWith`. Undo of the finding unfiles the others and keeps the approve.
 - API 1.310.0-mut1219; OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
 - Files: `server/src/books-check/{subjects,approve-pair,apply,snapshot}.ts`, `server/src/routes/{books-check,receipts}.ts`, `server/src/repositories/{ports,memory,memory-books-check,prisma,prisma-books-check}.ts`, `server/src/auth/{store-guard,firm-roles}.ts`, `server/src/schemas.ts`, `server/src/app.ts`, tests.
-
 
 ## 2026-12-04 — Order emails without an attachment: shop and kind, schema.org markup, one filing per order (MUT-1074, API 1.283.0-mut1074) — PARTIAL, TESTED
 **Why:** AliExpress, Amazon, SHEIN, ASOS, eBay and Next put the total only in the HTML body (epic MUT-1067).
@@ -1025,7 +1044,6 @@ Why: the Tax Authority's software registration form needs the Hebrew name in Heb
 **Why:** after a multi-drop, a scan batch or a multi-share, the person should be told "N matched · M need you" without asking.
 - Server: `server/src/books-check/batch.ts` (`maybeStartBatchRun`: ≥3 live READY receipts in the batch, none with an OCR or AI read PENDING; one run per batch; the job asked for on the read queue, checked at once when the ask fails; `sweepBatches` closes batches a missed trigger left open, after the read sweep); `run.ts` split into `beginRun`/`executeRun`; the reader settles a receipt after every ended read (OCR, AI, hash job, or no read needed); `POST /jobs/v1/books-check/run` (Google OIDC, 404 while BOOKS_CHECK is off); `GET /v1/books-check/batches/{batchId}`; repository `getRun`, `findingsOfRun`, `runForBatch`, `batchReceipts`, `settledBatchesWithoutRun`. A batch's run never waits for an on-demand run.
 - Tests: `books-check/__tests__/batch.test.ts` (3 with a failure, 2, two at once, AI pending, the 30-minute give-up, no batch, dead queue), store contract (memory + Postgres), routes (summary, job OIDC, redelivery, off).
-
 
 ## 2026-12-03 — Books check: apply, Fix all exact, Undo, dismiss (MUT-1094, epic MUT-1055, API 1.288.0-mut1094) — TESTED
 **Why:** every finding needs a one-tap fix through the existing rules, the sure ones in one action, and a way back.
@@ -1614,8 +1632,6 @@ Plan `.claude/designs/mut-1006/plan.md` (MUT-1013). Server only, dark: nothing r
 Terraform `receipt_ai.tf`: with `server_ocr_enabled` and `receipt_ai_enabled` (default false) it enables `aiplatform.googleapis.com`, grants the API's service account `roles/aiplatform.user` and nothing else, and sets `RECEIPT_AI`, `VERTEX_PROJECT`, `VERTEX_LOCATION=eu`, `RECEIPT_AI_MODEL`, `RECEIPT_AI_ESCALATION_MODEL` on the API (off: `RECEIPT_AI=false` only). `config.ts` refuses `RECEIPT_AI` without `SERVER_OCR` or `VERTEX_PROJECT`, `RECEIPT_AI_FAKE` and a non-`eu` location on production and staging. The receipt-ocr egress lock is untouched. Operator steps (privacy policy live, Model Garden terms, `terraform plan`, apply) are in `docs/operations/before-release.md`.
 - Files: `server/infrastructure/terraform/{receipt_ai.tf,main.tf,variables.tf,production.tfvars.example,tests/receipt_ai.tftest.hcl}`, `server/src/config.ts`, `server/src/__tests__/config.test.ts`, `server/.env.example`.
 
-
-
 ## 2026-12-02 — E-invoice QR: fixture set, no-log test, bench hit rate (MUT-490)
 The parser and precedence were already on main (6556e3fd6). This adds what the ticket's ACs still lacked.
 - Six synthetic ZATCA / JoFotara QR fixtures (`qr-fixtures.ts`): each reads with `source: 'qr'` and confidence 1, wins over a disagreeing OCR reading, and five non-e-invoice payloads are ignored while OCR still fills.
@@ -1785,7 +1801,6 @@ Plan `.claude/designs/accountant-desk-v2.md` parts A and D (server only; the por
 **Follow-up (same day).** An invoiced record is closed to every role (`assertNoInvoiceDocument`, `issuing.invoiceDocumentOn`); `PUT /v1/payments/{id}/client` links an unsorted payment later; credits, settle, reverse and re-date accept the delegated person token; `canConnectToMalafat` is the one bind-eligibility read (MUT-963 changes it alone).
 **Merge with main (MUT-305 firm roles).** `sessionAccessFor(domain, writer, firmRole, moneyRole)`: the Malafat money base follows the membership role, then MUT-305's role narrows it. ADR renumbered 353 → 367 (main's ADR-353 is MUT-490's). API 1.227.0-mut712.
 **Not done.** `/v1/payments` create, allocations, corrections, agreements, retainers and fee proposals have no person-token variant (the switch stays off until they do); the "Open in Malafat to add client" link and the origin badge wait for MAL-1605 and a `madeIn` field; Owed invoices on Malafat firms wait for MUT-713.
-
 
 ## Format
 
@@ -3037,7 +3052,6 @@ Basel reviewed every user-facing line that explains how the system works instead
 ### Technical
 - Specs and unit tests that asserted the old text were updated (qa/specs, qa/features, src tests); no QA video was recorded.
 
-
 ---
 
 ## [Unreleased] - 2026-11-26 — The landing and its FAQ catch up with the month; Starter copy behind the server's switch (ADR-283, API 1.144.0-landing)
@@ -3296,7 +3310,6 @@ Basel reviewed every user-facing line that explains how the system works instead
 
 ### Changed
 - With the Tax Authority off on a server, a tax invoice that needs an allocation number is refused until one is entered (it used to issue without one).
-
 
 ---
 
@@ -5829,7 +5842,6 @@ shells, so a drill could have read the old project's state. Its first production
 
 ---
 
-
 ## [Unreleased] - 2026-10-24 — The dev server can keep receipts on local disk, so receipt flows run end to end in local QA (MUT-396)
 
 ### Added
@@ -7791,7 +7803,6 @@ The review stopped at its three-cycle limit: these changes passed the full gate 
 
 ---
 
-
 ## [Unreleased] - 2026-10-17 — Analytics decision and event contract (MUT-153, ADR-090)
 
 **Why:** epic MUT-152 adds opt-in, anonymous PostHog analytics to the landing page, the portal and the phone app. Every doc said "no analytics of any kind", and the three surfaces needed one list of what they may send. No SDK ships here.
@@ -9233,7 +9244,6 @@ The review stopped at its three-cycle limit: these changes passed the full gate 
 
 ---
 
-
 ## [Unreleased] - 2026-10-13 — Merge MUT-140 into main: renumbering and a JOD/MUT-94 semantic fix
 
 **Renumbered on merge:** MUT-140's ADR-062 → **ADR-065** and TD-105 → **TD-109**. Main already used both numbers (MUT-94 expense totals; seed-demo re-run).
@@ -9420,7 +9430,6 @@ The review stopped at its three-cycle limit: these changes passed the full gate 
 - `server/src/scripts/users.ts`: exported `adminClient`/`AdminClient`/`UserSummary`/`CliError` so the seed script can reuse the existing admin-API get-or-create pattern instead of duplicating it. No behavior change (existing `users-cli.test.ts` unaffected).
 
 ---
-
 
 ## [Unreleased] - 2026-10-13 — Remove the dead mark-paid income hooks (MUT-98)
 
@@ -10357,7 +10366,6 @@ Owner decision A (2026-10-12) and ADR-049 resolve it. The brief is H2 in `landin
 - Removing the drawer's global `slideIn` keyframe leaves `ProfilePickerModal.css` the only `slideIn`. The two had collided by name.
 
 **Why:** decision R2 of the Apple-design brief. The drawer vanished in one frame on close, and couldn't be dragged or caught.
-
 
 ---
 
