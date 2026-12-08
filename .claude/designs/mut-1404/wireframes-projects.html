@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTB3A Projects Wireframes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Tokens mirror MColors (Brand v2), same as ../nav-shell/wireframes.html */
+:root {
+  --canvas: #FCF6ED; --surface: #FFFCF7; --line: #E6E2ED; --field: #F4F2FB;
+  --ink: #392F4B; --ink2: #564E68; --primary: #795DBA; --on-primary: #FDF8F0;
+  --lav: #E0D7FF; --lav-ink: #4D387E; --mint: #BAEBD4; --mint-ink: #00513E;
+  --rose: #FFCED5; --rose-ink: #742B35; --peach: #FED4B9; --peach-ink: #723300;
+  --butter: #F6E8B3; --butter-ink: #67450A; --glass: rgba(255,252,247,.8); --shadow: 0 6px 24px rgba(57,47,75,.12);
+  --page: #EFE9F4; --frame: #1c1726; --scrim: rgba(20,14,30,.35);
+  --sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --peach: #5F371B; --peach-ink: #FFCAA5;
+  --butter: #57451E; --butter-ink: #F0DE99; --glass: rgba(46,39,60,.82); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --scrim: rgba(0,0,0,.5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --peach: #5F371B; --peach-ink: #FFCAA5;
+  --butter: #57451E; --butter-ink: #F0DE99; --glass: rgba(46,39,60,.82); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --scrim: rgba(0,0,0,.5); color-scheme: dark }
+* { box-sizing: border-box; }
+html, body { overflow-x: hidden; }
+body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; padding: 0 16px 48px; }
+.wrap { max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-size: 24px; margin: 20px 0 0; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+.sub { color: var(--ink2); margin: 0; max-width: 85ch; }
+.bar { position: sticky; top: 0; z-index: 20; background: var(--page); padding-block: 10px; display: flex; flex-wrap: wrap; gap: 10px 18px; border-bottom: 1px solid var(--line); }
+.grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.grp > span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink2); padding: 5px 11px; border-radius: 999px; cursor: pointer; min-height: 30px; }
+.seg button[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
+.thesis { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 8px; }
+.thesis div { font-size: 13px; }
+.thesis b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); font-weight: 500; }
+.rec { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--mint); color: var(--mint-ink); margin-inline-start: 6px; vertical-align: 2px; }
+.stage { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.scroller { overflow-x: auto; max-width: 100%; flex: 1 1 760px; min-width: 0; border-radius: 16px; }
+.pscroll { overflow-x: auto; max-width: 100%; flex: none; }
+.cap { font-size: 12px; color: var(--ink2); margin: 0 0 6px; }
+/* frames */
+.desk { width: 1120px; height: 700px; background: var(--canvas); border: 1px solid var(--line); border-radius: 16px; position: relative; overflow: hidden; color: var(--ink); }
+.phone { width: 375px; height: 760px; background: var(--canvas); border: 10px solid var(--frame); border-radius: 44px; position: relative; overflow: hidden; color: var(--ink); }
+.notch { position: absolute; top: 0; inset-inline: 0; margin: auto; width: 120px; height: 26px; background: var(--frame); border-radius: 0 0 16px 16px; z-index: 9; }
+.chrome { position: absolute; top: 14px; inset-inline: 16px; display: flex; align-items: center; gap: 10px; z-index: 4; }
+.glass { background: var(--glass); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.corner { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 18px; color: var(--ink2); flex: none; }
+.corner.special { background: var(--butter); color: var(--butter-ink); }
+.corner.special.on { box-shadow: 0 0 0 2px var(--butter-ink) inset; }
+.mid { flex: 1; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.chip { height: 44px; border-radius: 22px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #D16B7A; flex: none; }
+.pill { height: 44px; border-radius: 22px; padding: 4px; display: flex; gap: 2px; }
+.pill a { padding: 0 16px; border-radius: 18px; display: flex; align-items: center; color: var(--ink2); white-space: nowrap; }
+.pill a.on { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+.island { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--lav); color: var(--lav-ink); flex: none; }
+.menu { position: absolute; top: 66px; inset-inline-start: 72px; width: 340px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 6px; z-index: 8; }
+.mrow { display: flex; gap: 12px; padding: 10px; border-radius: 12px; align-items: flex-start; cursor: pointer; }
+.mrow.hl { background: var(--field); }
+.mic { width: 36px; height: 36px; border-radius: 10px; background: var(--butter); color: var(--butter-ink); display: grid; place-items: center; font-size: 9px; flex: none; text-align: center; line-height: 1.1; }
+.mrow b { display: block; }
+.mrow span { font-size: 12px; color: var(--ink2); }
+.pg { position: absolute; inset: 78px 0 0; overflow: auto; padding: 8px 40px 40px; }
+.head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.head h4 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.crumb { font-size: 13px; color: var(--ink2); margin-bottom: 2px; }
+.grow { flex: 1; }
+.btn { font: inherit; font-size: 14px; border-radius: 12px; padding: 0 14px; min-height: 40px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.btn.pri { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: 600; }
+.btn.sm { min-height: 32px; font-size: 13px; padding: 0 10px; }
+.q { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; font-weight: 600; color: var(--ink2); flex: none; }
+.views { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+.vb { font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; padding: 0 12px; min-height: 32px; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.vb.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.vb.flt { border-style: dashed; }
+.vb.flt.on { background: var(--lav); color: var(--lav-ink); border-color: var(--lav); border-style: solid; }
+.tbl { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.tbl th { text-align: start; font-size: 12px; font-weight: 500; color: var(--ink2); padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tr.sel td { background: var(--field); }
+.amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
+.neg { color: var(--rose-ink); }
+.muted { color: var(--ink2); font-size: 12px; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; margin-inline-end: 4px; }
+.t-rose { background: var(--rose); color: var(--rose-ink); } .t-lav { background: var(--lav); color: var(--lav-ink); }
+.t-mint { background: var(--mint); color: var(--mint-ink); } .t-butter { background: var(--butter); color: var(--butter-ink); } .t-none { background: var(--field); color: var(--ink2); }
+.link { color: var(--primary); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.fig { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.fig .cur { font-size: 12px; color: var(--ink2); margin-bottom: 4px; }
+.fig dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 0; }
+.fig dt { color: var(--ink2); font-size: 13px; } .fig dd { margin: 0; text-align: end; }
+.fig dd.left { font-weight: 600; }
+.cbx { width: 18px; height: 18px; border: 1.5px solid var(--ink2); border-radius: 5px; display: inline-grid; place-items: center; font-size: 12px; vertical-align: middle; }
+.cbx.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.selbar { display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--canvas); border-radius: 14px; padding: 8px 12px; margin-bottom: 10px; position: relative; }
+.selbar .btn { background: var(--canvas); color: var(--ink); border-color: transparent; }
+.pop { position: absolute; top: 48px; inset-inline-end: 12px; width: 280px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 6px; z-index: 6; }
+.pop .h { font-size: 11px; color: var(--ink2); padding: 6px 10px 2px; text-transform: uppercase; letter-spacing: .05em; }
+.pop .o { padding: 8px 10px; border-radius: 10px; display: flex; gap: 8px; align-items: center; }
+.pop .o.hl { background: var(--field); }
+.pop .o.new { color: var(--primary); font-weight: 600; border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
+.search { border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--ink2); margin: 4px 4px 6px; font-size: 13px; background: var(--field); }
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 6; }
+.drawer { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 440px; background: var(--surface); border-inline-start: 1px solid var(--line); z-index: 7; padding: 20px; overflow: auto; box-shadow: var(--shadow); }
+.drawer h5 { margin: 0 0 14px; font-size: 20px; display: flex; align-items: center; gap: 8px; }
+.fld { margin-bottom: 12px; position: relative; }
+.fld label { display: block; font-size: 12px; color: var(--ink2); margin-bottom: 4px; }
+.inp { border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; background: var(--canvas); min-height: 42px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.inp.focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--lav); }
+.fld .pop { position: static; width: auto; margin-top: 6px; box-shadow: none; }
+.hint { font-size: 12px; color: var(--ink2); margin-top: 4px; }
+.banner { background: var(--field); border-radius: 12px; padding: 10px 14px; display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.toast { position: absolute; bottom: 20px; inset-inline-start: 50%; transform: translateX(-50%); background: var(--ink); color: var(--canvas); padding: 10px 16px; border-radius: 12px; display: flex; gap: 14px; z-index: 9; white-space: nowrap; font-size: 13px; }
+[dir="rtl"] .toast { transform: translateX(50%); }
+.toast b { color: var(--lav); }
+.empty { border: 1.5px dashed var(--line); border-radius: 16px; padding: 40px; text-align: center; background: var(--surface); }
+.ph-art { border-radius: 12px; border: 1px dashed var(--ink2); display: grid; place-items: center; font-size: 11px; color: var(--ink2); text-align: center; padding: 6px; background: var(--field); }
+.sec { margin: 18px 0 8px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+/* phone internals */
+.ptop { position: absolute; top: 34px; inset-inline: 14px; display: flex; align-items: center; gap: 8px; z-index: 4; }
+.pbody { position: absolute; inset: 84px 0 0; overflow: auto; padding: 0 14px 120px; }
+.ptitle { font-size: 24px; font-weight: 700; margin: 0 0 8px; }
+.prow { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; margin-bottom: 8px; align-items: center; }
+.prow .r { text-align: end; }
+.prow.sel { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+.pbar { position: absolute; bottom: 20px; inset-inline: 14px; height: 62px; border-radius: 31px; display: flex; align-items: center; justify-content: space-around; padding: 0 6px; z-index: 5; }
+.pbar span { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--ink2); min-width: 52px; text-align: center; }
+.pbar span.sp { color: var(--butter-ink); font-weight: 600; }
+.pbar .kpd { width: 52px; height: 52px; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-size: 20px; }
+.paction { position: absolute; bottom: 20px; inset-inline: 14px; z-index: 5; border-radius: 20px; padding: 10px 12px; display: flex; gap: 8px; align-items: center; background: var(--ink); color: var(--canvas); }
+.paction .btn { background: var(--canvas); color: var(--ink); border: 0; }
+.sheet { position: absolute; inset-inline: 0; bottom: 0; background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.18); padding: 10px 12px 30px; z-index: 7; max-height: 78%; overflow: auto; }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 10px; }
+.kp-amt { text-align: center; font-family: var(--mono); font-size: 48px; margin: 10px 0 4px; direction: ltr; }
+.kinds { display: flex; justify-content: center; gap: 6px; margin-bottom: 8px; }
+.kinds span { padding: 5px 12px; border-radius: 999px; font-size: 13px; border: 1px solid var(--line); color: var(--ink2); }
+.kinds span.on { background: var(--rose); color: var(--rose-ink); border-color: transparent; }
+.cchips { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.cchip { height: 34px; border-radius: 17px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; border: 1px solid var(--line); background: var(--surface); white-space: nowrap; }
+.cchip.set { background: var(--lav); color: var(--lav-ink); border-color: transparent; font-weight: 600; }
+.cchip.sug { border-style: dashed; border-color: var(--primary); color: var(--primary); }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.keys div { height: 50px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; font-family: var(--mono); font-size: 22px; }
+.note { font-size: 12px; color: var(--ink2); background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; }
+@media (prefers-reduced-transparency: reduce) { .glass { backdrop-filter: none; background: var(--surface); } }
+@media (max-width: 600px) { h1 { font-size: 20px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>MUT-1431 Projects: three alternatives</h1>
+    <p class="sub">Groups («مجموعة») and matters («ملف») both hold entries today. Each alternative below is a whole idea, desktop portal beside the Flutter phone, inside shell B (pill Home · Income · Expenses · Customers, ✦ Special corner). Seed: Nour Studio, a designer with Lina Café (₪) and Orbit Labs ($), her own website, and Basel's Jordan trip migrated from a group. Pick a screen to walk the flow.</p>
+  </header>
+
+  <div class="bar" role="toolbar" aria-label="Controls">
+    <div class="grp"><span>Alternative</span><div class="seg" id="c-alt"><button data-v="A">A One project</button><button data-v="B">B Beside matters</button><button data-v="C">C Labels</button></div></div>
+    <div class="grp"><span>Screen</span><div class="seg" id="c-scr">
+      <button data-v="sp">✦ menu</button><button data-v="list">List</button><button data-v="project">Project page</button><button data-v="drawer">Add from drawer</button><button data-v="many">Add many</button><button data-v="customer">Customer page</button><button data-v="trip">Trip (migrated)</button><button data-v="empty">Empty</button><button data-v="archived">Archive</button></div></div>
+    <div class="grp"><span>Language</span><div class="seg" id="c-lang"><button data-v="ar">عربي</button><button data-v="en">English</button></div></div>
+    <div class="grp"><span>Theme</span><div class="seg" id="c-th"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+  </div>
+
+  <section class="card" id="thesis" aria-live="polite"></section>
+
+  <div class="stage">
+    <div class="scroller"><p class="cap">Desktop portal, 1120 px</p><div id="desk"></div></div>
+    <div class="pscroll"><p class="cap">Phone (Flutter), 375 pt</p><div id="phone"></div></div>
+  </div>
+  <section class="card"><p class="cap" style="margin:0" id="scrnote"></p></section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var S = { alt: 'A', scr: 'project', lang: 'ar', th: 'auto' };
+  try { var saved = JSON.parse(localStorage.getItem('mut1431wf') || 'null'); if (saved && saved.alt) S = saved; } catch (e) {}
+
+  var T = {
+    home: ['الرئيسية', 'Home'], inc: ['الدخل', 'Income'], exp: ['المصاريف', 'Expenses'], cust: ['الزبائن', 'Customers'], sp: ['ميزات خاصة', 'Special'],
+    profile: ['استوديو نور', 'Nour Studio'], exch: ['صرف العملات', 'Currency exchange'], exchD: ['بين عملاتك', 'Between your currencies'],
+    projD: ['دخل ومصاريف كل مشروع', 'Income and spending per project'], labD: ['وسوم على قيودك', 'Tags on your entries'],
+    projects: ['المشاريع', 'Projects'], project: ['المشروع', 'Project'], newP: ['مشروع جديد', 'New project'], noP: ['لا مشاريع على هذا الملف بعد', 'No projects on this profile yet'],
+    labels: ['الوسوم', 'Labels'], label: ['وسوم', 'Labels'], newL: ['وسم جديد', 'New label'], noL: ['لا وسوم على هذا الملف بعد', 'No labels on this profile yet'],
+    matter: ['الملف', 'Matter'], matters: ['الملفات', 'Matters'], newM: ['إضافة ملف', 'Add matter'],
+    name: ['الاسم', 'Name'], customer: ['الزبون', 'Customer'], custOpt: ['الزبون (اختياري)', 'Customer (optional)'], dates: ['التواريخ', 'Dates'],
+    income: ['الدخل', 'Income'], expenses: ['المصاريف', 'Expenses'], left: ['الباقي', 'Left'], owed: ['المستحق', 'Owed'], total: ['المجموع', 'Total'],
+    noCust: ['بلا زبون', 'No customer'], all: ['الكل', 'All'], seeOwed: ['عرض المستحق', 'See owed'], fees: ['الأتعاب', 'Fees'],
+    recInc: ['سجّل دخلاً', 'Record income'], logExp: ['سجّل مصروفاً', 'Log expense'], addEntries: ['أضف قيوداً', 'Add entries'],
+    addTo: ['أضف إلى مشروع', 'Add to project'], addLab: ['أضف وسماً', 'Add label'], selected: ['محدد', 'selected'],
+    archive: ['أرشفة', 'Archive'], archived: ['مؤرشف', 'Archived'], archivedN: ['المؤرشفة (1)', 'Archived (1)'], bringBack: ['أعِده', 'Bring back'], undo: ['تراجع', 'Undo'],
+    search: ['ابحث', 'Search'], expD: ['مصروف', 'Expense'], amount: ['المبلغ', 'Amount'], vendor: ['المورّد', 'Vendor'], date: ['التاريخ', 'Date'], category: ['الفئة', 'Category'],
+    save: ['حفظ', 'Save'], fromTo: ['من · إلى', 'From · To'], rule: ['أضف ما أسجّله بين هذين التاريخين', 'Add what I log between these dates'], byDate: ['بالتاريخ', 'by date'],
+    expense: ['مصروف', 'Expense'], recK: ['مستلَم', 'Received'], owedK: ['مستحق', 'Owed'],
+    toastMany: ['أُضيف 3 · نُقل 1 من أيقونات التطبيق', '3 added · 1 moved from App icons'], toastLab: ['أُضيف الوسم إلى 3', 'Label added to 3'],
+    toastArch: ['أُرشف شعار زيتون', 'Zaytoun logo archived'],
+    forCust: ['هذا المشروع لأوربت لابز', 'This project is for Orbit Labs'],
+    more: ['المزيد', 'More'], back: ['رجوع', 'Back'], recent: ['الأخيرة', 'Recent'], edit: ['تعديل', 'Edit'],
+    recv: ['استُلم', 'Received'], due: ['مستحق 15 كانون الأول', 'Due 15 Dec'],
+    emptyBody: ['[D? still: empty Projects — existing empty-state art from MUT-1430 assets/illustrations/source/*-empty*.svg, or a Claude Design still]', '[D? still: empty Projects — existing empty-state art from MUT-1430 assets/illustrations/source/*-empty*.svg, or a Claude Design still]'],
+    matterHint: ['زبون مطلوب · عملة واحدة', 'Customer required · one currency'],
+    twoPick: ['حقلان لنفس السؤال', 'Two fields for the same question']
+  };
+  var CUST = { lina: ['مقهى لينا', 'Lina Café'], orbit: ['أوربت لابز', 'Orbit Labs'] };
+  var P = [
+    { id: 'p1', n: ['إعادة هوية مقهى لينا', 'Café rebrand'], c: 'lina', d: '', f: [['ILS', '12,000', '1,850', '10,150']], owed: ['ILS', '4,000'] },
+    { id: 'p2', n: ['أيقونات التطبيق', 'App icons'], c: 'orbit', d: '', f: [['USD', '2,400', '120', '2,280']], owed: ['USD', '1,200'] },
+    { id: 'p3', n: ['موقع أوربت', 'Orbit website'], c: 'orbit', d: '', f: [['USD', '3,500', '—', '3,500'], ['ILS', '—', '640', '−640']], owed: ['USD', '1,750'] },
+    { id: 'p4', n: ['موقعنا', 'Our website'], c: '', d: '', f: [['ILS', '—', '980', '−980'], ['USD', '—', '48', '−48']] },
+    { id: 'p5', n: ['رحلة الأردن', 'Jordan trip'], c: '', d: ['12–19 تشرين الأول', '12–19 Oct'], f: [['JOD', '—', '410', '−410'], ['ILS', '—', '1,260', '−1,260']] }
+  ];
+  var ARCH = { n: ['شعار زيتون', 'Zaytoun logo'], c: 'lina', d: ['2025', '2025'], f: [['ILS', '3,000', '200', '2,800']] };
+  var X = [
+    { id: 'x1', v: ['Hostinger', 'Hostinger'], a: ['ILS', '420'], d: ['4 تشرين الثاني', '4 Nov'], cat: ['استضافة', 'Hosting'], p: 'p3', lab: [['موقع أوربت', 'Orbit website'], ['برمجيات', 'Software']] },
+    { id: 'x2', v: ['Adobe', 'Adobe'], a: ['USD', '54.99'], d: ['1 تشرين الثاني', '1 Nov'], cat: ['برمجيات', 'Software'], p: '', lab: [['برمجيات', 'Software']] },
+    { id: 'x3', v: ['مطبعة الشرق', 'Al-Sharq Print'], a: ['ILS', '1,200'], d: ['28 تشرين الأول', '28 Oct'], cat: ['طباعة', 'Printing'], p: 'p1', lab: [['مقهى لينا', 'Lina Café']] },
+    { id: 'x4', v: ['خطوط عربية', 'Arabic fonts'], a: ['ILS', '650'], d: ['20 تشرين الأول', '20 Oct'], cat: ['برمجيات', 'Software'], p: '', lab: [] },
+    { id: 'x5', v: ['الملكية الأردنية', 'Royal Jordanian'], a: ['ILS', '1,260'], d: ['10 تشرين الأول', '10 Oct'], cat: ['سفر', 'Travel'], p: 'p5', lab: [['رحلة الأردن', 'Jordan trip']] },
+    { id: 'x6', v: ['صور جاهزة', 'Stock photos'], a: ['USD', '120'], d: ['5 تشرين الأول', '5 Oct'], cat: ['تصميم', 'Design'], p: 'p2', lab: [['أيقونات', 'App icons']] }
+  ];
+  var THESIS = {
+    A: { t: 'A. One project', rec: true, s: 'Matters and groups become one object: a project. Customer optional, dates optional (they only suggest), one project per entry through the picker that exists today. Per currency: Income · Expenses · Left, and Owed. The matter\'s word becomes the project\'s word (working word «مشروع»; the name is a separate pick, ux.md §1.8). States: Active, Archived.',
+      best: 'One answer to "did this job make money" (Purpose, Simplicity). Same picker and customer-page section people know (Familiarity). Removes the «الملف» clash with the profile chip.',
+      cost: 'The matter\'s word changes (Basel). Project summary grows per-currency blocks (Malafat and phone read it). No automatic date rule; one project per entry.',
+      learn: 'QuickBooks Projects (one field, tag old entries), FreshBooks (profit + entries, archive), Wave/Daftra (internal job, no customer).' },
+    B: { t: 'B. Projects beside matters', rec: false, s: 'Groups are renamed projects and widened to income. They keep an optional date rule that adds entries by itself and allow many projects per entry. Matters stay customer work with fees and one currency.',
+      best: 'Nothing changes for matter users; a trip fills itself by date.',
+      cost: 'Two pickers on every drawer (Matter + Projects): two answers to "which job was this for?". Figures can disagree between a matter and a project. «الملف» still means both profile and matter.',
+      learn: 'Xero Projects + tracking categories (and its double-entry complaints).' },
+    C: { t: 'C. Labels', rec: false, s: 'Light labels, many per entry, on any entry; a label page is a filtered list with per-currency totals. Groups become labels on their members. Matters untouched.',
+      best: 'Flexible and cheapest to build; no matter changes or migration risk.',
+      cost: 'No lifecycle, customer, Owed or archive meaning: the person keeps figures right by discipline. Overlapping labels invite double counting. A label beside a matter is again two systems. «وسم» reads cosmetic.',
+      learn: 'Wave tags.' }
+  };
+  var NOTES = {
+    sp: 'Entry point: the ✦ Special corner dropdown (desktop) and the ✦ sheet on the phone bar. The Groups row is renamed (A, B: Projects; C: Labels). No pill slot.',
+    list: 'List: one row per project, figures per currency (first currency, "+1" when there are more; never summed). C shows labels with an entry count instead.',
+    project: 'The project page. A: per-currency Income · Expenses · Left, Owed for a customer project, entries under it, Fees only with a customer. B: same page, plus the date rule; the matter of the same job lives elsewhere. C: a filtered list with totals.',
+    drawer: 'Adding an entry from the drawer. A: the existing Project field, customer\'s projects first, then projects with no customer, "New project" inline. B: a Matter field and a Projects field. C: Matter plus Labels. Phone: the chip under the amount on Capture opens the same picker as a sheet.',
+    many: 'Adding many old entries: Expenses (or Income) in select mode, "Add to project". A moves an entry from another project with Undo, no confirm. Phone: long-press in Recent, then the action bar.',
+    customer: 'The customer page. A: «المشاريع» replaces «الملفات» (same table, Left per currency). B and C: matters unchanged; projects or labels don\'t show here.',
+    trip: 'Basel\'s Jordan trip, migrated from the expense group with its members. A: a project with no customer and dates; on 12 Oct the phone suggests it as a dashed chip (one tap). B: the date rule fills it by itself. C: a label; nothing suggests it.',
+    empty: 'Empty list: today\'s shape, a status line + one action. No guide entry: no projects guide exists yet (gap noted in ux.md). Art is a labelled placeholder (existing empty-state art or a Claude Design still).',
+    archived: 'Archive: leaves pickers and the active list, entries keep their project, Undo toast; the archived footer opens read-only rows with Bring back. C has no archive (labels are deleted or kept).'
+  };
+
+  function lg() { return S.lang === 'ar' ? 0 : 1; }
+  function L(k) { return T[k] ? T[k][lg()] : k; }
+  function tx(a) { return a ? a[lg()] : ''; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var SYM = { ILS: '₪', USD: '$', JOD: 'JOD' };
+  function money(cur, n) { if (n === '—') return '<span class="muted">—</span>'; var neg = n.charAt(0) === '−'; return '<span class="amt' + (neg ? ' neg' : '') + '">' + SYM[cur] + ' ' + n + '</span>'; }
+  function isC() { return S.alt === 'C'; }
+  function word(k) { if (isC()) { return L({ projects: 'labels', project: 'label', newP: 'newL', noP: 'noL', addTo: 'addLab' }[k] || k); } return L(k); }
+  function pById(id) { for (var i = 0; i < P.length; i++) if (P[i].id === id) return P[i]; return null; }
+
+  /* ---------- desktop ---------- */
+  function chrome(active, spOpen) {
+    var pill = [['home', L('home')], ['inc', L('inc')], ['exp', L('exp')], ['cust', L('cust')]].map(function (x) {
+      return '<a class="' + (x[0] === active ? 'on' : '') + '">' + (x[0] === 'home' ? '⌂ ' : '') + x[1] + '</a>'; }).join('');
+    return '<div class="chrome"><span class="corner glass" aria-label="Reports">▤</span><span class="corner special' + (spOpen || active === 'sp' ? ' on' : '') + '" aria-label="' + L('sp') + '">✦</span>' +
+      '<div class="mid"><div class="chip glass"><span class="dot"></span>' + L('profile') + ' ▾</div><nav class="pill glass">' + pill + '</nav></div><span class="island">ن</span></div>';
+  }
+  function menuRows(hl) {
+    return '<div class="mrow"><span class="mic">[icon: exchange]</span><div><b>' + L('exch') + '</b><span>' + L('exchD') + '</span></div></div>' +
+      '<div class="mrow' + (hl ? ' hl' : '') + '"><span class="mic">[icon: ' + (isC() ? 'labels' : 'projects') + ']</span><div><b>' + word('projects') + '</b><span>' + (isC() ? L('labD') : L('projD')) + '</span></div></div>';
+  }
+  function q() { return '<span class="q" aria-label="Help">?</span>'; }
+  function figBlocks(p) {
+    return '<div class="figs">' + p.f.map(function (r) {
+      if (isC()) return '<div class="fig"><div class="cur">' + SYM[r[0]] + ' ' + r[0] + '</div><dl><dt>' + L('income') + '</dt><dd>' + money(r[0], r[1]) + '</dd><dt>' + L('expenses') + '</dt><dd>' + money(r[0], r[2]) + '</dd></dl></div>';
+      return '<div class="fig"><div class="cur">' + SYM[r[0]] + ' ' + r[0] + '</div><dl><dt>' + L('income') + '</dt><dd>' + money(r[0], r[1]) + '</dd><dt>' + L('expenses') + '</dt><dd>' + money(r[0], r[2]) + '</dd><dt>' + L('left') + '</dt><dd class="left">' + money(r[0], r[3]) + '</dd></dl></div>';
+    }).join('') + (p.owed && !isC() ? '<div class="fig"><div class="cur">' + L('owed') + '</div><dl><dt>' + SYM[p.owed[0]] + ' ' + p.owed[0] + '</dt><dd>' + money(p.owed[0], p.owed[1]) + '</dd></dl><div style="margin-top:6px"><span class="link">' + L('seeOwed') + '</span></div></div>' : '') + '</div>';
+  }
+  function firstFig(p) { var r = p.f[0]; var v = isC() ? r[2] : r[3]; return money(r[0], v) + (p.f.length > 1 ? ' <span class="tag t-none">+' + (p.f.length - 1) + '</span>' : ''); }
+  function listTable(rows, arch) {
+    var head = isC() ? '<tr><th>' + L('name') + '</th><th>' + L('expenses') + '</th><th></th></tr>'
+      : '<tr><th>' + L('name') + '</th><th>' + L('customer') + '</th><th>' + L('dates') + '</th><th>' + L('left') + '</th><th>' + L('owed') + '</th><th></th></tr>';
+    return '<table class="tbl"><thead>' + head + '</thead><tbody>' + rows.map(function (p) {
+      if (isC()) return '<tr><td><span class="tag t-lav">' + esc(tx(p.n)) + '</span></td><td>' + firstFig(p) + '</td><td>' + (arch ? '<span class="link">' + L('bringBack') + '</span>' : '') + '</td></tr>';
+      return '<tr><td><b>' + esc(tx(p.n)) + '</b></td><td>' + (p.c ? esc(tx(CUST[p.c])) : '<span class="muted">' + L('noCust') + '</span>') + '</td><td class="muted">' + (p.d ? tx(p.d) : '') + '</td><td>' + firstFig(p) + '</td><td>' + (p.owed ? money(p.owed[0], p.owed[1]) : '') + '</td><td>' + (arch ? '<span class="link">' + L('bringBack') + '</span>' : '<span class="muted">⋯</span>') + '</td></tr>';
+    }).join('') + '</tbody></table>';
+  }
+  function entriesTable(p) {
+    var rows = [];
+    if (p.id === 'p3') rows = [
+      ['inc', ['تصميم وبرمجة، الدفعة 1', 'Design and build, part 1'], ['3 تشرين الثاني', '3 Nov'], 'USD', '1,750', 'recv', 't-mint'],
+      ['inc', ['تصميم وبرمجة، الدفعة 2', 'Design and build, part 2'], ['1 كانون الأول', '1 Dec'], 'USD', '1,750', 'due', 't-butter'],
+      ['exp', ['Hostinger · استضافة', 'Hostinger · Hosting'], ['4 تشرين الثاني', '4 Nov'], 'ILS', '420', '', ''],
+      ['exp', ['نطاق الموقع', 'Domain'], ['4 تشرين الثاني', '4 Nov'], 'ILS', '220', '', '']];
+    else rows = [
+      ['exp', ['الملكية الأردنية', 'Royal Jordanian'], ['10 تشرين الأول', '10 Oct'], 'ILS', '1,260', '', ''],
+      ['exp', ['فندق عمّان', 'Amman hotel'], ['12 تشرين الأول', '12 Oct'], 'JOD', '300', '', ''],
+      ['exp', ['تاكسي', 'Taxi'], ['13 تشرين الأول', '13 Oct'], 'JOD', '45', '', ''],
+      ['exp', ['مطعم هاشم', 'Hashem restaurant'], ['14 تشرين الأول', '14 Oct'], 'JOD', '65', '', '']];
+    return '<div class="views"><span class="vb on">' + L('all') + '</span><span class="vb">' + L('income') + '</span><span class="vb">' + L('expenses') + '</span></div>' +
+      '<table class="tbl"><tbody>' + rows.map(function (r) {
+        return '<tr><td><span class="tag ' + (r[0] === 'inc' ? 't-mint' : 't-rose') + '">' + (r[0] === 'inc' ? '↓' : '↑') + '</span> ' + esc(tx(r[1])) + '</td><td class="muted">' + tx(r[2]) + '</td><td>' + money(r[3], r[4]) + '</td><td>' + (r[5] ? '<span class="tag ' + r[6] + '">' + L(r[5]) + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
+  }
+  function projectHead(p, arch) {
+    var sub = '';
+    if (!isC()) sub = (p.c ? '<span class="link">' + esc(tx(CUST[p.c])) + '</span>' : '<span class="muted">' + L('noCust') + '</span>') + (p.d ? ' · <span class="muted">' + tx(p.d) + '</span>' : '');
+    var acts = arch ? '<span class="btn">' + L('bringBack') + '</span>' : (isC() ? '' : '<span class="btn">' + L('addEntries') + '</span><span class="btn">' + L('logExp') + '</span>' + (p.c ? '<span class="btn pri">+ ' + L('recInc') + '</span>' : '')) + '<span class="btn sm">⋯</span>';
+    return '<div class="crumb">' + word('projects') + ' ›</div><div class="head"><h4>' + (isC() ? '<span class="tag t-lav" style="font-size:20px">' + esc(tx(p.n)) + '</span>' : esc(tx(p.n))) + '</h4>' + q() + '<span class="grow"></span>' + acts + '</div>' + (sub ? '<div style="margin:-6px 0 12px">' + sub + '</div>' : '');
+  }
+  function projectPage(p) {
+    var h = projectHead(p);
+    if (S.alt === 'B') h += '<div class="banner"><span class="cbx' + (p.d ? ' on' : '') + '">' + (p.d ? '✓' : '') + '</span>' + L('rule') + (p.d ? ' · <b>' + tx(p.d) + '</b>' : '') + '</div>';
+    h += figBlocks(p) + entriesTable(p);
+    if (p.c && S.alt === 'A') h += '<div class="sec">' + L('fees') + '<span class="grow"></span><span class="link">+</span></div><div class="muted">' + (lg() ? 'Fixed fee $ 3,500 · 2 instalments' : 'أتعاب ثابتة $ 3,500 · دفعتان') + '</div>';
+    return h;
+  }
+  function expList(mode) {
+    var sel = mode === 'many' ? { x2: 1, x4: 1, x6: 1 } : {};
+    var col = isC() ? L('label') : (S.alt === 'B' ? L('matter') : L('project'));
+    var head = '<tr>' + (mode === 'many' ? '<th></th>' : '') + '<th>' + L('vendor') + '</th><th>' + L('date') + '</th><th>' + L('category') + '</th><th>' + col + '</th><th>' + L('amount') + '</th></tr>';
+    return '<table class="tbl"><thead>' + head + '</thead><tbody>' + X.map(function (x) {
+      var pc = '';
+      if (isC()) pc = x.lab.map(function (l) { return '<span class="tag t-lav">' + esc(tx(l)) + '</span>'; }).join('');
+      else { var pp = pById(x.p); pc = pp ? esc(tx(pp.n)) : '<span class="muted">—</span>'; if (S.alt === 'B' && pp && !pp.c) pc = '<span class="muted">—</span>'; }
+      return '<tr class="' + (sel[x.id] ? 'sel' : '') + '">' + (mode === 'many' ? '<td><span class="cbx' + (sel[x.id] ? ' on' : '') + '">' + (sel[x.id] ? '✓' : '') + '</span></td>' : '') +
+        '<td><b>' + esc(tx(x.v)) + '</b></td><td class="muted">' + tx(x.d) + '</td><td>' + tx(x.cat) + '</td><td>' + pc + '</td><td>' + money(x.a[0], x.a[1]) + '</td></tr>'; }).join('') + '</tbody></table>';
+  }
+  function expViews(filterOn) {
+    var v = [['للمراجعة', 'To review'], ['فواتير', 'Bills'], ['إيصالات', 'Receipts'], ['ينقصها إيصال', 'Needs receipt']];
+    return '<div class="views">' + v.map(function (x, i) { return '<span class="vb' + (i === 2 ? ' on' : '') + '">' + tx(x) + '</span>'; }).join('') +
+      '<span class="grow"></span><span class="vb flt' + (filterOn ? ' on' : '') + '">' + (isC() ? L('label') : (S.alt === 'B' ? L('projects') : L('project'))) + ' ▾</span></div>';
+  }
+  function pickerA() {
+    return '<div class="pop" role="listbox"><div class="search">' + L('search') + '…</div><div class="h">' + esc(tx(CUST.orbit)) + '</div>' +
+      '<div class="o hl">✓ ' + esc(tx(P[2].n)) + '</div><div class="o">' + esc(tx(P[1].n)) + '</div><div class="h">' + L('noCust') + '</div>' +
+      '<div class="o">' + esc(tx(P[3].n)) + '</div><div class="o">' + esc(tx(P[4].n)) + ' <span class="muted">' + tx(P[4].d) + '</span></div><div class="h">' + esc(tx(CUST.lina)) + '</div><div class="o">' + esc(tx(P[0].n)) + '</div><div class="o new">+ ' + L('newP') + '</div></div>';
+  }
+  function pickerB() {
+    return '<div class="pop"><div class="search">' + L('search') + '…</div><div class="o"><span class="cbx on">✓</span>' + (lg() ? 'Q4 client work' : 'شغل الربع الأخير') + ' <span class="tag t-butter">' + L('byDate') + '</span></div>' +
+      '<div class="o"><span class="cbx"></span>' + esc(tx(P[3].n)) + '</div><div class="o"><span class="cbx"></span>' + esc(tx(P[4].n)) + '</div><div class="o new">+ ' + L('newP') + '</div></div>';
+  }
+  function pickerC() {
+    return '<div class="pop"><div class="o hl">' + (lg() ? 'Orbit website' : 'موقع أوربت') + '</div><div class="o">' + (lg() ? 'Our website' : 'موقعنا') + '</div><div class="o new">+ ' + L('newL') + '</div></div>';
+  }
+  function drawer() {
+    var f = '<h5>' + L('expD') + '<span class="grow"></span>' + q() + '<span class="muted">✕</span></h5>' +
+      '<div class="fld"><label>' + L('amount') + '</label><div class="inp"><span class="amt">₪ 420.00</span></div></div>' +
+      '<div class="fld"><label>' + L('vendor') + '</label><div class="inp">Hostinger</div></div>' +
+      '<div class="fld"><label>' + L('date') + '</label><div class="inp">' + (lg() ? '4 Nov 2026' : '4 تشرين الثاني 2026') + '</div></div>' +
+      '<div class="fld"><label>' + L('category') + '</label><div class="inp">' + (lg() ? 'Hosting' : 'استضافة') + '</div></div>' +
+      '<div class="fld"><label>' + L('customer') + '</label><div class="inp">' + esc(tx(CUST.orbit)) + '</div></div>';
+    if (S.alt === 'A') f += '<div class="fld"><label>' + L('project') + '</label><div class="inp focus">' + esc(tx(P[2].n)) + ' ▾</div>' + pickerA() + '</div>';
+    if (S.alt === 'B') f += '<div class="fld"><label>' + L('matter') + '</label><div class="inp">' + esc(tx(P[2].n)) + ' ▾</div><div class="hint">' + L('matterHint') + '</div></div>' +
+      '<div class="fld"><label>' + L('projects') + ' <span class="tag t-rose">' + L('twoPick') + '</span></label><div class="inp focus"><span class="tag t-lav">' + (lg() ? 'Q4 client work' : 'شغل الربع الأخير') + ' ✕</span></div>' + pickerB() + '</div>';
+    if (S.alt === 'C') f += '<div class="fld"><label>' + L('matter') + '</label><div class="inp">' + esc(tx(P[2].n)) + ' ▾</div></div>' +
+      '<div class="fld"><label>' + L('label') + '</label><div class="inp focus"><span class="tag t-lav">' + (lg() ? 'Software' : 'برمجيات') + ' ✕</span><span class="muted">orb|</span></div>' + pickerC() + '</div>';
+    return '<div class="scrim"></div><div class="drawer" role="dialog">' + f + '<span class="btn pri" style="width:100%;justify-content:center">' + L('save') + '</span></div>';
+  }
+  function deskPage() {
+    var p3 = P[2], p5 = P[4];
+    switch (S.scr) {
+      case 'sp': return { a: 'sp', open: true, body: '<div class="head"><h4>' + L('exp') + '</h4></div>' + expViews() + expList() };
+      case 'list': return { a: 'sp', body: '<div class="head"><h4>' + word('projects') + '</h4>' + q() + '<span class="grow"></span><span class="btn pri">+ ' + word('newP') + '</span></div>' + listTable(P) + (isC() ? '' : '<div style="margin-top:12px"><span class="link">' + L('archivedN') + ' ▸</span></div>') };
+      case 'project': return { a: 'sp', body: isC() ? projectHead({ n: ['موقع أوربت', 'Orbit website'], f: p3.f }) + figBlocks({ f: [['USD', '3,500', '—'], ['ILS', '—', '640']] }) + entriesTable(p3) : projectPage(p3) };
+      case 'drawer': return { a: 'exp', body: '<div class="head"><h4>' + L('exp') + '</h4>' + q() + '<span class="grow"></span><span class="btn pri">+ ' + L('logExp') + '</span></div>' + expViews() + expList(), over: drawer() };
+      case 'many': {
+        var pop = isC() ? '<div class="pop"><div class="search">' + L('search') + '…</div><div class="o">' + (lg() ? 'Software' : 'برمجيات') + '</div><div class="o hl">' + (lg() ? 'Our website' : 'موقعنا') + '</div><div class="o new">+ ' + L('newL') + '</div></div>'
+          : '<div class="pop"><div class="search">' + L('search') + '…</div><div class="h">' + esc(tx(CUST.orbit)) + '</div><div class="o">' + esc(tx(P[2].n)) + '</div><div class="o">' + esc(tx(P[1].n)) + '</div><div class="h">' + L('noCust') + '</div><div class="o hl">' + esc(tx(P[3].n)) + '</div><div class="o">' + esc(tx(P[4].n)) + '</div><div class="o new">+ ' + L('newP') + '</div></div>';
+        return { a: 'exp', body: '<div class="head"><h4>' + L('exp') + '</h4>' + q() + '</div><div class="selbar"><b>3 ' + L('selected') + '</b><span class="grow"></span><span class="btn">' + word('addTo') + ' ▾</span><span>✕</span>' + pop + '</div>' + expList('many'),
+          toast: (isC() ? L('toastLab') : L('toastMany')) };
+      }
+      case 'customer': {
+        var rows = [P[2], P[1]];
+        var sec = '<div class="sec">' + (S.alt === 'A' ? L('projects') : L('matters')) + '<span class="grow"></span><span class="btn sm">+ ' + (S.alt === 'A' ? L('newP') : L('newM')) + '</span></div>';
+        var tbl = '<table class="tbl"><thead><tr><th>' + L('name') + '</th><th>' + (S.alt === 'A' ? L('left') : L('income')) + '</th><th>' + L('owed') + '</th></tr></thead><tbody>' + rows.map(function (p) {
+          return '<tr><td><b>' + esc(tx(p.n)) + '</b></td><td>' + (S.alt === 'A' ? p.f.map(function (r) { return money(r[0], r[3]); }).join(' · ') : money(p.f[0][0], p.f[0][1])) + '</td><td>' + money(p.owed[0], p.owed[1]) + '</td></tr>'; }).join('') + '</tbody></table>';
+        return { a: 'cust', body: '<div class="crumb">' + L('cust') + ' ›</div><div class="head"><h4>' + esc(tx(CUST.orbit)) + '</h4>' + q() + '<span class="grow"></span><span class="btn">' + (lg() ? 'Statement' : 'كشف حساب') + '</span><span class="btn pri">+ ' + L('recInc') + '</span></div>' +
+          '<div class="figs"><div class="fig"><div class="cur">$ USD</div><dl><dt>' + L('owed') + '</dt><dd>' + money('USD', '2,950') + '</dd></dl></div></div>' + sec + tbl +
+          (S.alt === 'A' ? '' : '<p class="note" style="margin-top:12px">' + (S.alt === 'B' ? 'B: projects that hold this customer\'s entries are not listed here; the matter and the project of the same job live in two places.' : 'C: labels are not shown on the customer page.') + '</p>') };
+      }
+      case 'trip': {
+        var tp = isC() ? projectHead(p5) + figBlocks({ f: [['JOD', '—', '410'], ['ILS', '—', '1,260']] }) + entriesTable(p5) : projectPage(p5);
+        return { a: 'sp', body: tp };
+      }
+      case 'empty': return { a: 'sp', body: '<div class="head"><h4>' + word('projects') + '</h4>' + q() + '</div><div class="empty"><div class="ph-art" style="height:120px;max-width:260px;margin:0 auto 14px">' + L('emptyBody') + '</div><b style="font-size:16px">' + word('noP') + '</b><div style="margin-top:12px"><span class="btn pri">+ ' + word('newP') + '</span></div></div>' };
+      case 'archived': {
+        if (isC()) return { a: 'sp', body: '<div class="head"><h4>' + L('labels') + '</h4>' + q() + '<span class="grow"></span><span class="btn pri">+ ' + L('newL') + '</span></div>' + listTable(P) + '<p class="note" style="margin-top:12px">C: labels have no archive; old labels stay in pickers or are deleted.</p>' };
+        return { a: 'sp', body: '<div class="head"><h4>' + L('projects') + '</h4>' + q() + '<span class="grow"></span><span class="btn pri">+ ' + L('newP') + '</span></div>' + listTable(P) +
+          '<div class="sec">' + L('archivedN') + ' ▾</div>' + listTable([ARCH], true), toast: L('toastArch') };
+      }
+    }
+    return { a: 'home', body: '' };
+  }
+  function desk() {
+    var d = deskPage();
+    var menu = d.open ? '<div class="menu" role="menu">' + menuRows(true) + '</div>' : '';
+    var toast = d.toast ? '<div class="toast">' + d.toast + ' <b>' + L('undo') + '</b></div>' : '';
+    return '<div class="desk">' + chrome(d.a, d.open) + menu + '<div class="pg">' + d.body + '</div>' + (d.over || '') + toast + '</div>';
+  }
+
+  /* ---------- phone ---------- */
+  function pbar() {
+    return '<nav class="pbar glass"><span>↓<br>' + L('inc') + '</span><span>↑<br>' + L('exp') + '</span><span><span class="kpd">#</span></span><span>☺<br>' + L('cust') + '</span><span class="sp">✦<br>' + L('sp') + '</span></nav>';
+  }
+  function ptop(title, back) {
+    return '<div class="ptop">' + (back ? '<span class="q" aria-label="' + L('back') + '">' + (S.lang === 'ar' ? '›' : '‹') + '</span>' : '<span class="island" style="width:40px;height:40px">ن</span>') + '<span class="grow"></span>' + (title ? '' : '<span class="cchip"><span class="dot"></span>' + L('profile') + ' ▾</span>') + q() + '</div>';
+  }
+  function prowP(p, arch) {
+    if (isC()) return '<div class="prow"><span class="tag t-lav">#</span><b>' + esc(tx(p.n)) + '</b><span class="r">' + firstFig(p) + '</span></div>';
+    return '<div class="prow"><span></span><b>' + esc(tx(p.n)) + '</b><span class="r">' + firstFig(p) + '</span><span></span><span class="muted">' + (p.c ? esc(tx(CUST[p.c])) : L('noCust')) + (p.d ? ' · ' + tx(p.d) : '') + '</span><span class="r">' + (arch ? '<span class="link">' + L('bringBack') + '</span>' : (p.owed ? '<span class="tag t-butter">' + L('owed') + ' ' + money(p.owed[0], p.owed[1]) + '</span>' : '')) + '</span></div>';
+  }
+  function pfigs(p) {
+    return p.f.map(function (r) {
+      return '<div class="fig" style="margin-bottom:8px"><div class="cur">' + SYM[r[0]] + ' ' + r[0] + '</div><dl><dt>' + L('income') + '</dt><dd>' + money(r[0], r[1]) + '</dd><dt>' + L('expenses') + '</dt><dd>' + money(r[0], r[2]) + '</dd>' + (isC() ? '' : '<dt>' + L('left') + '</dt><dd class="left">' + money(r[0], r[3]) + '</dd>') + '</dl></div>'; }).join('');
+  }
+  function pentries(trip) {
+    var rows = trip ? [[['الملكية الأردنية', 'Royal Jordanian'], 'ILS', '1,260'], [['فندق عمّان', 'Amman hotel'], 'JOD', '300'], [['تاكسي', 'Taxi'], 'JOD', '45']]
+      : [[['الدفعة 1', 'Part 1'], 'USD', '1,750', 'recv', 't-mint'], [['الدفعة 2', 'Part 2'], 'USD', '1,750', 'due', 't-butter'], [['Hostinger', 'Hostinger'], 'ILS', '420']];
+    return '<div class="views"><span class="vb on">' + L('all') + '</span><span class="vb">' + L('income') + '</span><span class="vb">' + L('expenses') + '</span></div>' + rows.map(function (r) {
+      return '<div class="prow"><span></span><b>' + esc(tx(r[0])) + '</b><span class="r">' + money(r[1], r[2]) + '</span>' + (r[3] ? '<span></span><span></span><span class="r"><span class="tag ' + r[4] + '">' + L(r[3]) + '</span></span>' : '') + '</div>'; }).join('');
+  }
+  function keypad(amount, chips, sheet, kind) {
+    return '<div class="kp-amt">' + amount + '</div><div class="kinds"><span class="on">' + L('expense') + '</span><span>' + L('recK') + '</span><span>' + L('owedK') + '</span></div>' +
+      '<div class="cchips">' + chips + '</div><div class="keys">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map(function (k) { return '<div>' + k + '</div>'; }).join('') + '</div>';
+  }
+  function phone() {
+    var body = '', top = ptop('', true), extra = '', bar = pbar();
+    var p3 = P[2], p5 = P[4];
+    switch (S.scr) {
+      case 'sp':
+        top = ptop('', false);
+        body = keypad('0', '<span class="cchip"><span class="dot"></span>' + L('profile') + '</span>');
+        extra = '<div class="scrim"></div><div class="sheet" role="menu"><div class="grab"></div>' + menuRows(true) + '</div>';
+        break;
+      case 'list':
+        body = '<div class="ptitle">' + word('projects') + '</div>' + P.map(function (p) { return prowP(p); }).join('') + (isC() ? '' : '<p class="link">' + L('archivedN') + ' ▸</p>') + '<span class="btn pri" style="width:100%;justify-content:center">+ ' + word('newP') + '</span>';
+        break;
+      case 'project':
+        body = '<div class="ptitle">' + (isC() ? '<span class="tag t-lav" style="font-size:18px">' + esc(tx(p3.n)) + '</span>' : esc(tx(p3.n))) + '</div>' + (isC() ? '' : '<div class="muted" style="margin:-6px 0 10px">' + esc(tx(CUST.orbit)) + '</div>') +
+          (S.alt === 'B' ? '<div class="banner" style="font-size:12px"><span class="cbx"></span>' + L('rule') + '</div>' : '') + pfigs(p3) + (S.alt === 'A' ? '<div class="fig" style="margin-bottom:8px"><div class="cur">' + L('owed') + '</div>' + money('USD', '1,750') + '</div>' : '') + pentries(false);
+        extra = isC() ? '' : '<span class="btn pri" style="position:absolute;bottom:96px;inset-inline-end:18px;z-index:5;border-radius:50%;width:56px;height:56px;justify-content:center;font-size:22px" aria-label="' + L('logExp') + '">+</span>';
+        break;
+      case 'drawer': {
+        top = ptop('', false);
+        var chips = '<span class="cchip"><span class="dot"></span>' + L('profile') + '</span>';
+        var sheet = '';
+        if (S.alt === 'A') { chips += '<span class="cchip set">' + esc(tx(p3.n)) + ' ▾</span>'; sheet = '<div class="sheet"><div class="grab"></div><b>' + L('project') + '</b>' + pickerA().replace('class="pop"', 'class="pop" style="position:static;width:auto;box-shadow:none;border:0"') + '</div>'; }
+        if (S.alt === 'B') { chips += '<span class="cchip set">' + L('matter') + ': ' + esc(tx(p3.n)) + '</span><span class="cchip">' + L('projects') + ' ▾</span>'; sheet = '<div class="sheet"><div class="grab"></div><b>' + L('projects') + '</b> <span class="tag t-rose">' + L('twoPick') + '</span>' + pickerB().replace('class="pop"', 'class="pop" style="position:static;width:auto;box-shadow:none;border:0"') + '</div>'; }
+        if (S.alt === 'C') { chips += '<span class="cchip set">' + L('matter') + ': ' + esc(tx(p3.n)) + '</span><span class="cchip"># ' + L('label') + '</span>'; sheet = '<div class="sheet"><div class="grab"></div><b>' + L('label') + '</b>' + pickerC().replace('class="pop"', 'class="pop" style="position:static;width:auto;box-shadow:none;border:0"') + '</div>'; }
+        body = keypad('₪ 420', chips);
+        extra = '<div class="scrim"></div>' + sheet; bar = '';
+        break;
+      }
+      case 'many':
+        body = '<div class="ptitle">' + L('recent') + '</div>' + X.slice(0, 5).map(function (x, i) {
+          var on = i === 1 || i === 3; var pp = pById(x.p);
+          return '<div class="prow' + (on ? ' sel' : '') + '"><span class="cbx' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span><b>' + esc(tx(x.v)) + '</b><span class="r">' + money(x.a[0], x.a[1]) + '</span><span></span><span class="muted">' + tx(x.d) + (pp && !isC() ? ' · ' + esc(tx(pp.n)) : '') + '</span><span></span></div>'; }).join('');
+        extra = '<div class="paction"><b>2 ' + L('selected') + '</b><span class="grow"></span><span class="btn sm">' + word('addTo') + '</span></div>'; bar = '';
+        break;
+      case 'customer':
+        body = '<div class="ptitle">' + esc(tx(CUST.orbit)) + '</div><div class="fig" style="margin-bottom:10px"><div class="cur">' + L('owed') + '</div>' + money('USD', '2,950') + '</div><div class="sec">' + (S.alt === 'A' ? L('projects') : L('matters')) + '</div>' + [P[2], P[1]].map(function (p) {
+          return '<div class="prow"><span></span><b>' + esc(tx(p.n)) + '</b><span class="r">' + (S.alt === 'A' ? firstFig(p) : money(p.f[0][0], p.f[0][1])) + '</span></div>'; }).join('');
+        break;
+      case 'trip':
+        top = ptop('', false);
+        if (S.alt === 'A') body = keypad('JOD 35', '<span class="cchip"><span class="dot"></span>' + L('profile') + '</span><span class="cchip sug">' + esc(tx(p5.n)) + '؟'.replace('؟', lg() ? '?' : '؟') + '</span>');
+        if (S.alt === 'B') body = keypad('JOD 35', '<span class="cchip"><span class="dot"></span>' + L('profile') + '</span><span class="cchip set">' + esc(tx(p5.n)) + ' · ' + L('byDate') + '</span>');
+        if (S.alt === 'C') body = keypad('JOD 35', '<span class="cchip"><span class="dot"></span>' + L('profile') + '</span><span class="cchip"># ' + L('label') + '</span>');
+        body = '<p class="muted" style="text-align:center;margin:0">' + (lg() ? 'Mon 12 Oct · 09:40' : 'الإثنين 12 تشرين الأول · 09:40') + '</p>' + body;
+        break;
+      case 'empty':
+        body = '<div class="ptitle">' + word('projects') + '</div><div class="empty" style="padding:24px"><div class="ph-art" style="height:100px;margin-bottom:12px">' + L('emptyBody') + '</div><b>' + word('noP') + '</b><div style="margin-top:12px"><span class="btn pri">+ ' + word('newP') + '</span></div></div>';
+        break;
+      case 'archived':
+        body = '<div class="ptitle">' + word('projects') + '</div>' + P.slice(0, 3).map(function (p) { return prowP(p); }).join('') + (isC() ? '' : '<div class="sec">' + L('archivedN') + '</div>' + prowP(ARCH, true));
+        if (!isC()) extra = '<div class="toast" style="bottom:96px">' + L('archived') + ' <b>' + L('undo') + '</b></div>';
+        break;
+    }
+    return '<div class="phone"><div class="notch"></div>' + top + '<div class="pbody">' + body + '</div>' + bar + extra + '</div>';
+  }
+
+  function press(id, val) { var b = document.querySelectorAll('#' + id + ' button'); for (var i = 0; i < b.length; i++) b[i].setAttribute('aria-pressed', String(b[i].getAttribute('data-v') === val)); }
+  function render() {
+    var root = document.documentElement;
+    if (S.th === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', S.th);
+    press('c-alt', S.alt); press('c-scr', S.scr); press('c-lang', S.lang); press('c-th', S.th);
+    var t = THESIS[S.alt];
+    document.getElementById('thesis').innerHTML = '<h2>' + t.t + (t.rec ? '<span class="rec">recommended</span>' : '') + '</h2><p class="sub">' + esc(t.s) + '</p><div class="thesis"><div><b>Best at</b>' + esc(t.best) + '</div><div><b>Costs</b>' + esc(t.cost) + '</div><div><b>Learns from</b>' + esc(t.learn) + '</div></div>';
+    document.getElementById('scrnote').textContent = NOTES[S.scr] || '';
+    var dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    var d = document.getElementById('desk'), p = document.getElementById('phone');
+    d.innerHTML = desk(); p.innerHTML = phone();
+    [d.firstChild, p.firstChild].forEach(function (f) { f.setAttribute('dir', dir); f.setAttribute('lang', S.lang); });
+    try { localStorage.setItem('mut1431wf', JSON.stringify(S)); } catch (e) {}
+  }
+  function bindSeg(id, key) {
+    document.getElementById(id).addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S[key] = b.getAttribute('data-v'); render(); });
+  }
+  bindSeg('c-alt', 'alt'); bindSeg('c-scr', 'scr'); bindSeg('c-lang', 'lang'); bindSeg('c-th', 'th');
+  render();
+})();
+</script>
+</body>
+</html>
