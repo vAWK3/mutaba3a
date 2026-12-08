@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Bills on every business profile, CARD and CHEQUE, paying a bill asks for its receipt (MUT-1448, epic MUT-1404, ADR-480), API 1.330.0-mut1448
+**Why:** Basel's pick 1 (A): Expenses are bills (payable) and receipts (paid) on every business profile; paying a bill asks for the קבלה; Needs receipt holds what is missing.
+- **Schema:** migration `20261208140000_mut1448_card_cheque_methods` (`PaymentMethod` + `CARD`, `CHEQUE`; additive).
+- **API:** bills on every business profile (Personal: 409 `NOT_A_BUSINESS`; `/v1/me` `access.bills: none` there); `PaymentMethod` CARD/CHEQUE on bill and income payments; issuing refuses a CHEQUE payment line (422 `CHEQUE_DETAILS_REQUIRED`); `POST /v1/bill-payments` answers `receiptAsk.expenseIds`; refile may attach onto a posted expense, and a posted expense may be marked No receipt; Needs receipt lists bill-payment expenses and direct expenses entered since `NEEDS_RECEIPT_SINCE`, grouped by statement month else the expense's month, mounted without `BANK_STATEMENTS`.
+- **Code:** `server/src/bills/compose.ts`, `routes/bills.ts`, `routes/needs-receipt.ts`, `routes/receipts.ts`, `routes/issuing.ts`, `issuing/payment-method.ts` (new), `issuing/pdf/labels.ts`, `jurisdictions/il/uniform-file/{export,journal}.ts`, `period-pack/columns.ts`, `expenses/receipt-lock.ts`, `personal-profile.ts` (`isBusinessProfile`, moved from `books-check/snapshot.ts`), `serializers.ts`, `schemas.ts`, `repositories/{ports,memory,prisma}.ts`, `config.ts`, `index.ts`, `app.ts`; Terraform `needs_receipt_since`; portal labels `hosted.payments.method.CARD/CHEQUE` (ar/en/he) and regenerated `schema.d.ts`.
+- **Tests:** `routes-bills-business.test.ts` (new), `store-contract-statement-confirm.ts` (direct expenses and the switch, memory + Prisma), `migration-mut1448.test.ts`; updated `routes-bills`, `routes-receipts-refile`, `writability-routes`, `accountant-route-matrix`, `routes-expenses`, `routes-m4` and the version pins.
+
 ## 2026-12-08 — Portal shell v1: Home · Income · Expenses · Customers, the ✦ Special menu, Firm in the profile chip (MUT-1430, epic MUT-1404)
 **Why:** Basel's shell B (ADR-474): the pill names directions, the rarely used pages move to a corner menu.
 - **Pill:** `DESTINATIONS` is home, income, expenses, customers; `/payments` and `/documents*` light Income, `/conversions` and `/firm*` light none; `destinationsFor` loses Firm. i18n `hosted.destinations.expenses|customers`; `received`, `spent`, `clients`, `firm`, `deeper.conversions|documents` and `groups.tabGroups` removed.

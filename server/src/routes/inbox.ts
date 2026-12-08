@@ -11,7 +11,7 @@ import { writeRefusal } from '../auth/writability.js';
 import { incomeCaptureRulesFor, incomeMoneyDate, owedDueDate, owedVatFields, resolveIncomeLinks } from '../income/compose.js';
 import type { IsoDate } from '../dates.js';
 import { formatMoney, type Currency } from '../money.js';
-import type { InboxEntryRecord, LedgerStore, UpdateInboxEntryPatch } from '../repositories/ports.js';
+import type { InboxEntryRecord, LedgerStore, PaymentMethod, UpdateInboxEntryPatch } from '../repositories/ports.js';
 import {
   CreateInboxEntryRequestSchema,
   ExpenseSchema,
@@ -272,7 +272,7 @@ export function inboxRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 /** The financial row the entry becomes: the entry supplies the money and the date, the body only what it could not know. */
 function incomeWrite(
   entry: InboxEntryRecord,
-  body: { kind: 'received' | 'owed'; title?: string | undefined; dueDate?: string | undefined; method?: 'CASH' | 'BANK' | undefined },
+  body: { kind: 'received' | 'owed'; title?: string | undefined; dueDate?: string | undefined; method?: PaymentMethod | undefined },
   links: { customerId: string | null; projectId: string | null },
   organizationId: string,
   userId: string,

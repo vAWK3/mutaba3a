@@ -5537,13 +5537,16 @@ export class MemoryLedgerStore implements LedgerStore {
       const e = this.exps.get(id);
       return e && e.organizationId === organizationId && !e.deletedAt && (!options?.withReceipt || this.hasReadyReceipt(e.id)) && ownsRow(e, options) ? { ...e } : null;
     },
-    needsReceipt: async (organizationId, page) => {
-      const monthOf = (e: ExpenseRecord) => this.statementConfirmMap.get(e.statementConfirmId ?? '')?.statementMonth ?? '';
+    needsReceipt: async (organizationId, page, rule) => {
+      const monthOf = (e: ExpenseRecord) => (e.statementConfirmId ? (this.statementConfirmMap.get(e.statementConfirmId)?.statementMonth ?? '') : e.occurredOn.slice(0, 7));
+      const since = rule?.directSince ?? null;
+      // MUT-1448 (ADR-480): a statement's, a bill payment's, or a direct expense entered since the switch.
+      const expected = (e: ExpenseRecord) => Boolean(e.statementConfirmId) || Boolean(e.billPaymentId) || (since !== null && e.createdAt.getTime() >= since.getTime());
       const key = (month: string, occurredOn: string, id: string) => [month, occurredOn, id] as const;
       const before = (a: readonly string[], b: readonly string[]) => (a[0] !== b[0] ? a[0]! < b[0]! : a[1] !== b[1] ? a[1]! < b[1]! : a[2]! < b[2]!);
       const c = page.cursor;
       const rows = [...this.exps.values()]
-        .filter((e) => e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.statementConfirmId && !this.hasReadyReceipt(e.id))
+        .filter((e) => e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' && expected(e) && !this.hasReadyReceipt(e.id))
         .map((e) => ({ expense: e, statementMonth: monthOf(e) }))
         .filter((x) => !c || before(key(x.statementMonth, x.expense.occurredOn, x.expense.id), key(c.statementMonth, c.occurredOn, c.id)))
         .sort((a, b) => (before(key(a.statementMonth, a.expense.occurredOn, a.expense.id), key(b.statementMonth, b.expense.occurredOn, b.expense.id)) ? 1 : -1))
