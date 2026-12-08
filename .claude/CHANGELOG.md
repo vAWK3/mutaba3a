@@ -438,6 +438,24 @@ Why: the Tax Authority's software registration form needs the Hebrew name in Heb
 
 ---
 
+## 2026-12-04 — Pilot end on the portal: Home line, recap card, Choose a plan (MUT-1106, epic MUT-1101)
+**Why:** the portal half of the pilot's last month (ADR-388), behind the server's PILOT_END (no `pilotRecap` key = nothing shows). Portal only; no API or schema change.
+- Home line (`PilotEndLine.tsx`, in `LandingNotices`): from 30 days "Pilot · ends <date>" with Choose a plan, butter from 7 days, "tomorrow"/"today" on the last days, "Pilot ended · Starter on <date>" in the grace; Hide for 3 days (this device, `localStorage`) except in the last 3 days and the grace. A co-owner sees the date and "Managed by <creator>" (read from /v1/me; no pay button).
+- Billing panel: recap card (`PilotRecapCard.tsx`: transactions, allocation numbers, hours rounded down, only non-zero lines, nothing when nothing was counted; after the end also what Starter drops and "Nothing is deleted."), a Choose a plan button, and the grace headline (`billingView.ts` `pilotEnded.grace`).
+- Choose a plan opens the Subscribe step on the granted plan, Yearly with the pilot offer; `plansOnOffer` keeps a pilot's (or its grace's) granted plan on offer. `?pilot_mail=<stage>` lands on Billing and counts `pilot_end_mail_opened`; mail links with `&step=subscribe` open the same step.
+- Events (contract 2.29.0): `pilot_end_mail_opened`, `pilot_recap_viewed` (`place: panel`), `pilot_checkout_started`, `pilot_converted` (once, from what the Continue remembered in `sessionStorage`). `pilot_dropped_to_starter` is not sent: the server has no first-seen field yet.
+- Copy ar/en/he (`hosted.billing.pilotEnd.*`). Tests: `data/__tests__/pilotEnd.test.ts`, `components/__tests__/PilotEnd.test.tsx`; QA `portal.pilot.pilot-end-banner|pilot-recap|pilot-checkout-entry|pilot-co-owner|pilot-grace` (stubbed API, `qa/specs/portal/pilot-end.spec.ts`).
+## 2026-12-04 — Moments engine, server half: catalog, ledger, budget, arbiter API, switches, Tips level (MUT-1224)
+**Why:** epic MUT-1222: one place decides which ask, tip or celebration a person sees, counted together across phone, portal and push (ADR-441, ADR-442). Dark behind `MOMENTS_ENGINE` (default off); the ledger is written either way.
+- `server/src/moments/`: `catalog.json` + `catalog.ts` (28 moments, boot validation and cross-checks against ADR-383 and ADR-386), `budget.ts` (pure, rolling 7 days, class rules, Tips quota, Fewer like this/Undo), `choose.ts` (pure arbiter), `eligibility.ts`, `ledger.ts`, `settings.ts`, `switches.ts` (60-second cache).
+- Routes: `routes/moments.ts` (`GET /v1/me/moments/next`, `POST /v1/me/moments/events`, `GET /v1/me/moments/push-plan`), `routes/operator-moments.ts` (`GET /v1/operator/moments`, `PUT /v1/operator/moments/{id}`).
+- Prisma: `moment_events`, `moment_switches`, `moment_switch_changes` (migration `20261206010000_mut1224_moments_ledger`); repositories `memory-moments.ts`, `prisma-moments.ts`; purge catalog and the daily usage prune (13 months); store guard classification.
+- Legacy writers: the prompts answer routes, the consent PUT and the daily check-in sweep write ledger rows; legacy `GET /v1/me/prompts/next` honours the budget under the engine.
+- ADR-383: answer `ignored` (any key; 3-day hide, a second ends it). `reminderPrefs.tipsLevel` (more|normal|fewer|off) with the legacy `tips` boolean mapped both ways.
+- Config: `MOMENTS_ENGINE`, `MOMENTS_INAPP_PER_WEEK/DAY`, `MOMENTS_PUSH_PER_WEEK/DAY`, `MOMENTS_ACCOUNTANT_SPENDS`, `MOMENTS_TIPS_*` (Basel's values, 2026-12-04). `/v1/me` names `moments` in features while the engine is on. API 1.300.0-mut1224.
+- Docs: `docs/moments/README.md`; ADR-441, ADR-442.
+- Tests: `moments/__tests__/{budget,catalog,choose,tips-level,ignored-answer}.test.ts`, `__tests__/routes-moments-mut1224.test.ts`, `scripts/__tests__/moments-catalog.test.ts`.
+
 ## 2026-12-06 — Receipts by email: launch prep, nothing applied (MUT-1080, epic MUT-1067, ADR-452)
 **Why:** Basel asked for the launch to be ready to run in three stages. Branch `feature/mut-1080-launch`.
 - Privacy paragraph restored (en, ar) with receipts@mtb3a.cloud, Last updated 6 December 2026. Landing block `ForwardSection` + `ForwardScene` (D4/D5), shown only on the `emailReceipts` door. `EmailSourceMark` icon on cards, From line and first-approval toast (the toast says Filed). Analytics 2.40.0 (`approvalFacts`). Terraform outcome metric and dashboard. Docs: before-release checklist, usability script, dashboard spec, launch copy.

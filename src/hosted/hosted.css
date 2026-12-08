@@ -114,6 +114,10 @@
    MUT-426 (D4): one quiet line, no icon and no box. */
 .hp-trial-line { margin: 0 0 var(--space-4); }
 .hp-trial-line p { margin: 0; color: var(--muted); font-size: var(--text-label); }
+/* MUT-1106: the pilot's last-month line: the trial line, butter from 7 days (always with its words). */
+.hp-pilot-line[data-tone='butter'] p { color: var(--warning); }
+.hp-pilot-recap-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
+.hp-pilot-recap-list li { font-size: var(--text-body); }
 
 /* MUT-370: Home's "Add a passkey" suggestion, under the trial banner. The actions wrap under the text on a phone. */
 .hp-passkey-suggest .hp-passkey-icon { flex: none; color: var(--accent-2); }

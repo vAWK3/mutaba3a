@@ -21,3 +21,77 @@ features:
     expect:
       - Plans lists Solo ₪39, Business ₪99 and Firm ₪249, each "a month + VAT where it applies", and no Expected
       - «شهريًا + الضريبة حيث تنطبق» beside each price, no «متوقّع», right to left, no horizontal scroll
+  - id: pilot-end-banner
+    title: The Home line counts a pilot down — calm from 30 days, butter from 7, no Hide in the last 3
+    tier: secondary
+    tickets: [MUT-1106]
+    paths:
+      - src/hosted/components/PilotEndLine.tsx
+      - src/hosted/components/LandingNotices.tsx
+      - src/hosted/data/pilotEnd.ts
+    steps:
+      - A tester with a pilot ending in 25 days opens MTB3A
+      - Press Hide for 3 days, reload
+      - Open it with 5 days left, then 1 day left
+      - Open it in Arabic at 375 px
+    expect:
+      - '"Pilot · ends <date>" with Choose a plan and Hide for 3 days, in the calm tone'
+      - The line is gone and stays gone after the reload
+      - '"5 days left · ends <date>" in butter; at 1 day "Pilot ends tomorrow" with no Hide'
+      - «التجربة · تنتهي …» with «اختيار البرنامج», right to left, no horizontal scroll
+  - id: pilot-recap
+    title: The Pilot panel carries the recap (transactions, allocation numbers, time saved) and, after the end, what Starter drops
+    tier: secondary
+    tickets: [MUT-1106]
+    paths:
+      - src/hosted/components/PilotRecapCard.tsx
+      - src/hosted/components/BillingDrawer.tsx
+    steps:
+      - Open You › Account › Billing during the pilot
+      - Open it on Starter after the grace
+      - Open it in Arabic at 375 px
+    expect:
+      - '"Your pilot", 137 transactions recorded, 41 allocation numbers, about 6 hours saved, the numbers the server sent, no Starter list'
+      - '"On Starter" lists only what was used beyond its limits, as used → limit, and "Nothing is deleted."'
+      - «تجربتك» with «137 حركة مسجّلة», right to left, no horizontal scroll
+  - id: pilot-checkout-entry
+    title: Choose a plan opens the plan the tester was granted on Yearly with their own offer
+    tier: secondary
+    tickets: [MUT-1106]
+    paths:
+      - src/hosted/data/billingPlans.ts
+      - src/hosted/data/billingView.ts
+      - src/hosted/shell/AccountDrawers.tsx
+    steps:
+      - A tester with 5 days left presses Choose a plan on the Home line
+      - Open the mail link ?billing=true&pilot_mail=d7&step=subscribe at 375 px
+    expect:
+      - The Subscribe step opens on Business, Yearly, "First year ₪445.00" and "You'll pay ₪445.00 for the first year"
+      - The same step from the mail link, with Continue to payment, no horizontal scroll
+  - id: pilot-co-owner
+    title: A co-owner sees the date and who manages the plan, with no pay button
+    tier: secondary
+    tickets: [MUT-1106]
+    paths:
+      - src/hosted/data/pilotEnd.ts
+    steps:
+      - The co-owner of the creator's Business profile opens MTB3A during the creator's pilot
+      - Press View the plan
+    expect:
+      - '"Pilot · ends <date> · Managed by Sima Khoury" with View the plan and no Choose a plan'
+      - Billing says "Managed by Sima Khoury" and offers no plan action
+  - id: pilot-grace
+    title: After the end the line and Billing say "Pilot ended · Starter on <date>" until the grace is over
+    tier: secondary
+    tickets: [MUT-1106]
+    paths:
+      - src/hosted/data/billingView.ts
+      - src/hosted/components/BillingDrawer.tsx
+    steps:
+      - A tester two days after the end opens MTB3A
+      - Press Choose a plan; open Billing
+      - Open it in Arabic at 375 px
+    expect:
+      - '"Pilot ended · Starter on <date>" in butter, with Choose a plan and no Hide'
+      - The Subscribe step on Business; Billing's headline says the same, with the recap and Choose a plan
+      - «انتهت التجربة · البداية من …», right to left, no horizontal scroll

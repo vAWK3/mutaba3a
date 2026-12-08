@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { FeaturePromptBanner } from './FeaturePromptBanner';
 import { FirmOnBanner } from './FirmOnBanner';
 import { MalafatCreatedNote } from './MalafatPortal';
+import { PilotEndLine } from './PilotEndLine';
 import { PasskeySuggestion } from './PasskeySuggestion';
 import { SecurityAlertNotice } from './SecurityAlertNotice';
 import { SecondWayIn } from './SecondWayIn';
@@ -22,6 +23,8 @@ export function LandingNotices({ heading }: { heading: RefObject<HTMLHeadingElem
       <UsageNotice />
       {/* MUT-418: the free trial's days left, until a card is on file */}
       <TrialBanner />
+      {/* MUT-1106 (MUT-1101): a pilot's last month: the end date and Choose a plan (PILOT_END on), in the trial line's place */}
+      <PilotEndLine />
       {/* MUT-370: suggest a passkey, after the trial's first-run step and under its banner (D4) */}
       <PasskeySuggestion />
       {/* MUT-596: an account Sign in with Malafat made, until it has a way in of its own (in the passkey card's place) */}
