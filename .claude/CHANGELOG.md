@@ -3,7 +3,6 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-<<<<<<< HEAD
 ## 2026-12-08 — Portal shell v1: Home · Income · Expenses · Customers, the ✦ Special menu, Firm in the profile chip (MUT-1430, epic MUT-1404)
 **Why:** Basel's shell B (ADR-474): the pill names directions, the rarely used pages move to a corner menu.
 - **Pill:** `DESTINATIONS` is home, income, expenses, customers; `/payments` and `/documents*` light Income, `/conversions` and `/firm*` light none; `destinationsFor` loses Firm. i18n `hosted.destinations.expenses|customers`; `received`, `spent`, `clients`, `firm`, `deeper.conversions|documents` and `groups.tabGroups` removed.
@@ -12,7 +11,7 @@
 - **Firm:** a row in the chip sheet's This profile (`hosted.shell.chip.firm`).
 - **Tests:** `destinations`, `roleAccess`, `specialItems`, `incomeTabsFor`, `SpecialCorner`, `ProfileSheet` (Firm row), `HostedShell`, `IncomeInvoices`, vocabulary; release-qa `portal.shell.special-menu` and the pill, tab and Groups steps of the specs that used the old pill.
 - **Left:** the Customers page's heading is still «Clients» in English; Accounting file row waits for MUT-1162; the Flutter icon mirror of `special.svg` is the phone repo's.
-=======
+
 ## 2026-12-08 — Projects (server), partial and dark behind PROJECTS_V2 (MUT-1456, epic MUT-1404, ADR-475), API 1.329.0-mut1456
 **Partial (Basel, 2026-12-08: postpone projects behind a flag, merge what is built).** Off (the default), projects act exactly as before. On main: migration `20261208120000_mut1456_project_fields` (additive only: `projects.startOn/endOn/notes`, empty `mut1456_group_project_map`, `projects_active_list_idx`). Not on main (branch `feature/mut-1456-projects-full`): the nullable customer/currency and groups → projects data migration, the no-customer name index, `projects:migrate-groups`, the local groups step. The list below is the full build; the schema-dependent parts wait for that branch.
 **Why:** Basel's model A: one Project holds income, payments and expenses with or without a customer; expense groups and matters merge into it.
@@ -21,7 +20,6 @@
 - **Code:** `server/src/projects/{rules,figures}.ts`, `routes/projects.ts`, `routes/project-entries.ts`, `routes/summaries.ts`, `routes/expense-groups.ts`, `income/compose.ts`, `expenses/compose.ts`, `agreements/compose.ts`, `routes/fee-proposals.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `auth/firm-roles.ts`, `config.ts`, `app.ts`, `app-shell.ts`, `routes/me.ts`, `errors.ts`.
 - **Local mode:** store format 30 (`addProjectFields`: dates and notes, null).
 - **Tests:** `routes-projects-v2.test.ts` (17), `store-contract-projects-v2.ts` (memory + Prisma), local migration test; flag-off tests (`PROJECTS_V2 off: projects act exactly as before`). Branch only: `migration-mut1456.test.ts`, the Prisma contract run.
->>>>>>> origin/mac-main
 
 ## 2026-12-08 — Arabic words: عميل for an accountant's client, زبون for a business's customer (MUT-1433, epic MUT-1404)
 **Why:** Basel's rule from the accountant meeting (2026-12-07): accountants have clients, our users have customers. Arabic strings only; no keys or logic changed. English and Hebrew unchanged (Hebrew «לקוח» for both until Basel decides).
