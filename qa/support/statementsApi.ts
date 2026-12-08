@@ -142,7 +142,8 @@ export class StatementsApi {
     }
     if (key === 'GET /v1/expenses/needs-receipt') {
       const items = this.needs.filter((n) => !this.waived.has(n.id)).map((n) => ({ id: n.id, occurredOn: '2026-11-03', title: n.title, vendor: null, amount: '45.00', currency: 'ILS', categoryId: CATEGORY }));
-      return json({ groups: items.length > 0 ? [{ statementMonth: '2026-11', items }] : [], needsInvoice: null, nextCursor: null });
+      // MUT-1402: the server's real totals per currency come beside the first page.
+      return json({ groups: items.length > 0 ? [{ statementMonth: '2026-11', items }] : [], needsInvoice: null, nextCursor: null, counts: { receipts: items.length, invoices: 0, byCurrency: items.length > 0 ? [{ currency: 'ILS', count: items.length }] : [] } });
     }
     const waive = /^\/v1\/expenses\/([^/]+)\/receipt-waived$/.exec(path);
     if (waive && method === 'POST') {
