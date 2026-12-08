@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { attachScreenshot } from '../../support/brand';
-import { OFFICE_A, office } from '../../support/portal';
+import { OFFICE_A, office, openSignedInPortal } from '../../support/portal';
 import { FakeApi, type SupportSeedThread } from '../../support/portalApi';
+import { stubTurnstile } from '../../support/turnstile';
 
 /**
  * MUT-1384 (epic MUT-1238, alternative 2 "Ask on the page"): Ask for help and a question's thread are drawers over the
@@ -257,5 +258,59 @@ test('Ask from You › Help in English and Hebrew', { tag: '@portal.support.rtl'
     await expect(askDialog(page).getByText(/^מענה עד .*\d\d:\d\d$/)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
     await attachScreenshot(page, 'he-portal-support-received');
+  });
+});
+
+test('Signed out, Ask from the sign-in page asks for an email and the check, and answers by email', { tag: '@portal.support.signed-out' }, async ({ page, step }) => {
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  const asked: Array<Record<string, unknown>> = [];
+  await stubTurnstile(page, 'pass');
+
+  await step('Open the sign-in page', async () => {
+    await openSignedInPortal(page, {
+      profiles: [office(OFFICE_A, 'Nour Studio')],
+      language: 'en',
+      path: '/sign-in',
+      handle: async (route, request, url) => {
+        const call = `${request.method()} ${url.pathname}`;
+        if (call === 'GET /v1/me') return (await route.fulfill(json({ error: { code: 'UNAUTHENTICATED', message: 'Sign in' } }, 401)), true);
+        if (call === 'GET /v1/self-service') return (await route.fulfill(json({ signup: false, recovery: true, malafatSignIn: false, signInCode: true, support: true })), true);
+        if (call === 'POST /v1/support/public') {
+          asked.push(request.postDataJSON() as Record<string, unknown>);
+          return (await route.fulfill(json({ received: true, replyBy: new Date(Date.now() + 20 * HOUR).toISOString() }, 202)), true);
+        }
+        return false;
+      },
+    });
+    await expect(page.getByRole('button', { name: 'Ask for help' })).toBeVisible();
+  });
+
+  await step('Press Ask for help, choose a topic and write', async () => {
+    await page.getByRole('button', { name: 'Ask for help' }).click();
+    const dialog = askDialog(page);
+    await expect(dialog).toBeVisible();
+    await dialog.locator('.hp-support-topic').first().click();
+    await dialog.getByRole('textbox', { name: 'Your message' }).fill('I cannot get into my account');
+  });
+
+  await step('Give an email and pass the check', async () => {
+    const dialog = askDialog(page);
+    await dialog.getByLabel('Your email').fill('nour@office.ps');
+    await expect(page.frameLocator('iframe[src*="state=pass"]').locator('body')).toBeAttached();
+    await expect(dialog.getByRole('button', { name: 'Send' })).toBeEnabled();
+    await attachScreenshot(page, 'en-portal-support-signed-out');
+  });
+
+  await step('Press Send', async () => {
+    await askDialog(page).getByRole('button', { name: 'Send' }).click();
+    await expect(askDialog(page).getByRole('heading', { name: 'Received' })).toBeVisible();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({ email: 'nour@office.ps', body: 'I cannot get into my account' });
+    expect(String(asked[0].turnstileToken)).toContain('DUMMY');
+  });
+
+  await step('Received adds by email to the address given and has no Your questions', async () => {
+    await expect(askDialog(page).getByText(/by email to\s+nour@office\.ps/)).toBeVisible();
+    await expect(askDialog(page).getByRole('button', { name: 'Your questions' })).toHaveCount(0);
   });
 });

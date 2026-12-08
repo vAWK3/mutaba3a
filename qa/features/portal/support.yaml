@@ -115,8 +115,6 @@ features:
     title: Signed out, Ask from the sign-in page asks for an email and the check, and answers by email
     tier: secondary
     tickets: [MUT-1384]
-    manual: true
-    # Waits for the server to name `support` in GET /v1/self-service (follow-up): until then the door stays hidden.
     steps:
       - Open the sign-in page
       - Press Ask for help, choose a topic, write, give an email and pass the check
