@@ -6,7 +6,7 @@ import { useTp } from '../../../lib/i18n/plural';
 import { Button } from '../../../components/ui/Button';
 import { api, ApiError, retryMinutes, type Me, type SetupLinkCheck, type SetupLinkRefusal, type TwoFactorChallenge } from '../../api/client';
 import { trackPartnerSignupAttributed } from '../../analytics/portalAnalytics';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { DEFAULT_HOSTED_CURRENCY } from '../../format/currencies';
 import { browserTimezone } from '../../format/timezones';
 import { passkeyOfferable } from '../../data/passkeyPrompt';
@@ -548,7 +548,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
             </h2>
             {secondStepFailure && (
               <div className="hp-banner hp-banner-error" role="alert" id={`${ids}-second-banner`}>
-                <AlertIcon />
+                <ErrorIcon className="hp-banner-icon" />
                 <span>
                   {secondStepFailure.kind === 'wrong' && tp('hosted.twoFactor.wrong', secondStepFailure.triesLeft)}
                   {(secondStepFailure.kind === 'tooMany' || secondStepFailure.kind === 'expired') && t('hosted.twoFactor.newCodeAsked')}
@@ -573,7 +573,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
               />
             ) : challengeQuery.isError ? (
               <div className="hp-banner hp-banner-error" role="alert">
-                <AlertIcon />
+                <ErrorIcon className="hp-banner-icon" />
                 <span>{t('hosted.auth.unreachable')}</span>
                 <button type="button" className="hp-link-button press" onClick={() => void challengeQuery.refetch()}>
                   {t('hosted.auth.boot.retry')}
@@ -589,7 +589,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
 
         {banner && (
           <div className="hp-banner hp-banner-error" role="alert" id={bannerId}>
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>{banner.kind === 'rateLimited' ? tp('hosted.auth.rateLimited', banner.minutes) : t('hosted.auth.unreachable')}</span>
           </div>
         )}

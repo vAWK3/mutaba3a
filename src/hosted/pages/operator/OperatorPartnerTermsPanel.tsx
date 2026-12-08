@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { api, ApiError, apiErrorReason, type OperatorPartnerTerms, type PartnerTermsState } from '../../api/client';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { operatorPartnerTermsKey, useOperatorPartnerTerms } from '../../data/operatorPartnerQueries';
 import { formatLongDay } from '../../format/dates';
 import { OperatorConfirm, StepUpFailureBanner, useOperatorRun } from '../../operator/OperatorStepUp';
@@ -91,7 +91,7 @@ export function OperatorPartnerTermsPanel() {
 function Refusal({ text }: { text: string }) {
   return (
     <div className="hp-banner hp-banner-error" role="alert">
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <span>{text}</span>
     </div>
   );

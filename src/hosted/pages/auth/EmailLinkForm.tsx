@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { TurnstileWidget } from '../../components/turnstile/TurnstileWidget';
 import { useTurnstile, type TurnstileAction } from '../../components/turnstile/useTurnstile';
 import { EMAIL_SHAPE, selfServiceFailure, waitFor, type NotAcceptedReason } from './selfService';
@@ -134,7 +134,7 @@ export function EmailLinkForm({ action, title, eyebrow, lead, submitLabel, initi
 
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert" id={bannerId}>
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>
             {banner.kind === 'checkFailed' && t('hosted.selfService.refused.checkFailed')}
             {wait && tp(`hosted.selfService.wait.${wait.unit}`, wait.count)}

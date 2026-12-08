@@ -2,7 +2,7 @@ import { isMalafatMoney, ownsItsRecords } from '../data/profileRules';
 import { useT } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
 import { incomeAffordancesFor } from '../data/incomeAffordances';
-import { LockIcon } from './Icons';
+import { LockIcon } from '../../components/icons/generated';
 
 /**
  * Income views explain why nothing can be edited (hosted-portal.md §7.4), in the
@@ -23,7 +23,7 @@ export function ReadOnlyNotice({ profile }: { profile: HostedProfile }) {
     if (incomeAffordancesFor(profile).kinds.length > 0) return null;
     return (
       <p className="hp-readonly" role="note">
-        <LockIcon />
+        <LockIcon className="hp-banner-icon" />
         <span>{t('hosted.readOnly.role')}</span>
       </p>
     );
@@ -32,7 +32,7 @@ export function ReadOnlyNotice({ profile }: { profile: HostedProfile }) {
     if (incomeAffordancesFor(profile).kinds.length > 0) return null;
     return (
       <p className="hp-readonly" role="note">
-        <LockIcon />
+        <LockIcon className="hp-banner-icon" />
         <span>{t('hosted.readOnly.personal')}</span>
       </p>
     );
@@ -40,7 +40,7 @@ export function ReadOnlyNotice({ profile }: { profile: HostedProfile }) {
   if (profile.access.payments === 'read-write') return null;
   return (
     <p className="hp-readonly" role="note">
-      <LockIcon />
+      <LockIcon className="hp-banner-icon" />
       <span>{t(profile.writerOfRecord === 'MALAFAT' ? 'hosted.readOnly.malafat' : 'hosted.readOnly.none')}</span>
     </p>
   );

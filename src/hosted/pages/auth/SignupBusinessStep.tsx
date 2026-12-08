@@ -8,7 +8,7 @@ import { useCreateProfile } from '../../data/profileQueries';
 import { countryOptions } from '../../data/countries';
 import { DEFAULT_HOSTED_CURRENCY, HOSTED_CURRENCIES, type HostedCurrency } from '../../format/currencies';
 import { browserTimezone } from '../../format/timezones';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { RowGroup, RowSwitch } from '../../components/YouRows';
 import { businessFieldErrors, type BusinessFieldError, type BusinessForm, EMPTY_BUSINESS_FORM } from './signupBusiness';
 
@@ -67,7 +67,7 @@ export function SignupBusinessStep({ onCreated }: { onCreated: (profile: HostedP
       <h1>{t('hosted.signup.business.title')}</h1>
       {failed && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t('hosted.auth.unreachable')}</span>
         </div>
       )}

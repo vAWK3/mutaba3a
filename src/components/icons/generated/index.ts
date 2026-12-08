@@ -41,6 +41,7 @@ export { IncomeIcon } from './IncomeIcon';
 export { InfoIcon } from './InfoIcon';
 export { InsightsIcon } from './InsightsIcon';
 export { IssuedReceiptIcon } from './IssuedReceiptIcon';
+export { KeypadIcon } from './KeypadIcon';
 export { LanguageIcon } from './LanguageIcon';
 export { LinkIcon } from './LinkIcon';
 export { LockIcon } from './LockIcon';

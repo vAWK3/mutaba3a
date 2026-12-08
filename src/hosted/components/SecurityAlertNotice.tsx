@@ -6,7 +6,7 @@ import { api, type Schemas } from '../api/client';
 import { CLOCK_24H } from '../format/dates';
 import { ME_KEY, useMe } from '../session/me';
 import { useAccountDrawers } from '../shell/AccountDrawers';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 
 type SecurityAlert = Schemas['SecurityAlert'];
 
@@ -49,7 +49,7 @@ function Notice({ alert, through }: { alert: SecurityAlert; through: string }) {
 
   return (
     <div className="hp-banner hp-banner-warning hp-lapse-banner" role="alert">
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <div className="hp-lapse-banner-body">
         <p>{line}</p>
         <div className="hp-lapse-banner-actions">

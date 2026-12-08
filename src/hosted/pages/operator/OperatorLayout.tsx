@@ -1,7 +1,7 @@
 import type { ReactNode, RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useT } from '../../../lib/i18n/core';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { SectionTabs } from '../../components/SectionTabs';
 import { useOperatorAccount, useOperatorFirmRequests, useOperatorSignups } from '../../data/operatorQueries';
 import { OperatorStepUpProvider } from '../../operator/OperatorStepUp';
@@ -62,7 +62,7 @@ function NoPasskeyBanner() {
   if (own.data?.account.passkeyCount !== 0) return null;
   return (
     <div className="hp-banner hp-banner-warning hp-operator-no-passkey" role="status">
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <span>
         {t('hosted.operator.noPasskey.banner')}{' '}
         <Link to="/you/account" search={{ passkeys: true }}>

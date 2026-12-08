@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useLanguage } from '../../../lib/i18n/core';
-import { LockIcon } from '../Icons';
+import { LockIcon } from '../../../components/icons/generated';
 
 /**
  * MUT-309 (S10, AC8; D7, ADR-360 d3): the top of an expense a bill payment posted. It says which vendor's bill it came
@@ -11,7 +11,7 @@ export function PostedByBillNote({ profileId, billId, vendor }: { profileId: str
   return (
     <div className="hp-posted-by-bill" role="note">
       <p className="hp-readonly">
-        <LockIcon />
+        <LockIcon className="hp-banner-icon" />
         <span>{t('hosted.bills.posted.lock')}</span>
       </p>
       <p className="hp-posted-by-bill-line">

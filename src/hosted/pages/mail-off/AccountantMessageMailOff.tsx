@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useT } from '../../../lib/i18n/core';
 import { api, ApiError } from '../../api/client';
 import { trackAccountantMessage } from '../../analytics/accountantMessageAnalytics';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { AuthLayout } from '../auth/AuthLayout';
 import { tokenFromHash } from '../auth/setupLink';
 
@@ -99,7 +99,7 @@ export function AccountantMessageMailOff() {
         {stage === 'broken' && !failed && <p className="hp-setup-lead">{t('hosted.msg.mailOff.broken')}</p>}
         {failed && (
           <div className="hp-banner hp-banner-error" role="alert">
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>{t('hosted.auth.unreachable')}</span>
           </div>
         )}

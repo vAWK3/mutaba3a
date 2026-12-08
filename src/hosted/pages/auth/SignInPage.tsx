@@ -16,7 +16,8 @@ import { CheckingSession } from './BootScreens';
 import { EMAIL_SHAPE } from './selfService';
 import { UnderReviewNotice } from './UnderReviewNotice';
 import { SignInCodeStep } from './SignInCodeStep';
-import { AlertIcon, InfoIcon, PasskeyIcon } from '../../components/Icons';
+import { ErrorIcon, InfoIcon } from '../../../components/icons/generated';
+import { PasskeyIcon } from '../../components/Icons';
 import { MalafatMark } from '../../components/MalafatMark';
 import { PasskeyCeremonyError, usePasskeySignIn } from '../../passkeys/usePasskeySignIn';
 import { useToast } from '../../components/Toast';
@@ -277,14 +278,14 @@ function SignInForm({ next, reason }: SignInPageProps) {
 
         {reason && !banner && (
           <div className="hp-banner hp-banner-info" role="note">
-            <InfoIcon />
+            <InfoIcon className="hp-banner-icon" />
             <span>{t(reason === 'expired' ? 'hosted.auth.expired' : 'hosted.auth.signedOut')}</span>
           </div>
         )}
 
         {banner && (
           <div className="hp-banner hp-banner-error" role="alert" id={bannerId}>
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>
               {banner.kind === 'invalid' && t('hosted.auth.invalid')}
               {banner.kind === 'passkeyInvalid' && t('hosted.auth.passkey.invalid')}

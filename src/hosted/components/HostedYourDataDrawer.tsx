@@ -8,7 +8,7 @@ import { saveBlobAs } from '../data/download';
 import { useMe } from '../session/me';
 import { mayExportRecords } from '../data/roleAccess';
 import { isRecordsFileRefused } from '../session/localBackendContract';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { Drawer } from './Drawer';
 import { useToast } from './Toast';
 
@@ -131,7 +131,7 @@ function NoticeBanner({ notice }: { notice: Notice }) {
   const tone = notice.kind === 'cancelled' ? 'hp-banner-info' : 'hp-banner-error';
   return (
     <div className={`hp-banner ${tone}`} role={notice.kind === 'cancelled' ? 'status' : 'alert'}>
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <span>{text}</span>
       {notice.kind === 'tooNew' && (
         <Button variant="secondary" onClick={() => window.location.reload()}>

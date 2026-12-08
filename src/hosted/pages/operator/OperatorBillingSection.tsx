@@ -5,7 +5,7 @@ import { useLanguage, useT } from '../../../lib/i18n/core';
 import type { Language } from '../../../lib/i18n/types';
 import { api, ApiError, apiErrorReason, type EntitlementGrant, type OperatorAccount } from '../../api/client';
 import { Drawer } from '../../components/Drawer';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { RadioCards } from '../../components/RadioCards';
 import { useToast } from '../../components/Toast';
 import { RowButton, RowGroup } from '../../components/YouRows';
@@ -327,7 +327,7 @@ function GrantDrawer({ account, stepUpUntil, onClose }: { account: OperatorAccou
         {run.failure && <StepUpFailureBanner failure={run.failure} error={run.failureError} />}
         {refusal && (
           <div className="hp-banner hp-banner-error" role="alert">
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>{refusal}</span>
           </div>
         )}

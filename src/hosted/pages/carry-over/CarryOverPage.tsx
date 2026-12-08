@@ -5,7 +5,7 @@ import { carryOverBuild } from '../../../lib/carryOver/build';
 import { startCarryOverSend } from '../../../lib/carryOver/protocol';
 import { useLanguage } from '../../../lib/i18n/core';
 import { localBackend, localRecordCount } from '../../api/client';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { recordsFileName, saveBlobAs } from '../../data/download';
 import { safeNext } from '../../session/safeNext';
 import { AuthLayout } from '../auth/AuthLayout';
@@ -81,7 +81,7 @@ export function CarryOverPage() {
         {phase.kind === 'done' && <p role="status">{t('hosted.carryOver.send.done')}</p>}
         {phase.kind === 'fallback' && (
           <div className="hp-banner hp-banner-error" role="alert">
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>{t(phase.failed ? 'hosted.carryOver.send.failed' : 'hosted.carryOver.send.fallback')}</span>
           </div>
         )}

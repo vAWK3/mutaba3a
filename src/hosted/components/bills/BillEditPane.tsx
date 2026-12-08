@@ -4,7 +4,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import type { BillDetail, HostedProfile } from '../../api/client';
 import { useUpdateBill } from '../../data/billQueries';
 import { Drawer } from '../Drawer';
-import { AlertIcon, LockIcon } from '../Icons';
+import { ErrorIcon, LockIcon } from '../../../components/icons/generated';
 import { useToast } from '../Toast';
 import { BillFields } from '../billForm/BillFields';
 import { billValuesOf, updateBillBody, useBillForm, type BillFormValues } from '../billForm/billForm';
@@ -75,13 +75,13 @@ export function BillEditPane({ profile, bill, onBack, onClose, onReread }: { pro
       {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(banner)}</span>
         </div>
       )}
       {locked && (
         <p className="hp-readonly" role="note">
-          <LockIcon />
+          <LockIcon className="hp-banner-icon" />
           <span>{t('hosted.bills.edit.locked')}</span>
         </p>
       )}

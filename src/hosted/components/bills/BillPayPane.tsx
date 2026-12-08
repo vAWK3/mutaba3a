@@ -10,7 +10,7 @@ import { formatDecimal, isZeroDecimal } from '../../format/DecimalAmount';
 import { moneyDateFloor, todayInZone } from '../../format/dates';
 import { Drawer } from '../Drawer';
 import { CountingAmount } from '../CountingAmount';
-import { AlertIcon } from '../Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { billRefusal, endsAttempt } from './billApiErrors';
 import { closedMonthOf } from '../../data/closeRules';
 import { ClosedMonthNotice } from '../ClosedMonthNotice';
@@ -112,7 +112,7 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
       {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(banner)}</span>
         </div>
       )}

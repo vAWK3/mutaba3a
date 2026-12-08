@@ -4,7 +4,7 @@ import type { HostedProfile } from '../api/client';
 import { useAttemptKey } from '../data/attemptKey';
 import { moveErrorOf, useMoveReceipt, useReceipt } from '../data/receiptQueries';
 import { formatDay } from '../format/dates';
-import { InfoIcon } from './Icons';
+import { InfoIcon } from '../../components/icons/generated';
 import { MoveToProfileDrawer } from './MoveToProfileDrawer';
 
 /**
@@ -62,7 +62,7 @@ export function MoveReceiptDrawer({ profile, receipt, onClose, onMoved }: MoveRe
       notes={
         receipt.reading && (
           <p className="hp-banner hp-banner-info" role="note">
-            <InfoIcon />
+            <InfoIcon className="hp-banner-icon" />
           </p>
         )
       }

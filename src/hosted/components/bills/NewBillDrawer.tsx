@@ -6,7 +6,7 @@ import { useAttemptKey } from '../../data/attemptKey';
 import { useCreateBill } from '../../data/billQueries';
 import { todayInZone } from '../../format/dates';
 import { Drawer } from '../Drawer';
-import { AlertIcon } from '../Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { useToast } from '../Toast';
 import { BillFields } from '../billForm/BillFields';
 import { createBillBody, emptyBillValues, useBillForm, type BillFormValues } from '../billForm/billForm';
@@ -71,7 +71,7 @@ export function NewBillDrawer({ profile, onClose, onCreated }: { profile: Hosted
       {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(banner)}</span>
         </div>
       )}

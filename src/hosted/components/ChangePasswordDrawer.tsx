@@ -6,7 +6,7 @@ import { api, ApiError } from '../api/client';
 import { passkeysToReview } from '../passkeys/review';
 import { useMe } from '../session/me';
 import { NEW_PASSWORD_POLICY, passwordProblem, type PasswordProblem } from '../pages/auth/setupLink';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { Drawer } from './Drawer';
 import { useToast } from './Toast';
 
@@ -111,7 +111,7 @@ export function ChangePasswordDrawer({ onClose, onReviewPasskeys }: { onClose: (
       <form id={FORM_ID} noValidate onSubmit={onSubmit}>
         {banner && (
           <div className="hp-banner hp-banner-error" role="alert" id={bannerId}>
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>{t(banner.kind === 'wrongCurrent' ? 'hosted.account.changePassword.wrongCurrent' : banner.kind === 'signInAgain' ? 'hosted.secondWayIn.signInAgainPassword' : 'hosted.auth.unreachable')}</span>
           </div>
         )}

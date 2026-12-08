@@ -7,7 +7,7 @@ import { useLanguage } from '../../lib/i18n/core';
 import type { Language } from '../../lib/i18n/types';
 import { expenseKey, useCreateExpense, useDeleteExpense, useExpense, useUpdateExpense } from '../data/expenseQueries';
 import { useToast } from './Toast';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { useSavedFlashStore } from '../../lib/savedFlashStore';
 import { ReceiptUploader } from './ReceiptUploader';
 import { QueuedReceipts } from './ReceiptPickButton';
@@ -303,7 +303,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile ?? { id: profileId, role: null }} className="drawer-footer-banner" />}
           {conflict && (
             <div className="hp-banner hp-banner-error drawer-footer-banner" role="alert">
-              <AlertIcon />
+              <ErrorIcon className="hp-banner-icon" />
               <span>{errorLabels.conflict}</span>
             </div>
           )}
@@ -342,7 +342,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       {/* MUT-307 (DR7, ux §3.2): the row's state; a rejection says why */}
       {approval === 'REJECTED' && existingExpense && (
         <div className="hp-banner hp-banner-error" role="status" data-testid="expense-rejected-banner">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span dir="auto">{t('hosted.approval.rejectedBanner', { reason: existingExpense.rejectionReason ?? '' })}</span>
         </div>
       )}

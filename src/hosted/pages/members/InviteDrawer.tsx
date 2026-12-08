@@ -5,7 +5,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import type { FirmRole, ProfileMember } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { Drawer } from '../../components/Drawer';
 import { PlanLimitNotice } from '../../components/PlanLimitNotice';
 import { useInviteMember, useResendInvite } from '../../data/memberQueries';
@@ -112,13 +112,13 @@ export function InviteDrawer({ profileId, items, full, onRevokeOne, onClose }: I
         <>
           {failure?.kind === 'rateLimited' && (
             <div className="hp-banner hp-banner-error" role="alert">
-              <AlertIcon />
+              <ErrorIcon className="hp-banner-icon" />
               <span>{tp('hosted.members.rateLimited', failure.minutes)}</span>
             </div>
           )}
           {(failure?.kind === 'unreachable' || failure?.kind === 'stale') && (
             <div className="hp-banner hp-banner-error" role="alert">
-              <AlertIcon />
+              <ErrorIcon className="hp-banner-icon" />
               <span>{t('hosted.members.failed')}</span>
             </div>
           )}

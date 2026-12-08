@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { ApiError, type TwoFactorChallenge } from '../api/client';
-import { AlertIcon } from '../components/Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { reportBoundaryError } from '../observability/errorReporting';
 import { TwoFactorFields } from './TwoFactorFields';
 import { answerOf, EMPTY_TWO_FACTOR_INPUT, endsTheTry, twoFactorFailure, type TwoFactorAnswer, type TwoFactorFailure } from './twoFactor';
@@ -58,7 +58,7 @@ export function TwoFactorStep({ challenge, submit, onRestart, restartLabel }: Tw
       <h1>{t('hosted.twoFactor.title')}</h1>
       {failure && (
         <div className="hp-banner hp-banner-error" role="alert" id={bannerId}>
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>
             {failure.kind === 'wrong' && tp('hosted.twoFactor.wrong', failure.triesLeft)}
             {failure.kind === 'tooMany' && t('hosted.twoFactor.tooMany')}

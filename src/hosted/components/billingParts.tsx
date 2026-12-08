@@ -3,7 +3,7 @@ import { useT } from '../../lib/i18n/core';
 import { RadioCards } from './RadioCards';
 import type { Language } from '../../lib/i18n/types';
 import { formatMinor } from './billingText';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 
 /** The Billing drawer's small parts, shared by its status view and its steps (MUT-362; MUT-531 split them out). */
 
@@ -11,7 +11,7 @@ import { AlertIcon } from './Icons';
 export function Banner({ tone, text, live = true }: { tone: 'ok' | 'info' | 'error'; text: ReactNode; live?: boolean }) {
   return (
     <div className={`hp-banner hp-banner-${tone}`} role={!live ? undefined : tone === 'error' ? 'alert' : 'status'}>
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <span>{text}</span>
     </div>
   );

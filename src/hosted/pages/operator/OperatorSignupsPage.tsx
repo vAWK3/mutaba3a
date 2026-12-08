@@ -6,7 +6,7 @@ import { useLanguage, useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { api, ApiError, apiErrorReason, type SignupReview, type SignupReviewDecision } from '../../api/client';
 import { CopyField } from '../../components/CopyField';
-import { AlertIcon, InfoIcon } from '../../components/Icons';
+import { ErrorIcon, InfoIcon } from '../../../components/icons/generated';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { dropSignup, useOperatorSignups } from '../../data/operatorQueries';
@@ -159,7 +159,7 @@ function SignupRow({
           error={
             notEmpty && (
               <div className="hp-banner hp-banner-error" role="alert">
-                <AlertIcon />
+                <ErrorIcon className="hp-banner-icon" />
                 <span>{t('hosted.operator.signups.notEmpty')}</span>
               </div>
             )
@@ -275,13 +275,13 @@ function SettledRow({ settled, stepUpUntil, onDone }: { settled: Settled; stepUp
       </span>
       {state === 'alreadyDecided' ? (
         <div className="hp-banner hp-banner-info" role="status">
-          <InfoIcon />
+          <InfoIcon className="hp-banner-icon" />
           <span>{t('hosted.operator.signups.alreadyDecided')}</span>
         </div>
       ) : (
         <>
           <div className="hp-banner hp-banner-warning" role="alert">
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>{t(state === 'approvedMailFailed' ? 'hosted.operator.signups.mailFailedApproved' : 'hosted.operator.signups.mailFailedDeclined')}</span>
           </div>
           {!retryable && <p className="hp-muted">{t('hosted.operator.signups.writeYourself')}</p>}

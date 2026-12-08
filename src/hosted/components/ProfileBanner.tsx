@@ -1,6 +1,6 @@
 import { useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
-import { AlertIcon, InfoIcon } from './Icons';
+import { ErrorIcon, InfoIcon } from '../../components/icons/generated';
 import type { ProfileBanner as Banner } from './profileApiErrors';
 
 /**
@@ -15,7 +15,7 @@ export function ProfileBanner({ banner, children }: { banner: Banner; children?:
   const error = banner.tone === 'error';
   return (
     <div className={`hp-banner ${error ? 'hp-banner-error' : 'hp-banner-info'}`} role={error ? 'alert' : 'note'}>
-      {error ? <AlertIcon /> : <InfoIcon />}
+      {error ? <ErrorIcon className="hp-banner-icon" /> : <InfoIcon className="hp-banner-icon" />}
       <span>
         {text}
         {children}

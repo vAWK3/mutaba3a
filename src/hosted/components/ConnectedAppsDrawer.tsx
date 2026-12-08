@@ -5,7 +5,7 @@ import { useLanguage, useT } from '../../lib/i18n/core';
 import { api, type ConnectedApp } from '../api/client';
 import { CONNECTED_APPS_KEY } from '../data/oauthQueries';
 import { formatInstant } from '../format/dates';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { Drawer } from './Drawer';
 import { MalafatMark } from './MalafatMark';
 import { QueryView } from './QueryView';
@@ -28,7 +28,7 @@ export function ConnectedAppsDrawer({ onClose }: { onClose: () => void }) {
           <>
             {failed && (
               <div className="hp-banner hp-banner-error" role="alert">
-                <AlertIcon />
+                <ErrorIcon className="hp-banner-icon" />
                 <span>{t('hosted.connect.revokeFailed')}</span>
               </div>
             )}

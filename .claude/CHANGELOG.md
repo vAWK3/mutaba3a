@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Portal icons come from the set; keypad mirrored; a guard against new inline icons (MUT-1465, epic MUT-1404)
+**Why:** Basel's rule (2026-12-08): every icon is from our own icon set. Stacked on MUT-1432.
+- **Replaced:** `InfoIcon`, `AlertIcon` (now `ErrorIcon`), `LockIcon` and the Reports corner's `ChartIcon` (now `InsightsIcon`) in `src/hosted/components/Icons.tsx` are the set's components in all 76 callers, keeping the `hp-banner-icon` / `hp-chart-icon` classes.
+- **Passkey:** stays as drawn (`PasskeyIcon`, the only glyph left in `Icons.tsx`): the set's `password` is a masked field, not a passkey. **Needs passkey icon (Claude Design).**
+- **Keypad:** `assets/icons/source/keypad.svg` mirrored byte for byte from Claude Design (framed pad, pick C); `KeypadIcon` generated; inventory row in `.claude/designs/mut-335-icon-inventory.md`. The phone wires it in MUT-1441.
+- **Guard:** `src/hosted/__tests__/noInlineIcons.test.ts` fails on any `<svg` under `src/hosted` beyond a listed baseline (counts only go down). Baseline debt: disclosure chevrons, CodeReveal glyphs, SaveMoment check, VatIcons, TipFrame close (Jira tech-debt under MUT-804).
+- **Tests:** whole `src/hosted` suite, `icons:check`, typecheck: green.
+
 ## 2026-12-08 — The empty page's one quiet guide row (MUT-1432, epic MUT-1404; help pattern MUT-1445, pick A)
 **Why:** an empty page should offer its guide without a tour or an explainer. Stacked on MUT-1419 (`feature/mut-1419-ways-to-log`).
 - **Component:** `components/emptyGuide/EmptyGuide.tsx` (the `guide` icon at 20 px, the guide's title, a 44 px Hide; hiding collapses it in 200 ms, reduced motion removes it at once, focus moves to the first way to act, Undo in the toast), `useEmptyGuide.ts` (shows only at 760 px and up, list loaded and empty, not hidden, no Tip card in the tab session, Tips not Off behind `HIDE_WHEN_TIPS_OFF`; a page that has had data answers `stop` once), `pageGuides.ts` (Income `issue-first-invoice` while invoicing is on, Expenses `receipts-by-email`, Reports `see-where-your-money-went`, Customers none).

@@ -7,7 +7,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { api, type FirmInvitationCheck, type FirmRole } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
-import { AlertIcon, LockIcon } from '../../components/Icons';
+import { ErrorIcon, LockIcon } from '../../../components/icons/generated';
 import { Scene } from '../../components/Scene';
 import { TermsEnglishNote } from '../../components/TermsEnglishNote';
 import { TwoPanelLayout } from '../../components/TwoPanelLayout';
@@ -213,14 +213,14 @@ function NewAccount({ invite, token, shown, onExisting, onOutcome }: { invite: F
       <Heading shown={shown} />
       {banner && (
         <p className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{banner.minutes ? tp('hosted.auth.rateLimited', banner.minutes) : t('hosted.members.failed')}</span>
         </p>
       )}
       <div className="hp-field">
         <label htmlFor={`${ids}-email`}>{t('hosted.members.email')}</label>
         <div className="hp-locked-field">
-          <LockIcon />
+          <LockIcon className="hp-banner-icon" />
           <input id={`${ids}-email`} className="input hp-ltr-input" dir="ltr" readOnly value={invite.maskedEmail} />
         </div>
       </div>
@@ -336,7 +336,7 @@ function JoinCard({ shown, onOutcome }: { shown: Shown; onOutcome: (outcome: Fir
       <Heading shown={shown} />
       {failed && (
         <p className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t('hosted.members.failed')}</span>
         </p>
       )}
@@ -391,7 +391,7 @@ function Refused({ outcome, onRetry }: { outcome: FirmInviteOutcome; onRetry: ()
   return (
     <section role="alert" className="hp-two-panel-form">
       <p className="hp-banner hp-banner-error">
-        <AlertIcon />
+        <ErrorIcon className="hp-banner-icon" />
         <span>{outcome.minutes ? tp('hosted.auth.rateLimited', outcome.minutes) : t('hosted.members.failed')}</span>
       </p>
       <Button variant="secondary" onClick={onRetry}>
