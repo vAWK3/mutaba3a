@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Privacy policy: writing to support (MUT-1238, draft awaiting Basel)
+**Why:** the support desk keeps threads, a context line and screenshots; the policy must say what, how long, and that it goes with the account before `support_desk` goes on.
+- New section `landing.privacyPolicy.support` (en, ar) after "How we time tips and notices"; "Last updated" is now December 8, 2026. Pinned in `PrivacyPolicyPage.test.tsx`. Hebrew draft on the Review Desk only (the website policy has no Hebrew source).
+- Files: `src/lib/i18n/translations/{en,ar}/landing.json`, `src/pages/landing/PrivacyPolicyPage.tsx`, `docs/operations/before-release.md`.
+
 ## 2026-12-08 — Needs receipt counts per currency (MUT-1487, portal)
 **Why:** the count was one number across currencies; money keeps its currency (ADR-004).
 - `needsCountsByCurrency` / `needsCountText` / `useNeedsCountLabels` (`src/hosted/data/needsReceiptCounts.ts`) count the first page's expenses (and the needs-invoice income) per currency, most first: "3 ₪ · 1 $" in several currencies, the plain number in one. Signs come from `Intl` (narrowSymbol), order ties from `HOSTED_CURRENCIES`.
