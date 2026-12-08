@@ -1,26 +1,55 @@
 {
   "id": "accountant-access",
-  "surfaces": ["portal", "phone", "web"],
-  "title": { "ar": "دعوة المحاسب", "en": "Invite your accountant" },
-  "lead": { "ar": "يستطيع محاسبك قراءة ملفك، ولا يستطيع تغيير شيء.", "en": "Your accountant can read your profile. They can't change anything." },
+  "surfaces": [
+    "portal",
+    "phone",
+    "web"
+  ],
+  "title": {
+    "ar": "دعوة المحاسب",
+    "en": "Invite your accountant",
+    "he": "הזמנת רואה החשבון"
+  },
+  "lead": {
+    "ar": "يستطيع محاسبك قراءة ملفك، ولا يستطيع تغيير شيء.",
+    "en": "Your accountant can read your profile. They can't change anything.",
+    "he": "רואה החשבון שלכם יכול לקרוא את הפרופיל שלכם, ולא יכול לשנות דבר."
+  },
   "hero": "guide-accountant-hero",
   "steps": [
     {
-      "text": { "ar": "في ملفك افتح «شارك مع محاسبك» واضغط «دعوة بالبريد».", "en": "On your profile, open Share with your accountant and press Invite by email." },
+      "text": {
+        "ar": "في ملفك افتح «شارك مع محاسبك» واضغط «دعوة بالبريد».",
+        "en": "On your profile, open Share with your accountant and press Invite by email.",
+        "he": "בפרופיל שלכם פתחו «שיתוף עם רואה החשבון» ולחצו «הזמנה בדוא״ל»."
+      },
       "scene": "guide-accountant-1"
     },
     {
-      "text": { "ar": "يصله بريد ويقبل الدعوة.", "en": "They get an email and accept." },
+      "text": {
+        "ar": "يصله بريد ويقبل الدعوة.",
+        "en": "They get an email and accept.",
+        "he": "הוא מקבל הודעה בדוא״ל ומאשר את ההזמנה."
+      },
       "scene": "guide-accountant-2"
     },
     {
-      "text": { "ar": "يرى المصاريف والدخل والإيصالات في هذا الملف.", "en": "They see this profile's expenses, income and receipts." },
+      "text": {
+        "ar": "يرى المصاريف والدخل والإيصالات في هذا الملف.",
+        "en": "They see this profile's expenses, income and receipts.",
+        "he": "הוא רואה את ההוצאות, ההכנסות והקבלות של הפרופיל הזה."
+      },
       "scene": "guide-accountant-3"
     }
   ],
   "note": {
     "ar": "يمكنك إيقاف وصوله في أي وقت. وفي الصفحة نفسها ينزّل لك «تنزيل فترة» تقرير Excel والإيصالات في ملف مضغوط. ويتيح «إنشاء رابط برمز» مشاركة فترة دون دعوة: الرمز من 4 إلى 8 أرقام، فأرسله في رسالة منفصلة عن الرابط، ويُقفل الرابط بعد 5 رموز خاطئة.",
-    "en": "You can stop their access at any time. On the same page, Download a period gives you the Excel report and the receipts as a zip. Create a link with a PIN shares a period without an invite: the PIN is 4 to 8 digits, send it separately from the link, and the link locks after 5 wrong PINs."
+    "en": "You can stop their access at any time. On the same page, Download a period gives you the Excel report and the receipts as a zip. Create a link with a PIN shares a period without an invite: the PIN is 4 to 8 digits, send it separately from the link, and the link locks after 5 wrong PINs.",
+    "he": "אפשר להפסיק את הגישה שלו בכל עת. באותו עמוד, «הורדת תקופה» מוריד לכם דוח Excel והקבלות בקובץ דחוס. «יצירת קישור עם PIN» משתף תקופה בלי הזמנה: הקוד הוא בין 4 ל-8 ספרות, שלחו אותו בהודעה נפרדת מהקישור, והקישור ננעל אחרי 5 קודים שגויים."
   },
-  "ifStuck": { "ar": "تبقى الدعوة سارية 14 يومًا. إن انتهت فأرسل دعوة جديدة.", "en": "The invite lasts 14 days. If it expires, invite again." }
+  "ifStuck": {
+    "ar": "تبقى الدعوة سارية 14 يومًا. إن انتهت فأرسل دعوة جديدة.",
+    "en": "The invite lasts 14 days. If it expires, invite again.",
+    "he": "ההזמנה בתוקף 14 יום. אם פגה, שלחו הזמנה חדשה."
+  }
 }

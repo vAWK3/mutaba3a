@@ -13,7 +13,7 @@
   "lead": {
     "ar": "تحتاج بعض الفواتير إلى رقم تخصيص من سلطة الضرائب. اربط ملفك بها وستطلب «متابعة» الرقم نيابةً عنك.",
     "en": "Some invoices need an allocation number from the Tax Authority. Connect and MTB3A requests it for you.",
-    "he": "חלק מהחשבוניות דורשות מספר הקצאה מרשות המסים. מתחברים, ו-MTB3A מבקשת את המספר עבור העסק."
+    "he": "חלק מהחשבוניות דורשות מספר הקצאה מרשות המסים. חברו את הפרופיל, וMTB3A יבקש את המספר בשמכם."
   },
   "availability": "on-request",
   "hero": "guide-tax-hero",
@@ -22,7 +22,7 @@
       "text": {
         "ar": "افتح «الفوترة» في ملفك واضغط «الربط بسلطة الضرائب».",
         "en": "Open Invoicing on your profile and press Connect to the Tax Authority.",
-        "he": "פותחים את «הפקת מסמכים» בפרופיל ולוחצים על «חיבור לרשות המסים»."
+        "he": "פתחו «הפקת מסמכים» בפרופיל שלכם, ולחצו «חיבור לרשות המסים»."
       },
       "scene": "guide-tax-1"
     },
@@ -30,7 +30,7 @@
       "text": {
         "ar": "سجّل الدخول إلى المنطقة الشخصية في سلطة الضرائب بحسابك أنت.",
         "en": "Sign in to the Tax Authority personal area with your own account.",
-        "he": "נכנסים לאזור האישי של רשות המסים עם החשבון האישי."
+        "he": "היכנסו לאזור האישי ברשות המסים עם החשבון שלכם."
       },
       "scene": "guide-tax-2"
     },
@@ -38,7 +38,7 @@
       "text": {
         "ar": "وافق على وصول «متابعة».",
         "en": "Approve MTB3A's access.",
-        "he": "מאשרים את הגישה של MTB3A."
+        "he": "אשרו את הגישה של MTB3A."
       },
       "scene": "guide-tax-3"
     },
@@ -46,7 +46,7 @@
       "text": {
         "ar": "عند عودتك إلى «متابعة» تظهر في «الفوترة» عبارة «مرتبط بسلطة الضرائب حتى» مع تاريخ.",
         "en": "Back in MTB3A, Invoicing shows “Connected to the Tax Authority until” and a date.",
-        "he": "בחזרה ב-MTB3A מופיע ב«הפקת מסמכים» המשפט «מחובר לרשות המסים עד» עם תאריך."
+        "he": "כשתחזרו ל-MTB3A, תופיע ב«הפקת מסמכים» הודעה «מחובר לרשות המסים עד» עם תאריך."
       },
       "scene": "guide-tax-4"
     }
@@ -54,12 +54,12 @@
   "note": {
     "ar": "أعد الربط كل 90 يومًا. قبل انتهائه تظهر عبارة «ينتهي الربط بسلطة الضرائب في» مع تاريخ وزر «إعادة الربط».",
     "en": "Reconnect every 90 days. Before it ends, a notice says “The connection to the Tax Authority ends on” a date, with Connect again.",
-    "he": "מחברים מחדש כל 90 יום. לפני שהחיבור מסתיים מופיעה הודעה עם תאריך הסיום וכפתור לחיבור מחדש."
+    "he": "חברו מחדש כל 90 יום. לפני שהחיבור מסתיים תופיע הודעה «החיבור לרשות המסים מסתיים ב-» עם תאריך, וכפתור «חיבור מחדש»."
   },
   "ifStuck": {
     "ar": "إن انتهى الربط أو لم تتم الموافقة، اضغط «إعادة الربط». ويمكنك دائمًا طلب الرقم من موقع سلطة الضرائب وإدخاله في الفاتورة.",
     "en": "If the connection ends or isn't approved, press Connect again. You can also request the number on the Tax Authority's site and enter it on the invoice.",
-    "he": "אם החיבור הסתיים או שלא אושר, לוחצים שוב על «חיבור לרשות המסים». אפשר תמיד לבקש את המספר באתר רשות המסים ולהזין אותו בחשבונית."
+    "he": "אם החיבור הסתיים או לא אושר, לחצו «חיבור מחדש». אפשר גם לבקש את המספר מאתר רשות המסים ולהזין אותו בחשבונית."
   },
   "source": {
     "url": "https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page",

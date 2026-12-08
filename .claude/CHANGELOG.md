@@ -45,6 +45,13 @@
 - **Migration:** `20261208180000_mut1472_payment_accounts` (additive). API 1.337.0-mut1472.
 - **Tests:** `payment-accounts/__tests__/rules.test.ts`, `routes-payment-accounts.test.ts`, `routes-payment-account-links.test.ts`, `store-contract-payment-accounts.ts` (memory + Prisma), `migration-mut1472.test.ts`, `src/hosted/local/__tests__/paymentAccounts.test.ts`; inventories updated.
 
+## 2026-12-08 — Hebrew on the 13 portal guides (MUT-1454, epic MUT-672)
+**Why:** Basel signed off the Hebrew copy in chat on 2026-12-08 (gate D). Lawyer review is not recorded in this change; the entry relies on Basel's sign-off alone.
+- **Guides:** every portal guide in `src/content/guides/` has a `he` line on each text (title, lead, steps, note, ifStuck). The portal already shows `he` when the language is Hebrew; the website and phone read the same files.
+- **Phone bundle:** `guides.json` sha256 moves to `dff87e90…`; the pin in `scripts/__tests__/phone-guides.test.ts` moved with it. The phone copy in mutaba3a-flutter is NOT updated here: it moves with the phone release.
+- **Not in this change:** the record-income portal steps (MUT-1454 second criterion).
+**Files:** `src/content/guides/*.json` (13), `scripts/__tests__/phone-guides.test.ts`, `src/content/guide-drafts/hebrew/` (removed; its text is now in the live files).
+
 ## 2026-12-08 — Server PostHog sink for `receipt_ai_read`; spike results written (MUT-1018, MUT-1007, epic MUT-1006)
 **Why:** MUT-1006's success measure needs `receipt_ai_read` in PostHog; the API only logged it. MUT-1007 had no written results.
 - **Server:** `receipts/ai/posthog-events.ts` posts the event to PostHog's EU capture endpoint: outcome, reason, model, filled_count, recheck and `environment`, no person profile, no receipt text (only those fields are copied), failures only warn. `observability/telemetry-gate.ts` `serverPostHogEnabled`: production only, `POSTHOG_ENABLED=false` forces off, `true` forces on, no key is off (ADR-236). `config.ts` `POSTHOG_PROJECT_KEY`, `POSTHOG_ENABLED`; wired as `receiptAiEvents` in `index.ts`.
