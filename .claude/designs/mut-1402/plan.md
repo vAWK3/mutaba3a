@@ -172,3 +172,14 @@ Inbox: pick `mut-1420-1208135934`, decision `mut-1420-1208135934-2`.
 - **Accounts pick** `mut-1472-1208142237` (https://claude.ai/artifact/7iV5gUWL28baqDVZZS2w8B, B
   recommended: one default line "Isracard •••• 4417 · Change", added inline) and its five rules
   `mut-1472-1208142237-2`. MUT-1473 AC1 (a This-profile list) holds only if A is picked.
+
+## Revision 3: accounts B (Basel, 2026-12-08)
+
+- **Pick B, yes to all five rules:** one line "Isracard •••• 4417 · Change", added inline, no
+  settings page; submitters pick but can't add; per profile; vendor's last account before the
+  default ("As last time"); card income goes into the bank account it settles into ("Into Leumi
+  •••• 5521"); a statement with no last 4 digits asks "Which card?".
+- Refined B: `accounts-b.html` (https://claude.ai/artifact/MoUAvrzSjjHafg6wF5LVnd), ux.md §9b.
+  Sent back once with the card-slip question as `decision` (builders follow refined B unless he
+  objects). Server consequences on MUT-1472 (comment 16381): write roles, vendor last-payment
+  read, income CARD takes a BANK account, `accountSuggestion.tail: null`.
