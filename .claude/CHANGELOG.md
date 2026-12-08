@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Partner program: Basel's answers recorded, partner terms 2026-12-08 follow them (MUT-585, epic MUT-579), docs and wording, dark
+**Why:** Basel decided questions 1 and 2 himself (no adviser's written advice); question 3 (which entity pays) stays open.
+- **Docs:** `docs/commercial/partner-program.md` (answers, question 3 open), `docs/legal/drafts/privacy-partner-attribution.md` (one new sentence per language), `docs/operations/before-release.md`.
+- **Terms:** new version 2026-12-08 (ar/en/he): own-profession standards, VAT by partner location and 10% withholding without a certificate (section 4), consent to "Your accountant is an MTB3A partner" (section 6), liability limited to the software and technology (section 7). `CURRENT_PARTNER_TERMS` points at it with new pins; no other logic. DRAFT until the operator marks it final; every partner accepts again.
+- **Tests re-pointed:** `PartnerTermsPage.test.tsx`, `qa/specs/web/legal.spec.ts`. Not run here (no node_modules in the worktree).
+
 ## 2026-12-07 — Navigation: two handles, a profile chip for the profile and the You island for the person (MUT-1389, epic MUT-1238, ADR-472), portal and phone
 **Why:** the You island held both the person and the profile; support needs a home that belongs to the person. Rule (Basel, Model 2): account = one person, held by the island; profile = a business or personal profile, held by the chip.
 - **Portal:** `shell/ProfileChip.tsx`, `shell/ProfileSheet.tsx` (every row of the old You › Profiles plus Categories, each profile marked Yours / Co-owned / Personal / Member / Invited), `shell/profileSwitch.ts` (`switchTarget(pathname, targetId, target)`: keeps the section, falls back to the list or home), `data/profileRules.ts` (`profileMarkOf`), `pages/you/YouHelp.tsx` (Guides), `?profiles=1` in `SHELL_OVERLAY_KEYS`. The You page lost its Profiles tab (`YOU_PARTS`: account, notifications, app, help, get-started, end); `/p/:id/you/profiles` and the bare `/p/:id/you` redirect to `/p/:id?profiles=1`, a bare `/you` to `/you/account`. `YouIsland` is an avatar with an `attention` dot prop (MUT-1384). `YouProfiles.tsx` removed.
