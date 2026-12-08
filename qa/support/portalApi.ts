@@ -1,6 +1,7 @@
 import { storeZip } from './storeZip';
 import fs from 'node:fs';
 import { BooksCheckStub, type BooksCheckSeed } from './booksCheckStub';
+import { IdentityStub, type StubIdentity } from './identityStub';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shouldAsk, type ConsentRuleEntry } from '../../server/src/consent/rules';
@@ -601,6 +602,8 @@ export interface FakeApiSeed {
   receipts?: StubLibraryReceipt[];
   /** MUT-1062: the books check, with what a check finds (qa/support/booksCheckStub.ts). */
   booksCheck?: BooksCheckSeed;
+  /** MUT-1409 (CLIENT_IDENTITY on): each profile's tax identity as seeded (qa/support/identityStub.ts); {} = on, nothing answered yet. */
+  identity?: Record<string, Partial<StubIdentity>>;
   /** MUT-260: vendors already saved on the profile (as earlier expenses would have), with their last category. */
   vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub }[];
   /**
@@ -1086,6 +1089,8 @@ export class FakeApi {
   closure: { requestedAt: string; deleteAfter: string } | null;
   /** MUT-1062: the books check (BOOKS_CHECK on); absent = off, /v1/me carries no `booksCheck` and every /v1/books-check call answers 404. */
   readonly booksCheck: BooksCheckStub | null;
+  /** MUT-1409: the tax identity routes (CLIENT_IDENTITY on); absent = off, /v1/me names no `client_identity` and the routes answer 404. */
+  readonly identity: IdentityStub | null;
   /** MUT-260: the receipts library; null = off (404). */
   readonly libraryReceipts: StubLibraryReceipt[] | null;
   /** MUT-561: accountants per profile; null = accountant access off on this server. */
@@ -1143,6 +1148,7 @@ export class FakeApi {
 
   constructor(seed: FakeApiSeed) {
     this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
+    this.identity = seed.identity ? new IdentityStub(seed.identity) : null;
     // MUT-1053/1054: a fix moves the library the way the server does: a match files the receipt, a copy leaves, Undo reverses both.
     if (this.booksCheck) {
       const removed = new Map<string, StubLibraryReceipt>();
@@ -1439,7 +1445,8 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : [])] },
+      ...(this.identity ? { profiles: body.profiles.map((p) => (p.type === 'BUSINESS' && p.owned ? { ...p, taxIdentityState: this.identity!.stateOf(p.id) } : p)) } : {}),
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
@@ -2064,6 +2071,7 @@ export class FakeApi {
     }
     if (resource === 'me' && id === 'password' && method === 'POST') return this.changePasswordAnswer(e.body as { currentPassword?: string; newPassword?: string } | null);
 
+    if (this.identity && resource === 'profiles' && id && sub === 'tax-identity') return this.identity.answer(e, id, subId);
     if (resource === 'profiles') return this.profileAnswer(e, id, sub, subId);
     if (resource === 'owner-invites') return this.ownerInviteAnswer(e, id, sub);
     if (resource === 'period-downloads') return this.periodDownloadAnswer(e, id, q);
@@ -3058,6 +3066,7 @@ export class FakeApi {
       // MUT-1296: as the server, true needs a Business profile (422 there; the portal never sends it otherwise).
       const stub: StubProfile = { id: this.nextId(0x7), name: body.name, type: body.type, owned: true, writerOfRecord: null, ...(body.type === 'BUSINESS' && body.issuesInvoicesElsewhere ? { issuesInvoicesElsewhere: true } : {}) };
       this.profiles.unshift({ stub, defaultCurrency: body.defaultCurrency ?? 'ILS', version: 1 });
+      this.identity?.create(stub.id, (e.body as { taxIdentity?: Parameters<IdentityStub['create']>[1] }).taxIdentity);
       return json(this.me().profiles[0], 201);
     }
     if (!state) return notFound();

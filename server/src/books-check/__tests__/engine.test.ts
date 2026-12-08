@@ -58,7 +58,7 @@ describe('MUT-1060 the نال batch (synthetic mirror, plan D16)', () => {
   });
 
   it('has nothing else to say: no expense without a receipt, no duplicates, no field to fix', () => {
-    expect(countsOf(findings).byRule).toEqual({ R1: 2, R2: 1, R3: 1, R4: 0, R5: 18, R6: 0, R7: 0 });
+    expect(countsOf(findings).byRule).toEqual({ R1: 2, R2: 1, R3: 1, R4: 0, R5: 18, R6: 0, R7: 0, R9: 0 });
   });
 
   it('is deterministic: the same findings in the same order whatever order the rows came in', () => {

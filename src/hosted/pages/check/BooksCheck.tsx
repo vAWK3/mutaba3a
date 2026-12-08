@@ -216,6 +216,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     const action = row.action;
     if (action.type === 'review') void navigate({ to: `/p/${profileId}/expenses/receipts/${action.receiptId}` } as never);
     else if (action.type === 'expense') void navigate({ to: `/p/${profileId}/expenses`, search: { expense: action.expenseId } } as never);
+    else if (action.type === 'businessDetails') void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, businessDetails: profileId }) } as never);
     else if (action.type === 'addReceipt') {
       addFor.current = row;
       fileInput.current?.click();

@@ -1,4 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
+import { trackPortal } from '../analytics/portalAnalytics';
+import { api, type BusinessType } from '../api/client';
+import { asksTrack, clientIdentityOn, setupAnswerOf, setupComplete, trackAfterTypeChange, type TrackChoice } from '../data/taxIdentityRules';
+import { BusinessTypeChoice, IncomeTaxTrackChoice } from './BusinessTypeChoice';
 import { useMalafatPortalMoments } from '../session/malafatMoments';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -56,6 +60,10 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
   const starter = useStarterUsage();
   const [zoneOpen, setZoneOpen] = useState(false);
   const [issuesElsewhere, setIssuesElsewhere] = useState(false);
+  // MUT-1409: a business profile's type (and, for a dealer, its income tax track), or Later; asked only where the server holds the routes.
+  const asksType = clientIdentityOn(me);
+  const [businessType, setBusinessType] = useState<BusinessType | ''>('');
+  const [track, setTrack] = useState<TrackChoice | ''>('');
   const zoneRef = useRef<HTMLSelectElement | null>(null);
   // Synchronous: two quick clicks both pass validation before the mutation reports pending (CR9).
   const submitting = useRef(false);
@@ -76,6 +84,8 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
   });
   const { control, handleSubmit, setError, formState, register } = form;
   const business = useWatch({ control, name: 'type' }) === 'BUSINESS';
+  const askingType = business && asksType;
+  const typeReady = !askingType || setupComplete(businessType, track, false);
 
   const revealZone = () => {
     setZoneOpen(true);
@@ -91,14 +101,17 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
     void navigate({ to: `/p/${profile.id}` });
   };
 
-  const onSubmit = async (values: CreateProfileFormValues) => {
+  const onSubmit = async (values: CreateProfileFormValues, later = false) => {
     if (submitting.current || atCap) return;
+    if (values.type === 'BUSINESS' && asksType && !setupComplete(businessType, track, later)) return;
     submitting.current = true;
-    const body = { ...values, name: values.name.trim(), ...(values.type === 'BUSINESS' && issuesElsewhere ? { issuesInvoicesElsewhere: true } : {}) } as CreateProfileRequest;
+    const answer = values.type === 'BUSINESS' && asksType && !later ? setupAnswerOf(businessType, track) : null;
+    const body = { ...values, name: values.name.trim(), ...(values.type === 'BUSINESS' && issuesElsewhere ? { issuesInvoicesElsewhere: true } : {}), ...(answer ? { taxIdentity: answer } : {}) } as CreateProfileRequest;
     setBanner(null);
     try {
       const profile = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
       attempt.succeeded();
+      if (values.type === 'BUSINESS' && asksType) await recordSetupAnswer(profile.id, answer?.businessType ?? null);
       onCreated(profile);
     } catch (error) {
       const mapped = mapProfileError(error);
@@ -113,6 +126,19 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
     } finally {
       submitting.current = false;
     }
+  };
+
+  /** Later is its own call after the profile exists; a failure there leaves the profile MISSING, which the Home prompt asks again. */
+  const recordSetupAnswer = async (profileId: string, answered: BusinessType | null) => {
+    if (answered) {
+      void trackPortal('tax_identity_answered', { business_type: answered.toLowerCase(), at: 'setup' });
+      return;
+    }
+    await api.taxIdentityLater(profileId).then(
+      () => void trackPortal('tax_identity_later', { at: 'setup' }),
+      () => undefined,
+    );
+    void queryClient.invalidateQueries({ queryKey: ME_KEY });
   };
 
   const fieldError = (field: keyof CreateProfileFormValues) => {
@@ -131,16 +157,22 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
       closeLabel={t('common.close')}
       footer={
         <div className="drawer-footer-right">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" form={FORM_ID} aria-disabled={create.isPending || atCap || undefined}>
+          {askingType ? (
+            <Button type="button" variant="secondary" aria-disabled={create.isPending || atCap || undefined} onClick={() => void handleSubmit((values) => onSubmit(values, true))()}>
+              {t('hosted.taxIdentity.later')}
+            </Button>
+          ) : (
+            <Button type="button" variant="secondary" onClick={onClose}>
+              {t('common.cancel')}
+            </Button>
+          )}
+          <Button type="submit" form={FORM_ID} aria-disabled={create.isPending || atCap || !typeReady || undefined}>
             {create.isPending ? t('hosted.profiles.creating') : t('hosted.profiles.create')}
           </Button>
         </div>
       }
     >
-      <form id={FORM_ID} onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form id={FORM_ID} onSubmit={handleSubmit((values) => onSubmit(values))} noValidate>
         {atCap && planLimit ? <PlanLimitNotice limit={planLimit} /> : atCap && <ProfileBanner banner={capBanner} />}
         {banner && <ProfileBanner banner={banner} />}
 
@@ -179,6 +211,21 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
           />
           {fieldError('type')}
         </div>
+
+        {askingType && (
+          <>
+            <BusinessTypeChoice
+              name={`${FORM_ID}-business-type`}
+              value={businessType}
+              onChange={(next) => {
+                setBusinessType(next);
+                setTrack((current) => trackAfterTypeChange(next, current));
+              }}
+              disabled={create.isPending}
+            />
+            {asksTrack(businessType) && <IncomeTaxTrackChoice name={`${FORM_ID}-track`} value={track} onChange={setTrack} disabled={create.isPending} />}
+          </>
+        )}
 
         {business && (
           <RowGroup>

@@ -11,7 +11,7 @@ const catalog = JSON.parse(readFileSync('server/src/moments/catalog.json', 'utf8
   moments: Array<{ id: string; surfaces: string[]; interrupting: boolean; source: { kind: string; key?: string } }>;
 };
 
-const NOTHING: RenderFacts = { profileId: null, onHome: true, homeView: 'todo', drawerOpen: false, usageAsk: false, passkeyDue: false, checkinOfferDue: false, trialWelcomeDue: false, pilotQueued: false, saving: false };
+const NOTHING: RenderFacts = { profileId: null, onHome: true, homeView: 'todo', drawerOpen: false, usageAsk: false, passkeyDue: false, businessTypeDue: false, checkinOfferDue: false, trialWelcomeDue: false, pilotQueued: false, saving: false };
 const facts = (over: Partial<RenderFacts>): RenderFacts => ({ ...NOTHING, ...over });
 
 describe('the portal moment list against the catalog', () => {
@@ -41,6 +41,13 @@ describe('renderableNow: each ask’s own rule, then the page', () => {
     expect(candidatesOf(due)).toEqual(['ask.daily_checkin', 'ask.passkey']);
     expect(candidatesOf(renderableNow(facts({ passkeyDue: true, onHome: false })))).toEqual([]);
     expect(candidatesOf(renderableNow(facts({ checkinOfferDue: true, homeView: 'in-out' })))).toEqual([]);
+  });
+
+  it('MUT-1409: the business-type card is named while an owned business profile has no type, on idle Home only', () => {
+    expect(candidatesOf(renderableNow(facts({ businessTypeDue: true })))).toEqual(['ask.business_type']);
+    expect(candidatesOf(renderableNow(facts({ businessTypeDue: true, onHome: false })))).toEqual([]);
+    expect(candidatesOf(renderableNow(facts({ businessTypeDue: true, drawerOpen: true })))).toEqual([]);
+    expect(renderableNow(facts({ businessTypeDue: false })).has('ask.business_type')).toBe(false);
   });
 
   it('MUT-1248: after a save the tip can draw on any page (it is a card over the page); idle it is Home’s only', () => {
@@ -107,6 +114,7 @@ describe('AC5: nothing a person already answered or hid is offered again', () =>
     ['passkey hidden or added (the server says not due)', { passkeyDue: false }, 'ask.passkey'],
     ['daily check-in on, answered or too early (offerDue false)', { checkinOfferDue: false }, 'ask.daily_checkin'],
     ['first-run trial step answered on any device', { trialWelcomeDue: false }, 'notice.trial'],
+    ['the business type is answered or put off (the server says not MISSING)', { businessTypeDue: false }, 'ask.business_type'],
     ['no pilot milestone waiting', { pilotQueued: false }, 'celebration.pilot_milestone'],
   ];
   it.each(answered)('%s: not renderable, so excluded and never named', (_label, state, id) => {

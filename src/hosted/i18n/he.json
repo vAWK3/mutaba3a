@@ -1372,7 +1372,8 @@
         "R3": "אין הוצאה תואמת",
         "R4": "אין קבלה",
         "same": "אותו סכום",
-        "close": "סכום קרוב"
+        "close": "סכום קרוב",
+        "R9": "סוג העסק לא הוגדר"
       },
       "act": {
         "R1": "מחיקת העותק",
@@ -1384,7 +1385,8 @@
         "R7a": "עדכון ל־{b}",
         "R7c": "בחירת קטגוריה",
         "R7v": "בחירת ספק",
-        "R7vat": "הוספת מע״מ"
+        "R7vat": "הוספת מע״מ",
+        "R9": "הגדרה"
       },
       "dismiss": "התעלמות",
       "notMatch": "אין התאמה",
@@ -7057,6 +7059,54 @@
       "whichCard": "איזה כרטיס?",
       "whichAccount": "איזה חשבון?",
       "oneOfMine": "אחד משלי"
+    },
+    "taxIdentity": {
+      "title": "פרטי העסק",
+      "type": "סוג העסק",
+      "later": "אחר כך",
+      "show": "הצגה",
+      "hide": "הסתרה",
+      "reload": "טעינה מחדש",
+      "offline": "לא מחובר",
+      "types": {
+        "LICENSED": "עוסק מורשה",
+        "EXEMPT": "עוסק פטור",
+        "COMPANY": "חברה",
+        "PARTNERSHIP": "שותפות",
+        "NONPROFIT": "עמותה"
+      },
+      "track": {
+        "title": "מסלול מס הכנסה",
+        "REGULAR": "רגיל",
+        "REGULAR_line": "מס על הרווח אחרי הוצאות · דוח שנתי מלא",
+        "SMALL_BUSINESS": "בעל עסק זעיר",
+        "SMALL_BUSINESS_line": "הכנסה קטנה, בלי עובדים · בלי דוח שנתי מלא",
+        "COMPANY": "חברה"
+      },
+      "legalName": "שם משפטי",
+      "tradeName": "שם מסחרי",
+      "companyNumber": "ח.פ.",
+      "idNumber": "מספר זהות",
+      "withholdingFile": "תיק ניכויים",
+      "vatFile": "תיק מע״מ",
+      "diffVat": "תיק מע״מ שונה",
+      "vatOrCompany": "מספר עוסק או ח.פ.",
+      "changedByAccountant": "שונה ע״י רואה החשבון",
+      "notSaved": "לא נשמר.",
+      "changedElsewhere": "השתנה במקום אחר.",
+      "saved": "נשמר",
+      "errors": {
+        "TAX_ID_INVALID": "מספר לא תקין",
+        "ID_NUMBER_INVALID": "מספר זהות לא תקין",
+        "WITHHOLDING_FILE_INVALID": "9 ספרות",
+        "FIELD_NOT_FOR_TYPE": "לא מתאים לסוג העסק",
+        "ISSUER_FIELD_REQUIRED": "נדרש להפקת מסמכים",
+        "unusual": "בדרך כלל מתחיל ב-9"
+      },
+      "prompt": {
+        "choose": "בחרו אחד",
+        "save": "שמירה"
+      }
     }
   }
 }

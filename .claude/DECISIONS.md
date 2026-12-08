@@ -9269,3 +9269,11 @@ Plan `.claude/designs/mut-1238/plan.md` D11-D13; MUT-1374 plan and review commen
 
 **Consequences:** API 1.327.0-mut1374 (1.335.0-mut1463 for item 10). Retention purge runs every 10 minutes on an unindexed `lastMessageAt`; fine at today's volume, index it if the table grows.
 
+
+## ADR-474 amendment: the business type is asked at setup, once on Home, and missing is a Books check finding (MUT-1409, epic MUT-1400), 2026-12-08
+Basel's answers (inbox 2026-12-08): ask the income tax track too, as the step after a licensed or exempt dealer's type (Regular / Small business; a company's is its own, a partnership and a nonprofit have none); an onboarding moment makes existing profiles choose. Decisions that follow:
+1. **Setup:** the New profile drawer's «Business type» (plain noun) with Later · Create; Later is `POST …/tax-identity/later`. No small-business figures anywhere (MTB3A asks for the track only).
+2. **Existing profiles:** one Home card through the moments arbiter (`ask.business_type`, client detector `business_type_missing`, portal only, MUT-1222's budget). The profile's own state ends it (`taxIdentityState` ANSWERED or LATER), on every device.
+3. **Books check R9** `tax-identity-missing`: one SUGGESTED finding per business profile whose state is not ANSWERED, only while `client_identity` is on; no records named, so it never fingerprints on data; the fix opens Business details (`OPEN_BUSINESS_DETAILS`). R8 is MUT-1362's.
+4. **One question:** where the type is answered, invoicing's Details step stops asking the dealer type and sends the answer's dealer type (PARTNERSHIP → LICENSED), keeping ADR-474 d2's single source.
+5. **Labels:** one label per concept; the combined field is «VAT file or company number», separate fields «Company number (ח.פ.)» and «ID number (ת.ז.)».

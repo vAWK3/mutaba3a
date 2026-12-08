@@ -8,7 +8,8 @@ import type { IsoDate } from '../dates.js';
 /** Bump when a rule changes what it finds: a new version re-emits findings; dismissals hold while the fingerprint does. */
 export const ENGINE_VERSION = 2;
 
-export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'] as const;
+/** R8 is MUT-1362's (cross-profile duplicates); R9 is MUT-1409's (the business type is missing). */
+export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R9'] as const;
 export type Rule = (typeof RULES)[number];
 
 /** Plan D3: EXACT only when nothing else could be meant; everything else is SUGGESTED, one at a time. */
@@ -30,7 +31,9 @@ export type FindingAction =
   /** R7: set one field of an expense (`field`, `value`). */
   | 'SET_FIELD'
   /** R7: open the expense (nothing to suggest for the field). */
-  | 'OPEN_EXPENSE';
+  | 'OPEN_EXPENSE'
+  /** R9: open the profile's Business details (the portal and the phone open it; nothing to apply here). */
+  | 'OPEN_BUSINESS_DETAILS';
 
 export const FINDING_STATUSES = ['OPEN', 'APPLIED', 'DISMISSED', 'STALE', 'UNDONE'] as const;
 export type FindingStatus = (typeof FINDING_STATUSES)[number];
@@ -136,6 +139,8 @@ export interface Snapshot {
   organizationId: string;
   /** R4 and R7's VAT check run on business profiles only. */
   business: boolean;
+  /** MUT-1409 (CLIENT_IDENTITY on): a business profile whose business type is Later or still unasked (R9). False everywhere else. */
+  taxIdentityOpen: boolean;
   /** Today in the profile's timezone. */
   today: IsoDate;
   receipts: SnapReceipt[];

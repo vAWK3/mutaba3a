@@ -53,6 +53,8 @@ export interface BooksCheckRouteOptions {
   logger: Logger;
   /** MUT-56: false only where no scanner runs (a subject's `hasPreview`). */
   scanning?: boolean;
+  /** MUT-1409: CLIENT_IDENTITY is on, so R9 reads the business type's state. */
+  clientIdentity?: boolean;
 }
 
 const CountsByRuleSchema = z.object(Object.fromEntries(RULES.map((r) => [r, z.number().int()])) as Record<Rule, z.ZodNumber>).openapi('BooksCheckCountsByRule');
@@ -192,7 +194,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
 
   function runDeps(c: Context<AppEnv>): BooksCheckRunDeps {
     const now = c.get('now');
-    return { store, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
+    return { store, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
   }
 
   app.openapi(

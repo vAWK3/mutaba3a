@@ -1053,6 +1053,9 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 
 /* Design review Issue 7: Personal | Business as radio cards that say what they seed. */
 .hp-type-cards { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+/* MUT-1409: the business types and the income tax track are lists, one to a row, at any width. */
+.hp-type-cards-stack .hp-type-cards { grid-template-columns: 1fr; }
+.hp-bare-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .hp-type-card { display: flex; gap: var(--space-2); align-items: flex-start; border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); background: var(--surface); cursor: pointer; }
 .hp-type-card input { margin-top: 0.3em; accent-color: var(--btn-primary-bg, var(--accent)); }
 .hp-type-card:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -3271,3 +3274,11 @@ div.hp-msg-row-main { cursor: default; }
 .hp-account-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 @media (prefers-reduced-motion: no-preference) { .hp-account-list { animation: hp-account-fold 300ms var(--ease-spring, ease-out); } }
 @keyframes hp-account-fold { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* MUT-1409: the Home card that asks an existing business profile for its business type. */
+.hp-type-prompt { display: block; }
+.hp-type-prompt-name { margin: 0 0 var(--space-2); font-weight: var(--weight-medium); }
+.hp-type-prompt-actions { display: flex; align-items: center; gap: var(--space-3); margin-block-start: var(--space-3); }
+.hp-changed-mark { display: inline-block; margin-block-start: var(--space-1); font-size: var(--text-label); color: var(--warning); }
+.hp-id-mask { display: flex; align-items: center; gap: var(--space-2); }
+.hp-number-input { font-variant-numeric: tabular-nums; }
