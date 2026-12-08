@@ -20,9 +20,11 @@ export class MemorySupport implements SupportRepository {
   readonly #supportNames = new Map<string, string | null>();
   #settings: SupportSettingsRecord | null = null;
   readonly #person: (id: string) => UserRecord | undefined;
+  readonly #people: () => Iterable<UserRecord>;
 
-  constructor(person: (id: string) => UserRecord | undefined) {
+  constructor(person: (id: string) => UserRecord | undefined, people: () => Iterable<UserRecord> = () => []) {
     this.#person = person;
+    this.#people = people;
   }
 
   createThread: SupportRepository['createThread'] = async ({ thread, message }) => {
@@ -109,5 +111,38 @@ export class MemorySupport implements SupportRepository {
 
   setSupportName: SupportRepository['setSupportName'] = async (userId, name) => {
     this.#supportNames.set(userId, name);
+  };
+
+  operators: SupportRepository['operators'] = async () =>
+    [...this.#people()]
+      .filter((u) => u.operatorAt !== null && u.status === 'ACTIVE')
+      .map((u) => ({ userId: u.id, email: u.email, locale: u.locale }))
+      .sort((a, b) => a.email.localeCompare(b.email));
+
+  nudgeCandidates: SupportRepository['nudgeCandidates'] = async () =>
+    [...this.#threads.values()].filter((t) => t.status === 'open' && (t.nudgedAt === null || t.lateNudgedAt === null)).sort(byReplyByThenId).map(copyThread);
+
+  claimNudge: SupportRepository['claimNudge'] = async ({ threadId, stage, at }) => {
+    const thread = this.#threads.get(threadId);
+    if (!thread || thread.status !== 'open') return false;
+    if (stage === 'due_soon') {
+      if (thread.nudgedAt !== null) return false;
+      thread.nudgedAt = at;
+      return true;
+    }
+    if (thread.lateNudgedAt !== null) return false;
+    thread.lateNudgedAt = at;
+    thread.nudgedAt ??= at;
+    return true;
+  };
+
+  purgeBefore: SupportRepository['purgeBefore'] = async (cutoff) => {
+    const gone = [...this.#threads.values()].filter((t) => t.lastMessageAt.getTime() < cutoff.getTime());
+    for (const t of gone) {
+      this.#threads.delete(t.id);
+      this.#messages.delete(t.id);
+      for (const key of [...this.#views.keys()]) if (key.startsWith(`${t.id}:`)) this.#views.delete(key);
+    }
+    return gone.length;
   };
 }

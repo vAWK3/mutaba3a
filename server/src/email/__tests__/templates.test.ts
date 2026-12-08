@@ -73,6 +73,11 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'accountant-trial-ending': { plan: 'business', lastDay: { year: 2027, month: 3, day: 4 }, accountantName: 'Nasser & Co', link: 'https://portal.example.test/?billing=true&step=subscribe' },
   'accountant-trial-ended': { plan: 'business', lastDay: { year: 2027, month: 3, day: 4 }, accountantName: 'Nasser & Co', link: 'https://portal.example.test/?billing=true&step=subscribe' },
   'move-notice': { day: { year: 2026, month: 12, day: 12 }, from: '23:00', to: '00:15' },
+  // MUT-1374: the support desk's mail.
+  'support-received': { replyBy: { day: { year: 2026, month: 12, day: 9 }, time: '14:30' } },
+  'support-reply': { staffName: null, lines: ['Please sign out and in again.', 'Tell us if it still fails.'], link: 'https://portal.example.test/support/abc' },
+  'support-alert-p1': { category: 'signin', priority: 'P1', replyBy: { day: { year: 2026, month: 12, day: 9 }, time: '14:30' }, minutesLeft: 125, link: 'https://portal.example.test/operator/support/abc', incidentProcedure: null },
+  'support-nudge': { stage: 'due_soon', category: 'security', priority: 'P1', replyBy: { day: { year: 2026, month: 12, day: 9 }, time: '14:30' }, minutesLeft: 40, link: 'https://portal.example.test/operator/support/abc', incidentProcedure: 'docs/operations/incident-procedure.md' },
   'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: 'https://portal.example.test/plans' },
   'receipt-email-no-plan': { plansLink: 'https://portal.example.test/plans' },
@@ -139,6 +144,11 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   'comeback-offer': ['₪290', '₪270', '₪29', '₪9', '18', 'info@mtb3a.com'],
   // MUT-1212 (ADR-433): the move's day and its window (times, never a money date).
   'move-notice': [mailDay({ year: 2026, month: 12, day: 12 }, 'en'), mailDay({ year: 2026, month: 12, day: 12 }, 'ar'), '23:00', '00:15'],
+  // MUT-1374 (ADR-474): the reply-by day and time, an operator's priority and the working time left.
+  'support-received': [mailDay({ year: 2026, month: 12, day: 9 }, 'en'), mailDay({ year: 2026, month: 12, day: 9 }, 'ar'), '14:30'],
+  'support-reply': [],
+  'support-alert-p1': [mailDay({ year: 2026, month: 12, day: 9 }, 'en'), mailDay({ year: 2026, month: 12, day: 9 }, 'ar'), '14:30', 'P1', '2'],
+  'support-nudge': [mailDay({ year: 2026, month: 12, day: 9 }, 'en'), mailDay({ year: 2026, month: 12, day: 9 }, 'ar'), '14:30', 'P1', '40', '1'],
   // MUT-333 (ADR-188): the deletion day is the one date a mail may carry, in the mail's own language.
   'account-closing': [mailDay({ year: 2026, month: 11, day: 23 }, 'en'), mailDay({ year: 2026, month: 11, day: 23 }, 'ar')],
   // MUT-525 (ADR-237, overriding ADR-159 §5): a renewal notice must state its price and day.
@@ -420,6 +430,10 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'accountant-trial-ending': { en: 'Your free Business trial ends Thursday, March 4, 2027', ar: 'تجربتك المجانية لبرنامج تجاري تنتهي يوم الخميس، 4 آذار 2027' },
   'accountant-trial-ended': { en: 'Your free trial ended', ar: 'انتهت تجربتك المجانية' },
   'move-notice': { en: 'MTB3A will be unavailable on December 12, 2026, 23:00–00:15', ar: 'متابعة غير متاحة يوم 12 كانون الأول 2026 من 23:00 حتى 00:15' },
+  'support-received': { en: 'We received your message', ar: 'وصلتنا رسالتك' },
+  'support-reply': { en: 'Reply from MTB3A support', ar: 'رد من دعم MTB3A' },
+  'support-alert-p1': { en: 'New P1 message · Sign-in', ar: 'رسالة جديدة بأولوية P1 · تسجيل الدخول' },
+  'support-nudge': { en: 'Reply due soon · Security', ar: 'الرد يقترب من موعده · الأمان' },
   'daily-checkin': { en: 'Paid for anything for work today?', ar: 'دفعت شيئًا للعمل اليوم؟' },
   'receipt-email-cap-reached': { en: "Receipts by email: December 2026's limit is reached", ar: 'اكتمل حدّ الإيصالات بالبريد لشهر كانون الأول 2026' },
   'receipt-email-no-plan': { en: 'Receipts by email is on paid plans', ar: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة' },
@@ -553,7 +567,7 @@ describe('MUT-468 frame', () => {
     const closing = renderMail('account-closing', 'ar', SAMPLE['account-closing'], FRAME);
     expect(closing.html).toContain('data-details');
     expect(closing.text).toContain(`يوم الحذف: ${mailDay(SAMPLE['account-closing'].deleteOn, 'ar')}`);
-    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-'))) {
+    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-') && t !== 'support-alert-p1' && t !== 'support-nudge')) {
       expect(renderMail(id, 'en', SAMPLE[id] as never, FRAME).html).not.toContain('data-details');
     }
   });

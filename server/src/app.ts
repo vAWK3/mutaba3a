@@ -8,6 +8,8 @@ import type { SupportDraftModel } from './support/ai/draft.js';
 import type { SupportGuide } from './support/ai/guides-corpus.js';
 import { PUBLISHED_GUIDES } from './support/ai/guides.generated.js';
 import { loggedSupportEvents, type SupportEvents } from './support/service.js';
+import { createSupportNotifier, SUPPORT_ACK_PER_ADDRESS_PER_HOUR, SUPPORT_ACK_WINDOW_MS, type SupportNotifier } from './support/notify.js';
+import { supportSweepRoutes } from './routes/support-sweep.js';
 import { productNewsSendRoutes } from './routes/product-news-send.js';
 import { accountantSweepRoutes } from './routes/accountant-sweep.js';
 import { PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, pushDeviceRoutes } from './routes/push-devices.js';
@@ -503,6 +505,8 @@ export interface AppDependencies {
   supportDesk?: boolean;
   /** MUT-1240: where the desk's product events go. Absent = a structured log line (the API has no PostHog client). */
   supportEvents?: SupportEvents;
+  /** MUT-1374: the support desk's mail and push (tests pass a recorder). Absent = the real one over `mailer` and `push`, silent while the desk is off. */
+  supportNotifier?: SupportNotifier;
   /** MUT-1244 (SUPPORT_AI_DRAFTS_ENABLED, ADR-471): the model behind support drafts. Absent = drafts off (404). */
   supportDraftModel?: SupportDraftModel;
   /** MUT-1244: one draft per operator and thread a minute (a test passes its own). */
@@ -699,7 +703,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.326.0-mut1244';
+export const API_VERSION = '1.327.0-mut1374';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -772,6 +776,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // Every route reaches the ledger through the guard authenticate() sets (ADR-037 decision 7); authenticate itself reads the base store.
   const store = requestScopedStore(deps.store);
   const sessions = deps.sessions ?? defaultSessionSettings();
+  const supportNotifier =
+    deps.supportNotifier ??
+    createSupportNotifier({ store: deps.store, mailer, push: deps.push ?? DISABLED_PUSH, logger: deps.logger, enabled: deps.supportDesk ?? false, ackLimiter: new SlidingWindowRateLimiter(SUPPORT_ACK_PER_ADDRESS_PER_HOUR, SUPPORT_ACK_WINDOW_MS) });
   // MUT-434 (ADR-197): the OAuth server. MUT-593: built before authenticate(), which verifies Malafat's delegated tokens with it.
   const oauthService =
     deps.oauth && sessions.portalOrigin
@@ -1542,14 +1549,19 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       turnstile: selfService.turnstile,
       publicLimiter: deps.supportPublicLimiter ?? new SlidingWindowRateLimiter(SUPPORT_PUBLIC_PER_IP_PER_HOUR, SUPPORT_PUBLIC_WINDOW_MS),
       events: supportEvents,
+      notifier: supportNotifier,
     }),
   );
+  // MUT-1374 (ADR-474): the reply-clock sweep, every ten minutes; 404 while the desk is off.
+  app.route('/', supportSweepRoutes({ store: deps.store, notifier: supportNotifier, settings: sessions, logger: deps.logger, enabled: deps.supportDesk ?? false }));
   app.route(
     '/',
     operatorSupportRoutes({
       store: deps.store,
       logger: deps.logger,
       events: supportEvents,
+      notifier: supportNotifier,
+      settings: sessions,
       drafts: { model: deps.supportDraftModel ?? null, corpus: deps.supportGuides ?? PUBLISHED_GUIDES, limiter: deps.supportDraftLimiter ?? new SlidingWindowRateLimiter(SUPPORT_DRAFTS_PER_MINUTE, 60_000) },
     }),
   );

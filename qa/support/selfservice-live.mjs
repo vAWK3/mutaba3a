@@ -170,6 +170,8 @@ async function main() {
       PILOT_END: 'true',
       // MUT-1233: the monthly product-news mail and the job token its job route needs (qa/support/selfService.ts QA_JOB_TOKEN).
       PRODUCT_NEWS_MAIL: 'true',
+      // MUT-1374 (ADR-474): the support desk's person routes, mail and sweep (the job token above).
+      SUPPORT_DESK_ENABLED: 'true',
       MUTABA3A_JOB_TOKEN: 'qa-selfservice-job-token-0123456789abcdef',
       SELF_SIGNUP_ENABLED: 'true',
       EMAIL_DOMAIN_CHECKER: 'fixture',

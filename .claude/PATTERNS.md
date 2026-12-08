@@ -3092,3 +3092,6 @@ A second mail channel reuses the first one's Worker, signed webhook, quarantine 
 ## A contract bump on a branch behind main (MUT-1297)
 When main has already taken the next analytics contract version, take main's `events.json` and its sha pin as they are, then bump on top, so the coming merge of main is clean and both pins hold.
 
+## A best-effort notifier beside a pure service, and a sweep that claims before it sends (MUT-1374)
+The desk's rules (`support/service.ts`) stay pure and know nothing of mail. A `SupportNotifier` port (`support/notify.ts`) is called by the routes after the write; it never throws (a failed mail is logged, the thread is saved), is silent when the feature is off, and tests pass a recorder. A scheduled sweep selects with a pure function (`now` injected, `nudgeStageOf`) and then claims each action in the store with one conditional update (`claimNudge`) before sending, so overlapping runs send once. Use it for any job that must not repeat an operator or customer notice.
+

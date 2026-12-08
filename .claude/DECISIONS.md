@@ -9107,3 +9107,19 @@ Plan `.claude/designs/mut-1238/plan.md` D16; MUT-1244 plan comment. Builds on AD
 
 ## ADR-473: Issuing is owner or bookkeeper; issuer settings stay with the owner (MUT-1260), 2026-12-07
 Basel, 2026-12-04 (MUT-1260). Overrides the owner-only gate on issuing writes. `issuingProfileOf` takes `'read' | 'issue' | 'settings'`: `issue` (documents, original PDF, cancel a payment request, documents-due writes) passes the owner or a BOOKKEEPER member (`canIssueOn`); `settings` (issuer, defaults, logo, numbering, starting numbers, intro-seen) stays `ownsProfile`. A submitter never issues. One helper, no per-route role lists (FIRM_ROLE_MATRIX `issuing` row).
+
+## ADR-474: Support mail names a reply-by time and never the person's text; alerts carry no text; the sweep claims before it sends (MUT-1374, epic MUT-1238), 2026-12-08
+Plan `.claude/designs/mut-1238/plan.md` D11-D13; MUT-1374 plan and review comments. Builds on ADR-470. Number: ADR-472 and ADR-473 were taken; renumber at merge if another branch took this one.
+
+1. **Override of ADR-159 section 5 (no dates in mail).** `support-received` and the operator mails name a reply-by calendar day and clock time (Asia/Jerusalem, 24-hour, Levantine months in Arabic) and an operator's priority and working minutes left. Never a money date. The test fixtures list them in `NUMERIC_VARS`.
+2. **No echo.** `support-received` never includes the person's text or any subject: the public Ask must not relay our mail with attacker words to any address. At most 3 acknowledgements per address per hour (an in-process limiter beside the mailer's per-recipient cap, which is shared in the send log); the mail has no link.
+3. **Alerts and pushes carry no text.** `support-alert-p1`, `support-nudge`, `support_alert` and `support_reply` name the category, the stage or priority, the time and a console link. A security thread adds the incident procedure's repo path as text (not a link: it is a file in the repo).
+4. **The reply mail is the staff's own words to that person.** Plain lines, escaped by the frame; the subject is fixed (the team's name, or the staff's under `first_name`/`full_name`), never the text. A note and a close send nothing. Signed-out people get the text and no link.
+5. **Transactional.** None of the four is an opt-out category. Per-recipient caps apply (none is in `RECIPIENT_CAP_EXEMPT`): a P1 storm is capped by the mailer, and operators with no device get mail only.
+6. **Sweep claims before it sends.** `claimNudge` marks the stage on a still-open thread in one conditional update, so two overlapping runs never both nudge; a failed send is lost rather than repeated. A late claim also sets `nudged_at`, so a thread that went late between runs is never nudged due-soon afterwards. Reopening or a priority change clears both marks (ADR-470), so the next cycle nudges again.
+7. **Dark with the desk.** The notifier is silent and the sweep route answers 404 while `SUPPORT_DESK_ENABLED` is off; the Scheduler job exists only with `support_desk`.
+8. **Template ids are hyphenated** (`support-received`), as every other id, not the ticket's `support_received`.
+9. **Links not yet routed.** The person's link is `{portal}/support/{threadId}` and the console's `{portal}/operator/support/{threadId}`: S1c and S1d must register those routes before `support_desk` goes on.
+
+**Consequences:** API 1.327.0-mut1374. Retention purge runs every 10 minutes on an unindexed `lastMessageAt`; fine at today's volume, index it if the table grows.
+

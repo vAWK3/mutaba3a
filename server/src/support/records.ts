@@ -82,6 +82,15 @@ export interface SupportStaffName {
   email: string;
 }
 
+/** MUT-1374: an operator the desk's alerts reach (an ACTIVE account with the operator mark). */
+export interface SupportOperator {
+  userId: string;
+  email: string;
+  locale: UserLocale;
+}
+
+export type SupportNudgeStage = 'due_soon' | 'late';
+
 export type SupportSettingsInput = Omit<SupportSettingsRecord, 'updatedAt'>;
 
 export interface SupportRepository {
@@ -106,4 +115,16 @@ export interface SupportRepository {
   /** The names staff replies show (plan D2). Unknown ids are left out. */
   staffNames(userIds: readonly string[]): Promise<SupportStaffName[]>;
   setSupportName(userId: string, name: string | null): Promise<void>;
+  /** MUT-1374: who the P1 alerts and unowned nudges go to. Sorted by email. */
+  operators(): Promise<SupportOperator[]>;
+  /** MUT-1374: open threads not yet nudged at one of the two stages (the sweep decides which, by the clock). */
+  nudgeCandidates(): Promise<SupportThreadRecord[]>;
+  /**
+   * MUT-1374: marks the stage's nudge sent, once: true for the one caller that found it unmarked on a still-open thread
+   * (`nudged_at`, `late_nudged_at`; a late claim also sets `nudged_at` when it was empty, so a late thread never gets a
+   * due-soon nudge after). Two overlapping runs never both nudge.
+   */
+  claimNudge(input: { threadId: string; stage: SupportNudgeStage; at: Date }): Promise<boolean>;
+  /** MUT-1374: deletes the threads whose last message is older than `cutoff` (strictly), with their messages. Returns the count. */
+  purgeBefore(cutoff: Date): Promise<number>;
 }

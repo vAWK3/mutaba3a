@@ -2914,3 +2914,7 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ### useCanIssue / canIssueOn (MUT-1260)
 `src/hosted/data/issuingAccess.ts`: whether the member issues documents and cancels a payment request on a profile (owned, or role BOOKKEEPER) and the plan is writable. Used by IssuedDocuments and DocumentsDuePage; settings screens keep `profile.owned`. Server twin: `canIssueOn` in `personal-profile.ts` and `issuingProfileOf(…, 'read'|'issue'|'settings')`. Test: `data/__tests__/issuingAccess.test.ts`.
+
+### Support desk notifier and sweep (MUT-1374, server)
+`server/src/support/notify.ts` (`createSupportNotifier`, `SILENT_SUPPORT_NOTIFIER`): acknowledgement, staff reply mail, P1 alert and nudge, over `Mailer` and `PushService`. `server/src/support/sweep.ts` (`runSupportSweep`, `nudgeStageOf`, `retentionCutoff`) behind `routes/support-sweep.ts`. Templates `support-received`, `support-reply`, `support-alert-p1`, `support-nudge` in `email/templates/support-copy.ts`; `SUPPORT_CATEGORY_LABEL` is the one category wording (mail and push).
+

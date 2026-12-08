@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest';
+import type { PushRequest } from '../push/ports.js';
+import type { PushService } from '../push/service.js';
+import { SlidingWindowRateLimiter } from '../rate-limit.js';
+import { get, harness, json, minutes, NEWS_JOB_TOKEN, operator, passwordSignIn, person, post, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
+
+/**
+ * MUT-1374 (epic MUT-1238, ADR-474): the support desk's mail, P1 alerts and reply-clock sweep, end to end on the memory
+ * store. The harness clock is Tuesday 2026-10-27 09:00 UTC (11:00 in Jerusalem): a P2 opened then is due Wednesday 11:00
+ * (09:00Z) and is "due soon" under 120 working minutes left (from Wednesday 09:01 local); a P1 is due at 15:00 (13:00Z).
+ */
+let keySeq = 0;
+const key = () => ({ 'idempotency-key': `support-mail-${++keySeq}` });
+const ON = { supportDesk: true } as const;
+const JOB = { 'x-job-token': NEWS_JOB_TOKEN };
+const SWEEP = '/jobs/v1/support/sweep';
+
+function recordingPush() {
+  const calls: { userId: string; request: PushRequest }[] = [];
+  const push: PushService = { enabled: true, notifyUser: async (userId, request) => (calls.push({ userId, request }), { sent: 1, failed: 0, removed: 0 }), sendTest: async () => [] };
+  return { calls, push };
+}
+
+async function signedIn(h: Harness) {
+  const p = await person(h);
+  return { ...p, token: await passwordSignIn(h, p.email, p.password) };
+}
+const ask = (h: Harness, token: string, body: Loose) => h.app.request('/v1/support/threads', json(body, withSession(token, { ...SAME_ORIGIN, ...key() })));
+const askPublic = (h: Harness, body: Loose) => h.app.request('/v1/support/public', json({ turnstileToken: 'ok', ...body }, SAME_ORIGIN));
+const staff = (h: Harness, token: string, id: string, body: Loose) => post(h, `/v1/operator/support/threads/${id}/messages`, token, body);
+const personWrites = (h: Harness, token: string, id: string, body: string) => h.app.request(`/v1/support/threads/${id}/messages`, json({ body }, withSession(token, { ...SAME_ORIGIN, ...key() })));
+const sweep = (h: Harness) => h.app.request(SWEEP, { method: 'POST', headers: JOB });
+const mails = (h: Harness, to: string, template: string) => h.outbox.list({ to }).filter((m) => m.template === template);
+
+describe('the acknowledgement (AC 1, 9)', () => {
+  it('a signed-in person gets support-received with the reply-by time and none of their text', async () => {
+    const h = harness(ON);
+    const p = await signedIn(h);
+    expect((await ask(h, p.token, { category: 'how_to', body: 'My secret question about invoice 4417' })).status).toBe(201);
+    const [mail] = mails(h, p.email, 'support-received');
+    expect(mail).toBeDefined();
+    expect(mail!.text).toContain('11:00');
+    expect(mail!.text).not.toContain('4417');
+    expect(mail!.subject).not.toContain('4417');
+  });
+
+  it('a signed-out ask is answered at the address given, in the locale given, without its text', async () => {
+    const h = harness(ON);
+    expect((await askPublic(h, { email: 'Someone@Example.test', category: 'signin', body: 'Cannot sign in, ticket 9981', locale: 'he' })).status).toBe(202);
+    const [mail] = mails(h, 'someone@example.test', 'support-received');
+    expect(mail).toMatchObject({ locale: 'he' });
+    expect(mail!.html).toContain('dir="rtl"');
+    expect(mail!.text).toContain('15:00');
+    expect(mail!.text).not.toContain('9981');
+  });
+
+  it('sends at most three acknowledgements to one address an hour', async () => {
+    const h = harness({ ...ON, supportPublicLimiter: new SlidingWindowRateLimiter(100, 3_600_000) });
+    for (let i = 0; i < 5; i++) expect((await askPublic(h, { email: 'victim@example.test', category: 'other', body: `spam ${i}` })).status).toBe(202);
+    expect(mails(h, 'victim@example.test', 'support-received')).toHaveLength(3);
+    minutes(h, 61);
+    await askPublic(h, { email: 'victim@example.test', category: 'other', body: 'later' });
+    expect(mails(h, 'victim@example.test', 'support-received')).toHaveLength(4);
+  });
+});
+
+describe('the reply mail (AC 2)', () => {
+  it('a staff reply mails the signed-in person with the text and a link to the thread; a note and a close send nothing', async () => {
+    const h = harness(ON);
+    const p = await signedIn(h);
+    const op = await operator(h);
+    const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
+    h.outbox.clear();
+    expect((await staff(h, op.token, id, { kind: 'note', body: 'Internal: looks like a stale session' })).status).toBe(201);
+    expect(h.outbox.list({ to: p.email })).toHaveLength(0);
+    expect((await staff(h, op.token, id, { kind: 'reply', body: 'Open Settings.\nThen tap Save.' })).status).toBe(201);
+    const [mail] = mails(h, p.email, 'support-reply');
+    expect(mail!.text).toContain('Open Settings.');
+    expect(mail!.text).toContain('Then tap Save.');
+    expect(mail!.text).toContain(`http://localhost/support/${id}`);
+    expect(mail!.subject).toBe(mail!.locale === 'ar' ? 'رد من دعم MTB3A' : mail!.locale === 'he' ? 'תשובה מהתמיכה של MTB3A' : 'Reply from MTB3A support');
+    expect(mail!.text).not.toContain('Internal');
+    h.outbox.clear();
+    expect((await post(h, `/v1/operator/support/threads/${id}/status`, op.token, { status: 'closed', outcome: 'answer' })).status).toBe(200);
+    expect(h.outbox.list({ to: p.email })).toHaveLength(0);
+  });
+
+  it('a signed-out person gets the text and no link', async () => {
+    const h = harness(ON);
+    const op = await operator(h);
+    await askPublic(h, { email: 'out@example.test', category: 'how_to', body: 'Question' });
+    const [thread] = (await read(await get(h, '/v1/operator/support/threads', op.token))).threads;
+    expect((await staff(h, op.token, thread.id, { kind: 'reply', body: 'Here is the answer.' })).status).toBe(201);
+    const [mail] = mails(h, 'out@example.test', 'support-reply');
+    expect(mail!.text).toContain('Here is the answer.');
+    expect(mail!.text).not.toMatch(/https?:/);
+  });
+
+  it('under replyName first_name the reply names the staff member', async () => {
+    const h = harness(ON);
+    const p = await signedIn(h);
+    const op = await operator(h);
+    expect((await h.app.request('/v1/operator/support/settings', { ...json({ ...(await read(await get(h, '/v1/operator/support/settings', op.token))), replyName: 'first_name' }, withSession(op.token), 'PUT') })).status).toBe(200);
+    const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
+    await staff(h, op.token, id, { kind: 'reply', body: 'Done.' });
+    const [mail] = mails(h, p.email, 'support-reply');
+    expect(mail!.subject).toMatch(/Basel/);
+  });
+
+  it('nothing is sent while the desk is off', async () => {
+    const h = harness();
+    const op = await operator(h);
+    const p = await person(h);
+    const thread = await h.store.support.createThread({
+      thread: { userId: p.id, organizationId: null, requesterEmail: null, locale: 'en', category: 'other', priority: 'P2', channel: 'web', context: null, replyBy: new Date('2026-10-28T09:00:00Z'), lastMessageAt: h.clock.now, incidentLink: null, createdAt: h.clock.now },
+      message: { authorKind: 'person', authorUserId: p.id, kind: 'message', body: 'x', draftUsed: false, createdAt: h.clock.now },
+    });
+    h.outbox.clear();
+    expect((await staff(h, op.token, thread.thread.id, { kind: 'reply', body: 'Hi' })).status).toBe(201);
+    expect(h.outbox.list()).toHaveLength(0);
+  });
+});
+
+describe('P1 alerts (AC 3, 10)', () => {
+  it('a P1 thread mails and pushes every operator at once, with no message text; a P2 thread alerts nobody', async () => {
+    const { calls, push } = recordingPush();
+    const h = harness({ ...ON, push });
+    const a = await operator(h);
+    const b = await operator(h);
+    const p = await signedIn(h);
+    calls.length = 0;
+    await ask(h, p.token, { category: 'security', body: 'Someone else signed in, order 7712' });
+    for (const op of [a, b]) {
+      const [mail] = mails(h, op.email, 'support-alert-p1');
+      expect(mail).toBeDefined();
+      expect(mail!.text).toContain('docs/operations/incident-procedure.md');
+      expect(mail!.text).not.toContain('7712');
+      expect(mail!.text).toMatch(/\/operator\/support\//);
+    }
+    const alerts = calls.filter((c) => c.request.kind === 'support_alert');
+    expect(alerts.map((c) => c.userId).sort()).toEqual([a.id, b.id].sort());
+    expect(alerts[0]!.request).toMatchObject({ vars: { stage: 0 }, data: { threadId: expect.any(String) } });
+    expect(JSON.stringify(alerts)).not.toContain('7712');
+    h.outbox.clear();
+    calls.length = 0;
+    await ask(h, p.token, { category: 'how_to', body: 'How do I?' });
+    expect(h.outbox.list({ to: a.email }).filter((m) => m.template !== 'support-received')).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('the sweep (AC 4, 5, 6)', () => {
+  it('is a job route: 401 without the token, 404 while the desk is off', async () => {
+    const on = harness(ON);
+    expect((await on.app.request(SWEEP, { method: 'POST' })).status).toBe(401);
+    expect((await sweep(on)).status).toBe(200);
+    expect((await sweep(harness({ productNews: { enabled: false, hebrew: false } }))).status).toBe(404);
+  });
+
+  it('nudges all operators once at due soon and once at late, and a second run sends nothing more', async () => {
+    const { calls, push } = recordingPush();
+    const h = harness({ ...ON, push });
+    const a = await operator(h);
+    const b = await operator(h);
+    const p = await signedIn(h);
+    await ask(h, p.token, { category: 'how_to', body: 'How?' });
+    h.outbox.clear();
+    calls.length = 0;
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0 });
+    minutes(h, 22 * 60 + 30); // Wednesday 09:30 Jerusalem: 90 working minutes left
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 1, nudgedLate: 0, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0 });
+    for (const op of [a, b]) expect(mails(h, op.email, 'support-nudge')).toHaveLength(1);
+    expect(mails(h, a.email, 'support-nudge')[0]!.subject).toMatch(/Reply due soon|الرد يقترب|המענה מתקרב/);
+    expect(calls.filter((c) => c.request.kind === 'support_alert' && c.request.vars.stage === 1)).toHaveLength(2);
+    minutes(h, 120); // past the reply-by
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0 });
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0 });
+    for (const op of [a, b]) expect(mails(h, op.email, 'support-nudge')).toHaveLength(2);
+  });
+
+  it('nudges the owner alone when the thread has one', async () => {
+    const h = harness(ON);
+    const a = await operator(h);
+    const b = await operator(h);
+    const p = await signedIn(h);
+    const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
+    expect((await post(h, `/v1/operator/support/threads/${id}/assign`, a.token, { ownerId: b.id })).status).toBe(200);
+    minutes(h, 22 * 60 + 30);
+    await sweep(h);
+    expect(mails(h, b.email, 'support-nudge')).toHaveLength(1);
+    expect(mails(h, a.email, 'support-nudge')).toHaveLength(0);
+  });
+
+  it('a thread already late is nudged late only, never due soon after', async () => {
+    const h = harness(ON);
+    const a = await operator(h);
+    const p = await signedIn(h);
+    await ask(h, p.token, { category: 'how_to', body: 'How?' });
+    minutes(h, 25 * 60);
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0 });
+    expect(mails(h, a.email, 'support-nudge')).toHaveLength(1);
+  });
+
+  it('leaves a thread waiting on the person alone, and nudges again after the person reopens it', async () => {
+    const h = harness(ON);
+    const a = await operator(h);
+    const p = await signedIn(h);
+    const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
+    await staff(h, a.token, id, { kind: 'reply', body: 'Try this.' });
+    minutes(h, 25 * 60);
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 0, purged: 0 });
+    const again = await passwordSignIn(h, p.email, p.password);
+    expect((await personWrites(h, again, id, 'It still fails')).status).toBe(201);
+    minutes(h, 25 * 60);
+    expect(await read(await sweep(h))).toEqual({ nudgedDueSoon: 0, nudgedLate: 1, purged: 0 });
+  });
+
+  it('purges threads whose last message is older than the retention, and keeps one exactly at the boundary', async () => {
+    const h = harness(ON);
+    const p = await person(h);
+    const cutoff = new Date('2024-10-27T09:00:00.000Z'); // 24 months before the harness clock
+    const make = (lastMessageAt: Date) =>
+      h.store.support.createThread({
+        thread: { userId: p.id, organizationId: null, requesterEmail: null, locale: 'en', category: 'other', priority: 'P2', channel: 'web', context: null, replyBy: lastMessageAt, lastMessageAt, incidentLink: null, createdAt: lastMessageAt },
+        message: { authorKind: 'person', authorUserId: p.id, kind: 'message', body: 'old', draftUsed: false, createdAt: lastMessageAt },
+      });
+    const edge = await make(cutoff);
+    const older = await make(new Date(cutoff.getTime() - 1));
+    const fresh = await make(new Date('2026-10-01T00:00:00Z'));
+    expect(await read(await sweep(h))).toMatchObject({ purged: 1 });
+    expect(await h.store.support.getThread(older.thread.id)).toBeNull();
+    expect(await h.store.support.messages(older.thread.id, { includeNotes: true })).toEqual([]);
+    expect(await h.store.support.getThread(edge.thread.id)).not.toBeNull();
+    expect(await h.store.support.getThread(fresh.thread.id)).not.toBeNull();
+  });
+
+  it('keeps threads longer when the retention setting is longer', async () => {
+    const h = harness(ON);
+    const op = await operator(h);
+    const p = await person(h);
+    const settings = await read(await get(h, '/v1/operator/support/settings', op.token));
+    expect((await h.app.request('/v1/operator/support/settings', json({ ...settings, retentionMonths: 36 }, withSession(op.token), 'PUT'))).status).toBe(200);
+    const old = new Date('2024-06-01T00:00:00Z');
+    const t = await h.store.support.createThread({
+      thread: { userId: p.id, organizationId: null, requesterEmail: null, locale: 'en', category: 'other', priority: 'P2', channel: 'web', context: null, replyBy: old, lastMessageAt: old, incidentLink: null, createdAt: old },
+      message: { authorKind: 'person', authorUserId: p.id, kind: 'message', body: 'old', draftUsed: false, createdAt: old },
+    });
+    expect(await read(await sweep(h))).toMatchObject({ purged: 0 });
+    expect(await h.store.support.getThread(t.thread.id)).not.toBeNull();
+  });
+});

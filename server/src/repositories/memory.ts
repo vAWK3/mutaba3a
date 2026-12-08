@@ -6520,7 +6520,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-1230 (ADR-445): the learned profile per person and when it was computed, with the job's batch pick. */
   private readonly momentProfileMap = new Map<string, { profile: Record<string, unknown>; computedAt: Date }>();
   /** MUT-1240: the support desk. */
-  readonly support = new MemorySupport((id) => this.people.get(id));
+  readonly support = new MemorySupport((id) => this.people.get(id), () => this.people.values());
   /** MUT-1233: the monthly product-news issues. */
   readonly productNews = new MemoryProductNews(
     () => this.people.values(),

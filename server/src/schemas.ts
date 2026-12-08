@@ -7751,6 +7751,9 @@ export const DailyCheckinSweepSummarySchema = z
   .object({ looked: z.number().int(), due: z.number().int(), sent: z.number().int(), skipped: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })
   .openapi('DailyCheckinSweepSummary');
 
+/** MUT-1374: what the support desk's sweep did: nudges sent at each stage and threads purged. */
+export const SupportSweepSummarySchema = z.object({ nudgedDueSoon: z.number().int(), nudgedLate: z.number().int(), purged: z.number().int() }).openapi('SupportSweepSummary');
+
 export const VatPeriodSweepSummarySchema = z
   .object({ looked: z.number().int(), announced: z.number().int(), followUps: z.number().int(), digests: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })
   .openapi('VatPeriodSweepSummary');

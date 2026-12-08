@@ -161,5 +161,19 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
     setSupportName: async (userId, name) => {
       await db().user.updateMany({ where: { id: userId }, data: { supportName: name } });
     },
+
+    operators: async () =>
+      (await db().user.findMany({ where: { operatorAt: { not: null }, status: 'ACTIVE' }, select: { id: true, email: true, locale: true }, orderBy: { email: 'asc' } })).map((u) => ({ userId: u.id, email: u.email, locale: u.locale as UserLocale })),
+
+    nudgeCandidates: async () => (await db().supportThread.findMany({ where: { status: 'open', OR: [{ nudgedAt: null }, { lateNudgedAt: null }] }, orderBy: [{ replyBy: 'asc' }, { id: 'asc' }] })).map(toThread),
+
+    claimNudge: async ({ threadId, stage, at }) => {
+      if (stage === 'due_soon') return (await db().supportThread.updateMany({ where: { id: threadId, status: 'open', nudgedAt: null }, data: { nudgedAt: at } })).count > 0;
+      const claimed = (await db().supportThread.updateMany({ where: { id: threadId, status: 'open', lateNudgedAt: null }, data: { lateNudgedAt: at } })).count > 0;
+      if (claimed) await db().supportThread.updateMany({ where: { id: threadId, nudgedAt: null }, data: { nudgedAt: at } });
+      return claimed;
+    },
+
+    purgeBefore: async (cutoff) => (await db().supportThread.deleteMany({ where: { lastMessageAt: { lt: cutoff } } })).count,
   };
 }

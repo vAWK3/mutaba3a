@@ -1,4 +1,6 @@
 import type { UserLocale } from '../repositories/ports.js';
+import type { SupportPriorityLevel } from '../support/clock.js';
+import type { SupportCategory } from '../support/priority.js';
 
 /**
  * MUT-359 (ADR-159 §5): the transactional-mail port. Callers name a template, a language and its variables; the
@@ -80,6 +82,11 @@ export const TEMPLATE_IDS = [
   'move-notice',
   // MUT-1233 (epic MUT-1222): the monthly product-news email, approved per month by an operator; an advertisement (s.30A).
   'product-news',
+  // MUT-1374 (epic MUT-1238, ADR-474): the support desk's mail: the acknowledgement, a staff reply, a P1 alert and a nudge.
+  'support-received',
+  'support-reply',
+  'support-alert-p1',
+  'support-nudge',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -178,7 +185,37 @@ export interface PilotEndMailVars {
 /** MUT-1233: a piece of a product-news paragraph: plain text, or a link's address (read left to right). */
 export type NewsInline = string | { ltr: string };
 
+/**
+ * MUT-1374 (ADR-474, ADR-159 §5 override log): the support mails name a reply-by day and time (Asia/Jerusalem, 24-hour; a
+ * calendar day and a clock time, never a money date) and, to operators, a priority and the working time left. Never a
+ * message's text except in `support-reply`, where it is the staff's own reply to that person (plain lines, escaped by
+ * the frame), and never an address or a name of the person.
+ */
+export interface SupportReplyBy {
+  day: CalendarDay;
+  /** "HH:MM", 24-hour, in the desk's time zone. */
+  time: string;
+}
+
+/** To an operator: category, priority, when the reply is due, the working minutes left (null once late) and the console link. No text. */
+export interface SupportAlertMailVars {
+  category: SupportCategory;
+  priority: SupportPriorityLevel;
+  replyBy: SupportReplyBy;
+  minutesLeft: number | null;
+  link: string;
+  /** A security thread: the incident procedure's path in the repo, shown as text. */
+  incidentProcedure: string | null;
+}
+
 export interface TemplateVars {
+  /** MUT-1374 (D11): the acknowledgement. The reply-by time only; never the person's text or subject (the public Ask must not relay ours with theirs). */
+  'support-received': { replyBy: SupportReplyBy };
+  /** MUT-1374: a staff reply as plain lines. `staffName` null = the team (replyName `team`). `link` null for a signed-out person. */
+  'support-reply': { staffName: string | null; lines: string[]; link: string | null };
+  'support-alert-p1': SupportAlertMailVars;
+  /** MUT-1374: `due_soon` (under a quarter of the promise left) or `late`. */
+  'support-nudge': SupportAlertMailVars & { stage: 'due_soon' | 'late' };
   /**
    * MUT-1233 (ADR-159 §5 exception, like `accountant-message`): the issue's words, written by an operator and approved for the
    * month: `subject` is the operator's line (the template adds «פרסומת:» and the month), `headline` the Markdown's first heading

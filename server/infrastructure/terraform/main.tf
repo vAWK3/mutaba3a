@@ -64,6 +64,8 @@ locals {
   moments_learn_job = "mutaba3a-moments-learn${local.suffix}"
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
+  # MUT-1374 (ADR-474): the support desk's reply-clock sweep, every 10 minutes.
+  support_sweep_job = "mutaba3a-support-sweep${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
   trial_mail_enabled = var.mailer == "resend" && var.stripe_enabled && var.billing_gate_enabled
   # MUT-1104 (ADR-388): the daily pilot-end mails need mail, Stripe (the per-tester offer and the Subscribe step) and PILOT_END.
@@ -1984,6 +1986,37 @@ resource "google_cloud_scheduler_job" "daily_checkin_sweep" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/daily-checkin/sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1374 (ADR-474): the support desk's reply-clock sweep, every 10 minutes: one mail and push to the thread's owner (or every
+# operator) when a reply is close to its time and again when it is late, once each (nudged_at, late_nudged_at), and the purge of
+# threads past retention. Only with support_desk; a retry or a second run changes nothing.
+resource "google_cloud_scheduler_job" "support_sweep" {
+  count = var.support_desk ? 1 : 0
+
+  project          = var.project_id
+  name             = local.support_sweep_job
+  region           = var.region
+  description      = "Support desk reply-clock nudges and retention purge (MUT-1374)."
+  schedule         = "*/10 * * * *"
+  time_zone        = "Etc/UTC"
+  attempt_deadline = "180s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 1
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/support/sweep"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

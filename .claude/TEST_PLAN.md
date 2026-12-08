@@ -6017,3 +6017,14 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## MUT-1433: Arabic vocabulary (2026-12-08)
 - `scripts/i18n/glossary-lint.test.mjs`: wrong word in either direction fails; the portal Arabic dictionary passes. Root suites over `src/hosted`, `src/lib`, `src/content`, `src/pages` and server suites over statements, period-pack, expenses, support, email re-run green; guides:check and help-review clean.
+
+## MUT-1374 — Support mail, P1 alerts and the reply-clock sweep (2026-12-08)
+| Layer | File | Covers |
+|---|---|---|
+| Unit | `server/src/email/__tests__/support-templates.test.ts` | the four templates in ar, en, he: reply-by day (Levantine) and 24-hour time, no promise sentence, team or staff name, no link for a signed-out person, RTL, HTML escaped, alerts with category, priority, time, console link and the incident path |
+| Unit | `server/src/email/__tests__/templates.test.ts`, `templates-he.test.ts`, `mailer.test.ts` | every id has a sample, subject and Hebrew copy; no amount or date outside the allowed list |
+| Unit | `server/src/support/__tests__/sweep.test.ts` | `nudgeStageOf` across the due-soon and late boundaries (fake clock, weekend), never twice, waiting and closed left alone; `retentionCutoff`; `localClockOf`; push copy |
+| Route | `server/src/__tests__/support-mail.test.ts` | acknowledgement (signed in, signed out, no text, 3 an hour); reply mail (text, link, note and close send nothing, first_name); desk off sends nothing; P1 fan-out to two operators (mail and push, no text), P2 alerts nobody; sweep 401/404/200, idempotent across runs, owner only, late only, waiting thread, reopen nudges again; retention at exactly 24 months and with a longer setting |
+| Guard | `server/src/auth/__tests__/store-guard.test.ts` | the four new repository methods are the operator's |
+| QA | `portal-selfservice.support.ack-mail`, `.nudge` | live dev API, dev outbox, the job route (written; recorded in the release QA run) |
+

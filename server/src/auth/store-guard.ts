@@ -237,6 +237,11 @@ export const STORE_ACCESS: StoreAccess = {
     deleteSavedReply: 'operator',
     staffNames: 'sessionOnly',
     setSupportName: 'operator',
+    // MUT-1374: the alerts' recipients, the nudge sweep and the retention purge are the job's (unguarded base store).
+    operators: 'operator',
+    nudgeCandidates: 'operator',
+    claimNudge: 'operator',
+    purgeBefore: 'operator',
   },
   productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
