@@ -9108,6 +9108,17 @@ Plan `.claude/designs/mut-1238/plan.md` D16; MUT-1244 plan comment. Builds on AD
 ## ADR-473: Issuing is owner or bookkeeper; issuer settings stay with the owner (MUT-1260), 2026-12-07
 Basel, 2026-12-04 (MUT-1260). Overrides the owner-only gate on issuing writes. `issuingProfileOf` takes `'read' | 'issue' | 'settings'`: `issue` (documents, original PDF, cancel a payment request, documents-due writes) passes the owner or a BOOKKEEPER member (`canIssueOn`); `settings` (issuer, defaults, logo, numbering, starting numbers, intro-seen) stays `ownsProfile`. A submitter never issues. One helper, no per-route role lists (FIRM_ROLE_MATRIX `issuing` row).
 
+## ADR-480: The portal's support desk opens over any page by URL key; the signed-out door waits for the server to name it (MUT-1384, epic MUT-1238), 2026-12-08
+Number: renumber at merge if another branch took 480. Builds on ADR-470, ADR-476 §9, ADR-479.
+
+1. **Ask and the thread are shell overlay keys** (`ask`, `askGuide`, `askError`, `askCategory`, `thread` in `SHELL_OVERLAY_KEYS`), like `?guide=`. Each opening is its own history entry; Back closes it, and from a guide returns to the guide. `/support/{id}` redirects to the first profile's Home `?thread=` (no "last open profile" is kept anywhere; the first profile is what `/` already uses).
+2. **The context pack is built in the client** and holds a route pattern, never an address; the failed request's id travels in the URL key `askError` (an opaque server id, no personal data) so a reload keeps it.
+3. **Save failures:** where the desk is on, a save that failed for no reason the person can fix (offline, 5xx, unknown) shows «لم يُحفظ.» with Ask for help in the form instead of the toast; field, conflict, lapse and role errors keep their own wording. With the desk off nothing changes.
+4. **Signed out:** the drawer can post to `POST /v1/support/public` over the network, but its doors appear only when `GET /v1/self-service` names `support: true`. No server sends it yet; until one does, signed out shows no door (an ask that could only 404 is never offered).
+5. **Reply dot** reads `/v1/me.supportUnread` only (ADR-479); absent = none. Opening a thread invalidates `/v1/me`.
+
+**Consequences:** contract 2.48.0. A follow-up adds `support` to the self-service doors for AC16.
+
 ## ADR-479: `supportUnread` on /v1/me is one EXISTS over the person's threads, present only while the desk is on (MUT-1464, epic MUT-1238), 2026-12-08
 Plan `.claude/designs/mut-1384-1241/plan.md` §6 G2. Builds on ADR-470. Number: renumber at merge if another branch took 479.
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { infiniteQueryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { infiniteQueryOptions, useInfiniteQuery } from '@tanstack/react-query';
 import { useMeOrNull } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { supportApi, type SupportThreadList } from './supportApi';
@@ -36,23 +36,13 @@ export function useSupportThreads(enabled: boolean) {
 }
 
 /**
- * AC14: a team reply the person hasn't opened. `/v1/me` names it (`supportUnread`, MUT-1464); until a server sends that
- * field, the first page of the list answers instead (one call, refreshed with the list).
+ * AC14: a team reply the person hasn't opened, from `/v1/me` `supportUnread` (MUT-1464, ADR-479): present only while
+ * the desk is on, absent (read as none) otherwise. Opening a thread marks it seen and asks /v1/me again.
  */
 export function useSupportUnread(): boolean {
-  const me = useMeOrNull() as (ReturnType<typeof useMeOrNull> & { supportUnread?: boolean }) | null;
+  const me = useMeOrNull();
   const enabled = useSupportEnabled();
-  const fromMe = me !== null && Object.hasOwn(me, 'supportUnread');
-  const list = useQuery({
-    queryKey: [...SUPPORT_THREADS_KEY, 'first'],
-    queryFn: ({ signal }) => supportApi.list(null, signal),
-    enabled: enabled && !fromMe,
-    retry: false,
-    staleTime: THREAD_POLL_MS,
-  });
-  if (!enabled) return false;
-  if (fromMe) return me?.supportUnread === true;
-  return list.data?.threads.some((thread) => thread.unread) ?? false;
+  return enabled && me?.supportUnread === true;
 }
 
 export type DotPhase = 'in' | 'out' | null;

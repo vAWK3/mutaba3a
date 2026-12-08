@@ -42,7 +42,8 @@ import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { ReceiptBillForm } from '../../components/bills/ReceiptBillForm';
 import { billsVisible, billsWritable } from '../../data/billRules';
 import { useIsLocalMode } from '../../session/mode';
-import { SaveFailedBanner, useSaveFailure } from '../../support/SaveFailedBanner';
+import { SaveFailedBanner } from '../../support/SaveFailedBanner';
+import { useSaveFailure } from '../../support/saveFailure';
 
 /**
  * One receipt's review page (MUT-260 D1, layout B): the original large on one side, the expense form on the other

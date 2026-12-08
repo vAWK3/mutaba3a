@@ -29,7 +29,8 @@ import { ClosedMonthNotice } from './ClosedMonthNotice';
 import { closedMonthOf } from '../data/closeRules';
 import { useOptionalProfile } from '../session/me';
 import { useReceiptsAvailability } from '../data/receiptQueries';
-import { SaveFailedBanner, useSaveFailure } from '../support/SaveFailedBanner';
+import { SaveFailedBanner } from '../support/SaveFailedBanner';
+import { useSaveFailure } from '../support/saveFailure';
 
 export type { HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 

@@ -31,7 +31,8 @@ import { usePendingPicks } from './usePendingPicks';
 import { mapIncomeError } from './incomeApiErrors';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { SaveFeedbackIcon } from '../../components/icons/SaveFeedbackIcon';
-import { SaveFailedBanner, useSaveFailure } from '../support/SaveFailedBanner';
+import { SaveFailedBanner } from '../support/SaveFailedBanner';
+import { useSaveFailure } from '../support/saveFailure';
 import { saveFeedbackPreset } from '../../lib/motion/saveFeedbackPreset';
 import {
   DETAIL_FIELDS,

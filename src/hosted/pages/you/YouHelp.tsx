@@ -5,7 +5,7 @@ import { Skeleton } from '../../components/QueryView';
 import { RowButton, RowGroup } from '../../components/YouRows';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { useSupportEnabled } from '../../support/useSupport';
-import { useSignedOutSupport } from '../../support/SignedOutAsk';
+import { useSignedOutSupport } from '../../support/useSignedOutSupport';
 import { useIsLocalMode } from '../../session/mode';
 import { AskForHelpRow, YourQuestions } from '../../support/YourQuestions';
 

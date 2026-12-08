@@ -18,7 +18,7 @@ const THREAD = '44444444-4444-4444-8444-444444444444';
 const PAGE = `/p/${ORG_B}/payments`;
 const personal = profile({ id: ORG_B, name: 'Personal', isPersonalDefault: true, owned: true, type: 'PERSONAL', writerOfRecord: null });
 
-function account(extra: Partial<Me> & { supportUnread?: boolean } = {}, features: string[] = ['support'], locale: 'en' | 'ar' = 'en'): Me {
+function account(extra: Partial<Me> = {}, features: string[] = ['support'], locale: 'en' | 'ar' = 'en'): Me {
   const base = me([personal], locale);
   return { ...base, ...extra, user: { ...base.user, features } } as Me;
 }
@@ -37,7 +37,8 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 
 const thread = (over: Record<string, unknown> = {}) => {
-  const { preview: _preview, ...rest } = row(over);
+  const rest: Record<string, unknown> = row(over);
+  delete rest.preview;
   return {
     ...rest,
     messages: [
@@ -317,10 +318,11 @@ describe('the reply dot (AC14)', () => {
     expect(help.querySelector('.hp-section-tab-dot')).not.toBeNull();
   });
 
-  it('falls back to the list while /v1/me has no field', async () => {
-    portal(PAGE, account(), { 'GET /v1/support/threads': () => ok({ threads: [row({ unread: true })], nextCursor: null }) });
+  it('no dot when /v1/me says nothing is unread, without asking for the list', async () => {
+    const { api } = portal(PAGE, account({ supportUnread: false }));
     const island = await screen.findByRole('link', { name: /^You/ });
-    await waitFor(() => expect(island.querySelector('.hp-island-dot')).not.toBeNull());
+    expect(island.querySelector('.hp-island-dot')).toBeNull();
+    expect(api.count('GET /v1/support/threads')).toBe(0);
   });
 
   it('no dot with the desk off', async () => {

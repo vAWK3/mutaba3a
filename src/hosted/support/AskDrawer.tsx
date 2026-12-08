@@ -229,7 +229,6 @@ export function AskDrawer({ door, guideId, errorRequestId, category: chosen, sig
                 id={id}
                 className="input hp-support-text"
                 dir="auto"
-                // eslint-disable-next-line jsx-a11y/no-autofocus -- AC3: step 2 is for writing
                 autoFocus
                 maxLength={SUPPORT_BODY_MAX}
                 placeholder={t('hosted.support.ask.placeholder')}

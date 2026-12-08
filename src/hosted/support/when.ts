@@ -19,8 +19,9 @@ export interface ReplyByWhen {
   day: string;
 }
 
+/** A calendar day (`YYYY-MM-DD`) as a day count, to tell today, tomorrow and a week apart. */
 function dayNumber(isoDay: string): number {
-  return Date.UTC(Number(isoDay.slice(0, 4)), Number(isoDay.slice(5, 7)) - 1, Number(isoDay.slice(8, 10))) / DAY_MS;
+  return Date.parse(`${isoDay}T00:00:00Z`) / DAY_MS;
 }
 
 function daysApart(at: Date, now: Date, zone: string): number {

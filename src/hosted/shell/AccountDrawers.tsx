@@ -17,7 +17,7 @@ import { ReceiptEmailDrawer } from '../components/ReceiptEmailDrawer';
 import { PilotWelcomeDrawer } from '../components/PilotWelcomeDrawer';
 import { GuideDrawer } from '../components/GuideDrawer';
 import { SupportDrawers } from '../support/SupportDrawers';
-import { useSignedOutSupport } from '../support/SignedOutAsk';
+import { useSignedOutSupport } from '../support/useSignedOutSupport';
 
 /**
  * The shell's account-menu drawers (MUT-237), on every page, beside `ProfileDrawers`.
