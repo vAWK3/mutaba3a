@@ -5,10 +5,13 @@ bar Home · Income · Expenses · Customers; Expenses views To review · Bills �
 Owed · Received · To issue · Documents; phone Capture home, top bar Account · Out · In, floating bar), MUT-1401 ux §13 and
 cheques C10, MUT-1402 ux (How was it paid?, Bills, payment accounts), MUT-1067 (email-in; the word To review), MUT-507/509
 (invoice copies), portal and phone `DESIGN.md`, Confluence "Intake and triage terms (MUT-1444)", memory rules.
-Wireframes: `wireframes.html` (A, B, C; desktop portal and phone side by side; en/ar/he; light/dark; states).
+Wireframes: `wireframes.html` now shows **refined A only** (desktop portal and phone side by side; en/ar/he;
+light/dark; states). B and C as Basel saw them are in git at 44dca4dd7.
 
-**Status: waiting for Basel's pick (A, B or C).** Everything marked *(A)* below is the recommended alternative; B and C
-differences are noted where they change a flow.
+**Status: Basel picked A (2026-12-08, inbox item mut-1444-1208194149).** His answers: the name stays To review,
+widened to in and out; an item with no profile shows in each of the person's profiles with "Which profile?", and
+co-owners never see each other's items; Income's invoice-copy To review (MUT-509) is absorbed; Later answers stay in
+Books check. **§11 (A refined) wins over anything above it.** §1–§10 are kept as the record of what he chose from.
 
 ---
 
@@ -402,3 +405,103 @@ Skipped: Books check flows (engine unchanged), Bills/Needs receipt views (they d
 **Recommendation: A**, with C's Next/Previous inside the review drawer (decision 9). It is the only one that gives the
 unclear cheque and PDF a place without a new name, keeps Basel's four-item bar and Income views, and keeps one count.
 The one thing Basel must see in A is the phone mark replacing the Out badge (challenge 2).
+
+---
+
+## 11. A refined (after Basel's pick)
+
+### 11.1 Changes that alter what Basel picked (send back together)
+
+1. **Phone: the To review count is its own mark on Capture's top bar; Out no longer carries a badge** (changes MUT-1441's
+   shell as picked: "Account · Out (To review badge) · In" becomes "Account · [Inbox mark + n] · Out · In"). The mark
+   is the Inbox icon from our set with the count and shows only when something waits. He saw this in A; it is listed
+   here because it changes his earlier shell pick.
+2. **Income › Invoices goes away** (the MUT-509 chip on Income today: Owed · Invoices · Received · To issue · Documents).
+   - Copies waiting → To review, filter Income. `/p/:id/owed/invoices` redirects to `/p/:id/review?view=income`.
+   - Registered copies (today's Invoices › Registered / All) → **Income › Documents**, filter "Issued elsewhere"
+     (the MUT-647 links already list there).
+   - The copies address drawer (`?copies=1`, MUT-1297) → the profile chip › **This profile** (it belongs to the
+     profile, Model 2), plus the To review page's upload menu.
+   - The matching suggestion (attach to an Owed / new income / settle) stays in the invoice copy's own review drawer.
+     On the row it shows as what was read ("Haddad Café · 1043 · ₪540.00"), not as a chip.
+   - Income keeps Basel's four views, Owed · Received · To issue · Documents, with one quiet line above them,
+     "To review · n ›", shown only when income items wait.
+3. **Expenses › To review becomes a filtered door**, `/p/:id/review?view=expenses`. It is the same list and the same
+   drawer, with the questions on top. Its All / Income / Expenses chips are the door: All or Income leave for
+   `/p/:id/review`. The gallery's cards layout and zip stay as a layout toggle and an action on the same list.
+   Today's `/p/:id/expenses?view=review` and `/expenses/receipts` redirect there.
+4. **The review drawer walks the list** (C's strength, as proposed in decision 9): ‹ · "3 of 16" · › in the header,
+   J/K, Enter confirms a clean item, and after Confirm the drawer moves to the next item instead of closing. Order =
+   the list's order (questions first).
+5. **Home pill dot.** A small accent dot on the Home pill item while anything waits, shown on every page except Home
+   and To review itself (where the count is already in view). Hidden at zero.
+6. **Phone question rows put their two answers under the row, full width, 44 pt** (Income · Expense; Business ·
+   Personal). In the wireframe Basel saw they sat at the row's end at 34 px.
+
+Not a change, stated for the record: while the drawer is open the toast moves to the inline start (DESIGN.md toast
+rule), so Undo never covers Confirm.
+
+### 11.2 Refined A, surface by surface
+
+| Surface | Refined A |
+|---|---|
+| Portal route | `/p/:id/review?view=all\|income\|expenses`; `?review=<id>` opens the drawer (URL key, drawer-first) |
+| Portal entries | Home lane (cards without amounts, See all); Home pill dot; Expenses › To review (filtered door); Income line "To review · n ›" |
+| Portal list | chips All · Income · Expenses with counts; Select ready; Upload; Filter (source, date); groups "Income or expense? · n", "Which profile? · n", then the rest, newest first |
+| Drawer | wide (1040) for a file beside its original; 480 for a typed Unsorted entry. Header ‹ "i of n" ›, source mark; route strip Kind · Direction · Profile; footer Remove · Confirm (Keep here for Also in) |
+| Phone | Capture top bar: Account · [Inbox mark + n] · Out · In. Mark → To review list (same chips and groups); row → review sheet; swipe end = Confirm (clean only), swipe start = Remove |
+| iPad | list + detail split (MUT-966): the list pane is the phone list, the detail pane the review sheet's content; J/K/Enter on a hardware keyboard |
+
+### 11.3 apple-design pass (refined A)
+
+| # | Finding → what refined A does | Principle |
+|---|---|---|
+| 1 | Confirm, the two answers and the profile choice react on press (scale .97, 100 ms). The row starts leaving on the same frame as the tap, not after the server answers (the list is optimistic; failure brings the row back with the error chip). | Response: feedback on pointer-down |
+| 2 | After Confirm in the drawer, the next item slides in from the same side the drawer came from. The list behind closes up. Closing returns the drawer to the inline end it came from, and focus goes back to the row that opened it. | Spatial consistency: enter and exit along the same path |
+| 3 | The walk inside the drawer (‹ i of n ›, J/K, Enter) means 30 items take 30 decisions, not 30 open-close cycles. | Simplicity: fewer steps; flexibility: desktop = deep workflows |
+| 4 | No "are you sure?" anywhere. Confirm, Remove, bulk and answers all have a 6 s Undo toast with a drain bar. The toast sits at the inline start while the drawer is open so it never covers Confirm. | Agency: forgiveness over confirmation |
+| 5 | One count per surface, hidden at zero: the phone mark, the Home dot, the lane. No push. "Nothing to review." is quiet and has no celebration (the T4 still is optional). | Purpose; delight comes from the other seven, not confetti |
+| 6 | Each row names exactly one gap ("Missing date", "Couldn't read", "Also in Personal") or asks one question. Never "Needs attention". | Wayfinding; direct, specific labels |
+| 7 | The question is the group heading, so the most important rows are on top and need no new word. | Hierarchy (simplicity, not minimalism) |
+| 8 | Phone question rows get full-width 44 pt answers under the row (they sat at the row's end at 34 px). Every row action is 44 pt on both surfaces. | Accessibility: targets; one-handed reach |
+| 9 | Swipe to confirm on the phone tracks the finger 1:1, commits on release velocity (not position), rubber-bands on rows that can't be confirmed (a chip or a question), and Undo comes back along the same path. | Direct manipulation; interruptibility; rubber-banding |
+| 10 | The re-route (kind/direction/profile) cross-fades the form while the original stays still. The person's eye stays on the paper, and the file and the read are visibly kept. | Hint in the direction of the change; craft |
+| 11 | "Reading…" rows appear on the frame the file lands and fill in place when the read arrives. There is no spinner over the list. | Feedback: status, continuous |
+| 12 | Haptics on the phone: light on swipe commit, success once on bulk confirm, none on Remove. No sound. | Multimodal: causality, utility |
+| 13 | Reduced motion: row leave, form swap and drawer advance become 150 ms cross-fades. Reduced transparency: the glass chrome becomes solid `--surface`. Increased contrast: chips get a 1 px `--border-strong`. | Reduced motion and accessibility |
+| 14 | RTL is designed, not mirrored: the swipe directions follow the reading direction (end = Confirm), the ‹ › walk mirrors, the source marks and amounts stay `<bdi>`, and questions read as people ask them («دخل أم مصروف؟»). | Familiarity; Arabic first |
+| 15 | VoiceOver: a row reads "Al-Quds Stationery, 86 shekels 40, 3 December, receipt, scan. Confirm." A question row reads its question first. The drawer announces "3 of 16". The phone mark reads "To review, 16". | Accessibility; wayfinding |
+
+### 11.4 State inventory for the moments pass
+
+| Surface | States | Placeholder |
+|---|---|---|
+| Phone Capture top bar | no mark (0); mark + n; mark + n + offline | — |
+| Home lane (portal) | hidden (0); 1–6 cards; > 6 → See all; first card is a question | — |
+| Home pill dot | off (0, or on Home / To review); on | — |
+| To review list | loading; loaded; filtered; question groups; select mode; reading row; error chip row; queued (offline) row; empty; unreachable; signed out | **T4** still: inbox zero |
+| Row | reading; clean; missing chip; question (direction); question (profile); statement; batch; confirming; leaving; restored by Undo (flash) | **T1** icon: camera (Scan); **T2** icon: statement; **T3** icon: cheque (kind chip); **T5** motion: row leaves |
+| Review drawer / sheet | loading; ready; read failed; Also in / Already here banner; closed month; re-routing; saving; advancing to next; last item → empty | **T6** motion: re-route form swap |
+| Bulk | n selected; m clean; confirmed (toast with "k need you") | **T7** haptic: bulk confirm (phone) |
+| Toast | filed / n filed / removed / moved / answered, each with Undo | — |
+
+### 11.5 Final placeholders (T1–T7)
+
+- **T1 icon: camera / scan.** Missing from both sets; shared with MUT-1401 D2. Used for the Scan source mark and Capture's Scan.
+- **T2 icon: statement.** Missing; the source mark for statement rows.
+- **T3 icon: cheque.** Missing; the cheque kind chip, shared with MUT-1443.
+- **T4 still: inbox zero.** Optional, quiet; the moments pass decides whether it earns its place.
+- **T5 motion: a confirmed row leaves** (the slide toward its direction's side, the list closes up; reduced motion: fade).
+- **T6 motion: re-route in place** (the form cross-fades and the original stays still).
+- **T7 haptic: bulk confirm and swipe commit** (phone).
+- C's T8 (card stack) is dropped.
+
+### 11.6 QA additions for the refinement
+
+- `portal.review.drawer-walk`: from Al-Quds Stationery, › shows the next item, "4 of 16" → "5 of 16"; Enter confirms
+  and the drawer shows the next item.
+- `portal.review.income-invoices-redirect`: `/owed/invoices` opens To review filtered to Income. Registered copies are
+  in Documents › Issued elsewhere.
+- `portal.review.home-dot`: on Expenses the Home pill has the dot while items wait; at zero it is gone.
+- `ios.review.question-answers`: the cheque row's Income and Expense buttons are full width under the row.
+Re-records added: `invoices.*` (page removed, redirect), `ios.capture.top-bar-and-target` (mark replaces the Out badge).
