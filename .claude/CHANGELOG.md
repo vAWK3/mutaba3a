@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — QA batch: a co-owner's Billing has no Subscribe; pilot specs follow the copy (MUT-1106)
+**Why:** QA from main failed `portal.pilot.pilot-co-owner`: the co-owner's Billing drawer showed Subscribe and the launch-offer line though MUT-1106 says a co-owner sees no plan action.
+- **App:** `BillingDrawer.tsx` renders neither the offer line nor the action while the co-owner's «Managed by» note shows.
+- **Specs:** `pilot-end.spec.ts` clears the 3-day hide before the 5-days step (20 days pass between those steps) and reads the checkout's current "₪445.00 for the first year instead of ₪890.00" line.
+
 ## 2026-12-08 — Portal icons come from the set; keypad mirrored; a guard against new inline icons (MUT-1465, epic MUT-1404)
 **Why:** Basel's rule (2026-12-08): every icon is from our own icon set. Stacked on MUT-1432.
 - **Replaced:** `InfoIcon`, `AlertIcon` (now `ErrorIcon`), `LockIcon` and the Reports corner's `ChartIcon` (now `InsightsIcon`) in `src/hosted/components/Icons.tsx` are the set's components in all 76 callers, keeping the `hp-banner-icon` / `hp-chart-icon` classes.

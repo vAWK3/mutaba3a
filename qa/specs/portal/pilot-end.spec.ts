@@ -76,6 +76,8 @@ test('The Home line counts down: calm from 30 days, butter from 7, and no Hide i
   });
 
   await step('With 5 days left the line is back in butter, counting the days', async () => {
+    // The 3-day hide pressed 20 days ago has run out: this device's remembered hide is gone.
+    await page.evaluate(() => localStorage.removeItem('mutaba3a-pilot-line-hidden'));
     await seed({ pilot: { stage: 'd7', endsAt: iso(5) } }, own(iso(5))).open(page, `/p/${OFFICE_A}`, 'en', { chooseLanguage: false });
     const line = page.getByTestId('pilot-end-line');
     await expect(line).toContainText(/^5 days left · ends /);
@@ -138,7 +140,7 @@ test('Choose a plan opens the plan they were granted, yearly, with their own off
     const subscribe = page.getByRole('dialog', { name: 'Subscribe' });
     await expect(subscribe.getByRole('radio', { name: /^Business/ })).toBeChecked();
     await expect(subscribe.getByText(/First year ₪445\.00/)).toBeVisible();
-    await expect(subscribe.getByText(/You['’]ll pay ₪445\.00 for the first year/)).toBeVisible();
+    await expect(subscribe.getByText(/₪445\.00 for the first year instead of ₪890\.00/)).toBeVisible();
   });
 
   await step('The same from a mail link, at 375 px', async () => {
