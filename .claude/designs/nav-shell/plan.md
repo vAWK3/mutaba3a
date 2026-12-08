@@ -287,3 +287,11 @@ Why 1: the accountant's two binders in everyday words, Income is already a secti
 - **Wave 1 (shell; words land when pick 2 is answered):** MUT-1430 portal shell B (S, sonnet), MUT-1441 phone bar + ✦ sheet (M, sonnet), MUT-1433 زبون/عميل + words (S), MUT-1442 phone words (S).
 - **Wave 2:** MUT-1413 In list (M), MUT-1418 Out list = bills + receipts (M), MUT-1419 (S), MUT-1432 (S).
 - **Wave 3 (after pick 1 and MUT-1417):** MUT-1448 bills on every business profile + the receipt ask on payment + CARD/CHEQUE (L, opus), then MUT-1420 (M, sonnet: routes to Bill or Expense), MUT-1423 (S: views over existing lists), MUT-1421 (M), MUT-1422 (M), MUT-1414 (L, opus), MUT-1443 → MUT-1415 + MUT-1424 (L, opus).
+
+## 13. Revision 3: Basel's picks (2026-12-08)
+
+- **Categories: A.** Bills on every business profile; Expenses = bills (payable) + receipts (paid); paying a bill asks for its receipt (MUT-1448).
+- **Words: option 1.** Bar Home · Income · Expenses · Customers (ar الرئيسية · الدخل · المصاريف · الزبائن; he ראשי · הכנסות · הוצאות · לקוחות). Expenses views To review · Bills · Receipts · Needs receipt (ar للمراجعة · فواتير · إيصالات · ينقصها إيصال; he לבדיקה · חשבונות · קבלות · חסרה קבלה). Income views Owed · Received · To issue · Documents (ar المستحق · المستلَم · للإصدار · المستندات; he חוב פתוח · התקבל · להפקה · מסמכים). Special features: ميزات خاصة / תכונות מיוחדות.
+- **Planned (build order):** MUT-1433 S sonnet, MUT-1430 S sonnet, MUT-1442 S sonnet, MUT-1441 M sonnet, MUT-1413 M sonnet, MUT-1418 M sonnet, MUT-1419 S sonnet, MUT-1448 L opus.
+- **Backlog:** MUT-1432 (waits on MUT-1445); wave 3 MUT-1420, 1421, 1423, 1422 (after MUT-1448); MUT-1414, MUT-1416, MUT-1443 → MUT-1415 + MUT-1424 wait on MUT-1417.
+- Needs receipt widening counts only expenses since the switch or with a method that expects a receipt (MUT-1448 addendum), so old cash expenses don't flood it.
