@@ -3,6 +3,17 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Bills on every business profile; Bills and Needs receipt filters; Record payment takes Card, Cheque and a receipt (MUT-1423, epic MUT-1402)
+**Why:** the two lists "billed, not paid" and "paid, no document" (Bills, Needs receipt) on every business profile, with Supplier and Date filters, and a bill payment that asks for its receipt (Basel's pick A: an optional slot in the form).
+- **Bills on every business profile:** `billsVisible`/`billsWritable` (`src/hosted/data/billRules.ts`) read `profile.access.bills` only, not `profile.firm` (ADR-480).
+- **Record payment** (`BillPayPane`): Bank transfer · Cash · Card · Cheque (`BILL_PAY_METHODS`; a cheque records the method only, MUT-1424); an optional Receipt slot (upload, PDF/JPEG/PNG, checked by `checkReceiptFile`); after the payment posts, the file is filed onto `receiptAsk.expenseIds[0]`; no file leaves the expense on Needs receipt. `RecordedBillPayment` carries `receiptAsk`.
+- **Filters:** Supplier (the suppliers the page names) and Date from/to on Bills (the due date) and Needs receipt (the expense date), in the URL (`supplier`, `from`, `to`; `SupplierDateBar`, `data/supplierDateFilter.ts`). **Deviation:** the server has no supplier-name or date-range filter on `/v1/bills` or needs-receipt, so they narrow the loaded rows (Bills' list pages in by cursor).
+- **Needs receipt** is no longer gated on bank statements (`useExpenseViewFacts`, `NeedsReceiptPage`): the server lists every paid expense without a receipt (MUT-1448). Home's own group still follows statements. **Deviation:** the chip count is one number, not per currency (needs-receipt rows are not currency-grouped).
+- **Hebrew:** an unpaid bill is חשבון in every `hosted.bills.*` string and the desk's overdue count (Basel's rule).
+- **Analytics 2.52.0:** `bill_receipt_asked`, `bill_receipt_added {how: upload}`, `bill_receipt_later`; `expense_view_opened` gains `filter: supplier|date`.
+- **QA:** features `portal.bills.business-profile`, `.pay-card-add-receipt`, `.pay-later`, `portal.expenses.filters-supplier-date`; fake API: `bills` profile flag, CARD/CHEQUE and `receiptAsk` on bill payments, needs-receipt from bill-posted expenses. Specs written, not yet run.
+- **Tests:** `Bills.test.tsx` (visibility, methods, receipt filed / later / refused file, filters, events), `billRules.test.ts`, `supplierDateFilter.test.ts`, taxonomy pin 2.52.0.
+
 ## 2026-12-08 — Portal icons come from the set; keypad mirrored; a guard against new inline icons (MUT-1465, epic MUT-1404)
 **Why:** Basel's rule (2026-12-08): every icon is from our own icon set. Stacked on MUT-1432.
 - **Replaced:** `InfoIcon`, `AlertIcon` (now `ErrorIcon`), `LockIcon` and the Reports corner's `ChartIcon` (now `InsightsIcon`) in `src/hosted/components/Icons.tsx` are the set's components in all 76 callers, keeping the `hp-banner-icon` / `hp-chart-icon` classes.

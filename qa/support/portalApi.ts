@@ -3345,6 +3345,12 @@ export class FakeApi {
 
   private expenseAnswer(e: Logged, id?: string, sub?: string, subId?: string, action?: string) {
     const q = (key: string) => e.query.get(key) ?? undefined;
+    // MUT-1423: the paid expenses a bill payment posted that have no receipt yet (the server's needs-receipt list, MUT-1448).
+    if (id === 'needs-receipt' && e.method === 'GET') {
+      const items = this.expenses.filter((x) => x.postedBy?.billPaymentId && !x.receipts.some((r) => r.status === 'READY'));
+      const groups = items.length > 0 ? [{ statementMonth: items[0]!.occurredOn.slice(0, 7), items: items.map(listed) }] : [];
+      return json({ groups, needsInvoice: null, nextCursor: null });
+    }
     if (!id) {
       if (e.method === 'GET') {
         const groupId = q('groupId');

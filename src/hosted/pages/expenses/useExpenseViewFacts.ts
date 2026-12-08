@@ -1,5 +1,5 @@
 import { billsVisible } from '../../data/billRules';
-import { needsCountOf, useNeedsReceipt, useStatementsAvailability } from '../../data/bankStatementQueries';
+import { needsCountOf, useNeedsReceipt } from '../../data/bankStatementQueries';
 import { useReceiptsAvailability } from '../../data/receiptQueries';
 import { useProfile } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
@@ -10,13 +10,13 @@ export function useExpenseViewFacts(): ExpenseViewFacts & { ready: boolean } {
   const profile = useProfile();
   const local = useIsLocalMode();
   const receipts = useReceiptsAvailability(profile.id);
-  const statements = useStatementsAvailability(profile.id);
-  const needs = useNeedsReceipt(profile.id, statements.availability === 'on');
+  // MUT-1423: paid expenses without a receipt (a bill payment's, a direct one) are listed whether or not statements are on.
+  const needs = useNeedsReceipt(profile.id, !local);
   return {
     library: receipts.availability === 'on',
     toReview: receipts.toReview ?? 0,
     bills: billsVisible(profile, local),
-    needs: statements.availability === 'on' ? needsCountOf(needs.data) : null,
+    needs: local ? null : needsCountOf(needs.data),
     ready: receipts.availability !== 'checking',
   };
 }

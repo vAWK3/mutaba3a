@@ -5475,7 +5475,10 @@
         "reference": "المرجع",
         "leftAfter": "المتبقي بعد هذه الدفعة",
         "submit": "تسجيل دفعة",
-        "recorded": "سُجّلت الدفعة · المتبقي {amount}"
+        "recorded": "سُجّلت الدفعة · المتبقي {amount}",
+        "receipt": "الإيصال",
+        "receiptChoose": "رفع",
+        "receiptRemove": "إزالة"
       },
       "edit": {
         "action": "تعديل",
@@ -7409,6 +7412,13 @@
         "ask": "اطلب المساعدة",
         "saveFailed": "لم يُحفظ."
       }
+    },
+    "listFilters": {
+      "supplier": "المورّد",
+      "from": "من",
+      "to": "إلى",
+      "clear": "مسح",
+      "none": "—"
     }
   }
 }

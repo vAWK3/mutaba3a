@@ -6107,3 +6107,5 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `server/src/__tests__/routes-self-service.test.ts`: `support` true with the desk on, false with it off and when absent; existing door bodies carry `support: false`.
 - `src/hosted/support/__tests__/useSignedOutSupport.test.tsx`: signed-out Ask shown on `support: true`; hidden on false, absent, unreachable, and while disabled.
 - QA: `portal.support.signed-out` (manual, covers the entry points).
+
+- MUT-1423: `Bills.test.tsx` (Bills on a non-firm business profile, the four methods, receipt slot: filed / later / wrong type, Supplier and Date filters in the URL, `bill_receipt_*` and `expense_view_opened.filter`), `data/__tests__/billRules.test.ts`, `data/__tests__/supplierDateFilter.test.ts`. QA: `portal.bills.business-profile|pay-card-add-receipt|pay-later`, `portal.expenses.filters-supplier-date`.

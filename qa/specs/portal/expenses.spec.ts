@@ -1034,3 +1034,30 @@ test('A read-only profile can\'t take the expense; a non-owner, or a person with
     await expect(drawer.getByRole('button', { name: 'Move', exact: true })).toHaveCount(0);
   });
 });
+
+test('Bills and Needs receipt narrow by Supplier and Date, kept in the address', { tag: '@portal.expenses.filters-supplier-date' }, async ({ page, step }) => {
+  const business = { ...office(OFFICE_A, 'Nour Studio'), bills: true };
+  const today = todayInJerusalem();
+  const first = stubBill(1, today);
+  const second = { ...stubBill(2, today), vendor: 'Bezeq' };
+  const api = new FakeApi({ profiles: [business], bills: [first, second] });
+
+  await step('Open Bills with two open bills from two suppliers', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?view=bills`);
+    await expect(page.getByRole('table', { name: 'Bills' }).getByRole('row')).toHaveCount(3);
+  });
+
+  await step('Choose one Supplier', async () => {
+    await page.getByLabel('Supplier').selectOption('Bezeq');
+    await expect(page).toHaveURL(/supplier=Bezeq/);
+    await expect(page.getByRole('table', { name: 'Bills' }).getByRole('row')).toHaveCount(2);
+  });
+
+  await step('Open Needs receipt with a Date range ending in the year 2000', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses?view=needs&to=2000-01-01`);
+    await expect(page.getByTestId('needs-receipt-row')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Clear' }).click();
+    await expect(page).not.toHaveURL(/to=/);
+  });
+});
+

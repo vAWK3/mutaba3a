@@ -205,6 +205,7 @@ export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
 export type Bill = Schemas['Bill'];
 export type BillDetail = Schemas['BillDetail'];
 export type BillPayment = Schemas['BillPayment'];
+export type RecordedBillPayment = Schemas['RecordedBillPayment'];
 export type CreateBillRequest = Schemas['CreateBillRequest'];
 export type UpdateBillRequest = Schemas['UpdateBillRequest'];
 export type CreateBillPaymentRequest = Schemas['CreateBillPaymentRequest'];
@@ -1476,7 +1477,7 @@ export const api = {
     request<Bill>('PATCH', `/v1/bills/${encodeURIComponent(billId)}`, { profileId, body, ifMatchVersion: version }),
   deleteBill: (profileId: string, billId: string) => request<void>('DELETE', `/v1/bills/${encodeURIComponent(billId)}`, { profileId }),
   recordBillPayment: (profileId: string, body: CreateBillPaymentRequest, idempotencyKey: string) =>
-    request<BillPayment>('POST', '/v1/bill-payments', { profileId, body, idempotencyKey }),
+    request<RecordedBillPayment>('POST', '/v1/bill-payments', { profileId, body, idempotencyKey }),
   reverseBillPayment: (profileId: string, billPaymentId: string, reason: string, idempotencyKey: string) =>
     request<BillPayment>('POST', `/v1/bill-payments/${encodeURIComponent(billPaymentId)}/reverse`, { profileId, body: { reason }, idempotencyKey }),
   payablesSummary: (profileId: string) => request<PayablesSummary>('GET', '/v1/summaries/payables', { profileId }),

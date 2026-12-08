@@ -1,4 +1,4 @@
-import type { BillsPageSearch, ExpensesPageSearch, ExpensesViewSearch, ReceiptsPageSearch } from '../../data/filters';
+import type { BillsPageSearch, NeedsPageSearch, ExpensesPageSearch, ExpensesViewSearch, ReceiptsPageSearch } from '../../data/filters';
 import { NeedsReceiptPage } from '../statements/NeedsReceiptPage';
 import { BillsPage } from '../views/BillsList';
 import { ExpensesList } from '../views/ExpensesList';
@@ -33,6 +33,6 @@ export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
     return <ReceiptsGallery active={view} search={rest as ReceiptsPageSearch} setSearch={keep} />;
   }
   if (view === 'bills') return <BillsPage search={rest as BillsPageSearch} setSearch={keep} />;
-  if (view === 'needs') return <NeedsReceiptPage />;
+  if (view === 'needs') return <NeedsReceiptPage search={rest as NeedsPageSearch} setSearch={keep} />;
   return <ExpensesList filters={rest as ExpensesPageSearch} setFilters={keep} />;
 }

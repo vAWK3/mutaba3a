@@ -1,5 +1,5 @@
 {
-  "version": "2.51.0",
+  "version": "2.52.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -280,8 +280,26 @@
       "emitters": ["portal"],
       "description": "MUT-1418 (epic MUT-1404, contract 2.49.0): a person landed on one of Expenses' views. Once per view shown. Never an amount, a vendor or a receipt.",
       "properties": {
-        "view": { "type": "enum", "values": ["review", "bills", "receipts", "needs"], "description": "The view Expenses opened on." }
+        "view": { "type": "enum", "values": ["review", "bills", "receipts", "needs"], "description": "The view Expenses opened on." },
+        "filter": { "type": "enum", "values": ["supplier", "date"], "description": "MUT-1423: set when the person narrowed Bills or Needs receipt by Supplier or Date; the event then reports that use of the filter, not a new view." }
       }
+    },
+    "bill_receipt_asked": {
+      "emitters": ["portal"],
+      "description": "MUT-1423 (epic MUT-1402, contract 2.52.0): recording a bill payment posted an expense that still needs its receipt. Once per such payment. Never an amount, a vendor or a file.",
+      "properties": {}
+    },
+    "bill_receipt_added": {
+      "emitters": ["portal"],
+      "description": "MUT-1423 (contract 2.52.0): the receipt chosen in Record payment was filed onto the expense the payment posted.",
+      "properties": {
+        "how": { "type": "enum", "values": ["upload"], "description": "How the receipt came: a file picked in the form." }
+      }
+    },
+    "bill_receipt_later": {
+      "emitters": ["portal"],
+      "description": "MUT-1423 (contract 2.52.0): a bill payment was recorded with no receipt; the posted expense waits in Needs receipt.",
+      "properties": {}
     },
     "income_view_opened": {
       "emitters": ["portal", "ios", "android"],

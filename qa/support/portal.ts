@@ -68,6 +68,8 @@ export interface StubProfile {
   requireApproval?: boolean;
   /** MUT-312: the firm's months are closed through this one (YYYY-MM). */
   closedThroughMonth?: string | null;
+  /** MUT-1423: bills on a business profile that is not a firm (the server publishes access.bills on every business profile). */
+  bills?: boolean;
   /** MUT-1296: «We issue invoices in another system» (a Business profile only); off when absent. */
   issuesInvoicesElsewhere?: boolean;
 }
@@ -104,7 +106,7 @@ export function hostedProfile(p: StubProfile) {
             ? { payments: 'read', expenses: 'read-write', capture: 'read' }
             : { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }),
           // MUT-308/309 (ADR-360): bills on a firm; MUT-305's SUBMITTER has none.
-          ...(p.firm ? { bills: 'read-write' } : {}),
+          ...(p.firm || p.bills ? { bills: 'read-write' } : {}),
         },
     income: submitter
       ? { received: false, owed: false, customer: 'optional', owedNeedsMatter: false }

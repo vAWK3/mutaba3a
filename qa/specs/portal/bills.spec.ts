@@ -301,3 +301,67 @@ test('Paying what is left turns the pill to Paid and shows the paid spot once', 
     await expect(drawer().locator('[data-scene="bill-paid"]')).toHaveCount(0);
   });
 });
+
+const BUSINESS = { ...office(OFFICE_A, 'Nour Studio'), bills: true };
+const PDF = { name: 'card-slip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 slip') };
+
+test('A business profile that is not a firm shows Bills and its payables', { tag: '@portal.bills.business-profile' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [BUSINESS], bills: [stubBill(1, TODAY)] });
+
+  await step('Open Expenses on a business profile that is not a firm, with one open bill', async () => {
+    await api.open(page, BILLS);
+    await expect(page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Bills' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('table', { name: 'Bills' }).getByRole('row').filter({ hasText: 'Al-Quds Office Supplies' })).toBeVisible();
+  });
+});
+
+test('Paying a bill by Card with a receipt files it, and the expense never reaches Needs receipt', { tag: '@portal.bills.pay-card-add-receipt' }, async ({ page, step }) => {
+  const bill = stubBill(1, TODAY);
+  const api = new FakeApi({ profiles: [BUSINESS], bills: [bill] });
+
+  await step('Open an unpaid bill and Record payment', async () => {
+    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    await drawerOf(page, 'Al-Quds Office Supplies').getByRole('button', { name: 'Record payment' }).click();
+  });
+
+  await step('Choose Card and upload a receipt file', async () => {
+    const pane = drawerOf(page, 'Record payment · Al-Quds Office Supplies');
+    await pane.getByRole('radio', { name: 'Card' }).check();
+    await pane.getByTestId('bill-receipt-input').setInputFiles(PDF);
+    await expect(pane.getByText('card-slip.pdf')).toBeVisible();
+  });
+
+  await step('Record the payment', async () => {
+    await drawerOf(page, 'Record payment · Al-Quds Office Supplies').getByRole('button', { name: 'Record payment' }).click();
+    await expect(drawerOf(page, 'Al-Quds Office Supplies')).toBeVisible();
+    expect(api.last('POST', '/v1/bill-payments')?.body).toMatchObject({ method: 'CARD' });
+    await expect.poll(() => api.calls('POST', /\/v1\/expenses\/[^/]+\/receipts$/).length).toBe(1);
+  });
+
+  await step('Open Needs receipt', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses?view=needs`);
+    await expect(page.getByText('Nothing needs a receipt.')).toBeVisible();
+  });
+});
+
+test('Paying a bill with no receipt leaves its expense in Needs receipt', { tag: '@portal.bills.pay-later' }, async ({ page, step }) => {
+  const bill = stubBill(1, TODAY);
+  const api = new FakeApi({ profiles: [BUSINESS], bills: [bill] });
+
+  await step('Open an unpaid bill and Record payment by Bank transfer with the receipt slot empty', async () => {
+    await api.open(page, `${BILLS}?bill=${bill.id}&billPane=pay`);
+    const pane = drawerOf(page, 'Record payment · Al-Quds Office Supplies');
+    await expect(pane.getByRole('radio', { name: 'Bank transfer' })).toBeChecked();
+    await pane.getByRole('button', { name: 'Record payment' }).click();
+    await expect(drawerOf(page, 'Al-Quds Office Supplies')).toBeVisible();
+  });
+
+  await step('Open Needs receipt', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses?view=needs`);
+    const row = page.getByTestId('needs-receipt-row');
+    await expect(row).toHaveCount(1);
+    await expect(row.getByRole('button', { name: 'Attach' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'No receipt' })).toBeVisible();
+  });
+});
+
