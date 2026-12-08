@@ -85,7 +85,7 @@ describe('home: the Get started card (MUT-676)', () => {
   it('a step with no portal guide opens its feature: Scan goes to the receipts', async () => {
     const { router, user } = portal({ [STATE]: () => ok(state(steps(['scan', false], ['claude', false]))) });
     await user.click(within(await card()).getByRole('button', { name: 'Scan your first receipt' }));
-    await waitFor(() => expect(locationOf(router)).toContain('/expenses/receipts'));
+    await waitFor(() => expect(locationOf(router)).toContain('/expenses'));
   });
 
   it('Connect Claude opens its guide over home since MUT-672', async () => {

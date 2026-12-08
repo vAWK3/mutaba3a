@@ -10,7 +10,6 @@ import { Scene } from '../../components/Scene';
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { MoneyStatCell, MoneyStrip } from '../../components/MoneyStrip';
 import { Empty, QueryView } from '../../components/QueryView';
-import { SectionTabs } from '../../components/SectionTabs';
 import { useBills, usePayablesSummary } from '../../data/billQueries';
 import { billsVisible, billsWritable, payablesBlock, BILL_FILTERS, type BillFilter } from '../../data/billRules';
 import type { BillPane, BillsPageSearch } from '../../data/filters';
@@ -18,7 +17,7 @@ import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
-import { useExpensesTabs } from './ExpenseGroupsList';
+import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader, ShowMore } from './shared';
 
 /**
@@ -36,13 +35,12 @@ export interface BillsPageProps {
 export function BillsPage({ search, setSearch }: BillsPageProps) {
   const profile = useProfile();
   const { t } = useLanguage();
-  const tabs = useExpensesTabs();
   const local = useIsLocalMode();
   if (!billsVisible(profile, local)) {
     return (
       <>
         <PageHeader title={t('hosted.destinations.expenses')} />
-        <SectionTabs {...tabs} />
+        <ExpensesNav active={'bills'} />
         <Empty title={t('hosted.bills.notHere')} />
       </>
     );
@@ -57,7 +55,6 @@ interface BillRow {
 
 function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: HostedProfile }) {
   const { t, language } = useLanguage();
-  const tabs = useExpensesTabs();
   const { writable } = useWriteGate();
   const canWrite = billsWritable(profile, writable);
   const payables = usePayablesSummary(profile.id, true);
@@ -107,7 +104,7 @@ function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: H
   return (
     <>
       <PageHeader title={t('hosted.destinations.expenses')}>{addButton}</PageHeader>
-      <SectionTabs {...tabs} />
+      <ExpensesNav active={'bills'} />
       <PayablesStrip summary={payables.data} currency={currency} />
       <div className="hp-strip-row hp-bills-bar">
         <SegmentedTabs<BillFilter> options={BILL_FILTERS.map((value) => ({ value, label: t(`hosted.bills.filter.${value}`) }))} value={filter} onChange={(status) => patch({ status: status === 'open' ? undefined : status })} />

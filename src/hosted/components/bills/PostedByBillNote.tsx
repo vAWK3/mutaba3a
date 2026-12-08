@@ -16,7 +16,7 @@ export function PostedByBillNote({ profileId, billId, vendor }: { profileId: str
       </p>
       <p className="hp-posted-by-bill-line">
         <span>{t('hosted.bills.posted.from', { vendor })}</span>
-        <Link to={`/p/${profileId}/expenses/bills`} search={{ bill: billId }} className="hp-link-button press">
+        <Link to={`/p/${profileId}/expenses`} search={{ view: 'bills', bill: billId }} className="hp-link-button press">
           {t('hosted.bills.posted.open')}
         </Link>
       </p>

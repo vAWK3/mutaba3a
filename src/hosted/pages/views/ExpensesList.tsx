@@ -28,8 +28,7 @@ import { mayMoveExpensesFrom } from '../../data/profileRules';
 import { mayOpenPath } from '../../data/roleAccess';
 import { SecondWayIn } from '../../components/SecondWayIn';
 import { NoMatch, PageHeader, ShowMore } from './shared';
-import { SectionTabs } from '../../components/SectionTabs';
-import { useExpensesTabs } from './ExpenseGroupsList';
+import { ExpensesNav } from '../expenses/ExpensesNav';
 import type { Language } from '../../../lib/i18n/types';
 
 /**
@@ -93,7 +92,6 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   const list = useExpenses(profile.id, filters);
   const categoriesQuery = useExpenseCategories(profile.id);
   const customers = useCustomerDirectory(profile.id);
-  const tabs = useExpensesTabs();
   const me = useMe();
   const local = useIsLocalMode();
   const movedToast = useExpenseMovedToast();
@@ -215,7 +213,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
       {/* MUT-596 + MUT-305: a person who cannot open Home (a submitter) never reaches the card there, so it sits here */}
       {!mayOpenPath(profile, `/p/${profile.id}`) && <SecondWayIn />}
       {/* MUT-268 (1A): Expenses · Groups under the one heading, Spent since MUT-424 (the tabs name the lists) */}
-      <SectionTabs {...tabs} />
+      <ExpensesNav active="receipts" layout="list" />
       <FilterBar>
         <ClientFilter value={filters.customerId} options={customers.data} onChange={(customerId) => patch({ customerId })} />
         <CategoryFilter value={filters.categoryId} options={categoriesById} onChange={(categoryId) => patch({ categoryId })} />

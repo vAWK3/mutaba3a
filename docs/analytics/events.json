@@ -1,5 +1,5 @@
 {
-  "version": "2.48.0",
+  "version": "2.49.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -251,6 +251,13 @@
       "description": "MUT-1353: a client opened Billing while an after-pilot trial from their accountant covers them. Once per drawer opening. Never the accountant or the plan's price.",
       "properties": {
         "days_left": { "type": "integer", "description": "Whole days from today to the trial's last day (0 on the last day)." }
+      }
+    },
+    "expense_view_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1418 (epic MUT-1404, contract 2.49.0): a person landed on one of Expenses' views. Once per view shown. Never an amount, a vendor or a receipt.",
+      "properties": {
+        "view": { "type": "enum", "values": ["review", "bills", "receipts", "needs"], "description": "The view Expenses opened on." }
       }
     },
     "income_view_opened": {

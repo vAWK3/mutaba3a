@@ -17,7 +17,6 @@ import { anyFilterProps, filterProps, hasAnyFilter, hasDateFilter, receiptListFi
 import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
 import { todayInZone } from '../../format/dates';
 import type { VatRhythm } from '../../lib/receiptDatePresets';
-import { SectionTabs } from '../../components/SectionTabs';
 import { DEFAULT_RECEIPT_STATUS, type ReceiptStatusFilter, type ReceiptsPageSearch } from '../../data/filters';
 import { mayMoveExpensesFrom } from '../../data/profileRules';
 import { mayMoveReceiptsFrom } from '../../data/roleAccess';
@@ -34,7 +33,7 @@ import type { HostedProfile, ReceiptListItem } from '../../api/client';
 import { MoveExpenseDrawer } from '../../components/MoveExpenseDrawer';
 import { MoveReceiptDrawerHost } from '../../components/MoveReceiptDrawer';
 import { hasOtherProfiles, useExpenseMovedToast, useMovedToast } from '../../components/useMovedToast';
-import { useExpensesTabs } from './ExpenseGroupsList';
+import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader, ShowMore } from './shared';
 
 /**
@@ -53,21 +52,23 @@ export interface ReceiptsGalleryProps {
   setSearch: (next: ReceiptsPageSearch) => void;
 }
 
+/** MUT-1418: the gallery is Expenses' To review view, and the Receipts view's grid layout. */
+type GalleryPageProps = ReceiptsGalleryProps & { active?: 'review' | 'receipts' };
+
 export function ReceiptsUnavailable() {
   const { t } = useLanguage();
   return <Empty title={t('hosted.receipts.unavailable.title')} />;
 }
 
-export function ReceiptsGallery({ search, setSearch }: ReceiptsGalleryProps) {
+export function ReceiptsGallery({ search, setSearch, active = 'review' }: GalleryPageProps) {
   const profile = useProfile();
   const { t } = useLanguage();
   const { availability } = useReceiptsAvailability(profile.id);
-  const tabs = useExpensesTabs();
 
   return (
     <>
       <PageHeader title={t('hosted.expenses.title')} />
-      <SectionTabs {...tabs} />
+      <ExpensesNav active={active} layout={active === 'receipts' ? 'grid' : undefined} />
       {availability === 'checking' && <Skeleton rows={SKELETON_ROWS} />}
       {availability === 'off' && <ReceiptsUnavailable />}
       {availability === 'on' && <GalleryBody search={search} setSearch={setSearch} />}

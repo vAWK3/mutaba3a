@@ -9,7 +9,6 @@ import { AlertIcon } from '../../components/Icons';
 import { ClosedMonthNotice } from '../../components/ClosedMonthNotice';
 import { closedMonthOf } from '../../data/closeRules';
 import { Empty, QueryView } from '../../components/QueryView';
-import { SectionTabs } from '../../components/SectionTabs';
 import { useDecideExpense, usePendingExpenses } from '../../data/approvalQueries';
 import { useMembers } from '../../data/memberQueries';
 import { mayApproveExpenses } from '../../data/roleAccess';
@@ -17,7 +16,7 @@ import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
-import { useExpensesTabs } from './ExpenseGroupsList';
+import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader } from './shared';
 
 /**
@@ -36,7 +35,6 @@ export function ApprovalQueuePage() {
 function ApprovalQueue({ profile }: { profile: HostedProfile }) {
   const { t } = useLanguage();
   const tp = useTp();
-  const tabs = useExpensesTabs();
   const { writable } = useWriteGate();
   const queue = usePendingExpenses(profile.id, true);
   const members = useMembers(profile.id);
@@ -80,7 +78,7 @@ function ApprovalQueue({ profile }: { profile: HostedProfile }) {
   return (
     <>
       <PageHeader title={t('hosted.destinations.expenses')} headingRef={heading} />
-      <SectionTabs {...tabs} />
+      <ExpensesNav active={null} />
       <p className="sr-only" role="status" aria-live="polite">
         {announce}
       </p>

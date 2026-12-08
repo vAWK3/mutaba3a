@@ -7,14 +7,13 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { PlanLimitNotice } from '../../components/PlanLimitNotice';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
-import { SectionTabs } from '../../components/SectionTabs';
 import { useStatementList, useStatementsAvailability } from '../../data/bankStatementQueries';
 import { useOnline } from '../../data/useOnline';
 import { useStatementUpload } from '../../data/useStatementUpload';
 import { formatDay } from '../../format/dates';
 import type { StatementListItem } from '../../api/client';
 import { useProfile, useWriteGate } from '../../session/me';
-import { useExpensesTabs } from '../views/ExpenseGroupsList';
+import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader } from '../views/shared';
 import { canWriteStatements } from './rules';
 import './statements.css';
@@ -29,12 +28,11 @@ const SKELETON_ROWS = 3;
 export function StatementsPage() {
   const profile = useProfile();
   const { t } = useLanguage();
-  const tabs = useExpensesTabs();
   const { availability } = useStatementsAvailability(profile.id);
   return (
     <>
       <PageHeader title={t('hosted.destinations.expenses')} />
-      <SectionTabs {...tabs} />
+      <ExpensesNav active={null} />
       {availability === 'checking' && <Skeleton rows={SKELETON_ROWS} />}
       {availability === 'off' && <Empty title={t('hosted.receipts.unavailable.title')} />}
       {availability === 'on' && <StatementsBody />}

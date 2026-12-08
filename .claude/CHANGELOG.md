@@ -3,6 +3,16 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Expenses is one page: To review · Bills · Receipts · Needs receipt are views (MUT-1418, epic MUT-1404)
+**Why:** the person thinks of one list of money out. Stacked on MUT-1413 (`feature/mut-1413-income-workspace`), which is stacked on MUT-1430.
+- **Page:** `pages/expenses/ExpensesPage.tsx` at `/p/:id/expenses` with `?view=review|bills|receipts|needs` (no key: To review while receipts wait, else Receipts); Receipts is the expenses list and `?layout=grid` its receipts gallery (MUT-1331: preview, selection, filters, zip unchanged). `ExpensesNav` (chips with counts, List/Grid toggle, then the tabs that stay: Books check, Statements, To approve) replaces `useExpensesTabs` on every Expenses page. Each list keeps its own header and actions (Log expense, Add bill, Upload receipt).
+- **Redirects:** `/expenses/receipts` (to review), `/expenses/bills`, `/expenses/needs-receipt` redirect to their view, search kept; `/expenses/receipts/:id`, groups, statements, approve, check unchanged. Internal bill links point at `/expenses?view=bills&bill=`.
+- **Words:** `hosted.expenses.views.*`, `hosted.expenses.layout.*` (ar للمراجعة · فواتير · إيصالات · ينقصها إيصال; he לבדיקה · חשבונות · קבלות · חסרה קבלה).
+- **Analytics:** `expense_view_opened {view}` (contract 2.49.0, portal).
+- **Not done:** an attached-document column on the expenses list rows (the list shows no receipt; the gallery layout is where receipts show); Bills for every business profile waits for MUT-1448.
+- **Tests:** `expensesViews.test.ts`; release-qa `portal.expenses.views`; unit and QA specs that used the old tabs and addresses updated (QA specs not yet re-recorded).
+
+
 ## 2026-12-08 — One Income workspace: Owed · Received · To issue · Documents are views of one page (MUT-1413, epic MUT-1404)
 **Why:** income, owed and received are the same money at different moments; the accountant wants them on one page with the next step on each row. Stacked on MUT-1430 (`feature/mut-1430-shell`).
 - **Page:** `pages/income/IncomePage.tsx` at `/p/:id/owed` with `?view=received|to-issue|documents` (Owed has no key); chips in `IncomeViewSwitch.tsx` (Invoices stays the inbox's own page, `/owed/invoices`); `OwedStrip.tsx` (the per-currency strip, no client table) above the Owed list. Header: Issue document and Record income.
@@ -28,6 +38,7 @@
 - **Firm:** a row in the chip sheet's This profile (`hosted.shell.chip.firm`).
 - **Tests:** `destinations`, `roleAccess`, `specialItems`, `incomeTabsFor`, `SpecialCorner`, `ProfileSheet` (Firm row), `HostedShell`, `IncomeInvoices`, vocabulary; release-qa `portal.shell.special-menu` and the pill, tab and Groups steps of the specs that used the old pill.
 - **Left:** the Customers page's heading is still «Clients» in English; Accounting file row waits for MUT-1162; the Flutter icon mirror of `special.svg` is the phone repo's.
+
 
 ## 2026-12-08 — Projects (server), partial and dark behind PROJECTS_V2 (MUT-1456, epic MUT-1404, ADR-475), API 1.329.0-mut1456
 **Partial (Basel, 2026-12-08: postpone projects behind a flag, merge what is built).** Off (the default), projects act exactly as before. On main: migration `20261208120000_mut1456_project_fields` (additive only: `projects.startOn/endOn/notes`, empty `mut1456_group_project_map`, `projects_active_list_idx`). Not on main (branch `feature/mut-1456-projects-full`): the nullable customer/currency and groups → projects data migration, the no-customer name index, `projects:migrate-groups`, the local groups step. The list below is the full build; the schema-dependent parts wait for that branch.

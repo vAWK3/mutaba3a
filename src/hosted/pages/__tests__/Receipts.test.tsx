@@ -12,6 +12,8 @@ const R3 = 'b0000000-0000-4000-8000-000000000003';
 const E1 = 'e0000000-0000-4000-8000-000000000001';
 const GROCERIES = 'c0000000-0000-4000-8000-00000000000a';
 const BASE = `/p/${ORG_A}/expenses/receipts`;
+/** MUT-1418: the gallery is Expenses' To review view; its old address lands here. */
+const GALLERY = `/p/${ORG_A}/expenses?view=review`;
 const STORAGE = 'https://storage.googleapis.com/qa-bucket';
 
 beforeEach(() => {
@@ -80,23 +82,25 @@ function portal(path: string, world: { receipts?: ReceiptListItem[]; counts?: Ha
 describe('the Receipts tab (D1, D4)', () => {
   it('shows under Expenses with its To-review count when the library answers', async () => {
     portal(`/p/${ORG_A}/expenses/groups`, { receipts: [receipt(R1), receipt(R2)], routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
-    const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
-    expect(await within(tabs).findByRole('link', { name: 'Receipts · 2 to review' })).toHaveAttribute('href', BASE);
+    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
+    expect(await within(tabs).findByRole('tab', { name: /^To review\s*2/ })).toBeInTheDocument();
   });
 
   it('is hidden when the library answers 404 (A11), and its page says it is not available', async () => {
     const { api } = portal(BASE, { counts: () => fail(404, 'NOT_FOUND') });
-    expect(await screen.findByText("Receipts aren't available here")).toBeInTheDocument();
-    const tabs = screen.getByRole('navigation', { name: 'Expenses pages' });
-    expect(within(tabs).queryByRole('link', { name: /Receipts/ })).toBeNull();
+    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
+    await waitFor(() => expect(api.count('GET /v1/receipts/counts')).toBe(1));
+    expect(within(tabs).queryByRole('tab', { name: /^To review/ })).toBeNull();
     // Not retried
     expect(api.count('GET /v1/receipts/counts')).toBe(1);
     expect(api.count('GET /v1/receipts')).toBe(0);
   });
 
   it('a 503 hides it too', async () => {
-    portal(BASE, { counts: () => fail(503, 'ATTACHMENTS_NOT_CONFIGURED') });
-    expect(await screen.findByText("Receipts aren't available here")).toBeInTheDocument();
+    const { api } = portal(BASE, { counts: () => fail(503, 'ATTACHMENTS_NOT_CONFIGURED') });
+    await waitFor(() => expect(api.count('GET /v1/receipts/counts')).toBeGreaterThan(0));
+    expect(await screen.findByRole('tablist', { name: 'Expenses views' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^To review/ })).toBeNull();
   });
 });
 
@@ -106,7 +110,7 @@ describe('the gallery (AC1)', () => {
     const grid = await screen.findByRole('list', { name: 'Receipts' });
     await waitFor(() => expect(within(grid).getAllByRole('listitem')).toHaveLength(2));
     expect(api.calls.find((c) => c.url.pathname === '/v1/receipts')?.url.searchParams.get('filingStatus')).toBe('TO_REVIEW');
-    expect(screen.getByRole('tab', { name: /To review\s*2/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('tab', { name: /To review\s*2/ }).at(-1)).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: /Filed\s*1/ })).toBeInTheDocument();
   });
 
@@ -314,7 +318,7 @@ describe('the review page (AC3, D7, D8)', () => {
     await screen.findByLabelText(/Amount/);
     await user.selectOptions(screen.getByLabelText(/Category/), GROCERIES);
     await user.click(screen.getByRole('button', { name: 'Approve and file' }));
-    await waitFor(() => expect(locationOf(router)).toBe(BASE));
+    await waitFor(() => expect(locationOf(router)).toBe(GALLERY));
     return { user };
   }
 
@@ -339,7 +343,7 @@ describe('the review page (AC3, D7, D8)', () => {
     await screen.findByLabelText(/Amount/);
     await user.selectOptions(screen.getByLabelText(/Category/), GROCERIES);
     await user.click(screen.getByRole('button', { name: 'Approve and file' }));
-    await waitFor(() => expect(locationOf(router)).toBe(BASE));
+    await waitFor(() => expect(locationOf(router)).toBe(GALLERY));
   });
 
   it('409 RECEIPT_ALREADY_FILED offers the expense and refreshes into the Filed view (A10); a new key next time (A2)', async () => {
@@ -399,7 +403,7 @@ describe('the review page (AC3, D7, D8)', () => {
     await user.click(screen.getByRole('button', { name: 'Approve and file' }));
     await waitFor(() => expect(keys).toHaveLength(1));
     await user.click(screen.getByRole('button', { name: 'Approve and file' }));
-    await waitFor(() => expect(locationOf(router)).toBe(BASE));
+    await waitFor(() => expect(locationOf(router)).toBe(GALLERY));
     expect(keys[1]).toBe(keys[0]);
   });
 
@@ -629,7 +633,7 @@ describe('the server reading the receipt (MUT-441 AC8, R10 #9)', () => {
     expect(sent).not.toHaveProperty('suggested');
 
     release(ok({ expense: { id: E1 }, receipt: plain(receipt(R1, { filingStatus: 'FILED', expenseId: E1 })) }, 201));
-    await waitFor(() => expect(locationOf(router)).toBe(BASE));
+    await waitFor(() => expect(locationOf(router)).toBe(GALLERY));
   });
 
   it('a suggestion that landed during an Approve that then failed fills the untouched fields once it ends (MUT-441 review)', async () => {

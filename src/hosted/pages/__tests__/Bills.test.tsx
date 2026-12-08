@@ -39,25 +39,22 @@ const lastCall = (api: ReturnType<typeof stubApi>, key: string) => [...api.calls
 describe('the Bills tab (S1, D2)', () => {
   it('is the last tab under Spent on a firm profile that may read bills', async () => {
     portal(BILLS);
-    const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
-    const links = within(tabs).getAllByRole('link');
-    expect(links.at(-1)).toHaveTextContent('Bills');
-    expect(links.at(-1)).toHaveAttribute('href', BILLS);
+    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
+    expect(within(tabs).getByRole('tab', { name: 'Bills' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('is absent on a profile that is not a firm, and its path asks for nothing', async () => {
     const { api } = portal(BILLS, {}, me([profile()]));
-    expect(await screen.findByText("Bills aren't available on this profile")).toBeInTheDocument();
-    const tabs = screen.getByRole('navigation', { name: 'Expenses pages' });
-    expect(within(tabs).queryByRole('link', { name: 'Bills' })).not.toBeInTheDocument();
+    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
+    expect(within(tabs).queryByRole('tab', { name: 'Bills' })).not.toBeInTheDocument();
     expect(api.count('GET /v1/bills')).toBe(0);
     expect(api.count('GET /v1/summaries/payables')).toBe(0);
   });
 
   it('is absent where the role may not read bills (MUT-305 SUBMITTER)', async () => {
     portal(`/p/${ORG_A}/expenses`, { 'GET /v1/expenses': () => ok(page([])) }, me([firmProfile('none')]));
-    const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
-    expect(within(tabs).queryByRole('link', { name: 'Bills' })).not.toBeInTheDocument();
+    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
+    expect(within(tabs).queryByRole('tab', { name: 'Bills' })).not.toBeInTheDocument();
   });
 });
 
@@ -476,13 +473,13 @@ describe('MUT-309 art and motion (Claude Design, 2026-11-29)', () => {
     const { user, api } = settling();
     await payFromDrawer(user);
     await waitFor(() => expect(api.count('POST /v1/bill-payments')).toBe(1));
-    await waitFor(() => expect(trackPortal).toHaveBeenCalledExactlyOnceWith('bill_payment_recorded', { currency: 'ILS', paid_in_full: true, part_number: 2, place: 'drawer' }));
+    await waitFor(() => expect(trackPortal.mock.calls.filter(([event]) => event === 'bill_payment_recorded')).toEqual([['bill_payment_recorded', { currency: 'ILS', paid_in_full: true, part_number: 2, place: 'drawer' }]]));
   });
 
   it('counts a part payment as not in full', async () => {
     const { user } = settling();
     await payFromDrawer(user, '500');
-    await waitFor(() => expect(trackPortal).toHaveBeenCalledExactlyOnceWith('bill_payment_recorded', { currency: 'ILS', paid_in_full: false, part_number: 2, place: 'drawer' }));
+    await waitFor(() => expect(trackPortal.mock.calls.filter(([event]) => event === 'bill_payment_recorded')).toEqual([['bill_payment_recorded', { currency: 'ILS', paid_in_full: false, part_number: 2, place: 'drawer' }]]));
   });
 
   it('counts nothing when the server refuses the payment', async () => {

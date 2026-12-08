@@ -4,7 +4,6 @@ import { Button } from '../../../components/ui/Button';
 import { getLocale, useLanguage } from '../../../lib/i18n/core';
 import { trackStatementEvent } from '../../analytics/portalAnalytics';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
-import { SectionTabs } from '../../components/SectionTabs';
 import { useToast } from '../../components/Toast';
 import { needsCountOf, useAttachReceipt, useNeedsReceipt, useStatementsAvailability, useWaiveReceipt } from '../../data/bankStatementQueries';
 import { useExpenseCategories } from '../../data/expenseQueries';
@@ -15,7 +14,7 @@ import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import type { Expense, NeedsInvoiceItem } from '../../api/client';
 import { useProfile, useWriteGate } from '../../session/me';
-import { useExpensesTabs } from '../views/ExpenseGroupsList';
+import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader } from '../views/shared';
 import { canWriteStatements } from './rules';
 import './statements.css';
@@ -35,12 +34,11 @@ function monthName(yyyyMm: string, language: Parameters<typeof getLocale>[0]): s
 export function NeedsReceiptPage() {
   const profile = useProfile();
   const { t } = useLanguage();
-  const tabs = useExpensesTabs();
   const { availability } = useStatementsAvailability(profile.id);
   return (
     <>
       <PageHeader title={t('hosted.destinations.expenses')} />
-      <SectionTabs {...tabs} />
+      <ExpensesNav active={'needs'} />
       {availability === 'checking' && <Skeleton rows={3} />}
       {availability === 'off' && <Empty title={t('hosted.receipts.unavailable.title')} />}
       {availability === 'on' && <NeedsBody />}

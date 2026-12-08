@@ -14,7 +14,6 @@ import { useToast } from '../../components/Toast';
 import { ClosedMonthNotice } from '../../components/ClosedMonthNotice';
 import { closedMonthOf } from '../../data/closeRules';
 import { HostedTable, type Column } from '../../components/HostedTable';
-import { SectionTabs } from '../../components/SectionTabs';
 import {
   UNDO_WINDOW_MS,
   needsCountOf,
@@ -52,7 +51,7 @@ import { useStatementUpload } from '../../data/useStatementUpload';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
-import { useExpensesTabs } from '../views/ExpenseGroupsList';
+import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader } from '../views/shared';
 import { canWriteStatements } from './rules';
 import './statements.css';
@@ -65,12 +64,11 @@ import './statements.css';
 export function StatementPage({ readId }: { readId: string }) {
   const profile = useProfile();
   const { t } = useLanguage();
-  const tabs = useExpensesTabs();
   const read = useStatement(profile.id, readId);
   return (
     <>
       <PageHeader title={t('hosted.destinations.expenses')} back={{ to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.back') }} />
-      <SectionTabs {...tabs} />
+      <ExpensesNav active={null} />
       <QueryView
         queries={[read]}
         data={read.data}

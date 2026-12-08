@@ -76,14 +76,14 @@ test('A receipt with a server-made thumbnail shows it on its card, a PDF too (MU
 test('Expenses › Receipts lists the receipts, To review by default with counts, and opens originals large', { tag: '@portal.receipts.gallery' }, async ({ page, step }) => {
   await page.setViewportSize(GRID_VIEWPORT);
   const api = world();
-  const tabs = page.getByRole('navigation', { name: 'Expenses pages' });
+  const tabs = page.getByRole('tablist', { name: 'Expenses views' });
   const grid = page.getByRole('list', { name: 'Receipts' });
 
-  await step('AC1: Expenses shows a Receipts tab with its To-review count', async () => {
+  await step('AC1: Expenses shows a To review chip with its count, and opens on it while receipts wait', async () => {
     await api.open(page, BASE);
-    await expect(tabs.getByRole('link', { name: 'Receipts · 2 to review' })).toBeVisible();
-    await tabs.getByRole('link', { name: 'Receipts · 2 to review' }).click();
-    await expect(page).toHaveURL(new RegExp(`${BASE}/receipts$`));
+    await expect(tabs.getByRole('tab', { name: /^To review\s*2/ })).toBeVisible();
+    await tabs.getByRole('tab', { name: /^To review\s*2/ }).click();
+    await expect(page).toHaveURL(new RegExp(`${BASE}\\?view=review$`));
   });
 
   await step('AC1: the gallery lists To review, with the filter counts', async () => {
@@ -153,7 +153,7 @@ test('Upload a receipt with no expense: it lands in To review', { tag: '@portal.
   await step('AC2: it is under To review, and the count went up', async () => {
     await expect(grid.getByRole('listitem')).toHaveCount(3);
     await expect(page.getByText('1 receipt added to To review')).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Receipts · 3 to review' })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: /^To review\s*3/ })).toBeVisible();
   });
 });
 
@@ -263,17 +263,18 @@ test('With the receipts library off there is no Receipts tab, and its link says 
 
   await step('Open Expenses: the tab is Expenses only, and Groups is in the ✦ menu', async () => {
     await api.open(page, BASE);
-    const tabs = page.getByRole('navigation', { name: 'Expenses pages' });
-    await expect(tabs.getByRole('link', { name: 'Groups' })).toHaveCount(0);
+    const tabs = page.getByRole('tablist', { name: 'Expenses views' });
+    await expect(tabs.getByRole('tab', { name: 'Groups' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Special features' }).click();
     await expect(page.getByRole('menuitem', { name: /^Groups/ })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(tabs.getByRole('link', { name: /Receipts/ })).toHaveCount(0);
+    await expect(tabs.getByRole('tab', { name: /^To review/ })).toHaveCount(0);
   });
 
-  await step('Open the Receipts link directly: it is not available', async () => {
+  await step('Open the Receipts link directly: it lands on Receipts, with no To review', async () => {
     await page.goto(`${BASE}/receipts`);
-    await expect(page.getByRole('heading', { name: "Receipts aren't available here" })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /^To review/ })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Receipts' })).toHaveAttribute('aria-selected', 'true');
   });
 });
 
@@ -1255,5 +1256,35 @@ test('In Arabic at phone width, Select enters selection and the bar downloads', 
   await step('AC5: تحميل (zip) saves the zip', async () => {
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'تحميل (zip)' }).click()]);
     expect((await zipOf(download)).names.filter((n) => n.startsWith('receipts/'))).toHaveLength(2);
+  });
+});
+
+test('Expenses is one page: To review, Receipts (List and Grid) and the old addresses are views of it', { tag: '@portal.expenses.views' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
+  const api = world();
+  const chips = page.getByRole('tablist', { name: 'Expenses views' });
+
+  await step('Open Expenses: it opens on To review with its count, and the chips are To review then Receipts', async () => {
+    await api.open(page, BASE);
+    await expect(page).toHaveURL(new RegExp(`${BASE}$`));
+    await expect(chips.getByRole('tab').first()).toHaveText(/^To review\s*2/);
+    await expect(chips.getByRole('tab', { name: /^To review/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('list', { name: 'Receipts' }).getByRole('listitem')).toHaveCount(2);
+  });
+
+  await step('Choose Receipts: the expenses list, then Grid: the gallery, then List again', async () => {
+    await chips.getByRole('tab', { name: 'Receipts' }).click();
+    await expect(page).toHaveURL(new RegExp(`${BASE}\\?view=receipts$`));
+    await expect(page.getByRole('table', { name: 'Expenses' })).toContainText('Spinneys');
+    await page.getByRole('tab', { name: 'Grid' }).click();
+    await expect(page).toHaveURL(/layout=grid/);
+    await expect(page.getByRole('list', { name: 'Receipts' })).toBeVisible();
+    await page.getByRole('tab', { name: 'List' }).click();
+    await expect(page.getByRole('table', { name: 'Expenses' })).toBeVisible();
+  });
+
+  await step('The old Receipts address lands on To review', async () => {
+    await page.goto(`${BASE}/receipts?status=filed`);
+    await expect(page).toHaveURL(new RegExp(`${BASE}\\?view=review&status=filed$`));
   });
 });

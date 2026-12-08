@@ -84,7 +84,7 @@ function OwedStripBody({ summary, payables, currency, onCurrency }: OwedStripBod
               label={`${t('hosted.bills.weOwe')} · ${stripCurrency}`}
               title={t('hosted.bills.weOwe')}
               action={
-                <Link to={`/p/${profile.id}/expenses/bills`} className="hp-link-button press">
+                <Link to={`/p/${profile.id}/expenses`} search={{ view: 'bills' }} className="hp-link-button press">
                   {t('hosted.bills.owed.link')}
                 </Link>
               }
