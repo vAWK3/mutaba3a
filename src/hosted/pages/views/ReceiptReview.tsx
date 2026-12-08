@@ -16,7 +16,7 @@ import { ReceiptAiOffer } from '../../components/ReceiptAiOffer';
 import { OriginalEmailPreview } from '../../components/OriginalEmailPreview';
 import { ReceiptPreview } from '../../components/ReceiptPreview';
 import { useToast } from '../../components/Toast';
-import { AlertIcon, LockIcon } from '../../components/Icons';
+import { ErrorIcon, LockIcon } from '../../../components/icons/generated';
 import { applyExpenseApiError } from '../../components/expenseApiErrors';
 import { HostedExpenseFields, type HostedExpenseHintField, type VendorFilled } from '../../components/expenseForm/HostedExpenseFields';
 import { createExpenseBody, emptyExpenseValues, useHostedExpenseForm, type HostedExpenseForm, type HostedExpenseFormValues } from '../../components/expenseForm/useHostedExpenseForm';
@@ -342,13 +342,13 @@ function ReviewForm({ profile, receipt, pair = null }: { profile: HostedProfile;
     <>
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{banner}</span>
         </div>
       )}
       {!writable && (
         <p className="hp-readonly" role="note">
-          <LockIcon />
+          <LockIcon className="hp-banner-icon" />
           <span>{t('hosted.billing.gate.drawerNote')}</span>
         </p>
       )}

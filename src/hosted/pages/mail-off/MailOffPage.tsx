@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useT } from '../../../lib/i18n/core';
 import { api, ApiError, type MailCategory } from '../../api/client';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { AccountantMessageMailOff } from './AccountantMessageMailOff';
 import { AuthLayout } from '../auth/AuthLayout';
 import { tokenFromHash } from '../auth/setupLink';
@@ -86,7 +86,7 @@ function MailOffGeneric() {
         {stage === 'broken' && <p className="hp-setup-lead">{copy('linkBroken')}</p>}
         {failed && (
           <div className="hp-banner hp-banner-error" role="alert">
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>{t('hosted.auth.unreachable')}</span>
           </div>
         )}

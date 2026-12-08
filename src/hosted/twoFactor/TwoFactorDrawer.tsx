@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { api, ApiError, type Schemas, type TwoFactorChallenge } from '../api/client';
-import { AlertIcon, InfoIcon } from '../components/Icons';
+import { ErrorIcon, InfoIcon } from '../../components/icons/generated';
 import { Drawer } from '../components/Drawer';
 import { QueryView } from '../components/QueryView';
 import { RadioCards } from '../components/RadioCards';
@@ -153,7 +153,7 @@ function DrawerBanner({ banner, id }: { banner: Banner; id?: string }) {
   }
   return (
     <div className="hp-banner hp-banner-error" role="alert" id={id}>
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <span>{text}</span>
     </div>
   );
@@ -334,7 +334,7 @@ function ProvePane({ enrolment, banner, setBanner, onBack, onRestart, onEnabled,
           </div>
         ) : (
           <div className="hp-banner hp-banner-info" role="status">
-            <InfoIcon />
+            <InfoIcon className="hp-banner-icon" />
             <span>
               <SentenceWithEmail sentence={t('hosted.twoFactor.emailSent')} email={enrolment.emailHint ?? ''} />
             </span>

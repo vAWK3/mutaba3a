@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useT } from '../../lib/i18n/core';
 import { Button } from '../../components/ui/Button';
 import { ApiError } from '../api/client';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { ME_KEY } from '../session/me';
 import { useFocusOnMount } from './focusOnMount';
 
@@ -55,7 +55,7 @@ export function Unreachable({ onRetry }: { onRetry: () => void }) {
   const t = useT();
   return (
     <div className="hp-card hp-unreachable" role="alert">
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <div>
         <h2>{t('hosted.states.unreachable.title')}</h2>
       </div>
@@ -76,7 +76,7 @@ export function CrashCard() {
   const title = useFocusOnMount<HTMLHeadingElement>();
   return (
     <div className="hp-card hp-unreachable" role="alert">
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <div>
         <h2 ref={title} tabIndex={-1}>
           {t('hosted.crash.title')}

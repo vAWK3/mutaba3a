@@ -6,7 +6,7 @@ import type { HostedProfile } from '../api/client';
 import { billingGateOf } from '../data/trialPrompt';
 import { useMe } from '../session/me';
 import { Drawer } from './Drawer';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { ProfileKindLine } from './ProfileKindLine';
 
 /**
@@ -70,7 +70,7 @@ export function MoveToProfileDrawer({ profile, title, lead, notes, chosen, onCho
       <form id={formId} onSubmit={submit} className="hp-move-receipt">
         {banner && (
           <div className="hp-banner hp-banner-error" role="alert">
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>{banner}</span>
           </div>
         )}
@@ -78,7 +78,7 @@ export function MoveToProfileDrawer({ profile, title, lead, notes, chosen, onCho
         {notes}
         {noneOpen && (
           <div className="hp-banner hp-banner-warning" role="note">
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>
               <strong>{t('hosted.receipts.move.noneTitle')}</strong> {t('hosted.receipts.move.noneBody')}{' '}
               <button type="button" className="hp-link-button press" onClick={() => void navigate({ to: '.', search: { billing: true } } as never)}>

@@ -9,7 +9,7 @@ import { billingStarterOf } from '../data/planUsage';
 import { formatInstant } from '../format/dates';
 import { useMe } from '../session/me';
 import { useAccountDrawers } from '../shell/AccountDrawers';
-import { AlertIcon, LockIcon } from './Icons';
+import { ErrorIcon, LockIcon } from '../../components/icons/generated';
 import { OfferTopLine } from './OfferTopLine';
 import { ContinueFreeOnStarter } from './StarterPlan';
 
@@ -62,7 +62,7 @@ function LockedNote({ profile }: { profile: HostedProfile }) {
   const theirs = coverage !== null && !coverage.covered;
   return (
     <section className="hp-banner hp-banner-info hp-lapse-banner" aria-label={t('hosted.billing.gate.label')}>
-      <LockIcon />
+      <LockIcon className="hp-banner-icon" />
       <div className="hp-lapse-banner-body">
         <p className="hp-lapse-banner-title">{t('hosted.billing.gate.lockedTitle')}</p>
         <p>{t(theirs ? 'hosted.billing.gate.lockedNotYours' : 'hosted.billing.gate.lockedBody')}</p>
@@ -87,7 +87,7 @@ function LapseNote({ profile, notice }: { profile: HostedProfile; notice: Exclud
   if (notice.kind === 'grace') {
     return (
       <section className="hp-banner hp-banner-warning hp-lapse-banner" aria-label={t('hosted.billing.gate.label')}>
-        <AlertIcon />
+        <ErrorIcon className="hp-banner-icon" />
         <div className="hp-lapse-banner-body">
           <p className="hp-lapse-banner-title">{t('hosted.billing.gate.graceTitle')}</p>
           <p>{t('hosted.billing.gate.graceBody')}</p>
@@ -115,7 +115,7 @@ function LapseNote({ profile, notice }: { profile: HostedProfile; notice: Exclud
       : t(notice.source === 'STRIPE' ? 'hosted.billing.gate.readOnlyPaid' : 'hosted.billing.gate.readOnlyNone');
   return (
     <section className="hp-banner hp-banner-info hp-lapse-banner" aria-label={t('hosted.billing.gate.label')}>
-      <LockIcon />
+      <LockIcon className="hp-banner-icon" />
       <div className="hp-lapse-banner-body">
         <p className="hp-lapse-banner-title">{t('hosted.billing.gate.readOnlyTitle')}</p>
         <p>{coverage && !coverage.covered ? t('hosted.billing.gate.notYours') : body}</p>
@@ -141,7 +141,7 @@ function CancelledNote({ coverage }: { coverage: Coverage }) {
   const drawers = useAccountDrawers();
   return (
     <section className="hp-banner hp-banner-info hp-lapse-banner" aria-label={t('hosted.billing.gate.label')} data-testid="lapse-cancelled">
-      <LockIcon />
+      <LockIcon className="hp-banner-icon" />
       <div className="hp-lapse-banner-body">
         <p className="hp-lapse-banner-title">{t('hosted.billing.gate.readOnlyEndedTitle')}</p>
         <p>{t('hosted.billing.gate.readOnlyPaidStarter')}</p>
@@ -165,7 +165,7 @@ function PlanLimitNote() {
   const drawers = useAccountDrawers();
   return (
     <section className="hp-banner hp-banner-info hp-lapse-banner" aria-label={t('hosted.billing.gate.label')} data-testid="lapse-plan-limit">
-      <LockIcon />
+      <LockIcon className="hp-banner-icon" />
       <div className="hp-lapse-banner-body">
         <p className="hp-lapse-banner-title">{t('hosted.billing.gate.readOnlyTitle')}</p>
         <p>{t('hosted.billing.pickActive.body')}</p>
@@ -189,7 +189,7 @@ function PausedNote({ notice, resumable }: { notice: Extract<LapseNotice, { kind
   const drawers = useAccountDrawers();
   return (
     <section className="hp-banner hp-banner-info hp-lapse-banner" aria-label={t('hosted.billing.gate.label')}>
-      <LockIcon />
+      <LockIcon className="hp-banner-icon" />
       <div className="hp-lapse-banner-body">
         <p className="hp-lapse-banner-title">{t('hosted.billing.chip.paused')}</p>
         <p>{t('hosted.billing.gate.readOnlyPaused', { date: notice.until ? formatInstant(notice.until, language) : '' })}</p>
@@ -235,7 +235,7 @@ export function LockedScreen({ profile }: { profile: HostedProfile }) {
   return (
     <div className="hp-empty hp-locked" role="region" aria-labelledby="hp-locked-title">
       <span className="hp-locked-icon" aria-hidden="true">
-        <LockIcon />
+        <LockIcon className="hp-banner-icon" />
       </span>
       <h2 id="hp-locked-title">{t('hosted.billing.gate.lockedTitle')}</h2>
       <p>{t(theirs ? 'hosted.billing.gate.lockedNotYours' : 'hosted.billing.gate.lockedBody')}</p>

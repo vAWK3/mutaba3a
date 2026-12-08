@@ -8,8 +8,7 @@ import { MomentsProvider } from '../moments/MomentsProvider';
 import { UsageAskMoment } from '../moments/UsageAskMoment';
 import { setReporterUser } from '../observability/errorReporting';
 import type { HostedProfile } from '../api/client';
-import { ChartIcon } from '../components/Icons';
-import { ClientBooksIcon, HomeIcon } from '../../components/icons/generated';
+import { ClientBooksIcon, HomeIcon, InsightsIcon } from '../../components/icons/generated';
 import { useInboxWhileElsewhere } from '../data/incomeInvoiceQueries';
 import { billingGateOf } from '../data/trialPrompt';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
@@ -110,7 +109,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
             aria-label={t('hosted.reports.title')}
             aria-current={onGlance || sectionOf(pathname) === 'reports' ? 'page' : undefined}
           >
-            <ChartIcon />
+            <InsightsIcon className="hp-chart-icon" size={18} />
           </Link>
         )}
         {special && <SpecialCorner profile={profile} />}

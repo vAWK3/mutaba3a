@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useLanguage } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
 import { formatMonth } from '../format/ledger';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 
 /**
  * MUT-312 (DR4, ux §3.3): a write refused because its month is closed. Inline in the open drawer or row, naming the
@@ -14,7 +14,7 @@ export function ClosedMonthNotice({ month, profile, className }: { month: string
   const name = formatMonth(month, language);
   return (
     <div className={`hp-banner hp-banner-error${className ? ` ${className}` : ''}`} role="alert" data-testid="closed-month-notice">
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <span>
         {profile.role === 'OWNER' ? t('hosted.close.refusedOwner', { month: name }) : t('hosted.close.refused', { month: name })}
         {profile.role === 'OWNER' && (

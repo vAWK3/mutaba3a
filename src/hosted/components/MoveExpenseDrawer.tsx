@@ -7,7 +7,7 @@ import { useExpense } from '../data/expenseQueries';
 import { expenseMoveErrorOf, useExpenseMovePreview, useMoveExpense } from '../data/expenseMoveQueries';
 import { DecimalAmount } from '../format/DecimalAmount';
 import { formatDay } from '../format/dates';
-import { InfoIcon } from './Icons';
+import { InfoIcon } from '../../components/icons/generated';
 import { MoveToProfileDrawer } from './MoveToProfileDrawer';
 
 /**
@@ -132,7 +132,7 @@ export function ExpenseMoveChanges({ changes, receiptCount, currency, target }: 
         </ul>
       )}
       <p className="hp-move-changes-none">
-        <InfoIcon /> {receiptCount === 0 ? t('hosted.expenses.move.keeps') : tp('hosted.expenses.move.receipts', receiptCount)}
+        <InfoIcon className="hp-banner-icon" /> {receiptCount === 0 ? t('hosted.expenses.move.keeps') : tp('hosted.expenses.move.receipts', receiptCount)}
       </p>
     </div>
   );

@@ -11,7 +11,7 @@ import { formatDay } from '../format/dates';
 import { useMeOrNull } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { useAccountDrawers } from '../shell/AccountDrawers';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { Scene } from './Scene';
 
 /**
@@ -53,7 +53,7 @@ function MembersLimitNotice({ limit, children }: { limit: PlanLimit; children?: 
   useEffect(() => trackPlanEvent('plan_cap_reached', { limit: 'members', plan: 'firm' }), []);
   return (
     <section className="hp-banner hp-banner-warning hp-lapse-banner" role="alert" data-testid="plan-limit-notice" data-limit="members">
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <div className="hp-lapse-banner-body">
         <p className="hp-lapse-banner-title">{t('hosted.members.limit.title', vars)}</p>
         <p>{t('hosted.members.limit.line', vars)}</p>
@@ -79,7 +79,7 @@ function LimitNotice({ limit, onByHand, withUpgrade }: { limit: PlanLimit; onByH
   const giftUsed = monthly && (current === 'solo' || current === 'business');
   return (
     <section className="hp-banner hp-banner-warning hp-lapse-banner" role="alert" data-testid="plan-limit-notice" data-limit={limit.limit} data-hard={giftUsed || undefined}>
-      {giftUsed ? <Scene name="gift-used" size={96} className="hp-banner-scene" /> : <AlertIcon />}
+      {giftUsed ? <Scene name="gift-used" size={96} className="hp-banner-scene" /> : <ErrorIcon className="hp-banner-icon" />}
       <div className="hp-lapse-banner-body">
         <p className="hp-lapse-banner-title">
           <LimitTitle limit={limit} plan={current} />

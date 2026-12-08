@@ -5,7 +5,7 @@ import { Input } from '../../../components/ui/Input';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { ApiError, type Expense, type HostedProfile } from '../../api/client';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { ClosedMonthNotice } from '../../components/ClosedMonthNotice';
 import { closedMonthOf } from '../../data/closeRules';
 import { Empty, QueryView } from '../../components/QueryView';
@@ -85,7 +85,7 @@ function ApprovalQueue({ profile }: { profile: HostedProfile }) {
       {closed && <ClosedMonthNotice month={closed} profile={profile} />}
       {refreshed && (
         <div className="hp-banner hp-banner-info" role="status">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t('hosted.approval.refreshed')}</span>
         </div>
       )}

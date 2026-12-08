@@ -8,7 +8,7 @@ import { useLanguage, useT } from '../../../lib/i18n/core';
 import { formatInstant } from '../../format/dates';
 import { ApiError, api, apiErrorReason, type IssuerDetails, type IssuingSettings, type IssuingSetup } from '../../api/client';
 import { countryName, countryOptions } from '../../data/countries';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { profileKey } from '../../session/me';
 import { completeNumber, useBusinessLookup } from '../../data/customerQueries';
 import { useIssuingStyles } from '../../data/issuedQueries';
@@ -163,7 +163,7 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
       </Select>
       {country !== '' && !countryLive && (
         <div className="hp-banner hp-banner-warning" role="status" data-testid="country-not-live">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t('hosted.invoicing.details.countryNotLive', { country: countryName(country, language) })}</span>
         </div>
       )}

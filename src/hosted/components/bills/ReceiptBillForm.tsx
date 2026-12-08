@@ -11,7 +11,7 @@ import { invalidateReceipts, nextReceiptId, useReceipts } from '../../data/recei
 import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { todayInZone } from '../../format/dates';
 import { LOW_CONFIDENCE, suggestionToFormValues } from '../../lib/receiptSuggestion';
-import { AlertIcon } from '../Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { useToast } from '../Toast';
 import { BillFields, type BillHintField } from '../billForm/BillFields';
 import { createBillBody, emptyBillValues, useBillForm, type BillFormValues } from '../billForm/billForm';
@@ -108,7 +108,7 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
       {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(banner)}</span>
         </div>
       )}

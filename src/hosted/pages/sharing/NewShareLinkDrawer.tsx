@@ -6,7 +6,7 @@ import { copyToClipboard } from '../../../lib/utils';
 import type { HostedProfile, ShareLinkCreated, ShareLinkPeriod } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { Drawer, ReadOnlyFields } from '../../components/Drawer';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { Scene } from '../../components/Scene';
 import { api } from '../../api/client';
 import { refetchAfterRefusal, shareLinksKey } from '../../data/sharingQueries';
@@ -131,7 +131,7 @@ function LinkForm({ profile, pending, setPending, listLimit, readOnly, onCreated
     <>
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(banner.key, banner.vars)}</span>
         </div>
       )}
@@ -238,7 +238,7 @@ function DonePane({ profile, created }: { profile: HostedProfile; created: Share
         {copied === 'link' ? t('hosted.sharing.done.copiedLink') : copied === 'message' ? t('hosted.sharing.done.copiedMessage') : copied === 'failed' ? t('hosted.sharing.done.copyFailed') : ''}
       </p>
       <p className="hp-banner hp-banner-warning" role="note">
-        <AlertIcon />
+        <ErrorIcon className="hp-banner-icon" />
         <span>{t('hosted.sharing.done.pinWarning')}</span>
       </p>
     </section>

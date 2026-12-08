@@ -3,7 +3,7 @@ import { Button } from '../../../components/ui/Button';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { api, type PartnerFunnelRow, type PartnerReport, type PartnerReportQuery, type ReferralSource } from '../../api/client';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { saveBlobAs } from '../../data/download';
 import { useOperatorPartners } from '../../data/operatorPartnerQueries';
@@ -130,7 +130,7 @@ function CsvExport({ query, disabled }: { query: PartnerReportQuery; disabled: b
       {run.failure && <StepUpFailureBanner failure={run.failure} error={run.failureError} />}
       {failed && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t('hosted.operator.failed')}</span>
         </div>
       )}

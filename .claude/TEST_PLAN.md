@@ -6028,3 +6028,5 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 
 - MUT-1432: `emptyGuide/__tests__` (portal flow over a stubbed API, local storage), server `prompts/__tests__/policy.test.ts` (emptyGuide keys), analytics taxonomy 2.50.0; release-qa `portal.help.*` written, to be recorded.
+
+- MUT-1465: `src/hosted/__tests__/noInlineIcons.test.ts` (no new inline `<svg` under src/hosted; baseline only shrinks).

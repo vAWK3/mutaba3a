@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLanguage } from '../../lib/i18n/core';
 import { useMe, useProfile } from '../session/me';
 import { firmBannerKey, rememberFirmBannerDismissed, wasFirmBannerDismissed } from '../data/firmBanner';
-import { InfoIcon } from './Icons';
+import { InfoIcon } from '../../components/icons/generated';
 
 /**
  * MUT-300 (DR5): one dismissible "Firm features are on" note on the
@@ -29,7 +29,7 @@ function FirmNote({ storageKey, profileName }: { storageKey: string; profileName
 
   return (
     <div className="hp-banner hp-banner-info" role="note">
-      <InfoIcon />
+      <InfoIcon className="hp-banner-icon" />
       <span>
         {t('hosted.firm.banner.text', { profile: profileName })}{' '}
         <button type="button" className="hp-link-button" onClick={dismiss}>

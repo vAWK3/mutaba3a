@@ -14,7 +14,7 @@ import { HOSTED_CURRENCIES } from '../format/currencies';
 import { ME_KEY, meQuery, useMe } from '../session/me';
 import { billingGateOf } from '../data/trialPrompt';
 import { ReadOnlyFields } from './Drawer';
-import { LockIcon } from './Icons';
+import { LockIcon } from '../../components/icons/generated';
 import { FirmRequestSection } from './FirmRequestSection';
 import { ProfileOwnersSection } from './ProfileOwnersSection';
 import { SharingEntryRow } from './SharingEntryRow';
@@ -210,7 +210,7 @@ export function ProfileEditForm({ profile, footerSlot, onSaved, onLeave, onLeftP
         <ReadOnlyFields readOnly={readOnly}>
         {readOnly && (
           <p className="hp-readonly" role="note">
-            <LockIcon />
+            <LockIcon className="hp-banner-icon" />
             <span>{t(malafatManaged ? 'hosted.profiles.readOnly.malafat' : 'hosted.billing.gate.drawerNote')}</span>
           </p>
         )}

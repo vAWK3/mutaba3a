@@ -7,7 +7,7 @@ import { hideNudge, homeNoticeOf, meterWarns, nextPlanOf, nudgeHidden, nudgeHide
 import { formatDay } from '../format/dates';
 import { useMe } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
-import { InfoIcon } from './Icons';
+import { InfoIcon } from '../../components/icons/generated';
 import { UpgradeTo, UpgradeToSolo } from './PlanLimitNotice';
 import { LeftLine } from './StarterPlan';
 
@@ -68,7 +68,7 @@ function StarterUsageNotice() {
   if (meter.level === 'nudge') {
     return (
       <section className="hp-banner hp-banner-info hp-lapse-banner" aria-label={t('hosted.billing.usage.title')} data-testid="usage-nudge">
-        <InfoIcon />
+        <InfoIcon className="hp-banner-icon" />
         <div className="hp-lapse-banner-body">
           <p className="hp-lapse-banner-title">
             <LeftLine meter={meter} />

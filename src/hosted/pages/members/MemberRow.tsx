@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { FirmRole, ProfileMember } from '../../api/client';
 import { InPlaceConfirm, useConfirmStep } from '../../components/InPlaceConfirm';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { inviteEnds } from '../accountant-invite/inviteState';
 import { FIRM_ROLES, isExpired, isInvitation, type MemberFailure } from './memberRules';
 
@@ -98,7 +98,7 @@ export function MemberRow({ member, editable, lastOwner, failure, onRole, onRemo
       )}
       {failure && (
         <p className="hp-field-error hp-member-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(failure.kind === 'lastOwner' ? 'hosted.members.lastOwner' : 'hosted.members.failed')}</span>
         </p>
       )}

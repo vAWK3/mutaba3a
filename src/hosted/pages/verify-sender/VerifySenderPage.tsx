@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { useT } from '../../../lib/i18n/core';
 import { api, ApiError, type VerifyReceiptEmailSenderResponse } from '../../api/client';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { AuthLayout } from '../auth/AuthLayout';
 import { senderTokenFromHash } from './senderLink';
 
@@ -58,7 +58,7 @@ export function VerifySenderPage() {
         {stage.kind === 'failed' && (
           <>
             <div className="hp-banner hp-banner-error" role="alert">
-              <AlertIcon />
+              <ErrorIcon className="hp-banner-icon" />
               <span>{t('hosted.auth.unreachable')}</span>
             </div>
             <button type="button" className="btn btn-primary btn-md hp-block" onClick={() => {

@@ -6,7 +6,7 @@ import { awaitCarryOverPayload, type CarryOverReply, type CarryOverWindow } from
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { api, localBackend } from '../../api/client';
-import { AlertIcon, InfoIcon } from '../../components/Icons';
+import { ErrorIcon, InfoIcon } from '../../../components/icons/generated';
 import { recordsFileName, saveBlobAs } from '../../data/download';
 import { isRecordsFileRefused, type CarryOverPrepareOptions, type PendingRestore } from '../../session/localBackendContract';
 import { currentMode, setMode, setUnhintedMode } from '../../session/mode';
@@ -204,19 +204,19 @@ function Summary({ phase, onSave, onCancel, onDownloadExisting }: { phase: Extra
       {pending.carryOver && <CarryOverDetails summary={pending.carryOver} />}
       {currentMode() === 'remote' && (
         <div className="hp-banner hp-banner-info" role="note" data-testid="carry-over-signed-in">
-          <InfoIcon />
+          <InfoIcon className="hp-banner-icon" />
           <span>{t('hosted.carryOver.receive.signedIn')}</span>
         </div>
       )}
       {existing > 0 && (
         <div className="hp-banner hp-banner-error" role="alert" data-testid="carry-over-existing">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{tp('hosted.carryOver.receive.existing', existing)}</span>
         </div>
       )}
       {downloadFailed && (
         <div className="hp-banner hp-banner-error" role="alert" data-testid="carry-over-download-failed">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t('hosted.carryOver.receive.downloadFailed')}</span>
         </div>
       )}
@@ -259,7 +259,7 @@ function FileReasonNote({ reason }: { reason: FileReason }) {
   const isError = reason !== 'declined';
   return (
     <div className={`hp-banner ${isError ? 'hp-banner-error' : 'hp-banner-info'}`} role={isError ? 'alert' : 'status'} data-testid="carry-over-file-reason" data-reason={reason}>
-      {isError ? <AlertIcon /> : <InfoIcon />}
+      {isError ? <ErrorIcon className="hp-banner-icon" /> : <InfoIcon className="hp-banner-icon" />}
       <span>{t(message)}</span>
     </div>
   );

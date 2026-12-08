@@ -9,7 +9,7 @@ import { recordsFileName, saveBlobAs } from '../data/download';
 import { useRestoredHome } from '../session/restoredHome';
 import { isRecordsFileRefused, type PendingRestore } from '../session/localBackendContract';
 import { CarryOverDetails } from '../pages/carry-over/CarryOverDetails';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { Drawer } from './Drawer';
 import { useToast } from './Toast';
 
@@ -91,7 +91,7 @@ export function YourDataDrawer({ onClose }: { onClose: () => void }) {
 
         {problem && (
           <div className="hp-banner hp-banner-error" role="alert">
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>{t(`hosted.local.data.${problem}`)}</span>
           </div>
         )}
