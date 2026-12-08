@@ -3471,7 +3471,23 @@
           "saved": "נשמר"
         },
         "yourName": "השם שלך על התשובות",
-        "yourNameSave": "שמירה"
+        "yourNameSave": "שמירה",
+        "draft": {
+          "button": "טיוטה",
+          "pending": "כותב טיוטה…",
+          "limited": "טיוטה אחת בדקה.",
+          "failed": "הטיוטה לא זמינה. נסו שוב.",
+          "refusedAs": "אין טיוטה: {reason}.",
+          "sources": "מקורות:",
+          "refused": {
+            "money_amount": "סכומים",
+            "tax_advice": "ייעוץ מס",
+            "refund": "החזרים",
+            "account_change": "שינויים בחשבון",
+            "legal": "שאלה משפטית",
+            "no_source": "אין מדריך שמכסה את זה"
+          }
+        }
       }
     },
     "welcome": {

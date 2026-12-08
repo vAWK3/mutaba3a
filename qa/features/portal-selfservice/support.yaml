@@ -148,3 +148,21 @@ features:
     expect:
       - The thread is P1 and shows the incident procedure
       - Take makes the operator the owner, and the thread is under Mine
+  - id: ai-draft
+    title: Draft puts an AI draft in the reply box with its sources; the reply sent from it is marked as drafted
+    tier: secondary
+    tickets: [MUT-1386, MUT-1244]
+    # The live dev API runs without a model key, so the flow answers the draft route in the page with what the server
+    # sends (MUT-1244's contract); everything else is the live API.
+    paths:
+      - src/hosted/pages/operator/OperatorSupportThread.tsx
+      - src/hosted/data/operatorSupportQueries.ts
+    steps:
+      - A person asks how to add an expense and the operator opens it
+      - Press Draft
+      - Send the draft
+      - Press Draft on a question it must refuse
+    expect:
+      - The draft is in the reply box, not sent, with its guide listed
+      - The reply goes out with draftUsed and reaches the person
+      - A refusal says why and leaves the box empty

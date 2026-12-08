@@ -6066,6 +6066,10 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Local mode: `src/hosted/local/__tests__/migrations-projects-v2.test.ts` (29 → 30: dates and notes; groups stay), format fingerprint.
 - QA (portal/phone tickets): `portal.projects.*`, `ios.projects.*`.
 
+## MUT-1386 — Operator › Messages, Draft a reply (portal) (2026-12-08)
+- Portal (harness): `OperatorSupportPage.test.tsx` › Draft a reply: the draft fills the box (Note → Reply), sources listed, nothing sent; Send carries `draftUsed: true`; a draft goes under typed text; a refusal shows its reason and leaves the box empty; 429 says one a minute, 404 hides the button.
+- QA: `portal-selfservice.support.ai-draft` (draft route answered in the page; reply and the person's view live).
+
 ## MUT-1385 — Operator › Messages, the console desk (portal) (2026-12-08)
 - Unit: `src/hosted/operator/__tests__/supportClock.test.ts` (left rounds down, late rounds up, days as hours), `supportSettings.test.ts` (clock ↔ minutes, invalid times, holidays parsing).
 - Portal (harness): `src/hosted/pages/operator/__tests__/OperatorSupportPage.test.tsx`: tab count; queue order, states in words, owner; filters and Closed in the request and the address; empty and error; deep link and close; messages with the note apart, context pack, account in brief; removed context and a signed-out ask; incident link; reply body and kind; note, failure keeps the text, retry; saved reply inserted in the thread's language with no request; take/unassign bodies; priority; close needs an outcome, reopen; settings PUT keeps time zone and retention; saved replies add (only filled languages) and remove.

@@ -3393,7 +3393,23 @@
           "saved": "Saved"
         },
         "yourName": "Your name on replies",
-        "yourNameSave": "Save"
+        "yourNameSave": "Save",
+        "draft": {
+          "button": "Draft",
+          "pending": "Drafting…",
+          "limited": "One draft a minute.",
+          "failed": "Draft unavailable. Try again.",
+          "refusedAs": "No draft: {reason}.",
+          "sources": "Sources:",
+          "refused": {
+            "money_amount": "amounts",
+            "tax_advice": "tax advice",
+            "refund": "refunds",
+            "account_change": "account changes",
+            "legal": "legal questions",
+            "no_source": "no guide covers it"
+          }
+        }
       }
     },
     "welcome": {
