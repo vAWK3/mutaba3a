@@ -930,7 +930,7 @@ test('a number requested by hand is entered before issuing; the invoice number i
     await api.open(page, `/p/${OFFICE_A}/documents/issued`, 'ar');
     await page.getByTestId('issue-open').click();
     const ar = page.getByRole('dialog', { name: 'إصدار مستند' });
-    await ar.getByLabel('العميل').fill('Client 1');
+    await ar.getByLabel('الزبون').fill('Client 1');
     await page.getByRole('option', { name: /Client 1/ }).click();
     await ar.getByLabel('الوصف').fill('Annual retainer');
     await ar.getByRole('textbox', { name: 'السعر', exact: true }).fill('6000');
@@ -1122,7 +1122,7 @@ test('the first Owed for a client asks how documents are issued, once; a payment
 const issueSixThousand = async (page: import('@playwright/test').Page, language: 'en' | 'ar' = 'en') => {
   const drawer = page.getByRole('dialog', { name: language === 'ar' ? 'إصدار مستند' : 'Issue a document' });
   await page.getByTestId('issue-open').click();
-  await drawer.getByLabel(language === 'ar' ? 'العميل' : 'Client').fill('Client 1');
+  await drawer.getByLabel(language === 'ar' ? 'الزبون' : 'Client').fill('Client 1');
   await page.getByRole('option', { name: /Client 1/ }).click();
   await drawer.getByLabel(language === 'ar' ? 'الوصف' : 'Description').fill('Annual retainer');
   await drawer.getByRole('textbox', { name: language === 'ar' ? 'السعر' : 'Price', exact: true }).fill('6000');

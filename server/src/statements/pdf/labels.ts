@@ -80,7 +80,7 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     currencies: { ILS: 'שקל חדש (₪)', USD: 'דולר אמריקאי ($)', EUR: 'אירו (€)', JOD: 'דינר ירדני (JD)' },
   },
   ar: {
-    title: 'بطاقة حساب العميل',
+    title: 'بطاقة حساب الزبون',
     notTax: 'كشف حساب للاطلاع · ليس مستنداً ضريبياً',
     notTaxShort: 'ليس مستنداً ضريبياً',
     to: 'إلى',
@@ -97,7 +97,7 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     carriedForward: 'منقول من الصفحة السابقة',
     carriedNext: 'يُنقل إلى الصفحة التالية',
     owedAsOf: (date) => `الرصيد المستحق حتى ${date}`,
-    inCreditAsOf: (date) => `رصيد دائن للعميل حتى ${date}`,
+    inCreditAsOf: (date) => `رصيد دائن للزبون حتى ${date}`,
     qr: 'امسح الرمز لفتح الكشف الحي',
     checkedBy: 'دُقّق بواسطة / الختم',
     footer: 'أُعدّ عبر MTB3A',

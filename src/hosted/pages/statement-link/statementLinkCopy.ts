@@ -30,7 +30,7 @@ export const STATEMENT_LINK_COPY: Readonly<Record<StatementLinkLanguage, Stateme
     dir: 'rtl',
     title: 'كشف حساب',
     balanceOwed: 'الرصيد المستحق',
-    inCredit: 'رصيد دائن للعميل',
+    inCredit: 'رصيد دائن للزبون',
     asOf: (date) => `محدّث حتى ${date}`,
     download: 'تنزيل PDF',
     downloading: 'يُنشأ الملف…',

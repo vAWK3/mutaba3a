@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // MUT-683: fails on a ruled-out Hebrew synonym or a gendered pronoun in the Hebrew dictionaries.
+// MUT-1433: and on عميل / زبون used for the wrong person in the portal's Arabic dictionary.
 // Usage: node scripts/i18n/glossary-lint.mjs [--arb <file>]... [--file <json|ts|arb>]...
 // No dependencies, so it runs without node_modules.
 import fs from 'node:fs';
@@ -60,6 +61,29 @@ export function lintFile(file, glossary) {
   return problems;
 }
 
+/**
+ * MUT-1433: Arabic says عميل for an accountant's client and زبون for a business's customer. In the portal dictionary the
+ * accountant side is these key prefixes (plus Malafat's own words); everywhere else is the business's customer.
+ */
+export const ACCOUNTANT_KEY_PREFIXES = ['hosted.operator.provisioning', 'hosted.clientBooks', 'hosted.accountantInvite', 'hosted.accountantPlan', 'hosted.desk', 'hosted.partner', 'hosted.msg', 'hosted.malafat', 'hosted.income.clientInMalafat', 'hosted.operator.usage'];
+/** Accountant-side keys that name a business's customer (an invoice's customer in a client's book). */
+export const CUSTOMER_KEYS_IN_ACCOUNTANT_PREFIXES = ['hosted.clientBooks.invoices.client'];
+const AR_CLIENT = /عميل|عملاء/u;
+const AR_CUSTOMER = /زبون|زبائن/u;
+
+export function arabicVocabularyProblems(file) {
+  const problems = [];
+  const walk = (v, key) => {
+    if (typeof v === 'string') {
+      const accountantSide = ACCOUNTANT_KEY_PREFIXES.some((x) => key.startsWith(x)) && !CUSTOMER_KEYS_IN_ACCOUNTANT_PREFIXES.includes(key);
+      if (accountantSide && AR_CUSTOMER.test(v)) problems.push(`${file}: ${key}: "زبون" is for a business's customer; an accountant's client is "عميل"`);
+      if (!accountantSide && AR_CLIENT.test(v)) problems.push(`${file}: ${key}: "عميل" is for an accountant's client; a business's customer is "زبون"`);
+    } else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, key ? `${key}.${k}` : k);
+  };
+  walk(JSON.parse(fs.readFileSync(file, 'utf8')), '');
+  return problems;
+}
+
 function main(argv) {
   const files = [];
   for (let i = 0; i < argv.length; i++) if (argv[i] === '--arb' || argv[i] === '--file') files.push(path.resolve(argv[++i]));
@@ -68,7 +92,8 @@ function main(argv) {
     if (fs.existsSync(f)) files.push(f);
   }
   const glossary = loadGlossary();
-  const problems = files.flatMap((f) => lintFile(f, glossary));
+  const arabic = path.join(ROOT, 'src/hosted/i18n/ar.json');
+  const problems = [...files.flatMap((f) => lintFile(f, glossary)), ...(fs.existsSync(arabic) ? arabicVocabularyProblems(arabic) : [])];
   console.log(`i18n:glossary scanned ${files.length} file(s)`);
   if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
 }
