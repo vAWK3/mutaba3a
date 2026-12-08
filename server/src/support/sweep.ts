@@ -2,7 +2,7 @@ import type { Logger } from '../logger.js';
 import { dueStateOf } from './clock.js';
 import type { SupportNotifier, SupportNotifyContext } from './notify.js';
 import type { SupportNudgeStage, SupportRepository, SupportThreadRecord } from './records.js';
-import type { SupportSettingsRecord } from './settings.js';
+import { SUPPORT_RETENTION_FLOOR_MONTHS, type SupportSettingsRecord } from './settings.js';
 
 /**
  * MUT-1374 (epic MUT-1238, ADR-476, plan D12): the desk's reply-clock sweep, every ten minutes by Cloud Scheduler.
@@ -48,7 +48,8 @@ export async function runSupportSweep(deps: { support: SupportRepository; notifi
     if (stage === 'late') summary.nudgedLate += 1;
     else summary.nudgedDueSoon += 1;
   }
-  summary.purged = await support.purgeBefore(retentionCutoff(ctx.now, settings.retentionMonths));
+  // M1: never sooner than the floor, whatever the row says.
+  summary.purged = await support.purgeBefore(retentionCutoff(ctx.now, Math.max(settings.retentionMonths, SUPPORT_RETENTION_FLOOR_MONTHS)));
   deps.logger.info({ job: 'support-sweep', ...summary }, 'support sweep');
   return summary;
 }

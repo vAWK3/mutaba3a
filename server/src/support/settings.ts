@@ -10,6 +10,12 @@
  *   - retention: 24 months after the thread's last message (the sweep, MUT-1374, purges);
  *   - the hourly cost for the support numbers (MUT-1246): ₪60 = 6000 agorot.
  */
+/**
+ * M1 (security review, epic MUT-1238): the shortest retention the desk accepts, in months. The settings route refuses
+ * less (422) and the sweep never purges sooner, even if a lower value is in the row: one wrong value can't empty the desk.
+ */
+export const SUPPORT_RETENTION_FLOOR_MONTHS = 6;
+
 export const SUPPORT_REPLY_NAMES = ['team', 'first_name', 'full_name'] as const;
 export type SupportReplyName = (typeof SUPPORT_REPLY_NAMES)[number];
 

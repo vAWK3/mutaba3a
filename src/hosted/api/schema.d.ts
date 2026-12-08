@@ -44729,7 +44729,7 @@ export interface paths {
         put?: never;
         /**
          * Ask for help: open a support thread (MUT-1240)
-         * @description Category gives the priority (signin, money, tax_authority, security: P1; idea: P3; else P2) and the reply-by time in working hours. `profileId` names the profile the person asked from (404 when it is not theirs). The context pack is an allow-list (see the schema). Needs an Idempotency-Key. 404 while the support desk is off.
+         * @description Category gives the priority (signin, money, tax_authority, security: P1; idea: P3; else P2) and the reply-by time in working hours. `profileId` names the profile the person asked from (404 when it is not theirs). The context pack is an allow-list (see the schema). Needs an Idempotency-Key. 404 while the support desk is off. A person opens at most a few threads an hour and a day (by account, counting threads opened by mail): past that, 429 RATE_LIMITED with Retry-After.
          */
         post: {
             parameters: {
@@ -44773,6 +44773,15 @@ export interface paths {
                 };
                 /** @description VALIDATION_FAILED */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -45889,7 +45898,7 @@ export interface paths {
         };
         /**
          * Change the desk’s settings (MUT-1240)
-         * @description Applies to threads opened (or reopened, or re-prioritised) from now on; existing reply-by times stay. 422 for no working day, a day that ends before it starts, or an unknown time zone.
+         * @description Applies to threads opened (or reopened, or re-prioritised) from now on; existing reply-by times stay. 422 for no working day, a day that ends before it starts, or an unknown time zone. Retention is at least 6 months. Changing either retention needs a fresh passkey step-up (403 RECENT_SIGN_IN_REQUIRED). Every change is audited.
          */
         put: {
             parameters: {
@@ -62370,7 +62379,7 @@ export interface components {
              * @enum {string}
              */
             replyName: "team" | "first_name" | "full_name";
-            /** @description Threads are kept this many months after their last message (default 24). */
+            /** @description Threads are kept this many months after their last message (default 24, at least 6). */
             retentionMonths: number;
             /** @description Screenshots on a thread are kept this many months (default 12). */
             screenshotRetentionMonths: number;
@@ -62390,7 +62399,7 @@ export interface components {
              * @enum {string}
              */
             replyName: "team" | "first_name" | "full_name";
-            /** @description Threads are kept this many months after their last message (default 24). */
+            /** @description Threads are kept this many months after their last message (default 24, at least 6). */
             retentionMonths: number;
             /** @description Screenshots on a thread are kept this many months (default 12). */
             screenshotRetentionMonths: number;

@@ -366,6 +366,15 @@ const app = createApp({
   productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
   // MUT-1240 (ADR-470): the support desk's person-facing routes, dark unless SUPPORT_DESK_ENABLED.
   supportDesk: config.SUPPORT_DESK_ENABLED,
+  // MUT-1511: the desk's intake caps.
+  supportLimits: {
+    threadsPerPersonPerHour: config.SUPPORT_THREADS_PER_PERSON_PER_HOUR,
+    threadsPerPersonPerDay: config.SUPPORT_THREADS_PER_PERSON_PER_DAY,
+    p1AlertsPerRequesterPerHour: config.SUPPORT_P1_ALERTS_PER_REQUESTER_PER_HOUR,
+    mailPerSenderPerHour: config.SUPPORT_MAIL_PER_SENDER_PER_HOUR,
+    unverifiedMailPerHour: config.SUPPORT_UNVERIFIED_MAIL_PER_HOUR,
+    acksPerHour: config.SUPPORT_ACKS_PER_HOUR,
+  },
   // MUT-1456 (ADR-475): projects replace expense groups for the clients, dark unless PROJECTS_V2.
   projectsV2: config.PROJECTS_V2,
   // MUT-1244 (ADR-471): AI drafts for staff, dark unless SUPPORT_AI_DRAFTS_ENABLED.

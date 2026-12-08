@@ -9269,3 +9269,19 @@ Plan `.claude/designs/mut-1238/plan.md` D11-D13; MUT-1374 plan and review commen
 
 **Consequences:** API 1.327.0-mut1374 (1.335.0-mut1463 for item 10). Retention purge runs every 10 minutes on an unindexed `lastMessageAt`; fine at today's volume, index it if the table grows.
 
+## ADR-484: The support desk trusts a mail sender only when it authenticates, and caps what it takes in (MUT-1510, MUT-1511, epic MUT-1238), 2026-12-08
+Number: renumber at merge if another branch took 484. Amends ADR-477 (who may join a thread by mail) and ADR-476 (acknowledgements, P1 alerts).
+
+**Context:** the security review of 2026-12-08 (H1, H2, M1-M3): mail to `support@` opened a thread under whatever account the From header named; `reply+` compared header Froms; any address could get our acknowledgement; signed-in people could open unlimited P1 threads; retention could be cut to one month by any operator without step-up or audit.
+
+**Decision:**
+1. One identity rule for inbound mail: `verifiedFrom` in `email/inbound/attribute.ts` (Cloudflare's first Authentication-Results, one From, DMARC aligned pass, ours and Cloudflare's). The support desk keys nothing by a sender that fails it.
+2. Unverified mail opens its own thread flagged `unverifiedSender`, with `requesterEmail`, never an account, never joined to an existing thread, never acknowledged. `reply+` joins only with the token and a verified requester's address.
+3. Intake caps live in `support/limits.ts`, configured by `SUPPORT_*` env vars: 5 new threads an hour and 20 a day per person (account, or verified address; app and mail share it), 1 P1 alert an hour per requester, 10 mails an hour per verified sender, 30 unverified mails an hour for the desk, 100 acknowledgements an hour for the desk. The app answers 429 RATE_LIMITED with Retry-After; mail is dropped and counted. In-memory per instance like every limiter (one instance today).
+4. Retention is an account-level action: changing it needs a passkey step-up even under the desk's step-up exemption, it is at least 6 months (route and sweep), and every settings change is audited.
+5. Desk audit rows with no profile to hold them go on the acting operator's personal profile (the partner-terms pattern); saved replies, settings and the name on replies are audited.
+6. Closing an account deletes the threads asked from its address too.
+
+**Alternatives rejected:** a database count for the per-person cap (needs an index and a migration; the in-memory limiter matches every other cap while production is one instance); step-up on every settings save (staff change hours often; only retention deletes data); dropping unverified mail outright (a real person whose domain has no DMARC could never reach us; staff see it flagged instead).
+
+**Consequences:** API 1.339.0-mut1511. No migration. People whose mail domain publishes no DMARC record (or fails it) reach the desk only as "Sender not verified" threads with no acknowledgement; staff answer them by mail as usual.

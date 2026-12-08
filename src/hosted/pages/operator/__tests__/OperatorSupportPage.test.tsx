@@ -135,6 +135,18 @@ describe('Operator › Messages: the queue (MUT-1385)', () => {
     expect(within(items[2]!).getByText(/Sima Khoury/)).toBeInTheDocument();
   });
 
+  it('flags a thread whose mail sender was not verified in its queue row (MUT-1510)', async () => {
+    portal('/operator/support', { 'GET /v1/operator/support/threads': () => ok({ threads: [row({ unverifiedSender: true, requester: { kind: 'email', email: 'x@example.test', name: null, userId: null } })], nextCursor: null }) });
+    const list = await screen.findByRole('list', { name: 'Messages' });
+    expect(within(list).getByText('Sender not verified')).toBeInTheDocument();
+  });
+
+  it('shows no flag on a verified thread', async () => {
+    portal('/operator/support');
+    const list = await screen.findByRole('list', { name: 'Messages' });
+    expect(within(list).queryByText('Sender not verified')).not.toBeInTheDocument();
+  });
+
   it('asks the server for Mine, Unassigned, P1 and Closed', async () => {
     const { api, user, router } = portal('/operator/support');
     await screen.findByRole('list', { name: 'Messages' });
