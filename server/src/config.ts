@@ -425,6 +425,17 @@ const envSchema = z.object({
    */
   SUPPORT_DESK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1511 (epic MUT-1238, security review H2): the desk's intake caps (support/limits.ts). New threads per person (by
+   * account, or by verified address for mail), P1 operator alerts per requester, mail per verified sender, mail from
+   * unverified senders for the whole desk, and acknowledgements for the whole desk.
+   */
+  SUPPORT_THREADS_PER_PERSON_PER_HOUR: z.coerce.number().int().min(1).max(100).default(5),
+  SUPPORT_THREADS_PER_PERSON_PER_DAY: z.coerce.number().int().min(1).max(500).default(20),
+  SUPPORT_P1_ALERTS_PER_REQUESTER_PER_HOUR: z.coerce.number().int().min(1).max(20).default(1),
+  SUPPORT_MAIL_PER_SENDER_PER_HOUR: z.coerce.number().int().min(1).max(100).default(10),
+  SUPPORT_UNVERIFIED_MAIL_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(30),
+  SUPPORT_ACKS_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(100),
+  /**
    * MUT-1456 (epic MUT-1404, ADR-475): projects replace expense groups for the clients. On, /v1/me names `projects_v2`
    * in features (the portal and the phone switch together) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. Off
    * (the default): projects act exactly as before. Never on before the projects_v2 data migration (branch

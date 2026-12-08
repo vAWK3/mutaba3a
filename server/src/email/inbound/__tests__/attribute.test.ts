@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { RECEIPTS_ADDRESS, senderEmailKey } from '../../../receipt-email/senders.js';
-import { attribute, gmailConfirmUrl, gmailForwarder, parseGmailConfirmation } from '../attribute.js';
+import { attribute, gmailConfirmUrl, gmailForwarder, parseGmailConfirmation, verifiedFrom } from '../attribute.js';
 import { cloudflareVerdict, orgDomain, verifyDkim, type ResolveTxt } from '../auth.js';
 import { splitMessage, toBinary } from '../mime.js';
 
@@ -192,5 +192,28 @@ describe('helpers', () => {
     expect(gmailForwarder('alice+caf_=receipts=mtb3a.cloud@gmail.com')).toEqual({ user: 'alice@gmail.com', forwardedTo: 'receipts@mtb3a.cloud', domain: 'gmail.com' });
     expect(gmailForwarder('alice+caf_=receipts=mtb3a.com@gmail.com')).toEqual({ user: 'alice@gmail.com', forwardedTo: 'receipts@mtb3a.com', domain: 'gmail.com' });
     expect(gmailForwarder('alice@gmail.com')).toBeNull();
+  });
+});
+
+describe('verifiedFrom (MUT-1510: the support desk keys nothing by an unauthenticated From)', () => {
+  it('passes an aligned, signed From that is not a receipts sender', async () => {
+    const r = await verifiedFrom(read('manual-unverified-sender.eml'), resolver(dns));
+    expect(r).toMatchObject({ verified: true });
+  });
+
+  it('passes a person\'s own signed mail', async () => {
+    const r = await verifiedFrom(read('manual-gmail.eml'), resolver(dns));
+    expect(r).toMatchObject({ verified: true, address: 'alice@gmail.com' });
+  });
+
+  for (const name of ['forged-from-no-dkim', 'forged-from-bad-dkim', 'forged-from-unaligned-dkim', 'forged-cf-verdict-below', 'two-from-headers']) {
+    it(`refuses ${name}`, async () => {
+      expect((await verifiedFrom(read(`${name}.eml`), resolver(dns))).verified).toBe(false);
+    });
+  }
+
+  it('refuses mail with no Cloudflare verdict at all', async () => {
+    const r = await verifiedFrom(splitMessage(toBinary(Buffer.from('From: alice@gmail.com\r\nTo: support@mtb3a.cloud\r\n\r\nHi\r\n'))), resolver(dns));
+    expect(r).toEqual({ verified: false, reason: 'no_cloudflare_verdict' });
   });
 });

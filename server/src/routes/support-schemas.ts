@@ -2,7 +2,7 @@ import { z } from '@hono/zod-openapi';
 import { SUPPORT_BODY_MAX } from '../support/service.js';
 import { SUPPORT_CATEGORIES, SUPPORT_PRIORITIES } from '../support/priority.js';
 import { SUPPORT_CHANNELS, SUPPORT_OUTCOMES, SUPPORT_STATUSES } from '../support/records.js';
-import { SUPPORT_REPLY_NAMES } from '../support/settings.js';
+import { SUPPORT_REPLY_NAMES, SUPPORT_RETENTION_FLOOR_MONTHS } from '../support/settings.js';
 
 /** MUT-1240 (epic MUT-1238, ADR-470): the support desk's request and response shapes. */
 const Category = z.enum(SUPPORT_CATEGORIES).openapi('SupportCategory');
@@ -146,7 +146,7 @@ export const SupportSettingsSchema = z
     endMinute: minuteOfDay,
     holidays: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(366),
     replyName: z.enum(SUPPORT_REPLY_NAMES).openapi({ description: '`team` (default): people see the team’s name on every staff reply; `first_name` / `full_name`: the staff member’s.' }),
-    retentionMonths: z.number().int().min(1).max(120).openapi({ description: 'Threads are kept this many months after their last message (default 24).' }),
+    retentionMonths: z.number().int().min(SUPPORT_RETENTION_FLOOR_MONTHS).max(120).openapi({ description: `Threads are kept this many months after their last message (default 24, at least ${SUPPORT_RETENTION_FLOOR_MONTHS}).` }),
     screenshotRetentionMonths: z.number().int().min(1).max(120).openapi({ description: 'Screenshots on a thread are kept this many months (default 12).' }),
     hourlyCostMinor: z.number().int().min(0).max(10_000_000),
     updatedAt: Iso.nullable(),

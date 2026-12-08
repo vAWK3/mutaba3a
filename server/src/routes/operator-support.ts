@@ -9,8 +9,9 @@ import type { LedgerStore, UserLocale } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
 import type { SupportStatus, SupportThreadRecord } from '../support/records.js';
 import type { SupportNotifier } from '../support/notify.js';
-import { auditOperatorView, auditSupport, setPriority, setStatus, staffWrites, type SupportEvents } from '../support/service.js';
-import { staffNameOf } from '../support/settings.js';
+import { auditDesk, auditOperatorView, auditSupport, setPriority, setStatus, staffWrites, type SupportEvents } from '../support/service.js';
+import { assertOperatorStepUp } from '../auth/step-up.js';
+import { staffNameOf, SUPPORT_RETENTION_FLOOR_MONTHS } from '../support/settings.js';
 import { namesById, operatorContext, operatorMessages, operatorSummary, savedReplyView, settingsView, staffIdsOf, type RequesterInfo } from '../support/views.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { aiErrorOf } from '../receipts/ai/model.js';
@@ -61,7 +62,9 @@ import {
  *   PUT    /v1/operator/support/name                     set it (null = my first name, or full name per settings)
  *   POST   /v1/operator/support/threads/{id}/draft       an AI draft of a reply (MUT-1244; 404 while SUPPORT_AI_DRAFTS_ENABLED is off)
  *
- * Reads of a thread that belongs to a profile are audited once an hour per operator (D4); every write is audited.
+ * Reads of a thread are audited once an hour per operator (D4); every write is audited, a thread with no profile on the
+ * operator's own personal profile (security review M2), and so are changes to the desk (settings, saved replies, names).
+ * Changing retention needs a passkey step-up even here (M1): it decides what the sweep deletes.
  */
 export const OPERATOR_SUPPORT_ROUTES: ReadonlySet<string> = new Set([
   'GET /v1/operator/support/threads',
@@ -79,6 +82,9 @@ export const OPERATOR_SUPPORT_ROUTES: ReadonlySet<string> = new Set([
   'PUT /v1/operator/support/name',
   'POST /v1/operator/support/threads/:id/draft',
 ]);
+
+/** What a settings change can touch, for its audit row (names of fields, never values except retention). */
+const SETTINGS_FIELDS = ['timezone', 'workingDays', 'startMinute', 'endMinute', 'holidays', 'replyName', 'retentionMonths', 'screenshotRetentionMonths', 'hourlyCostMinor'] as const;
 
 /** MUT-1244: one draft per operator and thread a minute. */
 export const SUPPORT_DRAFTS_PER_MINUTE = 1;
@@ -143,6 +149,11 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
     if (!user) return null;
     const [plan, owned] = await Promise.all([personPlanOf(store, userId, now), ownedProfilesOf(store, userId)]);
     return { plan, createdAt: user.createdAt.toISOString(), profileCount: owned.length };
+  }
+
+  /** M2: a desk change (settings, a saved reply, a name), on the operator's personal profile. */
+  async function desk(c: Context<AppEnv>, action: string, entityType: 'support_settings' | 'support_saved_reply' | 'support_name', entityId: string | null, metadata: Record<string, string | number | boolean> = {}) {
+    await auditDesk(store, { action, operatorUserId: operatorId(c), entityType, entityId, requestId: c.get('requestId') ?? null, metadata });
   }
 
   async function audited(c: Context<AppEnv>, thread: SupportThreadRecord, action: string, metadata: Record<string, string | boolean | null> = {}) {
@@ -317,7 +328,9 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
     async (c) => {
       const { title, body } = c.req.valid('json');
       const clean = Object.fromEntries(Object.entries(body).filter((e): e is [string, string] => (e[1] ?? '').trim().length > 0)) as Partial<Record<UserLocale, string>>;
-      return c.json(savedReplyView(await store.support.createSavedReply({ title, body: clean, at: c.get('now')() })), 201);
+      const reply = await store.support.createSavedReply({ title, body: clean, at: c.get('now')() });
+      await desk(c, 'support.saved_reply.created', 'support_saved_reply', reply.id, { locales: Object.keys(clean).sort().join(',') });
+      return c.json(savedReplyView(reply), 201);
     },
   );
 
@@ -332,7 +345,9 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
       responses: { 204: { description: 'Removed' }, ...WRITE_ERRORS },
     }),
     async (c) => {
-      if (!(await store.support.deleteSavedReply(c.req.valid('param').id))) throw new ApiError('NOT_FOUND', 'Not found');
+      const { id } = c.req.valid('param');
+      if (!(await store.support.deleteSavedReply(id))) throw new ApiError('NOT_FOUND', 'Not found');
+      await desk(c, 'support.saved_reply.deleted', 'support_saved_reply', id);
       return c.body(null, 204);
     },
   );
@@ -356,15 +371,27 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
       path: '/v1/operator/support/settings',
       tags: ['Operator'],
       summary: 'Change the desk’s settings (MUT-1240)',
-      description: 'Applies to threads opened (or reopened, or re-prioritised) from now on; existing reply-by times stay. 422 for no working day, a day that ends before it starts, or an unknown time zone.',
+      description:
+        'Applies to threads opened (or reopened, or re-prioritised) from now on; existing reply-by times stay. 422 for no working day, a day that ends before it starts, or an unknown time zone. ' +
+        `Retention is at least ${SUPPORT_RETENTION_FLOOR_MONTHS} months. Changing either retention needs a fresh passkey step-up (403 RECENT_SIGN_IN_REQUIRED). Every change is audited.`,
       security: SESSION,
       request: { body: jsonBody(SupportSettingsRequestSchema) },
       responses: { 200: { description: 'The settings', content: { 'application/json': { schema: SupportSettingsSchema } } }, ...WRITE_ERRORS },
     }),
     async (c) => {
       const input = c.req.valid('json');
-      const saved = await store.support.saveSettings({ ...input, workingDays: [...new Set(input.workingDays)].sort(), holidays: [...new Set(input.holidays)].sort() }, c.get('now')());
-      options.logger.info({ requestId: c.get('requestId'), event: 'support_settings_saved', by: `operator:${operatorId(c)}` }, 'support settings saved');
+      const now = c.get('now')();
+      const before = await store.support.settings();
+      // M1 (security review): retention drives the sweep's deletes, so changing it is an account-level action.
+      const retentionChanged = input.retentionMonths !== before.retentionMonths || input.screenshotRetentionMonths !== before.screenshotRetentionMonths;
+      if (retentionChanged) assertOperatorStepUp(c.get('identity').session!, now);
+      const saved = await store.support.saveSettings({ ...input, workingDays: [...new Set(input.workingDays)].sort(), holidays: [...new Set(input.holidays)].sort() }, now);
+      const changed = SETTINGS_FIELDS.filter((k) => JSON.stringify(before[k]) !== JSON.stringify(saved[k]));
+      await desk(c, 'support.settings.changed', 'support_settings', null, {
+        changed: changed.join(','),
+        ...(retentionChanged ? { retentionMonthsFrom: before.retentionMonths, retentionMonthsTo: saved.retentionMonths, screenshotRetentionMonthsFrom: before.screenshotRetentionMonths, screenshotRetentionMonthsTo: saved.screenshotRetentionMonths } : {}),
+      });
+      options.logger.info({ requestId: c.get('requestId'), event: 'support_settings_saved', by: `operator:${operatorId(c)}`, changed }, 'support settings saved');
       return c.json(settingsView(saved), 200);
     },
   );
@@ -400,7 +427,9 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
     }),
     async (c) => {
       const { supportName } = c.req.valid('json');
-      await store.support.setSupportName(operatorId(c), supportName?.trim() ? supportName.trim() : null);
+      const name = supportName?.trim() ? supportName.trim() : null;
+      await store.support.setSupportName(operatorId(c), name);
+      await desk(c, 'support.name.changed', 'support_name', operatorId(c), { set: name !== null });
       return c.json(await nameView(c), 200);
     },
   );

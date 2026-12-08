@@ -145,7 +145,7 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
       const raw = await readAll(await storage.read(inboundQuarantineKey(inboundId)));
       if (!raw) return { status: 'none' };
       const support = options.support;
-      const outcome = support ? await processSupportMail(support, { envelope: { from: env.from, to: env.to }, ...(env.messageIdHash ? { messageIdHash: env.messageIdHash } : {}), raw }) : 'OFF';
+      const outcome = support ? await processSupportMail(support, { envelope: { from: env.from, to: env.to }, ...(env.messageIdHash ? { messageIdHash: env.messageIdHash } : {}), raw, trustFrom }) : 'OFF';
       await storage.remove(inboundQuarantineKey(inboundId)).catch(() => undefined);
       await storage.remove(inboundEnvelopeKey(inboundId)).catch(() => undefined);
       return { status: 'done', outcome: outcome.toLowerCase() };

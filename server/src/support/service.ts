@@ -57,16 +57,23 @@ export const SILENT_SUPPORT_EVENTS: SupportEvents = { threadOpened: () => {}, fi
 
 // ---- audit (D4) --------------------------------------------------------------------------------------------------
 
+/** A person's personal profile, or null (an operator made before personal profiles, or a person with none). */
+async function personalProfileOf(store: SupportStore, userId: string): Promise<string | null> {
+  const owned = await ownedProfilesOf(store, userId);
+  return owned.find((p) => p.personalOwnerUserId === userId)?.id ?? null;
+}
+
 /**
- * The organization a thread's audit rows belong to: its profile, else the requester's personal profile.
- * AuditEvent.organizationId is required, so a thread with neither (a signed-out ask, or a person with no personal
- * profile) is not audited: there is no profile whose history could hold the row, and nothing of a profile is read.
+ * The organization a thread's audit rows belong to: its profile, else the requester's personal profile, else (MUT-1238
+ * security review M2) the acting operator's own personal profile, so an operator's read or write on a thread with no
+ * profile (a signed-out ask, mail from an unknown or unverified address) still leaves a row. AuditEvent.organizationId
+ * is required; only a write with no operator and no profile at all goes unrecorded.
  */
-async function auditOrganizationOf(store: SupportStore, thread: SupportThreadRecord): Promise<string | null> {
+async function auditOrganizationOf(store: SupportStore, thread: SupportThreadRecord, actorId: string | null): Promise<string | null> {
   if (thread.organizationId) return thread.organizationId;
-  if (!thread.userId) return null;
-  const owned = await ownedProfilesOf(store, thread.userId);
-  return owned.find((p) => p.personalOwnerUserId === thread.userId)?.id ?? null;
+  const requester = thread.userId ? await personalProfileOf(store, thread.userId) : null;
+  if (requester) return requester;
+  return actorId ? personalProfileOf(store, actorId) : null;
 }
 
 export async function auditSupport(
@@ -74,14 +81,27 @@ export async function auditSupport(
   thread: SupportThreadRecord,
   input: { action: string; actorType: AuditActorType; actorId: string | null; requestId: string | null; metadata?: JsonObject },
 ): Promise<void> {
-  const organizationId = await auditOrganizationOf(store, thread);
+  const organizationId = await auditOrganizationOf(store, thread, input.actorType === 'USER' ? input.actorId : null);
   if (!organizationId) return;
   await store.audit.append({ organizationId, actorType: input.actorType, actorId: input.actorId, action: input.action, entityType: 'support_thread', entityId: thread.id, metadata: input.metadata ?? {}, requestId: input.requestId });
 }
 
-/** An operator's read of a thread that belongs to a profile, at most once an hour per operator and thread (D4). */
+/**
+ * M2: a change to the desk itself (its settings, a saved reply, the name on an operator's replies), on the operator's
+ * own personal profile, the way other operator actions with no profile are kept (operator/actions/partnerTerms.ts).
+ * Codes and ids only: never a reply's text.
+ */
+export async function auditDesk(
+  store: SupportStore,
+  input: { action: string; operatorUserId: string; entityType: 'support_settings' | 'support_saved_reply' | 'support_name'; entityId: string | null; requestId: string | null; metadata?: JsonObject },
+): Promise<void> {
+  const organizationId = await personalProfileOf(store, input.operatorUserId);
+  if (!organizationId) return;
+  await store.audit.append({ organizationId, actorType: 'USER', actorId: input.operatorUserId, action: input.action, entityType: input.entityType, entityId: input.entityId, metadata: input.metadata ?? {}, requestId: input.requestId });
+}
+
+/** An operator's read of a thread, at most once an hour per operator and thread (D4). */
 export async function auditOperatorView(store: SupportStore, thread: SupportThreadRecord, operatorUserId: string, now: Date, requestId: string | null): Promise<void> {
-  if (!thread.organizationId && !thread.userId) return;
   const claimed = await store.support.claimView({ threadId: thread.id, operatorUserId, at: now, since: new Date(now.getTime() - SUPPORT_VIEW_AUDIT_WINDOW_MS) });
   if (claimed) await auditSupport(store, thread, { action: 'support.thread.viewed', actorType: 'USER', actorId: operatorUserId, requestId });
 }

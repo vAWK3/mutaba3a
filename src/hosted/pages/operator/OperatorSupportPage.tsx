@@ -83,6 +83,11 @@ function QueueRow({ row, current }: { row: SupportQueueRow; current: boolean }) 
           <span className="hp-operator-support-priority" data-priority={row.priority}>
             {row.priority}
           </span>{' '}
+          {row.unverifiedSender && (
+            <>
+              <span className="hp-operator-support-flag">{t('hosted.operator.support.unverified')}</span>{' '}
+            </>
+          )}
           · <bdi>{who}</bdi> · {row.ownerName ? <bdi>{row.ownerName}</bdi> : t('hosted.operator.support.unassigned')}
         </span>
         <span className="hp-option-sub">

@@ -3,7 +3,7 @@ import { OPERATOR_STEP_UP_WINDOW_MS } from '../auth/step-up.js';
 import { ownedProfilesOf } from '../personal-profile.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import type { SupportEvents } from '../support/service.js';
-import { get, harness, json, minutes, operator, passwordSignIn, person, post, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
+import { get, harness, json, minutes, operator, passwordSignIn, person, post, read, SAME_ORIGIN, stepUp, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
 
 /**
  * MUT-1240 (epic MUT-1238, ADR-470): the support desk's API. The harness clock is Tuesday 2026-10-27 09:00 UTC, 11:00
@@ -408,6 +408,61 @@ describe('Support desk: step-up, audit, events (MUT-1240 AC 8, 9, 12)', () => {
     expect(rows.map((e) => e.action).sort()).toEqual(['support.assign', 'support.note', 'support.reply', 'support.status', 'support.thread.viewed', 'support.thread.viewed']);
     expect(rows.every((e) => e.entityId === id && e.actorId === op.id)).toBe(true);
     expect(JSON.stringify(rows)).not.toContain('Hi');
+  });
+
+  it('M2: an operator\'s read and writes on a thread with no profile are audited on the operator\'s own personal profile', async () => {
+    const h = harness(ON);
+    const op = await operator(h);
+    expect((await askPublic(h, PUBLIC)).status).toBe(202);
+    const [thread] = (await read(await get(h, '/v1/operator/support/threads', op.token))).threads as Loose[];
+    await get(h, `/v1/operator/support/threads/${thread.id}`, op.token);
+    await staff(h, op.token, thread.id, { kind: 'reply', body: 'Secret reply text' });
+    const [own] = (await ownedProfilesOf(h.store, op.id)).filter((o) => o.personalOwnerUserId === op.id);
+    const rows = (await h.store.audit.listByOrganization(own!.id, 100)).filter((e) => e.entityType === 'support_thread');
+    expect(rows.map((e) => e.action).sort()).toEqual(['support.reply', 'support.thread.viewed']);
+    expect(rows.every((e) => e.entityId === thread.id && e.actorId === op.id)).toBe(true);
+    expect(JSON.stringify(rows)).not.toContain('Secret reply text');
+  });
+
+  it('M2: saved replies, the desk\'s settings and the name on replies are audited, with no text', async () => {
+    const h = harness(ON);
+    const op = await operator(h);
+    const created = await read(await post(h, '/v1/operator/support/saved-replies', op.token, { title: 'Reset', body: { en: 'Open Settings, then Reset' } }));
+    await h.app.request(`/v1/operator/support/saved-replies/${created.id}`, { method: 'DELETE', headers: withSession(op.token) });
+    const settings = await read(await get(h, '/v1/operator/support/settings', op.token));
+    expect((await h.app.request('/v1/operator/support/settings', json({ ...settings, startMinute: 480 }, withSession(op.token), 'PUT'))).status).toBe(200);
+    expect((await h.app.request('/v1/operator/support/name', json({ supportName: 'Sam' }, withSession(op.token), 'PUT'))).status).toBe(200);
+    const [own] = (await ownedProfilesOf(h.store, op.id)).filter((o) => o.personalOwnerUserId === op.id);
+    const rows = (await h.store.audit.listByOrganization(own!.id, 100)).filter((e) => e.entityType.startsWith('support_'));
+    expect(rows.map((e) => e.action).sort()).toEqual(['support.name.changed', 'support.saved_reply.created', 'support.saved_reply.deleted', 'support.settings.changed']);
+    expect(rows.find((e) => e.action === 'support.settings.changed')!.metadata).toMatchObject({ changed: 'startMinute' });
+    expect(JSON.stringify(rows)).not.toContain('Open Settings');
+    expect(JSON.stringify(rows)).not.toContain('Sam');
+  });
+
+  it('M1: retention under six months is refused (422)', async () => {
+    const h = harness(ON);
+    const op = await operator(h);
+    const settings = await read(await get(h, '/v1/operator/support/settings', op.token));
+    expect((await h.app.request('/v1/operator/support/settings', json({ ...settings, retentionMonths: 5 }, withSession(op.token), 'PUT'))).status).toBe(422);
+    expect((await h.app.request('/v1/operator/support/settings', json({ ...settings, retentionMonths: 6 }, withSession(op.token), 'PUT'))).status).toBe(200);
+  });
+
+  it('M1: changing retention needs a fresh step-up; other settings do not; the change is audited from and to', async () => {
+    const h = harness(ON);
+    const op = await operator(h);
+    const settings = await read(await get(h, '/v1/operator/support/settings', op.token));
+    minutes(h, OPERATOR_STEP_UP_WINDOW_MS / 60_000 + 1);
+    const refused = await h.app.request('/v1/operator/support/settings', json({ ...settings, retentionMonths: 6 }, withSession(op.token), 'PUT'));
+    expect(refused.status).toBe(403);
+    expect((await read(refused)).error.code).toBe('RECENT_SIGN_IN_REQUIRED');
+    expect((await read(await get(h, '/v1/operator/support/settings', op.token))).retentionMonths).toBe(24);
+    expect((await h.app.request('/v1/operator/support/settings', json({ ...settings, endMinute: 1080 }, withSession(op.token), 'PUT'))).status).toBe(200);
+    expect((await stepUp(h, op.token, op.auth)).status).toBe(200);
+    expect((await h.app.request('/v1/operator/support/settings', json({ ...settings, endMinute: 1080, retentionMonths: 12 }, withSession(op.token), 'PUT'))).status).toBe(200);
+    const [own] = (await ownedProfilesOf(h.store, op.id)).filter((o) => o.personalOwnerUserId === op.id);
+    const rows = (await h.store.audit.listByOrganization(own!.id, 100)).filter((e) => e.action === 'support.settings.changed');
+    expect(rows.map((e) => e.metadata)).toContainEqual(expect.objectContaining({ changed: 'retentionMonths', retentionMonthsFrom: 24, retentionMonthsTo: 12 }));
   });
 
   it('events carry codes and counts, never the text or an address', async () => {

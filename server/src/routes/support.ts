@@ -14,6 +14,7 @@ import { ErrorEnvelopeSchema } from '../schemas.js';
 import { personPlanOf } from '../usage/plan-of.js';
 import type { SupportChannel, SupportThreadRecord } from '../support/records.js';
 import type { SupportNotifier } from '../support/notify.js';
+import { mayOpenThread, type SupportLimiters } from '../support/limits.js';
 import { openThread, personWrites, type SupportEvents } from '../support/service.js';
 import { namesById, personListItem, personThreadView, staffIdsOf } from '../support/views.js';
 import { publicInviteGuard } from './invite-shared.js';
@@ -72,6 +73,8 @@ export interface SupportRouteOptions {
   events: SupportEvents;
   /** MUT-1374: the acknowledgement mail and the P1 alert, after a thread opens. */
   notifier: SupportNotifier;
+  /** MUT-1511: the person's new-thread cap (shared with mail). */
+  limits: Pick<SupportLimiters, 'personHour' | 'personDay'>;
 }
 
 export function encodeSupportCursor(at: Date, id: string): string {
@@ -128,7 +131,8 @@ export function supportRoutes(options: SupportRouteOptions): OpenAPIHono<AppEnv>
       summary: 'Ask for help: open a support thread (MUT-1240)',
       description:
         'Category gives the priority (signin, money, tax_authority, security: P1; idea: P3; else P2) and the reply-by time in working hours. `profileId` names the profile the person asked from (404 when it is not theirs). ' +
-        'The context pack is an allow-list (see the schema). Needs an Idempotency-Key. 404 while the support desk is off.',
+        'The context pack is an allow-list (see the schema). Needs an Idempotency-Key. 404 while the support desk is off. ' +
+        'A person opens at most a few threads an hour and a day (by account, counting threads opened by mail): past that, 429 RATE_LIMITED with Retry-After.',
       security: PERSON,
       middleware: [on, identityIdempotent(store, 'support.threads.create')] as const,
       request: { body: jsonBody(CreateSupportThreadRequestSchema) },
@@ -137,6 +141,7 @@ export function supportRoutes(options: SupportRouteOptions): OpenAPIHono<AppEnv>
         401: errorResponse('No valid session'),
         404: errorResponse('The desk is off, or the profile is not yours'),
         422: errorResponse('VALIDATION_FAILED'),
+        429: errorResponse('RATE_LIMITED'),
       },
     }),
     async (c) => {
@@ -144,6 +149,11 @@ export function supportRoutes(options: SupportRouteOptions): OpenAPIHono<AppEnv>
       const body = c.req.valid('json');
       if (body.profileId && !(await store.memberships.find(user.id, body.profileId))) throw new ApiError('NOT_FOUND', 'Not found');
       const now = c.get('now')();
+      const cap = await mayOpenThread(options.limits, `account:${user.id}`, now);
+      if (!cap.allowed) {
+        c.header('Retry-After', String(cap.retryAfterSeconds));
+        throw new ApiError('RATE_LIMITED', 'Too many questions; try again later', { retryAfterSeconds: cap.retryAfterSeconds });
+      }
       const { thread } = await openThread(store, events, {
         userId: user.id,
         requesterEmail: null,
