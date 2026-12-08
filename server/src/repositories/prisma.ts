@@ -1776,7 +1776,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const widget = { in: ['widget', 'quick_action', 'siri'] };
       const expense = { organizationId, createdByUserId: userId, deletedAt: null };
       const income = { organizationId, createdByUserId: userId, origin: 'CAPTURE' as const };
-      const [expPhone, payPhone, expWidget, payWidget, scanReceipts, portalSessions, accountantGrants, closedMonths, donePeriods] = await Promise.all([
+      const [expPhone, payPhone, expWidget, payWidget, scanReceipts, portalSessions, accountantGrants, closedMonths, donePeriods, ...used] = await Promise.all([
         this.prisma.expense.count({ where: { ...expense, captureSource: phone } }),
         this.prisma.payment.count({ where: { ...income, captureSource: phone } }),
         this.prisma.expense.count({ where: { ...expense, captureSource: widget } }),
@@ -1786,8 +1786,30 @@ export class PrismaLedgerStore implements LedgerStore {
         this.prisma.accountantGrant.count({ where: { organizationId } }),
         this.prisma.organization.count({ where: { id: organizationId, closedThroughMonth: { not: null } } }),
         this.prisma.vatPeriodRecord.count({ where: { organizationId, state: { in: ['CLIENT_DONE', 'CONFIRMED'] } } }),
+        // MUT-1209: the features the six catalog tips offer, counted where they live.
+        this.prisma.integration.count({ where: { organizationId, provider: 'MALAFAT' } }),
+        this.prisma.externalIdentity.count({ where: { userId, provider: 'MALAFAT' } }),
+        // Only on profiles the person is a member of: someone else's profile is not their use.
+        this.prisma.membership.count({ where: { organizationId, userId: { not: userId }, organization: { memberships: { some: { userId } } } } }),
+        this.prisma.ownerInvite.count({ where: { organizationId, kind: 'CO_OWNER', organization: { memberships: { some: { userId } } } } }),
+        this.prisma.taxAuthorityConnection.count({ where: { organizationId } }),
+        this.prisma.oAuthGrant.count({ where: { userId, tenantId: null } }),
+        this.prisma.issuedDocument.count({ where: { organizationId } }),
       ]);
-      return { phoneEntries: expPhone + payPhone, widgetEntries: expWidget + payWidget, scanReceipts, portalSessions, accountantGrants, periodsClosed: closedMonths + donePeriods };
+      const [bindings, identities, otherMembers, coOwnerInvites, taxAuthorityConnections, agentGrants, issuedDocuments] = used as [number, number, number, number, number, number, number];
+      return {
+        phoneEntries: expPhone + payPhone,
+        widgetEntries: expWidget + payWidget,
+        scanReceipts,
+        portalSessions,
+        accountantGrants,
+        periodsClosed: closedMonths + donePeriods,
+        malafatLinks: bindings + identities,
+        coOwners: otherMembers + coOwnerInvites,
+        taxAuthorityConnections,
+        agentGrants,
+        issuedDocuments,
+      };
     },
     unsortedCount: (userId) => this.prisma.inboxEntry.count({ where: { userId } }),
     overdueCustomerCount: async (organizationId, today) =>

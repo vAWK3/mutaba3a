@@ -27,7 +27,7 @@ export async function currentPeriodBounds(store: Pick<LedgerStore, 'vatPeriods'>
 }
 
 /** Counts only, over the profiles the person owns: nothing here carries an amount, a name or a vendor. */
-export async function featureCountsOf(store: LedgerStore, userId: string, now: Date): Promise<{ missingReceipts: number; handEntered: number; sharedIn: number }> {
+export async function featureCountsOf(store: LedgerStore, userId: string, now: Date): Promise<{ missingReceipts: number; handEntered: number; sharedIn: number; businessProfiles: number }> {
   const owned = await ownedProfilesOf(store, userId);
   const [missing, entries] = await Promise.all([
     Promise.all(
@@ -43,7 +43,7 @@ export async function featureCountsOf(store: LedgerStore, userId: string, now: D
       new Date(now.getTime() - BANK_TEXTS_WINDOW_DAYS * DAY_MS),
     ),
   ]);
-  return { missingReceipts: missing.reduce((a, b) => a + b, 0), handEntered: entries.byHand, sharedIn: entries.shared };
+  return { missingReceipts: missing.reduce((a, b) => a + b, 0), handEntered: entries.byHand, sharedIn: entries.shared, businessProfiles: owned.filter((o) => o.profileType === 'BUSINESS').length };
 }
 
 /** Days to the nearest records-due date of the current VAT period over the owned business profiles; null with none. */
@@ -86,5 +86,10 @@ export async function ladderOf(store: LedgerStore, userId: string, now: Date, in
   if (usage.portalSessions > 0) used.add('portal');
   if (usage.accountantGrants > 0) used.add('accountantAccess');
   if (usage.widgetEntries > 0) used.add('widgets');
+  if (usage.malafatLinks > 0) used.add('malafat');
+  if (usage.coOwners > 0) used.add('coOwners');
+  if (usage.taxAuthorityConnections > 0) used.add('taxAuthority');
+  if (usage.agentGrants > 0) used.add('claude');
+  if (usage.issuedDocuments > 0) used.add('invoicing');
   return { rungs: input.rungs, facts, used };
 }

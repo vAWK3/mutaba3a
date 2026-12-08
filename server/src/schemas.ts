@@ -7855,7 +7855,7 @@ export const NextPromptResponseSchema = z
   .object({
     prompt: z
       .object({
-        id: z.enum(['scan', 'bankTexts', 'portal']).openapi({ description: 'Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only).' }),
+        id: z.enum(FEATURE_PROMPT_IDS).openapi({ description: 'Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only). This route returns only scan, bankTexts and portal; the other ids come through GET /v1/me/moments/next (MUT-1209, since 1.339.0-mut1209).' }),
         key: z.string().openapi({ description: 'The prompt key to answer on POST /v1/me/prompts/{key}/answer: feature.<id>. Show me how = accept, Not now = stop.', example: 'feature.scan' }),
         guideId: z.string().nullable().openapi({ description: 'The guide Show me how opens, when one exists; null = show the tip without Show me how.' }),
       })

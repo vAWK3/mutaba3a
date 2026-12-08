@@ -10,7 +10,7 @@ import { accountantHarness, businessOf, DAY, expenseOn, json, person, read, shar
 const ENGINE = { engine: true, budget: DEFAULT_MOMENTS_BUDGET };
 const AT_PERIOD_END = new Date('2026-11-27T09:00:00Z');
 const MID_PERIOD = new Date('2026-11-16T09:00:00Z');
-const OTHERS = 'consent.usage_analytics,tip.scan,tip.bank_texts,tip.portal';
+const OTHERS = 'consent.usage_analytics,tip.scan,tip.bank_texts,tip.portal,tip.widgets,tip.malafat,tip.co_owners,tip.tax_authority,tip.claude,tip.invoicing';
 
 async function setup(entries = 20) {
   const h = accountantHarness({ vatPeriodReminders: true, moments: ENGINE });

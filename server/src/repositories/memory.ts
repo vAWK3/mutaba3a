@@ -1852,6 +1852,8 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     ladderUsage: async (userId, organizationIds) => {
       const orgs = new Set(organizationIds);
+      // Only on profiles the person is a member of: someone else's profile is not their use.
+      const mine = new Set([...this.members.values()].filter((m) => orgs.has(m.organizationId) && m.userId === userId).map((m) => m.organizationId));
       const PHONE = ['app', 'share', 'widget', 'quick_action', 'siri'];
       const WIDGET = ['widget', 'quick_action', 'siri'];
       const surfaces = [
@@ -1867,6 +1869,15 @@ export class MemoryLedgerStore implements LedgerStore {
         periodsClosed:
           [...orgs].filter((id) => this.orgs.get(id)?.closedThroughMonth).length +
           [...this.vatRecords.values()].filter((r) => orgs.has(r.organizationId) && (r.state === 'CLIENT_DONE' || r.state === 'CONFIRMED')).length,
+        malafatLinks:
+          [...this.ints.values()].filter((i) => orgs.has(i.organizationId) && i.provider === 'MALAFAT').length +
+          [...this.seats.values()].filter((s) => s.userId === userId && s.provider === 'MALAFAT').length,
+        coOwners:
+          [...this.members.values()].filter((m) => mine.has(m.organizationId) && m.userId !== userId).length +
+          [...this.ownerInviteMap.values()].filter((i) => mine.has(i.organizationId) && i.kind === 'CO_OWNER').length,
+        taxAuthorityConnections: [...this.taxConnectionMap.values()].filter((t) => orgs.has(t.organizationId)).length,
+        agentGrants: [...this.oauthGrants.values()].filter((g) => g.userId === userId && g.tenantId === null).length,
+        issuedDocuments: [...this.issuedDocMap.values()].filter((d) => orgs.has(d.organizationId)).length,
       };
     },
     unsortedCount: async (userId) => [...this.inbox.values()].filter((e) => e.userId === userId).length,

@@ -2,18 +2,21 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { promptPolicy } from '../policy.js';
-import { FEATURE_CATALOG, featureKey, type FeatureFacts, FEATURE_PROMPT_GAP_DAYS, lastFeaturePromptAt, nextFeaturePrompt, type FeaturePromptInput } from '../feature-catalog.js';
+import { MOMENTS_CATALOG } from '../../moments/catalog.js';
+import { ladderFromCatalog, type LadderFacts, type UsedFeature } from '../../moments/ladder.js';
+import { eligibleFeaturePrompts, FEATURE_CATALOG, featureKey, type FeatureFacts, FEATURE_PROMPT_GAP_DAYS, lastFeaturePromptAt, nextFeaturePrompt, type FeaturePromptInput } from '../feature-catalog.js';
 
 /** MUT-611 (ADR-384): every rule of the one feature prompt, on the pure function. */
 const NOW = new Date('2026-11-06T09:00:00.000Z');
 const DAY = 86_400_000;
-const FACTS = { missingReceipts: 0, handEntered: 0, sharedIn: 0, periodReviewedOnPhone: false };
+const FACTS = { missingReceipts: 0, handEntered: 0, sharedIn: 0, periodReviewedOnPhone: false, businessProfiles: 0 };
 const input = (over: Omit<Partial<FeaturePromptInput>, 'facts'> & { facts?: Partial<FeatureFacts> } = {}): FeaturePromptInput => ({
   surface: 'portal',
   tipsOn: true,
   stored: null,
   now: NOW,
   cardSteps: [],
+  steps: [],
   ...over,
   facts: { ...FACTS, ...over.facts },
 });
@@ -92,11 +95,92 @@ describe('feature keys', () => {
 });
 
 describe('FEATURE_CATALOG', () => {
-  it('lists the three tips that have copy, in priority order', () => {
-    expect(FEATURE_CATALOG.map((e) => e.id)).toEqual(['scan', 'bankTexts', 'portal']);
+  it('lists the tips that have copy, in priority order (MUT-1209 adds six)', () => {
+    expect(FEATURE_CATALOG.map((e) => e.id)).toEqual(['scan', 'bankTexts', 'portal', 'widgets', 'malafat', 'coOwners', 'taxAuthority', 'claude', 'invoicing']);
+  });
+
+  it('MUT-1209: the six new tips name their moment, surfaces and guide', () => {
+    const of = (id: string) => FEATURE_CATALOG.find((e) => e.id === id);
+    expect(of('widgets')).toMatchObject({ momentId: 'tip.widgets', surfaces: ['phone'], guideId: null, momentsOnly: true });
+    expect(of('malafat')).toMatchObject({ momentId: 'tip.malafat', surfaces: ['portal', 'phone'], guideId: null, momentsOnly: true });
+    expect(of('coOwners')).toMatchObject({ momentId: 'tip.co_owners', surfaces: ['portal', 'phone'], guideId: 'add-a-co-owner', momentsOnly: true });
+    expect(of('taxAuthority')).toMatchObject({ momentId: 'tip.tax_authority', surfaces: ['portal', 'phone'], guideId: 'tax-authority', momentsOnly: true });
+    expect(of('claude')).toMatchObject({ momentId: 'tip.claude', surfaces: ['portal', 'phone'], guideId: 'connect-claude', momentsOnly: true });
+    expect(of('invoicing')).toMatchObject({ momentId: 'tip.invoicing', surfaces: ['portal', 'phone'], guideId: 'issue-first-invoice', momentsOnly: true });
+    expect(featureKey('coOwners')).toBe('feature.co-owners');
+    expect(featureKey('taxAuthority')).toBe('feature.tax-authority');
   });
 
   it('every guideId names a guide file in the portal (src/content/guides/<id>.json)', () => {
     for (const entry of FEATURE_CATALOG) if (entry.guideId !== null) expect(existsSync(resolve(__dirname, `../../../../src/content/guides/${entry.guideId}.json`))).toBe(true);
+  });
+});
+
+/** MUT-1209: the six catalog tips come only through the moments engine (the ladder), each on its own trigger. */
+describe('the six catalog tips (MUT-1209)', () => {
+  const UNLOCKED: LadderFacts = { entries: 50, phoneEntries: 50, periodsClosed: 3, vatPeriodDueInDays: null };
+  const ids = (over: Omit<Partial<FeaturePromptInput>, 'facts'> & { facts?: Partial<FeatureFacts>; used?: UsedFeature[]; only?: string } = {}) => {
+    const { used, only, ...rest } = over;
+    const rungs = ladderFromCatalog(MOMENTS_CATALOG).filter((r) => only === undefined || r.id === only);
+    return eligibleFeaturePrompts({ ...input(rest), ladder: { rungs, facts: UNLOCKED, used: new Set(used ?? []) } }).map((p) => p.id);
+  };
+  const BUSINESS = { businessProfiles: 1 };
+  const ISSUING_READY = [{ id: 'invoicing', done: true }] as const;
+
+  it('never through the legacy prompt (old apps know three ids), even when every trigger holds', () => {
+    const steps = [{ id: 'invoicing', done: true }, { id: 'tax_authority', done: false }, { id: 'claude', done: false }] as const;
+    for (const surface of ['phone', 'portal'] as const) {
+      const stored = { 'feature.scan': stopped(400), 'feature.bank-texts': stopped(400), 'feature.portal': stopped(400) };
+      expect(nextFeaturePrompt(input({ surface, stored, steps: [...steps], ownerInvites: true, facts: BUSINESS }))).toBeNull();
+    }
+  });
+
+  it('widgets: phone only, until a widget, quick action or Siri entry exists', () => {
+    expect(ids({ surface: 'phone', only: 'tip.widgets' })).toEqual(['widgets']);
+    expect(ids({ surface: 'phone', only: 'tip.widgets', used: ['widgets'] })).toEqual([]);
+    expect(ids({ surface: 'portal', only: 'tip.widgets' })).toEqual([]);
+  });
+
+  it('malafat: an owned business profile, until a Malafat link exists', () => {
+    expect(ids({ only: 'tip.malafat', facts: BUSINESS })).toEqual(['malafat']);
+    expect(ids({ only: 'tip.malafat' })).toEqual([]);
+    expect(ids({ only: 'tip.malafat', facts: BUSINESS, used: ['malafat'] })).toEqual([]);
+  });
+
+  it('coOwners: an owned business profile with co-owner invites on, until a co-owner or an invite exists', () => {
+    expect(ids({ only: 'tip.co_owners', facts: BUSINESS, ownerInvites: true })).toEqual(['coOwners']);
+    expect(ids({ only: 'tip.co_owners', facts: BUSINESS, ownerInvites: false })).toEqual([]);
+    expect(ids({ only: 'tip.co_owners', ownerInvites: true })).toEqual([]);
+    expect(ids({ only: 'tip.co_owners', facts: BUSINESS, ownerInvites: true, used: ['coOwners'] })).toEqual([]);
+  });
+
+  it('taxAuthority: the Get started Tax Authority step is offered and not done, and the card is not showing it', () => {
+    const steps = [{ id: 'tax_authority', done: false }] as const;
+    expect(ids({ only: 'tip.tax_authority', steps: [...steps] })).toEqual(['taxAuthority']);
+    expect(ids({ only: 'tip.tax_authority', steps: [] })).toEqual([]);
+    expect(ids({ only: 'tip.tax_authority', steps: [{ id: 'tax_authority', done: true }] })).toEqual([]);
+    expect(ids({ only: 'tip.tax_authority', steps: [...steps], cardSteps: [...steps] })).toEqual([]);
+    expect(ids({ only: 'tip.tax_authority', steps: [...steps], used: ['taxAuthority'] })).toEqual([]);
+  });
+
+  it('claude: agent access is on and no agent is connected, and the card is not showing the step', () => {
+    const steps = [{ id: 'claude', done: false }] as const;
+    expect(ids({ only: 'tip.claude', steps: [...steps] })).toEqual(['claude']);
+    expect(ids({ only: 'tip.claude', steps: [] })).toEqual([]);
+    expect(ids({ only: 'tip.claude', steps: [{ id: 'claude', done: true }] })).toEqual([]);
+    expect(ids({ only: 'tip.claude', steps: [...steps], cardSteps: [...steps] })).toEqual([]);
+    expect(ids({ only: 'tip.claude', steps: [...steps], used: ['claude'] })).toEqual([]);
+  });
+
+  it('invoicing: a profile is set up to issue and nothing was issued yet', () => {
+    expect(ids({ only: 'tip.invoicing', steps: [...ISSUING_READY] })).toEqual(['invoicing']);
+    expect(ids({ only: 'tip.invoicing', steps: [{ id: 'invoicing', done: false }] })).toEqual([]);
+    expect(ids({ only: 'tip.invoicing', steps: [] })).toEqual([]);
+    expect(ids({ only: 'tip.invoicing', steps: [...ISSUING_READY], used: ['invoicing'] })).toEqual([]);
+  });
+
+  it('the ladder offers one at a time, in catalog order', () => {
+    expect(ids({ surface: 'portal', facts: BUSINESS, ownerInvites: true, steps: [...ISSUING_READY, { id: 'claude', done: false }] })).toEqual(['malafat']);
+    expect(ids({ surface: 'portal', facts: BUSINESS, ownerInvites: true, steps: [...ISSUING_READY], used: ['malafat', 'coOwners'] })).toEqual(['invoicing']);
   });
 });

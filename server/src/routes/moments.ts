@@ -85,7 +85,7 @@ async function legacyFeatureMoment(store: LedgerStore, userId: string, input: { 
   ]);
   const steps = getStartedSteps(started);
   const cardSteps = me?.getStartedDismissedAt || steps.every((s) => s.done) ? [] : steps;
-  const prompt = nextFeaturePrompt({ surface: input.surface, tipsOn: input.tipsOn, stored: input.stored, now: input.now, cardSteps, facts: { ...counts, periodReviewedOnPhone: input.periodReviewedOnPhone } });
+  const prompt = nextFeaturePrompt({ surface: input.surface, tipsOn: input.tipsOn, stored: input.stored, now: input.now, cardSteps, steps, facts: { ...counts, periodReviewedOnPhone: input.periodReviewedOnPhone } });
   if (!prompt) return null;
   const entry = MOMENTS_CATALOG.moments.find((m) => m.source.kind === 'prompt' && m.source.key === featureKey(prompt.id));
   return entry ? { entry, prompt } : null;
@@ -173,6 +173,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         periodReviewedOnPhone,
         invoicingForAll,
         taxEnvironment,
+        ownerInvites: c.get('ownerInvites'),
         now,
       });
       const pick = { candidates, switchedOff: off, excluded, events, config: settings.budget, multiplier: learned.multiplier, rhythm: learned.rhythm, tipsLevel, surface: query.surface, slot: query.slot as MomentSlot, entry: query.entry as SessionEntry, now };

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.338.0-mut1476
+  version: 1.339.0-mut1209
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -4626,7 +4626,13 @@ components:
                 - scan
                 - bankTexts
                 - portal
-              description: "Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only)."
+                - widgets
+                - malafat
+                - coOwners
+                - taxAuthority
+                - claude
+                - invoicing
+              description: "Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only). This route returns only scan, bankTexts and portal; the other ids come through GET /v1/me/moments/next (MUT-1209, since 1.339.0-mut1209)."
             key:
               type: string
               description: "The prompt key to answer on POST /v1/me/prompts/{key}/answer: feature.<id>. Show me how = accept, Not now = stop."
@@ -24701,7 +24707,13 @@ components:
               - scan
               - bankTexts
               - portal
-          maxItems: 3
+              - widgets
+              - malafat
+              - coOwners
+              - taxAuthority
+              - claude
+              - invoicing
+          maxItems: 9
           description: "Feature-ladder ids the issue covers: their discovery tips wait newsHoldDays after it is sent."
       required:
         - subject
