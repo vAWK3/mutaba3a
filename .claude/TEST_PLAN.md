@@ -6088,3 +6088,4 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 - MUT-1482: `records-file/__tests__/{codec,export}.test.ts`, `repositories/__tests__/store-records-export-parity.test.ts` (paymentAccounts, memory = Postgres), `hosted/local/__tests__/recordsFile.test.ts` (older file restores, format 31 without the map refused), `hosted-export-parity.test.ts` (Download and Restore round-trip accounts).
 - MUT-1484: `store-records-export-parity.test.ts` (expense with `paidWith` CARD and an account, payment into a BANK account, memory = Postgres), `hosted-export-parity.test.ts` (`paidWith` survives Download and Restore), `prisma-records-export-columns.test.ts`.
+- MUT-1487: `data/__tests__/needsReceiptCounts.test.ts`, `pages/expenses/__tests__/expensesViews.test.ts` (chip text), `pages/__tests__/Statements.test.tsx` (Needs receipt per currency: Home, tab badge, one currency).

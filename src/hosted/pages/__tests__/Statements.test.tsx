@@ -173,6 +173,30 @@ describe('Spent › Needs receipt (MUT-794)', () => {
   });
 });
 
+describe('Needs receipt counts per currency (MUT-1487, ADR-004)', () => {
+  const item = (id: string, currency: string) => ({ id, occurredOn: '2026-11-03', title: `T-${id}`, vendor: null, amount: '45.00', currency, categoryId: CAT });
+  const needsRoute = (items: ReturnType<typeof item>[]) => ({ 'GET /v1/expenses/needs-receipt': () => ok({ groups: [{ statementMonth: '2026-11', items }], needsInvoice: null, nextCursor: null }) });
+
+  it('Home and the view show both counts for a profile with ILS and USD', async () => {
+    portal(`/p/${ORG_A}`, { routes: needsRoute([item('a', 'ILS'), item('b', 'ILS'), item('c', 'ILS'), item('d', 'USD')]) });
+    const group = await screen.findByRole('region', { name: 'Needs receipt' });
+    expect(group.querySelector('.hp-home-count')!.textContent).toBe('3 ₪ · 1 $');
+    expect(within(group).getByText('Need a receipt: 3 ₪ · 1 $')).toBeTruthy();
+  });
+
+  it('the Needs receipt tab badge shows both counts', async () => {
+    portal(`${BASE}/needs-receipt`, { routes: needsRoute([item('a', 'ILS'), item('b', 'ILS'), item('c', 'ILS'), item('d', 'USD')]) });
+    const tab = await screen.findByRole('tab', { name: /Needs receipt/ });
+    expect(tab.textContent).toBe('Needs receipt3 ₪ · 1 $');
+  });
+
+  it('a profile in one currency shows one count', async () => {
+    portal(`${BASE}/needs-receipt`, { routes: needsRoute([item('a', 'ILS'), item('b', 'ILS')]) });
+    const tab = await screen.findByRole('tab', { name: /Needs receipt/ });
+    expect(tab.textContent).toBe('Needs receipt2');
+  });
+});
+
 describe('Statements link their card or account (MUT-1473, rule 5)', () => {
   const unlinked = (accountSuggestion: StatementRead['accountSuggestion']) => read({ paymentAccountId: null, paymentAccount: null, accountSuggestion } as Partial<StatementRead>);
 

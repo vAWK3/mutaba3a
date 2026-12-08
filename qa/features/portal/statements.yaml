@@ -9,6 +9,7 @@ paths:
   - src/hosted/pages/statements/rules.ts
   - src/hosted/pages/home/StatementGroups.tsx
   - src/hosted/data/bankStatementQueries.ts
+  - src/hosted/data/needsReceiptCounts.ts
   - src/hosted/data/statementReview.ts
   - src/hosted/data/useStatementUpload.ts
   - src/hosted/data/useOnline.ts

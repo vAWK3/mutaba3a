@@ -6,7 +6,6 @@ import { DateInput } from '../../../components/ui/DateInput';
 import { Select } from '../../../components/ui/Input';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { getLocale, useLanguage } from '../../../lib/i18n/core';
-import { useTp } from '../../../lib/i18n/plural';
 import { ApiError, apiErrorReason, type StatementConfirmResult, type StatementRead } from '../../api/client';
 import { trackStatementEvent } from '../../analytics/portalAnalytics';
 import { StatementAccountLine } from './StatementAccountLine';
@@ -17,13 +16,13 @@ import { closedMonthOf } from '../../data/closeRules';
 import { HostedTable, type Column } from '../../components/HostedTable';
 import {
   UNDO_WINDOW_MS,
-  needsCountOf,
   useConfirmStatement,
   useNeedsReceipt,
   useSaveChoices,
   useStatement,
   useUndoStatement,
 } from '../../data/bankStatementQueries';
+import { useNeedsCountLabels } from '../../data/needsReceiptCounts';
 import { useCustomerDirectory } from '../../data/queries';
 import { useExpenseCategories } from '../../data/expenseQueries';
 import { isMalafatMoney } from '../../data/profileRules';
@@ -162,13 +161,12 @@ function ConfirmedView({ read }: { read: StatementRead }) {
 }
 
 function NeedsReceiptLink({ profileId }: { profileId: string }) {
-  const tp = useTp();
   const needs = useNeedsReceipt(profileId);
-  const count = needsCountOf(needs.data);
-  if (count === 0) return null;
+  const { label, total } = useNeedsCountLabels(needs.data);
+  if (total === 0) return null;
   return (
     <Link to={`/p/${profileId}/expenses/needs-receipt`} className="hp-stmt-needs-link" data-testid="statement-needs-receipt">
-      {tp('hosted.statements.needsReceiptN', count)}
+      {label}
     </Link>
   );
 }

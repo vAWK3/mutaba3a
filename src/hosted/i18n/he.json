@@ -6582,6 +6582,7 @@
         "two": "חסרות {count} קבלות",
         "other": "חסרות {count} קבלות"
       },
+      "needsReceiptPer": "קבלות חסרות: {counts}",
       "select": {
         "all": "בחירת הכול",
         "row": "בחירת שורה",

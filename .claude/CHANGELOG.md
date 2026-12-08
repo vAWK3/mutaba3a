@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Needs receipt counts per currency (MUT-1487, portal)
+**Why:** the count was one number across currencies; money keeps its currency (ADR-004).
+- `needsCountsByCurrency` / `needsCountText` / `useNeedsCountLabels` (`src/hosted/data/needsReceiptCounts.ts`) count the first page's expenses (and the needs-invoice income) per currency, most first: "3 ₪ · 1 $" in several currencies, the plain number in one. Signs come from `Intl` (narrowSymbol), order ties from `HOSTED_CURRENCIES`.
+- The Expenses view chip (`ExpenseViewFacts.needsText`), Home's Needs receipt group (count and screen-reader label `hosted.statements.needsReceiptPer`, ar/en/he) and the Statements page's link use it. `SegmentedTabs` and `HomeGroup` accept a text count.
+- The server's `/v1/expenses/needs-receipt` was already per item with its currency: no API change, no version bump, no new analytics event (nothing new to do on screen).
+- **Tests:** `needsReceiptCounts.test` (none, one, several, order, text), `expensesViews.test` (chip text), `Statements.test` (Home and the tab with ILS+USD, one currency).
+**Files:** `src/hosted/data/needsReceiptCounts.ts`, `src/hosted/pages/{expenses/expensesViews.ts,expenses/useExpenseViewFacts.ts,home/StatementGroups.tsx,home/HomeGroup.tsx,home/HomeTodo.tsx,statements/StatementPage.tsx}`, `src/components/filters/SegmentedTabs.tsx`, `src/hosted/i18n/{ar,en,he}.json`, the three test files.
 ## 2026-12-08 — Hosted export keeps how it was paid and which account (MUT-1484, fix)
 **Why:** the Postgres export left `paidWith` and `paymentAccountId` off expenses and `paymentAccountId` off payments, so a hosted Download carried accounts (MUT-1482) but not the rows' links to them, unlike the memory store.
 - `prisma-records-export.ts`: `EXPENSE` selects `paidWith` and `paymentAccountId`, `PAYMENT` selects `paymentAccountId`; the "stays on the server" notes for them are gone.

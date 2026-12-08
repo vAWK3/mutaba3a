@@ -10,11 +10,13 @@ export interface ExpenseViewFacts {
   toReview: number;
   bills: boolean;
   needs: number | null;
+  /** MUT-1487: Needs receipt's count per currency ("3 ₪ · 1 $"); the plain count when absent. */
+  needsText?: string;
 }
 
 export interface ExpenseViewChip {
   value: ExpenseView;
-  count?: number;
+  count?: number | string;
 }
 
 export function expenseViewChips(facts: ExpenseViewFacts): ExpenseViewChip[] {
@@ -22,7 +24,7 @@ export function expenseViewChips(facts: ExpenseViewFacts): ExpenseViewChip[] {
     ...(facts.library ? [{ value: 'review' as const, ...(facts.toReview > 0 ? { count: facts.toReview } : {}) }] : []),
     ...(facts.bills ? [{ value: 'bills' as const }] : []),
     { value: 'receipts' as const },
-    ...(facts.needs !== null && facts.needs > 0 ? [{ value: 'needs' as const, count: facts.needs }] : []),
+    ...(facts.needs !== null && facts.needs > 0 ? [{ value: 'needs' as const, count: facts.needsText || facts.needs }] : []),
   ];
 }
 

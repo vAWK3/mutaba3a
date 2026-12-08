@@ -6501,6 +6501,7 @@
         "many": "ينقص {count} إيصالًا",
         "other": "ينقص {count} إيصال"
       },
+      "needsReceiptPer": "إيصالات ناقصة: {counts}",
       "select": {
         "all": "تحديد الكل",
         "row": "تحديد السطر",
