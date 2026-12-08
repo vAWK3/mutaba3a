@@ -76,10 +76,12 @@ const RETAINER_VERSION = cols<RetainerVersionRecord>()({
   grossMinor: true, pricingBasis: true, vatTreatment: true, rateBasisPoints: true, billingDay: true, paymentTerms: true, reason: true, requestId: true, createdAt: true,
 });
 // MUT-1135: the statement Confirm that recorded a payment stays on the server (the local records format is unchanged).
-const PAYMENT = cols<Omit<PaymentRecord, 'statementConfirmId' | 'paymentAccountId'>>()({
+const PAYMENT = cols<Omit<PaymentRecord, 'statementConfirmId'>>()({
   id: true, organizationId: true, customerId: true, projectId: true, number: true, currency: true, amountMinor: true, allocatedMinor: true, receivedOn: true,
   method: true, reference: true, receiptNumber: true, notes: true, origin: true, status: true, replacesPaymentId: true, reversedAt: true, reversalReason: true, reversalReasonCode: true, captureSource: true,
   notForInvoice: true, createdByUserId: true, requestId: true, version: true, createdAt: true, updatedAt: true, clientRequestKey: true,
+  // MUT-1484: the account the money went into (format 31).
+  paymentAccountId: true,
 });
 // MUT-444 (R14, TD-287): the records file holds the live ledger; `releasedAt` is server-only and released rows stay out.
 // MUT-1015: so is an apply's `clientRequestKey` (a retry marker, not a record).
@@ -97,8 +99,7 @@ const FEE_PROPOSAL = cols<FeeProposalRecord>()({
 // MUT-308 (B308-16): a bill payment's link stays on the server too (bills are firm-only; the local records format is unchanged).
 // MUT-1135: so do the statement Confirm's links and the No receipt mark (statements are hosted only).
 // MUT-307: so does approval (firms only; a restored row reads APPROVED, ADR-099 amendment "approval").
-// MUT-1468: so does the payment answer for now (the records format is unchanged; a restored row reads not answered).
-const EXPENSE = cols<Omit<ExpenseRecord, 'paidWith' | 'paymentAccountId' | 'captureSource' | 'billPaymentId' | 'billId' | 'occurredTime' | 'statementConfirmId' | 'statementLinkConfirmId' | 'receiptWaived' | 'approval' | 'decidedByUserId' | 'decidedAt' | 'rejectionReason'>>()({
+const EXPENSE = cols<Omit<ExpenseRecord, 'captureSource' | 'billPaymentId' | 'billId' | 'occurredTime' | 'statementConfirmId' | 'statementLinkConfirmId' | 'receiptWaived' | 'approval' | 'decidedByUserId' | 'decidedAt' | 'rejectionReason'>>()({
   id: true, organizationId: true, amountMinor: true, currency: true, occurredOn: true, title: true, vendor: true, notes: true, categoryId: true, customerId: true,
   projectId: true, createdByUserId: true, deletedAt: true, version: true, createdAt: true, updatedAt: true,
   // MUT-254
@@ -107,6 +108,8 @@ const EXPENSE = cols<Omit<ExpenseRecord, 'paidWith' | 'paymentAccountId' | 'capt
   vatTreatment: true, vatRateBasisPoints: true, netMinor: true, vatMinor: true,
   // MUT-557
   allocationNumber: true,
+  // MUT-1484: how it was paid and with which card or account (MUT-1468, MUT-1472; format 31).
+  paidWith: true, paymentAccountId: true,
 });
 const EXPENSE_CATEGORY = cols<ExpenseCategoryRecord>()({ id: true, organizationId: true, name: true, color: true, archivedAt: true, version: true, createdAt: true, updatedAt: true });
 // MUT-56: the scan state stays on the server too.
