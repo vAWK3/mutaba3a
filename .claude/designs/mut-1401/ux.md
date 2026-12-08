@@ -3,8 +3,9 @@
 epic-ops ux-architect, 2026-12-08. Inputs: `research.md`, `cheques.md` (model C1–C9, decided), `plan/mut-1417` `.claude/designs/mut-1417/directives.md`
 (D3, D4, G1, G2), MUT-1402 `ux.md` (pick A "How was it paid?", accounts pick B, "Into …" line), nav-shell `plan.md`
 (Income views Owed · Received · To issue · Documents, words option 1), `DESIGN.md`, the glossary input (Confluence
-MTB3A glossary 33849346 v10, "Money in"). Wireframes: `wireframes.html` (A, B, C; ar/en/he; light/dark; desktop, portal
-at 375, phone). **Recommended: A.** Stop here until Basel picks.
+MTB3A glossary 33849346 v10, "Money in"). Wireframes: `wireframes.html`, now **A refined only** (ar/en/he; light/dark;
+desktop, portal at 375, phone). **Basel picked A (2026-12-08) with "camera first, automatic as much as possible, typing
+last". §13 is the refined A and wins over §1–§12 where they differ.** §8 keeps B and C as he saw them, for the record.
 
 Decided before this document and not reopened: a cheque received is money **Received on the handover day**, method
 Cheque, marked **to clear** until it clears; states not deposited → deposited → cleared | bounced; a bounce has no
@@ -310,3 +311,122 @@ Reminder: covered by the reminder engine's own test with a seeded due-today cheq
 8. **Re-presenting a bounced cheque** (the bank tries again): Recommended: not in v1; the new payment is recorded against the reopened Owed. Add "Deposited again" later if people ask.
 9. **Words:** English "cheque" (house spelling) vs "check"; Hebrew צ'ק (the method row already says צ'ק) vs the glossary's שיק; Arabic bounced «مرتد» (glossary) vs «راجع» (everyday, research). Recommended: cheque, צ'ק, «مرتد» for the state with «رجع» as the action verb. To the Review Desk.
 10. **Bounced in a closed month** (reverses a payment): Recommended: refused with the closed-month notice, the owner reopens the month, as every money change there.
+
+
+## 13. A refined (after Basel's pick, 2026-12-08)
+
+Basel: "A is nice, but camera must come first in any case, we want speed of logging and automatic always as much as
+possible, just like receipts/invoices/etc.. statements, cheques also need to be read and scanned correctly whether
+through camera, sending to an email, or manually (keep that option, but last option)." Plus C10 (cheques.md): the reader
+decides In or Out.
+
+### 13.1 Entry point: Capture › Scan, one camera for receipts and cheques
+
+- **Phone, cheque in hand: Capture (home) › Scan = 1 tap.** The camera reads receipts and cheques. It knows a cheque by
+  its CMC-7 line and lights the **Cheque** chip on the same frame. Then the photo goes to Income, not to Out › To review.
+  The chips Receipt · Cheque under the viewfinder let the person correct it.
+- **Second door: keypad › Received › Cheque = 2 taps.** It opens the same camera, already set to Cheque. Income ›
+  Record income › Cheque and Owed row › Record payment › Cheque also open the camera straight away.
+- **Why Capture's Scan, and not the floating bar or the Income header:** Capture is home (nav-shell D7). Its Scan is
+  where a person already goes with paper in hand (*starts where they already are*). The floating bar's slots are
+  navigation, and a sixth button would crowd it at 375 pt (*simplicity*). The Income header is a screen deeper. One camera
+  for all paper means one habit (*familiarity*). It costs no decision: detection picks the kind, the chip corrects it
+  (*fewest decisions; agency*).
+- **Portal:** the Cheque answer shows a **drop zone first** (drop or Upload, several at once), then one line "Or forward to
+  receipts@mtb3a.com", and **Type it** last, as a quiet text link. There is no "send from phone" step. The portal has no
+  such pattern for the owner (`/u` upload links are for employees, MUT-998), and the phone app already scans into the
+  same books (*purpose*).
+- **Signed out (local mode):** no reader and no email, so Type it is the only way in.
+
+### 13.2 Automatic as much as possible (prefill rules)
+
+| Field | Filled from, in this order | Marker |
+|---|---|---|
+| Customer | 1. past cheques with the same bank + branch + account; 2. drawer name matches a customer; 3. otherwise "New customer: {drawer}" one tap (Q-N2) | From past cheques / From the drawer |
+| Pays (the Owed) | the invoice the flow started from (Owed row); else that customer's oldest open Owed in the cheque's currency; else none (unallocated) | Oldest open |
+| Amount | the sum of the cheques | From the cheques |
+| Handed over | today (camera, portal); the email's date (by email, Q-N3) | — |
+| Every cheque field | the reader (C6) | From the photo; unsure → **Check this** (butter, opened) |
+
+Only fields marked Check this, and a missing customer, are open. Everything else is folded under the cheque line's
+Details. A clean read is reviewed in one glance and saved in one tap.
+
+### 13.3 Flows that changed
+
+- **F1/F2 (phone):** Scan → multi-shot camera, one cheque per shot, a counter "Cheque · 3", **Done · n** → the review
+  sheet, prefilled per 13.2 → **Save n cheques** → saved rows + "Issue one receipt · n cheques".
+- **F1/F2 (portal):** Cheque → drop zone → wide reading drawer (photo | only the unsure fields; the rest under Details) →
+  Done → the Record income drawer prefilled with the lines → Save.
+- **By email (new, F10):** a photo or PDF forwarded to receipts@mtb3a.com from a verified sender is read the same way.
+  - Cheque from someone else: **Income › Received › To clear**, group **To confirm** at the top. The row shows the
+    customer guess, "By email · 8 Dec" and the due date, with **Confirm**. Confirm opens the same review prefilled.
+    Nothing counts as received until it is confirmed (working assumption, Q-N1).
+  - Own cheque (C10: bank + account match a payment account, or the drawer matches the legal or trade name): Out, MUT-1424.
+  - Unclear: stays in To confirm as **"Income or expense?"** with two buttons. Income opens the review; Expense hands it
+    to MUT-1424. This lasts until MUT-1444's triage inbox takes it.
+- **Own cheque in the camera (C10):** a card "Your own cheque · Leumi •••• 5521" with **Record as a payment** (Out) and
+  **It's received**. On the portal it is the same card as a banner in the reading drawer.
+- **Type it (last):** one cheque open; "+ Next cheque" copies bank, branch, account and drawer, sets the number +1 and
+  the due date +1 month. **Other bank** takes a typed name.
+
+### 13.4 Basel's small calls, applied (planner's defaults)
+
+Two steps: Deposited, then "Cleared?" only after the due date, never automatic. Endorsed cheques are allowed with no
+warning. Duplicates warn with Open and never block. "Other bank" takes a typed name. Words: "cheque", צ'ק, «مرتد» as the
+state, «رجع» as the action. No bounce fee and no re-deposit in v1.
+
+### 13.5 What changed from what Basel saw
+
+| Change | Principle |
+|---|---|
+| Cheque opens the camera (phone) or a drop zone (portal) first; Type it is a quiet last link | Simplicity; starts where they already are |
+| New 1-tap door: Capture › Scan detects a cheque and routes it to Income | Familiarity; fewest decisions |
+| Customer, Owed and amount prefilled with source markers; only unsure fields open | Nothing to set up; simplicity |
+| Review shows one unsure field, the rest folded (it was one cheque's full fields open) | Simplicity |
+| By email: To confirm group on top of To clear, including "Income or expense?" items | Wayfinding; responsibility |
+| Own cheque detected → "Record as a payment" offer | Agency |
+| Other bank with a typed name; duplicates warn only | Flexibility; agency |
+| B and C removed from the page | — |
+
+### 13.6 apple-design pass (refined A)
+
+1. **Response.** The Cheque chip lights on the same frame the CMC-7 line is found. The shutter reacts on press. A thumbnail
+   lands in the tray when the shot is taken, before the read finishes.
+2. **Feedback, status.** The counter "Cheque · 3" and each tray thumbnail show reading, then read or unsure. On the
+   portal the drop zone becomes "Reading 6 cheques" in place.
+3. **Simplicity.** One field open per unsure cheque. Details stay folded. Type it is a text link, never a button beside
+   Upload.
+4. **Agency.** Detection can be corrected (Receipt · Cheque chips), and the own-cheque offer has "It's received". Every
+   prefilled value is one tap to change. State taps have Undo, never a confirm.
+5. **Spatial consistency.** The camera rises from the Scan button and settles into the review sheet. Closing returns to
+   Capture along the same path. On the portal the drop zone widens into the reading drawer, and Done folds it back into
+   the cheque lines of the same drawer.
+6. **Feedback, warning inline.** Check this and Already recorded sit at the field and on the cheque line, before Save.
+7. **Responsibility.** Email items wait for Confirm and come only from verified senders. The full account number never
+   goes to logs or analytics (C1). The own-cheque check stops a cheque the business wrote from being recorded as income.
+8. **Familiarity.** It is the same Scan, the same source markers ("From the photo", "From past cheques") and the same
+   To confirm idea as receipts in Out › To review.
+9. **Flexibility.** The shutter sits in the thumb zone and multi-shot works one-handed. VoiceOver says "Cheque detected,
+   3 so far". Targets are 44 pt. Under reduced motion, the edge snap becomes a static frame highlight.
+10. **Multimodal.** A light haptic on capture, a selection haptic when a cheque is detected (same frame as the chip), and
+    a success haptic only on Save. No sound.
+
+### 13.7 State inventory for the moments pass
+
+| Surface | States | Placeholder |
+|---|---|---|
+| Capture Scan button | idle; pressed | D2 icon (camera; check the generated set first) |
+| Camera | permission not asked; denied (manual still works); looking; cheque detected (chip lit); receipt detected; captured n; reading; own cheque card; offline (photos queue, read later) | D5 motion: edge snap + capture; **D7 (new)** motion: Cheque chip lights on detection; **D8 (new)** motion: own-cheque card rises from the tray |
+| Portal drop zone | empty; drag over; reading n; read; failed; signed out (hidden) | D2 still: drop art; D3 motion: read fields light up on the photo |
+| Review (sheet / drawer) | all clean (folded); n to check; customer guessed / new customer; Owed guessed / none; over / under the debt; duplicate; saving; offline queued | — |
+| Save | n cheques recorded + one-receipt offer | D6 save moment (reuse IssueOffer's) |
+| To clear | To confirm (email); Income or expense?; not deposited; due today; past due; deposited; "Cleared?"; bounced with same-day Undo | — |
+| Reminder | one; several; capped | — |
+| Retired | D4 (C's stack) | — |
+
+### 13.8 New product questions (for Basel; not decided)
+
+- **Q-N1** Should an emailed cheque with a confident read and a known customer save itself as Received, or always wait in To confirm? (The page assumes it waits.)
+- **Q-N2** When the drawer is not a known customer, should MTB3A create the customer from the drawer name automatically, or offer "New customer: {name}" for one tap?
+- **Q-N3** For an emailed cheque, is the handover date the email's date or the day it is confirmed?
+- **Q-N4** Do cheque reads count toward the plan's scan limit like receipts, or are they free?

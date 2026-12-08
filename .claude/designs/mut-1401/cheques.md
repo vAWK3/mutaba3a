@@ -109,3 +109,17 @@ refusing CHEQUE without details. OpenAPI minor bump.
 | MUT-1415 | Portal: cheques received | mini-crm | M | sonnet |
 | new | Phone: cheques received | mutaba3a-flutter | L | sonnet |
 | MUT-1424 | (MUT-1402) cheques I pay with, on this model | both | | planned by MUT-1402 |
+
+## C10. Direction, from the cheque itself (Basel, 2026-12-08)
+
+"If it's any cheque, it should be income, but if it's [the user's own] cheque (bears his information),
+then it's an out … if unclear or don't know, [a] triage inbox."
+
+- The reader (MUT-1478) matches the drawer's bank, branch and account against the profile's own payment
+  accounts (bank code + last 4, ADR-482) and the drawer name against its tax identity (legal and trade name).
+- Match at or above the threshold → ISSUED (Out: MUT-1424). No match → RECEIVED (In: To confirm, MUT-1483 /
+  the camera flow). Below the threshold either way → UNSORTED → the general triage inbox (MUT-1444, MUT-1402,
+  widened to both directions). Until MUT-1444 ships, UNSORTED shows in In › To confirm with an In / Out choice.
+- The camera flow applies the same rule: a scan from Income that reads as the user's own cheque offers
+  "This is your cheque: record it as a payment?" instead of saving it as Received.
+- Thresholds are config (data), set from the bench run on the accountant's samples.

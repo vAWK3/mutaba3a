@@ -28,6 +28,8 @@ Planner: epic-ops, 2026-12-08. Earlier pass: nav-shell map (MUT-1413 built and D
 | 1 | MUT-1443 | Server: one cheque model | mini-crm | L | opus | nothing |
 | 2 | MUT-1478 | Server: read a cheque from a photo | mini-crm | M | sonnet | MUT-1443 (accuracy: the accountant's samples) |
 | 2 | MUT-1416 | Server + portal: line of business | mini-crm | S | sonnet | MUT-1409 |
+| 2 | MUT-1483 | Server: cheques by email, direction, To confirm | mini-crm | M | sonnet | MUT-1443, MUT-1478 |
+| 2 | MUT-1481 | Issuing: one receipt, several payment lines | mini-crm | M | opus | MUT-1443 |
 | 3 | MUT-1415 | Portal: cheques received | mini-crm | M | sonnet | MUT-1443, MUT-1478, MUT-1414, Basel's pick |
 | 3 | MUT-1480 | Phone: cheques received | mutaba3a-flutter | L | sonnet | MUT-1443, MUT-1478, Basel's pick |
 | 3 | MUT-1479 | Phone: line of business | mutaba3a-flutter | S | sonnet | MUT-1416, MUT-1437 |
@@ -35,9 +37,14 @@ Planner: epic-ops, 2026-12-08. Earlier pass: nav-shell map (MUT-1413 built and D
 
 Flag `CHEQUES` for every cheque ticket; `CLIENT_IDENTITY` for the line of business.
 
+## Basel's pick (2026-12-08)
+
+A, with the camera first everywhere, email second, typing last (ux.md §13). Direction is read from the cheque (cheques.md C10); unclear cheques wait in In › To confirm with an In/Out choice until MUT-1444's triage inbox exists. The AI read always runs when OCR misses a required field.
+
 ## Open for Basel
 
-- Pick A, B or C for the cheque flows (Epic Inbox).
+- A new drawer: offer "New customer: {name}" (recommended) or create it automatically.
+- An emailed cheque's received date: the email's date (recommended) or the confirm day.
 
 ## Open for the pilot accountant
 

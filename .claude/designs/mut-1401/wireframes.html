@@ -279,7 +279,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
       inbox: 'الإشعارات', now: 'الآن', invoice: 'فاتورة', total: 'المجموع', bundle: 'دفعة شيكات',
       shared: 'شيك صادر · نفس الحقول', supplierPay: 'دفع فاتورة · مطبعة رام الله', added: 'أُضيف',
       sameAll: 'نفس البنك والحساب', monthly: 'كل شهر', countN: '{n}',
-      method: 'الطريقة', cqShort: 'شيك {n}', received: 'مستلَم'
+      method: 'الطريقة', cqShort: 'شيك {n}', received: 'مستلَم', dropHere: 'اسحب صور الشيكات إلى هنا', orForward: 'أو أرسلها إلى {e}', typeIt: 'اكتبه يدويًا', reading: 'نقرأ {n} شيكات', pays: 'تُسدّد', oldestOpen: 'الأقدم', fromDrawer: 'من الساحب', fromPast: 'من شيكات سابقة', toConfirm: 'للتأكيد', byEmail: 'بالبريد · {d}', confirm: 'تأكيد', receiptMode: 'إيصال', scanBtn: 'صوّر', otherBank: 'بنك آخر', moreFields: 'التفاصيل', newCustomer: 'زبون جديد: {n}', chequeSeen: 'شيك · {n}', ownCheque: 'شيك من حسابك · {a}', asPayment: 'سجّله كدفعة منك', itsReceived: 'وصلني', inOrOut: 'دخل أم مصروف؟'
     },
     en: {
       home: 'Home', income: 'Income', expenses: 'Expenses', customers: 'Customers', profile: 'Rana Studio',
@@ -308,7 +308,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
       inbox: 'Notifications', now: 'now', invoice: 'Invoice', total: 'Total', bundle: 'Cheque bundle',
       shared: 'Cheque issued · same fields', supplierPay: 'Pay bill · Ramallah Print House', added: 'Added',
       sameAll: 'Same bank and account', monthly: 'Monthly', countN: '{n}',
-      method: 'Method', cqShort: 'Cheque {n}', received: 'Received'
+      method: 'Method', cqShort: 'Cheque {n}', received: 'Received', dropHere: 'Drop cheque photos here', orForward: 'Or forward to {e}', typeIt: 'Type it', reading: 'Reading {n} cheques', pays: 'Pays', oldestOpen: 'Oldest open', fromDrawer: 'From the drawer', fromPast: 'From past cheques', toConfirm: 'To confirm', byEmail: 'By email · {d}', confirm: 'Confirm', receiptMode: 'Receipt', scanBtn: 'Scan', otherBank: 'Other bank', moreFields: 'Details', newCustomer: 'New customer: {n}', chequeSeen: 'Cheque · {n}', ownCheque: 'Your own cheque · {a}', asPayment: 'Record as a payment', itsReceived: 'It\'s received', inOrOut: 'Income or expense?'
     },
     he: {
       home: 'ראשי', income: 'הכנסות', expenses: 'הוצאות', customers: 'לקוחות', profile: 'הסטודיו של ראנה',
@@ -337,7 +337,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
       inbox: 'התראות', now: 'עכשיו', invoice: 'חשבונית', total: 'סה״כ', bundle: 'צרור צ\'קים',
       shared: 'צ\'ק שנמסר · אותם שדות', supplierPay: 'תשלום חשבון · דפוס רמאללה', added: 'נוסף',
       sameAll: 'אותו בנק וחשבון', monthly: 'כל חודש', countN: '{n}',
-      method: 'אמצעי', cqShort: 'צ\'ק {n}', received: 'התקבל'
+      method: 'אמצעי', cqShort: 'צ\'ק {n}', received: 'התקבל', dropHere: 'גררו לכאן תמונות צ\'קים', orForward: 'או העבירו אל {e}', typeIt: 'הקלדה ידנית', reading: 'קוראים {n} צ\'קים', pays: 'משלם את', oldestOpen: 'הישן ביותר', fromDrawer: 'מהמושך', fromPast: 'מצ\'קים קודמים', toConfirm: 'לאישור', byEmail: 'במייל · {d}', confirm: 'אישור', receiptMode: 'קבלה', scanBtn: 'סריקה', otherBank: 'בנק אחר', moreFields: 'פרטים', newCustomer: 'לקוח חדש: {n}', chequeSeen: 'צ\'ק · {n}', ownCheque: 'צ\'ק מהחשבון שלך · {a}', asPayment: 'לרשום כתשלום', itsReceived: 'התקבל אצלי', inOrOut: 'הכנסה או הוצאה?'
     }
   };
   var NAMES = {
@@ -363,8 +363,9 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   };
 
   /* ---------------- state ---------------- */
-  var st = { alt: 'A', screen: 'record', lang: 'ar', theme: 'light', width: 'desk', toast: null, filterClear: true, scanStep: 1, pane: 'form' };
-  try { var saved = JSON.parse(localStorage.getItem('mut1401wf') || '{}'); Object.keys(saved).forEach(function (k) { if (k in st && k !== 'toast') st[k] = saved[k]; }); } catch (e) { /* sandboxed viewer */ }
+  var SCREEN_IDS = { entry: 1, scan: 1, review: 1, bundle: 1, owedpay: 1, email: 1, list: 1, bounced: 1, owed: 1, reminder: 1, statement: 1, acct: 1, typed: 1, edges: 1 };
+  var st = { alt: 'A', email: true, screen: 'entry', lang: 'ar', theme: 'light', width: 'desk', toast: null, filterClear: true, scanStep: 1, pane: 'form' };
+  try { var saved = JSON.parse(localStorage.getItem('mut1401wf') || '{}'); Object.keys(saved).forEach(function (k) { if (k in st && k !== 'toast' && k !== 'alt') st[k] = saved[k]; }); if (!SCREEN_IDS[st.screen]) st.screen = 'entry'; } catch (e) { /* sandboxed viewer */ }
 
   // cheques: [key, customer, number, bank, branch, account, amount, dueM (1-based), dueD, year, state]
   var CHEQUES = [
@@ -540,6 +541,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     ];
     var rows = '';
     if (st.filterClear && !compact) {
+      if (st.email && !ro) rows += emailRows(false);
       var groups = [[t('today') + ' · ' + t('overdueDep'), function (q) { return isToday(q) || isPast(q); }], [t('thisWeek') + ' · ' + t('later'), function (q) { return !(isToday(q) || isPast(q)); }]];
       groups.forEach(function (g) {
         var gq = cqs.filter(g[1]).filter(function (q) { return q.s === 'IN_HAND' || q.s === 'DEPOSITED' || q.id === flashId; });
@@ -662,6 +664,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     if (st.alt === 'C') body += '<div class="prow" style="background:var(--lav);color:var(--lav-ink)" data-go="reminder"><b>' + t('reminder2T') + '</b> · ' + t('reminder2B') + ' ›</div>';
     else body += '<div class="pviews"><button class="fchip' + (st.filterClear ? '' : ' on') + '" data-act="fall">' + t('allMethods') + '</button><button class="fchip' + (st.filterClear ? ' on' : '') + '" data-act="fclear">' + t('toClear') + ' · ' + tc.n + '</button></div>';
     if (st.alt === 'B') body += '<div class="muted" style="margin-bottom:6px">' + t('inHand') + ' · ' + t('deposited') + ' · ' + t('cleared') + ' · ' + t('bounced') + ' (segments)</div>';
+    if (st.filterClear && st.email) body += emailRows(true);
     body += cqs.map(function (q) { return pRow(q); }).join('');
     return pTop(t('income')) + '<div class="pbody">' + body + '</div>' + pBar() + toastHtml(true);
   }
@@ -746,81 +749,185 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     return pTop(t('recordIncome')) + '<div class="pbody">' + body + '</div>';
   }
 
+
+  /* ================= REFINED A (after Basel's pick) ================= */
+  var RCPT = '<bdi dir="ltr" class="n">receipts@mtb3a.com</bdi>';
+  function quietType() { return '<div style="margin-top:10px"><button class="lnk" style="font-weight:500;color:var(--ink2)" data-go="typed">' + t('typeIt') + '</button></div>'; }
+  function dropZone(fromOwed) {
+    return '<div class="ask" style="border-style:dashed;border-width:1.5px;text-align:center;padding:22px 12px" data-go="scan">' +
+      ph('[D2 still: cheque drop art or icon]', 64, 40) + '<div style="font-weight:600;margin-top:8px">' + t('dropHere') + '</div>' +
+      '<div style="margin-top:8px"><button class="btn pri" data-go="scan">' + t('upload') + '</button></div>' +
+      '<div class="muted" style="margin-top:10px">' + t('orForward', { e: RCPT }) + '</div></div>';
+  }
+  function prefillHead(fromOwed) {
+    return '<div class="f"><span class="lab">' + t('customer') + '</span><div class="inp"><span dir="auto">' + esc(nm('bader')) + '</span><span class="src">' + t('fromPast') + '</span></div></div>' +
+      '<div class="f"><span class="lab">' + t('pays') + '</span><div class="inp"><span>' + t('invoice') + ' <bdi dir="ltr" class="n">1042</bdi> · ' + money(27000) + '</span><span class="src">' + (fromOwed ? '' : t('oldestOpen')) + '</span></div></div>' +
+      '<div class="row2"><div class="f"><span class="lab">' + t('amount') + '</span><div class="inp ro">' + money(27000) + '<span class="src">' + t('fromCheques') + '</span></div></div>' +
+      '<div class="f"><span class="lab">' + t('handover') + '</span><div class="inp">' + dt(8, 12) + '</div></div></div>';
+  }
+  function dRecordR(fromOwed, stage) {
+    var b = bundle();
+    var title = fromOwed ? t('recordPayment') + ' · ' + nm('bader') : t('recordIncome');
+    var bg = '<div class="pg"><div class="head"><h4>' + t('income') + '</h4></div>' + views(fromOwed ? 'vOwed' : 'vReceived') + listTable(true) + '</div>';
+    var body, foot;
+    if (stage === 'empty') {
+      body = (fromOwed ? '<div class="muted" style="margin-bottom:10px">' + t('invoice') + ' <bdi dir="ltr" class="n">1042</bdi> · ' + money(27000) + '</div>' : '') +
+        '<div class="ask"><h5>' + t('q') + '</h5><div class="ans">' + ['cash','card','cheque','bank'].map(function (k) { return '<button aria-pressed="' + (k === 'cheque') + '">' + t(k) + '</button>'; }).join('') + '</div></div>' +
+        (st.signed === 'out' ? '<div class="ask"><h5>' + t('cheques') + '</h5><button class="btn sm" data-go="typed">' + t('nextCheque') + '</button></div>' : dropZone(fromOwed) + quietType());
+      foot = '<button class="btn">' + t('cancel') + '</button><button class="btn pri" disabled>' + t('save') + '</button>';
+    } else {
+      body = prefillHead(fromOwed) +
+        '<div class="ask"><h5>' + t('q') + '</h5><div class="ans">' + ['cash','card','cheque','bank'].map(function (k) { return '<button aria-pressed="' + (k === 'cheque') + '">' + t(k) + '</button>'; }).join('') + '</div></div>' +
+        '<div class="ask"><h5 style="display:flex;gap:8px;align-items:center">' + t('cheques') + ' <span class="muted">' + t('sumN', { n: 6, a: moneyTxt(27000) }) + '</span><span class="grow"></span><button class="lnk" data-go="scan">+ ' + t('scanBtn') + '</button></h5>' +
+        cqLine(b[0], false, { photo: true }) + cqLine(b[1], true, { read: true, photo: true, lowBranch: true }) +
+        b.slice(2).map(function (q) { return cqLine(q, false, { photo: true }); }).join('') + '</div>';
+      foot = '<span class="muted grow">' + t('allocated', { n: '<bdi dir="ltr">1042</bdi>' }) + '</span><button class="btn">' + t('cancel') + '</button><button class="btn pri" data-go="bundle">' + t('saveN', { n: 6 }) + '</button>';
+    }
+    return chrome('income') + bg + '<div class="dscrim"></div><div class="drawer"><div class="dh">' + esc(title) + '<span class="grow"></span>✕</div><div class="db">' + body + '</div><div class="df">' + foot + '</div></div>';
+  }
+  function dScanR() {
+    var b = bundle(); var q = b[1];
+    var bg = '<div class="pg"><div class="head"><h4>' + t('income') + '</h4></div>' + views('vReceived') + '</div>';
+    var orig = '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+      b.map(function (x, k) { return '<button class="fchip' + (k === 1 ? ' on' : '') + '"><bdi dir="ltr">' + x.no + '</bdi>' + (k === 1 ? ' ·!' : '') + '</button>'; }).join('') + '</div>' +
+      cheqPaper(q, true) + '<div class="muted">' + ph('[D3 motion: read fields light up on the photo]', 260, 28) + '</div></div>';
+    var form = '<div><div class="muted" style="margin-bottom:6px">' + t('ofN', { i: 2, n: 6 }) + ' · ' + t('check') + ': ' + t('branch') + '</div>' +
+      '<div class="f"><span class="lab">' + t('branch') + '</span><div class="inp warnf"><bdi dir="ltr" class="n">' + q.br + '</bdi></div><div class="fwarn">' + t('check') + '</div></div>' +
+      '<details><summary class="muted" style="min-height:44px;display:flex;align-items:center;cursor:pointer">' + t('moreFields') + ' · <bdi dir="ltr" class="n">' + q.no + '</bdi> · ' + dt(q.d, q.m, q.y) + ' · ' + moneyTxt(q.amt) + '</summary>' + fieldsGrid(q, { read: true }) + '</details></div>';
+    var foot = '<span class="grow"></span><button class="btn">' + t('next') + '</button><button class="btn pri" data-go="review">' + t('done') + '</button>';
+    var own = st.own ? '<div class="banner info"><b>' + t('ownCheque', { a: nm('leumiAcct') + ' <bdi dir="ltr" class="n">•••• 5521</bdi>' }) + '</b><span class="grow"></span><button class="btn sm pri">' + t('asPayment') + '</button><button class="btn sm" data-act="own-off">' + t('itsReceived') + '</button></div>' : '';
+    return chrome('income') + bg + '<div class="dscrim"></div><div class="drawer wide"><div class="dh">' + t('reading', { n: 6 }) + '<span class="grow"></span>✕</div><div class="db">' + own + '<div class="split">' + orig + form + '</div></div><div class="df">' + foot + '</div></div>';
+  }
+  function emailRows(phone) {
+    var q = { id: 'e1', c: 'olive', no: '7711', b: 20, br: '418', ac: '660291', amt: 3150, m: 1, d: 8, y: 2027, s: 'IN_HAND' };
+    var u = { no: '000142', b: 10, br: '902', ac: '5521' };
+    var choice = '<button class="btn sm" data-go="review">' + t('income') + '</button><button class="btn sm">' + t('expenses') + '</button>';
+    if (phone) return '<div class="muted" style="margin:4px 0">' + t('toConfirm') + ' · 2</div><div class="prow"><div class="top"><span class="thumb"></span><div class="grow"><b>' + t('inOrOut') + '</b><span class="muted">' + t('byEmail', { d: dt(7, 12) }) + ' · ' + t('cheque') + ' <bdi dir="ltr">' + u.no + '</bdi></span></div>' + money(1240) + '</div><div class="acts"><span class="grow"></span>' + choice + '</div></div>' + '<div class="muted" style="margin:4px 0;display:none"><div class="prow" style="border-color:var(--primary)"><div class="top"><span class="thumb"></span><div class="grow"><b dir="auto">' + esc(nm('olive')) + '</b><span class="muted">' + t('byEmail', { d: dt(8, 12) }) + ' · ' + dueTxt(q) + '</span></div>' + money(q.amt) + '</div><div class="acts"><span class="src">' + t('fromPast') + '</span><span class="grow"></span><button class="btn sm pri" data-go="review">' + t('confirm') + '</button></div></div>';
+    return '<tr class="grouph"><td colspan="6">' + t('toConfirm') + ' · 2</td></tr><tr><td><b>' + t('inOrOut') + '</b><div class="muted">' + t('byEmail', { d: dt(7, 12) }) + '</div></td><td>' + t('cheque') + ' <bdi dir="ltr" class="n">' + u.no + '</bdi><div class="muted">' + esc(bankName(u.b)) + ' ' + micr(u) + '</div></td><td>' + dt(20, 12) + '</td><td><span class="tag t-butter">' + t('toConfirm') + '</span></td><td>' + money(1240) + '</td><td class="acts">' + choice + '</td></tr><tr><td><span dir="auto">' + esc(nm('olive')) + '</span> <span class="src">' + t('fromPast') + '</span><div class="muted">' + t('byEmail', { d: dt(8, 12) }) + '</div></td><td>' + t('cheque') + ' <bdi dir="ltr" class="n">' + q.no + '</bdi><div class="muted">' + esc(bankName(q.b)) + ' ' + micr(q) + '</div></td><td>' + dueTxt(q) + '</td><td><span class="tag t-lav">' + t('toConfirm') + '</span></td><td>' + money(q.amt) + '</td><td class="acts"><button class="btn sm pri" data-go="review">' + t('confirm') + '</button></td></tr>';
+  }
+  function pCapture() {
+    return '<div class="notch"></div><div class="ptop"><div class="pbtn glass">ر</div><div class="t"></div><div class="pbtn glass">' + t('expenses') + '</div><div class="pbtn glass">' + t('income') + '</div></div>' +
+      '<div class="pbody"><div class="kp-amt" style="text-align:center;font-family:var(--mono);font-size:50px;margin-top:40px">₪0</div>' +
+      '<div style="display:flex;justify-content:center;margin:24px 0"><button class="btn pri" style="min-height:56px;border-radius:28px;padding:0 24px" data-go="scan">' + ph('[D2 icon: camera]', 22, 22) + ' ' + t('scanBtn') + '</button></div>' +
+      '<div class="anno">Entry: Capture (home) › Scan = 1 tap. The camera tells a cheque from a receipt by its MICR line and lights the Cheque chip; the photo goes to Income, not Out. Keypad › Received › Cheque also opens this camera (2 taps).</div></div>' + pBar();
+  }
+  function pCamR() {
+    return '<div class="notch"></div><div class="cam"><div style="position:absolute;top:44px;inset-inline:14px;display:flex;justify-content:space-between;align-items:center"><span>✕</span><span class="cnt">' + t('chequeSeen', { n: 3 }) + '</span></div>' +
+      '<div class="frame"></div><div style="position:absolute;top:300px;inset-inline:22px;text-align:center">' + ph('[D5 motion: edge snap + capture]', 240, 26) + '</div>' +
+      '<div style="position:absolute;bottom:120px;inset-inline:0;display:flex;justify-content:center;gap:6px"><span class="cnt">' + t('receiptMode') + '</span><span class="cnt" style="background:#fff;color:#1c1726;font-weight:600">' + t('cheque') + '</span></div>' +
+      (st.own ? '<div class="push glass" style="top:auto;bottom:200px;color:var(--ink)"><b>' + t('ownCheque', { a: nm('leumiAcct') + ' <bdi dir="ltr" class="n">•••• 5521</bdi>' }) + '</b><div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm pri">' + t('asPayment') + '</button><button class="btn sm" data-act="own-off">' + t('itsReceived') + '</button></div></div>' : '') +
+      '<div class="tray"><span class="thumb" style="width:56px;height:26px"></span><div class="shutter"></div><button class="btn sm pri" data-go="review">' + t('done') + ' · 2</button></div></div>';
+  }
+  function pReviewR(fromOwed) {
+    var b = bundle(); var q = b[1];
+    var body = '<h5>' + (fromOwed ? t('recordPayment') : t('recordIncome')) + '</h5>' +
+      '<div class="ck"><span class="lab">' + t('customer') + '</span><span class="val" dir="auto">' + esc(nm('bader')) + '</span><span class="src">' + t('fromPast') + '</span></div>' +
+      '<div class="ck"><span class="lab">' + t('pays') + '</span><span class="val">' + t('invoice') + ' <bdi dir="ltr">1042</bdi></span><span class="src">' + t('oldestOpen') + '</span></div>' +
+      '<div class="ck"><span class="lab">' + t('amount') + '</span><span class="val">' + money(27000) + '</span><span class="src">' + t('fromCheques') + '</span></div>' +
+      '<div class="muted" style="margin:10px 0 4px">' + t('sumN', { n: 6, a: moneyTxt(27000) }) + '</div>' +
+      b.map(function (x, i) { return i === 1 ? '<div class="cq open"><div class="cq-h"><span class="thumb"></span><div class="grow"><b class="n">' + x.no + '</b><div class="muted">' + dt(x.d, x.m, x.y) + '</div></div>' + money(x.amt) + '</div><div class="cq-b"><div class="ck" style="color:var(--butter-ink)"><span class="lab">' + t('branch') + '</span><span class="val"><bdi dir="ltr" class="n">' + x.br + '</bdi></span><span class="tag t-butter">' + t('check') + '</span></div></div></div>' :
+        '<div class="cq"><div class="cq-h"><span class="thumb"></span><div class="grow"><b class="n">' + x.no + '</b><div class="muted">' + dt(x.d, x.m, x.y) + '</div></div>' + money(x.amt) + '</div></div>'; }).join('') +
+      '<div style="margin-top:14px"><button class="btn pri" style="width:100%" data-go="bundle">' + t('saveN', { n: 6 }) + '</button></div>';
+    return pTop(t('income')) + '<div class="pbody">' + pViews('vReceived') + '</div>' + pBar() + '<div class="pscrim"></div><div class="sheet"><div class="grab"></div>' + body + '</div>';
+  }
+  function dTyped() {
+    var b = bundle();
+    var body = '<div class="f"><span class="lab">' + t('customer') + '</span><div class="inp"><span dir="auto">' + esc(nm('bader')) + '</span></div></div>' +
+      '<div class="ask"><h5>' + t('cheques') + '</h5>' + cqLine(b[1], false) + cqLine(b[2], true, { asLast: true }) + '<button class="btn sm" style="margin-top:8px">' + t('nextCheque') + '</button></div>';
+    return chrome('income') + '<div class="pg"></div><div class="dscrim"></div><div class="drawer"><div class="dh">' + t('recordIncome') + ' · ' + t('typeIt') + '<span class="grow"></span>✕</div><div class="db">' + body + '</div><div class="df"><button class="btn">' + t('cancel') + '</button><button class="btn pri" data-go="bundle">' + t('saveN', { n: 2 }) + '</button></div></div>';
+  }
+  function pTyped() {
+    var b = bundle();
+    var body = '<h5>' + t('typeIt') + '</h5>' + cqLine(b[2], true, { asLast: true }) + '<button class="btn sm" style="margin-top:8px">' + t('nextCheque') + '</button>' +
+      '<div class="f" style="margin-top:10px"><span class="lab">' + t('bankL') + '</span><div class="inp"><span>' + t('otherBank') + ' · <span dir="auto">' + (st.lang === 'en' ? 'Bank of Palestine' : (st.lang === 'he' ? 'בנק פלסטין' : 'بنك فلسطين')) + '</span></span></div></div>';
+    return pTop(t('recordIncome')) + '<div class="pbody">' + body + '</div>';
+  }
+
   /* ---------------- screens registry ---------------- */
   var SCREENS = [
-    ['record', 'Record income (bundle)'], ['scan', 'Scan + confirm'], ['bundle', 'Saved · one receipt'], ['owedpay', 'From Owed: Record payment'],
-    ['list', 'Received · To clear'], ['bounced', 'Bounced → Owed again'], ['owed', 'Owed (reopened)'], ['reminder', 'Deposit reminder'],
-    ['statement', 'Client statement'], ['acct', 'Accountant (read only)'], ['edges', 'Signed out · offline · errors · shared sheet']
+    ['entry', 'Cheque in hand (entry)'], ['scan', 'Camera / drop · read'], ['review', 'Prefilled review'], ['bundle', 'Saved · one receipt'],
+    ['owedpay', 'From Owed: Record payment'], ['email', 'By email · To confirm'], ['list', 'Received · To clear'], ['bounced', 'Bounced → Owed again'],
+    ['owed', 'Owed (reopened)'], ['reminder', 'Deposit reminder'], ['statement', 'Client statement'], ['acct', 'Accountant (read only)'],
+    ['typed', 'Type it (last option)'], ['edges', 'Signed out · offline · errors · shared sheet']
   ];
   function renderDesk() {
     switch (st.screen) {
-      case 'record': return dRecord(false);
-      case 'owedpay': return dRecord(true);
-      case 'scan': return dScan();
+      case 'entry': return dRecordR(false, 'empty');
+      case 'scan': return dScanR();
+      case 'review': return dRecordR(false, 'review');
+      case 'owedpay': return dRecordR(true, 'empty');
       case 'bundle': return dBundle();
+      case 'email': st.filterClear = true; return dList(false);
       case 'list': return dList(false);
       case 'bounced': return dBounced();
       case 'owed': return dOwed();
       case 'reminder': return dReminder();
       case 'statement': return dStatement(false);
       case 'acct': return dStatement(true);
+      case 'typed': return dTyped();
       default: return dEdges();
     }
   }
   function renderPhone() {
     switch (st.screen) {
-      case 'record': return pRecord(false);
-      case 'owedpay': return pRecord(true);
-      case 'scan': return pScan();
+      case 'entry': return pCapture();
+      case 'scan': return pCamR();
+      case 'review': return pReviewR(false);
+      case 'owedpay': return pCamR();
       case 'bundle': return pBundle();
+      case 'email': st.filterClear = true; return pList();
       case 'list': return pList();
       case 'bounced': return pList();
       case 'owed': return pOwed();
       case 'reminder': return pReminder();
       case 'statement': return pStatement(false);
       case 'acct': return pStatement(true);
+      case 'typed': return pTyped();
       default: return pEdges();
     }
   }
 
   var ALTS = {
-    A: { t: 'A · Cheque lines in the form', thesis: 'Cheque is one of the "How was it paid?" answers; picking it grows cheque lines inside Record income / Record payment (one line per cheque, scan or type). Received rows carry a "To clear" tag; a "To clear" filter sorts them by due date with one-tap Deposited · Cleared · Bounced.', best: 'One place, no new view; reuses the picked MUT-1402 row; a bundle is six short lines; works the same signed out.', cost: 'The drawer gets long for big bundles (lines stay folded); the lifecycle lives in a filter people must open (the reminder opens it for them).', learns: 'morning (line per cheque on one receipt), Qoyod (sort by due date).' },
-    B: { t: 'B · A cheque sheet and a Cheques view', thesis: 'Cheques get their own place: picking Cheque hands over to a dedicated wide cheque sheet (photo | fields, bundle as tabs), and Income gains a fifth view, Cheques, a register by state (Not deposited · Deposited · Cleared · Bounced).', best: 'Clearest overview of the whole cheque cycle; a natural home for accountants and big cheque volumes.', cost: 'A fifth Income view (changes the picked map Owed · Received · To issue · Documents); the same payment shows in two places; more to learn.', learns: 'Daftra Cheque Cycle, Qoyod register, Tally cheque register.' },
-    C: { t: 'C · Record fast, the app walks the cheque', thesis: 'Recording is a camera: scan, see one line per cheque, save. No filter or register: on each due date the reminder opens a stack of that day\'s cheques (Deposited / Not yet), and after the due date the stack asks "Cleared?".', best: 'Fewest screens and decisions; the lifecycle comes to you at the right moment; strong on the phone.', cost: 'Depends on reminders (caps can hide one); no place to see all cheques to clear; needs a second reminder kind for "Cleared?"; weak on desktop.', learns: 'bank deposit-by-photo apps, Qoyod\'s "deposit what is due today" advice, MUT-1002 daily check-in.' }
+    A: { t: 'A refined · Camera first, cheque lines in the form', thesis: 'Basel picked A (2026-12-08) with one change: camera first everywhere, automatic as much as possible, typing last. A cheque reaches MTB3A by the phone camera (Capture › Scan, 1 tap; it knows a cheque by its MICR line), by a photo dropped on the portal, or forwarded to receipts@mtb3a.com. Customer, the Owed it pays and the amount are prefilled; only unsure fields open.', best: 'Speed of logging; nothing typed in the common case; the same To clear filter and one-tap states as A.', cost: 'Reader accuracy carries the experience (target set on the accountant samples); email needs cheque routing to Income.', learns: 'MTB3A receipts (Capture scan, receipts by email), morning, Qoyod.' }
   };
 
   var NOTES = {
-    record: 'Flow F1/F3. Today 8 Dec: Al-Bader hands over 6 post-dated cheques for invoice 1042 (₪27,000). Amount = the sum of the cheques (read-only, marked "From the cheques"). Handover date = today: the money is Received today, each cheque marked To clear (D3).',
-    scan: 'Flow F2. Reader fills number, bank, branch, account, due date, amount, drawer, payee; low-confidence fields are marked "Check this"; everything editable; nothing saved before confirm. Phone: the camera keeps shooting, one cheque per shot (tap Scan + Back to see the camera).',
-    bundle: 'Flow F3 end. Six payments share one bundle; one receipt lists every cheque with its own due date (decided by Basel). The rows flash (saved-row tint), no extra toast.',
-    owedpay: 'Flow F4. From an Owed row: customer and invoice prefilled, amount = what is left; the cheques allocate to invoice 1042 oldest first; a bundle bigger than the debt shows "₪x over what is owed" and keeps the rest unallocated.',
-    list: 'Flow F5. Click Deposited / Cleared / Bounced on any row: state changes at once, toast with Undo (no confirm). "To clear" groups: due today or past first, then later. Past-due deposited cheques ask "Cleared?".',
-    bounced: 'Flow F6. Bounced on Haddad Pharmacy: the row turns rose, toast "Cheque bounced · ₪1,800 owed again" with Undo and Open. Undo works all day (server undo-bounce, C4). Open goes to Owed.',
-    owed: 'Flow F6 end. The amount is owed again: either its invoice reopens, or (Received with no invoice) a new Owed row tagged "Cheque bounced · date". The receipt stays as issued.',
-    reminder: 'Flow F7. One reminder on the due date per day (existing engine, MUT-601 caps): push on the phone, email/notification on the web. A and B open Received › To clear; C opens the stack.',
-    statement: 'Flow F8. The client statement shows the receipt with its cheque line(s) and states, and a bounced cheque as its own debit entry (no document of its own).',
-    acct: 'Flow F9. The accountant sees the same tags, filter and statement, read only: no row actions, no Record.',
-    edges: 'Signed out (local mode): no reader, manual lines with "+ Next cheque" that copies bank/branch/account/drawer, number +1 and due date +1 month (marked "As the last one"). Reader failure, unknown bank code (inline), duplicate cheque warning, offline phone (scan off, manual saves queue). Third card: the same fields sheet reused for a cheque the business pays a supplier with (MUT-1424; Out flow not designed here).'
+    entry: 'Cheque in hand. Phone: Capture (home) › Scan, one tap; the same camera reads receipts and cheques and lights the Cheque chip when it finds the MICR line (tap Receipt to override). Keypad › Received › Cheque opens the same camera (two taps). Portal: Income › Record income › Cheque shows a drop zone first, then "Or forward to receipts@mtb3a.com", and "Type it" last and quiet.',
+    scan: 'Toggle "Own cheque read": a cheque drawn on the profile\'s own account (C10) says so and offers Record as a payment (Out, MUT-1424) or It\'s received. Multi-shot: one cheque per shot, a counter, Done when the bundle is in. Portal: the photos are read in a wide drawer; only the fields the reader is unsure of open (here Branch: Check this); the rest stays folded under Details.',
+    review: 'Prefilled: customer from past cheques with the same account (else the drawer name, else New customer), the Owed it pays (oldest open of that customer), amount = sum of the cheques, handover = today. One unsure field open. Save 6 cheques.',
+    bundle: 'Six payments in one bundle; one receipt lists every cheque with its own due date (decided by Basel). The rows flash (saved-row tint), no extra toast.',
+    owedpay: 'From an Owed row: Record payment › Cheque opens the camera on the phone and the drop zone on the portal, with the invoice fixed. The sum allocates to it; over or under shown under Amount.',
+    email: 'Includes one unsorted item (the reader could not tell In from Out, C10): Income / Expenses picks it; Income opens it prefilled, Expenses hands it to MUT-1424. A cheque photo forwarded to receipts@mtb3a.com from a verified sender is read the same way and waits at the top of Received › To clear under "To confirm" (working assumption, pending Basel). Confirm opens it prefilled; nothing counts as received until confirmed.',
+    list: 'To clear: To confirm first, then due today or past, then later. Deposited, then "Cleared?" only after the due date (never automatic); Bounced. One tap, Undo in the toast, no confirm.',
+    bounced: 'Bounced on Haddad Pharmacy: the row turns rose, toast "Cheque bounced · ₪1,800 owed again" with Undo and Open; the row keeps Undo for the day.',
+    owed: 'The amount is owed again: its invoice reopens, or a new Owed row tagged "Cheque bounced · date". The receipt stays. No bounce fee and no re-deposit in v1.',
+    reminder: 'One reminder per day on a due date (existing engine, MUT-601 caps): push on the phone, notification and email on the web; opens Received › To clear with today on top.',
+    statement: 'The receipt with its cheque lines and states; a bounced cheque is its own debit line (no document).',
+    acct: 'The accountant sees the same filter and statement, read only. To confirm items are the owner\'s and hidden here.',
+    typed: 'Type it, the last option (and the only one signed out): one cheque open, "+ Next cheque" copies bank, branch, account, drawer, number +1 and due date +1 month. "Other bank" takes a typed name (Palestinian banks).',
+    edges: 'Signed out: no camera, no email, typed lines only. Reader failure, unknown bank code (inline), duplicate warning with Open (never blocks), offline phone (camera photos queue and are read when back online). Third card: the shared fields sheet reused for a cheque the business pays with (MUT-1424; Out not designed here).'
   };
 
   /* ---------------- render ---------------- */
   function render() {
     docEl.lang = st.lang; docEl.dir = st.lang === 'en' ? 'ltr' : 'rtl';
     if (st.theme === 'auto') docEl.removeAttribute('data-theme'); else docEl.setAttribute('data-theme', st.theme);
-    document.getElementById('h1').textContent = 'MUT-1401 · Cheques received: three alternatives (MUT-1415 portal + phone)';
-    document.getElementById('sub').textContent = 'Click through the flow with the Screen buttons, or tap the primary buttons inside the frames. Row actions (Deposited, Cleared, Bounced) work and have Undo. Today is 8 Dec 2026. Placeholders [D#] are for Claude Design (icons, motion), filled after Basel picks.';
-    document.getElementById('alts').innerHTML = ['A', 'B', 'C'].map(function (k) {
+    document.getElementById('h1').textContent = 'MUT-1401 · Cheques received: A refined, camera first (MUT-1415 portal + phone)';
+    document.getElementById('sub').textContent = 'Click through the flow with the Screen buttons, or tap the primary buttons inside the frames. Row actions (Deposited, Cleared, Bounced) work and have Undo. Today is 8 Dec 2026. Placeholders [D#] are for the moments pass (Claude Design). Alternatives B and C are retired; the switcher keeps only A.';
+    st.alt = 'A';
+    document.getElementById('alts').innerHTML = ['A'].map(function (k) {
       var a = ALTS[k];
-      return '<button class="opt" data-alt="' + k + '" aria-pressed="' + (st.alt === k) + '"><b>' + a.t + (k === 'A' ? '<span class="rec">recommended</span>' : '') + '</b><p>' + a.thesis + '</p><p><b>Best at:</b> ' + a.best + '</p><p><b>Costs:</b> ' + a.cost + '</p><p><b>Learns from:</b> ' + a.learns + '</p></button>';
+      return '<button class="opt" data-alt="' + k + '" aria-pressed="' + (st.alt === k) + '"><b>' + a.t + (k === 'A' ? '<span class="rec">picked</span>' : '') + '</b><p>' + a.thesis + '</p><p><b>Best at:</b> ' + a.best + '</p><p><b>Costs:</b> ' + a.cost + '</p><p><b>Learns from:</b> ' + a.learns + '</p></button>';
     }).join('');
     var seg = function (name, items, cur) { return '<div class="grp"><span>' + name + '</span><div class="seg">' + items.map(function (i) { return '<button data-set="' + name + '" data-val="' + i[0] + '" aria-pressed="' + (cur === i[0]) + '">' + i[1] + '</button>'; }).join('') + '</div></div>'; };
     document.getElementById('bar').innerHTML =
-      seg('alt', [['A', 'A'], ['B', 'B'], ['C', 'C']], st.alt) +
+      seg('alt', [['A', 'A refined']], 'A') +
       seg('lang', [['ar', 'العربية'], ['en', 'English'], ['he', 'עברית']], st.lang) +
       seg('theme', [['light', 'Light'], ['dark', 'Dark']], st.theme) +
       seg('width', [['desk', 'Desktop'], ['narrow', 'Portal 375']], st.width) +
       seg('mode', [['in', 'Signed in'], ['out', 'Signed out'], ['offline', 'Phone offline']], st.signed === 'out' ? 'out' : (st.offline ? 'offline' : 'in')) +
       seg('screen', SCREENS, st.screen) +
+      seg('read', [['other', 'Someone else\'s cheque'], ['own', 'Own cheque read']], st.own ? 'own' : 'other') +
       '<div class="grp"><span>data</span><div class="seg"><button data-act="reset">Reset cheques</button></div></div>';
     var desk = document.getElementById('desk');
     desk.className = 'desk' + (st.width === 'narrow' ? ' narrow' : '');
@@ -830,7 +937,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     desk.innerHTML = renderDesk();
     document.getElementById('phone').innerHTML = renderPhone();
     document.getElementById('notes').innerHTML = '<h3>' + screenLabel + '</h3><p>' + NOTES[st.screen] + '</p>' +
-      '<ul><li><b>Differs by alternative:</b> Record, Scan, Received/To clear, Reminder. Statement, accountant, bounce, edges are shared by all three.</li><li><b>iPad:</b> same as the phone sheet in a centred form sheet; Received list uses the desktop table at regular width. No separate design needed.</li></ul>';
+      '<ul><li><b>iPad:</b> same as the phone sheet in a centred form sheet; Received list uses the desktop table at regular width. No separate design needed.</li></ul>';
     try { localStorage.setItem('mut1401wf', JSON.stringify({ alt: st.alt, screen: st.screen, lang: st.lang, theme: st.theme, width: st.width })); } catch (e) { /* sandboxed */ }
   }
 
@@ -841,6 +948,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     if (name === 'fclear') { st.filterClear = true; return; }
     if (name === 'fall') { st.filterClear = false; return; }
     if (name === 'reset') { CHEQUES.forEach(function (x, i) { x.s = initialStates[i]; }); st.toast = null; flashId = null; return; }
+    if (name === 'own-off') { st.own = false; return; }
     if (name === 'pane-cam') { st.pane = 'cam'; return; }
     if (name === 'pane-review') { st.pane = 'form'; return; }
     if (!q) return;
@@ -857,7 +965,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     if (el.hasAttribute('data-alt')) { st.alt = el.getAttribute('data-alt'); }
     else if (el.hasAttribute('data-set')) {
       var k = el.getAttribute('data-set'), v = el.getAttribute('data-val');
-      if (k === 'mode') { st.signed = v === 'out' ? 'out' : 'in'; st.offline = v === 'offline'; }
+      if (k === 'read') { st.own = v === 'own'; } else if (k === 'mode') { st.signed = v === 'out' ? 'out' : 'in'; st.offline = v === 'offline'; }
       else { st[k] = v; if (k === 'screen') { st.toast = null; st.pane = 'form'; } }
     }
     else if (el.hasAttribute('data-go')) { st.screen = el.getAttribute('data-go'); st.toast = null; st.pane = st.screen === 'scan' ? 'cam' : 'form'; }
