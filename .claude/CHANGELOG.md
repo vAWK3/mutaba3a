@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Tips link their guides per surface (MUT-1522, epic MUT-1222)
+**Why:** every tip had `guideId: null`, so no tip offered Show me how although guides now exist for two of them.
+- `FEATURE_CATALOG` takes `guides` per surface instead of one `guideId`; the API sends a surface only a guide that surface has. Phone: scan → `scan-a-receipt`, bank texts → `share-a-bank-text`. Portal scan tip has none until MUT-1523; the phone's portal tip none until MUT-1524.
+- Test: every linked guide is a file whose `surfaces` include the surface it is linked for.
+- No API shape change (`guideId` stays), no migration, no events.
+- Files: `server/src/prompts/feature-catalog.ts`, `server/src/prompts/__tests__/feature-catalog.test.ts`.
 ## 2026-12-08 — Find a client by any detail on the desk and in the send flow (MUT-1408, epic MUT-1400, API 1.343.0-mut1408, contract 2.59.0)
 **Why:** an accountant knows a client by number, ח.פ., ת.ז., תיק ניכויים or phone as much as by name. Dark behind `client_identity` for the new fields; name search keeps working without it.
 - `src/lib/text/searchFold.ts` + `search-fold.vectors.json`: the one fold (case, Arabic tashkeel/tatweel and letter forms, Hebrew niqqud, final letters and geresh, Arabic-Indic digits; numbers keep digits only, no leading zeros; phones as national digits). The vectors are the contract the Flutter folder (MUT-1438) runs.
@@ -20,6 +26,7 @@
 - Analytics contract 2.58.0 carries 2.57.0 (MUT-1409) too; the `moment` enums follow the combined catalog; sha re-pinned.
 - ADRs: MUT-1384's support desk portal ADR-480 → ADR-485; MUT-1430's shell ADR-474 → ADR-486 (both were second users of the number); references updated.
 - `guides.test.ts`: `guide_opened` carries the optional `source` of contract 2.55.0.
+- MUT-1522 (mac-main 5df16a852) merged in: MUT-1209's six tips take `guides` per surface, linked only where the guide file lists the surface (co-owners and Claude portal only; Tax Authority and invoicing portal and phone; widgets and Malafat none). API shape unchanged.
 - Round 2: MUT-1408 on top: API 1.343.0-mut1408 (final), contract 2.59.0 after 2.58.0 (sha re-pinned); no catalog change.
 **Files:** `server/src/app.ts`, `server/src/__tests__/*` (pins), `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `server/src/moments/catalog.json`, `docs/analytics/events.json`, `scripts/__tests__/{moments-catalog,analytics-taxonomy}.test.ts`, `src/content/guides/__tests__/guides.test.ts`, `.claude/DECISIONS.md` and ADR references.
 

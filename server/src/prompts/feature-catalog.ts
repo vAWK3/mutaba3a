@@ -28,25 +28,28 @@ export interface FeatureEntry {
   /** Where it may be shown. */
   surfaces: readonly PromptSurface[];
   /**
-   * The guide the Show me how button opens: the id of a guide file in the portal's `src/content/guides/`, or null when
-   * there is none (the banner then has no Show me how). A test checks every id here names a file there.
+   * The guide the Show me how button opens, per surface: the id of a guide file in the portal's `src/content/guides/`
+   * whose `surfaces` include that surface. A surface without one gets `guideId: null` (the tip then has no Show me how).
+   * A test checks every id here names a file there, on its surface (MUT-1522).
    */
-  guideId: string | null;
+  guides: Readonly<Partial<Record<PromptSurface, string>>>;
   /** MUT-1209: offered only through the moments engine (GET /v1/me/moments/next), never by the legacy prompt route. */
   momentsOnly?: true;
 }
 
 /** In priority order: the first eligible entry wins. */
 export const FEATURE_CATALOG: readonly FeatureEntry[] = [
-  { id: 'scan', momentId: 'tip.scan', surfaces: ['portal', 'phone'], guideId: null },
-  { id: 'bankTexts', momentId: 'tip.bank_texts', surfaces: ['phone'], guideId: null },
-  { id: 'portal', momentId: 'tip.portal', surfaces: ['phone'], guideId: null },
-  { id: 'widgets', momentId: 'tip.widgets', surfaces: ['phone'], guideId: null, momentsOnly: true },
-  { id: 'malafat', momentId: 'tip.malafat', surfaces: ['portal', 'phone'], guideId: null, momentsOnly: true },
-  { id: 'coOwners', momentId: 'tip.co_owners', surfaces: ['portal', 'phone'], guideId: 'add-a-co-owner', momentsOnly: true },
-  { id: 'taxAuthority', momentId: 'tip.tax_authority', surfaces: ['portal', 'phone'], guideId: 'tax-authority', momentsOnly: true },
-  { id: 'claude', momentId: 'tip.claude', surfaces: ['portal', 'phone'], guideId: 'connect-claude', momentsOnly: true },
-  { id: 'invoicing', momentId: 'tip.invoicing', surfaces: ['portal', 'phone'], guideId: 'issue-first-invoice', momentsOnly: true },
+  // The portal's scan guide is MUT-1523; the phone's portal guide is MUT-1524.
+  { id: 'scan', momentId: 'tip.scan', surfaces: ['portal', 'phone'], guides: { phone: 'scan-a-receipt' } },
+  { id: 'bankTexts', momentId: 'tip.bank_texts', surfaces: ['phone'], guides: { phone: 'share-a-bank-text' } },
+  { id: 'portal', momentId: 'tip.portal', surfaces: ['phone'], guides: {} },
+  // MUT-1209: the six catalog tips. A guide is linked only on the surfaces its file lists (MUT-1522).
+  { id: 'widgets', momentId: 'tip.widgets', surfaces: ['phone'], guides: {}, momentsOnly: true },
+  { id: 'malafat', momentId: 'tip.malafat', surfaces: ['portal', 'phone'], guides: {}, momentsOnly: true },
+  { id: 'coOwners', momentId: 'tip.co_owners', surfaces: ['portal', 'phone'], guides: { portal: 'add-a-co-owner' }, momentsOnly: true },
+  { id: 'taxAuthority', momentId: 'tip.tax_authority', surfaces: ['portal', 'phone'], guides: { portal: 'tax-authority', phone: 'tax-authority' }, momentsOnly: true },
+  { id: 'claude', momentId: 'tip.claude', surfaces: ['portal', 'phone'], guides: { portal: 'connect-claude' }, momentsOnly: true },
+  { id: 'invoicing', momentId: 'tip.invoicing', surfaces: ['portal', 'phone'], guides: { portal: 'issue-first-invoice', phone: 'issue-first-invoice' }, momentsOnly: true },
 ];
 
 /** At most one feature prompt in this many days, across every `feature.*` key. */
@@ -179,7 +182,7 @@ function dueAndTriggered(input: FeaturePromptInput, legacy: boolean): FeaturePro
     const policy = promptPolicy(key);
     if (!policy || !promptView(resolvePrompt(input.stored, key), policy, input.now).due) continue;
     if (!eligible(entry.id, input)) continue;
-    out.push({ id: entry.id, key, guideId: entry.guideId });
+    out.push({ id: entry.id, key, guideId: entry.guides[input.surface] ?? null });
   }
   return out;
 }

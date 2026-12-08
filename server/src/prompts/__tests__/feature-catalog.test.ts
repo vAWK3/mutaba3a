@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { promptPolicy } from '../policy.js';
@@ -27,6 +27,13 @@ describe('nextFeaturePrompt', () => {
     expect(nextFeaturePrompt(input({ facts: { missingReceipts: 5 } }))).toEqual({ id: 'scan', key: 'feature.scan', guideId: null });
     expect(nextFeaturePrompt(input({ surface: 'phone', facts: { missingReceipts: 9 } }))?.id).toBe('scan');
     expect(nextFeaturePrompt(input({ facts: { missingReceipts: 4 } }))).toBeNull();
+  });
+
+  it('Show me how: each surface gets only the guide it has (MUT-1522)', () => {
+    expect(nextFeaturePrompt(input({ surface: 'phone', facts: { missingReceipts: 5 } }))?.guideId).toBe('scan-a-receipt');
+    expect(nextFeaturePrompt(input({ surface: 'portal', facts: { missingReceipts: 5 } }))?.guideId).toBeNull();
+    expect(nextFeaturePrompt(input({ surface: 'phone', facts: { handEntered: 3 } }))?.guideId).toBe('share-a-bank-text');
+    expect(nextFeaturePrompt(input({ surface: 'phone', facts: { periodReviewedOnPhone: true } }))?.guideId).toBeNull();
   });
 
   it('scan: never while the Get started card shows the scan step; once the step is done or the card gone, it can', () => {
@@ -101,18 +108,24 @@ describe('FEATURE_CATALOG', () => {
 
   it('MUT-1209: the six new tips name their moment, surfaces and guide', () => {
     const of = (id: string) => FEATURE_CATALOG.find((e) => e.id === id);
-    expect(of('widgets')).toMatchObject({ momentId: 'tip.widgets', surfaces: ['phone'], guideId: null, momentsOnly: true });
-    expect(of('malafat')).toMatchObject({ momentId: 'tip.malafat', surfaces: ['portal', 'phone'], guideId: null, momentsOnly: true });
-    expect(of('coOwners')).toMatchObject({ momentId: 'tip.co_owners', surfaces: ['portal', 'phone'], guideId: 'add-a-co-owner', momentsOnly: true });
-    expect(of('taxAuthority')).toMatchObject({ momentId: 'tip.tax_authority', surfaces: ['portal', 'phone'], guideId: 'tax-authority', momentsOnly: true });
-    expect(of('claude')).toMatchObject({ momentId: 'tip.claude', surfaces: ['portal', 'phone'], guideId: 'connect-claude', momentsOnly: true });
-    expect(of('invoicing')).toMatchObject({ momentId: 'tip.invoicing', surfaces: ['portal', 'phone'], guideId: 'issue-first-invoice', momentsOnly: true });
+    expect(of('widgets')).toMatchObject({ momentId: 'tip.widgets', surfaces: ['phone'], guides: {}, momentsOnly: true });
+    expect(of('malafat')).toMatchObject({ momentId: 'tip.malafat', surfaces: ['portal', 'phone'], guides: {}, momentsOnly: true });
+    expect(of('coOwners')).toMatchObject({ momentId: 'tip.co_owners', surfaces: ['portal', 'phone'], guides: { portal: 'add-a-co-owner' }, momentsOnly: true });
+    expect(of('taxAuthority')).toMatchObject({ momentId: 'tip.tax_authority', surfaces: ['portal', 'phone'], guides: { portal: 'tax-authority', phone: 'tax-authority' }, momentsOnly: true });
+    expect(of('claude')).toMatchObject({ momentId: 'tip.claude', surfaces: ['portal', 'phone'], guides: { portal: 'connect-claude' }, momentsOnly: true });
+    expect(of('invoicing')).toMatchObject({ momentId: 'tip.invoicing', surfaces: ['portal', 'phone'], guides: { portal: 'issue-first-invoice', phone: 'issue-first-invoice' }, momentsOnly: true });
     expect(featureKey('coOwners')).toBe('feature.co-owners');
     expect(featureKey('taxAuthority')).toBe('feature.tax-authority');
   });
 
-  it('every guideId names a guide file in the portal (src/content/guides/<id>.json)', () => {
-    for (const entry of FEATURE_CATALOG) if (entry.guideId !== null) expect(existsSync(resolve(__dirname, `../../../../src/content/guides/${entry.guideId}.json`))).toBe(true);
+  it('every linked guide is a guide file (src/content/guides/<id>.json) shown on the surface it is linked for', () => {
+    for (const entry of FEATURE_CATALOG) {
+      for (const [surface, id] of Object.entries(entry.guides)) {
+        expect(entry.surfaces).toContain(surface);
+        const guide = JSON.parse(readFileSync(resolve(__dirname, `../../../../src/content/guides/${id}.json`), 'utf8')) as { surfaces: string[] };
+        expect(guide.surfaces, `${entry.id} → ${id} on ${surface}`).toContain(surface);
+      }
+    }
   });
 });
 
