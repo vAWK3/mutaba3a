@@ -5172,6 +5172,7 @@ export const SettleReceivableRequestSchema = z
     paidAt: PastMoneyDateSchema.optional(),
     method: PaymentMethodSchema.optional(),
     captureSource: CaptureSourceSchema.optional(),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476.' }),
   })
   .strict()
   .openapi('SettleReceivableRequest');
@@ -5179,7 +5180,7 @@ export const SettleReceivableRequestSchema = z
 export const SettleReceivableResponseSchema = z.object({ receivable: ReceivableSchema, payment: PaymentSchema }).openapi('SettleReceivableResponse');
 
 /** MUT-661 (ADR-280): a payment against an Owed, and (on by default) the document that goes with it in the same step. */
-export const SettleAndIssueRequestSchema = SettleReceivableRequestSchema.extend({
+export const SettleAndIssueRequestSchema = SettleReceivableRequestSchema.omit({ paymentAccountId: true }).extend({
   issue: z.boolean().optional().openapi({ description: 'Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue.' }),
 })
   .strict()
@@ -5199,6 +5200,7 @@ export const SettleBatchRequestSchema = z
     paidAt: PastMoneyDateSchema.optional(),
     method: PaymentMethodSchema.optional(),
     captureSource: CaptureSourceSchema.optional(),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476.' }),
     issue: z.boolean().optional().openapi({ description: 'Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue.' }),
   })
   .strict()
@@ -7467,6 +7469,7 @@ export const ApplyPaymentRequestSchema = z
       .min(1)
       .max(200)
       .openapi({ description: 'The entries and how much of the payment goes to each, in the payment’s currency; together no more than what is unallocated (the rest stays unallocated). No entry twice.' }),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into. Absent keeps the one it has; null clears it; an id must fit the payment’s method (422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND), checked before anything is applied. Since 1.338.0-mut1476.' }),
     issue: z.boolean().optional().openapi({ description: 'Issue each entry’s document in the same step (default true, where invoicing is on and the money has no document yet).' }),
   })
   .strict()

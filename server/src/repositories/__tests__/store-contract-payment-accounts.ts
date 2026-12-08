@@ -115,5 +115,18 @@ export function describeLedgerStorePaymentAccountContract(name: string, makeStor
       const cleared = await store.expenses.setPaidWith(p.organizationId, named.id, kept.record.version, 'CASH', at(6), undefined, null);
       expect(cleared).toMatchObject({ kind: 'updated', record: { paidWith: 'CASH', paymentAccountId: null } });
     });
+
+    it('a captured payment (a settle) keeps the bank account it names; setPaymentAccount sets and clears it (MUT-1476)', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const bank = await store.paymentAccounts.create(input(p.organizationId, { kind: 'BANK', tail: '0042', bankCode: '12' }), at(1));
+      const base = { organizationId: p.organizationId, customerId: null, projectId: null, currency: 'ILS', amountMinor: 5000n, receivedOn: '2026-11-04', method: 'BANK' as const, reference: null, receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: p.userId, origin: 'CAPTURE' as const, captureSource: null, allocations: [] };
+      const named = await store.payments.create({ ...base, paymentAccountId: bank.id }, at(2));
+      expect((await store.payments.getById(p.organizationId, named.payment.id))?.paymentAccountId).toBe(bank.id);
+      const unnamed = await store.payments.create({ ...base, method: 'CASH' }, at(3));
+      expect((await store.payments.getById(p.organizationId, unnamed.payment.id))?.paymentAccountId ?? null).toBeNull();
+      const cleared = await store.payments.setPaymentAccount(p.organizationId, named.payment.id, p.userId, named.payment.version, null, at(4));
+      expect(cleared).toMatchObject({ kind: 'updated', record: { paymentAccountId: null } });
+    });
   });
 }
