@@ -88,6 +88,16 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## Payment accounts: cards and bank accounts, which paid, which a statement is from (MUT-1472, 2026-12-08)
+
+- `server/src/payment-accounts/__tests__/rules.test.ts`: 5+ digits in a row (spaces, dashes, dots ignored); tail exactly 4 digits (a pasted number is LOOKS_LIKE_ACCOUNT_NUMBER, else TAIL_INVALID, never echoed); label trim, empty, 40 max, pasted number; bank code BANK only and 1 to 3 digits; the kind each method takes per use (income CARD → BANK); fits, mismatch, archived; statement kind.
+- `server/src/__tests__/routes-payment-accounts.test.ts`: CRUD, kind's first is default, cards first; every validation incl. a pasted 16-digit number in tail and label and no expiry/CVV field; DUPLICATE_ACCOUNT and archived twins; one default per kind (switch, new default, archive clears, archived can't be default); PATCH stale, kind and tail fixed; DELETE archives (204 twice), GET reads archived; another profile 404; bookkeeper writes, submitter reads only (403), accountant reads, can't write; nothing in logs or audit metadata.
+- `server/src/__tests__/routes-payment-account-links.test.ts`: expense round trip with summary, default when absent, none for cash; kind mismatch, archived, another profile's; PATCH method change moves to the default or none, account alone must fit; closed month answer + account; move drops it; bill payment default and posted expense carries it; income capture BANK default for CARD, card refused, PATCH /v1/income account-only, PATCH /v1/payments date + account; vendor last payment (newest answered, archived account → null, unknown vendor 404); statement auto-link + Confirm writes BANK and the account on expense and income rows; suggestion, createAccount, twin linked once, ALREADY_CONFIRMED; PATCH link kind mismatch, unlink, body rules; Confirm finds an account added since; an account's tail makes a row an own transfer.
+- `server/src/repositories/__tests__/store-contract-payment-accounts.ts` (memory + Prisma, `test:db`): create/list/getById across profiles; UniqueViolation on a live twin, archived frees it, restore onto a twin refused; defaults (clear, versions move, archive clears, defaultFor); stale/not_found; findByTail unambiguous only; expense account, setPaidWith keep/clear, lastPaymentForVendor.
+- `migration-mut1472.test.ts`: enum, table with no number/expiry/CVV column, both CHECKs, both partial unique indexes, five nullable RESTRICT FKs, nothing dropped or rewritten, purge order and anonymized creator.
+- `src/hosted/local/__tests__/paymentAccounts.test.ts`: signed out CRUD, default on an expense, last payment, snapshot format 31 and records file round trip, 30 → 31 migration; `format-fingerprint.test.ts` has the `paymentAccounts` row.
+- Release QA: none new (server only; MUT-1473 and MUT-1474 carry the flows).
+
 ## How an expense was paid, make-bill, bill due days (MUT-1468, 2026-12-08)
 
 - `server/src/__tests__/routes-expenses-paid-with.test.ts`: `paidWith` round trip for CASH, BANK, CARD, CHEQUE on create, GET and the list; an old client gets null and its edits keep the answer; PATCH sets, changes, clears, 422 on an unknown method, 409 stale; in a closed month only a paidWith-only PATCH passes; a bill payment's expense stays `POSTED_BY_BILL`.

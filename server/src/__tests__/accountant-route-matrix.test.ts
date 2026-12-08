@@ -1,3 +1,4 @@
+import type { MemoryLedgerStore } from '../repositories/memory.js';
 import { FakeTaxAuthority } from '../jurisdictions/il/tax-authority/__tests__/fake-client.js';
 import { TokenBox } from '../jurisdictions/il/tax-authority/token-box.js';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -70,6 +71,9 @@ const ALLOWED_GETS = [
   'GET /v1/issuing/uniform-file',
   // MUT-1321: the sends of the uniform files to the Tax Authority (a read; sending is an owner write).
   'GET /v1/issuing/uniform-file/transmissions',
+  // MUT-1472 (ADR-482): the client's cards and bank accounts (tails, to reconcile).
+  'GET /v1/payment-accounts',
+  'GET /v1/payment-accounts/{paymentAccountId}',
   'GET /v1/issuing/settings',
   'GET /v1/payments',
   // MUT-314: the period download's mint, tagged expenses/payments/attachments:read (no list edit: D7).
@@ -99,6 +103,8 @@ const ALLOWED_GETS = [
   'GET /v1/summaries/vat',
   'GET /v1/summaries/vat/rows',
   'GET /v1/vendors',
+  // MUT-1472: "As last time" reads the client's expenses.
+  'GET /v1/vendors/{vendorId}/last-payment',
 ].sort();
 
 /** The queries a route requires, so the call reaches it. */
@@ -172,6 +178,9 @@ beforeAll(async () => {
   ids.projectId = (await seed('/v1/projects', { customerId: customer.id, name: 'Rebrand', currency: 'ILS' })).id;
   ids.paymentId = (await seed('/v1/income', { kind: 'received', amount: '50.00', currency: 'ILS', occurredOn: '2026-11-01', customerId: customer.id })).id;
   ids.billId = (await seed('/v1/bills', { vendor: 'Al-Quds Stationery', currency: 'ILS', amount: '117.00', vat: { treatment: 'STANDARD_RATED', rateBasisPoints: 1700 }, issueDate: '2026-11-01', dueDate: '2026-12-01', title: 'Paper' })).id;
+  // MUT-1472: a card, and the bill's vendor (its last payment answers from the bill payment's expense).
+  ids.paymentAccountId = (await seed('/v1/payment-accounts', { kind: 'CARD', tail: '4417' })).id;
+  ids.vendorId = (await (h.store as MemoryLedgerStore).vendors.search(profileId, 'Al-Quds', 1))[0]!.vendor.id;
   ids.billPaymentId = (await seed('/v1/bill-payments', { currency: 'ILS', amount: '50.00', paidOn: '2026-11-05', method: 'BANK', allocations: [{ billId: ids.billId, amount: '50.00' }] })).id;
   ids.receivableId = (await seed('/v1/income', { kind: 'owed', amount: '80.00', currency: 'ILS', occurredOn: '2026-11-01', customerId: customer.id })).id;
   ids.conversionId = (await seed('/v1/conversions', { occurredOn: '2026-11-01', amount: '100.00', currency: 'USD', toAmount: '365.00', toCurrency: 'ILS' })).id;

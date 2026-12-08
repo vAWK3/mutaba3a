@@ -239,6 +239,11 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
     if (credited.kind !== 'issued' || !credited.document.refundId) throw new Error('the fixture credit note wrote no refund');
   }
 
+  // paymentAccounts (MUT-1472): a labelled card, and an archived bank account with its bank code, added by nobody known
+  await store.paymentAccounts.create({ organizationId: org, kind: 'CARD', label: 'Isracard', tail: '4417', bankCode: null, currency: 'ILS', isDefault: true, createdByUserId: user.id }, AT);
+  const bank = await store.paymentAccounts.create({ organizationId: org, kind: 'BANK', label: null, tail: '0042', bankCode: '12', currency: null, isDefault: false, createdByUserId: null }, AT);
+  await store.paymentAccounts.update(org, bank.id, bank.version, { archived: true }, LATER);
+
   await fillEveryNullableField(store, org, user.id, { customer: customer.id, project: project.id, posted: posted.receivable.id, fixed: fixed.agreement.id, retainer: retainer.agreement.id });
   return store;
 }
