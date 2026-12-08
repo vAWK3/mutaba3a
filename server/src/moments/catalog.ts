@@ -49,6 +49,8 @@ export const CLIENT_DETECTORS = [
   'issue_offer',
   'trial',
   'business_type_missing',
+  // MUT-1209: the phone's voice card (Add to Siri, a spoken preview).
+  'voice_onboarding',
 ] as const;
 /** Detectors the server implements (`eligibility.ts` for in-app ones; the sweep itself for pushes). */
 export const SERVER_DETECTORS = ['accountant_message', 'accountant_message_push', 'daily_checkin_sweep'] as const;

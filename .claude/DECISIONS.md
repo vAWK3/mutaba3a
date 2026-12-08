@@ -9167,6 +9167,16 @@ Basel, 2026-12-08: bills default to due in 30 days and the owner can change it (
 **Override log.** ADR-360 (a bill comes only from the bill form or a To-review receipt): an expense already logged can now become one (decision 3), because "Not paid yet" after logging must not mean re-typing it.
 
 **Consequences:** API 1.331.0-mut1468 (additive). Prisma migration `20261208160000_mut1468_paid_with_bill_term_days` (three columns, two CHECKs, one backfill); it restarts the main dev server.
+## ADR-483: The six catalog tips come only through the moments engine; a used feature is never tipped (MUT-1209, epic MUT-1222; builds on ADR-441, ADR-384), 2026-12-08
+MUT-1209 ticket; `docs/moments/README.md` "The catalog tips". Number: renumber at merge if another branch took 483.
+
+1. **Engine only.** `tip.widgets`, `tip.malafat`, `tip.co_owners`, `tip.tax_authority`, `tip.claude` and `tip.invoicing` are `momentsOnly` in `FEATURE_CATALOG`: `GET /v1/me/moments/next` with `MOMENTS_ENGINE` on offers them; the legacy `GET /v1/me/prompts/next` and `next` with the engine off keep to scan, bank texts and portal, the ids older apps know (the response enum lists all nine for the newer clients' types).
+2. **Never a used feature.** Each tip's `usedWhen` is a count from the product's tables (`LadderUsage`), and the trigger checks it again, so an override that clears `usedWhen` still never tips Malafat to someone linked, co-owners to a shared profile, the Tax Authority to a connected one, Claude to someone with an agent grant, or invoicing to someone who has issued.
+3. **Triggers reuse Get started.** Tax Authority, Claude and invoicing read the Get started steps (on for the person, done or not); a step the card is showing is never also a tip (MUT-611's scan rule).
+4. **Goals.** `tip.invoicing` counts `document_issued`; the other five count Show me how (`moment_accepted`, not comparable with the holdout) until their acts have goal facts.
+
+**Consequences:** catalog 1.6.0, API 1.341.0-mut1209, analytics contract 2.58.0. The phone re-syncs the catalog and renders the phone tips.
+
 ## ADR-482: Payment accounts: a profile's cards and bank accounts by their last 4 digits only, named by payments and statements (MUT-1472, epic MUT-1402; amends ADR-481, MUT-791's statement rule), 2026-12-08
 Basel, 2026-12-08: a business has several cards and bank accounts; a payment by card names the card, a transfer the account it left from; statements link to the card or account. Accounts design B with his five rules (submitters pick but can't add; per profile; the vendor's last account first; card income settles into a bank account; a statement with no digits asks which), and the refined B's 8 changes. Renumber at merge if another branch took 482.
 

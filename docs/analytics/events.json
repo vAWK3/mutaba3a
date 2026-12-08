@@ -1,5 +1,5 @@
 {
-  "version": "2.57.0",
+  "version": "2.58.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -813,18 +813,43 @@
         "place": { "type": "enum", "values": ["period_card", "send_without_accountant"], "description": "Where it was answered." }
       }
     },
+    "voice_onboarding_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1220 (contract 2.58.0): the Talk to MTB3A screen opened (iOS only in practice: Android hides it until the Assistant ticket; the emitter list follows the contract rule that phone events name both). Once per opening. Never anything the person said.",
+      "properties": {
+        "from": { "type": "enum", "values": ["card", "settings"], "description": "card = the voice moment's card; settings = the row in Settings > Shortcuts." }
+      }
+    },
+    "voice_preview_played": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1220 (contract 2.58.0): the conversation preview on the Talk screen was played.",
+      "properties": {
+        "replay": { "type": "boolean", "description": "True when it had already been played on this screen." }
+      }
+    },
+    "voice_add_to_siri_tapped": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1220 (contract 2.58.0): Add to Siri was tapped on the Talk screen (it opens the Shortcuts app)."
+    },
+    "voice_card_dismissed": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1220 (contract 2.58.0): the voice card was closed: Try (it opened the Talk screen) or Later.",
+      "properties": {
+        "answer": { "type": "enum", "values": ["try", "later"], "description": "Which button." }
+      }
+    },
     "prompt_shown": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-611 (MUT-601): the one well-timed feature prompt was shown: the portal's page banner or the phone's card. Once per showing. Counts which tip, never who or what the counts behind it were.",
       "properties": {
-        "tip": { "type": "enum", "values": ["scan", "bank_texts", "portal"], "description": "Which tip (the server's catalog id, bankTexts with an underscore)." }
+        "tip": { "type": "enum", "values": ["scan", "bank_texts", "portal", "widgets", "malafat", "co_owners", "tax_authority", "claude", "invoicing"], "description": "Which tip (the server's catalog id, bankTexts with an underscore)." }
       }
     },
     "prompt_answered": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-611 (MUT-601): the person answered a feature prompt: Show me how (the server records accept) or Not now (stop).",
       "properties": {
-        "tip": { "type": "enum", "values": ["scan", "bank_texts", "portal"], "description": "Which tip." },
+        "tip": { "type": "enum", "values": ["scan", "bank_texts", "portal", "widgets", "malafat", "co_owners", "tax_authority", "claude", "invoicing"], "description": "Which tip." },
         "answer": { "type": "enum", "values": ["show_me", "not_now"], "description": "Which button." }
       }
     },
@@ -832,7 +857,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-441, ADR-443): a moment from the arbiter was fully on screen for 1 second. Once per showing; a moment closed sooner is not counted. Counts which moment, never who or what was behind it.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "ask_invite_accountant", "ask_business_type", "notice_trial"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
         "moment_class": { "type": "enum", "values": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"], "description": "The moment's class." },
         "channel": { "type": "enum", "values": ["phone", "portal"], "description": "Where it was shown: the phone app or the portal (the shared surface says which app)." },
         "slot": { "type": "enum", "values": ["after_save", "idle", "launch"], "description": "The slot the client asked in." }
@@ -842,7 +867,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-443): the person answered a moment (the same answer the ledger records). A consent moment's Share is accept and Don't share is stop.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "ask_invite_accountant", "ask_business_type", "notice_trial"], "description": "The catalog id with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial"], "description": "The catalog id with its dots as underscores." },
         "answer": { "type": "enum", "values": ["later", "accept", "stop", "keep", "fewer", "turn_off", "ignored", "fewer_like_this", "undo"], "description": "The ledger's answer: the server's MomentEventInput answer list." }
       }
     },

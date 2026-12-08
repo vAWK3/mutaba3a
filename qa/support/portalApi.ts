@@ -644,9 +644,10 @@ export interface FakeApiSeed {
   /**
    * MUT-611: the feature prompt (GET /v1/me/prompts/next?surface=portal). The scan prompt is offered while 5 or more of the
    * seeded `expenses` stand without a receipt (the stub's expenses carry none) and until it is answered; `guideId` is the
-   * guide Show me how opens (null = none).
+   * guide Show me how opens (null = none). MUT-1209: with the moments arbiter, `momentId` and `key` name another catalog tip
+   * (`tip.co_owners`, `feature.co-owners`) offered in the scan tip's place under the same rule (the legacy route stays scan).
    */
-  featurePrompt?: { guideId: string | null };
+  featurePrompt?: { guideId: string | null; momentId?: string; key?: string };
   /** MUT-1432: the empty pages whose guide row the person already hid (`income`, `expenses`, `reports`). */
   emptyGuideStopped?: string[];
   /**
@@ -1115,7 +1116,7 @@ export class FakeApi {
   private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; productNews: boolean; monthlySummary: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-611: the feature prompt's guide and the answer the person gave (null = still due). */
-  private readonly featurePrompt: { guideId: string | null; answer: string | null } | null;
+  private readonly featurePrompt: { guideId: string | null; answer: string | null; momentId: string; key: string } | null;
   /** MUT-1432: the empty pages whose guide row is hidden (prompt key `emptyGuide.<page>`). */
   private readonly emptyGuideStopped: Set<string>;
   private readonly momentsOn: boolean;
@@ -1252,7 +1253,7 @@ export class FakeApi {
     this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, productNews: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
     this.emptyGuideStopped = new Set(seed.emptyGuideStopped ?? []);
-    this.featurePrompt = seed.featurePrompt ? { guideId: seed.featurePrompt.guideId, answer: null } : null;
+    this.featurePrompt = seed.featurePrompt ? { guideId: seed.featurePrompt.guideId, answer: null, momentId: seed.featurePrompt.momentId ?? 'tip.scan', key: seed.featurePrompt.key ?? 'feature.scan' } : null;
     this.momentsOn = seed.moments ?? false;
     this.support = seed.support ? { threads: (seed.support.threads ?? []).map((t) => ({ ...t, messages: [...t.messages] })) } : null;
     this.tipSlot = seed.tipSlot ?? 'both';
@@ -1543,12 +1544,12 @@ export class FakeApi {
         if (event.answer === 'undo') {
           // MUT-1248: Fewer like this taken back: the moment is due again.
           this.momentsAnswered.delete(String(event.momentId));
-          if (event.momentId === 'tip.scan' && this.featurePrompt) this.featurePrompt.answer = null;
+          if (event.momentId === this.featurePrompt?.momentId) this.featurePrompt.answer = null;
           continue;
         }
         this.momentsAnswered.add(String(event.momentId));
         if (event.momentId === 'ask.invite_accountant' && this.inviteOffer) this.inviteOffer.answer = String(event.answer);
-        if (event.momentId === 'tip.scan' && this.featurePrompt) this.featurePrompt.answer = String(event.answer);
+        if (event.momentId === this.featurePrompt?.momentId) this.featurePrompt.answer = String(event.answer);
         if (event.momentId === 'ask.daily_checkin' && this.checkin) {
           this.checkin.timesShown += 1;
           this.checkin.offerDue = false;
@@ -1569,7 +1570,7 @@ export class FakeApi {
       const ordered: Array<{ id: string; due: boolean; class: string; source: Record<string, unknown>; payload: Record<string, unknown> }> = [
         { id: 'consent.usage_analytics', due: consentDue, class: 'consent', source: { kind: 'consent', consentId: 'usage_analytics' }, payload: {} },
         { id: 'ask.daily_checkin', due: checkinDue, class: 'service', source: { kind: 'prompt', key: 'dailyCheckin', scope: 'user' }, payload: {} },
-        { id: 'tip.scan', due: tipDue, class: 'discovery', source: { kind: 'prompt', key: 'feature.scan', scope: 'user' }, payload: { guideId: this.featurePrompt?.guideId ?? null } },
+        { id: this.featurePrompt?.momentId ?? 'tip.scan', due: tipDue, class: 'discovery', source: { kind: 'prompt', key: this.featurePrompt?.key ?? 'feature.scan', scope: 'user' }, payload: { guideId: this.featurePrompt?.guideId ?? null } },
         { id: 'ask.invite_accountant', due: inviteDue, class: 'discovery', source: { kind: 'prompt', key: 'inviteAccountant', scope: 'profile' }, payload: { profileId: inviteProfile } },
       ];
       const entryIsApp = (query.get('entry') ?? 'app') === 'app';
@@ -1977,7 +1978,8 @@ export class FakeApi {
     // MUT-611: the one feature prompt and its answer.
     if (resource === 'me' && id === 'prompts' && this.featurePrompt) {
       if (method === 'GET' && sub === 'next') {
-        const due = this.featurePrompt.answer === null && this.expenses.filter((x) => !(x as { receipts?: unknown[] }).receipts?.length).length >= 5;
+        // MUT-1209: the catalog tips come only through the arbiter; this route keeps to scan.
+        const due = this.featurePrompt.key === 'feature.scan' && this.featurePrompt.answer === null && this.expenses.filter((x) => !(x as { receipts?: unknown[] }).receipts?.length).length >= 5;
         return json({ prompt: due ? { id: 'scan', key: 'feature.scan', guideId: this.featurePrompt.guideId } : null });
       }
       if (method === 'POST' && sub === 'feature.scan') {

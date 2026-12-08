@@ -23,6 +23,11 @@ export const PORTAL_SURFACE_MOMENT_IDS = [
   'tip.scan',
   'ask.passkey',
   'ask.second_way_in',
+  'tip.malafat',
+  'tip.co_owners',
+  'tip.tax_authority',
+  'tip.claude',
+  'tip.invoicing',
   'ask.invite_accountant',
   'ask.business_type',
   'notice.trial',
@@ -48,12 +53,21 @@ export const PORTAL_MOMENTS: readonly PortalMomentDef[] = [
   { id: 'consent.usage_analytics', source: 'consent', overlayOk: true },
   { id: 'ask.daily_checkin', source: 'prompt', overlayOk: false },
   { id: 'tip.scan', source: 'prompt', overlayOk: false },
+  // MUT-1209: the catalog tips the portal draws with the same card (title, body, Show me how when the server names a guide).
+  { id: 'tip.malafat', source: 'prompt', overlayOk: false },
+  { id: 'tip.co_owners', source: 'prompt', overlayOk: false },
+  { id: 'tip.tax_authority', source: 'prompt', overlayOk: false },
+  { id: 'tip.claude', source: 'prompt', overlayOk: false },
+  { id: 'tip.invoicing', source: 'prompt', overlayOk: false },
   { id: INVITE_ACCOUNTANT_ID, source: 'prompt', overlayOk: false, named: false },
   { id: 'ask.passkey', source: 'client', overlayOk: false },
   { id: 'ask.business_type', source: 'client', overlayOk: false },
   { id: 'notice.trial', source: 'client', overlayOk: true },
   { id: 'celebration.pilot_milestone', source: 'client', overlayOk: false },
 ];
+
+/** Every feature tip the portal draws: wherever a tip can draw, any of them can (the server offers at most one). */
+export const PORTAL_TIP_IDS: readonly string[] = PORTAL_MOMENTS.filter((m) => m.id.startsWith('tip.')).map((m) => m.id);
 
 export const portalMomentOf = (id: string): PortalMomentDef | undefined => PORTAL_MOMENTS.find((m) => m.id === id);
 
@@ -92,11 +106,11 @@ export function renderableNow(facts: RenderFacts, options: { ignoreDrawer?: bool
   if (facts.trialWelcomeDue && free) out.add('notice.trial');
   if (facts.pilotQueued && !facts.saving && free) out.add('celebration.pilot_milestone');
   // MUT-1248: after a save the tip is a card over whichever page the save was on; idle it is Home's notice.
-  if (options.afterSave === true && free) out.add('tip.scan');
+  if (options.afterSave === true && free) for (const id of PORTAL_TIP_IDS) out.add(id);
   // MUT-609: the offer takes the same two places a tip does, on a page under a profile.
   if (facts.profileId !== null && free && (options.afterSave === true || facts.onHome)) out.add(INVITE_ACCOUNTANT_ID);
   if (facts.onHome && free) {
-    out.add('tip.scan');
+    for (const id of PORTAL_TIP_IDS) out.add(id);
     if (facts.passkeyDue) out.add('ask.passkey');
     if (facts.businessTypeDue) out.add('ask.business_type');
     if (facts.checkinOfferDue && facts.homeView === 'todo') out.add('ask.daily_checkin');
@@ -114,8 +128,12 @@ export function exclusionsOf(renderable: ReadonlySet<string>, skipped: ReadonlyS
   return PORTAL_SURFACE_MOMENT_IDS.filter((id) => !renderable.has(id) || skipped.has(id)).sort();
 }
 
-/** The feature-prompt id a `tip.*` moment draws (`feature.scan` → `scan`), or null for a moment that is not a feature tip. */
+/**
+ * The feature-prompt id a `tip.*` moment draws, as the copy deck names it (`feature.scan` → `scan`, `feature.co-owners` →
+ * `coOwners`), or null for a moment that is not a feature tip.
+ */
 export function tipIdOf(source: { key?: string } | undefined): string | null {
   const key = source?.key;
-  return key !== undefined && key.startsWith('feature.') ? key.slice('feature.'.length) : null;
+  if (key === undefined || !key.startsWith('feature.')) return null;
+  return key.slice('feature.'.length).replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
 }

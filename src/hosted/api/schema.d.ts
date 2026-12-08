@@ -53235,10 +53235,10 @@ export interface components {
         NextPromptResponse: {
             prompt: {
                 /**
-                 * @description Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only).
+                 * @description Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only). This route returns only scan, bankTexts and portal; the other ids come through GET /v1/me/moments/next (MUT-1209, since 1.341.0-mut1209).
                  * @enum {string}
                  */
-                id: "scan" | "bankTexts" | "portal";
+                id: "scan" | "bankTexts" | "portal" | "widgets" | "malafat" | "coOwners" | "taxAuthority" | "claude" | "invoicing";
                 /**
                  * @description The prompt key to answer on POST /v1/me/prompts/{key}/answer: feature.<id>. Show me how = accept, Not now = stop.
                  * @example feature.scan
@@ -61000,7 +61000,7 @@ export interface components {
                 he: string;
             };
             /** @description Feature-ladder ids the issue covers: their discovery tips wait newsHoldDays after it is sent. */
-            features: ("scan" | "bankTexts" | "portal")[];
+            features: ("scan" | "bankTexts" | "portal" | "widgets" | "malafat" | "coOwners" | "taxAuthority" | "claude" | "invoicing")[];
         };
         ProductNewsRun: {
             enabled: boolean;

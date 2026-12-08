@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PORTAL_MOMENTS, PORTAL_SURFACE_MOMENT_IDS, candidatesOf, exclusionsOf, renderableNow, tipIdOf, type RenderFacts } from '../portalMoments';
+import { PORTAL_MOMENTS, PORTAL_SURFACE_MOMENT_IDS, PORTAL_TIP_IDS, candidatesOf, exclusionsOf, renderableNow, tipIdOf, type RenderFacts } from '../portalMoments';
 
 /**
  * MUT-1226 (ADR-443): the portal's list of moments held to the server's catalog, and what each one's own rule says. The
@@ -13,6 +13,8 @@ const catalog = JSON.parse(readFileSync('server/src/moments/catalog.json', 'utf8
 
 const NOTHING: RenderFacts = { profileId: null, onHome: true, homeView: 'todo', drawerOpen: false, usageAsk: false, passkeyDue: false, businessTypeDue: false, checkinOfferDue: false, trialWelcomeDue: false, pilotQueued: false, saving: false };
 const facts = (over: Partial<RenderFacts>): RenderFacts => ({ ...NOTHING, ...over });
+/** MUT-1209: every feature tip the portal draws, in catalog order. */
+const TIPS = ['tip.scan', 'tip.malafat', 'tip.co_owners', 'tip.tax_authority', 'tip.claude', 'tip.invoicing'];
 
 describe('the portal moment list against the catalog', () => {
   it('names every interrupting portal-surface catalog moment, in catalog order (a new one fails here until the portal says what it does)', () => {
@@ -30,9 +32,25 @@ describe('the portal moment list against the catalog', () => {
   });
 });
 
+describe('MUT-1209: the catalog tips the portal draws', () => {
+  it('draws every portal feature tip of the catalog, each with a title and a body in Arabic, English and Hebrew', () => {
+    const portalTips = catalog.moments.filter((m) => m.surfaces.includes('portal') && m.source.key?.startsWith('feature.')).map((m) => m.id);
+    expect([...PORTAL_TIP_IDS]).toEqual(portalTips);
+    expect([...PORTAL_TIP_IDS]).toEqual(TIPS);
+    for (const locale of ['ar', 'en', 'he']) {
+      const tips = (JSON.parse(readFileSync(`src/hosted/i18n/${locale}.json`, 'utf8')) as { hosted: { tips: Record<string, { title?: string; body?: string }> } }).hosted.tips;
+      for (const id of PORTAL_TIP_IDS) {
+        const tipId = tipIdOf(catalog.moments.find((m) => m.id === id)!.source)!;
+        expect(tips[tipId]?.title, `${locale} ${tipId}`).toBeTruthy();
+        expect(tips[tipId]?.body, `${locale} ${tipId}`).toBeTruthy();
+      }
+    }
+  });
+});
+
 describe('renderableNow: each ask’s own rule, then the page', () => {
   it('draws nothing when nothing is due', () => {
-    expect([...renderableNow(NOTHING)]).toEqual(['tip.scan']);
+    expect([...renderableNow(NOTHING)]).toEqual(TIPS);
     expect(candidatesOf(renderableNow(NOTHING))).toEqual([]);
   });
 
@@ -52,9 +70,9 @@ describe('renderableNow: each ask’s own rule, then the page', () => {
 
   it('MUT-1248: after a save the tip can draw on any page (it is a card over the page); idle it is Home’s only', () => {
     expect([...renderableNow(facts({ onHome: false }))]).toEqual([]);
-    expect([...renderableNow(facts({ onHome: false }), { afterSave: true })]).toEqual(['tip.scan']);
+    expect([...renderableNow(facts({ onHome: false }), { afterSave: true })]).toEqual(TIPS);
     expect([...renderableNow(facts({ onHome: false, drawerOpen: true }), { afterSave: true })]).toEqual([]);
-    expect([...renderableNow(facts({ onHome: false, drawerOpen: true }), { afterSave: true, ignoreDrawer: true })]).toEqual(['tip.scan']);
+    expect([...renderableNow(facts({ onHome: false, drawerOpen: true }), { afterSave: true, ignoreDrawer: true })]).toEqual(TIPS);
   });
 
   it('MUT-609: the invite offer needs a page under a profile, draws on idle Home or after a save, and is never named as a candidate', () => {
@@ -72,7 +90,7 @@ describe('renderableNow: each ask’s own rule, then the page', () => {
     expect([...open].sort()).toEqual(['consent.usage_analytics']);
     // the request made at Confirm sees the page as it will be once the drawer that saved has closed
     const afterClose = renderableNow(facts({ drawerOpen: true, passkeyDue: true, pilotQueued: true }), { ignoreDrawer: true });
-    expect([...afterClose].sort()).toEqual(['ask.passkey', 'celebration.pilot_milestone', 'tip.scan']);
+    expect([...afterClose].sort()).toEqual(['ask.passkey', 'celebration.pilot_milestone', ...TIPS].sort());
   });
 
   it('a celebration waits for the save confirmation’s Done', () => {
@@ -93,7 +111,7 @@ describe('what the page tells the arbiter', () => {
     expect(exclude).toContain('tip.scan');
     expect(exclude).toContain('accountant.message');
     expect(exclude).toEqual([...exclude].sort());
-    expect(exclusionsOf(renderableNow(NOTHING))).toEqual(PORTAL_SURFACE_MOMENT_IDS.filter((id) => id !== 'tip.scan').sort());
+    expect(exclusionsOf(renderableNow(NOTHING))).toEqual(PORTAL_SURFACE_MOMENT_IDS.filter((id) => !TIPS.includes(id)).sort());
   });
 
   it('stays under the endpoint’s 1000-character limit with every id excluded', () => {
@@ -102,7 +120,9 @@ describe('what the page tells the arbiter', () => {
 
   it('reads the feature tip id from a prompt key', () => {
     expect(tipIdOf({ key: 'feature.scan' })).toBe('scan');
-    expect(tipIdOf({ key: 'feature.bank-texts' })).toBe('bank-texts');
+    expect(tipIdOf({ key: 'feature.bank-texts' })).toBe('bankTexts');
+    expect(tipIdOf({ key: 'feature.co-owners' })).toBe('coOwners');
+    expect(tipIdOf({ key: 'feature.tax-authority' })).toBe('taxAuthority');
     expect(tipIdOf({ key: 'dailyCheckin' })).toBeNull();
     expect(tipIdOf(undefined)).toBeNull();
   });

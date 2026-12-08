@@ -7901,6 +7901,16 @@ export interface LadderUsage {
   accountantGrants: number;
   /** Profiles with a closed month, plus VAT periods the client marked done or the accountant confirmed. */
   periodsClosed: number;
+  /** MUT-1209: Malafat bindings on their profiles (any status), plus Malafat identities linked to them. */
+  malafatLinks: number;
+  /** MUT-1209: other members on their profiles, plus co-owner invites sent on them (any status). */
+  coOwners: number;
+  /** MUT-1209: Tax Authority connections on their profiles. */
+  taxAuthorityConnections: number;
+  /** MUT-1209: their own AI agents' OAuth grants (no Malafat tenant), live or revoked. */
+  agentGrants: number;
+  /** MUT-1209: documents issued on their profiles. */
+  issuedDocuments: number;
 }
 
 export interface ReminderRepository {

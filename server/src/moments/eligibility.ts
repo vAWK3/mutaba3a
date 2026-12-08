@@ -43,6 +43,8 @@ export interface EligibilityInput {
   periodReviewedOnPhone: boolean;
   invoicingForAll: boolean;
   taxEnvironment: string | null;
+  /** MUT-1209: co-owner invites are on on this server (OWNER_INVITES): the co-owner tip needs them. Absent = off. */
+  ownerInvites?: boolean;
   now: Date;
   catalog?: MomentsCatalog;
   /** MUT-1229: the feature ladder (catalog + MOMENTS_LADDER_OVERRIDE); absent = the catalog's own. */
@@ -134,7 +136,7 @@ async function featurePromptsFor(input: EligibilityInput): Promise<FeaturePrompt
   ]);
   const steps = getStartedSteps(started);
   const cardSteps = me?.getStartedDismissedAt || steps.every((s) => s.done) ? [] : steps;
-  return eligibleFeaturePrompts({ surface: input.surface, stored: input.userPrompts, now, cardSteps, facts: { ...counts, periodReviewedOnPhone: input.periodReviewedOnPhone }, ladder });
+  return eligibleFeaturePrompts({ surface: input.surface, stored: input.userPrompts, now, cardSteps, steps, ownerInvites: input.ownerInvites ?? false, facts: { ...counts, periodReviewedOnPhone: input.periodReviewedOnPhone }, ladder });
 }
 
 export async function eligibleMoments(input: EligibilityInput): Promise<EligibilityResult> {
