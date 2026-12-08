@@ -3,6 +3,9 @@ import { addMonths, monthOf, todayIn } from '../dates.js';
 import { readableClientIds } from '../billing/accountant-plan.js';
 import { profileOwnerOf } from '../personal-profile.js';
 import { vatPackFor } from '../vat-periods/pack.js';
+import { clientRecordFieldsOf, type ClientRecordFields } from '../client-records/desk.js';
+import { effectiveRanges } from '../client-records/numbering.js';
+import { defaultPack } from '../jurisdictions/index.js';
 import type { AccountantGrantRecord, AuditEventInput, ClientActivity, ClientActivityWindow, ClientDeskCounts, LedgerStore, Organization, VatPeriodRecord } from '../repositories/ports.js';
 
 /**
@@ -243,8 +246,9 @@ export async function clientBooksOf(
   cap: number | null,
   activityAt: Date,
   partnerLinkReferees?: PartnerLinkReferees,
-): Promise<ClientBooks<AccountantClientRow & { entriesThisMonth: number | null; lastActivityAt: string | null } & DeskFields & { viaPartnerLink: boolean }>>;
-export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null = null, activityAt?: Date, partnerLinkReferees?: PartnerLinkReferees) {
+  clientIdentity?: boolean,
+): Promise<ClientBooks<AccountantClientRow & { entriesThisMonth: number | null; lastActivityAt: string | null } & DeskFields & { viaPartnerLink: boolean } & Partial<ClientRecordFields>>>;
+export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null = null, activityAt?: Date, partnerLinkReferees?: PartnerLinkReferees, clientIdentity = false) {
   const grants = await store.accountantGrants.listForAccountant(userId);
   const profiles = await profileFactsOf(store, grants);
   // MUT-565 review: a client shown as ended (owner closing, or the profile gone) takes no place, as in the store's count.
@@ -268,6 +272,13 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
   const ownerOfRow = new Map(rows.map((r) => [r.profileId, profileOwnerOf(profiles.get(r.profileId)!.organization)]));
   const owners = [...new Set([...ownerOfRow.values()].filter((id): id is string => id !== null))];
   const viaLink = partnerLinkReferees && owners.length > 0 ? await partnerLinkReferees(owners) : new Set<string>();
+  // MUT-1407 (CLIENT_IDENTITY): the accountant's number, notes and the identities of the readable rows: one read each, whatever the list's length.
+  const identityOn = clientIdentity && readIds.length > 0;
+  const [records, identities, overrides] = identityOn ? await Promise.all([store.clientRecords.listFor(userId), store.taxIdentities.listOf(readIds), store.clientRecords.rangesOf(userId)]) : [[], [], new Map()];
+  const recordOf = new Map(records.map((r) => [r.organizationId, r]));
+  const identityOf = new Map(identities.map((i) => [i.organizationId, i]));
+  const ranges = effectiveRanges(overrides, defaultPack().clientNumbering.defaults);
+  const acceptedAt = new Map(grants.filter((g) => g.status === 'ACTIVE').map((g) => [g.organizationId, g.acceptedAt]));
   const withStats = rows.map((row) => {
     const readable = row.status === 'active' && !row.needsPlan;
     const stats = readable ? activity.get(row.profileId) : undefined;
@@ -287,6 +298,7 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
       receiptsCantClaim: counts ? counts.cantClaim : null,
       overdueBills: readable ? (overdueBills.get(row.profileId) ?? 0) : null,
       viaPartnerLink: viaLink.has(ownerOfRow.get(row.profileId) ?? ''),
+      ...(identityOn && readable ? clientRecordFieldsOf(recordOf.get(row.profileId), identityOf.get(row.profileId), ranges, acceptedAt.get(row.profileId) ?? null) : {}),
     };
   });
   return { rows: withStats, activeCount: active.length };

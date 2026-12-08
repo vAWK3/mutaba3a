@@ -22,6 +22,7 @@ import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalE
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaBooksCheck } from './prisma-books-check.js';
 import { prismaConsents } from './prisma-consents.js';
+import { prismaClientRecords } from './prisma-client-records.js';
 import { prismaTaxIdentities, syncTaxIdentityFromIssuer } from './prisma-tax-identities.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
@@ -5626,6 +5627,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly consents = prismaConsents(() => this.prisma);
   /** MUT-1406 (ADR-474): business profiles' tax identities. */
   readonly taxIdentities = prismaTaxIdentities(() => this.prisma);
+  /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
+  readonly clientRecords = prismaClientRecords(() => this.prisma);
   readonly moments = prismaMoments(() => this.prisma);
   /** MUT-1232 (ADR-444): when people did the things the goals count. */
   readonly goalFacts = prismaGoalFacts(() => this.prisma);

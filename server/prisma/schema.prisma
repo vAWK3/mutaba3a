@@ -278,6 +278,8 @@ model Organization {
   vatPeriodRecords   VatPeriodRecord[]
   /// MUT-1406 (ADR-474): a business profile's tax identity (ON DELETE CASCADE); personal profiles have none.
   taxIdentity        ProfileTaxIdentity?
+  /// MUT-1407: each accountant's number, notes and identity-seen stamp for this profile.
+  accountantClientRecords AccountantClientRecord[]
   /// MUT-992: the business's employees and their checklist items (ON DELETE CASCADE).
   employees          Employee[]
   employeeChecklistItems EmployeeChecklistItem[]
@@ -522,6 +524,9 @@ model User {
   /// MUT-980 (epic MUT-977): the accountant's own message templates and their one setting (the office name).
   accountantMessageTemplates AccountantMessageTemplate[]
   accountantMessageSettings  AccountantMessageSettings?
+  /// MUT-1407 (epic MUT-1400): the accountant's client numbers, private notes and numbering ranges.
+  accountantClientRecords    AccountantClientRecord[]
+  accountantNumberingRanges  AccountantNumberingRange[]
   /// MUT-981 (epic MUT-977): the sends an accountant made, the messages they wrote and received, and the mutes on both sides.
   accountantMessageSends     AccountantMessageSend[]
   accountantMessagesWritten  AccountantMessage[]     @relation("AccountantMessageAuthor")
@@ -3172,6 +3177,40 @@ model ProfileTaxIdentity {
 
   @@index([idNumberDigest])
   @@map("profile_tax_identities")
+}
+
+/// MUT-1407 (epic MUT-1400, ADR-474): what one accountant keeps about one client book. The number is unique per accountant
+/// (partial unique index in the migration: NULL numbers repeat). Notes are private to the accountant: never logged, never audited.
+model AccountantClientRecord {
+  accountantUserId String       @db.Uuid
+  accountant       User         @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  clientNumber     Int?
+  notes            String?      @db.VarChar(2000)
+  /// MUT-1410: when the accountant last opened the client's identity.
+  identitySeenAt   DateTime?
+  version          Int          @default(1)
+  createdAt        DateTime
+  updatedAt        DateTime
+
+  @@id([accountantUserId, organizationId])
+  @@index([organizationId])
+  @@map("accountant_client_records")
+}
+
+/// MUT-1407: an accountant's own numbering range for one category (COMPANY, LICENSED, EXEMPT, PARTNERSHIP, NONPROFIT,
+/// OTHER). Absent rows use the jurisdiction pack's defaults; saving the ranges writes all six.
+model AccountantNumberingRange {
+  accountantUserId String   @db.Uuid
+  accountant       User     @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  category         String   @db.VarChar(16)
+  rangeStart       Int
+  rangeEnd         Int
+  updatedAt        DateTime
+
+  @@id([accountantUserId, category])
+  @@map("accountant_numbering_ranges")
 }
 
 /// The business details printed on a profile's documents; snapshotted onto each document at issue.
