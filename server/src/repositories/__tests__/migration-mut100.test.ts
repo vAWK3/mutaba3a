@@ -5,7 +5,6 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PrismaClient } from '@prisma/client';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { PrismaLedgerStore } from '../prisma.js';
 import { insertCustomerRow, insertFirmRow } from './fixtures/raw-rows.js';
 
 /**
@@ -69,13 +68,12 @@ if (!url) {
       execute(dbUrl, dirs.slice(0, dirs.indexOf(ENUM)).map(sqlOf).join('\n;\n'));
 
       // An agreement written before the migrations keeps working after them.
-      const store = PrismaLedgerStore.connect(dbUrl);
-      const at = new Date('2026-10-13T08:00:00Z');
       // A raw row: today's client selects organization columns this older schema lacks (MUT-182).
       const org = await insertFirmRow(db);
       const customer = await insertCustomerRow(db, org.id, 'Haddad');
-      const project = await store.projects.create({ organizationId: org.id, customerId: customer.id, name: 'Lawsuit', currency: 'ILS', vatTreatment: null }, at);
-      await store.disconnect();
+      // A raw row too: the client's project insert names columns later migrations added (MUT-1456's startOn).
+      const project = { id: randomUUID() };
+      await db.$executeRawUnsafe(`INSERT INTO projects (id, "organizationId", "customerId", name, currency) VALUES ('${project.id}', '${org.id}', '${customer.id}', 'Lawsuit', 'ILS')`);
       const insertAgreement = (type: string, extra = '', values = '') =>
         db.$executeRawUnsafe(
           `INSERT INTO agreements (id, "organizationId", "projectId", "customerId", type, currency, "pricingBasis", "vatTreatment", "vatRateBasisPoints", "amountMinor", "netMinor", "vatMinor", "grossMinor", "agreementDate"${extra}) VALUES ('${randomUUID()}', '${org.id}', '${project.id}', '${customer.id}', '${type}', 'ILS', 'VAT_EXCLUSIVE', 'EXEMPT', 0, 1000, 1000, 0, 1000, '2026-10-01'${values})`,

@@ -69,6 +69,8 @@ export const PURGE_PROFILE_TABLES = [
   'external_invoices',
   // MUT-571: the profile's Tax Authority tokens go with it (nothing issued depends on them).
   'tax_authority_connections',
+  // MUT-1321: a period's uniform-file sends (metadata only), purged with the profile.
+  'uniform_file_transmissions',
   // MUT-735 (ADR-281): the deleted profile's usage events (the person's own, on any profile, go by subjectKey too).
   'usage_events',
   // MUT-782 (ADR-343): the profile's chosen VAT period and each announced period's state.
@@ -306,4 +308,6 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'profile_tax_identities.answeredByUserId',
   // MUT-1472: who added a card or bank account; a plain id.
   'payment_accounts.createdByUserId',
+  // MUT-1321: who sent a period's uniform files; a plain id, no foreign key.
+  'uniform_file_transmissions.createdByUserId',
 ] as const;
