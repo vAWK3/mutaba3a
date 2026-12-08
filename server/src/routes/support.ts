@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
+import { setupLinkOrigin } from '../auth/account-setup.js';
 import { requestClientIp } from '../auth/sessions.js';
 import type { TurnstileVerifier } from '../auth/turnstile.js';
 import { ApiError } from '../errors.js';
@@ -12,6 +13,7 @@ import type { LedgerStore, UserLocale } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
 import { personPlanOf } from '../usage/plan-of.js';
 import type { SupportChannel, SupportThreadRecord } from '../support/records.js';
+import type { SupportNotifier } from '../support/notify.js';
 import { openThread, personWrites, type SupportEvents } from '../support/service.js';
 import { namesById, personListItem, personThreadView, staffIdsOf } from '../support/views.js';
 import { publicInviteGuard } from './invite-shared.js';
@@ -68,6 +70,8 @@ export interface SupportRouteOptions {
   turnstile: TurnstileVerifier;
   publicLimiter: RateLimiter;
   events: SupportEvents;
+  /** MUT-1374: the acknowledgement mail and the P1 alert, after a thread opens. */
+  notifier: SupportNotifier;
 }
 
 export function encodeSupportCursor(at: Date, id: string): string {
@@ -152,6 +156,7 @@ export function supportRoutes(options: SupportRouteOptions): OpenAPIHono<AppEnv>
         plan: await personPlanOf(store, user.id, now),
         now,
       });
+      await options.notifier.opened(thread, { origin: setupLinkOrigin(options.settings.portalOrigin, c.req.url), now });
       return c.json(await personView(thread), 201);
     },
   );
@@ -288,6 +293,7 @@ export function supportRoutes(options: SupportRouteOptions): OpenAPIHono<AppEnv>
         plan: null,
         now,
       });
+      await options.notifier.opened(thread, { origin: setupLinkOrigin(options.settings.portalOrigin, c.req.url), now });
       return c.json({ received: true as const, replyBy: thread.replyBy.toISOString() }, 202);
     },
   );

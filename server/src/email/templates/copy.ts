@@ -2,6 +2,7 @@ import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
 import { pilotEndBody } from './pilot-end-copy.js';
 import { accountantTrialBody } from './accountant-trial-copy.js';
+import { supportAlertBody, supportReceivedBody, supportReplyBody } from './support-copy.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
 import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TaxIdentityMailField, TemplateVars } from '../ports.js';
@@ -2264,6 +2265,11 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'accountant-trial-ending': { en: (v) => accountantTrialBody('ending', v, 'en'), ar: (v) => accountantTrialBody('ending', v, 'ar'), he: (v) => accountantTrialBody('ending', v, 'he') },
   'accountant-trial-ended': { en: (v) => accountantTrialBody('ended', v, 'en'), ar: (v) => accountantTrialBody('ended', v, 'ar'), he: (v) => accountantTrialBody('ended', v, 'he') },
   'move-notice': moveNotice,
+  // MUT-1374 (ADR-476): the support desk's mail (support-copy.ts).
+  'support-received': { en: (v) => supportReceivedBody(v, 'en'), ar: (v) => supportReceivedBody(v, 'ar'), he: (v) => supportReceivedBody(v, 'he') },
+  'support-reply': { en: (v) => supportReplyBody(v, 'en'), ar: (v) => supportReplyBody(v, 'ar'), he: (v) => supportReplyBody(v, 'he') },
+  'support-alert-p1': { en: (v) => supportAlertBody('p1', v, 'en'), ar: (v) => supportAlertBody('p1', v, 'ar'), he: (v) => supportAlertBody('p1', v, 'he') },
+  'support-nudge': { en: (v) => supportAlertBody(v.stage, v, 'en'), ar: (v) => supportAlertBody(v.stage, v, 'ar'), he: (v) => supportAlertBody(v.stage, v, 'he') },
   'product-news': productNews,
   'tax-identity-changed': taxIdentityChanged,
 };

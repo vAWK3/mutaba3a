@@ -1,12 +1,14 @@
 import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
-import type { AppEnv } from '../auth/middleware.js';
+import { setupLinkOrigin } from '../auth/account-setup.js';
+import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import { ownedProfilesOf } from '../personal-profile.js';
 import type { LedgerStore, UserLocale } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
 import type { SupportStatus, SupportThreadRecord } from '../support/records.js';
+import type { SupportNotifier } from '../support/notify.js';
 import { auditOperatorView, auditSupport, setPriority, setStatus, staffWrites, type SupportEvents } from '../support/service.js';
 import { staffNameOf } from '../support/settings.js';
 import { namesById, operatorContext, operatorMessages, operatorSummary, savedReplyView, settingsView, staffIdsOf, type RequesterInfo } from '../support/views.js';
@@ -91,6 +93,9 @@ export interface OperatorSupportOptions {
   store: LedgerStore;
   logger: Pick<Logger, 'info' | 'warn'>;
   events: SupportEvents;
+  /** MUT-1374: the person's reply mail after a staff reply. */
+  notifier: SupportNotifier;
+  settings: SessionSettings;
   /** MUT-1244 (SUPPORT_AI_DRAFTS_ENABLED, ADR-471). Absent or `model: null` = off: the draft route answers 404. */
   drafts?: { model: SupportDraftModel | null; corpus: readonly SupportGuide[]; limiter: RateLimiter };
 }
@@ -217,7 +222,9 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
     async (c) => {
       const thread = await threadOr404(c.req.valid('param').id);
       const { kind, body, draftUsed = false } = c.req.valid('json');
-      const result = await staffWrites(store, events, thread, { kind, body, operatorUserId: operatorId(c), draftUsed, now: c.get('now')() });
+      const now = c.get('now')();
+      const result = await staffWrites(store, events, thread, { kind, body, operatorUserId: operatorId(c), draftUsed, now });
+      await options.notifier.staffReplied(result.thread, result.message, { origin: setupLinkOrigin(options.settings.portalOrigin, c.req.url), now });
       await audited(c, result.thread, kind === 'reply' ? 'support.reply' : 'support.note', { messageId: result.message.id, draftUsed });
       return c.json(await detail(c, result.thread), 201);
     },

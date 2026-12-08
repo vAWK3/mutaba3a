@@ -1,0 +1,40 @@
+app: portal-selfservice
+area: support
+title: Support desk mail and the reply-clock sweep
+tier: secondary
+# MUT-1374 (epic MUT-1238, ADR-476, plan D11-D13): the acknowledgement mail with the reply-by time and the nudge to
+# operators when a reply is close to its time. No portal screen: the flows ask for help over the live dev API
+# (support/selfservice-live.mjs, SUPPORT_DESK_ENABLED on, memory mailer, real Postgres) and read the mails from its dev
+# outbox; the sweep runs through its job route with the QA job token. The desk's own screens are S1c and S1d.
+paths:
+  - server/src/support/notify.ts
+  - server/src/support/sweep.ts
+  - server/src/routes/support-sweep.ts
+  - server/src/email/templates/support-copy.ts
+  - server/src/push/messages.ts
+features:
+  - id: ack-mail
+    title: Asking for help gets an acknowledgement with the reply-by time, and none of the question
+    tier: secondary
+    paths:
+      - server/src/routes/support.ts
+      - server/src/support/clock.ts
+    steps:
+      - A new Arabic account signs in and asks for help with how to add an expense
+      - Open the acknowledgement mail
+    expect:
+      - One Arabic mail "وصلتنا رسالتك", right to left, naming the reply-by day in Levantine months and the time in 24-hour Jerusalem time
+      - The mail carries no words of the question and no promise sentence
+  - id: nudge
+    title: An operator is nudged once when a reply is close to its time
+    tier: secondary
+    paths:
+      - server/src/repositories/prisma-support.ts
+    steps:
+      - An operator exists and a person asks a how-to question
+      - The thread is 20 minutes from its reply-by time
+      - The desk's sweep runs
+      - The sweep runs again
+    expect:
+      - The operator gets one "Reply due soon · How to" mail with a link to the thread in the console and none of the question
+      - The second run sends no second nudge

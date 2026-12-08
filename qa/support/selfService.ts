@@ -636,3 +636,39 @@ export async function runNewsJob(month: string): Promise<{ status: string; reaso
   expect(res.status, 'product-news job').toBe(200);
   return (await res.json()) as { status: string; reason: string | null; sent: number };
 }
+
+// ---- MUT-1374 (epic MUT-1238, ADR-476): the support desk's mail and reply-clock sweep ---------------------------------
+
+/** An account the support desk's alerts reach: the operator mark set in the QA database (a real mark needs a passkey, which these flows don't test). */
+export function markOperator(userId: string): void {
+  const { container, database } = liveState();
+  const sql = `UPDATE users SET "operatorAt" = now() WHERE id = '${userId.replace(/[^0-9a-f-]/g, '')}'`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** A person asks for help from inside the app (SUPPORT_DESK_ENABLED is on in the QA API): the thread's id and its reply-by. */
+export async function askSupport(cookie: string, category: string, body: string): Promise<{ id: string; replyBy: string }> {
+  const { origin } = liveState();
+  const res = await fetch(`${origin}/v1/support/threads`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp(), cookie, 'idempotency-key': `qa-support-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` },
+    body: JSON.stringify({ category, body }),
+  });
+  expect(res.status, `ask for help ${await res.clone().text()}`).toBe(201);
+  return (await res.json()) as { id: string; replyBy: string };
+}
+
+/** Moves a thread's reply-by to `minutes` from now in the QA database (no clock route): the sweep then finds it close to its time. */
+export function seedSupportReplyBy(threadId: string, minutes: number): void {
+  const { container, database } = liveState();
+  const sql = `UPDATE support_threads SET "replyBy" = now() + interval '${Number(minutes)} minutes', "nudgedAt" = NULL, "lateNudgedAt" = NULL WHERE id = '${threadId.replace(/[^0-9a-f-]/g, '')}'`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** Runs the support desk's sweep now, as Cloud Scheduler does every ten minutes (the job token). */
+export async function runSupportSweep(): Promise<{ nudgedDueSoon: number; nudgedLate: number; purged: number }> {
+  const { origin } = liveState();
+  const res = await fetch(`${origin}/jobs/v1/support/sweep`, { method: 'POST', headers: { 'x-job-token': QA_JOB_TOKEN, 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() } });
+  expect(res.status, `support sweep ${await res.clone().text()}`).toBe(200);
+  return (await res.json()) as { nudgedDueSoon: number; nudgedLate: number; purged: number };
+}
