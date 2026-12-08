@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Needs receipt: real totals and paging (MUT-1402, MUT-1469/1487 QA failure, API 1.339.0)
+**Why:** the phone and the portal read the first page of up to 100 and counted its rows, so a profile with 100+ waiting items stuck at 100 and a newly paid bill's expense never showed (QA ios.bills.pay-later, count 100, 101 expected).
+- `GET /v1/expenses/needs-receipt` answers `counts` {receipts, invoices, byCurrency[]}: the real totals over all pages (store `expenses.needsReceiptCounts`, `payments.statementIncomeWithoutInvoiceCounts`), identical on every page. Order was already newest month, newest date first; paging by cursor unchanged. The statement-income list stays the first 100 (its total is in `counts`).
+- Portal: the query follows `nextCursor` (up to 10 pages) and joins a month that continues; the count, the per-currency counts and the Home/tab badges read `counts`.
+- **Tests:** `routes-bills-business.test.ts` (+1), store contract (+counts), `needsReceiptPages.test.ts`, `needsReceiptCounts.test.ts`, `Statements.test.tsx` (+1: 101 over two pages). API_VERSION pinned in the route tests bumped to 1.339.0-mut1402.
+**Files:** `server/src/routes/needs-receipt.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/store-guard.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/{client.ts,schema.d.ts}`, `src/hosted/data/{needsReceiptCounts,needsReceiptPages,bankStatementQueries}.ts`, `src/hosted/pages/{home/HomeTodo,expenses/useExpenseViewFacts,statements/NeedsReceiptPage}.tsx`
+
 ## 2026-12-08 — Operator › Messages: Draft a reply (MUT-1386, S5b, epic MUT-1238, portal)
 **Why:** Basel added the AI draft button to this release; `support_ai_drafts` is on in production (MUT-1244 is on mac-main).
 - Draft in the composer toolbar beside Saved replies: `POST /v1/operator/support/threads/{id}/draft`; the text goes into the reply box (under what is already written, never over it) and the composer switches to Reply; nothing is sent by it. The guides it used are listed and open in the guide drawer (`?guide=`). A refusal says why (amounts, tax advice, refunds, account changes, legal, no guide covers it) and adds nothing; 429 says one a minute; other errors say it is unavailable. A 404 (switch off) hides the button for the session (`useDraftsOff`).

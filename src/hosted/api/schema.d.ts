@@ -54966,9 +54966,22 @@ export interface components {
                 statementMonth: string;
                 items: components["schemas"]["Expense"][];
             }[];
-            /** @description Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only). Null where invoicing is on (its To issue lists them) and on later pages. */
+            /** @description Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only; the real total is in `counts`). Null where invoicing is on (its To issue lists them) and on later pages. */
             needsInvoice: components["schemas"]["NeedsInvoiceItem"][] | null;
             nextCursor: string | null;
+            /** @description The real totals (MUT-1402), not the size of this page. Read the first page for the count. Since 1.339.0-mut1402. */
+            counts: {
+                /** @description Every paid expense still needing a receipt, all pages. */
+                receipts: number;
+                /** @description Every statement income with no invoice, all pages; 0 where invoicing is on. */
+                invoices: number;
+                /** @description Receipts and invoices together, per currency, the most first. Identical on every page. */
+                byCurrency: {
+                    /** @enum {string} */
+                    currency: "ILS" | "USD" | "EUR" | "JOD";
+                    count: number;
+                }[];
+            };
         };
         NeedsInvoiceItem: {
             /** Format: uuid */

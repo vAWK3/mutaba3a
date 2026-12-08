@@ -414,6 +414,7 @@ export const STORE_ACCESS: StoreAccess = {
     findByClientRequestKey: 'read',
     // MUT-1135: Needs invoice (where invoicing is off) reads the statement's income.
     statementIncomeWithoutInvoice: 'read',
+    statementIncomeWithoutInvoiceCounts: 'read',
     allocationsByRequestKey: 'read',
     // MUT-61: the capture row's entire write surface — a person's own unallocated Received and its undo.
     capture: { write: 'capture' },
@@ -449,6 +450,7 @@ export const STORE_ACCESS: StoreAccess = {
     moveToProfile: { write: 'expenses' },
     // MUT-1135: Needs receipt reads like the list; "No receipt" is a write (an accountant reads, never marks).
     needsReceipt: { read: 'expenses' },
+    needsReceiptCounts: { read: 'expenses' },
     setReceiptWaived: { write: 'expenses' },
     // MUT-1468: how it was paid, a change of the expense (outside the month close; the route decides).
     setPaidWith: { write: 'expenses' },

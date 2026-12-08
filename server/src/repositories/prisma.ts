@@ -335,7 +335,7 @@ import type {
   PilotEndNoticeStage,
   ScanRepository,
 } from './ports.js';
-import { CAPTURE_UNDO_REASON, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, tallyByCurrency, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment } from '../bills/allocate.js';
@@ -4556,6 +4556,13 @@ export class PrismaLedgerStore implements LedgerStore {
         return payment ? [{ payment, statementMonth: r.statementMonth }] : [];
       });
     },
+    statementIncomeWithoutInvoiceCounts: async (organizationId) =>
+      tallyByCurrency(
+        await this.prisma.$queryRaw<Array<{ currency: string }>>`
+          SELECT p."currency"::text AS "currency" FROM "payments" p JOIN "bank_statement_confirms" c ON c."id" = p."statementConfirmId"
+          WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED'
+            AND NOT EXISTS (SELECT 1 FROM "external_invoices" x WHERE x."organizationId" = p."organizationId" AND x."entryKind" = 'RECEIVED' AND x."entryId" = p."id" AND x."removedAt" IS NULL)`,
+      ),
     allocationsByRequestKey: (organizationId, clientRequestKey) =>
       this.prisma.paymentAllocation.findMany({ where: { organizationId, clientRequestKey }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     findReplacedBy: (organizationId, paymentId) => this.prisma.payment.findFirst({ where: { organizationId, replacesPaymentId: paymentId, status: 'POSTED' } }),
@@ -4673,6 +4680,20 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       const last = items[items.length - 1];
       return { items, nextCursor: keys.length > page.limit && last ? { statementMonth: last.statementMonth, occurredOn: last.expense.occurredOn, id: last.expense.id } : null };
+    },
+    needsReceiptCounts: async (organizationId, rule) => {
+      const since = rule?.directSince ?? null;
+      const direct = since ? Prisma.sql`OR e."createdAt" >= ${since}` : Prisma.empty;
+      return tallyByCurrency(
+        await this.prisma.$queryRaw<Array<{ currency: string }>>`
+          SELECT e."currency"::text AS "currency" FROM "expenses" e
+          WHERE e."organizationId" = ${organizationId}::uuid
+            AND e."deletedAt" IS NULL
+            AND e."receiptWaived" = false
+            AND e."approval" <> 'REJECTED'
+            AND (e."statementConfirmId" IS NOT NULL OR e."billPaymentId" IS NOT NULL ${direct})
+            AND NOT EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)`,
+      );
     },
     setReceiptWaived: async (organizationId, id, waived, at) => {
       const { count } = await this.prisma.expense.updateMany({ where: { id, organizationId, deletedAt: null, receiptWaived: !waived }, data: { receiptWaived: waived, version: { increment: 1 }, updatedAt: at } });

@@ -6,6 +6,7 @@ import { profileKey } from '../session/me';
 import { useAttemptKey } from './attemptKey';
 import { invalidateExpenses } from './expenseQueries';
 import { uploadExpenseReceipt } from './receiptUpload';
+import { fetchAllNeedsReceipt } from './needsReceiptPages';
 import { applyOptimistic } from './statementReview';
 
 /**
@@ -180,21 +181,15 @@ export function useDeleteStatement(profileId: string) {
   });
 }
 
-/** MUT-794: the expenses a statement made that still lack a receipt, by statement month, and the income that lacks an invoice. */
+/** MUT-794: the expenses a statement made that still lack a receipt, by statement month, and the income that lacks an invoice (MUT-1402: every page; the counts are the server's totals). */
 export function useNeedsReceipt(profileId: string, enabled = true) {
   return useQuery({
     queryKey: needsReceiptKey(profileId),
-    queryFn: () => api.needsReceipt(profileId),
+    queryFn: () => fetchAllNeedsReceipt((cursor) => api.needsReceipt(profileId, cursor)),
     enabled,
     staleTime: LIST_STALE_MS,
     retry: (failures, error) => !isOffError(error) && failures < 2,
   });
-}
-
-/** How many entries wait for a receipt (or an invoice) on the first page: the Home group's and the tab's number. */
-export function needsCountOf(page: { groups: { items: unknown[] }[]; needsInvoice: unknown[] | null } | undefined): number {
-  if (!page) return 0;
-  return page.groups.reduce((n, g) => n + g.items.length, 0) + (page.needsInvoice?.length ?? 0);
 }
 
 /** Attach a file to the existing expense (MUT-436 path): it leaves the list because the server's query drops it, no new entry. */

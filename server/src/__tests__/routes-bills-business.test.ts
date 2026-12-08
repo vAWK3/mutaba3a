@@ -212,4 +212,18 @@ describe('MUT-1448: Needs receipt widens without flooding', () => {
     expect(second.nextCursor).toBeNull();
     expect([...seen].sort()).toEqual([...made].sort());
   });
+
+  it('MUT-1402: counts the real total and per currency whatever the page size, and a page beyond the first carries them too', async () => {
+    const { app, as, clock, directExpense } = await setup();
+    clock.now = new Date('2026-12-02T09:00:00Z');
+    await directExpense('One');
+    await directExpense('Two');
+    const usd = await app.request('/v1/expenses', json({ occurredOn: '2026-11-19', amount: '9.00', currency: 'USD', title: 'Three' }, { ...as, ...idem() }));
+    expect(usd.status).toBe(201);
+    const first = await read(await app.request('/v1/expenses/needs-receipt?limit=1', { headers: as }));
+    expect(first.groups.flatMap((g: Loose) => g.items)).toHaveLength(1);
+    expect(first.counts).toEqual({ receipts: 3, invoices: 0, byCurrency: [{ currency: 'ILS', count: 2 }, { currency: 'USD', count: 1 }] });
+    const second = await read(await app.request(`/v1/expenses/needs-receipt?limit=1&cursor=${first.nextCursor}`, { headers: as }));
+    expect(second.counts).toEqual(first.counts);
+  });
 });
