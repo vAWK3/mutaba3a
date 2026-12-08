@@ -1,4 +1,6 @@
-# MUT-1431 Projects: technical plan (pending Basel's pick)
+# MUT-1431 Projects: technical plan
+
+**Basel, 2026-12-08 09:51:** model **A**, name **مشروع / Project / פרויקט** (replaces «ملف» for matters). Tickets: MUT-1456 server (L, opus) → MUT-1457 portal, MUT-1458 phone (M, sonnet) → MUT-1459 words (S) → MUT-1460 drop group tables (S, one release later). MUT-845, MUT-826 closed as superseded. Still open with Basel (`mut-1431-1208095139`, not blocking): firm submitters on no-customer projects only; Left = billed − expenses; guide row hides on Tips Off.
 
 epic-ops planner, 2026-12-08. UX: `ux.md` Part 1. Wireframes: https://claude.ai/artifact/DUu9nXW85sNf6dHu65tFWs. Inbox: model pick `mut-1431-1208093521` (A recommended), name decision `mut-1431-1208093522` (مشروع / Project / פרויקט recommended).
 
@@ -34,11 +36,11 @@ Nothing here is built until Basel picks. The build tickets below are for **A**; 
 
 | # | Ticket | Repo | Size | Build | Depends on |
 |---|---|---|---|---|---|
-| 1 | Server: projects without a customer, per-currency summary, entries endpoint, groups → projects migration, ADR | mini-crm (server + local store) | L | **opus** (migration on live data, contract other apps read) | pick A |
-| 2 | Portal: Projects in ✦ Special (replaces Groups row), list, project page, New/Edit drawer, the Project field widened in Income/Expense/Payment/Settle/Redate drawers, "Add entries" select mode, customer page section, archive/bring back, redirects from `/expenses/groups*`, groups pages removed, words (matter → project) | mini-crm | M | sonnet | 1, MUT-1430, name decision |
-| 3 | Phone: ✦ sheet Projects row, list, project screen, Capture project chip + date suggestion, Recent "Add to project", groups screens removed, ARB words | mutaba3a-flutter | M | sonnet | 1, MUT-1441, name decision |
-| 4 | Housekeeper: glossary (ar/en/he), a "Projects" step guide draft, store copy without «مشروع» for a small business | content | S | sonnet | name decision |
-| 5 | Drop `expense_groups` tables and the 410 routes (one release after 1) | mini-crm | S | sonnet | 1 released |
+| 1 MUT-1456 | Server: projects without a customer, per-currency summary, entries endpoint, groups → projects migration, ADR | mini-crm (server + local store) | L | **opus** (migration on live data, contract other apps read) | pick A |
+| 2 MUT-1457 | Portal: Projects in ✦ Special (replaces Groups row), list, project page, New/Edit drawer, the Project field widened in Income/Expense/Payment/Settle/Redate drawers, "Add entries" select mode, customer page section, archive/bring back, redirects from `/expenses/groups*`, groups pages removed, words (matter → project) | mini-crm | M | sonnet | 1, MUT-1430, name decision |
+| 3 MUT-1458 | Phone: ✦ sheet Projects row, list, project screen, Capture project chip + date suggestion, Recent "Add to project", groups screens removed, ARB words | mutaba3a-flutter | M | sonnet | 1, MUT-1441, name decision |
+| 4 MUT-1459 | Housekeeper: glossary (ar/en/he), a "Projects" step guide draft, store copy without «مشروع» for a small business | content | S | sonnet | name decision |
+| 5 MUT-1460 | Drop `expense_groups` tables and the 410 routes (one release after 1) | mini-crm | S | sonnet | 1 released |
 
 MUT-845 (group survives a type change) and MUT-826 (partial index) close as superseded by ticket 1 (its contract test covers a project across a type change; its list index is partial).
 

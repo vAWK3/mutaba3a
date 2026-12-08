@@ -169,7 +169,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 <div class="wrap">
   <header>
     <h1>MUT-1431 Projects: three alternatives</h1>
-    <p class="sub">Groups («مجموعة») and matters («ملف») both hold entries today. Each alternative below is a whole idea, desktop portal beside the Flutter phone, inside shell B (pill Home · Income · Expenses · Customers, ✦ Special corner). Seed: Nour Studio, a designer with Lina Café (₪) and Orbit Labs ($), her own website, and Basel's Jordan trip migrated from a group. Pick a screen to walk the flow.</p>
+    <p class="sub">Groups («مجموعة») and matters («ملف») both hold entries today. Basel picked A on 2026-12-08 (name مشروع / Project / פרויקט); it opens by default, refined after the apple-design pass (ux.md §5). B and C stay reachable. Each is a whole idea, desktop portal beside the Flutter phone, inside shell B (pill Home · Income · Expenses · Customers, ✦ Special corner). Seed: Nour Studio, a designer with Lina Café (₪) and Orbit Labs ($), her own website, and Basel's Jordan trip migrated from a group. Pick a screen to walk the flow.</p>
   </header>
 
   <div class="bar" role="toolbar" aria-label="Controls">
@@ -193,7 +193,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 (function () {
   'use strict';
   var S = { alt: 'A', scr: 'project', lang: 'ar', th: 'auto' };
-  try { var saved = JSON.parse(localStorage.getItem('mut1431wf') || 'null'); if (saved && saved.alt) S = saved; } catch (e) {}
+  try { var saved = JSON.parse(localStorage.getItem('mut1431wf2') || 'null'); if (saved && saved.alt) S = saved; } catch (e) {}
 
   var T = {
     home: ['الرئيسية', 'Home'], inc: ['الدخل', 'Income'], exp: ['المصاريف', 'Expenses'], cust: ['الزبائن', 'Customers'], sp: ['ميزات خاصة', 'Special'],
@@ -218,7 +218,8 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     recv: ['استُلم', 'Received'], due: ['مستحق 15 كانون الأول', 'Due 15 Dec'],
     emptyBody: ['[D? still: empty Projects — existing empty-state art from MUT-1430 assets/illustrations/source/*-empty*.svg, or a Claude Design still]', '[D? still: empty Projects — existing empty-state art from MUT-1430 assets/illustrations/source/*-empty*.svg, or a Claude Design still]'],
     matterHint: ['زبون مطلوب · عملة واحدة', 'Customer required · one currency'],
-    twoPick: ['حقلان لنفس السؤال', 'Two fields for the same question']
+    twoPick: ['حقلان لنفس السؤال', 'Two fields for the same question'],
+    inOther: ['1 منها في أيقونات التطبيق', '1 is in App icons'], sugA11y: ['مشروع مقترح', 'Suggested project']
   };
   var CUST = { lina: ['مقهى لينا', 'Lina Café'], orbit: ['أوربت لابز', 'Orbit Labs'] };
   var P = [
@@ -238,15 +239,15 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     { id: 'x6', v: ['صور جاهزة', 'Stock photos'], a: ['USD', '120'], d: ['5 تشرين الأول', '5 Oct'], cat: ['تصميم', 'Design'], p: 'p2', lab: [['أيقونات', 'App icons']] }
   ];
   var THESIS = {
-    A: { t: 'A. One project', rec: true, s: 'Matters and groups become one object: a project. Customer optional, dates optional (they only suggest), one project per entry through the picker that exists today. Per currency: Income · Expenses · Left, and Owed. The matter\'s word becomes the project\'s word (working word «مشروع»; the name is a separate pick, ux.md §1.8). States: Active, Archived.',
+    A: { t: 'A. One project (Basel picked, 2026-12-08)', rec: true, s: 'Matters and groups become one object: a project. Customer optional, dates optional (they only suggest), one project per entry through the picker that exists today. Per currency: Income · Expenses · Left, and Owed. The matter\'s word becomes the project\'s word (working word «مشروع»; the name is a separate pick, ux.md §1.8). States: Active, Archived.',
       best: 'One answer to "did this job make money" (Purpose, Simplicity). Same picker and customer-page section people know (Familiarity). Removes the «الملف» clash with the profile chip.',
       cost: 'The matter\'s word changes (Basel). Project summary grows per-currency blocks (Malafat and phone read it). No automatic date rule; one project per entry.',
       learn: 'QuickBooks Projects (one field, tag old entries), FreshBooks (profit + entries, archive), Wave/Daftra (internal job, no customer).' },
-    B: { t: 'B. Projects beside matters', rec: false, s: 'Groups are renamed projects and widened to income. They keep an optional date rule that adds entries by itself and allow many projects per entry. Matters stay customer work with fees and one currency.',
+    B: { t: 'B. Projects beside matters (not chosen)', rec: false, s: 'Groups are renamed projects and widened to income. They keep an optional date rule that adds entries by itself and allow many projects per entry. Matters stay customer work with fees and one currency.',
       best: 'Nothing changes for matter users; a trip fills itself by date.',
       cost: 'Two pickers on every drawer (Matter + Projects): two answers to "which job was this for?". Figures can disagree between a matter and a project. «الملف» still means both profile and matter.',
       learn: 'Xero Projects + tracking categories (and its double-entry complaints).' },
-    C: { t: 'C. Labels', rec: false, s: 'Light labels, many per entry, on any entry; a label page is a filtered list with per-currency totals. Groups become labels on their members. Matters untouched.',
+    C: { t: 'C. Labels (not chosen)', rec: false, s: 'Light labels, many per entry, on any entry; a label page is a filtered list with per-currency totals. Groups become labels on their members. Matters untouched.',
       best: 'Flexible and cheapest to build; no matter changes or migration risk.',
       cost: 'No lifecycle, customer, Owed or archive meaning: the person keeps figures right by discipline. Overlapping labels invite double counting. A label beside a matter is again two systems. «وسم» reads cosmetic.',
       learn: 'Wave tags.' }
@@ -288,10 +289,19 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   function figBlocks(p) {
     return '<div class="figs">' + p.f.map(function (r) {
       if (isC()) return '<div class="fig"><div class="cur">' + SYM[r[0]] + ' ' + r[0] + '</div><dl><dt>' + L('income') + '</dt><dd>' + money(r[0], r[1]) + '</dd><dt>' + L('expenses') + '</dt><dd>' + money(r[0], r[2]) + '</dd></dl></div>';
-      return '<div class="fig"><div class="cur">' + SYM[r[0]] + ' ' + r[0] + '</div><dl><dt>' + L('income') + '</dt><dd>' + money(r[0], r[1]) + '</dd><dt>' + L('expenses') + '</dt><dd>' + money(r[0], r[2]) + '</dd><dt>' + L('left') + '</dt><dd class="left">' + money(r[0], r[3]) + '</dd></dl></div>';
-    }).join('') + (p.owed && !isC() ? '<div class="fig"><div class="cur">' + L('owed') + '</div><dl><dt>' + SYM[p.owed[0]] + ' ' + p.owed[0] + '</dt><dd>' + money(p.owed[0], p.owed[1]) + '</dd></dl><div style="margin-top:6px"><span class="link">' + L('seeOwed') + '</span></div></div>' : '') + '</div>';
+      return '<div class="fig"><div class="cur">' + SYM[r[0]] + ' ' + r[0] + '</div><dl>' + figRows(p, r) + '</dl></div>';
+    }).join('') + '</div>';
   }
-  function firstFig(p) { var r = p.f[0]; var v = isC() ? r[2] : r[3]; return money(r[0], v) + (p.f.length > 1 ? ' <span class="tag t-none">+' + (p.f.length - 1) + '</span>' : ''); }
+  /* apple-design pass: Owed sits inside its currency block (grouping & mapping); a currency with no income shows only Expenses, no red Left (Calm) */
+  function figRows(p, r) {
+    var noInc = r[1] === '—';
+    var h = noInc ? '' : '<dt>' + L('income') + '</dt><dd>' + money(r[0], r[1]) + '</dd>';
+    if (!noInc && p.owed && p.owed[0] === r[0]) h += '<dt style="padding-inline-start:12px">' + L('owed') + ' · <span class="link">' + L('seeOwed') + '</span></dt><dd>' + money(r[0], p.owed[1]) + '</dd>';
+    h += '<dt>' + L('expenses') + '</dt><dd>' + money(r[0], r[2]) + '</dd>';
+    if (!noInc) h += '<dt>' + L('left') + '</dt><dd class="left">' + money(r[0], r[3]) + '</dd>';
+    return h;
+  }
+  function firstFig(p) { var r = p.f[0]; var v = (isC() || r[1] === '—') ? r[2] : r[3]; return money(r[0], v) + (p.f.length > 1 ? ' <span class="tag t-none">+' + (p.f.length - 1) + '</span>' : ''); }
   function listTable(rows, arch) {
     var head = isC() ? '<tr><th>' + L('name') + '</th><th>' + L('expenses') + '</th><th></th></tr>'
       : '<tr><th>' + L('name') + '</th><th>' + L('customer') + '</th><th>' + L('dates') + '</th><th>' + L('left') + '</th><th>' + L('owed') + '</th><th></th></tr>';
@@ -319,8 +329,8 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   function projectHead(p, arch) {
     var sub = '';
     if (!isC()) sub = (p.c ? '<span class="link">' + esc(tx(CUST[p.c])) + '</span>' : '<span class="muted">' + L('noCust') + '</span>') + (p.d ? ' · <span class="muted">' + tx(p.d) + '</span>' : '');
-    var acts = arch ? '<span class="btn">' + L('bringBack') + '</span>' : (isC() ? '' : '<span class="btn">' + L('addEntries') + '</span><span class="btn">' + L('logExp') + '</span>' + (p.c ? '<span class="btn pri">+ ' + L('recInc') + '</span>' : '')) + '<span class="btn sm">⋯</span>';
-    return '<div class="crumb">' + word('projects') + ' ›</div><div class="head"><h4>' + (isC() ? '<span class="tag t-lav" style="font-size:20px">' + esc(tx(p.n)) + '</span>' : esc(tx(p.n))) + '</h4>' + q() + '<span class="grow"></span>' + acts + '</div>' + (sub ? '<div style="margin:-6px 0 12px">' + sub + '</div>' : '');
+    var acts = arch ? '<span class="btn">' + L('bringBack') + '</span>' : (isC() ? '' : '<span class="btn">' + L('addEntries') + '</span>' + (p.c ? '<span class="btn pri">+ ' + L('recInc') + '</span>' : '<span class="btn pri">+ ' + L('logExp') + '</span>')) + '<span class="btn sm" aria-label="' + L('more') + '">⋯</span>';
+    return '<div class="crumb">' + word('projects') + ' ›</div><div class="head"><h4>' + (isC() ? '<span class="tag t-lav" style="font-size:20px">' + esc(tx(p.n)) + '</span>' : esc(tx(p.n))) + '</h4><span class="grow"></span>' + acts + q() + '</div>' + (sub ? '<div style="margin:-6px 0 12px">' + sub + '</div>' : '');
   }
   function projectPage(p) {
     var h = projectHead(p);
@@ -348,7 +358,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   function pickerA() {
     return '<div class="pop" role="listbox"><div class="search">' + L('search') + '…</div><div class="h">' + esc(tx(CUST.orbit)) + '</div>' +
       '<div class="o hl">✓ ' + esc(tx(P[2].n)) + '</div><div class="o">' + esc(tx(P[1].n)) + '</div><div class="h">' + L('noCust') + '</div>' +
-      '<div class="o">' + esc(tx(P[3].n)) + '</div><div class="o">' + esc(tx(P[4].n)) + ' <span class="muted">' + tx(P[4].d) + '</span></div><div class="h">' + esc(tx(CUST.lina)) + '</div><div class="o">' + esc(tx(P[0].n)) + '</div><div class="o new">+ ' + L('newP') + '</div></div>';
+      '<div class="o">' + esc(tx(P[3].n)) + '</div><div class="o">' + esc(tx(P[4].n)) + ' <span class="muted">' + tx(P[4].d) + '</span></div><div class="o new">+ ' + L('newP') + '</div></div>';
   }
   function pickerB() {
     return '<div class="pop"><div class="search">' + L('search') + '…</div><div class="o"><span class="cbx on">✓</span>' + (lg() ? 'Q4 client work' : 'شغل الربع الأخير') + ' <span class="tag t-butter">' + L('byDate') + '</span></div>' +
@@ -375,13 +385,13 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     var p3 = P[2], p5 = P[4];
     switch (S.scr) {
       case 'sp': return { a: 'sp', open: true, body: '<div class="head"><h4>' + L('exp') + '</h4></div>' + expViews() + expList() };
-      case 'list': return { a: 'sp', body: '<div class="head"><h4>' + word('projects') + '</h4>' + q() + '<span class="grow"></span><span class="btn pri">+ ' + word('newP') + '</span></div>' + listTable(P) + (isC() ? '' : '<div style="margin-top:12px"><span class="link">' + L('archivedN') + ' ▸</span></div>') };
+      case 'list': return { a: 'sp', body: '<div class="head"><h4>' + word('projects') + '</h4><span class="grow"></span><span class="btn pri">+ ' + word('newP') + '</span>' + q() + '</div>' + listTable(P) + (isC() ? '' : '<div style="margin-top:12px"><span class="link">' + L('archivedN') + ' ▸</span></div>') };
       case 'project': return { a: 'sp', body: isC() ? projectHead({ n: ['موقع أوربت', 'Orbit website'], f: p3.f }) + figBlocks({ f: [['USD', '3,500', '—'], ['ILS', '—', '640']] }) + entriesTable(p3) : projectPage(p3) };
-      case 'drawer': return { a: 'exp', body: '<div class="head"><h4>' + L('exp') + '</h4>' + q() + '<span class="grow"></span><span class="btn pri">+ ' + L('logExp') + '</span></div>' + expViews() + expList(), over: drawer() };
+      case 'drawer': return { a: 'exp', body: '<div class="head"><h4>' + L('exp') + '</h4><span class="grow"></span><span class="btn pri">+ ' + L('logExp') + '</span>' + q() + '</div>' + expViews() + expList(), over: drawer() };
       case 'many': {
         var pop = isC() ? '<div class="pop"><div class="search">' + L('search') + '…</div><div class="o">' + (lg() ? 'Software' : 'برمجيات') + '</div><div class="o hl">' + (lg() ? 'Our website' : 'موقعنا') + '</div><div class="o new">+ ' + L('newL') + '</div></div>'
-          : '<div class="pop"><div class="search">' + L('search') + '…</div><div class="h">' + esc(tx(CUST.orbit)) + '</div><div class="o">' + esc(tx(P[2].n)) + '</div><div class="o">' + esc(tx(P[1].n)) + '</div><div class="h">' + L('noCust') + '</div><div class="o hl">' + esc(tx(P[3].n)) + '</div><div class="o">' + esc(tx(P[4].n)) + '</div><div class="o new">+ ' + L('newP') + '</div></div>';
-        return { a: 'exp', body: '<div class="head"><h4>' + L('exp') + '</h4>' + q() + '</div><div class="selbar"><b>3 ' + L('selected') + '</b><span class="grow"></span><span class="btn">' + word('addTo') + ' ▾</span><span>✕</span>' + pop + '</div>' + expList('many'),
+          : '<div class="pop"><div class="search">' + L('search') + '…</div><div class="h">' + esc(tx(CUST.orbit)) + '</div><div class="o">' + esc(tx(P[2].n)) + '</div><div class="o">' + esc(tx(P[1].n)) + '</div><div class="h">' + L('noCust') + '</div><div class="o hl">' + esc(tx(P[3].n)) + '</div><div class="o">' + esc(tx(P[4].n)) + '</div><div class="o new">+ ' + L('newP') + '</div><div class="h" style="text-transform:none">' + L('inOther') + '</div></div>';
+        return { a: 'exp', body: '<div class="head"><h4>' + L('exp') + '</h4><span class="grow"></span>' + q() + '</div><div class="selbar"><b>3 ' + L('selected') + '</b><span class="grow"></span><span class="btn">' + word('addTo') + ' ▾</span><span>✕</span>' + pop + '</div>' + expList('many'),
           toast: (isC() ? L('toastLab') : L('toastMany')) };
       }
       case 'customer': {
@@ -389,7 +399,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
         var sec = '<div class="sec">' + (S.alt === 'A' ? L('projects') : L('matters')) + '<span class="grow"></span><span class="btn sm">+ ' + (S.alt === 'A' ? L('newP') : L('newM')) + '</span></div>';
         var tbl = '<table class="tbl"><thead><tr><th>' + L('name') + '</th><th>' + (S.alt === 'A' ? L('left') : L('income')) + '</th><th>' + L('owed') + '</th></tr></thead><tbody>' + rows.map(function (p) {
           return '<tr><td><b>' + esc(tx(p.n)) + '</b></td><td>' + (S.alt === 'A' ? p.f.map(function (r) { return money(r[0], r[3]); }).join(' · ') : money(p.f[0][0], p.f[0][1])) + '</td><td>' + money(p.owed[0], p.owed[1]) + '</td></tr>'; }).join('') + '</tbody></table>';
-        return { a: 'cust', body: '<div class="crumb">' + L('cust') + ' ›</div><div class="head"><h4>' + esc(tx(CUST.orbit)) + '</h4>' + q() + '<span class="grow"></span><span class="btn">' + (lg() ? 'Statement' : 'كشف حساب') + '</span><span class="btn pri">+ ' + L('recInc') + '</span></div>' +
+        return { a: 'cust', body: '<div class="crumb">' + L('cust') + ' ›</div><div class="head"><h4>' + esc(tx(CUST.orbit)) + '</h4><span class="grow"></span><span class="btn">' + (lg() ? 'Statement' : 'كشف حساب') + '</span><span class="btn pri">+ ' + L('recInc') + '</span>' + q() + '</div>' +
           '<div class="figs"><div class="fig"><div class="cur">$ USD</div><dl><dt>' + L('owed') + '</dt><dd>' + money('USD', '2,950') + '</dd></dl></div></div>' + sec + tbl +
           (S.alt === 'A' ? '' : '<p class="note" style="margin-top:12px">' + (S.alt === 'B' ? 'B: projects that hold this customer\'s entries are not listed here; the matter and the project of the same job live in two places.' : 'C: labels are not shown on the customer page.') + '</p>') };
       }
@@ -397,10 +407,10 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
         var tp = isC() ? projectHead(p5) + figBlocks({ f: [['JOD', '—', '410'], ['ILS', '—', '1,260']] }) + entriesTable(p5) : projectPage(p5);
         return { a: 'sp', body: tp };
       }
-      case 'empty': return { a: 'sp', body: '<div class="head"><h4>' + word('projects') + '</h4>' + q() + '</div><div class="empty"><div class="ph-art" style="height:120px;max-width:260px;margin:0 auto 14px">' + L('emptyBody') + '</div><b style="font-size:16px">' + word('noP') + '</b><div style="margin-top:12px"><span class="btn pri">+ ' + word('newP') + '</span></div></div>' };
+      case 'empty': return { a: 'sp', body: '<div class="head"><h4>' + word('projects') + '</h4><span class="grow"></span>' + q() + '</div><div class="empty"><div class="ph-art" style="height:120px;max-width:260px;margin:0 auto 14px">' + L('emptyBody') + '</div><b style="font-size:16px">' + word('noP') + '</b><div style="margin-top:12px"><span class="btn pri">+ ' + word('newP') + '</span></div></div>' };
       case 'archived': {
-        if (isC()) return { a: 'sp', body: '<div class="head"><h4>' + L('labels') + '</h4>' + q() + '<span class="grow"></span><span class="btn pri">+ ' + L('newL') + '</span></div>' + listTable(P) + '<p class="note" style="margin-top:12px">C: labels have no archive; old labels stay in pickers or are deleted.</p>' };
-        return { a: 'sp', body: '<div class="head"><h4>' + L('projects') + '</h4>' + q() + '<span class="grow"></span><span class="btn pri">+ ' + L('newP') + '</span></div>' + listTable(P) +
+        if (isC()) return { a: 'sp', body: '<div class="head"><h4>' + L('labels') + '</h4><span class="grow"></span><span class="btn pri">+ ' + L('newL') + '</span>' + q() + '</div>' + listTable(P) + '<p class="note" style="margin-top:12px">C: labels have no archive; old labels stay in pickers or are deleted.</p>' };
+        return { a: 'sp', body: '<div class="head"><h4>' + L('projects') + '</h4><span class="grow"></span><span class="btn pri">+ ' + L('newP') + '</span>' + q() + '</div>' + listTable(P) +
           '<div class="sec">' + L('archivedN') + ' ▾</div>' + listTable([ARCH], true), toast: L('toastArch') };
       }
     }
@@ -426,7 +436,8 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   }
   function pfigs(p) {
     return p.f.map(function (r) {
-      return '<div class="fig" style="margin-bottom:8px"><div class="cur">' + SYM[r[0]] + ' ' + r[0] + '</div><dl><dt>' + L('income') + '</dt><dd>' + money(r[0], r[1]) + '</dd><dt>' + L('expenses') + '</dt><dd>' + money(r[0], r[2]) + '</dd>' + (isC() ? '' : '<dt>' + L('left') + '</dt><dd class="left">' + money(r[0], r[3]) + '</dd>') + '</dl></div>'; }).join('');
+      if (isC()) return '<div class="fig" style="margin-bottom:8px"><div class="cur">' + SYM[r[0]] + ' ' + r[0] + '</div><dl><dt>' + L('income') + '</dt><dd>' + money(r[0], r[1]) + '</dd><dt>' + L('expenses') + '</dt><dd>' + money(r[0], r[2]) + '</dd></dl></div>';
+      return '<div class="fig" style="margin-bottom:8px"><div class="cur">' + SYM[r[0]] + ' ' + r[0] + '</div><dl>' + figRows(S.alt === 'A' ? p : { f: p.f }, r) + '</dl></div>'; }).join('');
   }
   function pentries(trip) {
     var rows = trip ? [[['الملكية الأردنية', 'Royal Jordanian'], 'ILS', '1,260'], [['فندق عمّان', 'Amman hotel'], 'JOD', '300'], [['تاكسي', 'Taxi'], 'JOD', '45']]
@@ -452,7 +463,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
         break;
       case 'project':
         body = '<div class="ptitle">' + (isC() ? '<span class="tag t-lav" style="font-size:18px">' + esc(tx(p3.n)) + '</span>' : esc(tx(p3.n))) + '</div>' + (isC() ? '' : '<div class="muted" style="margin:-6px 0 10px">' + esc(tx(CUST.orbit)) + '</div>') +
-          (S.alt === 'B' ? '<div class="banner" style="font-size:12px"><span class="cbx"></span>' + L('rule') + '</div>' : '') + pfigs(p3) + (S.alt === 'A' ? '<div class="fig" style="margin-bottom:8px"><div class="cur">' + L('owed') + '</div>' + money('USD', '1,750') + '</div>' : '') + pentries(false);
+          (S.alt === 'B' ? '<div class="banner" style="font-size:12px"><span class="cbx"></span>' + L('rule') + '</div>' : '') + pfigs(p3) + pentries(false);
         extra = isC() ? '' : '<span class="btn pri" style="position:absolute;bottom:96px;inset-inline-end:18px;z-index:5;border-radius:50%;width:56px;height:56px;justify-content:center;font-size:22px" aria-label="' + L('logExp') + '">+</span>';
         break;
       case 'drawer': {
@@ -478,7 +489,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
         break;
       case 'trip':
         top = ptop('', false);
-        if (S.alt === 'A') body = keypad('JOD 35', '<span class="cchip"><span class="dot"></span>' + L('profile') + '</span><span class="cchip sug">' + esc(tx(p5.n)) + '؟'.replace('؟', lg() ? '?' : '؟') + '</span>');
+        if (S.alt === 'A') body = keypad('JOD 35', '<span class="cchip"><span class="dot"></span>' + L('profile') + '</span><span class="cchip sug" role="button" style="min-height:44px" aria-label="' + L('sugA11y') + ': ' + esc(tx(p5.n)) + '">' + esc(tx(p5.n)) + '؟'.replace('؟', lg() ? '?' : '؟') + '</span>');
         if (S.alt === 'B') body = keypad('JOD 35', '<span class="cchip"><span class="dot"></span>' + L('profile') + '</span><span class="cchip set">' + esc(tx(p5.n)) + ' · ' + L('byDate') + '</span>');
         if (S.alt === 'C') body = keypad('JOD 35', '<span class="cchip"><span class="dot"></span>' + L('profile') + '</span><span class="cchip"># ' + L('label') + '</span>');
         body = '<p class="muted" style="text-align:center;margin:0">' + (lg() ? 'Mon 12 Oct · 09:40' : 'الإثنين 12 تشرين الأول · 09:40') + '</p>' + body;
@@ -500,13 +511,13 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     if (S.th === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', S.th);
     press('c-alt', S.alt); press('c-scr', S.scr); press('c-lang', S.lang); press('c-th', S.th);
     var t = THESIS[S.alt];
-    document.getElementById('thesis').innerHTML = '<h2>' + t.t + (t.rec ? '<span class="rec">recommended</span>' : '') + '</h2><p class="sub">' + esc(t.s) + '</p><div class="thesis"><div><b>Best at</b>' + esc(t.best) + '</div><div><b>Costs</b>' + esc(t.cost) + '</div><div><b>Learns from</b>' + esc(t.learn) + '</div></div>';
+    document.getElementById('thesis').innerHTML = '<h2>' + t.t + (t.rec ? '<span class="rec">chosen</span>' : '') + '</h2><p class="sub">' + esc(t.s) + '</p><div class="thesis"><div><b>Best at</b>' + esc(t.best) + '</div><div><b>Costs</b>' + esc(t.cost) + '</div><div><b>Learns from</b>' + esc(t.learn) + '</div></div>';
     document.getElementById('scrnote').textContent = NOTES[S.scr] || '';
     var dir = S.lang === 'ar' ? 'rtl' : 'ltr';
     var d = document.getElementById('desk'), p = document.getElementById('phone');
     d.innerHTML = desk(); p.innerHTML = phone();
     [d.firstChild, p.firstChild].forEach(function (f) { f.setAttribute('dir', dir); f.setAttribute('lang', S.lang); });
-    try { localStorage.setItem('mut1431wf', JSON.stringify(S)); } catch (e) {}
+    try { localStorage.setItem('mut1431wf2', JSON.stringify(S)); } catch (e) {}
   }
   function bindSeg(id, key) {
     document.getElementById(id).addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S[key] = b.getAttribute('data-v'); render(); });

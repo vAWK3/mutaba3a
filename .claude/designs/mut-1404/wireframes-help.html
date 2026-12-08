@@ -174,7 +174,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .grow-row:hover { background: var(--field); }
 .gicon { width: 32px; height: 32px; border-radius: 8px; border: 1px dashed var(--ink2); background: var(--field); font-size: 8px; display: grid; place-items: center; text-align: center; line-height: 1.05; flex: none; color: var(--ink2); }
 .grow-row .t { color: var(--ink); font-weight: 500; }
-.x { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--ink2); flex: none; }
+.x { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--ink2); flex: none; }
 .gcard { display: flex; gap: 16px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px; margin-bottom: 16px; position: relative; }
 .gcard .ph-art { width: 200px; height: 120px; flex: none; }
 .gcard .x { position: absolute; top: 8px; inset-inline-end: 8px; }
@@ -196,13 +196,13 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 <div class="wrap">
   <header>
     <h1>MUT-1445 One help pattern: three alternatives</h1>
-    <p class="sub">The "?" in each page header and the Help drawer (guides for this page, then Ask for help) are decided (support desk C+A) and the same in all three. What differs is the empty page: how the ways to act and one Guide sit together. Guide entry: desktop only, once per page, can be hidden, never on a page with data, never beside a Tips card. Phone empty pages show only the ways to act.</p>
+    <p class="sub">Basel picked A on 2026-12-08; it opens by default, refined after the apple-design pass (ux.md §5). B and C stay reachable. The "?" in each page header and the Help drawer (guides for this page, then Ask for help) are decided (support desk C+A) and the same in all three. What differs is the empty page: how the ways to act and one Guide sit together. Guide entry: desktop only, once per page, can be hidden, never on a page with data, never beside a Tips card. Phone empty pages show only the ways to act.</p>
   </header>
 
   <div class="bar" role="toolbar" aria-label="Controls">
     <div class="grp"><span>Alternative</span><div class="seg" id="c-alt"><button data-v="A">A Actions + guide row</button><button data-v="B">B Guide card</button><button data-v="C">C First steps</button></div></div>
     <div class="grp"><span>Page</span><div class="seg" id="c-pg"><button data-v="inc">Income</button><button data-v="exp">Expenses</button><button data-v="cust">Customers</button><button data-v="rep">Reports</button></div></div>
-    <div class="grp"><span>State</span><div class="seg" id="c-st"><button data-v="empty">Empty</button><button data-v="hidden">Guide hidden</button><button data-v="tip">Tips card on page</button><button data-v="data">With data</button><button data-v="help">"?" open</button></div></div>
+    <div class="grp"><span>State</span><div class="seg" id="c-st"><button data-v="empty">Empty</button><button data-v="hidden">Guide hidden</button><button data-v="tip">Tips card on page</button><button data-v="tipsoff">Tips switched off (pending)</button><button data-v="data">With data</button><button data-v="help">"?" open</button></div></div>
     <div class="grp"><span>Language</span><div class="seg" id="c-lang"><button data-v="ar">عربي</button><button data-v="en">English</button></div></div>
     <div class="grp"><span>Theme</span><div class="seg" id="c-th"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
   </div>
@@ -220,7 +220,8 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
       <div><b>Desktop only</b>Portal ≥ 760 px. Portal at phone width and the Flutter app show no Guide entry.</div>
       <div><b>Once per page</b>Hidden with ×, stored per person (users.prompts, emptyGuide.&lt;page&gt;), Undo for 5 s.</div>
       <div><b>Never with data</b>Gone after the first entry, and not back if the page empties again.</div>
-      <div><b>Never beside Tips</b>If a Tips card shows on the page this session, no Guide entry.</div>
+      <div><b>Never beside Tips</b>If a Tips card shows on the page this session, no Guide entry. Pending Basel: also none when the person has switched Tips off.</div>
+      <div><b>After load</b>The row appears with the page, never during the skeleton; × collapses it (cross-fade under reduced motion) and focus moves to the first tile.</div>
       <div><b>No fitting guide = none</b>Customers and Projects have no step guide today: status + actions only (gap noted).</div>
       <div><b>Words</b>Guide (الدليل), Help (مساعدة), Tips (نصائح). Never tour, walkthrough, moment.</div>
     </div>
@@ -231,7 +232,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 (function () {
   'use strict';
   var S = { alt: 'A', pg: 'exp', st: 'empty', lang: 'ar', th: 'auto' };
-  try { var sv = JSON.parse(localStorage.getItem('mut1445wf') || 'null'); if (sv && sv.alt) S = sv; } catch (e) {}
+  try { var sv = JSON.parse(localStorage.getItem('mut1445wf2') || 'null'); if (sv && sv.alt) S = sv; } catch (e) {}
 
   var T = {
     home: ['الرئيسية', 'Home'], inc: ['الدخل', 'Income'], exp: ['المصاريف', 'Expenses'], cust: ['الزبائن', 'Customers'], rep: ['التقارير', 'Reports'], sp: ['ميزات خاصة', 'Special'],
@@ -273,13 +274,13 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     rep: [['see-what-you-kept', ['اعرف كم تبقّى لك', 'See what you kept']]]
   };
   var THESIS = {
-    A: { t: 'A. Actions + one quiet Guide row', rec: true, s: 'The ways to act are the page (2–3 tiles; on Expenses, MUT-1419\'s chooser). Under them one row: [guide icon] + the Guide\'s title, × to hide.',
+    A: { t: 'A. Actions + one quiet Guide row (Basel picked, 2026-12-08)', rec: true, s: 'The ways to act are the page (2–3 tiles; on Expenses, MUT-1419\'s chooser). Under them one row: [guide icon] + the Guide\'s title, × to hide.',
       best: 'Simplicity and Purpose: the first entry stays first; the Guide is one line, secondary by order and weight. Same row on every page (Familiarity). Smallest build.',
       cost: 'Easy to miss, by design.', learn: 'Xero and Linear empty states: action first, one doc link.' },
-    B: { t: 'B. Guide card', rec: false, s: 'A card with the Guide\'s hero art, its title and Start (opens the Guide drawer), the ways to act below it.',
+    B: { t: 'B. Guide card (not chosen)', rec: false, s: 'A card with the Guide\'s hero art, its title and Start (opens the Guide drawer), the ways to act below it.',
       best: 'Discoverable; reuses each Guide\'s existing hero art.',
       cost: 'The loudest thing on an empty page sits ahead of the action the person came for (Purpose, says only what\'s needed). Echoes Home\'s Get started card.', learn: 'Notion, Canva onboarding cards.' },
-    C: { t: 'C. First steps inline', rec: false, s: 'The Guide\'s first 2–3 steps listed on the empty page, each with its action button. No overlay. Collapses after the first entry.',
+    C: { t: 'C. First steps inline (not chosen)', rec: false, s: 'The Guide\'s first 2–3 steps listed on the empty page, each with its action button. No overlay. Collapses after the first entry.',
       best: 'Does and teaches in one place (starts where they are).',
       cost: 'Steps are sentences (no-explainer rule); the Guide is written twice in three languages; a checklist feels like work.', learn: 'Stripe setup steps, Appcues checklists.' }
   };
@@ -330,6 +331,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
       else h += tiles();
     }
     if (!G[S.pg]) h += '<p class="note" style="margin-top:14px">No fitting step guide for this page today (gap for the housekeeper), so no Guide entry in any alternative.</p>';
+    if (S.st === 'tipsoff') h += '<p class="note" style="margin-top:14px">Pending Basel: Tips switched off in You › Notifications, so no Guide entry; the "?" still lists the guides.</p>';
     if (S.st === 'hidden') h += '<div class="toast">' + L('hidden') + ' <b>' + L('undo') + '</b></div>';
     return h;
   }
@@ -348,7 +350,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   }
   function desk() {
     var withData = S.st === 'data' || (S.st === 'help' && false);
-    var head = '<div class="head"><h4>' + L(S.pg) + '</h4>' + q() + '<span class="grow"></span>' + pageActions() + '</div>';
+    var head = '<div class="head"><h4>' + L(S.pg) + '</h4><span class="grow"></span>' + ((S.st === 'data' || S.pg === 'rep') ? pageActions() : '') + q() + '</div>';
     var body = S.st === 'data' ? dataBody() : emptyBody();
     var over = S.st === 'help' ? helpDrawer(HD[S.pg]) : '';
     return '<div class="desk">' + chrome() + '<div class="pg">' + head + body + '</div>' + over + '</div>';
@@ -376,12 +378,12 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     if (S.th === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', S.th);
     press('c-alt', S.alt); press('c-pg', S.pg); press('c-st', S.st); press('c-lang', S.lang); press('c-th', S.th);
     var t = THESIS[S.alt];
-    document.getElementById('thesis').innerHTML = '<h2>' + t.t + (t.rec ? '<span class="rec">recommended</span>' : '') + '</h2><p class="sub">' + esc(t.s) + '</p><div class="thesis"><div><b>Best at</b>' + esc(t.best) + '</div><div><b>Costs</b>' + esc(t.cost) + '</div><div><b>Learns from</b>' + esc(t.learn) + '</div></div>';
+    document.getElementById('thesis').innerHTML = '<h2>' + t.t + (t.rec ? '<span class="rec">chosen</span>' : '') + '</h2><p class="sub">' + esc(t.s) + '</p><div class="thesis"><div><b>Best at</b>' + esc(t.best) + '</div><div><b>Costs</b>' + esc(t.cost) + '</div><div><b>Learns from</b>' + esc(t.learn) + '</div></div>';
     var dir = S.lang === 'ar' ? 'rtl' : 'ltr';
     var d = document.getElementById('desk'), p = document.getElementById('phone');
     d.innerHTML = desk(); p.innerHTML = phone();
     [d.firstChild, p.firstChild].forEach(function (f) { f.setAttribute('dir', dir); f.setAttribute('lang', S.lang); });
-    try { localStorage.setItem('mut1445wf', JSON.stringify(S)); } catch (e) {}
+    try { localStorage.setItem('mut1445wf2', JSON.stringify(S)); } catch (e) {}
   }
   function bindSeg(id, key) {
     document.getElementById(id).addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S[key] = b.getAttribute('data-v'); render(); });
