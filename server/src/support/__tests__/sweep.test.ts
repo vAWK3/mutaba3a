@@ -14,7 +14,7 @@ const S = defaultSupportSettings();
 const at = (iso: string) => new Date(iso);
 const thread = (over: Partial<SupportThreadRecord> = {}): SupportThreadRecord => ({
   id: 't1', userId: 'u1', organizationId: null, requesterEmail: null, locale: 'en', category: 'other', priority: 'P2', status: 'open', outcome: null, ownerId: null, channel: 'web', context: null,
-  replyBy: at('2026-12-08T08:00:00Z'), firstReplyAt: null, lastMessageAt: at('2026-12-07T08:00:00Z'), personSeenAt: null, nudgedAt: null, lateNudgedAt: null, incidentLink: null, closedAt: null,
+  replyBy: at('2026-12-08T08:00:00Z'), firstReplyAt: null, lastMessageAt: at('2026-12-07T08:00:00Z'), personSeenAt: null, nudgedAt: null, lateNudgedAt: null, incidentLink: null, replyTokenHash: null, unverifiedSender: false, closedAt: null,
   createdAt: at('2026-12-07T08:00:00Z'), updatedAt: at('2026-12-07T08:00:00Z'), ...over,
 });
 

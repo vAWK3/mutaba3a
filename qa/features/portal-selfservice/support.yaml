@@ -8,6 +8,9 @@ tier: secondary
 # outbox; the sweep runs through its job route with the QA job token. The desk's own screens are S1c and S1d.
 paths:
   - server/src/support/notify.ts
+  - server/src/support/inbound.ts
+  - server/src/support/inbound-address.ts
+  - server/src/support/reply-parser.ts
   - server/src/support/sweep.ts
   - server/src/routes/support-sweep.ts
   - server/src/email/templates/support-copy.ts
@@ -38,3 +41,19 @@ features:
     expect:
       - The operator gets one "Reply due soon · How to" mail with a link to the thread in the console and none of the question
       - The second run sends no second nudge
+  - id: reply-by-email
+    title: Answering a support email lands in the same thread, and a stranger cannot write into it
+    tier: secondary
+    # MUT-1242 (epic MUT-1238, ADR-477): the reply address's token is seeded in the QA database (an operator's reply needs a
+    # passkey); the mail itself goes through the dev-inbound route, the Worker's door.
+    paths:
+      - server/src/routes/receipt-email-inbound.ts
+      - server/src/repositories/prisma-support.ts
+    steps:
+      - A person asked for help and the desk has answered by mail
+      - The person answers the mail from their mail app, with the old mail quoted underneath
+      - The thread shows their answer without the quoted mail
+      - Someone else writes to the same address, so a new thread opens and this one stays as it was
+    expect:
+      - The answer is the last message in the person's thread, without the quoted mail
+      - The thread has two messages after the stranger's mail, and a separate thread was opened for the stranger

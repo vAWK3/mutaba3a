@@ -89,6 +89,7 @@ export function operatorSummary(thread: SupportThreadRecord, input: { now: Date;
     firstReplyAt: iso(thread.firstReplyAt),
     lastMessageAt: thread.lastMessageAt.toISOString(),
     incidentLink: thread.incidentLink,
+    unverifiedSender: thread.unverifiedSender,
     createdAt: thread.createdAt.toISOString(),
   };
 }

@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { address, askSupport, liveSession, markOperator, operatorAccount, outbox, mailTo, runSupportSweep, seedSupportReplyBy } from '../../support/selfService';
+import { address, askSupport, liveSession, markOperator, operatorAccount, outbox, mailTo, runSupportSweep, seedSupportReplyAddress, seedSupportReplyBy, sendSupportMail, supportThreadOf } from '../../support/selfService';
 
 /**
  * MUT-1374 (ADR-476): the support desk's mail and sweep on the live dev API (support/selfservice-live.mjs): no portal
@@ -52,5 +52,29 @@ test('An operator is nudged once when a reply is close to its time', { tag: '@po
   await step('The sweep runs again: no second nudge', async () => {
     await runSupportSweep();
     expect((await outbox(operatorEmail)).filter((m) => m.template === 'support-nudge')).toHaveLength(1);
+  });
+});
+
+test('Answering a support email lands in the same thread, and a stranger cannot write into it', { tag: '@portal-selfservice.support.reply-by-email' }, async ({ step }) => {
+  const email = address('support-reply');
+  const { session, thread, replyTo } = await step('A person asked for help and the desk has answered by mail', async () => {
+    await operatorAccount(email, 'en', PASSWORD);
+    const session = await liveSession(email, PASSWORD);
+    const thread = await askSupport(session, 'how_to', QUESTION);
+    return { session, thread, replyTo: seedSupportReplyAddress(thread.id) };
+  });
+  await step('The person answers the mail from their mail app, with the old mail quoted underneath', async () => {
+    const result = await sendSupportMail({ from: email, to: replyTo, body: `That worked, thanks.\n\nOn Tue, 8 Dec 2026 at 10:00, MTB3A Support <${replyTo}> wrote:\n> Open Settings.` });
+    expect(result.outcome).toBe('appended');
+  });
+  await step('The thread shows their answer without the quoted mail', async () => {
+    const view = await supportThreadOf(session, thread.id);
+    expect(view.messages.at(-1)).toMatchObject({ from: 'you', body: 'That worked, thanks.' });
+    expect(view.messages).toHaveLength(2);
+  });
+  await step('Someone else writes to the same address, so a new thread opens and this one stays as it was', async () => {
+    const result = await sendSupportMail({ from: address('support-stranger'), to: replyTo, body: 'Let me in.' });
+    expect(result.outcome).toBe('opened_unverified');
+    expect((await supportThreadOf(session, thread.id)).messages).toHaveLength(2);
   });
 });

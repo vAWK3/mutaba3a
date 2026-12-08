@@ -4771,8 +4771,10 @@ model SupportThread {
   personSeenAt   DateTime?
   nudgedAt       DateTime?
   lateNudgedAt   DateTime?
-  /// MUT-1242 (S3): the SHA-256 of the reply-by-email token; unused until then.
+  /// MUT-1242 (S3, ADR-477): the SHA-256 of the reply-by-email token the latest staff reply mail carries.
   replyTokenHash String?         @unique @db.VarChar(64)
+  /// MUT-1242: opened by mail whose From did not match the thread its token belongs to.
+  unverifiedSender Boolean       @default(false)
   incidentLink   String?         @db.VarChar(300)
   closedAt       DateTime?
   createdAt      DateTime
@@ -4799,6 +4801,8 @@ model SupportMessage {
   kind         SupportMessageKind
   body         String
   draftUsed    Boolean            @default(false)
+  /// MUT-1242: the Message-ID of the mail this message came from; never stored twice.
+  externalId   String?            @unique @db.VarChar(300)
   createdAt    DateTime
 
   thread SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)

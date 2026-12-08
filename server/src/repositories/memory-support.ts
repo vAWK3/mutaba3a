@@ -28,8 +28,8 @@ export class MemorySupport implements SupportRepository {
   }
 
   createThread: SupportRepository['createThread'] = async ({ thread, message }) => {
-    const row: SupportThreadRecord = { ...thread, id: randomUUID(), status: 'open', outcome: null, ownerId: null, firstReplyAt: null, personSeenAt: null, nudgedAt: null, lateNudgedAt: null, closedAt: null, updatedAt: thread.createdAt };
-    const first: SupportMessageRecord = { ...message, id: randomUUID(), threadId: row.id };
+    const row: SupportThreadRecord = { ...thread, id: randomUUID(), status: 'open', outcome: null, ownerId: null, firstReplyAt: null, personSeenAt: null, nudgedAt: null, lateNudgedAt: null, closedAt: null, replyTokenHash: null, unverifiedSender: thread.unverifiedSender ?? false, updatedAt: thread.createdAt };
+    const first: SupportMessageRecord = { ...message, externalId: message.externalId ?? null, id: randomUUID(), threadId: row.id };
     this.#threads.set(row.id, row);
     this.#messages.set(row.id, [first]);
     return { thread: copyThread(row), message: copyMessage(first) };
@@ -63,12 +63,19 @@ export class MemorySupport implements SupportRepository {
   appendMessage: SupportRepository['appendMessage'] = async ({ threadId, message, patch }) => {
     const thread = this.#threads.get(threadId);
     if (!thread) return null;
-    const row: SupportMessageRecord = { ...message, id: randomUUID(), threadId };
+    const row: SupportMessageRecord = { ...message, externalId: message.externalId ?? null, id: randomUUID(), threadId };
     this.#messages.get(threadId)!.push(row);
     const updated = { ...thread, ...patch, updatedAt: message.createdAt };
     this.#threads.set(threadId, updated);
     return { thread: copyThread(updated), message: copyMessage(row) };
   };
+
+  byReplyTokenHash: SupportRepository['byReplyTokenHash'] = async (hash) => {
+    const row = [...this.#threads.values()].find((t) => t.replyTokenHash === hash);
+    return row ? copyThread(row) : null;
+  };
+
+  externalIdSeen: SupportRepository['externalIdSeen'] = async (externalId) => [...this.#messages.values()].some((list) => list.some((m) => m.externalId === externalId));
 
   updateThread: SupportRepository['updateThread'] = async (id, patch, at) => {
     const thread = this.#threads.get(id);
