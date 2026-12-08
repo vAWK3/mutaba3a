@@ -191,7 +191,7 @@ test('home’s In & out: this month in and out per currency, with the ways to Ow
 
   await step('Leave for Received and come back with Home: Receipts & to-dos opens', async () => {
     await nav.getByRole('link', { name: 'Income', exact: true }).click();
-    await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
+    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
     await nav.getByRole('link', { name: 'Home', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     await expect(page.getByRole('button', { name: 'Receipts & to-dos' })).toHaveAttribute('aria-pressed', 'true');

@@ -10,7 +10,6 @@ import { AttachExternalInvoiceDrawer, type ExternalEntry } from '../../component
 import { InPlaceConfirm } from '../../components/InPlaceConfirm';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
 import { Skeleton } from '../../components/QueryView';
-import { SectionTabs } from '../../components/SectionTabs';
 import { useToast } from '../../components/Toast';
 import { useDocumentsDue, useIssueDue, useMarkNotForInvoice, type DueView } from '../../data/documentsDueQueries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
@@ -18,8 +17,6 @@ import { useCustomerDirectory } from '../../data/queries';
 import { formatDay } from '../../format/dates';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { useCanIssue } from '../../data/issuingAccess';
-import { documentTabs } from './issuedTabs';
-import { PageHeader, useBackTo } from './shared';
 import { isTwoFactorRefusal } from '../../twoFactor/twoFactor';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
 
@@ -37,6 +34,19 @@ type Group = { customerId: string | null; items: DueItem[] };
 const keyOf = (e: { kind: string; id: string }) => `${e.kind}:${e.id}`;
 const refOf = (item: DueItem): DueEntryRef => ({ kind: item.entry.kind, id: item.entry.id });
 
+/** The Issue drawer's start for one due entry: its document type, the entry it takes over and one line for its amount. */
+export function issueStartForDue(item: DueItem, t: (key: string) => string): IssueStart {
+  return {
+    ...(item.customerId ? { customerId: item.customerId } : {}),
+    docType: item.kind as IssueStart['docType'],
+    fromEntry: { kind: item.entry.kind, id: item.entry.id },
+    pricesIncludeVat: true,
+    lines: [{ description: t('hosted.issue.offer.line'), kind: 'SERVICE', quantity: '1', unitPrice: item.amount, discount: '', pricesIncludeVat: true }],
+    ...(item.appliesToDocumentId ? { appliesToDocumentId: item.appliesToDocumentId } : {}),
+  };
+}
+
+/** MUT-1413: Income's To issue view; the header and the view chips are Income's. */
 export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const { t, language } = useLanguage();
   const tp = useTp();
@@ -57,7 +67,6 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const accountDrawers = useAccountDrawers();
   const mark = useMarkNotForInvoice(profile.id);
   const writable = useCanIssue(profile);
-  const back = useBackTo('income');
 
   const nameOf = (customerId: string | null) => (customerId ? (names.data?.get(customerId)?.name ?? '—') : t('hosted.documentsDue.noClient'));
   const groups: Group[] = useMemo(() => {
@@ -68,7 +77,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const shown = groups.flatMap((g) => g.items);
   const chosen = shown.filter((i) => selected.has(keyOf(i.entry)));
 
-  if (elsewhere) return <Navigate to={`/p/${profile.id}/documents/issued`} replace />;
+  if (elsewhere) return <Navigate to={`/p/${profile.id}/owed`} search={{ view: 'documents' }} replace />;
   if (setup.error instanceof ApiError && setup.error.status === 404) return null;
 
   const resetSelection = () => {
@@ -138,15 +147,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
     );
   };
 
-  const openIssue = (item: DueItem) =>
-    setDrawer({
-      ...(item.customerId ? { customerId: item.customerId } : {}),
-      docType: item.kind as IssueStart['docType'],
-      fromEntry: { kind: item.entry.kind, id: item.entry.id },
-      pricesIncludeVat: true,
-      lines: [{ description: t('hosted.issue.offer.line'), kind: 'SERVICE', quantity: '1', unitPrice: item.amount, discount: '', pricesIncludeVat: true }],
-      ...(item.appliesToDocumentId ? { appliesToDocumentId: item.appliesToDocumentId } : {}),
-    });
+  const openIssue = (item: DueItem) => setDrawer(issueStartForDue(item, t));
 
   const openAttach = (item: DueItem) =>
     setAttach({ kind: item.entry.kind === 'owed' ? 'OWED' : 'RECEIVED', id: item.entry.id, client: nameOf(item.customerId), amount: item.amount, currency: item.currency as Currency });
@@ -165,8 +166,6 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
 
   return (
     <section className="hp-issued hp-due" aria-labelledby="hp-due-title">
-      <PageHeader title={t('hosted.documents.title')} back={back} />
-      <SectionTabs {...documentTabs(profile.id, t, { toIssue: !elsewhere })} />
       <h2 id="hp-due-title" className="sr-only">
         {t('hosted.documentsDue.title')}
       </h2>

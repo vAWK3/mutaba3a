@@ -353,7 +353,7 @@ export function FirstRun({ header, profile, writable }: { header: ReactNode; pro
           (canIncome || canExpense) && (
             <div className="hp-report-actions">
               {canIncome && (
-                <Link to={`/p/${profile.id}/payments`} search={{ newIncome: 'received' }} className="hp-link">
+                <Link to={`/p/${profile.id}/owed`} search={{ view: 'received', newIncome: 'received' }} className="hp-link">
                   {t('hosted.income.add')}
                 </Link>
               )}
@@ -450,7 +450,7 @@ function OwedLine({ owed, unit, profileId }: { owed: ReturnType<typeof useOwedSu
     : [...money].filter(([, minor]) => minor !== 0).map(([currency, minor]) => formatWhole(minor, currency, language));
   return (
     <p className="hp-report-owed">
-      <Link to={`/p/${profileId}/receivables`} className="hp-link" aria-description={t(`${K}.owed.open`)}>
+      <Link to={`/p/${profileId}/owed`} className="hp-link" aria-description={t(`${K}.owed.open`)}>
         {label} <bdi>{figures.join(' · ')}</bdi> <span aria-hidden="true">›</span>
       </Link>
     </p>

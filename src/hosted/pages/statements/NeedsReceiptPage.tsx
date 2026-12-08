@@ -179,7 +179,7 @@ function InvoiceRow({ income, client, profileId }: { income: NeedsInvoiceItem; c
         <span className="hp-stmt-sub">{formatDay(income.occurredOn, language)}</span>
         <DecimalAmount value={income.amount} currency={income.currency} />
       </div>
-      <Link to={`/p/${profileId}/payments`} className="hp-stmt-needs-link">
+      <Link to={`/p/${profileId}/owed`} search={{ view: 'received' }} className="hp-stmt-needs-link">
         {t('hosted.statements.needs.toReceived')}
       </Link>
     </li>

@@ -5,7 +5,6 @@ import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Empty, Skeleton, Unreachable } from '../../components/QueryView';
 import { Scene } from '../../components/Scene';
-import { SectionTabs } from '../../components/SectionTabs';
 import { Button } from '../../../components/ui/Button';
 import { InvoiceDropStrip } from '../../components/invoices/InvoiceDropStrip';
 import { InvoiceReviewDrawer } from '../../components/invoices/InvoiceReviewDrawer';
@@ -19,7 +18,9 @@ import { useReceiptsAvailability } from '../../data/receiptQueries';
 import { useInvoiceFiles } from '../../data/useInvoiceFiles';
 import { useOnline } from '../../data/useOnline';
 import { useProfile, useWriteGate } from '../../session/me';
-import { useIncomeTabs } from './incomeTabs';
+import { IncomeViewSwitch } from '../income/IncomeViewSwitch';
+import { useIncomeViewOpened } from '../../analytics/incomeViewOpened';
+import { useIsLocalMode } from '../../session/mode';
 import { PageHeader } from './shared';
 import '../../components/invoices/invoices.css';
 
@@ -40,12 +41,12 @@ export function InvoicesPage(props: InvoicesPageProps) {
   const profile = useProfile();
   const { t } = useLanguage();
   const { availability } = useInvoiceInboxAvailability(profile);
-  const tabs = useIncomeTabs();
+  useIncomeViewOpened('invoices', useIsLocalMode());
   if (availability === 'off') return <Navigate to={`/p/${profile.id}/owed` as never} replace />;
   return (
     <>
       <PageHeader title={t('hosted.destinations.income')} />
-      <SectionTabs {...tabs} />
+      <IncomeViewSwitch active="invoices" />
       {availability === 'checking' ? <Skeleton rows={SKELETON_ROWS} /> : <InvoicesBody {...props} />}
     </>
   );

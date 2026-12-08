@@ -26,7 +26,6 @@ import { minorDigitsToDecimal } from '../../lib/receiptSuggestion';
 import { GuideButton } from '../../components/GuideButton';
 import { DocIssuedArt, DocTypeIcon } from './docTypeIcons';
 import { documentTabs } from './issuedTabs';
-import { PageHeader, useBackTo } from './shared';
 
 /**
  * MUT-570: issued documents in the portal. Documents gets two tabs where issuing is on for the profile: Issued (this
@@ -59,6 +58,10 @@ function DocStatus({ doc }: { doc: IssuedDocument }) {
 }
 const customerName = (doc: IssuedDocument) => (typeof doc.customer.name === 'string' ? doc.customer.name : '');
 
+/**
+ * The issued documents. On a client's Documents tab (`customerId`) it is the client's own list; otherwise it is Income's
+ * Documents view (MUT-1413), whose header and New document button are Income's.
+ */
 export function IssuedDocumentsPage({ profile, customerId }: { profile: HostedProfile; customerId?: string }) {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
@@ -80,18 +83,18 @@ export function IssuedDocumentsPage({ profile, customerId }: { profile: HostedPr
 
   return (
     <section className="hp-issued" aria-labelledby="hp-issued-title">
-      {!customerId && <IssuedHeader />}
-      {!customerId && <SectionTabs {...documentTabs(profile.id, t, { toIssue: !elsewhere })} />}
+      {/* Income's own chips carry To issue; here only Issued and Files */}
+      {!customerId && <SectionTabs {...documentTabs(profile.id, t, { toIssue: false })} />}
       <div className="hp-issued-head">
         <h2 id="hp-issued-title">{t('hosted.issue.listTitle')}</h2>
         {dueHere > 0 && (
-          <Link className="hp-link" to={`/p/${profile.id}/documents/to-issue`} data-testid="client-docs-due">
+          <Link className="hp-link" to={`/p/${profile.id}/owed`} search={{ view: 'to-issue' }} data-testid="client-docs-due">
             {t('hosted.client.documentsTab.toIssue', { count: String(dueHere) })}
           </Link>
         )}
-        {writable && !elsewhere && (
-          <Button onClick={() => setDrawer(customerId ? { customerId } : {})} data-testid="issue-open">
-            {customerId ? t('hosted.issue.forThisClient') : t('hosted.issue.open')}
+        {writable && !elsewhere && customerId && (
+          <Button onClick={() => setDrawer({ customerId })} data-testid="issue-open">
+            {t('hosted.issue.forThisClient')}
           </Button>
         )}
       </div>
@@ -191,12 +194,6 @@ function settlementText(t: (key: string, vars?: Record<string, string>) => strin
   return `${label} · ${t('hosted.client.documentsTab.settledOf', { settled: formatDecimal(doc.settled, currency, language), gross: formatDecimal(doc.gross, currency, language) })}`;
 }
 
-/** The Documents page's own header, as Files has it (one level in under Clients, MUT-424). */
-function IssuedHeader() {
-  const { t } = useLanguage();
-  return <PageHeader title={t('hosted.documents.title')} back={useBackTo('income')} />;
-}
-
 /** One issued document: the PDF, what's still owed, and what can follow it. It never changes. */
 export function IssuedDocumentPage({ profile, documentId, justIssued }: { profile: HostedProfile; documentId: string; justIssued: boolean }) {
   const { t, language } = useLanguage();
@@ -261,7 +258,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
 
   return (
     <article className="hp-issued-doc-page" aria-labelledby="hp-issued-doc-title">
-      <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/documents/issued`}>
+      <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ view: 'documents' }}>
         <span className="hp-sharing-back-arrow" aria-hidden="true">
           ‹
         </span>{' '}

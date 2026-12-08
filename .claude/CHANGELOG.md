@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — One Income workspace: Owed · Received · To issue · Documents are views of one page (MUT-1413, epic MUT-1404)
+**Why:** income, owed and received are the same money at different moments; the accountant wants them on one page with the next step on each row. Stacked on MUT-1430 (`feature/mut-1430-shell`).
+- **Page:** `pages/income/IncomePage.tsx` at `/p/:id/owed` with `?view=received|to-issue|documents` (Owed has no key); chips in `IncomeViewSwitch.tsx` (Invoices stays the inbox's own page, `/owed/invoices`); `OwedStrip.tsx` (the per-currency strip, no client table) above the Owed list. Header: Issue document and Record income.
+- **Redirects:** `/receivables`, `/payments`, `/documents/issued`, `/documents/to-issue` redirect to their view with the search kept (ADR-192 E1). `/documents` (the files) and `/documents/issued/:id` stay.
+- **Next step:** `incomeViews.ts` `nextStepForOwed` / `nextStepForReceived`; the step that moves a row on is its primary button (`data-next-step`), the other buttons stay; a Received whose receipt is due offers Issue receipt (from the To issue list's data).
+- **Removed:** `OverviewPage`, `ReceivablesPage`, `PaymentsPage`, `DeeperLinks`, `incomeTabs.ts` (now `incomeViews.ts`), the Documents header and tabs inside Income.
+- **Analytics:** `income_view_opened {view}` (contract 2.48.0, portal; the phone's emit follows MUT-1441).
+- **Tests:** `incomeViews.test.ts`; release-qa `portal.income.views`; specs that used the old tabs, headings and addresses updated (not yet re-recorded).
+
 ## 2026-12-08 — Portal shell v1: Home · Income · Expenses · Customers, the ✦ Special menu, Firm in the profile chip (MUT-1430, epic MUT-1404)
 **Why:** Basel's shell B (ADR-474): the pill names directions, the rarely used pages move to a corner menu.
 - **Pill:** `DESTINATIONS` is home, income, expenses, customers; `/payments` and `/documents*` light Income, `/conversions` and `/firm*` light none; `destinationsFor` loses Firm. i18n `hosted.destinations.expenses|customers`; `received`, `spent`, `clients`, `firm`, `deeper.conversions|documents` and `groups.tabGroups` removed.

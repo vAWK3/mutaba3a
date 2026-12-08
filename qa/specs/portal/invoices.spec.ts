@@ -18,7 +18,7 @@ test('Drop a tax invoice, watch it read, open it beside the original and approve
 
   await step('Open Income › Invoices', async () => {
     await api.open(page);
-    await expect(page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Invoices' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Invoices' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByText('Nothing to review')).toBeVisible();
   });
 

@@ -15,10 +15,10 @@ paths:
   - src/hosted/shell/specialItems.ts
 features:
   - id: navigate
-    title: Signed in, the portal opens on home for the first profile (MUT-657); Owed (owed, overdue, proposed, overdue clients first, per currency, at /owed) and the other destinations are one click away from the pill, and عربي turns it right to left
+    title: Signed in, the portal opens on home for the first profile (MUT-657); Income (Owed view: owed, overdue, proposed, per currency, at /owed) and the other destinations are one click away from the pill, and عربي turns it right to left
     tier: core # the portal is unusable for everyone signed in if this breaks
     paths:
-      - src/hosted/pages/views/OverviewPage.tsx
+      - src/hosted/pages/income/OwedStrip.tsx
       - src/hosted/session/AuthGate.tsx
       # MUT-424: which destination a page lights
       - src/hosted/shell/destinations.ts
@@ -33,26 +33,12 @@ features:
       - Open You › App, choose عربي, then go to Currency exchange through the ✦ menu
     expect:
       - / lands on the first profile's home, with Home lit first in the pill
-      - Owed opens at /owed with the ILS strip (Owed 4,500.00, Overdue 1,200.00, Proposed 800.00), an As of line, and the overdue client first
+      - Income opens at /owed with the ILS strip (Owed 4,500.00, Overdue 1,200.00, Proposed 800.00) and an As of line
       - USD shows the USD block and puts currency=USD in the URL
       - The pill holds exactly Home, Income, Expenses and Customers; each page's heading is its tab's word and its link is aria-current
       - The page turns rtl with the Arabic destination names
       - Every profile call carried X-Mutaba3a-Profile for that profile
       - A screenshot of the shell is attached in English and in Arabic, for spacing review
-  - id: one-level-in
-    title: From Income, the Owed list is one link away, lights Income and links back to it (MUT-424; Currency exchange moved to the ✦ menu and Documents to Income's tabs, MUT-1430)
-    tier: secondary
-    paths:
-      - src/hosted/components/DeeperLinks.tsx
-      - src/hosted/pages/views/ReceivablesList.tsx
-    steps:
-      - Open Owed, then the Owed list from the row at the bottom, then go back from the page's own link
-      - Choose عربي and open a link straight to the Owed list
-    expect:
-      - Each row opens its page at the URL it always had, titled with its own name, with its destination still aria-current
-      - Each page's back link returns to its destination
-      - In Arabic, a deep link to the Owed list lights المستحق and its back link reads المستحق
-      - A screenshot of the Owed list in Arabic is attached
   - id: special-menu
     title: The ✦ Special corner beside Reports opens a menu, not a page, with Currency exchange and Groups; Escape closes it back onto the corner, and Currency exchange opens its page (MUT-1430)
     tier: secondary

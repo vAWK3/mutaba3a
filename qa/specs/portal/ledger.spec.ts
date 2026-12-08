@@ -62,7 +62,7 @@ test('Receivables opens on what is still open, and its filters narrow it in the 
     await page.getByLabel('Currency').selectOption('USD');
     await expect(page.getByText('Nothing matches these filters.')).toBeVisible();
     await page.getByRole('button', { name: 'Clear filters' }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/receivables$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed$`));
     await expect(table.getByRole('row')).toHaveCount(4);
   });
 });
@@ -213,15 +213,15 @@ test('A Malafat-fed profile’s income lists say why nothing can be added there'
 
   await step('Payments says the same, with no Add income', async () => {
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
-    await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
+    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await expect(note).toBeVisible();
     await expect(page.getByRole('button', { name: '+ Add income' })).toHaveCount(0);
   });
 
   await step('A link asking for the Add income drawer opens nothing here', async () => {
     await page.goto(`/p/${FIRM}/payments?newIncome=received`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
