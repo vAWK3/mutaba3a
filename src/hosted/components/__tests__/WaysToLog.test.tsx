@@ -5,7 +5,7 @@ import raw from '../../../../config/hosts.json';
 import { parseHostsConfig, resolveHosts } from '../../../../config/hosts';
 import { HostedLanguageProvider } from '../../i18n/HostedLanguageProvider';
 import { WaysToLog } from '../WaysToLog';
-import { GET_APP_URL, waysBeyondTyping } from '../waysRules';
+import { getAppUrl, waysBeyondTyping } from '../waysRules';
 
 /** MUT-1419: the three ways to log an expense and when each shows. */
 describe('waysBeyondTyping', () => {
@@ -35,10 +35,16 @@ describe('WaysToLog', () => {
   });
 
   it('draws the QR of the get-the-app page on a wide screen', () => {
-    draw({ wide: true, address: null });
-    const qr = screen.getByTestId('way-scan').querySelector('svg');
-    expect(qr).not.toBeNull();
-    expect(GET_APP_URL).toBe(`${resolveHosts(parseHostsConfig(raw)).landingOrigin}/get`);
+    const url = `${resolveHosts(parseHostsConfig(raw)).landingOrigin}/get`;
+    vi.stubGlobal('__GET_APP_URL__', url);
+    try {
+      draw({ wide: true, address: null });
+      const qr = screen.getByTestId('way-scan').querySelector('svg');
+      expect(qr).not.toBeNull();
+      expect(getAppUrl()).toBe(url);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('shows the person\'s own address with Copy where the feature is on', () => {

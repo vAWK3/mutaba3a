@@ -3,7 +3,7 @@ import { renderSVG } from 'uqr';
 import { AddIcon, EmailInIcon, ReceiptIcon } from '../../components/icons/generated';
 import { useLanguage } from '../../lib/i18n/core';
 import { CopyField } from './CopyField';
-import { GET_APP_URL, waysBeyondTyping, type WaysToLogFacts } from './waysRules';
+import { getAppUrl, waysBeyondTyping, type WaysToLogFacts } from './waysRules';
 
 /**
  * MUT-1419: every way to log an expense, as three cards: Type it (the form), Scan with the phone (a QR code to the page
@@ -14,7 +14,7 @@ import { GET_APP_URL, waysBeyondTyping, type WaysToLogFacts } from './waysRules'
 export function WaysToLog({ onType, facts }: { onType: () => void; facts: WaysToLogFacts }) {
   const { t } = useLanguage();
   const { scan, email } = waysBeyondTyping(facts);
-  const qr = useMemo(() => (scan ? renderSVG(GET_APP_URL, { border: 1 }) : ''), [scan]);
+  const qr = useMemo(() => (scan ? renderSVG(getAppUrl(), { border: 1 }) : ''), [scan]);
   return (
     <ul className="hp-ways" aria-label={t('hosted.expenses.ways.label')}>
       <li className="hp-way">
