@@ -96,3 +96,17 @@ features:
       - With 299 of 300 used, send to two clients
     expect:
       - "The drawer says \"This month's message limit reached: 299 of 300\" and nothing is sent"
+  - id: send-who-search
+    title: In the send flow's Who step, Pick can be searched by company number and the ticks stay (MUT-1408)
+    tier: secondary
+    tickets: [MUT-1408]
+    paths:
+      - src/hosted/pages/client-books/messages/SendFlow.tsx
+      - src/hosted/pages/client-books/clientSearch.ts
+    steps:
+      - Open Send, choose a message, choose Who, then Pick
+      - Tick one client, then search a company number
+    expect:
+      - The list shows the client number before each name
+      - Only the client holding that company number is listed, and the earlier tick is still there when the search is cleared
+

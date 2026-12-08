@@ -27,6 +27,8 @@ describe('matchClient', () => {
     expect(matchClient({ name: 'مُؤَسَّسَة النور' }, 'موسسه النور')).toBe('name');
     expect(matchClient({ name: 'מלכה כהן' }, 'מלכ')).toBe('name');
     expect(matchClient({ name: 'שָׁלוֹם' }, 'שלום')).toBe('name');
+    // the field whose value the query equals or starts wins over one that only contains it
+    expect(matchClient({ name: 'x', identity: { legalName: 'Amal Design Ltd', tradeName: 'Amal', companyNumber: null, idLast4: null, withholdingFileNumber: null } }, 'amal')).toBe('tradeName');
   });
 
   it('matches the client number as a prefix from three digits, the company and withholding numbers anywhere, the ID by its last four', () => {

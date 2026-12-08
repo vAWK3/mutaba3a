@@ -38,7 +38,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/messages/CheckStep.tsx': { auto: 3 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
   'src/hosted/pages/client-books/messages/LangTextarea.tsx': { ltr: 1, rtl: 1 }, // MUT-982/983/984: names and message text the accountant typed (D); LangTextarea: the language tab's direction
   'src/hosted/pages/client-books/messages/MessagePreview.tsx': { auto: 1 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
-  'src/hosted/pages/client-books/messages/SendFlow.tsx': { auto: 2 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
+  'src/hosted/pages/client-books/messages/SendFlow.tsx': { auto: 2, ltr: 1 }, // MUT-982/983/984: names and message text the accountant or client typed (D); MUT-1408: the client number before a name stays left to right
   'src/hosted/pages/client-books/messages/SendLists.tsx': { auto: 2 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
   'src/hosted/pages/client-books/messages/TemplateEditor.tsx': { auto: 1 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
   'src/hosted/pages/client-books/messages/TemplatesPanel.tsx': { auto: 3 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
@@ -121,6 +121,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/sharing/InviteAccountantDrawer.tsx': { ltr: 1 }, // MUT-561: the accountant's email field
   'src/hosted/pages/sharing/NewShareLinkDrawer.tsx': { ltr: 2 }, // MUT-561: the PIN field and the link's URL
   'src/hosted/components/ProfileCreateDrawer.tsx': { auto: 1 }, // the name input (D)
+  'src/hosted/pages/client-books/DeskCells.tsx': { auto: 1 }, // MUT-1408: the matched value under a client's name (D)
   'src/hosted/components/TaxIdentityForm.tsx': { auto: 1, ltr: 2 }, // MUT-1409: the legal and trade name inputs (D); the number inputs and the masked ID stay left to right in any direction
   'src/hosted/components/BusinessTypePrompt.tsx': { auto: 1 }, // MUT-1409: the profile's name on the Home card (D)
   'src/hosted/components/TimezoneChoice.tsx': { ltr: 2 }, // timezone select and readout (MUT-368: shared by New profile and signup)

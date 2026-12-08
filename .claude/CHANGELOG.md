@@ -3,6 +3,16 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Find a client by any detail on the desk and in the send flow (MUT-1408, epic MUT-1400, API 1.340.0-mut1408, contract 2.59.0)
+**Why:** an accountant knows a client by number, ח.פ., ת.ז., תיק ניכויים or phone as much as by name. Dark behind `client_identity` for the new fields; name search keeps working without it.
+- `src/lib/text/searchFold.ts` + `search-fold.vectors.json`: the one fold (case, Arabic tashkeel/tatweel and letter forms, Hebrew niqqud, final letters and geresh, Arabic-Indic digits; numbers keep digits only, no leading zeros; phones as national digits). The vectors are the contract the Flutter folder (MUT-1438) runs.
+- `clientSearch.ts` `matchClient`: name, owner, legal and trade name, email, client number (prefix), company number and withholding file (anywhere), ID by its last 4, phone; three digits before a number matches; the field the query equals or starts with wins over one that only contains it. The desk lights the matched cell (name, owner, email) and shows the value under the name for a field with no column; the phone list shows it too. «Name, number, ID or phone» is the placeholder only where `client_identity` is on.
+- A typed 8 or 9 digit number no loaded row holds asks `GET /v1/clients?idNumber=` (digest match over the accountant's readable books, 30 a minute per person, 404 with the flag off); offline it reads Offline.
+- The Who step's Pick list gets the same search above it, ticks stay, the client number shows before each name.
+- Analytics 2.59.0: `client_search_used {matched_field, place: desk|who}`, once per settled search, never the query.
+- **Tests:** `searchFold.test` (vectors), `clientSearch.test`, `DeskSearch.test`, `MessagesSend.test` (Who search), server `routes-clients-id-lookup.test`. QA: `desk-search-number`, `desk-search-arabic-variant`, `desk-search-full-id` (accountant-desk), `send-who-search` (accountant-messages); written, not run.
+**Files:** `src/lib/text/*`, `src/hosted/pages/client-books/{clientSearch,deskRules,clientBooksRules,ClientBooksPage,DeskCells,DeskList}.ts*`, `messages/SendFlow.tsx`, `data/clientBooksQueries.ts`, `server/src/routes/accountants.ts`, `schemas.ts`, `app.ts`.
+
 ## 2026-12-08 — Business type at setup, Business details, the Home card and Books check R9 (MUT-1409, epic MUT-1400, API 1.339.0-mut1409, contract 2.57.0)
 **Why:** MTB3A did not know what kind of taxpayer a business profile is. Basel (inbox 2026-12-08): ask the type at setup (the income tax track too, for a licensed or exempt dealer, as the next step), edit both in Business details, one prompt for existing profiles. Dark behind `client_identity` (`/v1/me` features); with it off nothing new shows.
 - **Setup:** the New profile drawer asks «Business type» (five radio rows) for a business profile; a licensed or exempt dealer then also «Income tax track» (Regular / Small business, one plain line each, no figures, no default). Footer: Later · Create (Create needs a choice or Later). Later creates the profile and calls `POST …/tax-identity/later`. The body carries `taxIdentity {businessType, incomeTaxTrack?}`. A company, partnership and nonprofit skip the track.

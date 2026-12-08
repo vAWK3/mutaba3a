@@ -140,6 +140,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.56.0': '2164775db53ead6120c561babb546477c24cd0eb6c16d9191e1f2e3b90489694',
   // MUT-1409 (epic MUT-1400): tax_identity_answered (business_type, at) and tax_identity_later (at), portal; the ask.business_type moment id.
   '2.57.0': 'b8073fc1ba6bdfaf38d8524c55f07c2d9ba3c22a05a50be4227ec0de31a274ac',
+  // MUT-1408 (epic MUT-1400): client_search_used (matched_field, place), portal. 2.58.0 is the moments builder's.
+  '2.59.0': 'f0368b1cc56e241f4654c0cd330e792336090ed52448233e004b5958a0bf7117',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -333,6 +335,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       bill_term_days_changed: ['portal', 'ios', 'android'],
       payment_account_added: ['portal', 'ios', 'android'],
       payment_account_picked: ['portal', 'ios', 'android'],
+      client_search_used: ['portal'],
       tax_identity_answered: ['portal'],
       tax_identity_later: ['portal'],
       bill_receipt_asked: ['portal', 'ios', 'android'],

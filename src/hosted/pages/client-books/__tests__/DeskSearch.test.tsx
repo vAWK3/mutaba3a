@@ -6,8 +6,8 @@ import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
 /** MUT-1408 (epic MUT-1400): the desk's search over every identifier, the lit cell, the full-ID lookup, and the Who step's search. */
 
-const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
-vi.mock('../../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../../analytics/portalAnalytics')>()), trackPortal }));
+const { trackPortal, trackClientSearch } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}), trackClientSearch: vi.fn() }));
+vi.mock('../../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../../analytics/portalAnalytics')>()), trackPortal, trackClientSearch }));
 
 const AMAL = '55555555-5555-4555-8555-555555555555';
 const SAFA = '66666666-6666-4666-8666-666666666666';
@@ -39,6 +39,7 @@ beforeEach(() => {
   localStorage.clear();
   lookups = {};
   trackPortal.mockClear();
+  trackClientSearch.mockClear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
 });
@@ -90,8 +91,8 @@ describe('the desk search', () => {
     await waitFor(() => expect(api.calls.some((c) => c.url.searchParams.get('idNumber') === '123456782')).toBe(true));
     await waitFor(() => expect(rowsOf()).toHaveLength(2));
     expect(rowsOf()[1]).toHaveTextContent('Safa Garage');
-    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('client_search_used', { matched_field: 'id_lookup', place: 'desk' }), { timeout: 3000 });
-    for (const call of trackPortal.mock.calls) expect(JSON.stringify(call)).not.toContain('123456782');
+    await waitFor(() => expect(trackClientSearch).toHaveBeenCalledWith('id_lookup', 'desk'), { timeout: 3000 });
+    for (const call of trackClientSearch.mock.calls) expect(JSON.stringify(call)).not.toContain('123456782');
   });
 
   it('says there is no match, once the lookup finds nobody', async () => {

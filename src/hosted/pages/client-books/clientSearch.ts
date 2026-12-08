@@ -43,11 +43,16 @@ export function matchClient(client: SearchableClient, query: string): MatchField
   }
   const folded = foldText(query);
   if (folded === '') return null;
+  // The field the query says most: equal to it, then starting with it, then holding it; ties keep the order above.
+  let best: { field: MatchField; rank: number } | null = null;
   for (const { field, of } of TEXT_FIELDS) {
     const value = of(client);
-    if (value && foldText(value).includes(folded)) return field;
+    if (!value) continue;
+    const text = foldText(value);
+    const rank = text === folded ? 3 : text.startsWith(folded) ? 2 : text.includes(folded) ? 1 : 0;
+    if (rank > (best?.rank ?? 0)) best = { field, rank };
   }
-  return null;
+  return best?.field ?? null;
 }
 
 function matchNumber(client: SearchableClient, typed: string): MatchField | null {
