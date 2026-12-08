@@ -705,7 +705,8 @@ test('A new business profile asks its business type; Create waits for a choice; 
     await expect(drawer.getByRole('radio', { name: 'Nonprofit' })).toBeVisible();
   });
   await step('Press Create with no business type', async () => {
-    await drawer.getByRole('button', { name: 'Create profile' }).click();
+    // Create is aria-disabled until the type is chosen (it still takes the press and refuses it), so Playwright's enabled check is skipped.
+    await drawer.getByRole('button', { name: 'Create profile' }).click({ force: true });
     expect(api.calls('POST', /^\/v1\/profiles$/)).toHaveLength(0);
   });
   await step('Choose Company and press Create', async () => {
@@ -734,7 +735,7 @@ test('A licensed dealer must also choose the income tax track at setup', { tag: 
     await expect(drawer.getByRole('radio', { name: /Small business/ })).not.toBeChecked();
   });
   await step('Press Create before the income tax track is chosen', async () => {
-    await drawer.getByRole('button', { name: 'Create profile' }).click();
+    await drawer.getByRole('button', { name: 'Create profile' }).click({ force: true });
     expect(api.calls('POST', /^\/v1\/profiles$/)).toHaveLength(0);
   });
   await step('Choose Small business and press Create', async () => {
