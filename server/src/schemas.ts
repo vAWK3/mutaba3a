@@ -1556,7 +1556,7 @@ export const HandoverOfferSchema = z
 export const BusinessTypeSchema = z.enum(BUSINESS_TYPES).openapi('BusinessType');
 /** MUT-1406: how the business's income is taxed. COMPANY only (and always) for a company; a nonprofit has none. */
 export const IncomeTaxTrackSchema = z.enum(INCOME_TAX_TRACKS).openapi('IncomeTaxTrack');
-/** MUT-1406: where a business profile's tax identity stands: never asked or skipped, Later chosen, business type given. */
+/** MUT-1406: where a business profile's tax identity stands: never asked or skipped, Later chosen, answered (the business type and, for a licensed or exempt dealer, the income-tax track). */
 export const TaxIdentityStateSchema = z.enum(['MISSING', 'LATER', 'ANSWERED']).openapi('TaxIdentityState');
 
 /** One organization the signed-in user may open (hosted-portal.md §6). Local profiles never reach the server. */
@@ -2195,10 +2195,12 @@ export const CreateProfileRequestSchema = z
     /** MUT-1296: the business issues its invoices in another system. True only with `type: 'BUSINESS'`. Additive since 1.316.0-mut1296. */
     issuesInvoicesElsewhere: z.boolean().optional(),
     /**
-     * MUT-1406 (ADR-474): a BUSINESS profile's business type, asked at setup (the income-tax track is set later; a company's
-     * is COMPANY). Refused on a PERSONAL profile; ignored while CLIENT_IDENTITY is off. Additive since 1.327.0-mut1406.
+     * MUT-1406 (ADR-474): a BUSINESS profile's business type, asked at setup, and its income-tax track when the person
+     * chose it there (a company's is COMPANY; a nonprofit has none; a track that does not fit the type is 422
+     * VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE, before the profile is made). Refused on a PERSONAL profile;
+     * ignored while CLIENT_IDENTITY is off. Additive since 1.327.0-mut1406.
      */
-    taxIdentity: z.object({ businessType: BusinessTypeSchema }).strict().optional(),
+    taxIdentity: z.object({ businessType: BusinessTypeSchema, incomeTaxTrack: IncomeTaxTrackSchema.optional() }).strict().optional(),
   })
   .strict()
   .refine((body) => body.address === undefined || body.type === 'BUSINESS', { message: 'an address belongs to a BUSINESS profile', path: ['address'] })

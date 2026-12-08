@@ -130,7 +130,7 @@ export const IL_FIXTURE: PackFixture = {
     perLineExemption: true,
     clearanceKind: 'IL_ALLOCATION',
     statutoryFileMime: 'application/zip',
-    datedTables: ['vat.standardRate', 'expense.allocationThreshold'],
+    datedTables: ['vat.standardRate', 'expense.allocationThreshold', 'incomeTax.smallBusiness'],
   },
   golden: {
     currency: 'ILS',

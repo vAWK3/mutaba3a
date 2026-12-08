@@ -35,7 +35,7 @@ export class MemoryTaxIdentities implements TaxIdentityRepository {
     const out = new Map<string, TaxIdentityState>();
     for (const id of organizationIds) {
       const r = this.#rows.get(id);
-      if (r) out.set(id, { answeredAt: r.answeredAt, laterAt: r.laterAt });
+      if (r) out.set(id, { answeredAt: r.answeredAt, laterAt: r.laterAt, businessType: r.businessType, incomeTaxTrack: r.incomeTaxTrack });
     }
     return out;
   };

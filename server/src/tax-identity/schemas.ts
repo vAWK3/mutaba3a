@@ -19,6 +19,15 @@ export const UpdateTaxIdentityRequestSchema = z
   .strict()
   .openapi('UpdateTaxIdentityRequest');
 
+/** The small-business income-tax track (Israel: בעל עסק זעיר) today: the yearly turnover cap and the share of it taxed. */
+export const SmallBusinessFiguresSchema = z
+  .object({
+    capMinor: z.number().int().openapi({ description: 'The yearly turnover cap in minor units (agorot), e.g. 12283300 = ₪122,833 (2026).' }),
+    currency: z.string().openapi({ description: 'ISO 4217 of the cap.' }),
+    taxableShare: z.number().min(0).max(1).openapi({ description: 'The share of turnover that is taxed, 0..1 (0.7 = 70%).' }),
+  })
+  .openapi('SmallBusinessFigures');
+
 const FieldChangeSchema = z.object({ at: z.string().datetime(), by: z.enum(['OWNER', 'ACCOUNTANT']) });
 export const RegistrationFieldSchema = z.enum(REGISTRATION_FIELDS).openapi('TaxIdentityField');
 
@@ -42,6 +51,8 @@ export const TaxIdentitySchema = z
     /** If-Match for PUT. 0 = nothing saved yet: send the PUT without If-Match. */
     version: z.number().int().min(0),
     warnings: z.array(z.enum(['WITHHOLDING_FILE_UNUSUAL'])),
+    /** MUT-1406 follow-up: the small-business track's figures today (il.incomeTax.smallBusiness); null where the country has none. */
+    smallBusiness: SmallBusinessFiguresSchema.nullable(),
   })
   .openapi('TaxIdentity');
 

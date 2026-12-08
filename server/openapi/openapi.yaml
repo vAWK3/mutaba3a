@@ -15858,6 +15858,8 @@ components:
           properties:
             businessType:
               $ref: "#/components/schemas/BusinessType"
+            incomeTaxTrack:
+              $ref: "#/components/schemas/IncomeTaxTrack"
           required:
             - businessType
           additionalProperties: false
@@ -15903,6 +15905,12 @@ components:
         - COMPANY
         - PARTNERSHIP
         - NONPROFIT
+    IncomeTaxTrack:
+      type: string
+      enum:
+        - REGULAR
+        - SMALL_BUSINESS
+        - COMPANY
     UpdateProfileResponse:
       type: object
       properties:
@@ -29649,7 +29657,9 @@ components:
             - $ref: "#/components/schemas/BusinessType"
             - nullable: true
         incomeTaxTrack:
-          $ref: "#/components/schemas/IncomeTaxTrack"
+          allOf:
+            - $ref: "#/components/schemas/IncomeTaxTrack"
+            - nullable: true
         companyNumber:
           type: string
           nullable: true
@@ -29705,6 +29715,8 @@ components:
             type: string
             enum:
               - WITHHOLDING_FILE_UNUSUAL
+        smallBusiness:
+          $ref: "#/components/schemas/SmallBusinessFigures"
       required:
         - legalName
         - tradeName
@@ -29720,14 +29732,7 @@ components:
         - changedByAccountant
         - version
         - warnings
-    IncomeTaxTrack:
-      type: string
-      nullable: true
-      enum:
-        - REGULAR
-        - SMALL_BUSINESS
-        - COMPANY
-        - null
+        - smallBusiness
     TaxIdentityField:
       type: string
       enum:
@@ -29738,6 +29743,25 @@ components:
         - idNumber
         - withholdingFileNumber
         - vatFileNumber
+    SmallBusinessFigures:
+      type: object
+      nullable: true
+      properties:
+        capMinor:
+          type: integer
+          description: The yearly turnover cap in minor units (agorot), e.g. 12283300 = ₪122,833 (2026).
+        currency:
+          type: string
+          description: ISO 4217 of the cap.
+        taxableShare:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: The share of turnover that is taxed, 0..1 (0.7 = 70%).
+      required:
+        - capMinor
+        - currency
+        - taxableShare
     UpdateTaxIdentityRequest:
       type: object
       properties:
@@ -46564,7 +46588,7 @@ paths:
       tags:
         - Profiles
       summary: Create a standalone profile you own
-      description: "Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` answers the business-type question for a BUSINESS profile (CLIENT_IDENTITY on). MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it."
+      description: "Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` (and optionally `taxIdentity.incomeTaxTrack`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it."
       security:
         - session: []
         - deviceSession: []
@@ -62578,7 +62602,7 @@ paths:
       tags:
         - Tax identity
       summary: The business profile’s tax identity
-      description: Owners and co-owners. All null with version 0 until something is saved. The ID number appears as its last 4; `changedByAccountant` names the registration fields the accountant changed since the owner last opened Business details. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+      description: Owners and co-owners. All null with version 0 until something is saved. The ID number appears as its last 4; `changedByAccountant` names the registration fields the accountant changed since the owner last opened Business details. `smallBusiness` carries today's small-business track figures (cap and taxable share) from the jurisdiction pack, for the track's copy. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
       security:
         - session: []
         - deviceSession: []
@@ -62700,7 +62724,7 @@ paths:
       tags:
         - Tax identity
       summary: Answer the business-type question later
-      description: Owners and co-owners. /v1/me shows the profile LATER until a business type is given. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+      description: Owners and co-owners. /v1/me shows the profile LATER until the business type (and, for a licensed or exempt dealer, the income-tax track) is given. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
       security:
         - session: []
         - deviceSession: []

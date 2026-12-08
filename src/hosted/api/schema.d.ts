@@ -24470,7 +24470,7 @@ export interface paths {
         put?: never;
         /**
          * Create a standalone profile you own
-         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` answers the business-type question for a BUSINESS profile (CLIENT_IDENTITY on). MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it.
+         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` (and optionally `taxIdentity.incomeTaxTrack`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it.
          */
         post: {
             parameters: {
@@ -49275,7 +49275,7 @@ export interface paths {
         };
         /**
          * The business profile’s tax identity
-         * @description Owners and co-owners. All null with version 0 until something is saved. The ID number appears as its last 4; `changedByAccountant` names the registration fields the accountant changed since the owner last opened Business details. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+         * @description Owners and co-owners. All null with version 0 until something is saved. The ID number appears as its last 4; `changedByAccountant` names the registration fields the accountant changed since the owner last opened Business details. `smallBusiness` carries today's small-business track figures (cap and taxable share) from the jurisdiction pack, for the track's copy. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
          */
         get: {
             parameters: {
@@ -49460,7 +49460,7 @@ export interface paths {
         put?: never;
         /**
          * Answer the business-type question later
-         * @description Owners and co-owners. /v1/me shows the profile LATER until a business type is given. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+         * @description Owners and co-owners. /v1/me shows the profile LATER until the business type (and, for a licensed or exempt dealer, the income-tax track) is given. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
          */
         post: {
             parameters: {
@@ -55867,6 +55867,7 @@ export interface components {
             issuesInvoicesElsewhere?: boolean;
             taxIdentity?: {
                 businessType: components["schemas"]["BusinessType"];
+                incomeTaxTrack?: components["schemas"]["IncomeTaxTrack"];
             };
         };
         /** @enum {string} */
@@ -55879,6 +55880,8 @@ export interface components {
         };
         /** @enum {string} */
         BusinessType: "LICENSED" | "EXEMPT" | "COMPANY" | "PARTNERSHIP" | "NONPROFIT";
+        /** @enum {string} */
+        IncomeTaxTrack: "REGULAR" | "SMALL_BUSINESS" | "COMPANY";
         UpdateProfileResponse: {
             profile: components["schemas"]["HostedProfile"];
             typeChange: {
@@ -61113,7 +61116,7 @@ export interface components {
             legalName: string | null;
             tradeName: string | null;
             businessType: components["schemas"]["BusinessType"] & unknown;
-            incomeTaxTrack: components["schemas"]["IncomeTaxTrack"];
+            incomeTaxTrack: components["schemas"]["IncomeTaxTrack"] & unknown;
             companyNumber: string | null;
             idNumber: {
                 last4: string;
@@ -61136,11 +61139,18 @@ export interface components {
             changedByAccountant: components["schemas"]["TaxIdentityField"][];
             version: number;
             warnings: "WITHHOLDING_FILE_UNUSUAL"[];
+            smallBusiness: components["schemas"]["SmallBusinessFigures"];
         };
-        /** @enum {string|null} */
-        IncomeTaxTrack: "REGULAR" | "SMALL_BUSINESS" | "COMPANY" | null;
         /** @enum {string} */
         TaxIdentityField: "businessType" | "incomeTaxTrack" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber";
+        SmallBusinessFigures: {
+            /** @description The yearly turnover cap in minor units (agorot), e.g. 12283300 = ₪122,833 (2026). */
+            capMinor: number;
+            /** @description ISO 4217 of the cap. */
+            currency: string;
+            /** @description The share of turnover that is taxed, 0..1 (0.7 = 70%). */
+            taxableShare: number;
+        } | null;
         UpdateTaxIdentityRequest: {
             /** @description The registered name (at most 200 characters after trimming). Can’t be cleared once invoicing is set up. */
             legalName?: string | null;
