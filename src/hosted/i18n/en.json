@@ -1334,7 +1334,8 @@
         "R3": "No matching expense",
         "R4": "No receipt",
         "same": "Same amount",
-        "close": "Close amount"
+        "close": "Close amount",
+        "R9": "Business type not set"
       },
       "act": {
         "R1": "Delete copy",
@@ -1346,7 +1347,8 @@
         "R7a": "Use {b}",
         "R7c": "Choose category",
         "R7v": "Choose vendor",
-        "R7vat": "Add VAT"
+        "R7vat": "Add VAT",
+        "R9": "Set"
       },
       "dismiss": "Dismiss",
       "notMatch": "Not a match",
@@ -7037,6 +7039,54 @@
       "whichCard": "Which card?",
       "whichAccount": "Which account?",
       "oneOfMine": "One of mine"
+    },
+    "taxIdentity": {
+      "title": "Business details",
+      "type": "Business type",
+      "later": "Later",
+      "show": "Show",
+      "hide": "Hide",
+      "reload": "Reload",
+      "offline": "Offline",
+      "types": {
+        "LICENSED": "Licensed dealer",
+        "EXEMPT": "Exempt dealer",
+        "COMPANY": "Company",
+        "PARTNERSHIP": "Partnership",
+        "NONPROFIT": "Nonprofit"
+      },
+      "track": {
+        "title": "Income tax track",
+        "REGULAR": "Regular",
+        "REGULAR_line": "Tax on profit after expenses · full annual report",
+        "SMALL_BUSINESS": "Small business",
+        "SMALL_BUSINESS_line": "Small income, no employees · no full annual report",
+        "COMPANY": "Company"
+      },
+      "legalName": "Legal name",
+      "tradeName": "Trade name",
+      "companyNumber": "Company number (ח.פ.)",
+      "idNumber": "ID number (ת.ז.)",
+      "withholdingFile": "Withholding file",
+      "vatFile": "VAT file",
+      "diffVat": "Different VAT file number",
+      "vatOrCompany": "VAT file or company number",
+      "changedByAccountant": "Changed by your accountant",
+      "notSaved": "Not saved.",
+      "changedElsewhere": "Changed elsewhere.",
+      "saved": "Saved",
+      "errors": {
+        "TAX_ID_INVALID": "Not a valid number",
+        "ID_NUMBER_INVALID": "Not a valid ID number",
+        "WITHHOLDING_FILE_INVALID": "9 digits",
+        "FIELD_NOT_FOR_TYPE": "Not for this business type",
+        "ISSUER_FIELD_REQUIRED": "Needed for invoicing",
+        "unusual": "Usually starts with 9"
+      },
+      "prompt": {
+        "choose": "Choose one",
+        "save": "Save"
+      }
     }
   }
 }

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.339.0-mut1511
+  version: 1.340.0-mut1409
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9300,6 +9300,8 @@ components:
           type: integer
         R7:
           type: integer
+        R9:
+          type: integer
       required:
         - R1
         - R2
@@ -9308,6 +9310,7 @@ components:
         - R5
         - R6
         - R7
+        - R9
     BooksCheckLatest:
       type: object
       properties:
@@ -9426,7 +9429,8 @@ components:
         - R5
         - R6
         - R7
-      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality
+        - R9
+      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409)
     BooksCheckAction:
       type: string
       enum:
@@ -9438,6 +9442,7 @@ components:
         - DELETE_EXTRA
         - SET_FIELD
         - OPEN_EXPENSE
+        - OPEN_BUSINESS_DETAILS
     BooksCheckCandidate:
       type: object
       properties:

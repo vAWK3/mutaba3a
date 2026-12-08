@@ -10,7 +10,7 @@ export const KINDS = ['copy', 'match', 'unfiled', 'noreceipt', 'detail'] as cons
 export type Kind = (typeof KINDS)[number];
 
 /** Severity order of the groups: doubles overstate costs and VAT, then matches, then the rest (ux §5 decision 3). */
-export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail' };
+export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R9: 'detail' };
 
 /** Fix all takes only the sure copies, pairs and matches (the server's FIX_ALL_RULES, plan D3). */
 const FIX_ALL_RULES: ReadonlySet<BooksCheckRule> = new Set(['R1', 'R2', 'R5']);
@@ -41,7 +41,7 @@ export interface Side {
 
 /** The cause label (a label, not a sentence; ux §1) with its variables. */
 export interface Cause {
-  key: 'R1' | 'R2' | 'R5x' | 'R5s' | 'R6' | 'R7a' | 'R7c' | 'R7v' | 'R7vat' | 'R3' | 'R4' | 'same' | 'close';
+  key: 'R1' | 'R2' | 'R5x' | 'R5s' | 'R6' | 'R7a' | 'R7c' | 'R7v' | 'R7vat' | 'R9' | 'R3' | 'R4' | 'same' | 'close';
   vars?: Record<string, string>;
 }
 
@@ -52,6 +52,8 @@ export type RowAction =
   | { type: 'review'; labelKey: string; receiptId: string }
   /** Opens the expense's drawer (choose a category or a vendor). */
   | { type: 'expense'; labelKey: string; expenseId: string }
+  /** MUT-1409 (R9): opens the profile's Business details drawer. */
+  | { type: 'businessDetails'; labelKey: string }
   /** Files a picked file onto the expense. */
   | { type: 'addReceipt'; labelKey: string; expenseId: string }
   | { type: 'none' };
@@ -179,6 +181,8 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
       const sides = [expense(extra), expense(keep)];
       return done(sides[0]!, sides, { key: 'R6' }, { type: 'apply', labelKey: 'act.R6' });
     }
+    case 'R9':
+      return done(null, [], { key: 'R9' }, { type: 'businessDetails', labelKey: 'act.R9' });
     default: {
       // R7: details of one expense
       const id = str(args.expenseId) ?? finding.expenseIds[0] ?? '';
@@ -254,9 +258,9 @@ export function pageStateOf(latest: Pick<BooksCheckLatest, 'access' | 'run' | 'r
   return (latest.findings ?? []).length === 0 ? 'empty' : 'report';
 }
 
-/** `{ruleLower}` for the contract's enum: r1…r7. */
-export function ruleEvent(rule: BooksCheckRule): 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7' {
-  return rule.toLowerCase() as 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7';
+/** `{ruleLower}` for the contract's enum: r1…r7, r9. */
+export function ruleEvent(rule: BooksCheckRule): 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7' | 'r9' {
+  return rule.toLowerCase() as 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7' | 'r9';
 }
 
 /** The contract's bucket for a Fix all's size. */

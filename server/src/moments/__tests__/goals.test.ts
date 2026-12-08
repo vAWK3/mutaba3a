@@ -47,7 +47,8 @@ describe('the catalog and its goals', () => {
     const used = new Set(MOMENTS_CATALOG.moments.map((m) => m.goal));
     expect(Object.keys(GOAL_RULES).filter((id) => !used.has(id))).toEqual([]);
     const notComparable = MOMENTS_CATALOG.moments.filter((m) => m.class === 'discovery' && goalRuleOf(m)?.comparable === false).map((m) => m.id);
-    expect(notComparable).toEqual(['ask.app_lock']);
+    // ask.business_type (MUT-1409): saving the type on the card is the act, so the person's own answer is the measure.
+    expect(notComparable).toEqual(['ask.app_lock', 'ask.business_type']);
   });
 
   it('measures the goals the ticket names from the product’s tables', () => {

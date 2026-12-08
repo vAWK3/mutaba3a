@@ -474,6 +474,8 @@ export interface ProfileDrawerSearch {
   editProfile?: string;
   /** MUT-604: the accountant's schedule drawer of one profile (`?schedule=<profileId>`). */
   schedule?: string;
+  /** MUT-1409: the business profile's Business details drawer (`?businessDetails=<profileId>`). */
+  businessDetails?: string;
   /** MUT-964: the expense category editor: `1` the list, `new` the New category pane, a category id its Edit pane. */
   categories?: string;
   /** MUT-237: the account menu's Change password drawer. Named here, not a separate registry, because this is the
@@ -534,7 +536,7 @@ export interface ProfileDrawerSearch {
   /** MUT-1106: the pilot-end mail (or WhatsApp link) that opened the portal, `?pilot_mail=<stage>`; counted once, never acted on. */
   pilot_mail?: 'd30' | 'd14' | 'd7' | 'd1' | 'end' | 'grace_over';
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'thread'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'thread'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -602,6 +604,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     manageProfiles: flag(raw.manageProfiles),
     editProfile: id(raw.editProfile),
     schedule: id(raw.schedule),
+    businessDetails: id(raw.businessDetails),
     categories: categoriesPane(raw.categories),
     changePassword: flag(raw.changePassword),
     yourData: flag(raw.yourData),

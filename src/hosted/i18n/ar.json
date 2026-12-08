@@ -1386,7 +1386,8 @@
         "R3": "لا مصروف مطابق",
         "R4": "لا إيصال",
         "same": "المبلغ نفسه",
-        "close": "المبلغ قريب"
+        "close": "المبلغ قريب",
+        "R9": "نوع المصلحة غير محدد"
       },
       "act": {
         "R1": "احذف النسخة",
@@ -1398,7 +1399,8 @@
         "R7a": "اعتمد {b}",
         "R7c": "اختر فئة",
         "R7v": "اختر المورّد",
-        "R7vat": "أضف ض.ق.م"
+        "R7vat": "أضف ض.ق.م",
+        "R9": "حدّد"
       },
       "dismiss": "تجاهل",
       "notMatch": "ليست مطابقة",
@@ -7581,6 +7583,54 @@
       "whichCard": "أي بطاقة؟",
       "whichAccount": "أي حساب؟",
       "oneOfMine": "إحدى بطاقاتي"
+    },
+    "taxIdentity": {
+      "title": "تفاصيل المصلحة",
+      "type": "نوع المصلحة",
+      "later": "لاحقًا",
+      "show": "إظهار",
+      "hide": "إخفاء",
+      "reload": "إعادة التحميل",
+      "offline": "غير متصل",
+      "types": {
+        "LICENSED": "مشتغل مرخّص",
+        "EXEMPT": "مشتغل معفى",
+        "COMPANY": "شركة",
+        "PARTNERSHIP": "شراكة",
+        "NONPROFIT": "جمعية"
+      },
+      "track": {
+        "title": "مسار ضريبة الدخل",
+        "REGULAR": "عادي",
+        "REGULAR_line": "ضريبة على الربح بعد المصاريف · تقرير سنوي كامل",
+        "SMALL_BUSINESS": "صاحب مصلحة صغيرة",
+        "SMALL_BUSINESS_line": "دخل صغير، بلا موظفين · بلا تقرير سنوي كامل",
+        "COMPANY": "شركة"
+      },
+      "legalName": "الاسم القانوني",
+      "tradeName": "الاسم التجاري",
+      "companyNumber": "رقم الشركة (ח.פ.)",
+      "idNumber": "رقم الهوية",
+      "withholdingFile": "ملف الخصومات",
+      "vatFile": "ملف ضريبة القيمة المضافة",
+      "diffVat": "ملف ضريبة مختلف",
+      "vatOrCompany": "رقم المشتغل أو رقم الشركة",
+      "changedByAccountant": "غيّره المحاسب",
+      "notSaved": "لم يُحفَظ.",
+      "changedElsewhere": "تغيّر في مكان آخر.",
+      "saved": "تم الحفظ",
+      "errors": {
+        "TAX_ID_INVALID": "رقم غير صحيح",
+        "ID_NUMBER_INVALID": "رقم هوية غير صحيح",
+        "WITHHOLDING_FILE_INVALID": "9 أرقام",
+        "FIELD_NOT_FOR_TYPE": "لا يناسب نوع المصلحة",
+        "ISSUER_FIELD_REQUIRED": "مطلوب للفوترة",
+        "unusual": "يبدأ عادةً بالرقم 9"
+      },
+      "prompt": {
+        "choose": "اختر واحدًا",
+        "save": "حفظ"
+      }
     }
   }
 }

@@ -9,7 +9,9 @@ import { formatInstant } from '../../format/dates';
 import { ApiError, api, apiErrorReason, type IssuerDetails, type IssuingSettings, type IssuingSetup } from '../../api/client';
 import { countryName, countryOptions } from '../../data/countries';
 import { ErrorIcon } from '../../../components/icons/generated';
-import { profileKey } from '../../session/me';
+import { profileKey, useMeOrNull } from '../../session/me';
+import { clientIdentityOn, dealerTypeOf } from '../../data/taxIdentityRules';
+import { useTaxIdentity } from '../../data/taxIdentityQueries';
 import { completeNumber, useBusinessLookup } from '../../data/customerQueries';
 import { useIssuingStyles } from '../../data/issuedQueries';
 import { useAnswerNumbering, useSaveIssuer, useSaveIssuerDefaults, useSaveIssuerLogo } from '../../data/issuingQueries';
@@ -76,6 +78,10 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
   const t = useT();
   const { language } = useLanguage();
   const save = useSaveIssuer(profileId);
+  // MUT-1409 (ADR-474 d2): where the business type is answered, the dealer type is that answer: not asked a second time.
+  const me = useMeOrNull();
+  const identity = useTaxIdentity(profileId, me !== null && clientIdentityOn(me));
+  const answeredType = identity.data?.businessType ?? null;
   // MUT-740 (ADR-287): the country picks the rules; no default (billing's DR11), only a live one saves, and the first document locks it.
   const [country, setCountry] = useState(issuer?.country ?? '');
   const countryLive = country !== '' && setup.liveJurisdictions.includes(country);
@@ -134,7 +140,7 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
       country,
       vatId: number,
       legalName: form.legalName.trim(),
-      dealerType: form.dealerType,
+      dealerType: answeredType ? dealerTypeOf(answeredType) : form.dealerType,
       address: form.address.trim() || null,
       city: form.city.trim() || null,
       phone: form.phone.trim() || null,
@@ -185,13 +191,15 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
         </p>
       )}
       <Input id="issuer-legal-name" label={t('hosted.invoicing.details.legalName')} value={form.legalName} dir="auto" maxLength={200} onChange={set('legalName')} error={nameError} />
-      <Select id="issuer-dealer-type" label={t('hosted.invoicing.details.dealerType')} value={form.dealerType} onChange={set('dealerType')}>
-        {DEALER_TYPES.map((type) => (
-          <option key={type} value={type}>
-            {t(`hosted.invoicing.details.dealer.${type}`)}
-          </option>
-        ))}
-      </Select>
+      {!answeredType && (
+        <Select id="issuer-dealer-type" label={t('hosted.invoicing.details.dealerType')} value={form.dealerType} onChange={set('dealerType')}>
+          {DEALER_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {t(`hosted.invoicing.details.dealer.${type}`)}
+            </option>
+          ))}
+        </Select>
+      )}
       <Input id="issuer-address" label={t('hosted.invoicing.details.address')} value={form.address} dir="auto" maxLength={300} onChange={set('address')} />
       <Input id="issuer-city" label={t('hosted.invoicing.details.city')} value={form.city} dir="auto" maxLength={100} onChange={set('city')} />
       <div className="hp-setup-pair">

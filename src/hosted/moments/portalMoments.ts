@@ -24,6 +24,7 @@ export const PORTAL_SURFACE_MOMENT_IDS = [
   'ask.passkey',
   'ask.second_way_in',
   'ask.invite_accountant',
+  'ask.business_type',
   'notice.trial',
 ] as const;
 
@@ -49,6 +50,7 @@ export const PORTAL_MOMENTS: readonly PortalMomentDef[] = [
   { id: 'tip.scan', source: 'prompt', overlayOk: false },
   { id: INVITE_ACCOUNTANT_ID, source: 'prompt', overlayOk: false, named: false },
   { id: 'ask.passkey', source: 'client', overlayOk: false },
+  { id: 'ask.business_type', source: 'client', overlayOk: false },
   { id: 'notice.trial', source: 'client', overlayOk: true },
   { id: 'celebration.pilot_milestone', source: 'client', overlayOk: false },
 ];
@@ -67,6 +69,8 @@ export interface RenderFacts {
   usageAsk: boolean;
   /** The passkey card's own rule (`passkeySuggestionShows`). */
   passkeyDue: boolean;
+  /** MUT-1409: the business-type card's own rule (`typePromptDue`): an owned business profile still MISSING its type. */
+  businessTypeDue: boolean;
   /** The daily check-in card's own rule (`offerDue`). */
   checkinOfferDue: boolean;
   /** MUT-418's first-run trial step is due (`trialWelcomeDue`) and a profile is open. */
@@ -94,6 +98,7 @@ export function renderableNow(facts: RenderFacts, options: { ignoreDrawer?: bool
   if (facts.onHome && free) {
     out.add('tip.scan');
     if (facts.passkeyDue) out.add('ask.passkey');
+    if (facts.businessTypeDue) out.add('ask.business_type');
     if (facts.checkinOfferDue && facts.homeView === 'todo') out.add('ask.daily_checkin');
   }
   return out;

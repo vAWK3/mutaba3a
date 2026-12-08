@@ -9285,3 +9285,11 @@ Number: renumber at merge if another branch took 484. Amends ADR-477 (who may jo
 **Alternatives rejected:** a database count for the per-person cap (needs an index and a migration; the in-memory limiter matches every other cap while production is one instance); step-up on every settings save (staff change hours often; only retention deletes data); dropping unverified mail outright (a real person whose domain has no DMARC could never reach us; staff see it flagged instead).
 
 **Consequences:** API 1.339.0-mut1511. No migration. People whose mail domain publishes no DMARC record (or fails it) reach the desk only as "Sender not verified" threads with no acknowledgement; staff answer them by mail as usual.
+
+## ADR-474 amendment: the business type is asked at setup, once on Home, and missing is a Books check finding (MUT-1409, epic MUT-1400), 2026-12-08
+Basel's answers (inbox 2026-12-08): ask the income tax track too, as the step after a licensed or exempt dealer's type (Regular / Small business; a company's is its own, a partnership and a nonprofit have none); an onboarding moment makes existing profiles choose. Decisions that follow:
+1. **Setup:** the New profile drawer's «Business type» (plain noun) with Later · Create; Later is `POST …/tax-identity/later`. No small-business figures anywhere (MTB3A asks for the track only).
+2. **Existing profiles:** one Home card through the moments arbiter (`ask.business_type`, client detector `business_type_missing`, portal only, MUT-1222's budget). The profile's own state ends it (`taxIdentityState` ANSWERED or LATER), on every device.
+3. **Books check R9** `tax-identity-missing`: one SUGGESTED finding per business profile whose state is not ANSWERED, only while `client_identity` is on; no records named, so it never fingerprints on data; the fix opens Business details (`OPEN_BUSINESS_DETAILS`). R8 is MUT-1362's.
+4. **One question:** where the type is answered, invoicing's Details step stops asking the dealer type and sends the answer's dealer type (PARTNERSHIP → LICENSED), keeping ADR-474 d2's single source.
+5. **Labels:** one label per concept; the combined field is «VAT file or company number», separate fields «Company number (ח.פ.)» and «ID number (ת.ז.)».
