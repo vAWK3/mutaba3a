@@ -50,11 +50,11 @@ export function incomeCaptureRulesFor(writer: ProfileWriter, role: MembershipRol
  * agree; archived ones may be linked), plus: Owed requires a customer,
  * explicit or resolved from a project (MUT-65), and under `linked-required`
  * (MUT-61) Received does too — one Malafat has an ExternalReference for, so
- * Malafat can find and allocate the payment. MUT-1456 (ADR-475): the capture's
- * currency is no longer checked against the project's (`currency` is kept in the
- * signature for the callers); an Owed needs a project with a customer.
+ * Malafat can find and allocate the payment — in the matter's currency, when a
+ * matter is named (`currency` is only checked under `linked-required`).
+ * MUT-1456 (ADR-475): an Owed needs a project with a customer.
  */
-export async function resolveIncomeLinks(store: LedgerStore, organizationId: string, kind: IncomeKind, requested: IncomeLinks, _currency: string, rules: IncomeCaptureRules): Promise<IncomeLinks> {
+export async function resolveIncomeLinks(store: LedgerStore, organizationId: string, kind: IncomeKind, requested: IncomeLinks, currency: string, rules: IncomeCaptureRules): Promise<IncomeLinks> {
   const resolved = await resolveLinks(store, organizationId, requested);
   // MUT-1456 (ADR-475): an Owed sits only on a project with its own customer; a Received may sit on one with none.
   if (kind === 'owed' && resolved.projectId) {
@@ -71,7 +71,12 @@ export async function resolveIncomeLinks(store: LedgerStore, organizationId: str
   if (((kind === 'received' && rules.customer !== 'optional') || (kind === 'owed' && rules.owedNeedsMatter)) && resolved.customerId) {
     const references = await store.externalReferences.findByEntities(organizationId, 'CUSTOMER', [resolved.customerId]);
     if (!references.some((r) => r.provider === 'MALAFAT')) throw validationError('CUSTOMER_NOT_LINKED', 'This client is not linked to Malafat', { field: 'customerId' });
-    // MUT-1456 (ADR-475, amends ADR-218): no currency lock on a project; its figures are per currency.
+    // Malafat allocates only within a payment's currency, and a matter's receivables are in its currency: a capture in
+    // another currency could never be allocated to them. (A client-only capture is not checked — a client has no one
+    // currency — and a matter's currency can still change until it has an agreement; both accepted in the review.)
+    // MUT-1456 (ADR-475 decision 4): kept, as it only ever applied here; a person's own projects never had it.
+    const project = resolved.projectId ? await store.projects.getById(organizationId, resolved.projectId) : null;
+    if (project && project.currency !== null && project.currency !== currency) throw validationError('CURRENCY_MISMATCH', `This matter is in ${project.currency}`, { field: 'currency', projectCurrency: project.currency });
   }
   return resolved;
 }

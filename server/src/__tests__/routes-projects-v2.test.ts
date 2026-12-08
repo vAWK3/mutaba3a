@@ -278,7 +278,7 @@ describe('Income on a project with no customer', () => {
     const owed = await t.income({ kind: 'owed', projectId: trip.id, customerId: c.id });
     expect(owed.status).toBe(422);
     expect((await read(owed)).error.details).toMatchObject({ reason: 'PROJECT_CUSTOMER_MISMATCH' });
-    // No currency lock: an expense or income in any currency may sit on a matter (ADR-218 as amended).
+    // A person's own matter takes income in any currency (only a Malafat matter keeps its currency check, ADR-475).
     const m = await t.newProject({ name: 'Website', customerId: c.id, currency: 'USD' });
     expect((await t.income({ kind: 'received', projectId: m.id, currency: 'ILS' })).status).toBe(201);
   });
