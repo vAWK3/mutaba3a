@@ -3,7 +3,7 @@
 /* Topic list (step 1) and the topic chip (step 2) */
 .hp-support-topics { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .hp-support-topic { inline-size: 100%; min-block-size: 44px; text-align: start; }
-.hp-support-chip { display: inline-flex; align-items: center; gap: var(--space-1-5, 6px); min-block-size: 32px; padding-inline: var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--m-lavender); color: var(--m-lavender-ink); font-weight: var(--weight-bold); }
+.hp-support-chip { display: inline-flex; align-items: center; gap: var(--space-1-5); min-block-size: 32px; padding-inline: var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--m-lavender); color: var(--m-lavender-ink); font-weight: var(--weight-bold); }
 .hp-support-head { display: flex; align-items: center; gap: var(--space-2); margin-block-end: var(--space-3); }
 [dir="rtl"] .hp-support-flip { transform: scaleX(-1); }
 

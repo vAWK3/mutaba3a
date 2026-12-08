@@ -75,7 +75,7 @@ export function useAccountDrawers() {
 export function AccountDrawers() {
   const drawers = useAccountDrawers();
   const local = useIsLocalMode();
-  const signedOutAsk = useSignedOutSupport(local);
+  const signedOutAsk = useSignedOutSupport(local && !!drawers.state.ask); // asked only when an Ask is open: this device otherwise never touches the server
   // MUT-1384: Ask for help and a support thread, over any page (signed in, where the server has support on).
   if (drawers.state.ask || drawers.state.thread) return <SupportDrawers state={drawers.state} signedOutAsk={signedOutAsk} />;
   // MUT-674: a guide is static content, so it opens signed out too. Keyed by id: Back between two guides starts the second afresh.

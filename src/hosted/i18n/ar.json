@@ -7226,7 +7226,7 @@
       "item": "فاتورة {number}"
     },
     "support": {
-      "team": "دعم MTB3A",
+      "team": "دعم متابعة",
       "ask": {
         "title": "اطلب المساعدة",
         "topic": "عن شو بدك تسأل؟",
@@ -7296,7 +7296,7 @@
         "unread": "ردّ جديد"
       },
       "state": {
-        "replied": "ردّ دعم MTB3A",
+        "replied": "ردّ دعم متابعة",
         "repliedBy": "ردّ {name}",
         "closed": "مغلقة"
       },
