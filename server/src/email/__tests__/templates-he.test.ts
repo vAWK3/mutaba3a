@@ -96,6 +96,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: LINK },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['שלום סאמר,', 'נא לשלוח את הקבלות של התקופה.'], link: LINK, offLink: LINK },
+  'tax-identity-changed': { accountantName: 'Hadi Khatib', profileName: 'Sader Studio', fields: ['incomeTaxTrack', 'withholdingFileNumber'], link: LINK, offLink: LINK },
 };
 
 describe.each(TEMPLATE_IDS)('Hebrew template %s', (id) => {

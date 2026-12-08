@@ -347,6 +347,11 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/clients/numbering',
   'GET /v1/clients/{profileId}/next-number',
   'PUT /v1/clients/{profileId}/record',
+  // MUT-1410: the accountant's door to a client's tax identity (session-only, the client named in the path).
+  'GET /v1/clients/{profileId}/tax-identity',
+  'PUT /v1/clients/{profileId}/tax-identity',
+  'GET /v1/clients/{profileId}/tax-identity/id-number',
+  'POST /v1/clients/{profileId}/tax-identity/seen',
 ];
 
 /** MUT-560 (ADR-247): an owner's share links — session-only, no X-Mutaba3a-Profile. */

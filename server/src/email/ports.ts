@@ -1,4 +1,5 @@
 import type { UserLocale } from '../repositories/ports.js';
+import type { RegistrationField } from '../tax-identity/business-type.js';
 
 /**
  * MUT-359 (ADR-159 §5): the transactional-mail port. Callers name a template, a language and its variables; the
@@ -80,6 +81,8 @@ export const TEMPLATE_IDS = [
   'move-notice',
   // MUT-1233 (epic MUT-1222): the monthly product-news email, approved per month by an operator; an advertisement (s.30A).
   'product-news',
+  // MUT-1410 (epic MUT-1400, ADR-474 d5): the accountant changed the owner's business details (field names only).
+  'tax-identity-changed',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -390,6 +393,13 @@ export interface TemplateVars {
    */
   'accountant-message': { accountantName: string; lines: string[]; link: string; offLink: string };
   /**
+   * MUT-1410 (epic MUT-1400, ADR-474 d5): to every owner of a business profile when their accountant saves a change to its
+   * business details: who, which profile, and the names of the fields changed (never a value: no ID, company or file
+   * number). One mail per save that changed something. `link` opens Business details; `offLink` is the accountant-notices
+   * category's mail-off page.
+   */
+  'tax-identity-changed': { accountantName: string; profileName: string; fields: TaxIdentityMailField[]; link: string; offLink: string };
+  /**
    * MUT-535 (ADR-259): the monthly summary. `month` is the month reported; `asOf` the day owed and overdue are read on;
    * one panel per profile (never empty); `yearly` (MUT-531's line) the saving in minor units of the subscription's
    * currency and the Switch link, or null; `offLink` the opt-out page, `{portal}/mail-off#{token}`.
@@ -403,6 +413,9 @@ export interface TemplateVars {
   /** MUT-734 (ADR-291): a downgrade (or the move to Starter) was scheduled; the plan changes on `changesOn` (the period end). */
   'plan-change-scheduled': { plan: 'starter' | 'solo' | 'business' | 'firm'; changesOn: CalendarDay; manageLink: string };
 }
+
+/** MUT-1410: a field the tax-identity-changed mail names: a registration field or the trade name. */
+export type TaxIdentityMailField = RegistrationField | 'tradeName';
 
 /** MUT-535: an amount in one currency, as the API writes it (a canonical decimal); the template formats it. */
 export interface MailMoney {

@@ -6037,6 +6037,11 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `guides.test.ts`: neutral scenes carried over (six); the contract check counts portal and phone guides. `analytics-taxonomy.test.ts`: 2.47.0 pinned, the guide enum shape. `phone-guides.test.ts`: ten phone guides, new sha pin. `getStarted.test.ts`: expense and claude open their guides, scan and client do not. `howto.test.mjs`: 16 web guides are how-to pages, each prerendered.
 - QA: `portal.guides.promoted-guides-open`, `web-built.help.promoted-guide-pages` (passing); phone `ios.guides.sheet` gained a Scan step (to record).
 
+## MUT-1410 - the accountant's door to a client's tax identity (2026-12-08)
+- `routes-client-tax-identity.test.ts`: who may (ACTIVE grant; stranger, owner on this door, revoked grant, personal profile 404; API key 401/403; 402 past the free client books, nothing written); the owner's door refuses the accountant; the owner's rules and If-Match with `fieldChanges` by ACCOUNTANT and the owner's `changedByAccountant`; issuer mirroring; `…/id-number` audited as the accountant without the number; `changedByClient` (owner's registration fields only, not the trade name or the accountant's own edit), `seen` per accountant (a colleague still sees it, the desk row agrees), `seen` creating the record at version 1; one owner mail per changing save (field names, never a value, link, unsubscribe), none for a no-op save or an owner's edit, Arabic, mail-off; audit rows; the flag.
+- Mail tables: `templates.test.ts` (sample, en/ar subjects, details panel), `templates-he.test.ts`, `mailer.test.ts`; `route-security.test.ts` lists the four routes.
+- Not run by the builder: the full server and root suites (Sonnet pass). QA end to end is MUT-1412's `portal.client-details-edit` and `portal.client-changed-by-client`.
+
 ## MUT-1407 - client numbers (2026-12-08)
 - `numbering.test.ts` (nextFree, categories, defaults, overlap, out of range), `desk.test.ts` (`changedByClient`), `routes-client-records.test.ts` (who may, proposal, taken number and race, If-Match, no renumber on a type change, ranges, desk row fields, owners never see, audit without values, one read per list, flag off), store contract `store-contract-client-records.ts` (memory; Postgres with `MUTABA3A_TEST_DATABASE_URL`), purge catalogue, route security list.
 
