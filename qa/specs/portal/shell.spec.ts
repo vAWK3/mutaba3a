@@ -36,6 +36,9 @@ const C3 = customer(2).id;
 const DESTINATIONS = ['Home', 'Income', 'Expenses', 'Customers'] as const;
 const HEADING_OF: Record<(typeof DESTINATIONS)[number], string> = { Home: 'Home', Income: 'Income', Expenses: 'Expenses', Customers: 'Clients' };
 
+/** Account-level reads You › Account and You › App make; they name no profile. */
+const ACCOUNT_CALLS = /^\/v1\/(self-service|receipt-email)(\/|\?|$)/;
+
 function seeded() {
   return new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio'), office(OFFICE_B, 'Nour Accounting'), malafatFirm()],
@@ -65,11 +68,11 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     await api.open(page, '/');
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
   await step('Open Income from the pill: its overview is at /owed', async () => {
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
@@ -100,7 +103,7 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
   });
 
   await step('Visit Home and each destination in the pill', async () => {
-    const nav = page.getByRole('navigation', { name: 'Sections' });
+    const nav = page.getByRole('navigation', { name: 'Sections', exact: true });
     await expect(nav.getByRole('link')).toHaveText([...DESTINATIONS]);
     for (const destination of DESTINATIONS) {
       await nav.getByRole('link', { name: destination, exact: true }).click();
@@ -113,7 +116,7 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     await openYou(page, 'app');
     await page.getByRole('main').getByRole('button', { name: 'عربي' }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    const nav = page.getByRole('navigation', { name: AR.sections });
+    const nav = page.getByRole('navigation', { name: AR.sections, exact: true });
     await expect(nav.getByRole('link', { name: AR_HOSTED.destinations.customers, exact: true })).toBeVisible();
     await page.getByRole('button', { name: AR_HOSTED.special.label }).click();
     await page.getByRole('menuitem', { name: new RegExp(`^${AR_HOSTED.special.exchange.name}`) }).click();
@@ -122,11 +125,12 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
   });
 
   await step('Every figure came from this profile', async () => {
-    const profileCalls = api.log.filter((call) => call.path !== '/v1/me' && !call.path.startsWith('/v1/me/'));
+    const profileCalls = api.log.filter((call) => call.path !== '/v1/me' && !call.path.startsWith('/v1/me/') && !ACCOUNT_CALLS.test(call.path));
     expect(profileCalls.length).toBeGreaterThan(0);
     // A call names its profile in the X-Mutaba3a-Profile header, or in its path when the route is the profile's own (/v1/profiles/{id}/…, MUT-782).
     const inPath = (path: string) => path.startsWith(`/v1/profiles/${OFFICE_A}/`);
-    for (const call of profileCalls) expect(inPath(call.path) ? OFFICE_A : call.headers['x-mutaba3a-profile']).toBe(OFFICE_A);
+    const strays = profileCalls.filter((call) => (inPath(call.path) ? OFFICE_A : call.headers['x-mutaba3a-profile']) !== OFFICE_A).map((call) => call.path);
+    expect(strays).toEqual([]);
   });
 });
 
@@ -137,7 +141,7 @@ const ONE_LEVEL_IN = [
 
 test('from Income, the Owed list is one link away, lights Income and links back (Currency exchange and Documents moved: MUT-1430)', { tag: '@portal.shell.one-level-in' }, async ({ page, step }) => {
   const api = seeded();
-  const nav = page.getByRole('navigation', { name: 'Sections' });
+  const nav = page.getByRole('navigation', { name: 'Sections', exact: true });
   const main = page.getByRole('main');
 
   await step('Open Income signed in', async () => {
@@ -163,7 +167,7 @@ test('from Income, the Owed list is one link away, lights Income and links back 
   await step('A deep link to the Owed list lights Income, in Arabic too', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    const arNav = page.getByRole('navigation', { name: AR.sections });
+    const arNav = page.getByRole('navigation', { name: AR.sections, exact: true });
     await expect(arNav.getByRole('link', { name: AR_HOSTED.destinations.income, exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(main.getByRole('link', { name: AR_HOSTED.destinations.income, exact: true })).toBeVisible();
     await attachScreenshot(page, 'portal-shell-receivables-ar');
@@ -198,7 +202,7 @@ test('the ✦ Special corner opens a menu with Currency exchange and Groups, clo
     await page.getByRole('menuitem', { name: /^Currency exchange/ }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/conversions$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Currency exchange' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Sections' }).locator('[aria-current="page"]')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Sections', exact: true }).locator('[aria-current="page"]')).toHaveCount(0);
   });
 });
 
@@ -451,7 +455,7 @@ test('an account with no profile yet is offered New profile and Sign out', { tag
   await step('Sign in to an account with no profile', async () => {
     await api.open(page, '/');
     await expect(page.getByRole('heading', { name: "You don't have a profile yet" })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Sections' })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Sections', exact: true })).toHaveCount(0);
   });
 
   await step('New profile opens the New profile drawer', async () => {
@@ -715,7 +719,7 @@ test('the You island is the person only, opens You › Account lit, and a second
 
   await step('Open You again, then leave it from a tab', async () => {
     await island.click();
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income', exact: true }).click();
     await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/payments$`));
     await expect(island).not.toHaveAttribute('aria-current', 'page');
