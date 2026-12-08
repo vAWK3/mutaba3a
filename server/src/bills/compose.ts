@@ -37,7 +37,7 @@ export interface BillWriteBody {
 }
 
 /** A bill date: valid, within ten years either way of the profile's today (as an expense's, MUT-227/392). */
-function billDate(value: string, today: IsoDate, field: 'issueDate' | 'dueDate'): IsoDate {
+export function billDate(value: string, today: IsoDate, field: 'issueDate' | 'dueDate'): IsoDate {
   const date = assertIsoDate(value, field);
   assertNotAbsurdDate(date, today, field);
   assertNotTooOld(date, today, field);
@@ -52,12 +52,12 @@ function text(value: string | null | undefined): string | null | undefined {
   return trimmed === '' ? null : trimmed;
 }
 
-function assertDueAfterIssue(issueDate: IsoDate, dueDate: IsoDate): void {
+export function assertDueAfterIssue(issueDate: IsoDate, dueDate: IsoDate): void {
   if (compareIsoDates(dueDate, issueDate) < 0) throw validationError('DUE_BEFORE_ISSUE', 'The due date is before the issue date', { field: 'dueDate' });
 }
 
 /** The vendor a bill names: resolved (or created) as a vendor of the profile, exactly as an expense's (MUT-254). */
-async function resolveBillVendor(store: LedgerStore, organizationId: string, typed: string | undefined, details: VendorDetails | undefined, at: Date): Promise<{ vendor: string; vendorId: string }> {
+export async function resolveBillVendor(store: LedgerStore, organizationId: string, typed: string | undefined, details: VendorDetails | undefined, at: Date): Promise<{ vendor: string; vendorId: string }> {
   const name = (typed ?? '').trim();
   if (name === '') throw validationError('VENDOR_REQUIRED', 'A bill names its vendor', { field: 'vendor' });
   const resolved = await store.vendors.resolve({ organizationId, name, registrationNo: details?.registrationNo ?? null, phone: details?.phone ?? null, email: details?.email ?? null }, at);

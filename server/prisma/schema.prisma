@@ -233,6 +233,8 @@ model Organization {
   /// MUT-1296 (ADR-457): the business issues its invoices in another system (POS/ERP): no Issue offers, no To issue,
   /// the invoice inbox first. Only ever true on a BUSINESS profile (CHECK, raw SQL). Set by an owner or co-owner.
   issuesInvoicesElsewhere Boolean    @default(false)
+  /// MUT-1468 (epic MUT-1402): a new bill's due date defaults to its date plus these days. CHECK 0..365 (raw SQL).
+  billTermDays            Int        @default(30)
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
 
@@ -1850,6 +1852,8 @@ model Expense {
   statementLinkConfirmId String?               @db.Uuid
   /// MUT-1135: "No receipt": the person said this expense has none; it leaves Needs receipt.
   receiptWaived          Boolean               @default(false)
+  /// MUT-1468 (epic MUT-1402): how it was paid; null = not answered. A bill payment's expense carries the payment's method.
+  paidWith               PaymentMethod?
   /// MUT-307 (firm-books §5): only APPROVED rows count in money totals. PENDING and REJECTED rows list with their state.
   approval           ExpenseApproval  @default(APPROVED)
   /// MUT-307: who approved or rejected it, and when; null on a row nobody decided (no FK: a decision outlives the account).
@@ -2158,6 +2162,8 @@ model Bill {
   title              String?
   /// The vendor's own invoice number.
   reference          String?          @db.VarChar(120)
+  /// MUT-1468: the supplier invoice's allocation number (מספר הקצאה), nine digits (CHECK, raw SQL); copied onto what its payments post.
+  allocationNumber   String?          @db.VarChar(9)
   notes              String?
   categoryId         String?          @db.Uuid
   category           ExpenseCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)

@@ -1628,6 +1628,11 @@ export const HostedProfileSchema = z
      */
     issuesInvoicesElsewhere: z.boolean(),
     /**
+     * MUT-1468 (epic MUT-1402): a new bill's due date defaults to its date plus these days (0..365; 30 unless the owner
+     * changed it). Owners set it with PATCH /v1/profiles/{id} on a Business profile. Additive since 1.331.0-mut1468.
+     */
+    billTermDays: z.number().int().min(0).max(365),
+    /**
      * MUT-358 (ADR-160): whether this profile is entitled, and why. On GET /v1/me (and the sign-in responses) it is
      * always present: null only where billing doesn't apply (the portal's signed-out mode). POST/PATCH /v1/profiles
      * omit it; read /v1/me. Nothing enforces it until MUT-361. Additive since 1.42.0-mut358; older servers omit it.
@@ -2194,9 +2199,11 @@ export const UpdateProfileRequestSchema = z
     type: ProfileTypeSchema.optional(),
     /** MUT-1296: the business issues its invoices in another system. BUSINESS profiles only (409 NOT_BUSINESS). Additive since 1.316.0-mut1296. */
     issuesInvoicesElsewhere: z.boolean().optional(),
+    /** MUT-1468: a new bill's default due days, 0..365. BUSINESS profiles only (409 NOT_BUSINESS). Additive since 1.331.0-mut1468. */
+    billTermDays: z.number().int().min(0).max(365).optional(),
   })
   .strict()
-  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere' })
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere, billTermDays' })
   .openapi('UpdateProfileRequest');
 
 export const ProfileIdParamSchema = z.object({ profileId: z.string().uuid().openapi({ param: { name: 'profileId', in: 'path' } }) });
@@ -4557,6 +4564,13 @@ export const PaymentMethodSchema = z
   .enum(['CASH', 'BANK', 'CARD', 'CHEQUE'])
   .openapi('PaymentMethod', { description: 'How money moved. CARD and CHEQUE since 1.330.0-mut1448; readers accept values they do not know.' });
 
+/**
+ * MUT-1468: an expense's payment answer, the same values as PaymentMethod. Inline, not the registered component: a
+ * nullable ref would turn the shared PaymentMethod component itself nullable (the `terms` lesson). A card or account
+ * the payment names will be a sibling field (paymentAccountId), never a value here.
+ */
+const PaidWithSchema = z.enum(PaymentMethodSchema.options);
+
 // ---- MUT-478: the customer statement (ledger card) ----
 
 export const CustomerStatementQuerySchema = z.object({
@@ -5445,6 +5459,7 @@ export const ExpenseSchema = z
       .object({ billId: uuid, billPaymentId: uuid })
       .nullable()
       .openapi({ description: 'MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.222.0-mut665.' }),
+    paidWith: PaidWithSchema.nullable().openapi({ description: "MUT-1468: how it was paid (CASH, BANK, CARD, CHEQUE); null = not answered. A bill payment's expense reads its payment's method. Since 1.331.0-mut1468." }),
     version: z.number().int(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
@@ -5678,6 +5693,7 @@ export const CreateExpenseRequestSchema = z
     vat: ExpenseVatInputSchema.nullable().optional().openapi({ description: 'MUT-302: the VAT inside the amount. Absent or null records none. Since 1.92.0-mut302.' }),
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557.' }),
     occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059.' }),
+    paidWith: PaidWithSchema.nullable().optional().openapi({ description: 'MUT-1468: how it was paid. Absent or null records no answer. Since 1.331.0-mut1468.' }),
   })
   .strict()
   .openapi('CreateExpenseRequest');
@@ -5711,6 +5727,7 @@ export const UpdateExpenseRequestSchema = z
     vat: ExpenseVatInputSchema.nullable().optional().openapi({ description: 'MUT-302: absent keeps the treatment and rate (re-split when the amount changes); null clears it; an object sets it, split from the amount sent or the row\'s own. Since 1.92.0-mut302.' }),
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent keeps it; null clears it. Since 1.106.0-mut557.' }),
     occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: absent keeps it; null clears it; HH:MM sets it. Since 1.247.0-mut1059.' }),
+    paidWith: PaidWithSchema.nullable().optional().openapi({ description: 'MUT-1468: how it was paid; absent keeps it, null clears it. A PATCH with only paidWith is accepted in a closed month (it changes no money). Since 1.331.0-mut1468.' }),
   })
   .strict()
   .openapi('UpdateExpenseRequest');
@@ -7849,6 +7866,7 @@ export const BillSchema = z
     daysOverdue: z.number().int().nonnegative(),
     title: z.string().nullable(),
     reference: z.string().nullable().openapi({ description: 'The vendor\'s own invoice number' }),
+    allocationNumber: z.string().regex(/^\d{9}$/).nullable().openapi({ description: 'MUT-1468: the supplier invoice\'s allocation number (מספר הקצאה), brought by an expense made into this bill; every payment\'s expense carries it. Null = none. Since 1.331.0-mut1468.' }),
     notes: z.string().nullable(),
     categoryId: uuid.nullable(),
     receiptIds: z.array(uuid),
@@ -7900,6 +7918,15 @@ export const CreateBillRequestSchema = z
   })
   .strict()
   .openapi('CreateBillRequest');
+
+/** MUT-1468 (epic MUT-1402): "Not paid yet" on an expense already logged. */
+export const MakeBillFromExpenseRequestSchema = z
+  .object({
+    dueDate: IsoDateSchema.openapi({ description: "On or after the expense's date (422 DUE_BEFORE_ISSUE). Clients default it to the date plus the profile's billTermDays." }),
+    reference: billText(120).nullable().optional().openapi({ description: "The vendor's own invoice number" }),
+  })
+  .strict()
+  .openapi('MakeBillFromExpenseRequest');
 
 export const UpdateBillRequestSchema = z
   .object({

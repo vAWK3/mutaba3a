@@ -96,7 +96,8 @@ const FEE_PROPOSAL = cols<FeeProposalRecord>()({
 // MUT-308 (B308-16): a bill payment's link stays on the server too (bills are firm-only; the local records format is unchanged).
 // MUT-1135: so do the statement Confirm's links and the No receipt mark (statements are hosted only).
 // MUT-307: so does approval (firms only; a restored row reads APPROVED, ADR-099 amendment "approval").
-const EXPENSE = cols<Omit<ExpenseRecord, 'captureSource' | 'billPaymentId' | 'billId' | 'occurredTime' | 'statementConfirmId' | 'statementLinkConfirmId' | 'receiptWaived' | 'approval' | 'decidedByUserId' | 'decidedAt' | 'rejectionReason'>>()({
+// MUT-1468: so does the payment answer for now (the records format is unchanged; a restored row reads not answered).
+const EXPENSE = cols<Omit<ExpenseRecord, 'paidWith' | 'captureSource' | 'billPaymentId' | 'billId' | 'occurredTime' | 'statementConfirmId' | 'statementLinkConfirmId' | 'receiptWaived' | 'approval' | 'decidedByUserId' | 'decidedAt' | 'rejectionReason'>>()({
   id: true, organizationId: true, amountMinor: true, currency: true, occurredOn: true, title: true, vendor: true, notes: true, categoryId: true, customerId: true,
   projectId: true, createdByUserId: true, deletedAt: true, version: true, createdAt: true, updatedAt: true,
   // MUT-254

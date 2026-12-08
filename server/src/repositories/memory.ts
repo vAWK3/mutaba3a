@@ -687,6 +687,8 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-1296: Postgres' organizations_issues_elsewhere_business_check, checked before any write.
       const elsewhere = issuesElsewhereWrite(org, patch.profileType ?? from, patch.issuesInvoicesElsewhere);
       if (elsewhere === 'refuse') return { kind: 'not_business' };
+      // MUT-1468: the bill due days are a business profile's.
+      if (patch.billTermDays !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' };
       const typeChange = retype ? this.replaceCategories(id, preset ?? [], at) : null;
       // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
       if (org.ownerUserId === null) Object.assign(org, { ownerUserId, profileType: from });
@@ -694,6 +696,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.defaultCurrency !== undefined) org.defaultCurrency = patch.defaultCurrency;
       if (patch.profileType !== undefined) org.profileType = patch.profileType;
       if (elsewhere.value !== undefined) org.issuesInvoicesElsewhere = elsewhere.value;
+      if (patch.billTermDays !== undefined) org.billTermDays = patch.billTermDays;
       org.version += 1;
       const events = ownedProfileUpdatedAudit(id, { from, to: org.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 }, elsewhere.change);
       for (const event of events) await this.audit.append(event);
@@ -5357,6 +5360,28 @@ export class MemoryLedgerStore implements LedgerStore {
       await this.appendAudit(audit({ ...bill }));
       return { kind: 'created', bill: { ...bill } };
     },
+    createFromExpense: async (input, at, stillAllowed, audit) => {
+      const { organizationId, expenseId } = input;
+      const e = this.exps.get(expenseId);
+      if (!e || e.organizationId !== organizationId || e.deletedAt) return { kind: 'not_found' };
+      // The expense leaves its month and the bill enters the same one (its date is the expense's).
+      this.assertOpenMonths(organizationId, [e.occurredOn, input.bill.issueDate]);
+      if (e.version !== input.expectedVersion) return { kind: 'stale', currentVersion: e.version };
+      if (!stillAllowed({ ...e })) return { kind: 'refused', expense: { ...e } };
+      const receipts = [...this.expReceipts.values()].filter((r) => r.organizationId === organizationId && r.expenseId === expenseId && !r.deletedAt);
+      if (receipts.some((r) => r.status !== 'READY')) return { kind: 'receipt_not_ready' };
+      if (!this.vendorMap.has(input.bill.vendorId)) throw new ForeignKeyViolation('bills_vendorId_fkey');
+      if (input.bill.categoryId !== null && !this.expCats.has(input.bill.categoryId)) throw new ForeignKeyViolation('bills_categoryId_fkey');
+      const { allocationNumber, ...fields } = input.bill;
+      const bill: BillRecord = { id: randomUUID(), ...fields, ...(allocationNumber ? { allocationNumber } : {}), status: 'OPEN', paidMinor: 0n, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
+      assertBillColumns(bill);
+      if (allocationNumber) assertAllocationNumberColumn(allocationNumber);
+      this.billMap.set(bill.id, bill);
+      for (const r of receipts) Object.assign(r, { expenseId: null, billId: bill.id, filingStatus: 'FILED', version: r.version + 1 });
+      Object.assign(e, { deletedAt: at });
+      await this.appendAudit(audit({ ...bill }));
+      return { kind: 'created', bill: { ...bill }, receiptIds: receipts.map((r) => r.id) };
+    },
     getById: async (organizationId, id) => {
       const b = this.liveBill(organizationId, id);
       return b ? { ...b } : null;
@@ -5457,8 +5482,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.billPaymentMap.set(payment.id, payment);
       for (const [i, planned] of plan.allocations.entries()) {
         const bill = this.billMap.get(planned.billId)!;
-        const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: this.billVatPosted(bill.id), createdByUserId: input.createdByUserId });
-        const expense: ExpenseRecord = { id: randomUUID(), ...posting.expense, vendorId: bill.vendorId, allocationNumber: null, occurredTime: null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
+        const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: this.billVatPosted(bill.id), createdByUserId: input.createdByUserId, method: input.method });
+        const expense: ExpenseRecord = { id: randomUUID(), ...posting.expense, vendorId: bill.vendorId, occurredTime: null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
         assertExpenseVatColumns(expense);
         this.exps.set(expense.id, expense);
         const allocation: BillAllocationRecord = { id: randomUUID(), organizationId, billPaymentId: payment.id, billId: bill.id, amountMinor: planned.amountMinor, vatMinor: posting.vatMinor, expenseId: expense.id, createdAt: new Date(at.getTime() + i) };
@@ -5526,7 +5551,9 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.vendorId && !this.vendorMap.has(input.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
       // MUT-312 (§9.2): Postgres checks it under the org row's FOR SHARE; here nothing interleaves.
       this.assertOpenMonths(input.organizationId, [input.occurredOn]);
-      const record: ExpenseRecord = { id: randomUUID(), ...input, vendorId: input.vendorId ?? null, allocationNumber: input.allocationNumber ?? null, occurredTime: input.occurredTime ?? null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
+      // MUT-1468: `paidWith` only when answered, so a device's records keep their shape (absent reads not answered).
+      const { paidWith, ...fields } = input;
+      const record: ExpenseRecord = { id: randomUUID(), ...fields, ...(paidWith ? { paidWith } : {}), vendorId: input.vendorId ?? null, allocationNumber: input.allocationNumber ?? null, occurredTime: input.occurredTime ?? null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
       assertExpenseVatColumns(record);
       assertRejectionReasonColumn(record);
       assertAllocationNumberColumn(record.allocationNumber);
@@ -5585,6 +5612,13 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(e, definedOnly(patch));
       e.version += 1;
       e.updatedAt = at;
+      return { kind: 'updated', record: { ...e } };
+    },
+    setPaidWith: async (organizationId, id, expectedVersion, paidWith, at, own) => {
+      const e = this.exps.get(id);
+      if (!e || e.organizationId !== organizationId || e.deletedAt || !ownsRow(e, own)) return { kind: 'not_found' };
+      if (e.version !== expectedVersion) return { kind: 'stale', record: { ...e } };
+      Object.assign(e, { paidWith, version: e.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...e } };
     },
     softDelete: async (organizationId, id, at, receipts, own) => {

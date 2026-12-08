@@ -1,3 +1,4 @@
+import { billTermDaysOf } from './bills/term-days.js';
 import { approvalRequired } from './expenses/approval.js';
 import { maskApiKey } from './auth/api-key.js';
 import { addressOf } from './organization-address.js';
@@ -168,6 +169,8 @@ export function hostedProfileFor(
     hasLogo,
     // MUT-1296 (ADR-457): one fact for every member and accountant view; only ever true on a BUSINESS profile.
     issuesInvoicesElsewhere: profileTypeOf(organization) === 'BUSINESS' && organization.issuesInvoicesElsewhere === true,
+    // MUT-1468: the default "due in" days of a new bill.
+    billTermDays: billTermDaysOf(organization),
   };
 }
 
@@ -690,6 +693,8 @@ export function serializeExpense(e: ExpenseRecord, context: ExpenseContext) {
     decidedAt: iso(e.decidedAt ?? null),
     // MUT-308 (D7): "From bill …"; a device's records never carry the link (B308-16).
     postedBy: e.billPaymentId && e.billId ? { billId: e.billId, billPaymentId: e.billPaymentId } : null,
+    // MUT-1468: null = not answered; a bill posting carries its payment's method (bills/posting.ts).
+    paidWith: e.paidWith ?? null,
     version: e.version,
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
@@ -1010,6 +1015,7 @@ export function serializeBill(b: BillRecord, today: IsoDate, receiptIds: readonl
     daysOverdue: days,
     title: b.title,
     reference: b.reference,
+    allocationNumber: b.allocationNumber ?? null,
     notes: b.notes,
     categoryId: b.categoryId,
     receiptIds: [...receiptIds],

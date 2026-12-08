@@ -4,6 +4,7 @@ import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { assertIsoDate, assertNotAbsurdDate, assertNotTooOld, parseAmount, todayFor, validationError } from '../agreements/compose.js';
 import { payablesSummary } from '../bills/aging.js';
 import { allocationRefusal, assertBusinessProfile, prepareBillCreate, prepareBillPatch } from '../bills/compose.js';
+import { makeBillRefusal, makeBillRefused, prepareBillFromExpense } from '../bills/from-expense.js';
 import { decodeBillCursor, decodeBillPaymentCursor, encodeBillCursor, encodeBillPaymentCursor } from '../bills/cursor.js';
 import { compareIsoDates } from '../dates.js';
 import { ApiError } from '../errors.js';
@@ -23,6 +24,8 @@ import {
   BILLS_DESCRIPTION,
   CreateBillPaymentRequestSchema,
   CreateBillRequestSchema,
+  ExpenseIdParamSchema,
+  MakeBillFromExpenseRequestSchema,
   IfMatchHeaderSchema,
   ListBillPaymentsQuerySchema,
   ListBillsQuerySchema,
@@ -85,6 +88,39 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   }
 
   // ---- bills ----
+
+  // MUT-1468 (epic MUT-1402): "Not paid yet" on an expense already logged. Hosted only, as every bills route.
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/expenses/{expenseId}/make-bill',
+      tags: ['Expenses', 'Bills'],
+      summary: 'Make an expense that was not paid yet a bill (MUT-1468)',
+      description:
+        "One transaction: a Bill with the expense's vendor, amount, currency, VAT split, allocation number, category, title and notes, dated the expense's date and due on `dueDate`; the expense's receipts move to it; the expense is deleted (soft) and audited expense.made_bill. A bill is not spend until paid (ADR-360), so the money leaves the spent totals and shows in payables. Business profiles only (409 CONFLICT, details.reason NOT_A_BUSINESS). 409 CONFLICT, details.reason POSTED_BY_BILL (a bill payment's expense), FROM_STATEMENT (a bank statement row made or matched it), LINKED_TO_CUSTOMER or LINKED_TO_PROJECT (a bill has neither: remove the link first), NOT_APPROVED (a firm's waiting or rejected expense), RECEIPT_NOT_READY (an upload on it is unfinished), VERSION_MISMATCH (If-Match is stale); 409 PERIOD_CLOSED in a closed month; 422 VENDOR_REQUIRED without a vendor; 422 DUE_BEFORE_ISSUE. 403 without bills write (a firm's submitter, an accountant). A retry with the same Idempotency-Key answers the same bill. Since 1.331.0-mut1468.",
+      security: PERSON,
+      middleware: [requireScope('bills:write'), ifMatch(), idempotent(store, 'expenses.make-bill')] as const,
+      request: { params: ExpenseIdParamSchema, headers: IfMatchHeaderSchema.merge(IdempotencyHeaderSchema), body: jsonBody(MakeBillFromExpenseRequestSchema) },
+      responses: { 201: ok('The bill', BillSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user, now, today, requestId } = businessAuth(c);
+      const expense = await store.expenses.getById(organization.id, c.req.valid('param').expenseId);
+      if (!expense) throw new ApiError('NOT_FOUND', 'No such expense');
+      if (expense.version !== c.get('expectedVersion')) throw versionMismatch(expense.version);
+      const input = await prepareBillFromExpense(store, organization, user.id, today, expense, c.req.valid('json'), now);
+      const result = await store.bills.createFromExpense(input, now, (e) => makeBillRefusal(e) === null, (bill) => [
+        auditRow(organization, user.id, requestId, 'bill.created', 'bill', bill.id, { currency: bill.currency, dueDate: bill.dueDate, fromExpenseId: expense.id }),
+        { organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'expense.made_bill', entityType: 'expense', entityId: expense.id, metadata: { billId: bill.id }, requestId },
+      ]);
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such expense');
+      if (result.kind === 'stale') throw versionMismatch(result.currentVersion);
+      if (result.kind === 'refused') throw makeBillRefused(makeBillRefusal(result.expense) ?? 'POSTED_BY_BILL');
+      if (result.kind === 'receipt_not_ready') throw new ApiError('CONFLICT', 'A receipt on this expense is still uploading', { reason: 'RECEIPT_NOT_READY' });
+      return c.json(serializeBill(result.bill, today, result.receiptIds), 201);
+    },
+  );
 
   app.openapi(
     createRoute({
