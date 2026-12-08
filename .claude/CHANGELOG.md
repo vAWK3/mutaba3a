@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Hosted export keeps how it was paid and which account (MUT-1484, fix)
+**Why:** the Postgres export left `paidWith` and `paymentAccountId` off expenses and `paymentAccountId` off payments, so a hosted Download carried accounts (MUT-1482) but not the rows' links to them, unlike the memory store.
+- `prisma-records-export.ts`: `EXPENSE` selects `paidWith` and `paymentAccountId`, `PAYMENT` selects `paymentAccountId`; the "stays on the server" notes for them are gone.
+- A row with none reads null from Postgres where the memory store leaves the key off; both mean none, so the parity test treats null as absent for these two keys.
+- **Tests:** `store-records-export-parity.test` (expense paid by CARD with an account, payment into a BANK account, memory = Postgres, test:db), `hosted-export-parity.test` (the restored expense keeps `paidWith`); `prisma-records-export-columns.test` holds the new columns to the schema.
+**Files:** `server/src/repositories/prisma-records-export.ts`, the two test files above.
 ## 2026-12-08 — Records file download carries payment accounts (MUT-1482, fix)
 **Why:** MUT-1472 (format 31) added the `paymentAccounts` map but not to `SNAPSHOT_FIELDS`, so the hosted Download dropped a profile's cards and bank accounts and `codec.test` failed on mac-main; expenses and payments in the file still named accounts that were not there.
 - `paymentAccounts` joins `SNAPSHOT_FIELDS`; `recordsExport.profilePage` serves it in the memory store and Postgres (`PAYMENT_ACCOUNT` columns, archived ones too); `ProfileExportRecords` gains it.

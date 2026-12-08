@@ -168,6 +168,8 @@ describe('hosted export → local restore parity (MUT-325 AC1)', () => {
     expect(accounts(device.store).filter((a) => a[5] === false)).toHaveLength(1);
     const named = [...device.store.snapshot().maps.exps.values()].filter((e) => e.paymentAccountId);
     expect(named.map((e) => device.store.snapshot().maps.paymentAccounts.has(e.paymentAccountId!))).toEqual([true]);
+    // MUT-1484: the answer travels with the link.
+    expect(named.map((e) => e.paidWith)).toEqual(['CARD']);
   });
 
   it('the inbox comes back whole (local mode serves no inbox route, so compared row for row)', async () => {
