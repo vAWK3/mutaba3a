@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — The `support_reply` push is sent (MUT-1463, epic MUT-1238, ADR-476 item 10), API 1.335.0-mut1463
+**Why:** the phone's Help (MUT-1241) opens a thread from a push, but the server never sent one (ports.ts: "S2 sends it"). Basel wants the phone to react at once, app open or not.
+- When staff send a reply (not a note) on an account's thread, `SupportNotifier.staffReplied` also calls `PushService.notifyUser(userId, {kind:'support_reply', vars:{category:<index in SUPPORT_CATEGORIES>}, data:{threadId}})`. The push service adds `data.kind`. No text, no moment. Best effort (never fails the reply, mail goes first), silent while `SUPPORT_DESK_ENABLED` is off, nothing for a signed-out thread, nothing for a note; a person with no live phone gets nothing.
+- Files: `server/src/support/notify.ts`, `server/src/push/ports.ts` (comment), `server/src/__tests__/support-mail.test.ts` (4 tests), API version pins, `server/openapi/openapi.yaml` (version only).
+
 ## 2026-12-08 — Ask for help, Your questions and the thread in the portal (MUT-1384, epic MUT-1238, ADR-480), contract 2.48.0
 **Why:** the desk's API, mail and reply-by-email were built and dark; nobody could ask from the portal or see an answer. Basel picked alternative 2, "Ask on the page" (wireframes TFCV7xPQEuUJrJPLggiFad).
 - **Drawers over any page:** `?ask=help|guide|error` (+ `askGuide`, `askError`, `askCategory`) opens Ask; `?thread=<id>` opens a thread. Both are shell overlay keys (`data/filters.ts`), mounted by `AccountDrawers` through `support/SupportDrawers.tsx`, opened by `support/useSupportDrawers.ts`.

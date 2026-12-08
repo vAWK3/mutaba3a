@@ -15,7 +15,8 @@ import { staffNameOf } from './settings.js';
  *
  *   opened(thread)            the person's acknowledgement (the reply-by time only, never their text) and, for a P1 thread, an
  *                             alert to every operator (mail and push)
- *   staffReplied(thread, m)   the person gets the staff's reply as a mail (never for a note, never when a thread is closed), with
+ *   staffReplied(thread, m)   the person gets the staff's reply as a mail and, for an account, a `support_reply` push (MUT-1463; never
+ *                             for a note, never when a thread is closed), with
  *                             `Reply-To: reply+<token>@` so answering it lands in the thread (MUT-1242, ADR-477)
  *   nudged(thread, stage)     to the thread's owner, or every operator when nobody owns it: it is close to, or past, its time
  *
@@ -141,6 +142,13 @@ export function createSupportNotifier(deps: SupportNotifierDeps): SupportNotifie
           vars: { staffName, lines: linesOf(message.body), link: thread.userId ? personLink(ctx, thread) : null },
           idempotencyKey: `support-reply:${message.id}`,
         });
+      });
+      // MUT-1463: the phone hears of it at once, even with the app open (the app decides what to show). Account requesters
+      // only; the category label, never the text. The push service skips a person with no live phone.
+      if (!thread.userId) return;
+      const userId = thread.userId;
+      await guarded('reply push', async () => {
+        await push.notifyUser(userId, { kind: 'support_reply', vars: { category: SUPPORT_CATEGORIES.indexOf(thread.category) }, data: { threadId: thread.id } }, ctx.now);
       });
     },
 
