@@ -762,6 +762,14 @@ resource "google_cloud_run_v2_service" "api" {
             }
           }
         }
+        # MUT-1018: the server's receipt_ai_read event; the project key is public (phc_). Empty = nothing is sent.
+        dynamic "env" {
+          for_each = var.posthog_project_key != "" ? { POSTHOG_PROJECT_KEY = var.posthog_project_key } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         dynamic "env" {
           for_each = var.sentry_enabled ? { SENTRY_ENVIRONMENT = var.environment } : {}
           content {

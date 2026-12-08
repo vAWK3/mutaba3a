@@ -26,7 +26,8 @@ import { startServer } from './listen.js';
 import { createLogger } from './logger.js';
 import { shutdownAndFlush } from './observability/reporter.js';
 import { apiRelease, createSentryReporter, serverPackageVersion } from './observability/sentry-node.js';
-import { parseTelemetryFlag, SENTRY_ENABLED_FLAG, serverSentryEnabled } from './observability/telemetry-gate.js';
+import { parseTelemetryFlag, POSTHOG_ENABLED_FLAG, SENTRY_ENABLED_FLAG, serverPostHogEnabled, serverSentryEnabled } from './observability/telemetry-gate.js';
+import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
 import { SlidingWindowRateLimiter } from './rate-limit.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
@@ -292,9 +293,13 @@ const routeMeter = new RouteMeter({ sink: (deltas) => store.usage.addRouteUsage(
 const pushService = config.FCM_PROJECT_ID
   ? createPushService({ store, sender: new FcmPushSender({ projectId: config.FCM_PROJECT_ID, account: config.FCM_SERVICE_ACCOUNT_JSON ? parseServiceAccount(config.FCM_SERVICE_ACCOUNT_JSON) : undefined }), logger })
   : DISABLED_PUSH;
+// MUT-1018 (ADR-236): `receipt_ai_read` reaches PostHog only from a production API (POSTHOG_ENABLED overrides); otherwise a log line.
+const posthogKey = config.POSTHOG_PROJECT_KEY;
+const posthogEnabled = serverPostHogEnabled({ runtimeEnv: config.NODE_ENV, flag: parseTelemetryFlag(POSTHOG_ENABLED_FLAG, config.POSTHOG_ENABLED), key: posthogKey });
 const app = createApp({
   store,
   logger,
+  ...(posthogEnabled && posthogKey ? { receiptAiEvents: posthogReceiptAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,
   routeMeter,
   // MUT-710 (ADR-274 D4): its own key on production and staging (config refuses to start without it); elsewhere

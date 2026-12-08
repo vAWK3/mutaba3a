@@ -107,6 +107,12 @@ variable "sentry_enabled" {
   default     = false
 }
 
+variable "posthog_project_key" {
+  description = "MUT-1018 (ADR-236): the Mutaba3a PostHog project key (phc_..., public) for the API's receipt_ai_read event; sets POSTHOG_PROJECT_KEY. Empty (default) = nothing is sent. The API sends only from production."
+  type        = string
+  default     = ""
+}
+
 variable "receipts_library_enabled" {
   description = "MUT-255/389: sets RECEIPTS_LIBRARY=true on Cloud Run, which mounts the receipts library (/v1/receipts*) and makes deleting an expense keep its receipts To review. MUT-659: true by default, for everyone. Don't turn it off: To-review receipts would stay stored but unseen (DEPLOYMENT.md)."
   type        = bool

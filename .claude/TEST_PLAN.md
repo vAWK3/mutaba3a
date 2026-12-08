@@ -6107,3 +6107,7 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `server/src/__tests__/routes-self-service.test.ts`: `support` true with the desk on, false with it off and when absent; existing door bodies carry `support: false`.
 - `src/hosted/support/__tests__/useSignedOutSupport.test.tsx`: signed-out Ask shown on `support: true`; hidden on false, absent, unreachable, and while disabled.
 - QA: `portal.support.signed-out` (manual, covers the entry points).
+
+## MUT-1018 — server PostHog sink for receipt_ai_read (2026-12-08)
+- `server/src/observability/__tests__/posthog-gate.test.ts`: production sends, other environments do not, `false` forces off, `true` forces on, no key is off.
+- `server/src/receipts/ai/__tests__/posthog-events.test.ts`: EU endpoint and properties with `environment`, only the allowed properties (no receipt text), a failure never throws.
