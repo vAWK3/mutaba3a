@@ -485,8 +485,8 @@ test('saving an Owed offers its tax invoice, which takes the Owed over; the sett
     await income.getByRole('button', { name: 'Save income' }).click();
     await expect(toast).toContainText('Saved');
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
-    await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
+    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await toast.getByRole('button', { name: 'Issue a tax invoice' }).click();
     await expect(issue).toBeVisible();
     await expect(issue.getByRole('textbox', { name: 'Price', exact: true })).toHaveValue('2360.00');
@@ -666,7 +666,7 @@ test('Home’s To issue opens the documents due by client; Issue all issues one 
 
   await step('Choose See all in the To issue group', async () => {
     await page.getByRole('link', { name: 'See all documents to issue' }).click();
-    await expect(page).toHaveURL(new RegExp(`${toIssuePath}$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=to-issue$`));
     await expect(page.getByTestId(/^due-group-/).first()).toContainText('Client 1');
     const other = page.getByTestId(`due-group-${C2}`);
     await expect(other).toContainText('Attach an invoice issued elsewhere');

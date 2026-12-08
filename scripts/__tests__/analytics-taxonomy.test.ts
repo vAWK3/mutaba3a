@@ -120,6 +120,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.46.0': '97b9825af63031e8413cede24cb6107bdeffaa656038a7efef5e0c3130548dd3',
   // MUT-672: the guide enum lists the twelve guides promoted from the drafts (every portal or phone guide).
   '2.47.0': 'd4ba5eedf44b85c264db91b4e486686280b5f99ca4758473b70990033823daaa',
+  // MUT-1413 (epic MUT-1404): income_view_opened (portal): the view Income opened on.
+  '2.48.0': 'c1d98c156d30280478c58d40e82c90a21920f4d0ce5de83c1eb57ee2593c4399',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -305,6 +307,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       client_created: ['ios', 'android'],
       income_recorded: ['portal', 'ios', 'android'],
       expense_recorded: ['portal', 'ios', 'android'],
+      income_view_opened: ['portal'],
       // MUT-307: an owner or bookkeeper decided a waiting expense (portal only).
       expense_decided: ['portal'],
       // MUT-312: the month close (portal only).

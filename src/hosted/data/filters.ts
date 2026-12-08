@@ -337,6 +337,24 @@ export const parseReceivablesPage = (raw: Raw): ReceivablesPageSearch => ({ ...p
 export type PaymentsPageSearch = PaymentFilters & IncomeDrawerSearch;
 export const parsePaymentsPage = (raw: Raw): PaymentsPageSearch => ({ ...parsePayments(raw), ...parseIncomeDrawer(raw) });
 
+/**
+ * MUT-1413: Income is one page at `/owed` and its views are `?view=`. Owed (the default, so it has no key) · Received ·
+ * To issue · Documents. Owed and Received keep their own list filters (their `status` words differ), the other two have
+ * none, and every view carries the income drawers.
+ */
+export const INCOME_VIEWS = ['owed', 'received', 'to-issue', 'documents'] as const;
+export type IncomeView = (typeof INCOME_VIEWS)[number];
+export const DEFAULT_INCOME_VIEW: IncomeView = 'owed';
+
+export type IncomePageSearch = IncomeDrawerSearch & { view?: Exclude<IncomeView, 'owed'> } & Omit<ReceivableFilters, 'status'> &
+  Omit<PaymentFilters, 'status'> & { status?: ReceivableStatusFilter | PaymentStatusFilter };
+export const parseIncomeView = (raw: Raw): IncomeView => oneOf(raw.view, INCOME_VIEWS) ?? DEFAULT_INCOME_VIEW;
+export function parseIncomePage(raw: Raw): IncomePageSearch {
+  const view = parseIncomeView(raw);
+  const own = view === 'owed' ? parseReceivables(raw) : view === 'received' ? parsePayments(raw) : {};
+  return compact({ view: view === DEFAULT_INCOME_VIEW ? undefined : view, ...own, ...parseIncomeDrawer(raw) }) as IncomePageSearch;
+}
+
 /** Splits a page's search into the list's filters and the drawer state, so the list never sees the latter. */
 export function splitIncomeDrawer<T extends IncomeDrawerSearch>(search: T): { filters: Omit<T, keyof IncomeDrawerSearch>; drawer: IncomeDrawerSearch } {
   const { newIncome, settle, settleClient, applyPayment, income, payment, ...filters } = search;

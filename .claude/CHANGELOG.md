@@ -3,6 +3,16 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — One Income workspace: Owed · Received · To issue · Documents are views of one page (MUT-1413, epic MUT-1404)
+**Why:** income, owed and received are the same money at different moments; the accountant wants them on one page with the next step on each row. Stacked on MUT-1430 (`feature/mut-1430-shell`).
+- **Page:** `pages/income/IncomePage.tsx` at `/p/:id/owed` with `?view=received|to-issue|documents` (Owed has no key); chips in `IncomeViewSwitch.tsx` (Invoices stays the inbox's own page, `/owed/invoices`); `OwedStrip.tsx` (the per-currency strip, no client table) above the Owed list. Header: Issue document and Record income.
+- **Redirects:** `/receivables`, `/payments`, `/documents/issued`, `/documents/to-issue` redirect to their view with the search kept (ADR-192 E1). `/documents` (the files) and `/documents/issued/:id` stay.
+- **Next step:** `incomeViews.ts` `nextStepForOwed` / `nextStepForReceived`; the step that moves a row on is its primary button (`data-next-step`), the other buttons stay; a Received whose receipt is due offers Issue receipt (from the To issue list's data).
+- **Removed:** `OverviewPage`, `ReceivablesPage`, `PaymentsPage`, `DeeperLinks`, `incomeTabs.ts` (now `incomeViews.ts`), the Documents header and tabs inside Income.
+- **Analytics:** `income_view_opened {view}` (contract 2.48.0, portal; the phone's emit follows MUT-1441).
+- **Tests:** `incomeViews.test.ts`; release-qa `portal.income.views`; specs that used the old tabs, headings and addresses updated (not yet re-recorded).
+- **QA fix (qa-rejected):** four specs carried old expectations and now match the page: Received's table is named "Money in", Income's chips are tabs (`aria-selected`), the Home See all lands on `/owed?view=to-issue`, a client's back link reads "All clients".
+
 ## 2026-12-08 — Bills on every business profile, CARD and CHEQUE, paying a bill asks for its receipt (MUT-1448, epic MUT-1404, ADR-480), API 1.330.0-mut1448
 **Why:** Basel's pick 1 (A): Expenses are bills (payable) and receipts (paid) on every business profile; paying a bill asks for the קבלה; Needs receipt holds what is missing.
 - **Schema:** migration `20261208140000_mut1448_card_cheque_methods` (`PaymentMethod` + `CARD`, `CHEQUE`; additive).

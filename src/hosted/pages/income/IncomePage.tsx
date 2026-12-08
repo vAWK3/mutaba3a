@@ -1,0 +1,123 @@
+import { useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { Button } from '../../../components/ui/Button';
+import { useLanguage } from '../../../lib/i18n/core';
+import { Skeleton } from '../../components/QueryView';
+import { ADD_BUTTON_ATTR, IncomeDrawerHost } from '../../components/IncomeDrawerHost';
+import { IssueDocumentDrawer } from '../../components/IssueDocumentDrawer';
+import { splitIncomeDrawer, type DocumentFilters, type IncomePageSearch, type IncomeView, type PaymentFilters, type ReceivableFilters } from '../../data/filters';
+import { incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
+import { useCanIssue } from '../../data/issuingAccess';
+import { useIncomeViewOpened } from '../../analytics/incomeViewOpened';
+import { useProfile, useWriteGate } from '../../session/me';
+import { useIsLocalMode } from '../../session/mode';
+import { DocumentsList } from '../views/DocumentsList';
+import { DocumentsDuePage } from '../views/DocumentsDuePage';
+import { IssuedDocumentsPage } from '../views/IssuedDocuments';
+import { PaymentsList } from '../views/PaymentsList';
+import { ReceivablesList } from '../views/ReceivablesList';
+import { incomeViewAvailable, useIncomeViewFacts } from '../views/incomeViews';
+import { PageHeader } from '../views/shared';
+import { IncomeViewSwitch } from './IncomeViewSwitch';
+import { OwedStrip } from './OwedStrip';
+
+/**
+ * MUT-1413 (ADR-474): Income, one page at `/owed`. Owed · Received · To issue · Documents are its views (`?view=`),
+ * each the list it was before, drawn under one header with the two things Income does: Record income and Issue document.
+ * The old Receivables, Payments and documents addresses redirect here (router). Invoices (MUT-509) is the inbox's own page.
+ */
+interface IncomePageProps {
+  search: IncomePageSearch;
+  setSearch: (next: IncomePageSearch) => void;
+}
+
+export function IncomePage({ search, setSearch }: IncomePageProps) {
+  const profile = useProfile();
+  const { t } = useLanguage();
+  const navigate = useNavigate();
+  const facts = useIncomeViewFacts();
+  const requested: IncomeView = search.view ?? 'owed';
+  const view = incomeViewAvailable(requested, facts);
+  const { filters: listSearch, drawer } = splitIncomeDrawer(search);
+  const { view: _view, ...filters } = listSearch; // eslint-disable-line @typescript-eslint/no-unused-vars
+  // Every write to the URL keeps the view; the shell's keys travel with `setSearch` itself.
+  const go = (next: IncomePageSearch) => setSearch({ ...(view === 'owed' ? {} : { view }), ...next });
+  // MUT-361: nothing to add, settle or re-date on a read-only profile.
+  const { writable } = useWriteGate();
+  const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
+  const redate = redateAffordancesFor(profile, writable);
+  const canIssue = useCanIssue(profile) && facts.issuing && !facts.issuesElsewhere;
+  const [issuing, setIssuing] = useState(false);
+  const local = useIsLocalMode();
+  useIncomeViewOpened(view, local);
+
+  const openAdd = () => go({ ...filters, newIncome: view === 'received' && kinds.includes('received') ? 'received' : kinds.includes('owed') ? 'owed' : kinds[0] } as IncomePageSearch);
+  // The header copy carries ADD_BUTTON_ATTR (focus returns there after a save); an empty state reuses it without.
+  const addButton = (header: boolean) =>
+    kinds.length > 0 ? (
+      <Button variant="primary" size="sm" onClick={openAdd} {...(header ? { [ADD_BUTTON_ATTR]: '' } : {})}>
+        {t('hosted.income.add')}
+      </Button>
+    ) : undefined;
+
+  const waitsForSetup = requested === 'to-issue' && !facts.ready;
+  return (
+    <>
+      <PageHeader title={t('hosted.destinations.income')}>
+        <span className="hp-page-header-actions">
+          {canIssue && (
+            <Button variant="secondary" size="sm" onClick={() => setIssuing(true)} data-testid="issue-open">
+              {t('hosted.issue.open')}
+            </Button>
+          )}
+          {addButton(true)}
+        </span>
+      </PageHeader>
+      <IncomeViewSwitch active={view} />
+      {waitsForSetup ? (
+        <Skeleton />
+      ) : view === 'owed' ? (
+        <>
+          <OwedStrip filters={{ currency: filters.currency }} setFilters={(next) => go({ ...filters, ...next })} />
+          <ReceivablesList
+            filters={filters as ReceivableFilters}
+            setFilters={go}
+            addAction={addButton(false)}
+            onRecordPayment={canSettle ? (receivableId) => go({ ...filters, settle: receivableId } as IncomePageSearch) : undefined}
+            onRedate={redate.owed ? (receivableId) => go({ ...filters, income: receivableId } as IncomePageSearch) : undefined}
+          />
+        </>
+      ) : view === 'received' ? (
+        <PaymentsList
+          filters={filters as PaymentFilters}
+          setFilters={go}
+          addAction={addButton(false)}
+          onRedate={redate.payments ? (paymentId) => go({ ...filters, payment: paymentId } as IncomePageSearch) : undefined}
+        />
+      ) : view === 'to-issue' ? (
+        <DocumentsDuePage profile={profile} />
+      ) : facts.issuing ? (
+        <IssuedDocumentsPage profile={profile} />
+      ) : (
+        <FilesView />
+      )}
+      <IncomeDrawerHost profile={profile} drawer={drawer} onClose={() => go(filters as IncomePageSearch)} onOpen={(next) => go({ ...filters, ...next } as IncomePageSearch)} />
+      {issuing && (
+        <IssueDocumentDrawer
+          profile={profile}
+          onClose={() => setIssuing(false)}
+          onIssued={(doc) => {
+            setIssuing(false);
+            void navigate({ to: `/p/${profile.id}/documents/issued/${doc.id}`, search: { issued: true } } as never);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Where issuing is off, Documents is the profile's files, as it was. */
+function FilesView() {
+  const [filters, setFilters] = useState<DocumentFilters>({});
+  return <DocumentsList filters={filters} setFilters={setFilters} />;
+}

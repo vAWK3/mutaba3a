@@ -73,7 +73,7 @@ describe('Documents › To issue (MUT-660)', () => {
     expect(within(nablus).getByRole('button', { name: 'Attach' })).toBeInTheDocument();
     expect(within(nablus).getByTestId(`due-nfi-${E3}`)).toBeInTheDocument();
     expect(within(nablus).queryByTestId(`due-issue-all-${C2}`)).toBeNull();
-    expect(screen.getByRole('link', { name: 'To issue' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('tab', { name: 'To issue' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('AC7: Issue all confirms in place with the count, then issues the client’s items in one call', async () => {
@@ -279,9 +279,9 @@ describe('MUT-1296: the profile issues its invoices in another system', () => {
 
   it('P8: Documents › To issue sends a bookmark to Issued, and Documents has no To issue tab', async () => {
     const { router } = portal(TO_ISSUE, { 'GET /v1/me': () => ok(meWith(ELSEWHERE)), 'GET /v1/issued-documents': () => ok({ items: [], nextCursor: null }) });
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}/documents/issued`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}/owed`));
     expect(await screen.findByRole('link', { name: 'Issued' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'To issue' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'To issue' })).toBeNull();
   });
 
   it('P9: Issued keeps the history but has no New document while on', async () => {

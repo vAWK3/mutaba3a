@@ -53,22 +53,22 @@ export function inboxPortal(path: string, world: InboxWorld = {}) {
   return { api, ...renderPortal(path) };
 }
 
-const tabs = () => screen.findByRole('navigation', { name: 'Income sections' });
+const tabs = () => screen.findByRole('tablist', { name: 'Income sections' });
 
 describe('the Invoices tab (AC1, 1a)', () => {
   it("shows Owed and Invoices · N on an owner's Business profile, on both pages", async () => {
     const { user, router } = inboxPortal(OWED);
     const nav = await tabs();
-    expect(within(nav).getByRole('link', { name: 'Owed' })).toHaveAttribute('aria-current', 'page');
-    const invoices = await within(nav).findByRole('link', { name: 'Invoices · 9' });
+    expect(within(nav).getByRole('tab', { name: 'Owed' })).toHaveAttribute('aria-selected', 'true');
+    const invoices = await within(nav).findByRole('tab', { name: 'Invoices · 9' });
     await user.click(invoices);
     await waitFor(() => expect(locationOf(router)).toBe(INVOICES));
-    expect(within(await tabs()).getByRole('link', { name: 'Invoices · 9' })).toHaveAttribute('aria-current', 'page');
+    expect(within(await tabs()).getByRole('tab', { name: 'Invoices · 9' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('says only Invoices when nothing waits', async () => {
     inboxPortal(OWED, { counts: () => ok({ toReview: 0, reading: 0 }) });
-    expect(await within(await tabs()).findByRole('link', { name: 'Invoices' })).toBeInTheDocument();
+    expect(await within(await tabs()).findByRole('tab', { name: 'Invoices' })).toBeInTheDocument();
   });
 
   it.each<[string, InboxWorld]>([
@@ -81,7 +81,7 @@ describe('the Invoices tab (AC1, 1a)', () => {
     const { router } = inboxPortal(INVOICES, world);
     await waitFor(() => expect(locationOf(router)).toBe(OWED));
     await screen.findByRole('heading', { name: 'Income' });
-    expect(within(await tabs()).queryByRole('link', { name: /^Invoices/ })).toBeNull();
+    expect(within(await tabs()).queryByRole('tab', { name: /^Invoices/ })).toBeNull();
   });
 
   it('asks nothing on a Personal profile', async () => {
@@ -92,12 +92,12 @@ describe('the Invoices tab (AC1, 1a)', () => {
 
   it('keeps the tab, without a number, when the counts fail for another reason', async () => {
     inboxPortal(OWED, { counts: () => fail(500, 'UNKNOWN') });
-    expect(await within(await tabs()).findByRole('link', { name: 'Invoices' })).toBeInTheDocument();
+    expect(await within(await tabs()).findByRole('tab', { name: 'Invoices' })).toBeInTheDocument();
   });
 });
 
 describe('MUT-1296: Invoices first while the profile issues its invoices elsewhere (P11, S5)', () => {
-  const names = (nav: HTMLElement) => within(nav).getAllByRole('link').map((a) => a.textContent);
+  const names = (nav: HTMLElement) => within(nav).getAllByRole('tab').map((a) => a.textContent);
 
   it('switch on + inbox: Invoices · N then Owed, and the pill’s Income opens on Invoices', async () => {
     inboxPortal(OWED, { profile: { issuesInvoicesElsewhere: true } });

@@ -17,8 +17,8 @@ async function openPayments(page: Page) {
   await page.goto('/');
   await expect(page.getByRole('navigation', { name: 'Sections', exact: true })).toBeVisible();
   await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income', exact: true }).click();
-  await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
+  await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
 }
 
 async function addReceived(page: Page, amount: string) {
@@ -75,8 +75,8 @@ async function openSpecial(page: Page, row: string) {
 /** Documents is Income's last tab (MUT-1430). */
 async function openDocuments(page: Page) {
   await openSection(page, 'Income');
-  await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Documents' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
+  await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Documents' }).click();
+  await expect(page.getByRole('heading', { name: 'Issued documents' }).or(page.getByRole('table', { name: 'Documents' }))).toBeVisible();
 }
 
 /** Record an expense from the Expenses list. The first real category: a local person's categories are seeded in its language. */
@@ -156,8 +156,7 @@ test('Signed out, add a client from the picker, record money owed and part of it
   await step('Open the Owed list signed out', async () => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income' }).click();
-    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 
   await step('Add 900.00 owed by a client nobody has yet: Add client: Ramallah Bakery', async () => {
@@ -206,8 +205,7 @@ test('Signed out, add a client and a matter from the pickers, record money owed 
   await step('Open the Owed list signed out', async () => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income' }).click();
-    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 
   await step('Add income, Owed, 900.00, Add client: Ramallah Bakery', async () => {
@@ -326,7 +324,7 @@ test('Download my records, clear the site\'s data, restore the file, and every r
     await confirm.getByRole('button', { name: 'Replace' }).click();
     await expect(page.getByText('Records restored.')).toBeVisible();
     await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income', exact: true }).click();
-    await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
+    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
     await expect(paymentsTable(page)).toContainText('75.00');
   });
 
@@ -578,8 +576,7 @@ test('Signed out, one payment on a client’s page pays two money-owed entries, 
   await step('Open the portal signed out and record 900.00 and then 600.00 owed by a new client, Ramallah Bakery', async () => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income' }).click();
-    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await addOwed('900', 'Menu design', true);
     await addOwed('600', 'Shop sign', false);
   });
@@ -631,8 +628,7 @@ test('Signed out, money received earlier is applied to a client’s owed entry f
   await step('Open the portal signed out and record 900.00 owed by a new client, Ramallah Bakery', async () => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income' }).click();
-    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await addIncome('Owed', '900', 'Menu design', true);
   });
 

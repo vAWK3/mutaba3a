@@ -21,8 +21,8 @@ import { useLocalStop } from './session/localStop';
 import { ReloadToContinue } from './pages/auth/BootScreens';
 import { CrashCard } from './components/QueryView';
 import { reportBoundaryError } from './observability/errorReporting';
-import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseInvoicesPage, parseOverview, parseBillsPage, parsePaymentsPage, parseReceiptReview, parseReceiptsPage, parseReceivablesPage, parseReports, pickShellOverlay } from './data/filters';
-import { OverviewPage } from './pages/views/OverviewPage';
+import { legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseBillsPage, parseReceiptReview, parseReceiptsPage, parseReports, pickShellOverlay } from './data/filters';
+import { IncomePage } from './pages/income/IncomePage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
 import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
 import { HomePage } from './pages/views/HomePage';
@@ -31,8 +31,6 @@ import { GlancePage } from './pages/views/GlancePage';
 import { glanceShellProfile } from './data/verdict';
 import { ClientsPage } from './pages/views/ClientsPage';
 import { ClientDetailPage } from './pages/views/ClientDetailPage';
-import { ReceivablesPage } from './pages/views/ReceivablesList';
-import { PaymentsPage } from './pages/views/PaymentsList';
 import { DocumentsPage } from './pages/views/DocumentsList';
 import { ExpensesPage } from './pages/views/ExpensesList';
 import { ConversionsPage } from './pages/views/ConversionsList';
@@ -49,8 +47,7 @@ import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { YouPage } from './pages/you/YouPage';
 import { InvoicingSetupPage } from './pages/invoicing/InvoicingSetupPage';
 import { parseSetupStepSearch } from './components/setupHint';
-import { IssuedDocumentPage, IssuedDocumentsPage } from './pages/views/IssuedDocuments';
-import { DocumentsDuePage } from './pages/views/DocumentsDuePage';
+import { IssuedDocumentPage } from './pages/views/IssuedDocuments';
 import { EmployeesPage } from './pages/employees/EmployeesPage';
 import { parseEmployeesSearch } from './pages/employees/employeeRules';
 import { SharingPage } from './pages/sharing/SharingPage';
@@ -279,14 +276,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** Owed's overview (MUT-424), at `/owed` since MUT-657 gave home the bare path. */
-  const overviewRoute = createRoute({
+  /**
+   * MUT-1413: Income, one page at `/owed` (Owed's overview lived here since MUT-657). Owed · Received · To issue ·
+   * Documents are its views, `?view=`; the old addresses below redirect to them.
+   */
+  const incomeRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
     path: '/owed',
-    validateSearch: parseOverview,
-    component: function Overview() {
-      return <OverviewPage filters={omitShellOverlay(overviewRoute.useSearch())} setFilters={useReplaceSearch()} />;
+    validateSearch: parseIncomePage,
+    component: function Income() {
+      return <IncomePage search={omitShellOverlay(incomeRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
 
@@ -336,25 +336,21 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  const receivablesRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/receivables',
-    validateSearch: parseReceivablesPage,
-    component: function Receivables() {
-      return <ReceivablesPage search={omitShellOverlay(receivablesRoute.useSearch())} setSearch={useReplaceSearch()} />;
-    },
-  });
-
-  const paymentsRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/payments',
-    validateSearch: parsePaymentsPage,
-    component: function Payments() {
-      return <PaymentsPage search={omitShellOverlay(paymentsRoute.useSearch())} setSearch={useReplaceSearch()} />;
-    },
-  });
+  /**
+   * MUT-1413 (ADR-192 E1): Receivables, Payments, Issued and To issue are Income's views now. Their old addresses (the phone's
+   * links, mail, bookmarks) go on to the view with the search they came with, no history entry of their own.
+   */
+  const incomeViewRedirect = (path: string, view: IncomeView) =>
+    createRoute({
+      getParentRoute: () => profileRoute,
+      path,
+      beforeLoad: ({ location, params }) => {
+        const raw = location.search as Raw;
+        throw redirect({ to: '/p/$profileId/owed', params, search: { ...pickShellOverlay(raw), ...parseIncomePage({ ...raw, view }) } as never, replace: true });
+      },
+    });
+  const receivablesRoute = incomeViewRedirect('/receivables', 'owed');
+  const paymentsRoute = incomeViewRedirect('/payments', 'received');
 
   const documentsRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -366,16 +362,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** MUT-570: issued documents, a tab of Documents where issuing is on for the profile. */
-  const issuedRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/documents/issued',
-    validateSearch: (raw: Raw) => pickShellOverlay(raw),
-    component: function Issued() {
-      return <IssuedDocumentsPage profile={useProfile()} />;
-    },
-  });
+  /** MUT-570: issued documents, now Income's Documents view (MUT-1413). */
+  const issuedRoute = incomeViewRedirect('/documents/issued', 'documents');
 
   const issuedDocumentRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -388,16 +376,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** MUT-660: documents due, a tab of Documents where issuing is on for the profile. */
-  const toIssueRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/documents/to-issue',
-    validateSearch: (raw: Raw) => pickShellOverlay(raw),
-    component: function ToIssue() {
-      return <DocumentsDuePage profile={useProfile()} />;
-    },
-  });
+  /** MUT-660: documents due, now Income's To issue view (MUT-1413). */
+  const toIssueRoute = incomeViewRedirect('/documents/to-issue', 'to-issue');
 
   const expensesRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -933,7 +913,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       ...youProfilesRedirects.map((route) => route.noProfile),
       profileRoute.addChildren([
         homeRoute,
-        overviewRoute,
+        incomeRoute,
         invoicesRoute,
         reportsRoute,
         clientsRoute,
