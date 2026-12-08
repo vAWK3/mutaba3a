@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { MadeInCaption } from '../../components/MadeInCaption';
 import { useProfileDrawers } from '../../shell/ProfileDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -183,7 +183,16 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   );
 
   const patch = (change: Partial<ExpensesPageSearch>) => setFilters({ ...filters, ...change });
-  const openNew = () => setFilters({ ...filters, newExpense: true, expense: undefined });
+  // MUT-1419: Type it on the empty page's ways opens the form itself; Record expense opens the ways first.
+  const [typedFromWays, setTypedFromWays] = useState(false);
+  const openNew = () => {
+    setTypedFromWays(false);
+    setFilters({ ...filters, newExpense: true, expense: undefined });
+  };
+  const openTyped = () => {
+    setTypedFromWays(true);
+    setFilters({ ...filters, newExpense: true, expense: undefined });
+  };
   const openEdit = (row: ExpenseRow) => setFilters({ ...filters, expense: row.id, newExpense: undefined });
   const closeDrawer = () => setFilters({ ...filters, expense: undefined, newExpense: undefined });
   // An anchored list can't start at a record that no longer exists (the server would 404): drop the anchor with it.
@@ -205,7 +214,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   // MUT-1419: an empty page shows every way to log, once nothing waits in To review; a read-only profile has none to offer.
   const ways = useWaysToLog();
   const nothingWaiting = useExpenseViewFacts().toReview === 0;
-  const emptyAction = writable && nothingWaiting ? <WaysToLog onType={openNew} facts={ways} /> : recordButton;
+  const emptyAction = writable && nothingWaiting ? <WaysToLog onType={openTyped} facts={ways} /> : recordButton;
   // MUT-1432: the guide row sits under the ways to act while they are what the page shows (loaded, nothing in it, no filter, nothing waiting).
   const narrowed = isNarrowed(filters, { newExpense: undefined, expense: undefined, moveExpense: undefined });
   const guideState: EmptyGuideState = !rows || narrowed || queries.some((q) => q.isPending || q.isError) ? 'unknown' : rows.length > 0 ? 'data' : writable && nothingWaiting ? 'empty' : 'unknown';
@@ -273,6 +282,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           readOnly={!writable}
           onCreated={(id) => setFilters({ ...filters, expense: id, newExpense: undefined })}
           firm={profile.firm}
+          startTyping={typedFromWays}
           submitter={profile.role === 'SUBMITTER'}
           approvalOn={profile.requireApproval}
           defaultCurrency={profile.defaultCurrency}

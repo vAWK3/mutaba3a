@@ -12,9 +12,8 @@ const ISRACARD = { id: 'c0000000-0000-4000-8000-0000000000a1', kind: 'CARD' as c
 const LEUMI = { id: 'c0000000-0000-4000-8000-0000000000a2', kind: 'CARD' as const, label: 'Leumi Visa', tail: '9020' };
 
 type P = import('@playwright/test').Page;
-/** MUT-1419: Record expense opens on the ways to log; Type it continues into the form (a firm submitter has no ways: the form opens at once). The fixture confirms the save moment itself. The page's own Category filter sits behind the drawer, so the form is scoped to it. */
-const fillAndChooseCard = async (page: P, { ways = true } = {}) => {
-  if (ways) await page.getByTestId('way-type').click();
+/** MUT-1419: Record expense opens on the ways to log; the fixture chooses Type it and confirms the save moment itself. The page's own Category filter sits behind the drawer, so the form is scoped to it. */
+const fillAndChooseCard = async (page: P) => {
   const drawer = page.getByRole('dialog', { name: 'Record expense' });
   await drawer.getByPlaceholder('0.00').fill('12.50');
   await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
@@ -71,7 +70,7 @@ test('A firm submitter picks from the cards and never sees Add or Edit', { tag: 
 
   await step('Open Log expense as a firm submitter on a profile with two cards and choose Card', async () => {
     await api.open(page, NEW);
-    await fillAndChooseCard(page, { ways: false });
+    await fillAndChooseCard(page);
   });
   await step('Choose Change', async () => {
     await page.getByRole('button', { name: 'Change' }).click();
