@@ -505,7 +505,9 @@
       },
       "method": {
         "CASH": "Cash",
-        "BANK": "Bank transfer"
+        "BANK": "Bank transfer",
+        "CARD": "Card",
+        "CHEQUE": "Cheque"
       },
       "receivedFrom": "Received from",
       "receivedTo": "Received to",

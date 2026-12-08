@@ -1130,6 +1130,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1448 (ADR-480): Needs receipt lists direct expenses entered from this instant.
+        dynamic "env" {
+          for_each = var.needs_receipt_since != "" ? { NEEDS_RECEIPT_SINCE = var.needs_receipt_since } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-740 (ADR-287 D4): the countries whose invoicing rules are live; unset = Israel only (the server's default).
         dynamic "env" {
           for_each = upper(replace(var.invoicing_jurisdictions, " ", "")) == "IL" ? {} : { INVOICING_JURISDICTIONS = upper(replace(var.invoicing_jurisdictions, " ", "")) }

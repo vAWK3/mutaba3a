@@ -1,6 +1,7 @@
 import { assertIsoDate, assertNotAbsurdDate, assertNotTooOld, validationError } from '../agreements/compose.js';
 import { compareIsoDates, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
+import { isBusinessProfile } from '../personal-profile.js';
 import { assertCategoryChoosable, parseExpenseAmount } from '../expenses/compose.js';
 import { expenseVat, storedExpenseVat, type ExpenseVatInput } from '../expenses/vat.js';
 import { formatMoney, type Currency } from '../money.js';
@@ -12,9 +13,13 @@ import type { VendorDetails } from '../schemas.js';
  * that needs no lock runs here, before the store's transaction; the store re-checks what a concurrent write could change.
  */
 
-/** B308-1: bills are a firm feature (ADR-099 d1), refused elsewhere with an existing code and a reason. */
-export function assertFirm(organization: Pick<Organization, 'firmEnabledAt'>): void {
-  if (organization.firmEnabledAt === null) throw new ApiError('CONFLICT', 'Bills are for firm profiles', { reason: 'NOT_A_FIRM' });
+/**
+ * MUT-1448 (ADR-480, amends ADR-360 d1): bills are on every business profile (a firm, an owned Business profile, an
+ * operator's firm); a person's Personal profile keeps expenses only and answers 409 CONFLICT, reason NOT_A_BUSINESS.
+ * Who may write them is still the matrix's and, on a firm, MUT-305's role table.
+ */
+export function assertBusinessProfile(organization: Pick<Organization, 'personalOwnerUserId' | 'profileType'>): void {
+  if (!isBusinessProfile(organization)) throw new ApiError('CONFLICT', 'Bills are for business profiles', { reason: 'NOT_A_BUSINESS' });
 }
 
 export interface BillWriteBody {
