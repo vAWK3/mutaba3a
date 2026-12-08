@@ -6001,6 +6001,7 @@
         "one": "{count} needs a receipt",
         "other": "{count} need a receipt"
       },
+      "needsReceiptPer": "Need a receipt: {counts}",
       "select": {
         "all": "Select all",
         "row": "Select row",

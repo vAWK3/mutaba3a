@@ -1,8 +1,9 @@
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
-import type { Expense, StatementListItem } from '../../api/client';
+import type { Expense, NeedsReceiptPage as NeedsPage, StatementListItem } from '../../api/client';
 import { formatDay } from '../../format/dates';
 import { HomeGroup } from './HomeGroup';
+import { useNeedsCountLabels } from '../../data/needsReceiptCounts';
 
 /** How many entries the Needs receipt group names; See all opens the list. */
 export const NEEDS_RECEIPT_SHOWN = 3;
@@ -27,14 +28,14 @@ export function StatementToReviewGroup({ profileId, reads }: { profileId: string
 }
 
 /** Needs receipt (MUT-794): entries a statement made with no receipt yet: their count and the newest few, never an amount. */
-export function NeedsReceiptGroup({ profileId, count, items }: { profileId: string; count: number; items: Expense[] }) {
+export function NeedsReceiptGroup({ profileId, page, items }: { profileId: string; page: NeedsPage | undefined; items: Expense[] }) {
   const { t, language } = useLanguage();
-  const tp = useTp();
+  const { text, label } = useNeedsCountLabels(page);
   return (
     <HomeGroup
       title={t('hosted.statements.needs.title')}
-      count={count}
-      countLabel={tp('hosted.statements.needsReceiptN', count)}
+      count={text}
+      countLabel={label}
       seeAll={{ to: `/p/${profileId}/expenses/needs-receipt`, label: t('hosted.home.seeAll'), name: t('hosted.statements.needs.title') }}
     >
       <ul className="hp-home-people">

@@ -17,6 +17,9 @@ describe('expenseViewChips', () => {
       { value: 'needs', count: 2 },
     ]);
   });
+  it('shows Needs receipt\'s count per currency when the facts carry it (MUT-1487)', () => {
+    expect(expenseViewChips({ ...base, needs: 4, needsText: '3 ₪ · 1 $' }).at(-1)).toEqual({ value: 'needs', count: '3 ₪ · 1 $' });
+  });
   it('has no To review without the library, and no Needs receipt while nothing needs one', () => {
     expect(expenseViewChips({ ...base, library: false, needs: 0 }).map((c) => c.value)).toEqual(['receipts']);
   });

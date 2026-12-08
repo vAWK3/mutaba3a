@@ -2852,6 +2852,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/pages/views/BillsList.tsx` | `BillsPage` (route `/expenses/bills`) | `router.tsx` |
 | `src/hosted/pages/home/BillsDueGroup.tsx` | `BillsDueGroup({ profileId, bills, today })` on `HomeGroup` | `HomeTodo` |
 | `src/components/filters/SegmentedTabs.tsx` | gains `label` (the tab list's name) | Review receipt's Save as |
+| `src/components/filters/SegmentedTabs.tsx`, `src/hosted/pages/home/HomeGroup.tsx` | the count may be text ("3 ₪ · 1 $", MUT-1487); `data/needsReceiptCounts.ts` counts per currency | Expenses view chip, Home Needs receipt, Statements link |
 | `qa/support/billsApi.ts` | `FakeBills`, `stubBill`, `StubBill` (the bills routes in the QA fake) | `FakeApi`, `qa/specs/portal/bills.spec.ts` |
 | `src/hosted/components/CountingAmount.tsx` | `CountingAmount({ value, currency, delayMs? })`: a money figure that counts on the spring (minor units), a dash for null, a 150 ms fade under reduced motion; digits aria-hidden, the final figure in `.sr-only`, no live region (2026-11-29 art) | Record payment's Left after this, the bill drawer's Left |
 | `src/hosted/components/bills/BillStatePill.tsx` | `BillStatePill({ bill, today, swap? })`: the drawer's pill that turns to Paid in place after a payment (`.hp-bill-pill`) | `BillDrawer` |
