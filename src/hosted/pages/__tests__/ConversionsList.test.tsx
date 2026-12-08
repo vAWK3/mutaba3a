@@ -143,9 +143,10 @@ describe('ConversionsList', () => {
     expect(Array.from(filter.options).map((o) => o.value)).toContain('JOD');
   });
 
-  it('is one level in under Received, at the same URL (MUT-424)', async () => {
-    portal(`/p/${ORG_A}/payments`);
-    const deeper = await screen.findByRole('navigation', { name: 'More in Received' });
-    expect(within(deeper).getByRole('link', { name: /^Currency exchange/ })).toHaveAttribute('href', `/p/${ORG_A}/conversions`);
+  it('is a row of the ✦ Special menu, at the same URL, and lights no pill item (MUT-424, MUT-1430)', async () => {
+    const { user } = portal(`/p/${ORG_A}/payments`);
+    await user.click(await screen.findByRole('button', { name: 'Special features' }));
+    const menu = await screen.findByRole('menu', { name: 'Special features' });
+    expect(within(menu).getByRole('menuitem', { name: /^Currency exchange/ })).toHaveAttribute('href', `/p/${ORG_A}/conversions`);
   });
 });

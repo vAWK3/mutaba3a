@@ -24,7 +24,7 @@ export function BooksCheckPage() {
   if (!enabled) return <Navigate to={receipts} replace />;
   return (
     <>
-      <PageHeader title={t('hosted.destinations.spent')} />
+      <PageHeader title={t('hosted.destinations.expenses')} />
       <SectionTabs {...tabs} />
       <BooksCheck profileId={profile.id} readOnly={!writable} leaveTo={receipts} />
     </>

@@ -16,6 +16,12 @@ const LINA = person({ name: 'Lina Nasser', role: 'BOOKKEEPER', you: false, userI
 const PENDING = person({ name: 'maya@ledger.co', role: 'SUBMITTER', you: false, pending: true, kind: 'invitation', userId: null, invitationId: 'i-maya', expiresAt: '2026-12-10T10:00:00.000Z' });
 const OTHER_OWNER = person({ name: 'Omar Haddad', role: 'OWNER', you: false, userId: 'u-omar' });
 
+/** MUT-1430: Firm is a row in the profile chip's sheet, not a pill item. */
+async function firmRow(user: ReturnType<typeof renderPortal>['user'], chip: RegExp, sheet: string, name: string | RegExp) {
+  await user.click(await screen.findByRole('button', { name: chip }));
+  return within(await screen.findByRole('dialog', { name: sheet })).queryByRole('link', { name });
+}
+
 function portal(role: HostedProfile['role'], items: ProfileMember[], routes: Record<string, Handler> = {}) {
   let list = items;
   const stub = stubApi({
@@ -38,18 +44,19 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('who gets the page', () => {
-  it('an owner has Firm in the pill and the list', async () => {
-    portal('OWNER', [person({}), SAMI]);
+  it('an owner has Firm in the profile chip and the list', async () => {
+    const { user } = portal('OWNER', [person({}), SAMI]);
     expect(await screen.findByRole('heading', { level: 1, name: 'Members' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Firm' })).toHaveAttribute('href', `/p/${ORG_A}/firm`);
+    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Firm/)).toHaveAttribute('href', `/p/${ORG_A}/firm`);
     await screen.findByText('Sami Khoury');
     expect(row('Sami Khoury')).toBeInTheDocument();
   });
 
   it('a bookkeeper reads the same list with nothing to press', async () => {
-    portal('BOOKKEEPER', [person({ you: false }), LINA]);
+    const { user } = portal('BOOKKEEPER', [person({ you: false }), LINA]);
     await screen.findByText('Lina Nasser');
-    expect(screen.getByRole('link', { name: 'Firm' })).toBeInTheDocument();
+    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Firm/)).toBeInTheDocument();
+    await user.keyboard('{Escape}');
     expect(screen.queryByRole('button', { name: 'Invite' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
@@ -57,15 +64,15 @@ describe('who gets the page', () => {
   });
 
   it('a submitter has no Firm and goes back to Expenses', async () => {
-    const { router } = portal('SUBMITTER', []);
+    const { router, user } = portal('SUBMITTER', []);
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses`));
-    expect(screen.queryByRole('link', { name: 'Firm' })).not.toBeInTheDocument();
+    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Firm/)).toBeNull();
   });
 
   it('a profile where roles do not apply has no Firm', async () => {
-    const { router } = portal(null, []);
+    const { router, user } = portal(null, []);
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));
-    expect(screen.queryByRole('link', { name: 'Firm' })).not.toBeInTheDocument();
+    expect(await firmRow(user, /^Profile:/, 'Profiles', /^Firm/)).toBeNull();
   });
 });
 
@@ -239,9 +246,10 @@ describe('remove and revoke (AC4)', () => {
 describe('Arabic, first', () => {
   it('opens in Arabic with the recommended bookkeeper label (decision pending, MUT-298 Q2)', async () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
-    portal('OWNER', [person({}), LINA]);
+    const { user } = portal('OWNER', [person({}), LINA]);
     await screen.findByText('Lina Nasser');
-    expect(screen.getByRole('link', { name: 'المكتب' })).toBeInTheDocument();
+    expect(await firmRow(user, /^الملف:/, 'الملفات', /^المكتب/)).toBeInTheDocument();
+    await user.keyboard('{Escape}');
     expect(within(row('Lina Nasser')).getByRole('combobox')).toHaveDisplayValue('مسؤول الحسابات');
     expect(screen.getByRole('button', { name: 'دعوة' })).toBeInTheDocument();
   });

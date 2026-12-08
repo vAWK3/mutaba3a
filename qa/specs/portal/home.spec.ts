@@ -51,7 +51,7 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
     await api.open(page, '/');
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
-    await expect(nav.getByRole('link')).toHaveText(['Home', 'Income', 'Received', 'Spent', 'Clients']);
+    await expect(nav.getByRole('link')).toHaveText(['Home', 'Income', 'Expenses', 'Customers']);
     await expect(nav.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -190,7 +190,8 @@ test('home’s In & out: this month in and out per currency, with the ways to Ow
   });
 
   await step('Leave for Received and come back with Home: Receipts & to-dos opens', async () => {
-    await nav.getByRole('link', { name: 'Received', exact: true }).click();
+    await nav.getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
     await nav.getByRole('link', { name: 'Home', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     await expect(page.getByRole('button', { name: 'Receipts & to-dos' })).toHaveAttribute('aria-pressed', 'true');
@@ -259,7 +260,7 @@ test('Save an expense: the scan tip arrives as a card after Done, not a dialog, 
 
   await step('Open Home, then Spent through the pill, and choose Record expense', async () => {
     await api.open(page, HOME);
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Spent' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Expenses' }).click();
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await expect(page.getByRole('dialog', { name: 'Record expense' })).toBeVisible();
   });

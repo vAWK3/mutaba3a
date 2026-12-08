@@ -71,7 +71,7 @@ describe('Spent › Statements (MUT-793)', () => {
     expect(screen.getByText(/Card ••4821/)).toBeTruthy();
     on.unmount();
     portal(`${BASE}/groups`, { list: () => fail(404, 'NOT_FOUND') });
-    await screen.findByRole('link', { name: 'Expenses' });
+    await screen.findAllByRole('link', { name: 'Expenses' });
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Statements' })).toBeNull());
   });
 

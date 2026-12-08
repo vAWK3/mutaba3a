@@ -8,10 +8,10 @@ import { MalafatMembersSection } from '../components/MalafatMembersSection';
 import { ProfileLogo } from '../components/ProfileLogo';
 import { ScheduleEntryRow } from '../components/ScheduleEntryRow';
 import { SharingEntryRow } from '../components/SharingEntryRow';
-import { RowButton, RowGroup } from '../components/YouRows';
+import { RowButton, RowGroup, RowNavLink } from '../components/YouRows';
 import { YouAccountantMessagesRow } from '../components/YouAccountantMessagesRow';
 import { atProfileCap, canCreateProfile, profileMarkOf } from '../data/profileRules';
-import { maySeeMembers } from '../data/roleAccess';
+import { maySeeFirmPage, maySeeMembers } from '../data/roleAccess';
 import { useMe, useWritableFor } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { PROFILE_CHIP_ID, PROFILE_SHEET_ID } from './ProfileChip';
@@ -193,6 +193,12 @@ function ThisProfile({ profile, local }: { profile: HostedProfile; local: boolea
       {writable && (
         <RowGroup>
           <RowButton label={t('hosted.categories.title')} onClick={drawers.openCategories} />
+        </RowGroup>
+      )}
+      {/* MUT-1430: Firm left the pill; a firm's owner and bookkeeper open its page from here */}
+      {maySeeFirmPage(profile) && (
+        <RowGroup>
+          <RowNavLink label={t('hosted.shell.chip.firm')} to={`/p/${profile.id}/firm`} />
         </RowGroup>
       )}
       {/* MUT-596: the firm's members, read-only, when Malafat manages them; MUT-305: not for a firm submitter */}

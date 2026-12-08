@@ -69,7 +69,7 @@ export function StatementPage({ readId }: { readId: string }) {
   const read = useStatement(profile.id, readId);
   return (
     <>
-      <PageHeader title={t('hosted.destinations.spent')} back={{ to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.back') }} />
+      <PageHeader title={t('hosted.destinations.expenses')} back={{ to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.back') }} />
       <SectionTabs {...tabs} />
       <QueryView
         queries={[read]}

@@ -125,7 +125,7 @@ test('a new business profile opens with a one-line Malafat note', { tag: '@porta
   });
 
   await step('Go to Clients and back to the overview: the note is not shown again, and Clients adds no second suggestion', async () => {
-    await page.getByRole('link', { name: 'Clients' }).first().click();
+    await page.getByRole('link', { name: 'Customers' }).first().click();
     await expect(page.getByLabel('Search clients')).toBeVisible();
     await expect(page.getByRole('group', { name: EN.label })).toHaveCount(0);
     await page.goBack();

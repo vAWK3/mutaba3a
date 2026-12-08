@@ -204,7 +204,7 @@ describe('the second way in', () => {
 
     it('is not on Spent for a person who can see Home (it stays on Home, once)', async () => {
       portal(`/p/${ORG_A}/expenses`, submitterRoutes, malafatMade());
-      await screen.findByRole('heading', { level: 1, name: 'Spent' });
+      await screen.findByRole('heading', { level: 1, name: 'Expenses' });
       expect(screen.queryByText('Add a second way to sign in')).not.toBeInTheDocument();
     });
   });

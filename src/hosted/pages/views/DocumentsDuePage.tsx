@@ -57,7 +57,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const accountDrawers = useAccountDrawers();
   const mark = useMarkNotForInvoice(profile.id);
   const writable = useCanIssue(profile);
-  const back = useBackTo('clients');
+  const back = useBackTo('income');
 
   const nameOf = (customerId: string | null) => (customerId ? (names.data?.get(customerId)?.name ?? '—') : t('hosted.documentsDue.noClient'));
   const groups: Group[] = useMemo(() => {

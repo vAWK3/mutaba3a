@@ -212,7 +212,8 @@ test('A Malafat-fed profile’s income lists say why nothing can be added there'
   });
 
   await step('Payments says the same, with no Add income', async () => {
-    await page.getByRole('link', { name: 'Received', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Received' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
     await expect(note).toBeVisible();
     await expect(page.getByRole('button', { name: '+ Add income' })).toHaveCount(0);

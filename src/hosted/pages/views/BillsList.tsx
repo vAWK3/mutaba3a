@@ -41,7 +41,7 @@ export function BillsPage({ search, setSearch }: BillsPageProps) {
   if (!billsVisible(profile, local)) {
     return (
       <>
-        <PageHeader title={t('hosted.destinations.spent')} />
+        <PageHeader title={t('hosted.destinations.expenses')} />
         <SectionTabs {...tabs} />
         <Empty title={t('hosted.bills.notHere')} />
       </>
@@ -106,7 +106,7 @@ function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: H
 
   return (
     <>
-      <PageHeader title={t('hosted.destinations.spent')}>{addButton}</PageHeader>
+      <PageHeader title={t('hosted.destinations.expenses')}>{addButton}</PageHeader>
       <SectionTabs {...tabs} />
       <PayablesStrip summary={payables.data} currency={currency} />
       <div className="hp-strip-row hp-bills-bar">

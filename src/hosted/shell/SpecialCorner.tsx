@@ -1,0 +1,110 @@
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { Link } from '@tanstack/react-router';
+import { ConvertIcon, SpecialIcon, TripIcon } from '../../components/icons/generated';
+import { useT } from '../../lib/i18n/core';
+import type { HostedProfile } from '../api/client';
+import { useProfileDrawers } from './ProfileDrawers';
+import { specialItems, specialPath, type SpecialItem } from './specialItems';
+
+/**
+ * The ✦ Special corner (MUT-1430, ADR-474): a butter corner beside Reports that opens a menu, never a page. Each row is a
+ * link to a page that already has its own URL: an icon, a name and one line. The menu's state is the URL key `?special=1`
+ * (Back closes it, as `?profiles=1` does the chip's sheet). A popover under the corner on a desktop, a bottom sheet on a
+ * phone (one DOM, CSS decides). A menu: focus goes to the first row, the arrow keys walk the rows, Escape, Tab and a tap
+ * outside close it and give focus back to the corner. Nothing renders when no row applies.
+ */
+
+export const SPECIAL_CORNER_ID = 'hp-special';
+export const SPECIAL_MENU_ID = 'hp-special-menu';
+
+const ICONS = { convert: ConvertIcon, trip: TripIcon } as const;
+
+/** Where the menu's start edge and top go to sit under the corner; only the desktop layout reads them. */
+function cornerAnchor(): CSSProperties | undefined {
+  const corner = document.getElementById(SPECIAL_CORNER_ID);
+  if (!corner) return undefined;
+  const rect = corner.getBoundingClientRect();
+  const rtl = document.documentElement.dir === 'rtl';
+  return { '--hp-special-x': `${rtl ? window.innerWidth - rect.right : rect.left}px`, '--hp-special-top': `${rect.bottom + 8}px` } as CSSProperties;
+}
+
+export function SpecialCorner({ profile, first }: { profile: HostedProfile; first?: boolean }) {
+  const t = useT();
+  const drawers = useProfileDrawers();
+  const items = specialItems(profile);
+  if (items.length === 0) return null;
+  const open = drawers.state.special === true;
+  return (
+    <>
+      <button
+        type="button"
+        id={SPECIAL_CORNER_ID}
+        className={`hp-special hp-glass press${first ? ' hp-corner-first' : ''}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? SPECIAL_MENU_ID : undefined}
+        aria-label={t('hosted.special.label')}
+        onClick={() => (open ? drawers.close() : drawers.openSpecial())}
+      >
+        <span aria-hidden="true" className="hp-corner-icon">
+          <SpecialIcon size={20} />
+        </span>
+      </button>
+      {open && <SpecialMenu profileId={profile.id} items={items} />}
+    </>
+  );
+}
+
+function SpecialMenu({ profileId, items }: { profileId: string; items: SpecialItem[] }) {
+  const t = useT();
+  const drawers = useProfileDrawers();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [anchor] = useState(cornerAnchor);
+
+  const dismiss = useCallback(() => {
+    drawers.close();
+    document.getElementById(SPECIAL_CORNER_ID)?.focus();
+  }, [drawers]);
+
+  useEffect(() => {
+    panelRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }, []);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss();
+      return;
+    }
+    const rows = [...(panelRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const at = rows.indexOf(document.activeElement as HTMLElement);
+    const target =
+      event.key === 'ArrowDown' ? (at + 1) % rows.length : event.key === 'ArrowUp' ? (at - 1 + rows.length) % rows.length : event.key === 'Home' ? 0 : event.key === 'End' ? rows.length - 1 : -1;
+    if (target === -1) return;
+    event.preventDefault();
+    rows[target].focus();
+  };
+
+  return (
+    <div className="hp-sheet-layer">
+      <div className="hp-sheet-scrim" onClick={dismiss} aria-hidden="true" />
+      <div ref={panelRef} id={SPECIAL_MENU_ID} role="menu" aria-label={t('hosted.special.label')} className="hp-special-menu" style={anchor} onKeyDown={onKeyDown}>
+        {items.map((item) => {
+          const Icon = ICONS[item.icon];
+          return (
+            <Link key={item.id} to={specialPath(profileId, item.id)} role="menuitem" className="hp-special-row press">
+              <span className="hp-special-row-icon" aria-hidden="true">
+                <Icon size={20} />
+              </span>
+              <span className="hp-you-row-text">
+                <span className="hp-you-row-label">{t(`hosted.special.${item.id}.name`)}</span>
+                <small>{t(`hosted.special.${item.id}.sub`)}</small>
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
