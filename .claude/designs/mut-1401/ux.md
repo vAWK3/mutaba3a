@@ -1,6 +1,6 @@
 # MUT-1401 Money in: cheques received (MUT-1415 portal + phone ticket), UX
 
-epic-ops ux-architect, 2026-12-08. Inputs: `research.md`, `cheques.md` (model C1–C9, decided), `_ref-directives-mut-1417.md`
+epic-ops ux-architect, 2026-12-08. Inputs: `research.md`, `cheques.md` (model C1–C9, decided), `plan/mut-1417` `.claude/designs/mut-1417/directives.md`
 (D3, D4, G1, G2), MUT-1402 `ux.md` (pick A "How was it paid?", accounts pick B, "Into …" line), nav-shell `plan.md`
 (Income views Owed · Received · To issue · Documents, words option 1), `DESIGN.md`, the glossary input (Confluence
 MTB3A glossary 33849346 v10, "Money in"). Wireframes: `wireframes.html` (A, B, C; ar/en/he; light/dark; desktop, portal
