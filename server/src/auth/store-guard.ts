@@ -344,6 +344,14 @@ export const STORE_ACCESS: StoreAccess = {
     archive: { write: 'projects' },
     countActiveByCustomer: 'read',
     hasPostedActivity: 'read',
+    // MUT-1456 (ADR-475)
+    findActiveByName: 'read',
+    unarchive: { write: 'projects' },
+    entryCounts: 'read',
+    remove: { write: 'projects' },
+    // Moving entries is an expenses write (a submitter moves their own expenses onto a no-customer project); the route
+    // asks payments:write first when the call names an Owed or a Received.
+    setEntries: { write: 'expenses' },
   },
   // Links customers and projects alike (import); the two rows have the same columns.
   externalReferences: { link: { write: 'customers' }, findByExternalId: 'read', findByExternalIds: 'read', findByEntities: 'read' },
@@ -451,6 +459,7 @@ export const STORE_ACCESS: StoreAccess = {
     setOverride: { write: 'expenses' },
     clearOverride: { write: 'expenses' },
     overridesForExpense: { read: 'expenses' },
+    projectMap: { read: 'expenses' },
   },
   expenseCategories: {
     create: { write: 'expenses' },

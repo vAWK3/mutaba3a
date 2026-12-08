@@ -69,7 +69,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -193,6 +193,8 @@ export async function buildMe(
   invoiceCopiesOn = false,
   /** MUT-1240 (SUPPORT_DESK_ENABLED): `support` in features, so clients show Ask for help. */
   supportOn = false,
+  /** MUT-1456 (PROJECTS_V2, ADR-475): `projects_v2` in features, so the portal and the phone show projects instead of groups. */
+  projectsV2On = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -277,6 +279,8 @@ export async function buildMe(
   if (supportOn && !features.includes('support')) features.push('support');
   // MUT-1464 (ADR-479): the reply dot's source; one EXISTS, and no query at all while the desk is off.
   const supportUnread = supportOn ? await store.support.hasUnreadReply(user.id) : null;
+  // MUT-1456 (ADR-475): projects replace expense groups for everyone at once.
+  if (projectsV2On && !features.includes('projects_v2')) features.push('projects_v2');
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;

@@ -12,7 +12,7 @@ import { addDays, addMonths, compareIsoDates, daysBetween, endOfMonth, monthOf, 
 import { ApiError } from '../errors.js';
 import { formatMoney, type Currency } from '../money.js';
 import { currentProposal } from '../proposals/transitions.js';
-import type { AgreementRecord, FeeProposalRecord, InstallmentRecord, LedgerStore, Organization, ProjectRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { AgreementRecord, ExpenseCursor, ExpensePage, ExpenseRecord, FeeProposalRecord, InstallmentRecord, LedgerStore, Organization, ProjectRecord, ReceivableRecord } from '../repositories/ports.js';
 import { latestTerms, termsTimeline } from '../retainers/terms.js';
 import { ACTIVITY_RANGE_MAX_MONTHS, ActivitySummaryQuerySchema, ActivitySummarySchema, VerdictQuerySchema, VerdictSchema, CustomerIdParamSchema, CustomerSummarySchema, OrganizationSummarySchema, PeriodSummaryQuerySchema, PeriodSummarySchema, ProjectIdParamSchema, ProjectSummaryResponseSchema, SummaryCurrencyQuerySchema } from '../schemas.js';
 import type { Logger } from '../logger.js';
@@ -25,6 +25,9 @@ import { serializeFeeProposalSummary } from '../serializers.js';
 import { summarizeActivity } from '../summaries/activity.js';
 import { addBuckets, bucketize, countsOn, customerStatus, emptyBuckets, lastPaymentOn, oldestOverdueDueDate, projectFigures, unallocatedOf, type Buckets, type ProjectFigures } from '../summaries/compute.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
+import { COUNTED } from '../expenses/approval.js';
+import { projectFiguresByCurrency, serializeProjectCurrencyFigures } from '../projects/figures.js';
+import { legacyCurrencyOf } from '../projects/rules.js';
 import { PERSON_OR_MALAFAT } from './security.js';
 
 /** MUT-175: Reports reads a hosted profile's expenses too, so like /v1/summaries/expenses it is session-only. */
@@ -173,7 +176,7 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       if (!customer) throw new ApiError('NOT_FOUND', 'No such customer');
       const posting = lazyPostingOf(c, store);
       await postDueItems(posting.store, organization, today, now, posting.actor);
-      const projects = await listAll((cursor) => store.projects.list(organization.id, { customerId }, { limit: 200, cursor }));
+      const projects = await listAll((cursor) => store.projects.list(organization.id, { customerId, kind: 'all' }, { limit: 200, cursor }));
       const receivables = await listAll((cursor) => store.receivables.list(organization.id, { customerId }, { limit: 200, cursor }));
       const payments = await listAll((cursor) => store.payments.list(organization.id, { customerId, status: 'POSTED' }, { limit: 200, cursor }));
       const figures = new Map<string, ProjectView>();
@@ -184,12 +187,13 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       // MUT-488: so is an Owed on a matter in another currency — the matter's row counts only its own currency
       // (projectSummary), so the Owed counts here, in its own currency's block (ADR-004).
       // MUT-392 review: as on the organization summary, such an Owed dated ahead opens no block until its day.
-      const projectCurrency = new Map(projects.map((p) => [p.id, p.currency]));
+      // MUT-1456: a project with no fee currency lists under the profile's default currency, as its own summary does.
+      const projectCurrency = new Map(projects.map((p) => [p.id, legacyCurrencyOf(p, organization)]));
       const outsideRows = receivables.filter((r) => (r.projectId === null || r.currency !== projectCurrency.get(r.projectId)) && countsOn(r, today));
-      const currencies = [...new Set([...projects.map((p) => p.currency), ...payments.map((p) => p.currency), ...outsideRows.map((r) => r.currency)])].sort();
+      const currencies = [...new Set([...projectCurrency.values(), ...payments.map((p) => p.currency), ...outsideRows.map((r) => r.currency)])].sort();
       const blocks = currencies.map((currency) => {
         const fmt = (m: bigint) => formatMoney({ minor: m, currency: currency as Currency });
-        const own = projects.filter((p) => p.currency === currency);
+        const own = projects.filter((p) => projectCurrency.get(p.id) === currency);
         const b = addBuckets(
           own.reduce((acc, p) => addBuckets(acc, figures.get(p.id)!.figures.buckets), emptyBuckets()),
           bucketize(outsideRows.filter((r) => r.currency === currency), today),
@@ -198,7 +202,7 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
         // MUT-482: the block's buckets come from its matters' receivables in this currency plus outsideRows in it,
         // which together are every receivable of the customer in this currency, so the date reads them directly.
         const oldest = oldestOverdueDueDate(receivables.filter((r) => r.currency === currency), today);
-        return { currency: currency as Currency, ...bucketsWire(b, fmt), ...overdueSinceWire(oldest, today), unallocated: fmt(u.amount), status: customerStatus(b), projects: own.map((p) => projectWire(p, figures.get(p.id)!)) };
+        return { currency: currency as Currency, ...bucketsWire(b, fmt), ...overdueSinceWire(oldest, today), unallocated: fmt(u.amount), status: customerStatus(b), projects: own.map((p) => projectWire(p, currency, figures.get(p.id)!)) };
       });
       return c.json({ customerId, asOf: today, lastPaymentOn: lastPaymentOn(payments), currencies: blocks }, 200);
     },
@@ -209,8 +213,10 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       method: 'get',
       path: '/v1/summaries/projects/{projectId}',
       tags: ['Summaries'],
-      summary: 'One project: agreed / monthly, posted, paid, credited, buckets, pending installments and status',
-      description: 'In the project\'s currency only: an Owed on the project in another currency is left out here and counts in that currency\'s block of GET /v1/summaries/customers/{customerId} (MUT-488).',
+      summary: 'One project: its figures per currency, and (deprecated) agreed / monthly, posted, paid, credited, buckets, pending installments and status in one currency',
+      description:
+        'MUT-1456 (ADR-475): `byCurrency` holds one block per currency the project\'s entries use, never summed: income (billed Owed net of credits, plus the part of its Received no Owed holds; null where the currency has neither), expenses (approved), left (income − expenses; null with income) and owed (outstanding). ' +
+        'The other fields are deprecated and stay as they were for Malafat and phone builds before projects: in the project\'s currency only (the profile\'s default currency for a project with none); an Owed on the project in another currency is left out there and counts in that currency\'s block of GET /v1/summaries/customers/{customerId} (MUT-488).',
       security: [{ apiKey: [] }, ...PERSON_OR_MALAFAT],
       middleware: [requireScope('summaries:read')] as const,
       request: { params: ProjectIdParamSchema },
@@ -226,7 +232,15 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       await postDueItems(posting.store, organization, today, now, posting.actor);
       const receivables = await listAll((cursor) => store.receivables.list(organization.id, { projectId: project.id }, { limit: 200, cursor }));
       const figures = await projectSummary(organization, project, receivables, today);
-      return c.json({ ...projectWire(project, figures), asOf: today }, 200);
+      const legacy = { ...projectWire(project, legacyCurrencyOf(project, organization), figures), asOf: today };
+      // MUT-1456 (ADR-475): byCurrency counts expenses, which Malafat's key never reads (MUT-42), and only with PROJECTS_V2.
+      if (!c.get('projectsV2') || c.get('auth').kind === 'apiKey') return c.json(legacy, 200);
+      const [payments, expenses] = await Promise.all([
+        listAll((cursor) => store.payments.list(organization.id, { projectId: project.id, status: 'POSTED' }, { limit: 200, cursor })),
+        projectExpenses(store, organization.id, project.id),
+      ]);
+      const byCurrency = projectFiguresByCurrency({ receivables, payments, expenses, superseded: figures.superseded }, today).map(serializeProjectCurrencyFigures);
+      return c.json({ ...legacy, byCurrency }, 200);
     },
   );
 
@@ -351,11 +365,26 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
     }
     // MUT-488: a project's figures are formatted in its currency, so they count only its receivables in that currency;
     // an Owed on it in another currency counts in the customer summary's block for that currency instead.
-    const inCurrency = receivables.filter((r) => r.currency === project.currency);
-    return { figures: projectFigures({ agreements, installments, receivables: inCurrency, monthlyMinor, today }), proposal: currentProposal(proposals) };
+    const legacyCurrency = legacyCurrencyOf(project, organization);
+    const inCurrency = receivables.filter((r) => r.currency === legacyCurrency);
+    // MUT-444: Owed rows a correction replaced carry no figure, in the per-currency blocks either (MUT-1456).
+    const superseded = new Set(installments.filter((i) => i.voidedAt !== null && i.receivableId !== null).map((i) => i.receivableId!));
+    return { figures: projectFigures({ agreements, installments, receivables: inCurrency, monthlyMinor, today }), proposal: currentProposal(proposals), superseded };
   }
 
   return app;
+}
+
+/** MUT-1456: a project's approved expenses, every page (the expenses list keeps its own cursor). */
+async function projectExpenses(store: LedgerStore, organizationId: string, projectId: string): Promise<ExpenseRecord[]> {
+  const rows: ExpenseRecord[] = [];
+  let cursor: ExpenseCursor | null = null;
+  do {
+    const page: ExpensePage = await store.expenses.list(organizationId, { projectId, ...COUNTED }, { limit: 200, cursor });
+    rows.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return rows;
 }
 
 /** A duration for a log line: milliseconds to the tenth. */
@@ -374,14 +403,16 @@ function overdueSinceWire(oldest: IsoDate | null, today: IsoDate) {
 interface ProjectView {
   figures: ProjectFigures;
   proposal: FeeProposalRecord | null;
+  superseded: ReadonlySet<string>;
 }
 
-function projectWire(project: ProjectRecord, view: ProjectView) {
+/** ADR-218's one-currency wire, in `currency` (the project's, or the profile's default for a project with none, MUT-1456). */
+function projectWire(project: ProjectRecord, currency: string, view: ProjectView) {
   const f = view.figures;
-  const fmt = (m: bigint) => formatMoney({ minor: m, currency: project.currency as Currency });
+  const fmt = (m: bigint) => formatMoney({ minor: m, currency: currency as Currency });
   return {
     projectId: project.id,
-    currency: project.currency as Currency,
+    currency: currency as Currency,
     kind: f.kind,
     agreed: f.agreedMinor === null ? null : fmt(f.agreedMinor),
     monthly: f.monthlyMinor === null ? null : fmt(f.monthlyMinor),

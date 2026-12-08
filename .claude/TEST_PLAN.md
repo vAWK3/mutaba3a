@@ -6042,3 +6042,11 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `__tests__/support-inbound.test.ts` (webhook + inline task, memory store): Reply-To token and rotation, token match, sender mismatch (flagged, original untouched), stale token, known and unknown sender at `support@` with acknowledgement, attachment line, duplicate Message-ID, auto-replies and bounces, rate limit, history-only drop, dark (410) and `dev-inbound`.
 - `inbound-mail.test.mjs`: the Worker accepts `support@` and `reply+<32 hex>@`.
 - QA: `portal-selfservice.support.reply-by-email` (spec passes lint; not recorded).
+## MUT-1456: projects (server), partial behind PROJECTS_V2 (2026-12-08)
+- Flag off: `routes-projects-v2.test.ts` "PROJECTS_V2 off: projects act exactly as before"; the rest of the file runs with it on (memory store). Branch `feature/mut-1456-projects-full` holds the Postgres-dependent tests below (Prisma contract, `migration-mut1456.test.ts`).
+- `server/src/__tests__/routes-projects-v2.test.ts` (17): no-customer create, the key still needs customer and currency, fees need a customer and a currency, dates, names per customer, the 200 cap, `byCurrency` (two currencies, income null for a cost-only one, old fields kept), entries add/move/undo and refusals, a SUBMITTER's own expenses onto no-customer projects only, delete when empty, archive and bring back, `kind`, Owed/Received on a no-customer project, `PROJECTS_V2` off/on (410 + `projects_v2`).
+- `store-contract-projects-v2.ts` on memory and Prisma (test:db): create, names index, cap and bring back, `kind`, `setEntries` (fill customer, moved, undo, all-or-nothing), entry counts and remove.
+- `migration-mut1456.test.ts`: the re-run SQL is the migration's verbatim; test:db scenario (window members, kept, left out, matter wins, two groups → shorter window, open-ended window end, deleted group, name clash, re-run unchanged, index). The same scenario was run on PGlite (Postgres 16) while building.
+- Local mode: `src/hosted/local/__tests__/migrations-projects-v2.test.ts` (29 → 30: dates and notes; groups stay), format fingerprint.
+- QA (portal/phone tickets): `portal.projects.*`, `ios.projects.*`.
+

@@ -218,6 +218,9 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   const group = await store.expenseGroups.create({ organizationId: org, name: 'Amman trip', startOn: '2026-10-01', endOn: '2026-10-05', notes: null, createdByUserId: user.id }, AT);
   await store.expenseGroups.setOverride(org, group.id, expense.id, 'excluded', AT);
 
+  // projs (MUT-1456): a project with no customer, dates and notes (the memory store takes one; Postgres does with projects_v2).
+  await store.projects.create({ organizationId: org, customerId: null, name: 'Jordan trip', currency: null, startOn: '2026-10-01', endOn: '2026-10-05', notes: 'Amman' }, AT);
+
   // inbox: a captured, not yet filed entry
   await store.inboxEntries.create({ userId: user.id, kind: 'EXPENSE', amountMinor: 1_200n, currency: 'ILS', occurredOn: '2026-10-04', note: 'Parking', captureSource: null }, AT);
 

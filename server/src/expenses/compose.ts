@@ -56,23 +56,29 @@ export interface Links {
  * A client and matter link inside the profile. A project alone brings its
  * customer; both must agree. Archived ones may be linked (an old expense on a
  * closed matter). The currency is never compared: an ILS fee on a USD matter
- * stays ILS.
+ * stays ILS. MUT-1456 (ADR-475): a project with no customer keeps the entry's
+ * own customer, if it names one.
  */
 export async function resolveLinks(store: LedgerStore, organizationId: string, requested: Links): Promise<Links> {
   if (requested.projectId) {
     const project = await store.projects.getById(organizationId, requested.projectId);
     if (!project) throw validationError('PROJECT_NOT_FOUND', 'No such project in this profile', { field: 'projectId' });
+    if (project.customerId === null) {
+      return { customerId: requested.customerId ? await existingCustomer(store, organizationId, requested.customerId) : null, projectId: project.id };
+    }
     if (requested.customerId && requested.customerId !== project.customerId) {
       throw validationError('PROJECT_CUSTOMER_MISMATCH', 'The project belongs to another client', { field: 'customerId' });
     }
     return { customerId: project.customerId, projectId: project.id };
   }
-  if (requested.customerId) {
-    const customer = await store.customers.getById(organizationId, requested.customerId);
-    if (!customer) throw validationError('CUSTOMER_NOT_FOUND', 'No such client in this profile', { field: 'customerId' });
-    return { customerId: customer.id, projectId: null };
-  }
+  if (requested.customerId) return { customerId: await existingCustomer(store, organizationId, requested.customerId), projectId: null };
   return { customerId: null, projectId: null };
+}
+
+async function existingCustomer(store: LedgerStore, organizationId: string, customerId: string): Promise<string> {
+  const customer = await store.customers.getById(organizationId, customerId);
+  if (!customer) throw validationError('CUSTOMER_NOT_FOUND', 'No such client in this profile', { field: 'customerId' });
+  return customer.id;
 }
 
 /** The links a PATCH asks for, merged with the row's: a new project brings its own client unless one is named. */

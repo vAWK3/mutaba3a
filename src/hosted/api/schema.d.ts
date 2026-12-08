@@ -14683,7 +14683,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List projects */
+        /**
+         * List projects
+         * @description MUT-1456: `kind` matters (the default) lists projects with a customer and a currency, as before projects; `all` every project; `no-customer` only those with no customer.
+         */
         get: {
             parameters: {
                 query?: {
@@ -14692,6 +14695,8 @@ export interface paths {
                     /** @description Opaque `nextCursor` from the previous page. */
                     cursor?: string;
                     status?: components["schemas"]["EntityStatus"];
+                    /** @description MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. Additive since 1.329.0-mut1456. */
+                    kind?: "matters" | "all" | "no-customer";
                     customerId?: string;
                     currency?: components["schemas"]["Currency"];
                     provider?: components["schemas"]["Provider"];
@@ -14753,7 +14758,7 @@ export interface paths {
         put?: never;
         /**
          * Create a project
-         * @description One currency per project. With `externalReference`, creation is idempotent on that reference: a known reference returns the existing project with 200 when it belongs to the same customer, or 409 CUSTOMER_MISMATCH when it does not. A session may create a project on its own personal profile (MUT-65); it has no external reference to link, so externalReference is refused there.
+         * @description With `externalReference`, creation is idempotent on that reference: a known reference returns the existing project with 200 when it belongs to the same customer, or 409 CUSTOMER_MISMATCH when it does not. A session may create a project on its own personal profile (MUT-65); it has no external reference to link, so externalReference is refused there. MUT-1456 (ADR-475): a person may leave out the customer (422 CUSTOMER_REQUIRED with an API key or on a profile Malafat writes) and the currency (the fee currency; required with an API key), and add startOn, endOn (not before startOn, 422 END_BEFORE_START) and notes. A person's active project names are unique per customer, and among projects with no customer, case-insensitive (409 PROJECT_NAME_TAKEN); a profile holds at most 200 active projects with no customer (409 PROJECT_CAP).
          */
         post: {
             parameters: {
@@ -14919,12 +14924,89 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a project with nothing on it
+         * @description MUT-1456. Only while no live expense, Owed, Received, agreement, fee proposal or file is on it and Malafat does not name it (409 PROJECT_NOT_EMPTY, `details.counts`). A trashed expense loses the project. 404 for an id this profile does not have.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         /**
          * Update a project (optimistic, If-Match)
-         * @description `currency` can change only while nothing is posted against the project; afterwards it is refused with 409 CURRENCY_LOCKED. `customerId` is immutable.
+         * @description `currency` can change only while nothing is posted against the project; afterwards it is refused with 409 CURRENCY_LOCKED. `customerId` is immutable. MUT-1456: a person may change it too (before, the key only); `startOn`, `endOn` and `notes` (null clears); a person's new name must be free (409 PROJECT_NAME_TAKEN).
          */
         patch: {
             parameters: {
@@ -15022,7 +15104,7 @@ export interface paths {
         put?: never;
         /**
          * Archive a project
-         * @description Idempotent. Refused with 409 PROJECT_HAS_OUTSTANDING while receivables are outstanding (an Owed dated ahead counts here although the summaries leave it out until its day: it is work still to be paid, MUT-392) and 409 PROPOSAL_OPEN while a fee proposal is open (withdraw it first). Nothing is ever deleted.
+         * @description Idempotent. Refused with 409 PROJECT_HAS_OUTSTANDING while receivables are outstanding (an Owed dated ahead counts here although the summaries leave it out until its day: it is work still to be paid, MUT-392) and 409 PROPOSAL_OPEN while a fee proposal is open (withdraw it first). Nothing is ever deleted. MUT-1456: a person may archive too.
          */
         post: {
             parameters: {
@@ -15104,6 +15186,286 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring an archived project back
+         * @description MUT-1456. Idempotent. Its name must be free again (409 PROJECT_NAME_TAKEN), and a project with no customer counts toward the 200 (409 PROJECT_CAP).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Active again (or already was) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put entries on a project
+         * @description MUT-1456 (ADR-475). Entries on another project move here and are listed in `moved` with that project, so Undo can put them back; entries already here are left alone. Only onto an active project (422 PROJECT_ARCHIVED). On a project with a customer, an expense or Received with another customer is refused (422 PROJECT_CUSTOMER_MISMATCH), and one with none takes the project's. An Owed needs the project's own customer (422 PROJECT_CUSTOMER_MISMATCH) and may not belong to an agreement (422 RECEIVABLE_ON_AGREEMENT). Every id must be a live entry of this profile (422 ENTRY_NOT_FOUND, `details.kind` and `details.id`); 500 ids at most in all (422 TOO_MANY_ENTRIES), at least one (422 ENTRIES_REQUIRED). An Owed or a Received needs payments:write. A firm SUBMITTER moves only their own expenses, only onto a project with no customer (403 ROLE_NOT_PERMITTED).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectEntriesRequest"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectEntriesAdded"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Take entries off a project
+         * @description MUT-1456 (ADR-475). Entries not on this project are left alone. Works on an archived project too. Every id must be a live entry of this profile (422 ENTRY_NOT_FOUND, `details.kind` and `details.id`); 500 ids at most in all (422 TOO_MANY_ENTRIES), at least one (422 ENTRIES_REQUIRED). An Owed or a Received needs payments:write. A firm SUBMITTER moves only their own expenses, only onto a project with no customer (403 ROLE_NOT_PERMITTED).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectEntriesRequest"];
+                };
+            };
+            responses: {
+                /** @description Removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectEntriesRemoved"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -16844,8 +17206,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One project: agreed / monthly, posted, paid, credited, buckets, pending installments and status
-         * @description In the project's currency only: an Owed on the project in another currency is left out here and counts in that currency's block of GET /v1/summaries/customers/{customerId} (MUT-488).
+         * One project: its figures per currency, and (deprecated) agreed / monthly, posted, paid, credited, buckets, pending installments and status in one currency
+         * @description MUT-1456 (ADR-475): `byCurrency` holds one block per currency the project's entries use, never summed: income (billed Owed net of credits, plus the part of its Received no Owed holds; null where the currency has neither), expenses (approved), left (income − expenses; null with income) and owed (outstanding). The other fields are deprecated and stay as they were for Malafat and phone builds before projects: in the project's currency only (the profile's default currency for a project with none); an Owed on the project in another currency is left out there and counts in that currency's block of GET /v1/summaries/customers/{customerId} (MUT-488).
          */
         get: {
             parameters: {
@@ -53561,14 +53923,23 @@ export interface components {
         Project: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            customerId: string;
+            /**
+             * Format: uuid
+             * @description MUT-1456 (ADR-475): null = a project with no customer (expenses and Received only). Never null in the default list (`kind=matters`), which is what Malafat and phone builds before projects read. Nullable since 1.329.0-mut1456.
+             */
+            customerId: string | null;
             name: string;
-            currency: components["schemas"]["Currency"];
+            currency: components["schemas"]["Currency"] & unknown;
             vatTreatment: components["schemas"]["VatTreatment"] & unknown;
             status: components["schemas"]["EntityStatus"];
             /** Format: date-time */
             archivedAt: string | null;
+            /** @description MUT-1456: informational; no entry joins by date. Additive since 1.329.0-mut1456. */
+            startOn: string | null;
+            /** @description MUT-1456: informational, never before startOn. Additive since 1.329.0-mut1456. */
+            endOn: string | null;
+            /** @description MUT-1456. Additive since 1.329.0-mut1456. */
+            notes: string | null;
             externalReference: components["schemas"]["ExternalReference"];
             version: number;
             /** Format: date-time */
@@ -53578,10 +53949,15 @@ export interface components {
         };
         CreateProjectRequest: {
             /** Format: uuid */
-            customerId: string;
+            customerId?: string;
             name: string;
-            currency: components["schemas"]["Currency"];
+            currency?: components["schemas"]["Currency"];
             vatTreatment?: components["schemas"]["VatTreatment"];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            startOn?: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            endOn?: string;
+            notes?: string;
             externalReference?: components["schemas"]["ExternalReference"];
         };
         ProjectPage: {
@@ -53590,8 +53966,36 @@ export interface components {
         };
         UpdateProjectRequest: {
             name?: string;
-            currency?: components["schemas"]["Currency"];
+            currency?: components["schemas"]["Currency"] & unknown;
             vatTreatment?: components["schemas"]["VatTreatment"] & unknown;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            startOn?: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            endOn?: string | null;
+            notes?: string | null;
+        };
+        ProjectEntriesAdded: {
+            /** @description Entries that joined the project (moved ones included); entries already on it are not counted. */
+            added: number;
+            /** @description Entries that were on another project, with that project, so a client can undo by putting them back. */
+            moved: components["schemas"]["ProjectEntryChange"][];
+        };
+        ProjectEntryChange: {
+            /** @enum {string} */
+            kind: "expense" | "receivable" | "payment";
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fromProjectId: string | null;
+        };
+        ProjectEntriesRequest: {
+            expenseIds?: string[];
+            receivableIds?: string[];
+            paymentIds?: string[];
+        };
+        ProjectEntriesRemoved: {
+            /** @description Entries taken off the project; ids not on it are ignored. */
+            removed: number;
         };
         ReceivablePage: {
             items: components["schemas"]["Receivable"][];
@@ -54067,6 +54471,19 @@ export interface components {
         ProjectSummaryResponse: components["schemas"]["ProjectSummary"] & {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             asOf: string;
+            /** @description MUT-1456 (ADR-475): one block per currency the project's entries use, sorted by currency, never summed. Only for a person (it counts expenses, which an API key never reads) and only while PROJECTS_V2 is on; absent otherwise. The other figures here stay as they were for Malafat and phone builds before projects, in one currency. Additive since 1.329.0-mut1456. */
+            byCurrency?: components["schemas"]["ProjectCurrencyFigures"][];
+        };
+        ProjectCurrencyFigures: {
+            currency: components["schemas"]["Currency"];
+            /** @description Billed Owed net of credits, plus the part of its Received no Owed holds; null where the currency has neither (show Expenses only). */
+            income: string | null;
+            /** @description Approved expenses. */
+            expenses: string;
+            /** @description income − expenses; null with income. */
+            left: string | null;
+            /** @description Owed still outstanding. */
+            owed: string;
         };
         ActivitySummary: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
