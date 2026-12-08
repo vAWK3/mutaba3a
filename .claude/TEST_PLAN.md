@@ -6031,6 +6031,7 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 ## MUT-1246 — Support numbers and the Monday mail (2026-12-08)
 - `support/__tests__/metrics.test.ts`: channel and category counts, top ten, within-promise share (boundary minute, unanswered overdue, not-yet-due), P1 median in working minutes (weekend skipped, even count, DST Sunday), outcome mix, customer-month weights across months, cost per customer and the hourly setting, week bounds in the desk zone, the DST week's instants.
 - `__tests__/support-metrics.test.ts` (memory store): the endpoint's numbers over seeded threads with no text in the body, default range, hourly cost edited through settings, 422/404/401; the job (401, 404 off, one mail per operator and week, next week sends again, operator's locale), mail rows.
+- `__tests__/support.test.ts` › supportUnread (MUT-1464): absent and zero repository calls while off; false with no threads; true after a staff reply; false only after `seen` on every unread thread; exactly one `hasUnreadReply` per /v1/me; a staff note and another person's reply never count.
 - `email/__tests__/support-templates.test.ts` and the template suites: `support-weekly` in ar, en, he (dashes, minutes, RTL, no link, Levantine month).
 - Store contract `metricRows` (memory and Postgres).
 - QA: `portal-selfservice.support.weekly-mail` (spec passes lint; not recorded).

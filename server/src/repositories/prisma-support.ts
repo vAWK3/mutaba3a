@@ -96,6 +96,21 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
         })
       ).map(toThread),
 
+    // MUT-1464 (ADR-479): one EXISTS, threads by the person (support_threads_userId_lastMessageAt_idx) then each thread's messages (support_messages_threadId_createdAt_idx).
+    hasUnreadReply: async (userId) => {
+      const [row] = await db().$queryRaw<Array<{ unread: boolean }>>`
+        SELECT EXISTS (
+          SELECT 1 FROM "support_threads" t
+          WHERE t."userId" = ${userId}::uuid
+            AND EXISTS (
+              SELECT 1 FROM "support_messages" m
+              WHERE m."threadId" = t."id" AND m."authorKind" = 'staff' AND m."kind" = 'reply'
+                AND (t."personSeenAt" IS NULL OR m."createdAt" > t."personSeenAt")
+            )
+        ) AS "unread"`;
+      return row?.unread ?? false;
+    },
+
     queue: async ({ ownerId, unassigned, priority, statuses, limit, after }) =>
       (
         await db().supportThread.findMany({
