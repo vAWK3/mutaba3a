@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Button } from '../../../components/ui/Button';
+import { Input } from '../../../components/ui/Input';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import type { OperatorAccount } from '../../api/client';
 import { QueryView, Skeleton } from '../../components/QueryView';
 import { RowGroup, RowNavLink } from '../../components/YouRows';
 import { useOperatorAccount } from '../../data/operatorQueries';
+import { useSaveSupportName, useSupportName } from '../../data/operatorSupportQueries';
 import { useStepUpUntil } from '../../operator/OperatorStepUp';
 import { agoText, clockText, dayText } from '../../operator/time';
 import { useMe } from '../../session/me';
@@ -59,6 +62,7 @@ function YouSettings({ account, stepUpUntil }: { account: OperatorAccount; stepU
         </div>
       </RowGroup>
       <OperatorFeaturesSection account={account} stepUpUntil={stepUpUntil} label={t('hosted.operator.you.yourFeatures')} />
+      <SupportNameGroup />
     </div>
   );
 }
@@ -72,5 +76,43 @@ function StaticRow({ label, sub }: { label: ReactNode; sub?: ReactNode }) {
         {sub && <small>{sub}</small>}
       </span>
     </div>
+  );
+}
+
+/**
+ * MUT-1385 (S1d, AC5): the name people see on your support replies when the desk names staff (Desk settings › Name on
+ * replies); empty = your first or full name. Under the team name (the default) nobody sees it, and the console still does.
+ */
+function SupportNameGroup() {
+  const t = useT();
+  const name = useSupportName();
+  if (!name.data) return null;
+  return (
+    <RowGroup label={t('hosted.operator.support.yourName')}>
+      <SupportNameForm initial={name.data.supportName ?? ''} />
+    </RowGroup>
+  );
+}
+
+function SupportNameForm({ initial }: { initial: string }) {
+  const t = useT();
+  const save = useSaveSupportName();
+  const [value, setValue] = useState(initial);
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    save.mutate(value.trim() || null);
+  }
+  return (
+    <form className="hp-operator-support-name" onSubmit={submit}>
+      <Input id="operator-support-name" label={t('hosted.operator.support.yourName')} value={value} maxLength={80} dir="auto" onChange={(e) => setValue(e.target.value)} />
+      <Button type="submit" variant="secondary" size="sm" disabled={save.isPending || value.trim() === initial.trim()}>
+        {t('hosted.operator.support.yourNameSave')}
+      </Button>
+      {save.isError && (
+        <span className="hp-field-error" role="alert">
+          {t('hosted.operator.support.notSaved')}
+        </span>
+      )}
+    </form>
   );
 }

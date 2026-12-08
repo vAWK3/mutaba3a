@@ -84,7 +84,7 @@ test('Needs receipt lists entries from a statement; No receipt takes one off wit
     await expect(group).toContainText('SUPER-PHARM');
     await expect(group).not.toContainText('45');
     await group.getByRole('link', { name: /See all|Needs receipt/ }).first().click();
-    await expect(page).toHaveURL(/\/expenses\/needs-receipt$/);
+    await expect(page).toHaveURL(/\/expenses\?view=needs$/);
   });
 
   await step('No receipt removes the entry and Undo brings it back', async () => {

@@ -130,6 +130,10 @@ Both Terraform stacks are off (`israel_backup_enabled = false`); a release chang
 Wording draft in `landing.privacyPolicy.moments` and `landing.privacyPolicy.email` (en, ar): Basel approves it
 before `MOMENTS_LEARNING` (MUT-1230) or `PRODUCT_NEWS_MAIL` (MUT-1233) is turned on. The website policy has no Hebrew source.
 
+## MUT-1238: privacy policy for the support desk (epic MUT-1238)
+
+Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has no Hebrew source, the he draft is on the Review Desk): Basel approves it before `support_desk` is turned on, and the website release carries it. Before the section goes live, the desk must do what it says: screenshots are kept 12 months (the setting exists, no sweep purges them yet and the desk stores none), threads 24 months (the sweep does this), everything goes with the account (purge catalog does this for threads and messages).
+
 ## server
 
 - **MUT-1468 (API 1.331.0-mut1468, ADR-481, epic MUT-1402): how an expense was paid, make-bill, bill due days.** Migration `20261208160000_mut1468_paid_with_bill_term_days` (additive: `expenses.paidWith`, `organizations.billTermDays` default 30 with CHECK 0..365, `bills.allocationNumber` with CHECK; one backfill `UPDATE` sets `paidWith` on bill payments' expenses from their payment's method), applied by the release's migrate step; it restarts the main dev server locally. No switch, no env var, no infra. Check after: `SELECT count(*) FROM expenses WHERE "billPaymentId" IS NOT NULL AND "paidWith" IS NULL;` should be 0.
