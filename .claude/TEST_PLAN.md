@@ -88,6 +88,13 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## Bills on every business profile, CARD/CHEQUE, Needs receipt widened (MUT-1448, 2026-12-08)
+
+- `server/src/__tests__/routes-bills-business.test.ts`: a Business profile adds, pays and reads bills; a Personal profile is 409 `NOT_A_BUSINESS` on every bills route and `/v1/me` says `bills: none`; CARD and CHEQUE bill payments record, an unknown method is 422; a CHEQUE payment line on an issued receipt is `CHEQUE_DETAILS_REQUIRED`; a payment's `receiptAsk` names its posted expense, which lists on Needs receipt and leaves once a receipt is attached (upload or refile) or it is marked No receipt; taking a receipt off it stays `POSTED_BY_BILL`; the bill's own document never counts; a reversal takes it off; a direct expense lists only when entered since `NEEDS_RECEIPT_SINCE`, without `BANK_STATEMENTS`, paged.
+- `server/src/repositories/__tests__/store-contract-statement-confirm.ts` (memory + Prisma, `test:db` in CI): direct expenses and the switch, the month of the date, a rejected expense never, paging across months.
+- `migration-mut1448.test.ts`: the migration only adds the two enum values.
+- Release QA: none new (server only; the portal and phone flows come with MUT-1420/MUT-1423).
+
 ## Drawer field names and the several-entries read (MUT-895, MUT-1032, 2026-12-06)
 
 - `src/hosted/__tests__/a11yNames.ts` `unnamedControls(root)`: every reachable input, select and textarea under `root` with an empty accessible name (`dom-accessibility-api`). Use it in any new drawer's test: `expect(unnamedControls()).toEqual([])`, then find fields with `getByLabelText`.

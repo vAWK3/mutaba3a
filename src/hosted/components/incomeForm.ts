@@ -24,6 +24,8 @@ export { minorToDecimal };
 
 export const INCOME_CURRENCIES = HOSTED_CURRENCIES;
 export const PAYMENT_METHODS = ['CASH', 'BANK'] as const satisfies readonly PaymentMethod[];
+/** What the portal's income form offers. The API also takes CARD and CHEQUE (MUT-1448); offering them is MUT-1420's. */
+export type FormPaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export type AmountParse =
   | { kind: 'ok'; minor: number; canonical: string }
@@ -67,7 +69,7 @@ export interface IncomeFormValues {
   projectId: string;
   title: string;
   dueDate: string;
-  method: PaymentMethod;
+  method: FormPaymentMethod;
   notes: string;
 }
 
