@@ -5119,7 +5119,10 @@
         "reference": "Reference",
         "leftAfter": "Left after this",
         "submit": "Record payment",
-        "recorded": "Payment recorded · {amount} left"
+        "recorded": "Payment recorded · {amount} left",
+        "receipt": "Receipt",
+        "receiptChoose": "Upload",
+        "receiptRemove": "Remove"
       },
       "edit": {
         "action": "Edit",
@@ -6865,6 +6868,13 @@
         "ask": "Ask for help",
         "saveFailed": "Not saved."
       }
+    },
+    "listFilters": {
+      "supplier": "Supplier",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear",
+      "none": "—"
     }
   }
 }

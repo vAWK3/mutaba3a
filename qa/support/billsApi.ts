@@ -262,7 +262,7 @@ export class FakeBills {
       currency,
       amount: String(b.amount),
       paidOn: String(b.paidOn),
-      method: b.method === 'CASH' ? 'CASH' : 'BANK',
+      method: (['CASH', 'CARD', 'CHEQUE'] as const).find((m) => m === b.method) ?? 'BANK',
       reference: (b.reference as string | undefined) ?? null,
       notes: null,
       status: 'POSTED',
@@ -278,7 +278,8 @@ export class FakeBills {
       payment.allocations.push({ id: `${payment.id}-${a.billId}`, billId: a.billId, amount: a.amount, vat: share, postedExpenseId: expenseId });
     }
     this.payments.push(payment);
-    return json(payment, 201);
+    // MUT-1448: the posted expenses that still need their receipt.
+    return json({ ...payment, receiptAsk: { expenseIds: payment.allocations.map((a) => a.postedExpenseId) } }, 201);
   }
 
   /** D9, cumulative: round½↑(vat × paidAfter / gross) − vatPostedBefore; the settling part takes the rest. */

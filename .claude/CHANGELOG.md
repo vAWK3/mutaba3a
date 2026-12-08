@@ -7,6 +7,16 @@
 **Why:** `GET_APP_URL` hardcoded `https://mtb3a.com/get`, so `no-hardcoded-hosts.test.ts` (MUT-326, ADR-155) failed on mac-main.
 - `GET_APP_URL` is now the landing origin from `config/hosts.json` (via `resolveHosts`) plus `/get`; its test compares against the same derivation.
 **Files:** `src/hosted/components/waysRules.ts`, `src/hosted/components/__tests__/WaysToLog.test.tsx`.
+## 2026-12-08 — Bills on every business profile; Bills and Needs receipt filters; Record payment takes Card, Cheque and a receipt (MUT-1423, epic MUT-1402)
+**Why:** the two lists "billed, not paid" and "paid, no document" (Bills, Needs receipt) on every business profile, with Supplier and Date filters, and a bill payment that asks for its receipt (Basel's pick A: an optional slot in the form).
+- **Bills on every business profile:** `billsVisible`/`billsWritable` (`src/hosted/data/billRules.ts`) read `profile.access.bills` only, not `profile.firm` (ADR-480).
+- **Record payment** (`BillPayPane`): Bank transfer · Cash · Card · Cheque (`BILL_PAY_METHODS`; a cheque records the method only, MUT-1424); an optional Receipt slot (upload, PDF/JPEG/PNG, checked by `checkReceiptFile`); after the payment posts, the file is filed onto `receiptAsk.expenseIds[0]`; no file leaves the expense on Needs receipt. `RecordedBillPayment` carries `receiptAsk`.
+- **Filters:** Supplier (the suppliers the page names) and Date from/to on Bills (the due date) and Needs receipt (the expense date), in the URL (`supplier`, `from`, `to`; `SupplierDateBar`, `data/supplierDateFilter.ts`). **Deviation:** the server has no supplier-name or date-range filter on `/v1/bills` or needs-receipt, so they narrow the loaded rows (Bills' list pages in by cursor).
+- **Needs receipt** is no longer gated on bank statements (`useExpenseViewFacts`, `NeedsReceiptPage`): the server lists every paid expense without a receipt (MUT-1448). Home's own group still follows statements. **Deviation:** the chip count is one number, not per currency (needs-receipt rows are not currency-grouped).
+- **Hebrew:** an unpaid bill is חשבון in every `hosted.bills.*` string and the desk's overdue count (Basel's rule).
+- **Analytics 2.52.0:** `bill_receipt_asked`, `bill_receipt_added {how: upload}`, `bill_receipt_later`; `expense_view_opened` gains `filter: supplier|date`.
+- **QA:** features `portal.bills.business-profile`, `.pay-card-add-receipt`, `.pay-later`, `portal.expenses.filters-supplier-date`; fake API: `bills` profile flag, CARD/CHEQUE and `receiptAsk` on bill payments, needs-receipt from bill-posted expenses. Specs written, not yet run.
+- **Tests:** `Bills.test.tsx` (visibility, methods, receipt filed / later / refused file, filters, events), `billRules.test.ts`, `supplierDateFilter.test.ts`, taxonomy pin 2.52.0.
 
 ## 2026-12-08 — Hebrew on the 13 portal guides (MUT-1454, epic MUT-672)
 **Why:** Basel signed off the Hebrew copy in chat on 2026-12-08 (gate D). Lawyer review is not recorded in this change; the entry relies on Basel's sign-off alone.

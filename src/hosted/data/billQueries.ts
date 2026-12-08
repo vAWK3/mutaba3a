@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { api, type Bill, type BillPayment, type CreateBillPaymentRequest, type CreateBillRequest, type Currency, type UpdateBillRequest } from '../api/client';
+import { api, type Bill, type BillPayment, type CreateBillPaymentRequest, type RecordedBillPayment, type CreateBillRequest, type Currency, type UpdateBillRequest } from '../api/client';
 import { profileKey } from '../session/me';
 import { addDays, billListQuery, DUE_SOON_DAYS, type BillFilter } from './billRules';
 import { useCursorList } from './queries';
@@ -103,11 +103,13 @@ export function useRecordBillPayment(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: CreateBillPaymentRequest; idempotencyKey: string }) => api.recordBillPayment(profileId, body, idempotencyKey),
-    onSuccess: (payment: BillPayment) => {
+    onSuccess: (payment: RecordedBillPayment) => {
       for (const allocation of payment.allocations) invalidateBills(queryClient, profileId, allocation.billId);
       invalidateBills(queryClient, profileId);
       // B308-7: each allocation posted an expense.
       invalidateExpenses(queryClient, profileId);
+      // MUT-1423: each posted expense that has no receipt yet is on Needs receipt.
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'needs-receipt') });
     },
   });
 }

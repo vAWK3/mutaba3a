@@ -4,8 +4,11 @@ import { Button } from '../../../components/ui/Button';
 import { getLocale, useLanguage } from '../../../lib/i18n/core';
 import { trackStatementEvent } from '../../analytics/portalAnalytics';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
+import { SupplierDateBar } from '../../components/SupplierDateFilters';
+import type { NeedsPageSearch } from '../../data/filters';
+import { clearedSupplierDate, hasSupplierDate, matchesSupplierDate, suppliersOf } from '../../data/supplierDateFilter';
 import { useToast } from '../../components/Toast';
-import { needsCountOf, useAttachReceipt, useNeedsReceipt, useStatementsAvailability, useWaiveReceipt } from '../../data/bankStatementQueries';
+import { needsCountOf, useAttachReceipt, useNeedsReceipt, useWaiveReceipt } from '../../data/bankStatementQueries';
 import { useExpenseCategories } from '../../data/expenseQueries';
 import { RECEIPT_MIME_TYPES, checkReceiptFile } from '../../data/receiptFileRules';
 import { useCustomerDirectory } from '../../data/queries';
@@ -31,22 +34,24 @@ function monthName(yyyyMm: string, language: Parameters<typeof getLocale>[0]): s
   return new Intl.DateTimeFormat(getLocale(language), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
 }
 
-export function NeedsReceiptPage() {
-  const profile = useProfile();
+export interface NeedsReceiptPageProps {
+  search?: NeedsPageSearch;
+  setSearch?: (next: NeedsPageSearch) => void;
+}
+
+/** MUT-1423: no longer gated on statements; the list is every paid expense still without a receipt (MUT-1448). */
+export function NeedsReceiptPage({ search = {}, setSearch = () => undefined }: NeedsReceiptPageProps) {
   const { t } = useLanguage();
-  const { availability } = useStatementsAvailability(profile.id);
   return (
     <>
       <PageHeader title={t('hosted.destinations.expenses')} />
       <ExpensesNav active={'needs'} />
-      {availability === 'checking' && <Skeleton rows={3} />}
-      {availability === 'off' && <Empty title={t('hosted.receipts.unavailable.title')} />}
-      {availability === 'on' && <NeedsBody />}
+      <NeedsBody search={search} setSearch={setSearch} />
     </>
   );
 }
 
-function NeedsBody() {
+function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
   const profile = useProfile();
   const { t, language } = useLanguage();
   const showToast = useToast();
@@ -83,47 +88,54 @@ function NeedsBody() {
       },
     );
 
+  const suppliers = suppliersOf((needs.data?.groups ?? []).flatMap((g) => g.items).map((e) => ({ supplier: e.vendor })));
+  const narrowed = hasSupplierDate(search);
+  const visible = (expense: Expense) => matchesSupplierDate({ supplier: expense.vendor, date: expense.occurredOn }, search);
+
   return (
-    <QueryView
-      queries={[needs]}
-      data={needs.data}
-      loading={<Skeleton rows={3} />}
-      isEmpty={(page) => needsCountOf(page) === 0}
-      empty={<Empty title={t('hosted.statements.needs.empty')} />}
-    >
-      {(page) => (
-        <>
-          {page.groups.map((group) => (
-            <section key={group.statementMonth} className="hp-stmt-section" aria-label={monthName(group.statementMonth, language)}>
-              <h3>{monthName(group.statementMonth, language)}</h3>
-              <ul className="hp-stmt-needs-list" aria-label={t('hosted.statements.needs.listLabel')}>
-                {group.items.map((expense) => (
-                  <NeedsRow
-                    key={expense.id}
-                    expense={expense}
-                    category={expense.categoryId ? categoryName.get(expense.categoryId) : undefined}
-                    canAct={canWrite && online}
-                    busy={attach.isPending || waive.isPending}
-                    onAttach={(file) => onAttach(expense, file)}
-                    onWaive={() => onWaive(expense)}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
-          {page.needsInvoice && page.needsInvoice.length > 0 && (
-            <section className="hp-stmt-section" aria-label={t('hosted.statements.needs.invoiceTitle')} data-section="needs-invoice">
-              <h3>{t('hosted.statements.needs.invoiceTitle')}</h3>
-              <ul className="hp-stmt-needs-list">
-                {page.needsInvoice.map((income) => (
-                  <InvoiceRow key={income.id} income={income} client={income.customerId ? customers.data?.get(income.customerId)?.name : undefined} profileId={profile.id} />
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
-      )}
-    </QueryView>
+    <>
+      <SupplierDateBar view="needs" filters={search} suppliers={suppliers} onChange={(next) => setSearch({ ...clearedSupplierDate(search), ...next })} />
+      <QueryView
+        queries={[needs]}
+        data={needs.data}
+        loading={<Skeleton rows={3} />}
+        isEmpty={(page) => needsCountOf(page) === 0 || (narrowed && !page.groups.some((g) => g.items.some(visible)))}
+        empty={<Empty title={narrowed ? t('hosted.listFilters.none') : t('hosted.statements.needs.empty')} />}
+      >
+        {(page) => (
+          <>
+            {page.groups.filter((group) => group.items.some(visible)).map((group) => (
+              <section key={group.statementMonth} className="hp-stmt-section" aria-label={monthName(group.statementMonth, language)}>
+                <h3>{monthName(group.statementMonth, language)}</h3>
+                <ul className="hp-stmt-needs-list" aria-label={t('hosted.statements.needs.listLabel')}>
+                  {group.items.filter(visible).map((expense) => (
+                    <NeedsRow
+                      key={expense.id}
+                      expense={expense}
+                      category={expense.categoryId ? categoryName.get(expense.categoryId) : undefined}
+                      canAct={canWrite && online}
+                      busy={attach.isPending || waive.isPending}
+                      onAttach={(file) => onAttach(expense, file)}
+                      onWaive={() => onWaive(expense)}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))}
+            {!narrowed && page.needsInvoice && page.needsInvoice.length > 0 && (
+              <section className="hp-stmt-section" aria-label={t('hosted.statements.needs.invoiceTitle')} data-section="needs-invoice">
+                <h3>{t('hosted.statements.needs.invoiceTitle')}</h3>
+                <ul className="hp-stmt-needs-list">
+                  {page.needsInvoice.map((income) => (
+                    <InvoiceRow key={income.id} income={income} client={income.customerId ? customers.data?.get(income.customerId)?.name : undefined} profileId={profile.id} />
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </QueryView>
+    </>
   );
 }
 

@@ -50,27 +50,25 @@ function bill(overrides: Partial<Bill> = {}): Bill {
   } as Bill;
 }
 
-describe('billsVisible / billsWritable (ADR-360 d1, d8)', () => {
-  const firm = { firm: true, access: { bills: 'read-write' as const } };
+describe('billsVisible / billsWritable (ADR-360 d1, d8; MUT-1423: every business profile)', () => {
+  const business = { access: { bills: 'read-write' as const } };
 
-  it('shows bills on a firm profile that may read them, signed in', () => {
-    expect(billsVisible(firm, false)).toBe(true);
-    expect(billsVisible({ firm: true, access: { bills: 'read' } }, false)).toBe(true);
+  it('shows bills on any profile whose role may read them, firm or not, signed in', () => {
+    expect(billsVisible(business, false)).toBe(true);
+    expect(billsVisible({ access: { bills: 'read' } }, false)).toBe(true);
   });
 
-  it('hides them on a profile that is not a firm, that may not read bills, or on this device', () => {
-    expect(billsVisible({ firm: false, access: { bills: 'read-write' } }, false)).toBe(false);
-    expect(billsVisible({ firm: true, access: { bills: 'none' } }, false)).toBe(false);
+  it('hides them where the server says none (a personal profile, a role without bills), where the row is missing, or on this device', () => {
+    expect(billsVisible({ access: { bills: 'none' } }, false)).toBe(false);
     // An older server without the row: no bills.
-    expect(billsVisible({ firm: true, access: {} }, false)).toBe(false);
-    expect(billsVisible(firm, true)).toBe(false);
+    expect(billsVisible({ access: {} }, false)).toBe(false);
+    expect(billsVisible(business, true)).toBe(false);
   });
 
   it('writes only with read-write access on a writable profile', () => {
-    expect(billsWritable(firm, true)).toBe(true);
-    expect(billsWritable(firm, false)).toBe(false);
-    expect(billsWritable({ firm: true, access: { bills: 'read' } }, true)).toBe(false);
-    expect(billsWritable({ firm: false, access: { bills: 'read-write' } }, true)).toBe(false);
+    expect(billsWritable(business, true)).toBe(true);
+    expect(billsWritable(business, false)).toBe(false);
+    expect(billsWritable({ access: { bills: 'read' } }, true)).toBe(false);
   });
 });
 

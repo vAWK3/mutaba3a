@@ -128,6 +128,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.50.0': '060b6de79267aacb1fc3f5abf00faf9f25fd2f6de03993f956b1cd541aa57007',
   // MUT-1384 (epic MUT-1238): support_ask_opened, support_message_sent and support_reply_seen (portal and phone).
   '2.51.0': '5d78a17cb0d3b321e9ae8d80acee91116c29894600313a78faec261f4556f47a',
+  // MUT-1423 (epic MUT-1402): bill_receipt_asked, bill_receipt_added and bill_receipt_later (portal); expense_view_opened gains filter.
+  '2.52.0': '575bfbd12d4cdfd9b6b0071b8755389953655de14c1193a85a02f523141bf18e',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -317,6 +319,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       nav_bar_opened: ['ios', 'android'],
       special_sheet_opened: ['ios', 'android'],
       expense_view_opened: ['portal'],
+      bill_receipt_asked: ['portal'],
+      bill_receipt_added: ['portal'],
+      bill_receipt_later: ['portal'],
       empty_guide_shown: ['portal'],
       empty_guide_opened: ['portal'],
       empty_guide_hidden: ['portal'],

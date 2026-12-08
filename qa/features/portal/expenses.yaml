@@ -458,3 +458,20 @@ features:
       - Three ways show, titles only, with a QR code on the phone one and the person's receipts address with Copy
       - Type it opens the New expense form, and a new expense starts on the three ways with Type it continuing into the form
       - At phone width the phone way is not offered
+  - id: filters-supplier-date
+    title: Bills and Needs receipt narrow by Supplier and Date, kept in the address (MUT-1423)
+    tier: secondary
+    tickets: [MUT-1423]
+    paths:
+      - src/hosted/components/SupplierDateFilters.tsx
+      - src/hosted/data/supplierDateFilter.ts
+      - src/hosted/pages/views/BillsList.tsx
+      - src/hosted/pages/statements/NeedsReceiptPage.tsx
+    steps:
+      - Open Bills with two open bills from two suppliers
+      - Choose one Supplier
+      - Open Needs receipt with a Date range ending in the year 2000
+    expect:
+      - Only that supplier's bill is listed and the address carries supplier=
+      - No row is listed under that range, and Clear removes it from the address
+

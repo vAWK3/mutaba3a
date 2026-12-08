@@ -170,7 +170,7 @@ export function parseExpensesViewPage(raw: Raw): ExpensesViewSearch {
       : view === 'review' || layout === 'grid'
         ? parseReceiptsPage(raw)
         : view === 'needs'
-          ? {}
+          ? parseSupplierDate(raw)
           : { ...parseExpensesPage(raw), ...parseReceiptsPage(raw) };
   return compact({ view, layout: view === 'receipts' || view === undefined ? layout : undefined, ...own }) as ExpensesViewSearch;
 }
@@ -308,7 +308,7 @@ export const parseReceiptReview = (raw: Raw): ReceiptReviewSearch =>
  */
 export const BILL_PANES = ['pay', 'edit'] as const;
 export type BillPane = (typeof BILL_PANES)[number];
-export interface BillsPageSearch {
+export interface BillsPageSearch extends SupplierDateFilters {
   status?: BillFilter;
   currency?: Currency;
   bill?: string;
@@ -322,7 +322,21 @@ export const parseBillsPage = (raw: Raw): BillsPageSearch =>
     bill: id(raw.bill),
     billPane: oneOf(raw.billPane, BILL_PANES),
     newBill: one(raw.newBill),
+    ...parseSupplierDate(raw),
   });
+
+/**
+ * MUT-1423: the Supplier and Date (from–to) filters Bills and Needs receipt share, kept in the URL. `supplier` is the
+ * supplier's name as the row shows it; Date is the bill's due date on Bills and the expense's date on Needs receipt.
+ */
+export interface SupplierDateFilters {
+  supplier?: string;
+  from?: string;
+  to?: string;
+}
+export const parseSupplierDate = (raw: Raw): SupplierDateFilters =>
+  compact({ supplier: typeof raw.supplier === 'string' && raw.supplier.trim() ? raw.supplier.trim().slice(0, 120) : undefined, from: day(raw.from), to: day(raw.to) });
+export type NeedsPageSearch = SupplierDateFilters;
 
 export const INCOME_KINDS = ['received', 'owed'] as const;
 

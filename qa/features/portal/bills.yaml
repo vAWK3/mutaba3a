@@ -14,6 +14,9 @@ paths:
   - src/hosted/data/billRules.ts
   - src/hosted/data/billQueries.ts
   - src/hosted/pages/home/BillsDueGroup.tsx
+  - src/hosted/pages/statements/NeedsReceiptPage.tsx
+  - src/hosted/components/SupplierDateFilters.tsx
+  - src/hosted/data/supplierDateFilter.ts
   - src/hosted/components/CountingAmount.tsx
   - src/components/illustrations/generated/BillPaidScene.tsx
   - src/components/illustrations/generated/BillPaidRtlScene.tsx
@@ -106,11 +109,11 @@ features:
       - Bills due lists the late bill first, then the one due soon, with no amounts
       - The link opens that bill's drawer
   - id: not-on-personal
-    title: A profile that is not a firm shows nothing of bills
+    title: A personal profile shows nothing of bills
     tier: secondary
     tickets: [MUT-309]
     steps:
-      - Open Spent, Owed and home on a business profile that is not a firm
+      - Open Spent, Owed and home on a profile the server gives no bills (a personal profile)
     expect:
       - No Bills tab, no We owe, no Bills due, and no bills call
   - id: arabic-rtl
@@ -142,3 +145,33 @@ features:
       - Left after this follows the amount and lands on ₪0.00
       - The pill reads Paid, the paid spot shows above it, a screen reader hears "Payment recorded · ₪0.00 left" and focus is on the drawer title
       - Reopened, the bill reads Paid with no spot
+  # MUT-1423 (epic MUT-1402): Bills on every business profile; pay by card or cheque with the receipt in the same form.
+  - id: business-profile
+    title: A business profile that is not a firm shows Bills and its payables
+    tier: secondary
+    tickets: [MUT-1423]
+    steps:
+      - Open Expenses on a business profile that is not a firm, with one open bill
+    expect:
+      - The Bills view is offered and lists the bill with its due date
+  - id: pay-card-add-receipt
+    title: Paying a bill by Card with a receipt files it, and the expense never reaches Needs receipt
+    tier: secondary
+    tickets: [MUT-1423]
+    steps:
+      - Open an unpaid bill and Record payment
+      - Choose Card and upload a receipt file
+      - Record the payment
+      - Open Needs receipt
+    expect:
+      - The payment is sent with method CARD and the receipt is uploaded onto the expense it posted
+      - Needs receipt lists nothing for it
+  - id: pay-later
+    title: Paying a bill with no receipt leaves its expense in Needs receipt
+    tier: secondary
+    tickets: [MUT-1423]
+    steps:
+      - Open an unpaid bill and Record payment by Bank transfer with the receipt slot empty
+      - Open Needs receipt
+    expect:
+      - The posted expense is listed in Needs receipt with Attach and No receipt
