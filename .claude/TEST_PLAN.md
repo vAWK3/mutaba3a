@@ -6086,3 +6086,4 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 - MUT-1473: `pages/__tests__/PaymentAccounts.test.tsx` (default card on the line and in the save, none after Cash, add inline, refused name and digits, duplicate, change with `payment_account_picked`, submitter without Add/Edit, income Into), `pages/__tests__/Statements.test.tsx` (suggestion Add, Which card?), `data/__tests__/paymentAccountRules.test.ts`. QA: `portal.accounts.*`.
 
+- MUT-1482: `records-file/__tests__/{codec,export}.test.ts`, `repositories/__tests__/store-records-export-parity.test.ts` (paymentAccounts, memory = Postgres), `hosted/local/__tests__/recordsFile.test.ts` (older file restores, format 31 without the map refused), `hosted-export-parity.test.ts` (Download and Restore round-trip accounts).

@@ -1,7 +1,7 @@
 import type { LocalSnapshotMaps } from '../../../server/src/repositories/memory.js';
 import { LocalRecordsFileRefused } from '../session/localBackendContract.js';
 import { LOCAL_FORMAT_VERSION, migrate, type StoredSnapshot } from './migrations/index.js';
-import { decodeTagged, encodeRecordsFileText, HOSTED_EXPORT_ORIGIN, RECORDS_FILE_KIND, SNAPSHOT_FIELDS, type RecordsFileHeader } from '../../../server/src/records-file/codec.js';
+import { decodeTagged, encodeRecordsFileText, HOSTED_EXPORT_ORIGIN, RECORDS_FILE_KIND, requiredSnapshotFields, type RecordsFileHeader } from '../../../server/src/records-file/codec.js';
 
 /**
  * The "Download my records" file (D2, brief §2.5): the snapshot as JSON, with
@@ -48,16 +48,19 @@ export function decodeRecordsFileWithOrigin(text: string): { snapshot: Omit<Stor
   }
   if (parsed.formatVersion > LOCAL_FORMAT_VERSION) throw new LocalRecordsFileRefused('too-new');
   const maps = decodeTagged(parsed.maps, refuseMalformed);
-  if (!isSnapshotMaps(maps)) throw new LocalRecordsFileRefused('not-a-records-file');
+  if (!isSnapshotMaps(maps, parsed.formatVersion)) throw new LocalRecordsFileRefused('not-a-records-file');
   const migrated = migrate({ formatVersion: parsed.formatVersion, stateVersion: 0, savedAt: new Date(parsed.savedAt), maps });
   return { snapshot: { formatVersion: migrated.formatVersion, savedAt: migrated.savedAt, maps: migrated.maps }, fromAccount: parsed.origin === HOSTED_EXPORT_ORIGIN };
 }
 
-/** Every field a snapshot has must be a Map; a file missing one (or from something else) is refused, never half-restored. */
-function isSnapshotMaps(value: unknown): value is LocalSnapshotMaps {
+/**
+ * Every field the file's format has must be a Map; a file missing one (or from something else) is refused, never
+ * half-restored. A field newer than the file's format is absent and added empty by the migrations.
+ */
+function isSnapshotMaps(value: unknown, formatVersion: number): value is LocalSnapshotMaps {
   if (value === null || typeof value !== 'object') return false;
   const record = value as Record<string, unknown>;
-  return SNAPSHOT_FIELDS.every((field) => record[field] instanceof Map);
+  return requiredSnapshotFields(formatVersion).every((field) => record[field] instanceof Map);
 }
 
 /** What the restore confirm names: the person's own records, not bookkeeping rows (people, memberships, counters). */
