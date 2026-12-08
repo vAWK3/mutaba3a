@@ -3098,3 +3098,6 @@ When main has already taken the next analytics contract version, take main's `ev
 
 ## Two rows that must agree, written in one transaction by whichever side is saved (MUT-1406)
 When a new table becomes the source of truth for fields an older table already holds (the tax identity's business type and legal name; issuer details' dealer type and legal name), the older table's save path syncs the new one inside its own transaction (`putIssuer` → `syncTaxIdentityFromIssuer`), and the new table's write mirrors onto the old one in its transaction. The pure decision lives beside the domain (`tax-identity/sync.ts`) and both stores call it; a route test pins equality after every write path.
+
+## Ranges as data: the pack's defaults, a per-person override saved as a full set (MUT-1407)
+A rule a person may edit (client numbering) lives as the jurisdiction pack's default plus one row per category per person; reading merges them (`effectiveRanges`), saving validates the whole merged set and writes all of it, so a later change to the default never moves someone who saved. Validation is a pure function (`rangesProblem`) the route turns into 422 with `details.reason`.

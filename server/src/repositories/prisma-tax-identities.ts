@@ -65,6 +65,8 @@ export function prismaTaxIdentities(db: () => PrismaClient): TaxIdentityReposito
       return row ? toTaxIdentity(row) : null;
     },
 
+    listOf: async (organizationIds) => (organizationIds.length === 0 ? [] : (await db().profileTaxIdentity.findMany({ where: { organizationId: { in: [...organizationIds] } } })).map(toTaxIdentity)),
+
     statesOf: async (organizationIds) => {
       const out = new Map<string, TaxIdentityState>();
       if (organizationIds.length === 0) return out;

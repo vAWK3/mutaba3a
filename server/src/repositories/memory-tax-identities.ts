@@ -31,6 +31,8 @@ export class MemoryTaxIdentities implements TaxIdentityRepository {
     return r ? this.#copy(r) : null;
   };
 
+  listOf: TaxIdentityRepository['listOf'] = async (organizationIds) => organizationIds.flatMap((id) => (this.#rows.has(id) ? [this.#copy(this.#rows.get(id)!)] : []));
+
   statesOf: TaxIdentityRepository['statesOf'] = async (organizationIds) => {
     const out = new Map<string, TaxIdentityState>();
     for (const id of organizationIds) {

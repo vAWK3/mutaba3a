@@ -84,6 +84,8 @@ export const PURGE_PROFILE_TABLES = [
   'employees',
   // MUT-1406 (ADR-474): the business profile's tax identity (also ON DELETE CASCADE).
   'profile_tax_identities',
+  // MUT-1407: every accountant's number, notes and identity-seen stamp for the deleted profile (also ON DELETE CASCADE).
+  'accountant_client_records',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
   'bank_statement_reads',
   // MUT-792: the rows the profile took from statements, as hashed keys (also ON DELETE CASCADE).
@@ -240,6 +242,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'webauthn_challenges.userId': 'delete',
   // MUT-559: the person's grants as an accountant go with them; invites they sent as an owner lose their name.
   'accountant_grants.accountantUserId': 'delete',
+  'accountant_client_records.accountantUserId': 'delete',
+  'accountant_numbering_ranges.accountantUserId': 'delete',
   'accountant_grants.invitedByUserId': 'anonymize',
   // MUT-306: firm invitations the person sent or decided stay with the firm, without their name.
   'firm_invitations.invitedByUserId': 'anonymize',

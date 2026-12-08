@@ -470,7 +470,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const now = c.get('now')();
       const plan = await planOf(userId, now);
       const viaLink = (owners: readonly string[]) => partnerLinkRefereesOf(store, partnerConfig, userId, owners);
-      return c.json({ items: (await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now, viaLink)).rows }, 200);
+      return c.json({ items: (await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now, viaLink, c.get('clientIdentity'))).rows }, 200);
     },
   );
 

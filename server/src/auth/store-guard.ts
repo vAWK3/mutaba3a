@@ -909,6 +909,8 @@ export const STORE_ACCESS: StoreAccess = {
   // The ID backfill is a job on the store beneath the guard (no person), refused under every guard.
   taxIdentities: {
     get: 'sessionOnly',
+    // MUT-1407: the accountant's client list reads its rows' identities in one call.
+    listOf: 'sessionOnly',
     // /v1/me's taxIdentityState: two stamps per profile the person is in, under whatever guard reads Me.
     statesOf: 'read',
     put: 'sessionOnly',
@@ -916,6 +918,16 @@ export const STORE_ACCESS: StoreAccess = {
     markOwnerSeen: 'sessionOnly',
     listIdBackfill: 'operator',
     setBackfilledId: 'operator',
+  },
+  // MUT-1407 (epic MUT-1400, ADR-474): an accountant's client numbers, notes and ranges. Session only; the routes check the
+  // ACTIVE grant (clientReadable) before any call. markIdentitySeen is MUT-1410's.
+  clientRecords: {
+    get: 'sessionOnly',
+    listFor: 'sessionOnly',
+    put: 'sessionOnly',
+    markIdentitySeen: 'sessionOnly',
+    rangesOf: 'sessionOnly',
+    setRanges: 'sessionOnly',
   },
   // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
   // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).

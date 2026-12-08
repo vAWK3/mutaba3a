@@ -1,5 +1,6 @@
 import type { SupportRepository } from '../support/records.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
+import type { ClientRecordRepository } from '../client-records/records.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import type { ConsentChoice, ConsentSource } from '../consent/rules.js';
 import type { ConsentSurface } from '../consent/catalog.js';
@@ -3857,6 +3858,8 @@ export interface LedgerStore {
   payroll: PayrollRepository;
   /** MUT-1406 (ADR-474): business profiles' tax identities (session only, like payroll; the backfill job beneath the guard). */
   taxIdentities: TaxIdentityRepository;
+  /** MUT-1407 (ADR-474): an accountant's client numbers, private notes and numbering ranges (session only; the routes check the grant first). */
+  clientRecords: ClientRecordRepository;
   /** MUT-1112 (ADR-386): each person's latest answer to a person-scope consent, and the anonymous answer counts. */
   consents: ConsentRepository;
   /** MUT-1224 (ADR-441): the moments ledger (person-scoped) and the operator's per-moment switches. */

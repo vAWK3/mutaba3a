@@ -1,4 +1,4 @@
-import { BUSINESS_TYPES, INCOME_TAX_TRACKS } from './tax-identity/business-type.js';
+import { BUSINESS_TYPES, INCOME_TAX_TRACKS, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
 import { PLAN_NAMES } from './billing/plans.js';
 import { OPT_OUT_MAILS } from './email/unsubscribe.js';
@@ -1866,6 +1866,19 @@ export const LastFiledPeriodSchema = z
   })
   .openapi('LastFiledPeriod');
 
+/** MUT-1407 (epic MUT-1400): the client's tax identity as a desk row shows it. */
+export const ClientIdentitySchema = z
+  .object({
+    legalName: z.string().nullable(),
+    tradeName: z.string().nullable(),
+    businessType: BusinessTypeSchema.nullable(),
+    companyNumber: z.string().nullable(),
+    idLast4: z.string().nullable(),
+    withholdingFileNumber: z.string().nullable(),
+    changedByClient: z.array(z.enum(REGISTRATION_FIELDS)).openapi({ description: 'Registration fields the client changed after you last opened the client (after you took the client on, when you never did).' }),
+  })
+  .openapi('ClientIdentity');
+
 export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   entriesThisMonth: z.number().int().nonnegative().nullable().openapi({ description: 'Live expenses and received payments dated in the current calendar month, in the profile’s timezone. Null when ended.' }),
   lastActivityAt: z.string().datetime().nullable().openapi({ description: 'When the newest live expense or received payment was logged. Null when ended or when there is none.' }),
@@ -1877,6 +1890,12 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   receiptsSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: live expenses with a ready receipt dated after the end of `lastFiled` (from the start when none). Null for an ended or locked row.' }),
   receiptsCantClaim: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row.' }),
   overdueBills: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-1197: the client’s live OPEN bills past their due date, as of the client’s own today (0 on a profile without bills). Null for an ended or locked row. Additive since 1.294.0-mut1197.' }),
+  clientNumber: z.number().int().nullable().optional().openapi({ description: 'MUT-1407: your number for this client (PUT /v1/clients/{profileId}/record); only you see it. Present only while CLIENT_IDENTITY is on, and for a readable row.' }),
+  notes: z.string().nullable().optional().openapi({ description: 'MUT-1407: your private notes on this client. Same presence as clientNumber.' }),
+  numberOutOfRange: z.boolean().optional().openapi({ description: 'MUT-1407: your number lies outside the range of the client’s current category (its business type changed, or you changed the ranges); the number stays until you save another.' }),
+  recordVersion: z.number().int().min(0).optional().openapi({ description: 'MUT-1407: If-Match for PUT /v1/clients/{profileId}/record; 0 when nothing is saved yet.' }),
+  identitySeenAt: z.string().datetime().nullable().optional().openapi({ description: 'MUT-1407: when you last opened this client’s identity (stamped by MUT-1410); null when never.' }),
+  identity: ClientIdentitySchema.nullable().optional().openapi({ description: 'MUT-1407: the client’s tax identity; null while the profile has none. The ID number only as its last 4.' }),
   viaPartnerLink: z.boolean().openapi({ description: 'MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0.' }),
 }).openapi('AccountantClientWithStats');
 

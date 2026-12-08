@@ -1,4 +1,5 @@
 import type { DealerType, IssuedDocType } from '../issuing/types.js';
+import type { NumberingRanges } from '../client-records/numbering.js';
 import type { BusinessType } from '../tax-identity/business-type.js';
 import type { IssuedDocumentRecord, IssuerDetailsRecord } from '../repositories/ports.js';
 import type { aboveAllocationThreshold, allocationNumberRequired, normalizeAllocationNumber } from './il/allocation-number.js';
@@ -49,6 +50,8 @@ export interface JurisdictionPack {
     /** MUT-1406 (ADR-474 d2): the dealer type a profile's business type issues and files VAT as (Israel: a partnership as licensed). */
     readonly vatTypeOf: (businessType: BusinessType) => DealerType;
   };
+  /** MUT-1407: the client numbers an accountant starts with, per business category; each accountant may edit their own. */
+  readonly clientNumbering: { readonly defaults: NumberingRanges };
   readonly vat: {
     /** The standard rate in basis points on a document date (YYYY-MM-DD). */
     readonly rateOn: (date: string) => number;

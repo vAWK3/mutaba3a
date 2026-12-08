@@ -21,6 +21,7 @@ import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
+import { MemoryClientRecords } from './memory-client-records.js';
 import { dealerTypeOf } from '../tax-identity/business-type.js';
 import { MemoryMoments } from './memory-moments.js';
 import { MemoryProductNews } from './memory-product-news.js';
@@ -6668,6 +6669,8 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(issuer, { legalName, dealerType, version: issuer.version + 1, updatedAt: at });
     },
   });
+  /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
+  readonly clientRecords: MemoryClientRecords = new MemoryClientRecords({ person: (userId) => this.people.has(userId), profile: (organizationId) => this.orgs.has(organizationId) });
   /** MUT-1224 (ADR-441): the moments ledger and switches. */
   readonly moments = new MemoryMoments();
   /** MUT-1232 (ADR-444): when people did the things the goals count, from the same maps the Postgres reads join. */
@@ -7148,6 +7151,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.receiptEmailSenders.forget(userId, deleted);
       // MUT-980: their message templates and office name.
       this.accountantMessageTemplates.forget(userId);
+      // MUT-1407: their client records and numbering ranges.
+      this.clientRecords.forgetPerson(userId);
       // MUT-981: their sends and mutes, the messages they received or that went to a deleted profile; their name leaves the rest.
       this.accountantMessages.forget(userId, deleted);
       // MUT-992: who added an employee or set an item, on profiles that survive (plain ids, R14).
@@ -7334,6 +7339,8 @@ export class MemoryLedgerStore implements LedgerStore {
     this.payroll.dropProfiles(deleted);
     // MUT-1406: the deleted profiles' tax identities (ON DELETE CASCADE).
     this.taxIdentities.dropProfiles(deleted);
+    // MUT-1407: the deleted profiles' accountant records (ON DELETE CASCADE).
+    this.clientRecords.dropProfiles(deleted);
     // MUT-507: the deleted profiles' invoice-inbox items (their files go with the profile's prefix).
     this.incomeInvoices.dropProfiles(deleted);
     // MUT-1297: the deleted profiles' copies addresses and emails (ON DELETE CASCADE).
