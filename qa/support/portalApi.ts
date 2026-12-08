@@ -3398,7 +3398,11 @@ export class FakeApi {
     if (id === 'needs-receipt' && e.method === 'GET') {
       const items = this.expenses.filter((x) => x.postedBy?.billPaymentId && !x.receipts.some((r) => r.status === 'READY'));
       const groups = items.length > 0 ? [{ statementMonth: items[0]!.occurredOn.slice(0, 7), items: items.map(listed) }] : [];
-      return json({ groups, needsInvoice: null, nextCursor: null });
+      // MUT-1402: the server's real totals, per currency, beside the first page (`counts`).
+      const byCurrency = [...items.reduce((m, x) => m.set(x.currency, (m.get(x.currency) ?? 0) + 1), new Map<string, number>())]
+        .map(([currency, count]) => ({ currency: currency as Currency, count }))
+        .sort((a, b) => b.count - a.count || a.currency.localeCompare(b.currency));
+      return json({ groups, needsInvoice: null, nextCursor: null, counts: { receipts: items.length, invoices: 0, byCurrency } });
     }
     if (!id) {
       if (e.method === 'GET') {
