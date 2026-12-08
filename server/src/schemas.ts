@@ -3544,13 +3544,16 @@ export const UpdateCustomerRequestSchema = z
 export const ProjectSchema = z
   .object({
     id: uuid,
-    customerId: uuid,
+    customerId: uuid.nullable().openapi({ description: 'MUT-1456 (ADR-475): null = a project with no customer (expenses and Received only). Never null in the default list (`kind=matters`), which is what Malafat and phone builds before projects read. Nullable since 1.329.0-mut1456.' }),
     name: z.string(),
-    currency: CurrencySchema,
+    currency: CurrencySchema.nullable().openapi({ description: "The fee currency (ADR-218 as amended by ADR-475); null until the project has a customer and fees. A project's figures are per currency (GET /v1/summaries/projects/{projectId} byCurrency). Nullable since 1.329.0-mut1456." }),
     /** Default VAT treatment for this project's items; null inherits the customer's. */
     vatTreatment: VatTreatmentSchema.nullable(),
     status: EntityStatusSchema,
     archivedAt: z.string().datetime().nullable(),
+    startOn: IsoDateSchema.nullable().openapi({ description: 'MUT-1456: informational; no entry joins by date. Additive since 1.329.0-mut1456.' }),
+    endOn: IsoDateSchema.nullable().openapi({ description: 'MUT-1456: informational, never before startOn. Additive since 1.329.0-mut1456.' }),
+    notes: z.string().nullable().openapi({ description: 'MUT-1456. Additive since 1.329.0-mut1456.' }),
     externalReference: ExternalReferenceSchema.nullable(),
     version: z.number().int().min(1),
     createdAt: z.string().datetime(),
@@ -3558,12 +3561,19 @@ export const ProjectSchema = z
   })
   .openapi('Project');
 
+const projectNotes = z.string().max(2000);
+
 export const CreateProjectRequestSchema = z
   .object({
-    customerId: uuid,
+    /** MUT-1456: optional for a person; required with an API key and on a profile Malafat writes (422 CUSTOMER_REQUIRED). */
+    customerId: uuid.optional(),
     name,
-    currency: CurrencySchema,
+    /** MUT-1456: optional; set it when the project has a customer and fees. Required with an API key. */
+    currency: CurrencySchema.optional(),
     vatTreatment: VatTreatmentSchema.optional(),
+    startOn: IsoDateSchema.optional(),
+    endOn: IsoDateSchema.optional(),
+    notes: projectNotes.optional(),
     externalReference: ExternalReferenceSchema.optional(),
   })
   .openapi('CreateProjectRequest');
@@ -3571,12 +3581,41 @@ export const CreateProjectRequestSchema = z
 export const UpdateProjectRequestSchema = z
   .object({
     name: name.optional(),
-    /** Accepted only while the project has no agreement (409 CURRENCY_LOCKED otherwise). */
-    currency: CurrencySchema.optional(),
+    /** Accepted only while the project has no agreement (409 CURRENCY_LOCKED otherwise). null clears it (a person, no fees yet). */
+    currency: CurrencySchema.nullable().optional(),
     vatTreatment: VatTreatmentSchema.nullable().optional(),
+    /** MUT-1456: null clears. */
+    startOn: IsoDateSchema.nullable().optional(),
+    endOn: IsoDateSchema.nullable().optional(),
+    notes: projectNotes.nullable().optional(),
   })
   .strict()
   .openapi('UpdateProjectRequest');
+
+/** MUT-1456 (ADR-475): entries to put on (or take off) a project; at least one id, 500 at most in all. */
+export const ProjectEntriesRequestSchema = z
+  .object({
+    expenseIds: z.array(uuid).max(500).optional(),
+    receivableIds: z.array(uuid).max(500).optional(),
+    paymentIds: z.array(uuid).max(500).optional(),
+  })
+  .strict()
+  .openapi('ProjectEntriesRequest');
+
+export const ProjectEntryChangeSchema = z
+  .object({ kind: z.enum(['expense', 'receivable', 'payment']), id: uuid, fromProjectId: uuid.nullable() })
+  .openapi('ProjectEntryChange');
+
+export const ProjectEntriesAddedSchema = z
+  .object({
+    added: z.number().int().openapi({ description: 'Entries that joined the project (moved ones included); entries already on it are not counted.' }),
+    moved: z.array(ProjectEntryChangeSchema).openapi({ description: 'Entries that were on another project, with that project, so a client can undo by putting them back.' }),
+  })
+  .openapi('ProjectEntriesAdded');
+
+export const ProjectEntriesRemovedSchema = z
+  .object({ removed: z.number().int().openapi({ description: 'Entries taken off the project; ids not on it are ignored.' }) })
+  .openapi('ProjectEntriesRemoved');
 
 const pageQuery = {
   limit: z.coerce.number().int().min(1).max(200).default(50).openapi({ description: 'Page size, 1–200.' }),
@@ -3593,6 +3632,11 @@ export const ListCustomersQuerySchema = z.object({
 export const ListProjectsQuerySchema = z.object({
   ...pageQuery,
   status: EntityStatusSchema.optional(),
+  /**
+   * MUT-1456 (ADR-475): matters (default) = projects with a customer and a currency, the list Malafat and phone builds
+   * before projects read; all = every project; no-customer = only projects with no customer.
+   */
+  kind: z.enum(['matters', 'all', 'no-customer']).default('matters').openapi({ description: 'MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. Additive since 1.329.0-mut1456.' }),
   customerId: uuid.optional(),
   currency: CurrencySchema.optional(),
   provider: ProviderSchema.default('MALAFAT'),
@@ -5223,7 +5267,23 @@ export const CustomerSummarySchema = z
   .object({ customerId: uuid, asOf: IsoDateSchema, lastPaymentOn: IsoDateSchema.nullable(), currencies: z.array(CustomerCurrencySummarySchema) })
   .openapi('CustomerSummary');
 
-export const ProjectSummaryResponseSchema = ProjectSummarySchema.extend({ asOf: IsoDateSchema }).openapi('ProjectSummaryResponse');
+/** MUT-1456 (ADR-475): one currency of a project's figures (projects/figures.ts). */
+export const ProjectCurrencyFiguresSchema = z
+  .object({
+    currency: CurrencySchema,
+    income: AmountSchema.nullable().openapi({ description: 'Billed Owed net of credits, plus the part of its Received no Owed holds; null where the currency has neither (show Expenses only).' }),
+    expenses: AmountSchema.openapi({ description: 'Approved expenses.' }),
+    left: AmountSchema.nullable().openapi({ description: 'income − expenses; null with income.' }),
+    owed: AmountSchema.openapi({ description: 'Owed still outstanding.' }),
+  })
+  .openapi('ProjectCurrencyFigures');
+
+export const ProjectSummaryResponseSchema = ProjectSummarySchema.extend({
+  asOf: IsoDateSchema,
+  byCurrency: z.array(ProjectCurrencyFiguresSchema).openapi({
+    description: 'MUT-1456 (ADR-475): one block per currency the project\'s entries use, sorted by currency, never summed. The other figures here are deprecated: they stay for Malafat and phone builds before projects, in one currency. Additive since 1.329.0-mut1456.',
+  }),
+}).openapi('ProjectSummaryResponse');
 
 export const SummaryCurrencyQuerySchema = z.object({ currency: CurrencySchema.optional() });
 

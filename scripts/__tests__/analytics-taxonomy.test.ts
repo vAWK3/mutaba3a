@@ -120,6 +120,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.46.0': '97b9825af63031e8413cede24cb6107bdeffaa656038a7efef5e0c3130548dd3',
   // MUT-672: the guide enum lists the twelve guides promoted from the drafts (every portal or phone guide).
   '2.47.0': 'd4ba5eedf44b85c264db91b4e486686280b5f99ca4758473b70990033823daaa',
+  // MUT-1456 (epic MUT-1404): project_created {has_customer} and project_entry_added {source, count}, before any client sends them.
+  '2.48.0': '94e7a8f405afa0cc0d4aeb9c2122f4dd591993245af767a54371d23374af71e7',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -121,6 +121,8 @@ export const SUBMITTER_OWN_WRITES: ReadonlySet<string> = new Set([
   'expenseReceipts.refile',
   'expenseReceipts.completeOnExpense',
   'inboxEntries.fileAsExpense',
+  /** MUT-1456: their own expenses onto a project with no customer (the route checks both). */
+  'projects.setEntries',
 ]);
 
 /** O7: every other `{ write: 'expenses' }` method: the firm's tagging data (groups, vendors; categories are open to every role since MUT-964) and moves out of the firm. */

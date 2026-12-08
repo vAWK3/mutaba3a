@@ -1,11 +1,13 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
-import { actorOf, keyAuth, requireScope, type AppEnv } from '../auth/middleware.js';
+import type { Context } from 'hono';
+import { actorOf, requireScope, type AppEnv } from '../auth/middleware.js';
 import { validationError } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { UniqueViolation } from '../repositories/memory.js';
-import type { LedgerStore, ProjectRecord, UpdateProjectPatch } from '../repositories/ports.js';
+import { capReached, nameTaken, patchDates, projectCapacity, projectDates, projectName } from '../projects/rules.js';
+import { ForeignKeyViolation, InsufficientCapacity, UniqueViolation } from '../repositories/memory.js';
+import type { JsonObject, LedgerStore, ProjectRecord, UpdateProjectPatch } from '../repositories/ports.js';
 import {
   CreateProjectRequestSchema,
   IfMatchHeaderSchema,
@@ -30,10 +32,29 @@ import {
 } from './shared.js';
 
 const projectJson = { content: { 'application/json': { schema: ProjectSchema } } };
+/** The key (Malafat) and a person (MUT-65; MUT-1456 widened the changes to people). */
+const KEY_OR_PERSON = [{ apiKey: [] }, { session: [] }, { deviceSession: [] }];
+const PERSON_ONLY = [{ session: [] }, { deviceSession: [] }];
 
-/** /v1/projects — the container every agreement, receivable and payment hangs off (M2 brief §2.2). */
+/**
+ * /v1/projects — the container every agreement, receivable and payment hangs off (M2 brief §2.2). MUT-1456 (ADR-475):
+ * a person's project may have no customer (expenses and Received only), dates and notes; expense groups became such
+ * projects. Malafat's matters keep a customer and a currency, and their names are Malafat's.
+ */
 export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
+
+  function audit(c: Context<AppEnv>, action: string, entityId: string, metadata?: JsonObject) {
+    const { organization } = c.get('auth');
+    const actor = actorOf(c);
+    return store.audit.append({ organizationId: organization.id, actorType: actor.actorType, actorId: actor.actorId, action, entityType: 'project', entityId, ...(metadata ? { metadata } : {}), requestId: c.get('requestId') });
+  }
+
+  /** A person's name must be free among the active projects of the same customer (or of none); Malafat names its own. */
+  async function assertNameFree(c: Context<AppEnv>, customerId: string | null, name: string, exceptId?: string) {
+    if (c.get('auth').kind === 'apiKey') return;
+    if (await store.projects.findActiveByName(c.get('auth').organization.id, customerId, name, exceptId)) throw nameTaken();
+  }
 
   app.openapi(
     createRoute({
@@ -42,8 +63,9 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Projects'],
       summary: 'Create a project',
       description:
-        'One currency per project. With `externalReference`, creation is idempotent on that reference: a known reference returns the existing project with 200 when it belongs to the same customer, or 409 CUSTOMER_MISMATCH when it does not. A session may create a project on its own personal profile (MUT-65); it has no external reference to link, so externalReference is refused there.',
-      security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }],
+        'With `externalReference`, creation is idempotent on that reference: a known reference returns the existing project with 200 when it belongs to the same customer, or 409 CUSTOMER_MISMATCH when it does not. A session may create a project on its own personal profile (MUT-65); it has no external reference to link, so externalReference is refused there. ' +
+        'MUT-1456 (ADR-475): a person may leave out the customer (422 CUSTOMER_REQUIRED with an API key or on a profile Malafat writes) and the currency (the fee currency; required with an API key), and add startOn, endOn (not before startOn, 422 END_BEFORE_START) and notes. A person\'s active project names are unique per customer, and among projects with no customer, case-insensitive (409 PROJECT_NAME_TAKEN); a profile holds at most 200 active projects with no customer (409 PROJECT_CAP).',
+      security: KEY_OR_PERSON,
       middleware: [requireScope('projects:write'), idempotent(store, 'projects.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: { required: true, content: { 'application/json': { schema: CreateProjectRequestSchema } } } },
       responses: {
@@ -57,46 +79,53 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const auth = c.get('auth');
       const { organization } = auth;
-      const actor = actorOf(c);
       const body = c.req.valid('json');
       const now = c.get('now')();
       const reference = body.externalReference;
+      const byKey = auth.kind === 'apiKey';
 
       if (auth.kind === 'session' && reference) {
         throw validationError('EXTERNAL_REFERENCE_NOT_ALLOWED', 'A session has no external reference to link', { field: 'externalReference' });
       }
+      const customerId = body.customerId ?? null;
+      if (customerId === null && (byKey || auth.writerOfRecord === 'MALAFAT')) throw validationError('CUSTOMER_REQUIRED', 'A customer is required on this profile', { field: 'customerId' });
+      if (byKey && !body.currency) throw validationError('CURRENCY_REQUIRED', 'A currency is required', { field: 'currency' });
 
-      const customer = await store.customers.getById(organization.id, body.customerId);
-      if (!customer) throw new ApiError('VALIDATION_FAILED', 'customerId does not name a customer of this organization', { field: 'customerId', reason: 'CUSTOMER_NOT_FOUND' });
-      if (customer.status === 'ARCHIVED') throw new ApiError('VALIDATION_FAILED', 'The customer is archived', { field: 'customerId', reason: 'CUSTOMER_ARCHIVED' });
+      if (customerId !== null) {
+        const customer = await store.customers.getById(organization.id, customerId);
+        if (!customer) throw new ApiError('VALIDATION_FAILED', 'customerId does not name a customer of this organization', { field: 'customerId', reason: 'CUSTOMER_NOT_FOUND' });
+        if (customer.status === 'ARCHIVED') throw new ApiError('VALIDATION_FAILED', 'The customer is archived', { field: 'customerId', reason: 'CUSTOMER_ARCHIVED' });
+      }
 
       if (reference) {
         await requireConnectedIntegration(store, organization.id, reference.provider);
         const existing = await findByReference(store, organization.id, reference);
-        if (existing) return c.json(serializeProject(await sameCustomerOrConflict(existing.project, body.customerId), existing.ref), 200);
+        if (existing) return c.json(serializeProject(await sameCustomerOrConflict(existing.project, customerId), existing.ref), 200);
       }
+
+      const name = projectName(body.name);
+      const dates = projectDates(body.startOn, body.endOn);
+      await assertNameFree(c, customerId, name);
 
       let project: ProjectRecord;
       try {
-        project = await store.projects.create({ organizationId: organization.id, customerId: body.customerId, name: body.name, currency: body.currency, vatTreatment: body.vatTreatment ?? null }, now, reference);
+        project = await store.projects.create(
+          { organizationId: organization.id, customerId, name, currency: body.currency ?? null, vatTreatment: body.vatTreatment ?? null, ...dates, notes: body.notes ?? null },
+          now,
+          reference,
+          projectCapacity,
+        );
       } catch (err) {
         if (err instanceof UniqueViolation && reference) {
           const raced = await findByReference(store, organization.id, reference);
-          if (raced) return c.json(serializeProject(await sameCustomerOrConflict(raced.project, body.customerId), raced.ref), 200);
+          if (raced) return c.json(serializeProject(await sameCustomerOrConflict(raced.project, customerId), raced.ref), 200);
         }
+        if (err instanceof UniqueViolation) throw nameTaken();
+        if (err instanceof InsufficientCapacity) throw capReached();
         throw err;
       }
 
-      await store.audit.append({
-        organizationId: organization.id,
-        actorType: actor.actorType,
-        actorId: actor.actorId,
-        action: 'project.created',
-        entityType: 'project',
-        entityId: project.id,
-        metadata: { customerId: project.customerId, currency: project.currency, ...(reference ? { externalReference: reference } : {}) },
-        requestId: c.get('requestId'),
-      });
+      await audit(c, 'project.created', project.id, { customerId: project.customerId, currency: project.currency, hasCustomer: project.customerId !== null, ...(reference ? { externalReference: reference } : {}) });
       const ref = reference ? await store.externalReferences.findByExternalId(organization.id, reference.provider, 'PROJECT', reference.externalId) : null;
       return c.json(serializeProject(project, ref), 201);
     },
@@ -108,7 +137,8 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/projects',
       tags: ['Projects'],
       summary: 'List projects',
-      security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }],
+      description: 'MUT-1456: `kind` matters (the default) lists projects with a customer and a currency, as before projects; `all` every project; `no-customer` only those with no customer.',
+      security: KEY_OR_PERSON,
       middleware: [requireScope('projects:read')] as const,
       request: { query: ListProjectsQuerySchema },
       responses: { 200: { description: 'A page', content: { 'application/json': { schema: ProjectPageSchema } } }, ...validationResponse, ...errorResponses },
@@ -119,6 +149,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const page = await store.projects.list(
         organization.id,
         {
+          kind: q.kind,
           ...(q.status ? { status: q.status } : {}),
           ...(q.customerId ? { customerId: q.customerId } : {}),
           ...(q.currency ? { currency: q.currency } : {}),
@@ -137,7 +168,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/projects/{projectId}',
       tags: ['Projects'],
       summary: 'Get a project',
-      security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }],
+      security: KEY_OR_PERSON,
       middleware: [requireScope('projects:read')] as const,
       request: { params: ProjectIdParamSchema },
       responses: { 200: { description: 'The project', ...projectJson }, ...notFoundResponse, ...validationResponse, ...errorResponses },
@@ -156,20 +187,25 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/projects/{projectId}',
       tags: ['Projects'],
       summary: 'Update a project (optimistic, If-Match)',
-      description: '`currency` can change only while nothing is posted against the project; afterwards it is refused with 409 CURRENCY_LOCKED. `customerId` is immutable.',
-      security: [{ apiKey: [] }],
+      description:
+        '`currency` can change only while nothing is posted against the project; afterwards it is refused with 409 CURRENCY_LOCKED. `customerId` is immutable. MUT-1456: a person may change it too (before, the key only); `startOn`, `endOn` and `notes` (null clears); a person\'s new name must be free (409 PROJECT_NAME_TAKEN).',
+      security: KEY_OR_PERSON,
       middleware: [requireScope('projects:write'), ifMatch()] as const,
       request: { params: ProjectIdParamSchema, headers: IfMatchHeaderSchema, body: { required: true, content: { 'application/json': { schema: UpdateProjectRequestSchema } } } },
       responses: { 200: { description: 'Updated', ...projectJson }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, apiKey } = keyAuth(c);
+      const { organization } = c.get('auth');
       const body = c.req.valid('json');
       const id = c.req.valid('param').projectId;
       const current = await mustGet(store, organization.id, id);
 
-      const patch: UpdateProjectPatch = {};
-      if (body.name !== undefined) patch.name = body.name;
+      const patch: UpdateProjectPatch = { ...patchDates(current, body) };
+      if (body.name !== undefined) {
+        patch.name = projectName(body.name);
+        if (patch.name.toLowerCase() !== current.name.toLowerCase() && current.archivedAt === null) await assertNameFree(c, current.customerId, patch.name, current.id);
+      }
+      if (body.notes !== undefined) patch.notes = body.notes;
       if (body.vatTreatment !== undefined) patch.vatTreatment = body.vatTreatment;
       if (body.currency !== undefined && body.currency !== current.currency) {
         if (await store.projects.hasPostedActivity(organization.id, id)) {
@@ -181,20 +217,17 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         patch.currency = body.currency;
       }
 
-      const result = await store.projects.update(organization.id, id, c.get('expectedVersion'), patch, c.get('now')());
+      let result;
+      try {
+        result = await store.projects.update(organization.id, id, c.get('expectedVersion'), patch, c.get('now')());
+      } catch (err) {
+        if (err instanceof UniqueViolation) throw nameTaken();
+        throw err;
+      }
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such project');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
 
-      await store.audit.append({
-        organizationId: organization.id,
-        actorType: 'API_KEY',
-        actorId: apiKey.id,
-        action: 'project.updated',
-        entityType: 'project',
-        entityId: result.record.id,
-        metadata: { fields: Object.keys(patch), version: result.record.version },
-        requestId: c.get('requestId'),
-      });
+      await audit(c, 'project.updated', result.record.id, { fields: Object.keys(patch), version: result.record.version });
       const refs = await referencesByEntity(store, organization.id, 'PROJECT', [result.record.id]);
       return c.json(serializeProject(result.record, refs.get(result.record.id)), 200);
     },
@@ -206,14 +239,14 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/projects/{projectId}/archive',
       tags: ['Projects'],
       summary: 'Archive a project',
-      description: 'Idempotent. Refused with 409 PROJECT_HAS_OUTSTANDING while receivables are outstanding (an Owed dated ahead counts here although the summaries leave it out until its day: it is work still to be paid, MUT-392) and 409 PROPOSAL_OPEN while a fee proposal is open (withdraw it first). Nothing is ever deleted.',
-      security: [{ apiKey: [] }],
+      description: 'Idempotent. Refused with 409 PROJECT_HAS_OUTSTANDING while receivables are outstanding (an Owed dated ahead counts here although the summaries leave it out until its day: it is work still to be paid, MUT-392) and 409 PROPOSAL_OPEN while a fee proposal is open (withdraw it first). Nothing is ever deleted. MUT-1456: a person may archive too.',
+      security: KEY_OR_PERSON,
       middleware: [requireScope('projects:write'), idempotent(store, 'projects.archive')] as const,
       request: { params: ProjectIdParamSchema, headers: IdempotencyHeaderSchema },
       responses: { 200: { description: 'Archived (or already was)', ...projectJson }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, apiKey } = keyAuth(c);
+      const { organization } = c.get('auth');
       const project = await mustGet(store, organization.id, c.req.valid('param').projectId);
       const refs = await referencesByEntity(store, organization.id, 'PROJECT', [project.id]);
       if (project.status === 'ARCHIVED') return c.json(serializeProject(project, refs.get(project.id)), 200);
@@ -223,16 +256,70 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (openProposal) throw new ApiError('CONFLICT', 'A fee proposal is open on this project; withdraw it first', { reason: 'PROPOSAL_OPEN', openProposalId: openProposal.id, status: openProposal.status });
       const archived = await store.projects.archive(organization.id, project.id, c.get('now')());
       if (!archived) throw new ApiError('NOT_FOUND', 'No such project');
-      await store.audit.append({
-        organizationId: organization.id,
-        actorType: 'API_KEY',
-        actorId: apiKey.id,
-        action: 'project.archived',
-        entityType: 'project',
-        entityId: archived.id,
-        requestId: c.get('requestId'),
-      });
+      await audit(c, 'project.archived', archived.id);
       return c.json(serializeProject(archived, refs.get(archived.id)), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/projects/{projectId}/unarchive',
+      tags: ['Projects'],
+      summary: 'Bring an archived project back',
+      description: 'MUT-1456. Idempotent. Its name must be free again (409 PROJECT_NAME_TAKEN), and a project with no customer counts toward the 200 (409 PROJECT_CAP).',
+      security: PERSON_ONLY,
+      middleware: [requireScope('projects:write'), idempotent(store, 'projects.unarchive')] as const,
+      request: { params: ProjectIdParamSchema, headers: IdempotencyHeaderSchema },
+      responses: { 200: { description: 'Active again (or already was)', ...projectJson }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = c.get('auth');
+      const project = await mustGet(store, organization.id, c.req.valid('param').projectId);
+      const refs = await referencesByEntity(store, organization.id, 'PROJECT', [project.id]);
+      if (project.status === 'ACTIVE') return c.json(serializeProject(project, refs.get(project.id)), 200);
+      await assertNameFree(c, project.customerId, project.name, project.id);
+      let restored: ProjectRecord | null;
+      try {
+        restored = await store.projects.unarchive(organization.id, project.id, c.get('now')(), projectCapacity);
+      } catch (err) {
+        if (err instanceof UniqueViolation) throw nameTaken();
+        throw err;
+      }
+      if (!restored) throw capReached();
+      await audit(c, 'project.unarchived', restored.id);
+      return c.json(serializeProject(restored, refs.get(restored.id)), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/v1/projects/{projectId}',
+      tags: ['Projects'],
+      summary: 'Delete a project with nothing on it',
+      description:
+        'MUT-1456. Only while no live expense, Owed, Received, agreement, fee proposal or file is on it and Malafat does not name it (409 PROJECT_NOT_EMPTY, `details.counts`). A trashed expense loses the project. 404 for an id this profile does not have.',
+      security: PERSON_ONLY,
+      middleware: [requireScope('projects:write')] as const,
+      request: { params: ProjectIdParamSchema },
+      responses: { 204: { description: 'Deleted' }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = c.get('auth');
+      const project = await mustGet(store, organization.id, c.req.valid('param').projectId);
+      const counts = await store.projects.entryCounts(organization.id, project.id);
+      const notEmpty = () => new ApiError('CONFLICT', 'The project has entries; take them off it or archive it', { reason: 'PROJECT_NOT_EMPTY', counts: { ...counts } });
+      if (Object.values(counts).some((n) => n > 0)) throw notEmpty();
+      try {
+        if (!(await store.projects.remove(organization.id, project.id))) throw new ApiError('NOT_FOUND', 'No such project');
+      } catch (err) {
+        // An entry joined it between the count and the delete.
+        if (err instanceof ForeignKeyViolation) throw notEmpty();
+        throw err;
+      }
+      await audit(c, 'project.deleted', project.id, { name: project.name, hasCustomer: project.customerId !== null });
+      return c.body(null, 204);
     },
   );
 
@@ -252,7 +339,7 @@ async function findByReference(store: LedgerStore, organizationId: string, refer
   return project ? { project, ref } : null;
 }
 
-async function sameCustomerOrConflict(project: ProjectRecord, customerId: string): Promise<ProjectRecord> {
+async function sameCustomerOrConflict(project: ProjectRecord, customerId: string | null): Promise<ProjectRecord> {
   if (project.customerId !== customerId) {
     throw new ApiError('CONFLICT', 'This external reference already names a project of a different customer', {
       reason: 'CUSTOMER_MISMATCH',

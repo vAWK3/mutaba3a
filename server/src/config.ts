@@ -415,6 +415,12 @@ const envSchema = z.object({
    */
   SUPPORT_DESK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1456 (epic MUT-1404, ADR-475): projects replace expense groups for the clients. On, /v1/me names `projects_v2`
+   * in features (the portal and the phone switch together) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. Off
+   * (the default) until the portal (MUT-1457) and the phone (MUT-1458) are released; the data migration runs either way.
+   */
+  PROJECTS_V2: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1244 (ADR-471): AI drafts of support replies for staff (POST /v1/operator/support/threads/{id}/draft). Off (the
    * default) = 404. On, it calls Claude through the receipt reader's provider settings (RECEIPT_AI_PROVIDER with
    * RECEIPT_AI_ANTHROPIC_API_KEY, or VERTEX_PROJECT), independent of RECEIPT_AI itself.

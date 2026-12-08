@@ -211,6 +211,8 @@ import type {
   PageRequest,
   ProjectFilter,
   ProjectRecord,
+  ProjectEntryChange,
+  ProjectListKind,
   ProjectRepository,
   UpdateResult,
   FeeProposalRecord,
@@ -3780,11 +3782,17 @@ export class PrismaLedgerStore implements LedgerStore {
   };
 
   readonly projects: ProjectRepository = {
-    create: (input, at, reference) =>
+    create: (input, at, reference, capacity) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
-          const customer = await tx.customer.findFirst({ where: { id: input.customerId, organizationId: input.organizationId }, select: { id: true } });
-          if (!customer) throw new ForeignKeyViolation('projects.customerId');
+          if (input.customerId !== null) {
+            const customer = await tx.customer.findFirst({ where: { id: input.customerId, organizationId: input.organizationId }, select: { id: true } });
+            if (!customer) throw new ForeignKeyViolation('projects.customerId');
+          } else if (capacity) {
+            // MUT-1456: the org row lock serializes concurrent creates, so the count and the insert can't interleave past the cap.
+            await lockOrganization(tx, input.organizationId);
+            if ((await tx.project.count({ where: { organizationId: input.organizationId, customerId: null, archivedAt: null } })) >= capacity.noCustomerCap) throw new InsufficientCapacity(input.organizationId);
+          }
           const row = await tx.project.create({ data: { ...input, createdAt: at, updatedAt: at } });
           if (reference) {
             await tx.externalReference.create({
@@ -3801,6 +3809,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const rows = await this.prisma.project.findMany({
         where: {
           organizationId,
+          ...projectKindWhere(filter.kind ?? 'matters'),
           ...(filter.status ? { status: filter.status } : {}),
           ...(filter.customerId ? { customerId: filter.customerId } : {}),
           ...(filter.currency ? { currency: filter.currency } : {}),
@@ -3817,7 +3826,10 @@ export class PrismaLedgerStore implements LedgerStore {
       if (patch.name !== undefined) data.name = patch.name;
       if (patch.currency !== undefined) data.currency = patch.currency;
       if (patch.vatTreatment !== undefined) data.vatTreatment = patch.vatTreatment;
-      const { count } = await this.prisma.project.updateMany({ where: { id, organizationId, version: expectedVersion }, data });
+      if (patch.startOn !== undefined) data.startOn = patch.startOn;
+      if (patch.endOn !== undefined) data.endOn = patch.endOn;
+      if (patch.notes !== undefined) data.notes = patch.notes;
+      const { count } = await translate(() => this.prisma.project.updateMany({ where: { id, organizationId, version: expectedVersion }, data }));
       const record = await this.prisma.project.findFirst({ where: { id, organizationId } });
       if (!record) return { kind: 'not_found' };
       return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
@@ -3831,6 +3843,75 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     countActiveByCustomer: (organizationId, customerId) => this.prisma.project.count({ where: { organizationId, customerId, status: 'ACTIVE' } }),
     hasPostedActivity: async (organizationId, id) => (await this.prisma.agreement.count({ where: { organizationId, projectId: id } })) > 0,
+    findActiveByName: (organizationId, customerId, name, exceptId) =>
+      this.prisma.project.findFirst({
+        where: { organizationId, customerId, archivedAt: null, name: { equals: name, mode: 'insensitive' }, ...(exceptId ? { id: { not: exceptId } } : {}) },
+      }),
+    unarchive: (organizationId, id, at, capacity) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const project = await tx.project.findFirst({ where: { id, organizationId } });
+          if (!project) return null;
+          if (project.status === 'ACTIVE') return project;
+          if (project.customerId === null) {
+            await lockOrganization(tx, organizationId);
+            if ((await tx.project.count({ where: { organizationId, customerId: null, archivedAt: null } })) >= capacity.noCustomerCap) return null;
+          }
+          await tx.project.updateMany({ where: { id, organizationId, status: 'ARCHIVED' }, data: { status: 'ACTIVE', archivedAt: null, version: { increment: 1 }, updatedAt: at } });
+          return tx.project.findFirst({ where: { id, organizationId } });
+        }),
+      ),
+    entryCounts: async (organizationId, id) => {
+      const where = { organizationId, projectId: id };
+      const [expenses, receivables, payments, agreements, feeProposals, attachments, externalReferences] = await Promise.all([
+        this.prisma.expense.count({ where: { ...where, deletedAt: null } }),
+        this.prisma.receivable.count({ where }),
+        this.prisma.payment.count({ where }),
+        this.prisma.agreement.count({ where }),
+        this.prisma.feeProposal.count({ where }),
+        this.prisma.attachment.count({ where }),
+        this.prisma.externalReference.count({ where: { organizationId, entityType: 'PROJECT', entityId: id } }),
+      ]);
+      return { expenses, receivables, payments, agreements, feeProposals, attachments, externalReferences };
+    },
+    remove: (organizationId, id) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          // A trashed expense keeps no project: restoring it later brings it back without one.
+          await tx.expense.updateMany({ where: { organizationId, projectId: id, deletedAt: { not: null } }, data: { projectId: null } });
+          const { count } = await tx.project.deleteMany({ where: { id, organizationId } });
+          return count === 1;
+        }),
+      ),
+    setEntries: (organizationId, projectId, ids, fillCustomerId, at) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          if (projectId !== null && !(await tx.project.findFirst({ where: { id: projectId, organizationId }, select: { id: true } }))) throw new ForeignKeyViolation('projects.id');
+          const expenses = await tx.expense.findMany({ where: { organizationId, id: { in: [...ids.expenseIds] } }, select: { id: true, projectId: true, customerId: true } });
+          const receivables = await tx.receivable.findMany({ where: { organizationId, id: { in: [...ids.receivableIds] } }, select: { id: true, projectId: true } });
+          const payments = await tx.payment.findMany({ where: { organizationId, id: { in: [...ids.paymentIds] } }, select: { id: true, projectId: true, customerId: true } });
+          if (expenses.length !== new Set(ids.expenseIds).size) throw new ForeignKeyViolation('expenses.id');
+          if (receivables.length !== new Set(ids.receivableIds).size) throw new ForeignKeyViolation('receivables.id');
+          if (payments.length !== new Set(ids.paymentIds).size) throw new ForeignKeyViolation('payments.id');
+          const changes: ProjectEntryChange[] = [];
+          const moving = <T extends { id: string; projectId: string | null }>(rows: T[]) => rows.filter((r) => r.projectId !== projectId);
+          for (const e of moving(expenses)) {
+            changes.push({ kind: 'expense', id: e.id, fromProjectId: e.projectId });
+            const fill = fillCustomerId !== null && e.customerId === null ? { customerId: fillCustomerId } : {};
+            await tx.expense.update({ where: { id: e.id }, data: { projectId, ...fill, version: { increment: 1 }, updatedAt: at } });
+          }
+          for (const r of moving(receivables)) {
+            changes.push({ kind: 'receivable', id: r.id, fromProjectId: r.projectId });
+            await tx.receivable.update({ where: { id: r.id }, data: { projectId, version: { increment: 1 } } });
+          }
+          for (const pay of moving(payments)) {
+            changes.push({ kind: 'payment', id: pay.id, fromProjectId: pay.projectId });
+            const fill = fillCustomerId !== null && pay.customerId === null ? { customerId: fillCustomerId } : {};
+            await tx.payment.update({ where: { id: pay.id }, data: { projectId, ...fill, version: { increment: 1 }, updatedAt: at } });
+          }
+          return changes;
+        }),
+      ),
   };
 
   readonly feeProposals: FeeProposalRepository = {
@@ -4887,6 +4968,8 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     overridesForExpense: async (organizationId, expenseId) =>
       (await this.prisma.expenseGroupOverride.findMany({ where: { expenseId, organizationId } })).map(toGroupOverride),
+    projectMap: async (organizationId) =>
+      Object.fromEntries((await this.prisma.groupProjectMap.findMany({ where: { organizationId }, select: { groupId: true, projectId: true } })).map((m) => [m.groupId, m.projectId])),
   };
 
   // ---- MUT-161: conversions; MUT-194: versioned update and soft delete ------
@@ -8748,6 +8831,13 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     for (const event of issueUsageEvents(input.usage, input, documentId, allocationSource, at)) await recordUsageTx(tx, event, event.kind === 'DOCUMENT_ISSUED' ? cap : null);
   }
   return { kind: 'issued', document: issuedRecord(row, lines), created: true };
+}
+
+/** MUT-1456: the list's `kind` as a where clause (memory.ts projectKindMatches). */
+function projectKindWhere(kind: ProjectListKind): Prisma.ProjectWhereInput {
+  if (kind === 'all') return {};
+  if (kind === 'no-customer') return { customerId: null };
+  return { customerId: { not: null }, currency: { not: null } };
 }
 
 export async function translate<T>(op: () => Promise<T>): Promise<T> {

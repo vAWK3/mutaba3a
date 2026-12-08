@@ -136,6 +136,11 @@ export type AppEnv = {
     invoiceCopies: boolean;
     /** MUT-1240 (app-shell.ts, from SUPPORT_DESK_ENABLED): /v1/me names `support` in features. */
     supportDesk: boolean;
+    /**
+     * MUT-1456 (app-shell.ts, from PROJECTS_V2, ADR-475): /v1/me names `projects_v2` in features, so the portal and the
+     * phone switch to projects together, and /v1/expense-groups* answers 410 GONE_USE_PROJECTS.
+     */
+    projectsV2: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */

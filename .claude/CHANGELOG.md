@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Projects (server): a project without a customer, figures per currency, entries in bulk, groups become projects (MUT-1456, epic MUT-1404, ADR-475), API 1.329.0-mut1456
+**Why:** Basel's model A: one Project holds income, payments and expenses with or without a customer; expense groups and matters merge into it.
+- **Schema + migration `20261208120000_mut1456_projects_v2`:** `projects.customerId`/`currency` nullable, `startOn`/`endOn`/`notes`; `mut1456_group_project_map`; partial indexes `projects_no_customer_name_key` and `projects_active_list_idx`; the groups → projects step (`prisma/sql/mut1456_groups_to_projects.sql`, idempotent, also `npm run projects:migrate-groups`).
+- **API:** `POST /v1/projects` customer and currency optional for people; PATCH/archive open to people; new `POST …/unarchive`, `DELETE /v1/projects/{id}`, `POST|DELETE /v1/projects/{id}/entries`; `GET /v1/projects?kind=`; `byCurrency` on `GET /v1/summaries/projects/{id}` (old fields kept); Owed needs a project with a customer; fees need a customer and a currency; no currency lock on captures; `/v1/expense-groups*` → 410 `GONE_USE_PROJECTS` while `PROJECTS_V2` is on; `projects_v2` in `/v1/me` features.
+- **Code:** `server/src/projects/{rules,figures,groups-to-projects}.ts`, `routes/projects.ts`, `routes/project-entries.ts`, `routes/summaries.ts`, `routes/expense-groups.ts`, `income/compose.ts`, `expenses/compose.ts`, `agreements/compose.ts`, `routes/fee-proposals.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `auth/firm-roles.ts`, `config.ts`, `app.ts`, `app-shell.ts`, `routes/me.ts`, `errors.ts`.
+- **Local mode:** store format 30 (`addProjectsV2`, the same rules), `groupProjects` map.
+- **Contract:** analytics 2.48.0 (`project_created`, `project_entry_added`).
+- **Tests:** `routes-projects-v2.test.ts` (17), `store-contract-projects-v2.ts` (memory + Prisma), `migration-mut1456.test.ts` (text + test:db scenario), local migration test.
+
 ## 2026-12-08 — Arabic words: عميل for an accountant's client, زبون for a business's customer (MUT-1433, epic MUT-1404)
 **Why:** Basel's rule from the accountant meeting (2026-12-07): accountants have clients, our users have customers. Arabic strings only; no keys or logic changed. English and Hebrew unchanged (Hebrew «לקוח» for both until Basel decides).
 - **Changed:** `src/hosted/i18n/ar.json` (everything outside the accountant-side prefixes), `src/lib/i18n/translations/ar/{clients,common,landing}.json` (hero, clients chapter, phone, businesses FAQ), `content/help/ar/*.md` and `src/content/help/pages/*.json`, `src/content/guides/*.json`, `server/src/support/ai/guides.generated.ts` (regenerated), statements PDF labels, period-pack columns, `statementLinkCopy.ts`, expense preset `client_entertainment` (Arabic name), a users script line; tests and QA specs that read those words. Phone: `app_ar.arb` and `app_localizations_ar.dart` (see the phone CHANGELOG).

@@ -717,6 +717,12 @@ variable "support_desk" {
   default     = false
 }
 
+variable "projects_v2" {
+  description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of expense groups) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. false (default) = groups answer as before. Turn on once the portal (MUT-1457) and the phone (MUT-1458) are released; run `npm --prefix server run projects:migrate-groups` right after if the migration went out in an earlier deploy."
+  type        = bool
+  default     = false
+}
+
 variable "support_ai_drafts" {
   description = "MUT-1244 (epic MUT-1238, ADR-471): sets SUPPORT_AI_DRAFTS_ENABLED=true: staff can ask for an AI draft of a support reply (POST /v1/operator/support/threads/{id}/draft), written by Claude through receipt_ai_provider (the Anthropic key secret, or Vertex in the EU). false (default) = 404. Turn on only after `npm --prefix server run eval:support` passes (must-refuse 10/10, must-answer at least 16/20)."
   type        = bool
