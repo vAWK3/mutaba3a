@@ -2961,6 +2961,8 @@ export const SelfServiceDoorsSchema = z
     emailReceipts: z.boolean().optional(),
     /** MUT-1064: the Books check is open to everyone (BOOKS_CHECK and BOOKS_CHECK_PUBLIC), so the website shows its block. Additive since 1.315.0-mut1064. */
     booksCheck: z.boolean().optional(),
+    /** MUT-1467 (ADR-470): the support desk is on (SUPPORT_DESK_ENABLED), so signed-out people can ask for help; the portal shows its signed-out Ask only then. Additive since 1.334.0-mut1467. */
+    support: z.boolean(),
     /**
      * MUT-1045 (ADR-378 §9): the phone must pass the portal's /device-check captcha before a create ask: DEVICE_SIGNUP and
      * DEVICE_SIGNUP_CAPTCHA are both on. Additive since 1.243.0-mut1045; a server without it means no captcha.
