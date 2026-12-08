@@ -3781,6 +3781,8 @@ export const CONFLICT_REASONS = [
   // MUT-308 (ADR-360): bills. NOT_A_FIRM on a profile without firm features; BILL_HAS_PAYMENTS for a paid bill's money
   // or delete; POSTED_BY_BILL (details.billId) for an expense a bill payment posted.
   'NOT_A_FIRM',
+  // MUT-1448 (ADR-480): bills are on every business profile; a Personal profile answers NOT_A_BUSINESS.
+  'NOT_A_BUSINESS',
   'BILL_HAS_PAYMENTS',
   'POSTED_BY_BILL',
   'RECEIPT_NOT_READY',
@@ -4548,7 +4550,12 @@ export const ReconcileResponseSchema = z
 
 // ---- Milestone 4: payments, allocations, reversals, credits, operations ----
 
-export const PaymentMethodSchema = z.enum(['CASH', 'BANK']).openapi('PaymentMethod');
+// MUT-1448 (ADR-480): CARD and CHEQUE join CASH and BANK, for bill payments and income payments. Additive: a client that
+// sends only CASH or BANK is unchanged; a reader must accept a value it does not know. A cheque's own details (number,
+// bank, branch, maturity) arrive with MUT-1443; until then an issued receipt refuses a CHEQUE payment line.
+export const PaymentMethodSchema = z
+  .enum(['CASH', 'BANK', 'CARD', 'CHEQUE'])
+  .openapi('PaymentMethod', { description: 'How money moved. CARD and CHEQUE since 1.330.0-mut1448; readers accept values they do not know.' });
 
 // ---- MUT-478: the customer statement (ledger card) ----
 
@@ -7071,7 +7078,7 @@ export const IssueDocumentRequestSchema = z
           'MUT-643 (ADR-276): a credit note reaching past what is still owed into what the client already paid says what happens to that part (the preview\'s `creditNote.paid`). KEEP leaves it with the client as unallocated money; REFUND records it going back (not before the credit note\'s date). Without it such a credit note is 422 ORIGINAL_PAID with `details.paid`. Only on a credit note. Since 1.137.0-mut643.',
       }),
     appliesToDocumentId: uuid.optional().openapi({ description: 'A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted).' }),
-    payment: z.object({ method: z.enum(['CASH', 'BANK']), reference: z.string().max(100).nullable().optional(), receivedOn: IsoDateSchema }).optional().openapi({ description: 'An invoice-receipt or a receipt: how the money came in' }),
+    payment: z.object({ method: PaymentMethodSchema, reference: z.string().max(100).nullable().optional(), receivedOn: IsoDateSchema }).optional().openapi({ description: 'An invoice-receipt or a receipt: how the money came in. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED until a cheque carries its number, bank, branch and maturity date (MUT-1443).' }),
     discount: AmountSchema.optional().openapi({ description: 'A discount on the whole document, in the document\'s terms (VAT included or not)' }),
     pricesIncludeVat: z.boolean().optional().openapi({ description: 'V1-a: whether the prices typed include VAT; default from the business details' }),
     fromEntry: z
@@ -7819,7 +7826,7 @@ export const VatPeriodSweepSummarySchema = z
 // ---- MUT-308 (ADR-360): vendor bills, bill payments, payables -------------------------------------------------
 
 const billText = (max: number) => z.string().max(max);
-const BILL_FIRM_ONLY = 'Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.';
+const BILL_BUSINESS_ONLY = 'Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.';
 
 export const BillStatusSchema = z.enum(['OPEN', 'SETTLED']).openapi('BillStatus');
 export const BillPaymentStateSchema = z.enum(['UNPAID', 'PARTIAL', 'SETTLED']).openapi('BillPaymentState');
@@ -7954,6 +7961,18 @@ export const BillPaymentSchema = z
   })
   .openapi('BillPayment');
 
+/** MUT-1448 (ADR-480): what POST /v1/bill-payments answers: the payment, and the posted expenses that still need their receipt. */
+export const RecordedBillPaymentSchema = BillPaymentSchema.extend({
+  receiptAsk: z
+    .object({
+      expenseIds: z.array(uuid).openapi({ description: 'The expenses this payment posted that have no receipt attached and are not marked No receipt. Empty when none.' }),
+    })
+    .openapi({
+      description:
+        'MUT-1448: paying a bill asks for its receipt (קבלה). The client offers Add the receipt (scan, upload, later) for these expenses: attach with the receipts path (target {kind:"expense"}); later leaves them on Needs receipt. The bill\'s own document never counts. Since 1.330.0-mut1448.',
+    }),
+}).openapi('RecordedBillPayment');
+
 export const BillPaymentPageSchema = z.object({ items: z.array(BillPaymentSchema), nextCursor: z.string().nullable() }).openapi('BillPaymentPage');
 
 export const CreateBillPaymentRequestSchema = z
@@ -8006,7 +8025,7 @@ export const PayablesSummarySchema = z
   })
   .openapi('PayablesSummary');
 
-export const BILLS_DESCRIPTION = BILL_FIRM_ONLY;
+export const BILLS_DESCRIPTION = BILL_BUSINESS_ONLY;
 
 // ---- MUT-580 (epic MUT-579, ADR-374): partner links and referrals ----------------------------------------------------
 

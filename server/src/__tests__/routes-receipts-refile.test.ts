@@ -207,18 +207,18 @@ describe('POST /v1/receipts/{id}/refile (MUT-1328)', () => {
     expect(await receiptsOf(h, as(), october)).toEqual([other]);
   });
 
-  it('409 POSTED_BY_BILL when the source or target expense came from a bill payment', async () => {
+  it('MUT-1448: a receipt may move onto a bill payment\'s expense; taking one off it stays 409 POSTED_BY_BILL', async () => {
     const { h, as } = await setup();
     const receiptId = await upload(h, as());
     const posted = await expense(h, as(), 'Posted');
     const plain = await expense(h, as(), 'Plain');
     await fileOnto(h, as(), receiptId, plain);
     postByBill(h, posted);
-    const res = await refile(h, as(), receiptId, posted);
+    expect((await refile(h, as(), receiptId, posted)).status).toBe(200);
+
+    const res = await refile(h, as(), receiptId, plain);
     expect(res.status).toBe(409);
     expect((await read(res)).error.details).toMatchObject({ reason: 'POSTED_BY_BILL' });
-
-    postByBill(h, plain);
     expect((await refile(h, as(), receiptId, null)).status).toBe(409);
   });
 });

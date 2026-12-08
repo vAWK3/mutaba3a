@@ -21,6 +21,7 @@ import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
 import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, type IssuedDocType } from '../issuing/types.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { settlementOf } from '../issuing/settlement.js';
+import { assertIssuablePaymentMethod } from '../issuing/payment-method.js';
 import { formatMoney, type Currency } from '../money.js';
 import { creditCap } from '../issuing/credit-split.js';
 import { registerDocumentsDueRoutes } from './documents-due.js';
@@ -392,6 +393,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         : body.payment
           ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: pastMoneyDate(body.payment.receivedOn, todayFor(organization, now), 'payment.receivedOn') }
           : null;
+      assertIssuablePaymentMethod(payment?.method);
       const input: IssueDocumentInput = {
         organizationId: organization.id,
         docType: body.docType,
@@ -1213,6 +1215,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const organization = await issuingProfile(c, 'read');
         const issuer = await mustIssuer(organization.id);
         const body = c.req.valid('json');
+        assertIssuablePaymentMethod(body.payment?.method);
         const original = await creditedInvoice(organization.id, body);
         const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, c.get('now')()), original);
         const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
