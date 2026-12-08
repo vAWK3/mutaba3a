@@ -7,7 +7,7 @@ import { useProfileDrawers } from './ProfileDrawers';
 import { specialItems, specialPath, type SpecialItem } from './specialItems';
 
 /**
- * The ✦ Special corner (MUT-1430, ADR-474): a butter corner beside Reports that opens a menu, never a page. Each row is a
+ * The ✦ Special corner (MUT-1430, ADR-486): a butter corner beside Reports that opens a menu, never a page. Each row is a
  * link to a page that already has its own URL: an icon, a name and one line. The menu's state is the URL key `?special=1`
  * (Back closes it, as `?profiles=1` does the chip's sheet). A popover under the corner on a desktop, a bottom sheet on a
  * phone (one DOM, CSS decides). A menu: focus goes to the first row, the arrow keys walk the rows, Escape, Tab and a tap

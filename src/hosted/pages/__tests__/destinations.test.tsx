@@ -5,7 +5,7 @@ import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { CUSTOMERS, page } from './fixtures';
 
 /**
- * MUT-424: destinations, everything else one level in with a way back. MUT-1430 (ADR-474): the pill is Home · Income · Expenses · Customers; Received, To issue and Documents are Income's tabs, Currency exchange is in the ✦ menu. MUT-657: home
+ * MUT-424: destinations, everything else one level in with a way back. MUT-1430 (ADR-486): the pill is Home · Income · Expenses · Customers; Received, To issue and Documents are Income's tabs, Currency exchange is in the ✦ menu. MUT-657: home
  * is the pill's first item, at the bare profile path; Owed's overview moved to `/owed`.
  */
 

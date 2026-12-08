@@ -87,11 +87,13 @@ describe('the guide files', () => {
     expect(phoneGuides.filter((id) => !inContract.includes(id))).toEqual([]);
   });
 
-  it('both events come from the portal and the phone, with only the guide property', () => {
+  it('both events come from the portal and the phone; guide_finished carries only the guide, guide_opened also an optional source', () => {
     for (const name of ['guide_opened', 'guide_finished']) {
-      const event = contract.events[name];
-      expect(event?.emitters, name).toEqual(['portal', 'ios', 'android']);
-      expect(Object.keys(event?.properties ?? {}), name).toEqual(['guide']);
+      expect(contract.events[name]?.emitters, name).toEqual(['portal', 'ios', 'android']);
     }
+    expect(Object.keys(contract.events.guide_finished?.properties ?? {})).toEqual(['guide']);
+    // Contract 2.55.0 (MUT-1432): `source` is set only when the guide opened from an empty page's guide row.
+    expect(Object.keys(contract.events.guide_opened?.properties ?? {})).toEqual(['guide', 'source']);
+    expect(contract.events.guide_opened?.properties?.source?.values).toEqual(['empty_page']);
   });
 });

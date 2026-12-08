@@ -32,7 +32,7 @@ import { backOf, isYouPath, sectionOf } from './youRoutes';
 
 /**
  * `HostedShell` (hosted-portal.md §7.1, MUT-426): no sidebar and no header bar. Three glass objects float over the
- * page: the Reports corner icon (MUT-424 eng D2), the pill with home and the four destinations (MUT-424, ADR-192, MUT-1430 ADR-474: Home, Income,
+ * page: the Reports corner icon (MUT-424 eng D2), the pill with home and the four destinations (MUT-424, ADR-192, MUT-1430 ADR-486: Home, Income,
  * Expenses, Customers; everything else one level in or in the ✦ Special menu; MUT-657 put home first) and the You island (the profile, and the way to the You page). DOM
  * order is their reading order on both layouts, so the keyboard meets Reports, the tabs, then the island. One DOM for
  * every width: CSS puts the pill at the top on a desktop and at the bottom on a phone. The page still scrolls the

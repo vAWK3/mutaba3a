@@ -2,7 +2,7 @@ import type { HostedProfile } from '../api/client';
 import { isSubmitter, maySeeExpenseGroups } from '../data/roleAccess';
 
 /**
- * The ✦ Special menu's rows (MUT-1430, ADR-474). The menu is a dropdown, never a page: each row opens a page that
+ * The ✦ Special menu's rows (MUT-1430, ADR-486). The menu is a dropdown, never a page: each row opens a page that
  * already has its own URL. Pure, so the role rules are unit tests. `icon` names a generated icon, `text` the
  * `hosted.special.<text>.name` and `.sub` keys. The accounting file joins when MUT-1162 ships.
  */

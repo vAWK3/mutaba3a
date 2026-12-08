@@ -9,7 +9,7 @@ import { useExpenseViewOpened } from '../../analytics/expenseViewOpened';
 import { useIsLocalMode } from '../../session/mode';
 
 /**
- * MUT-1418 (ADR-474): Expenses, one page at `/p/:id/expenses`. To review · Bills · Receipts · Needs receipt are its views
+ * MUT-1418 (ADR-486): Expenses, one page at `/p/:id/expenses`. To review · Bills · Receipts · Needs receipt are its views
  * (`?view=`), each the list it was, drawn under the one heading and the one row of chips (`ExpensesNav`, which each list
  * draws itself). Receipts is the expenses list, and `?layout=grid` is the receipts gallery (MUT-1331) over the same
  * receipts: its preview, selection, filters and zip are the gallery's, unchanged. The old Receipts, Bills and Needs receipt

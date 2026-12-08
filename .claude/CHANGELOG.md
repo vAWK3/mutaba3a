@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Release integration (API 0.30.0 / web 0.13.0 / phone 0.8.0): MUT-1409, MUT-1209, MUT-1402 on one branch
+**Why:** the three branches each took the next API version, and MUT-1409 and MUT-1209 both built moments catalog 1.6.0.
+- API_VERSION in order: 1.340.0-mut1409, 1.341.0-mut1209, 1.342.0-mut1402 (final); route test pins follow; OpenAPI and `schema.d.ts` regenerated.
+- Moments catalog 1.7.0 = MUT-1209's 1.6.0 plus `ask.business_type`; pinned in `scripts/__tests__/moments-catalog.test.ts` (1.6.0 row keeps MUT-1209's sha). `goals.test` lists both sets of not-comparable moments.
+- Analytics contract 2.58.0 carries 2.57.0 (MUT-1409) too; the `moment` enums follow the combined catalog; sha re-pinned.
+- ADRs: MUT-1384's support desk portal ADR-480 → ADR-485; MUT-1430's shell ADR-474 → ADR-486 (both were second users of the number); references updated.
+- `guides.test.ts`: `guide_opened` carries the optional `source` of contract 2.55.0.
+**Files:** `server/src/app.ts`, `server/src/__tests__/*` (pins), `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `server/src/moments/catalog.json`, `docs/analytics/events.json`, `scripts/__tests__/{moments-catalog,analytics-taxonomy}.test.ts`, `src/content/guides/__tests__/guides.test.ts`, `.claude/DECISIONS.md` and ADR references.
+
 ## 2026-12-08 — Needs receipt: real totals and paging (MUT-1402, MUT-1469/1487 QA failure, API 1.342.0-mut1402)
 **Why:** the phone and the portal read the first page of up to 100 and counted its rows, so a profile with 100+ waiting items stuck at 100 and a newly paid bill's expense never showed (QA ios.bills.pay-later, count 100, 101 expected).
 - `GET /v1/expenses/needs-receipt` answers `counts` {receipts, invoices, byCurrency[]}: the real totals over all pages (store `expenses.needsReceiptCounts`, `payments.statementIncomeWithoutInvoiceCounts`), identical on every page. Order was already newest month, newest date first; paging by cursor unchanged. The statement-income list stays the first 100 (its total is in `counts`).
@@ -10,7 +19,7 @@
 - **Tests:** `routes-bills-business.test.ts` (+1), store contract (+counts), `needsReceiptPages.test.ts`, `needsReceiptCounts.test.ts`, `Statements.test.tsx` (+1: 101 over two pages). API_VERSION pinned in the route tests bumped to 1.342.0-mut1402.
 **Files:** `server/src/routes/needs-receipt.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/store-guard.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/{client.ts,schema.d.ts}`, `src/hosted/data/{needsReceiptCounts,needsReceiptPages,bankStatementQueries}.ts`, `src/hosted/pages/{home/HomeTodo,expenses/useExpenseViewFacts,statements/NeedsReceiptPage}.tsx`
 
-## 2026-12-08 — Six catalog tips and the voice moment (MUT-1209, epic MUT-1222; catalog 1.6.0, contract 2.58.0, API 1.341.0-mut1209)
+## 2026-12-08 — Six catalog tips and the voice moment (MUT-1209, epic MUT-1222; catalog 1.6.0, combined with MUT-1409's as 1.7.0, contract 2.58.0, API 1.341.0-mut1209)
 **Why:** the copy deck has the six feature tips the ladder was waiting for (widgets and Siri, Malafat, co-owners, Tax Authority, Claude, invoicing); the phone's voice card (MUT-1220) needs its moment.
 - `catalog.json` 1.6.0: `tip.voice` (phone, client detector `voice_onboarding`, group capture) and six prompt-sourced discovery tips on the ladder (`feature.widgets|malafat|co-owners|tax-authority|claude|invoicing`, expiry 45 days). sha256 `708dc7f86fdf21fbc2ca35b33491bee5e639945fe3518fc1ceb735d266fc70eb` pinned; the phone's copy must be re-synced.
 - `FEATURE_CATALOG` gains the six with `momentsOnly: true`: only `GET /v1/me/moments/next` with the engine on offers them; the legacy prompt route keeps to the three ids older apps know. Each one's trigger is in `eligible` (table in `docs/moments/README.md`); `FeatureFacts.businessProfiles` and the input's `steps` (all Get started steps) and `ownerInvites` feed them.
@@ -236,7 +245,7 @@
 - **Tests:** `routes-bills-business.test.ts` (new), `store-contract-statement-confirm.ts` (direct expenses and the switch, memory + Prisma), `migration-mut1448.test.ts`; updated `routes-bills`, `routes-receipts-refile`, `writability-routes`, `accountant-route-matrix`, `routes-expenses`, `routes-m4` and the version pins.
 
 ## 2026-12-08 — Portal shell v1: Home · Income · Expenses · Customers, the ✦ Special menu, Firm in the profile chip (MUT-1430, epic MUT-1404)
-**Why:** Basel's shell B (ADR-474): the pill names directions, the rarely used pages move to a corner menu.
+**Why:** Basel's shell B (ADR-486): the pill names directions, the rarely used pages move to a corner menu.
 - **Pill:** `DESTINATIONS` is home, income, expenses, customers; `/payments` and `/documents*` light Income, `/conversions` and `/firm*` light none; `destinationsFor` loses Firm. i18n `hosted.destinations.expenses|customers`; `received`, `spent`, `clients`, `firm`, `deeper.conversions|documents` and `groups.tabGroups` removed.
 - **✦ Special:** `shell/SpecialCorner.tsx` (menu button, `?special=1`, roving focus, Escape, outside tap, bottom sheet under 760 px), `shell/specialItems.ts` (Currency exchange, Groups by role), icon `assets/icons/source/special.svg` through `icons:generate`, `.hp-special*` in `hosted.css` (butter pair, 160 ms open, opacity-only under reduced motion), keys `hosted.special.*`.
 - **Income tabs:** `incomeTabsFor` / `useIncomeTabs` (Owed · Invoices · Received · To issue · Documents) on Owed, Invoices and Money in; Clients' Documents row and Money in's Currency exchange row removed; Expenses loses its Groups tab.
@@ -286,7 +295,7 @@
 - **Shared:** `server/src/pii/sealed-id.ts` (payroll's sealing, parsing and digest moved here; payroll unchanged byte for byte); `jurisdictions/il/withholding-file.ts`; pack `dealer.vatTypeOf` (a partnership as licensed).
 - **Config:** `CLIENT_IDENTITY` (off), `PROFILE_PII_KEY`; Terraform `client_identity`, `client_identity.tf` (the key secret). Ops: `docs/operations/before-release.md` (run the backfill job once after turning it on).
 - **Tests:** `pii/__tests__/sealed-id.test.ts`, `tax-identity/__tests__/plan-write.test.ts`, `__tests__/routes-tax-identity.test.ts`, store contract `store-contract-tax-identities.ts` (memory and Postgres, with the migration backfill), store guard, boundary allowlist.
-## 2026-12-08 — Ask for help, Your questions and the thread in the portal (MUT-1384, epic MUT-1238, ADR-480), contract 2.51.0
+## 2026-12-08 — Ask for help, Your questions and the thread in the portal (MUT-1384, epic MUT-1238, ADR-485), contract 2.51.0
 ## 2026-12-08 — /v1/self-service says `support` while the desk is on (MUT-1467, epic MUT-1238), API 1.334.0-mut1467
 **Why:** MUT-1384's signed-out Ask (AC16) shows only when the doors say `support: true`; no server sent it, so signed-out people never saw Ask. Must merge before `support_desk` is switched on.
 - `GET /v1/self-service` returns `support: boolean` (required): true only while `SUPPORT_DESK_ENABLED` (`createApp` passes `deps.supportDesk` into the doors' options, as it does `malafatSignIn`); false otherwise.
@@ -298,7 +307,7 @@
 - When staff send a reply (not a note) on an account's thread, `SupportNotifier.staffReplied` also calls `PushService.notifyUser(userId, {kind:'support_reply', vars:{category:<index in SUPPORT_CATEGORIES>}, data:{threadId}})`. The push service adds `data.kind`. No text, no moment. Best effort (never fails the reply, mail goes first), silent while `SUPPORT_DESK_ENABLED` is off, nothing for a signed-out thread, nothing for a note; a person with no live phone gets nothing.
 - Files: `server/src/support/notify.ts`, `server/src/push/ports.ts` (comment), `server/src/__tests__/support-mail.test.ts` (4 tests), API version pins, `server/openapi/openapi.yaml` (version only).
 
-## 2026-12-08 — Ask for help, Your questions and the thread in the portal (MUT-1384, epic MUT-1238, ADR-480), contract 2.48.0
+## 2026-12-08 — Ask for help, Your questions and the thread in the portal (MUT-1384, epic MUT-1238, ADR-485), contract 2.48.0
 **Why:** the desk's API, mail and reply-by-email were built and dark; nobody could ask from the portal or see an answer. Basel picked alternative 2, "Ask on the page" (wireframes TFCV7xPQEuUJrJPLggiFad).
 - **Drawers over any page:** `?ask=help|guide|error` (+ `askGuide`, `askError`, `askCategory`) opens Ask; `?thread=<id>` opens a thread. Both are shell overlay keys (`data/filters.ts`), mounted by `AccountDrawers` through `support/SupportDrawers.tsx`, opened by `support/useSupportDrawers.ts`.
 - **Ask (`support/AskDrawer.tsx`):** 8 topics in the server's order → chip + message (1–5,000) + context line (Remove / Undo, values on a tap) → Send (`POST /v1/support/threads`, Idempotency-Key kept across Retry, reset when the question changes) → Received (D2 `support-sent(-rtl)`, D3 landing in CSS, «الرد حتى {when}», Your questions / Done). Offline, 5xx, 429 (time from Retry-After) and 422 states. Draft kept per device (`support/draft.ts`).

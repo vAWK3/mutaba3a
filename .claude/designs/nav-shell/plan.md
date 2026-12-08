@@ -238,7 +238,7 @@ shows Currency exchange only.
 
 - **Home stays receipts-first with no totals** (MUT-657, memory "no totals on home"): Home shows the drop zone and Needs-you counts only. Home's "In & out" switch stays as it is; once MUT-1413 and MUT-1418 ship it duplicates In and Out, so whether to retire it goes to Basel then, not now.
 - **"Splitting home's tabs into In/Out" was rejected in MUT-657**: this plan splits the bar, not home. No conflict.
-- **ADR-426 override**: Received leaves the nav and becomes In's view; Money in stays the Received view's heading. Logged as ADR-474 when MUT-1430 is built (number to be checked at merge).
+- **ADR-426 override**: Received leaves the nav and becomes In's view; Money in stays the Received view's heading. Logged as ADR-486 when MUT-1430 is built (number to be checked at merge).
 - **ADR-192 E1**: every old path stays and redirects; the phone's universal links (`/p/*/payments*`) keep landing.
 - **Roles**: a firm submitter sees Out only; a personal profile sees Customers only with customers; locked profile no pill; local (signed-out) mode shows Special with Currency exchange only.
 - **Ranking**: tickets the board suggested moving into lower-ranked epics (MUT-1417 → MUT-1277, MUT-1421 → MUT-1235, MUT-1431 → MUT-266, MUT-1432 → MUT-672) stay in this plan's epics so they keep Basel's rank; moved only MUT-1433 → MUT-1201, MUT-1428 → MUT-1368, MUT-1429 → MUT-989. MUT-1411 (→ MUT-566) and MUT-1427 are left to their epics' planners.

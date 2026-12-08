@@ -9075,7 +9075,8 @@ Basel, 2026-12-07, Model 2 from the epic inbox (study `ia.html`). Number: ADR-47
 7. **Accountant messages** show in the sheet for every profile where the person has received any: the API has no profile on a message.
 
 
-## ADR-474: Shell v1: the pill is Home · Income · Expenses · Customers, ✦ Special is a corner menu, Firm lives in the profile chip (MUT-1430, epic MUT-1404; overrides ADR-426 decisions 2-3), 2026-12-08
+## ADR-486: Shell v1: the pill is Home · Income · Expenses · Customers, ✦ Special is a corner menu, Firm lives in the profile chip (MUT-1430, epic MUT-1404; overrides ADR-426 decisions 2-3), 2026-12-08
+Renumbered from ADR-474 at the release integration of 2026-12-08 (ADR-474 is MUT-1406's tax identity, written first).
 Basel, 2026-12-08, shell B refined (artifact Vn3ZiiwWgZjNDrvURFCPas, `.claude/designs/nav-shell/plan.md`).
 
 **Override log.** What changes: ADR-426 d2 (nav Home, Income, Received, Spent, Clients, Firm) and d3 (Received is the nav label for Money in). Why: the shell should name the two directions, and views name the state; six items and a destination for a page used rarely crowded a 375 px phone in ar and he. What replaces it: the decisions below. Who and when: Basel, 2026-12-08. The page title stays **Money in**.
@@ -9215,7 +9216,8 @@ Plan `.claude/designs/mut-1400/plan.md`; Basel's layout pick 2026-12-08 (no appr
 **MUT-1410 amendment (2026-12-08, Basel: no approve step; "no clutter" for the accountant):** the accountant's door is `GET/PUT /v1/clients/{profileId}/tax-identity`, `…/id-number` (audited `tax_identity.id_revealed`, `as: accountant`) and `POST …/seen` (stamps `identitySeenAt` on the accountant's own record; the record is created at version 1 when absent). The door is MUT-1407's `clientDoor` (ACTIVE grant, readable under the Accountant plan: 404 / 402) plus a business profile; the PUT is the owner's `writeTaxIdentity` with `by: ACCOUNTANT`, so the same rules, If-Match and issuer mirroring apply, and the profile guard still refuses every profile write by an accountant (ADR-245 untouched; the owner's door answers an accountant 404). The answer adds `changedByClient` (MUT-1407's rule: owner changes after `identitySeenAt`, else after the grant's accept). Every owner of the profile gets one mail per accountant save that changed something (`tax-identity-changed`, accountant-notices category, field names only, keyed by the version after the save); the in-app notice is the owner's existing `changedByAccountant` marker in Business details. No push, digest or mail to the accountant for an owner's edit: the marker is the signal. API 1.331.0-mut1410.
 
 **Alternatives rejected:** columns on `organizations` (personal profiles would carry them; sealed fields don't belong on the hottest table); extending `issuer_details` (exists only after invoicing setup); numbers on the grant row (lost when a grant is revoked and renewed); server-side text search with pg_trgm; an approve step (Basel dropped it).
-## ADR-480: The portal's support desk opens over any page by URL key; the signed-out door waits for the server to name it (MUT-1384, epic MUT-1238), 2026-12-08
+## ADR-485: The portal's support desk opens over any page by URL key; the signed-out door waits for the server to name it (MUT-1384, epic MUT-1238), 2026-12-08
+Renumbered from ADR-480 at the release integration of 2026-12-08 (ADR-480 is MUT-1448's bills, written first).
 Number: renumber at merge if another branch took 480. Builds on ADR-470, ADR-476 §9, ADR-479.
 
 1. **Ask and the thread are shell overlay keys** (`ask`, `askGuide`, `askError`, `askCategory`, `thread` in `SHELL_OVERLAY_KEYS`), like `?guide=`. Each opening is its own history entry; Back closes it, and from a guide returns to the guide. `/support/{id}` redirects to the first profile's Home `?thread=` (no "last open profile" is kept anywhere; the first profile is what `/` already uses).

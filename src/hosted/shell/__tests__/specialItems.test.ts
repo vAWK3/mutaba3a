@@ -4,7 +4,7 @@ import { specialItems, specialPath } from '../specialItems';
 
 const P = '11111111-1111-4111-8111-111111111111';
 
-/** MUT-1430 (ADR-474): which rows the ✦ Special menu has for a profile. The menu is never a page. */
+/** MUT-1430 (ADR-486): which rows the ✦ Special menu has for a profile. The menu is never a page. */
 describe('specialItems', () => {
   it('gives a profile without roles Currency exchange and Groups, in that order', () => {
     expect(specialItems(profile()).map((item) => item.id)).toEqual(['exchange', 'groups']);

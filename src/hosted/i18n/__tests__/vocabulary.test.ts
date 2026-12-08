@@ -10,7 +10,7 @@ const pick = (tree: Tree, key: string): string => key.split('.').reduce<string |
 const EXPECTED: Record<string, [string, string, string]> = {
   // key: [en, ar, he]
   'hosted.destinations.income': ['Income', 'الدخل', 'הכנסות'],
-  // MUT-1430 (ADR-474): the pill is Home · Income · Expenses · Customers; Income's tabs and the ✦ menu carry the rest
+  // MUT-1430 (ADR-486): the pill is Home · Income · Expenses · Customers; Income's tabs and the ✦ menu carry the rest
   'hosted.destinations.expenses': ['Expenses', 'المصاريف', 'הוצאות'],
   'hosted.destinations.customers': ['Customers', 'الزبائن', 'לקוחות'],
   'hosted.invoices.tabs.received': ['Received', 'المستلَم', 'התקבל'],
