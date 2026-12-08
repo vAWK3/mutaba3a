@@ -12,7 +12,7 @@ Nothing here is built until Basel picks. The build tickets below are for **A**; 
   - `customerId` becomes nullable. A check in the service (not the DB) keeps it required on Malafat-fed profiles (`linked-required` capture rule).
   - `currency` becomes nullable: set only when the project has a customer and fees (Agreement/FeeProposal keep requiring a project with a customer and a currency; the service enforces it).
   - New `startOn String? @db.VarChar(10)`, `endOn String?`, `notes String?` (from groups).
-  - Partial unique index on `(organizationId, lower(name)) WHERE archivedAt IS NULL` for the "name taken" rule (check existing duplicates in the migration first; on a clash the migrated group gets " (2)").
+  - Partial unique index on `(organizationId, coalesce(customerId, nil-uuid), lower(name)) WHERE archivedAt IS NULL`: names unique per profile and customer (two customers may each have "Website"); the migration renames only clashes inside that key (" (2)"). The 200 cap counts active no-customer projects only (adversarial review, 2026-12-08).
   - Partial index `(organizationId, createdAt DESC, id DESC) WHERE "archivedAt" IS NULL` for the list (closes MUT-826's intent).
 - **Groups migrate in the same migration** (SQL, idempotent, logged counts):
   1. each live `expense_groups` row → `projects` row (no customer, same name, startOn/endOn/notes, `createdByUserId` kept on an audit row);
