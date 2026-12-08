@@ -128,7 +128,7 @@ async function personAsks(name: string, category: string, body: string): Promise
   return { email, session, thread: await askSupport(session, category, body) };
 }
 
-const queueRow = (page: Page, threadId: string) => page.locator('.hp-operator-support-row').filter({ has: page.locator(`a[href$="/operator/support/${threadId}"]`) });
+const queueRow = (page: Page, threadId: string) => page.locator('.hp-operator-support-row').filter({ has: page.locator(`a[href*="/operator/support/${threadId}"]`) });
 const threadDrawer = (page: Page, title: string) => page.getByRole('dialog', { name: title });
 
 test('An operator opens a thread from the queue, adds a note, inserts a saved reply and sends it; the person gets it in the app and by email', { tag: '@portal-selfservice.support.operator-reply' }, async ({ page, step }) => {
