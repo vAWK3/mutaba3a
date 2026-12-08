@@ -1010,6 +1010,7 @@ test('A read-only profile can\'t take the expense; a non-owner, or a person with
     const olive = dialog.getByRole('radio', { name: /Olive Translations/ });
     await expect(olive).toHaveAttribute('aria-disabled', 'true');
     await expect(olive).toContainText("Read-only until it's paid");
+    await olive.scrollIntoViewIfNeeded();
     await olive.click({ force: true });
     await expect(olive).toHaveAttribute('aria-checked', 'false');
     expect(api.calls('GET', /^\/v1\/expenses\/[^/]+\/move-preview$/)).toHaveLength(0);

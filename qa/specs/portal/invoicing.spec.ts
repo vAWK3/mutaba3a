@@ -214,10 +214,11 @@ test('issue a tax invoice: client, lines, live totals, then the document with it
   });
 
   await step('AC1 Issue the tax invoice: it takes number 1, its page shows the moment and what is still owed', async () => {
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-moment')).toContainText('Tax invoice 1 was issued');
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice 1');
     await expect(page.getByTestId('issued-outstanding')).toContainText('22,774.00');
+    await expect(drawer).toHaveCount(0);
     const issued = api.last('POST', /^\/v1\/issued-documents$/);
     expect(issued?.body).toMatchObject({ docType: 'TAX_INVOICE', currency: 'ILS', lines: [{ description: 'Flutter development, sprint 3', quantity: '40', unitPrice: '450.00' }, { description: 'Hosting', unitPrice: '1300.00' }] });
     expect(issued?.headers['idempotency-key']).toBeTruthy();
@@ -226,7 +227,7 @@ test('issue a tax invoice: client, lines, live totals, then the document with it
   await step('AC2 Record a payment: a receipt for part of it lowers what is still owed', async () => {
     await page.getByTestId('issued-receipt').click();
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('10000');
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Receipt 1');
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'RECEIPT', appliesToDocumentId: expect.any(String), payment: { method: 'BANK' } });
     await page.getByRole('link', { name: 'Issued documents' }).click();
@@ -240,7 +241,7 @@ test('issue a tax invoice: client, lines, live totals, then the document with it
     await expect(drawer.getByRole('textbox', { name: 'Price', exact: true })).toHaveValue('12774.00');
     await expect(drawer.getByRole('checkbox', { name: 'Prices include VAT' })).toBeChecked();
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1000');
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Credit note 1');
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'CREDIT_NOTE', originalId: expect.any(String) });
   });
@@ -271,16 +272,17 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
   });
 
   await step('AC1 Issue it: PR-0001, Unpaid, with a due date and no allocation number', async () => {
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Payment request PR-0001');
     await expect(page.getByTestId('issued-status')).toHaveText('Unpaid');
+    await expect(drawer).toHaveCount(0);
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'PAYMENT_REQUEST', customerId: expect.any(String) });
   });
 
   await step('AC2 Record a payment of 400: an invoice-receipt that refers to the request; it reads Partly paid', async () => {
     await page.getByTestId('payment-request-pay').click();
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('400');
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice-receipt 1');
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: expect.any(String), payment: { method: 'BANK' } });
     await page.getByRole('link', { name: 'Issued documents' }).click();
@@ -296,7 +298,7 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
 
   await step('AC4 The second payment covers the rest: Paid in full', async () => {
     await page.getByTestId('payment-request-pay').click();
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await page.getByRole('link', { name: 'Issued documents' }).click();
     await page.getByRole('link', { name: /Payment request PR-0001/ }).click();
     await expect(page.getByTestId('issued-status')).toHaveText('Settled');
@@ -311,7 +313,7 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     await drawer.getByRole('radio', { name: 'Payment request' }).click();
     await drawer.getByLabel('Description').fill('Sent twice');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('500');
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Payment request PR-0002');
     await page.getByTestId('payment-request-cancel').click();
     await page.getByLabel('Reason (optional)').fill('sent twice');
@@ -470,7 +472,7 @@ test('saving an Owed offers its tax invoice, which takes the Owed over; the sett
   });
 
   await step('AC1 Issue: the tax invoice names the Owed it takes over (no second Owed)', async () => {
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice 1');
     expect(api.calls('POST', /^\/v1\/income$/)).toHaveLength(1);
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'TAX_INVOICE', fromEntry: { kind: 'owed', id: expect.any(String) }, pricesIncludeVat: true, lines: [{ unitPrice: '1180.00', pricesIncludeVat: true }] });
@@ -539,7 +541,7 @@ test('download the uniform file (מבנה אחיד) for this year: the zip, and 
     await page.getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Flutter development, sprint 3');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('450');
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice 1');
   });
 
@@ -771,7 +773,7 @@ async function issueThousand(page: import('@playwright/test').Page, api: FakeApi
   await drawer.getByLabel('Description').fill('Website build');
   await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1000');
   await expect(drawer.getByTestId('issue-totals')).toContainText('1,180.00');
-  await page.getByTestId('issue-submit').click();
+  await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
   await expect(page.getByTestId('issued-doc-title')).toContainText(`${docType} 1`);
 }
 
@@ -793,14 +795,14 @@ test('a paid invoice-receipt credited in full is refunded; the client ledger sho
   await step('AC1 Credit note from it: the drawer says the client already paid 1,180.00; Issue waits for a choice', async () => {
     await page.getByTestId('issued-credit').click();
     await expect(paidPart.getByRole('heading', { name: /The client already paid .*1,180\.00.* of this/ })).toBeVisible();
-    await expect(page.getByTestId('issue-submit')).toBeDisabled();
+    await expect(page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])'))).toBeDisabled();
   });
 
   await step('AC1 Refunded to the client by bank transfer, reference RF-7: the credit note is issued with the refund', async () => {
     await paidPart.getByRole('radio', { name: 'Refunded to the client' }).click();
     await paidPart.getByLabel('Reference').fill('RF-7');
-    await expect(page.getByTestId('issue-submit')).toBeEnabled();
-    await page.getByTestId('issue-submit').click();
+    await expect(page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])'))).toBeEnabled();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Credit note 1');
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'CREDIT_NOTE', originalId: expect.any(String), paidPart: { mode: 'REFUND', method: 'BANK', reference: 'RF-7' } });
   });
@@ -827,7 +829,7 @@ test('a paid tax invoice credited in part keeps the paid part as the client\'s c
   await step('Issue a tax invoice of 1,000 and a receipt that pays all of it', async () => {
     await issueThousand(page, api, 'Tax invoice');
     await page.getByTestId('issued-receipt').click();
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Receipt 1');
     await page.getByRole('link', { name: 'Issued documents' }).click();
     await page.getByRole('link', { name: /Tax invoice 1/ }).click();
@@ -841,7 +843,7 @@ test('a paid tax invoice credited in part keeps the paid part as the client\'s c
 
   await step('AC3 Kept as their credit: issued with KEEP and no refund', async () => {
     await paidPart.getByRole('radio', { name: 'Kept as their credit' }).click();
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Credit note 1');
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'CREDIT_NOTE', paidPart: { mode: 'KEEP' } });
   });
@@ -857,7 +859,7 @@ test('credit notes on one document never add up to more than it; the refusal say
     await page.getByTestId('issued-credit').click();
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('600');
     await paidPart.getByRole('radio', { name: 'Refunded to the client' }).click();
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Credit note 1');
   });
 
@@ -871,7 +873,7 @@ test('credit notes on one document never add up to more than it; the refusal say
   await step('AC2 Raised to 1,000 and refunded, it is refused: at most 472.00 is left; nothing is issued', async () => {
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1000');
     await paidPart.getByRole('radio', { name: 'Refunded to the client' }).click();
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(drawer.getByRole('alert')).toContainText('At most 472.00 is left to credit');
     await expect(drawer).toBeVisible();
   });
@@ -898,30 +900,30 @@ test('a number requested by hand is entered before issuing; the invoice number i
     await expect(panel.getByRole('button', { name: 'Copy all' })).toBeVisible();
     await expect(panel.getByTestId('issue-allocation-link')).toHaveAttribute('href', /gov\.il/);
     await expect(panel.getByRole('button', { name: 'change the amount' })).toBeVisible();
-    await expect(page.getByTestId('issue-submit')).toBeDisabled();
+    await expect(page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])'))).toBeDisabled();
   });
 
   await step('AC2 A malformed number keeps Issue disabled; nine digits (with dashes) enable it', async () => {
     await input.fill('12345');
     await expect(panel.getByText('An allocation number is 9 digits.')).toBeVisible();
-    await expect(page.getByTestId('issue-submit')).toBeDisabled();
+    await expect(page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])'))).toBeDisabled();
     await input.fill('123-456-789');
-    await expect(page.getByTestId('issue-submit')).toBeEnabled();
+    await expect(page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])'))).toBeEnabled();
   });
 
   await step('AC3 Another document takes number 1 first: the issue is refused, the number cleared, the panel now shows 2', async () => {
     expect(api.issueElsewhere(OFFICE_A)).toBe(1);
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(drawer.getByRole('alert')).toContainText("This invoice's number is now 2");
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ manualAllocation: { number: '123456789', forNumber: 1 } });
     await expect(input).toHaveValue('');
     await expect(panel.getByTestId('issue-allocation-number')).toContainText('2');
-    await expect(page.getByTestId('issue-submit')).toBeDisabled();
+    await expect(page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])'))).toBeDisabled();
   });
 
   await step('AC4 The number requested for invoice 2 issues it; its page shows the allocation number', async () => {
     await input.fill('987654321');
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice 2');
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ manualAllocation: { number: '987654321', forNumber: 2 } });
     await expect(page.getByText('987654321')).toBeVisible();
@@ -1142,12 +1144,12 @@ test('on Starter a 6,000 invoice is issued with a number typed by hand (MUT-736)
   await step('AC10 The panel asks for the number (even while a connection is kept); Issue waits', async () => {
     const panel = drawer.getByTestId('issue-allocation');
     await expect(panel.getByRole('heading', { name: 'This invoice needs an allocation number' })).toBeVisible();
-    await expect(page.getByTestId('issue-submit')).toBeDisabled();
+    await expect(page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])'))).toBeDisabled();
   });
 
   await step('AC10 Type 123-456-789 and Issue: tax invoice 1 carries the number typed, stored as an automatic one would be', async () => {
     await drawer.getByLabel('Allocation number (9 digits)').fill('123-456-789');
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice 1');
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ manualAllocation: { number: '123456789', forNumber: 1 } });
     await expect(page.getByText('123456789')).toBeVisible();
@@ -1231,7 +1233,7 @@ test('on Solo the profile connects and a 6,000 invoice gets its allocation numbe
     const drawer = await issueSixThousand(page);
     await expect(drawer.getByLabel('Description')).toHaveValue('Annual retainer');
     await expect(drawer.getByTestId('issue-allocation')).toHaveCount(0);
-    await page.getByTestId('issue-submit').click();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice 1');
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).not.toHaveProperty('manualAllocation');
     await expect(page.getByText('100000001')).toBeVisible();

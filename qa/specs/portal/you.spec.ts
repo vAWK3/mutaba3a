@@ -19,7 +19,7 @@ test('every row on the You page opens its drawer over the page, and Back closes 
   await step('From Payments, open You › Account from the avatar', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
     await openYou(page, 'account');
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/account\\?from=payments$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/account\\?from=owed$`));
     await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
   });
 
@@ -31,10 +31,10 @@ test('every row on the You page opens its drawer over the page, and Back closes 
     await step(`${row} opens its drawer on the You page, and Back closes it`, async () => {
       await youRow(page, row).click();
       await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/you/account\\?from=payments&${key}=true`));
+      await expect(page).toHaveURL(new RegExp(`/you/account\\?from=owed&${key}=true`));
       await page.goBack();
       await expect(page.getByRole('dialog', { name: dialog })).toHaveCount(0);
-      await expect(page).toHaveURL(new RegExp(`/you/account\\?from=payments$`));
+      await expect(page).toHaveURL(new RegExp(`/you/account\\?from=owed$`));
     });
   }
 
@@ -47,7 +47,7 @@ test('every row on the You page opens its drawer over the page, and Back closes 
       await openProfileSheet(page);
       await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: row }).click();
       await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/payments\\?${key}=true`));
+      await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=received&${key}=true`));
       await page.goBack();
       await expect(page.getByRole('dialog', { name: dialog })).toHaveCount(0);
     }
@@ -163,7 +163,7 @@ test('Sign out and Close my account are one screen deeper than Account, and Back
 
   await step('Press the row: the second screen has Sign out and Close my account, and Account stays the current tab', async () => {
     await openYouEnd(page);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/account/end\\?from=payments$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/account/end\\?from=owed$`));
     await expect(youRow(page, 'Sign out')).toBeVisible();
     await expect(youRow(page, 'Close my account')).toBeVisible();
     await expect(tabs.getByRole('link').first()).toHaveAttribute('aria-current', 'page');
@@ -179,7 +179,7 @@ test('Sign out and Close my account are one screen deeper than Account, and Back
 
   await step('Back again returns to Account', async () => {
     await page.goBack();
-    await expect(page).toHaveURL(new RegExp(`/you/account\\?from=payments$`));
+    await expect(page).toHaveURL(new RegExp(`/you/account\\?from=owed$`));
     await expect(page.getByRole('link', { name: /^Sign out or close account/ })).toBeVisible();
   });
 });
