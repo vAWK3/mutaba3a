@@ -1,4 +1,32 @@
 {
+  "0.13.0": {
+    "en": [
+      "Expenses is one page: To review, Bills, Receipts and Needs receipt.",
+      "Income is one page: Owed, Received, To issue and Documents.",
+      "Log an expense your way: type it, scan it with your phone, or email it.",
+      "How was it paid? Cash, card, cheque or bank transfer, or save it as a bill. Add the card (last 4 digits) or bank account that paid.",
+      "Income shows the bank account it went into.",
+      "Bills on every business profile. Pay a bill by card or cheque and add its receipt.",
+      "Needs receipt lists paid expenses that have none, counted per currency.",
+      "Ask for help: write to us from MTB3A and read the reply there.",
+      "Six new tips.",
+      "Step-by-step guides, now in Hebrew too.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "المصاريف في صفحة واحدة: للمراجعة، فواتير، إيصالات، ينقصها إيصال.",
+      "الدخل في صفحة واحدة: المستحق، المستلَم، للإصدار، المستندات.",
+      "سجّل المصروف بالطريقة اللي تناسبك: اكتبه، امسحه بالهاتف، أو أرسله بالبريد.",
+      "كيف دُفعت؟ نقدًا أو بطاقة أو شيك أو حوالة بنكية، أو احفظها كفاتورة. أضف البطاقة (آخر 4 أرقام) أو الحساب البنكي اللي دفع.",
+      "الدخل يعرض الحساب البنكي اللي دخل إليه.",
+      "الفواتير في كل ملف تجاري. ادفع فاتورة ببطاقة أو شيك وأضف إيصالها.",
+      "«ينقصها إيصال» يعرض المصاريف المدفوعة بلا إيصال، وعددها لكل عملة.",
+      "اطلب المساعدة: اكتب لنا من متابعة واقرأ الرد هناك.",
+      "ست نصائح جديدة.",
+      "أدلة خطوة بخطوة، وصارت بالعبرية كمان.",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.12.1": {
     "en": [
       "Receipts: filter by invoice date or upload date, sort by invoice date, and see them as a list or a grid.",
