@@ -18,6 +18,7 @@ paths:
   - src/hosted/pages/client-books/messages/MessageFields.tsx
   - src/hosted/pages/client-books/messages/MessagesTab.tsx
   - src/hosted/pages/client-books/messages/SendLists.tsx
+  - src/hosted/pages/client-books/messages/HoldNote.tsx
   - src/hosted/data/accountantMessageQueries.ts
   - src/hosted/analytics/accountantMessageAnalytics.ts
 features:
@@ -58,6 +59,17 @@ features:
     expect:
       - Nothing was posted before the Send button
       - Sent lists the send; its detail shows Rana with App and Notification sent
+  - id: send-night-hold
+    title: A message sent after 21:00 says push and email go at 08:30, before and after sending
+    tier: secondary
+    tickets: [MUT-1405]
+    steps:
+      - "At night, press Send a message, pick \"Receipts\", then Who: All clients"
+      - In Check, read the hold line; Next, Send now, and read it again
+      - Press the send button, then open the send in Sent
+    expect:
+      - Check and Send both say "Push and email at 08:30"
+      - The Sent row says the same while it is held
   - id: schedule-cancel
     title: "Schedule a send for tomorrow 09:30, then cancel it from Scheduled"
     tier: secondary

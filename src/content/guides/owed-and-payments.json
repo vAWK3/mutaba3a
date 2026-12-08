@@ -6,7 +6,7 @@
   "hero": "guide-owed-hero",
   "steps": [
     {
-      "text": { "ar": "افتح قيد العميل في «المستحق».", "en": "Open the client's entry in Owed." },
+      "text": { "ar": "افتح قيد الزبون في «المستحق».", "en": "Open the client's entry in Owed." },
       "scene": "guide-owed-1"
     },
     {
@@ -22,7 +22,7 @@
       "scene": "guide-owed-4"
     }
   ],
-  "note": { "ar": "لتسديد عدة قيود بتحويل واحد افتح العميل واضغط «تسجيل دفعة».", "en": "To cover several entries with one transfer, open the client and press Record payment." },
+  "note": { "ar": "لتسديد عدة قيود بتحويل واحد افتح الزبون واضغط «تسجيل دفعة».", "en": "To cover several entries with one transfer, open the client and press Record payment." },
   "ifStuck": {
     "ar": "إن سجّلت دفعة بالخطأ فافتحها واضغط «عكس الدفعة» واكتب السبب. الدفعة التي صدر لها إيصال لا تُعكس: أصدِر إشعارًا دائنًا أولًا.",
     "en": "If you recorded a payment by mistake, open it, press Reverse payment and write the reason. A payment with a receipt can't be reversed: issue a credit note first."

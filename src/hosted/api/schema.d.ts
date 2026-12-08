@@ -50821,6 +50821,11 @@ export interface components {
             count: number;
             recipients: components["schemas"]["MessageRecipient"][];
             cap: components["schemas"]["MessageCap"];
+            /**
+             * Format: date-time
+             * @description MUT-1405: sent at that time, push and email wait until this instant (08:30 Jerusalem); null when they go at once. The app has it at once either way.
+             */
+            holdUntil: string | null;
         };
         MessageRecipient: {
             /** Format: uuid */
@@ -50906,6 +50911,11 @@ export interface components {
             sentAt: string | null;
             /** Format: date-time */
             cancelledAt: string | null;
+            /**
+             * Format: date-time
+             * @description MUT-1405: push and email of this send wait until this instant (08:30 Jerusalem, a send made 21:00 to 08:30); null when they went at once. The app has it at once either way.
+             */
+            holdUntil: string | null;
         };
         CreateMessageSendRequest: {
             message: components["schemas"]["MessageContent"] & unknown;

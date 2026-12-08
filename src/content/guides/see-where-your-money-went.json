@@ -2,7 +2,7 @@
   "id": "see-where-your-money-went",
   "surfaces": ["portal", "web"],
   "title": { "ar": "اعرف أين ذهب مالك ومن دفع", "en": "See where your money went and who paid" },
-  "lead": { "ar": "يعرض تقرير الملف المصروفات حسب الفئة والعملاء الذين دفعوا في الفترة.", "en": "A profile's report shows spending by category and the clients who paid in the period." },
+  "lead": { "ar": "يعرض تقرير الملف المصروفات حسب الفئة والزبائن الذين دفعوا في الفترة.", "en": "A profile's report shows spending by category and the clients who paid in the period." },
   "hero": "guide-reports-hero",
   "steps": [
     {
@@ -18,7 +18,7 @@
       "scene": "guide-reports-3"
     },
     {
-      "text": { "ar": "تحت «من دفع» اقرأ العملاء والمدة التي يدفعون فيها عادةً.", "en": "Under Who paid, read the clients and how long they typically take." },
+      "text": { "ar": "تحت «من دفع» اقرأ الزبائن والمدة التي يدفعون فيها عادةً.", "en": "Under Who paid, read the clients and how long they typically take." },
       "scene": "guide-reports-4"
     }
   ],
