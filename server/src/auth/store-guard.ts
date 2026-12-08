@@ -437,6 +437,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1135: Needs receipt reads like the list; "No receipt" is a write (an accountant reads, never marks).
     needsReceipt: { read: 'expenses' },
     setReceiptWaived: { write: 'expenses' },
+    // MUT-1468: how it was paid, a change of the expense (outside the month close; the route decides).
+    setPaidWith: { write: 'expenses' },
   },
   // MUT-267 (ADR-094): groups are part of the expenses domain — same session-only scopes, nothing an API key may read.
   expenseGroups: {
@@ -785,6 +787,8 @@ export const STORE_ACCESS: StoreAccess = {
    */
   bills: {
     create: { write: 'bills' },
+    // MUT-1468: an expense made a bill (it also deletes the expense, under the bills write: SUBMITTER none).
+    createFromExpense: { write: 'bills' },
     getById: { read: 'bills' },
     list: { read: 'bills' },
     openBills: { read: 'bills' },

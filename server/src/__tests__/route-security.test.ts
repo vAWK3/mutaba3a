@@ -134,6 +134,8 @@ const BILL_OPERATIONS = [
   'POST /v1/bill-payments',
   'GET /v1/bill-payments/{billPaymentId}',
   'POST /v1/bill-payments/{billPaymentId}/reverse',
+  // MUT-1468: an expense that was not paid yet made a bill (bills:write).
+  'POST /v1/expenses/{expenseId}/make-bill',
   'GET /v1/summaries/payables',
   // MUT-313: the VAT summary reads bills and expenses, so it is session-only.
   'GET /v1/summaries/vat',

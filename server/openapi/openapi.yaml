@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.330.0-mut1448
+  version: 1.331.0-mut1468
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -690,6 +690,10 @@ components:
           type: boolean
         issuesInvoicesElsewhere:
           type: boolean
+        billTermDays:
+          type: integer
+          minimum: 0
+          maximum: 365
         billing:
           type: object
           nullable: true
@@ -760,6 +764,7 @@ components:
         - address
         - hasLogo
         - issuesInvoicesElsewhere
+        - billTermDays
     Currency:
       type: string
       enum:
@@ -8577,6 +8582,16 @@ components:
             - billId
             - billPaymentId
           description: 'MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.222.0-mut665.'
+        paidWith:
+          type: string
+          nullable: true
+          enum:
+            - CASH
+            - BANK
+            - CARD
+            - CHEQUE
+            - null
+          description: "MUT-1468: how it was paid (CASH, BANK, CARD, CHEQUE); null = not answered. A bill payment's expense reads its payment's method. Since 1.331.0-mut1468."
         version:
           type: integer
         createdAt:
@@ -8608,6 +8623,7 @@ components:
         - rejectionReason
         - decidedAt
         - postedBy
+        - paidWith
         - version
         - createdAt
         - updatedAt
@@ -13213,6 +13229,16 @@ components:
           pattern: ^([01]\d|2[0-3]):[0-5]\d$
           example: 14:32
           description: "MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059."
+        paidWith:
+          type: string
+          nullable: true
+          enum:
+            - CASH
+            - BANK
+            - CARD
+            - CHEQUE
+            - null
+          description: "MUT-1468: how it was paid. Absent or null records no answer. Since 1.331.0-mut1468."
       required:
         - occurredOn
         - amount
@@ -13288,6 +13314,16 @@ components:
           pattern: ^([01]\d|2[0-3]):[0-5]\d$
           example: 14:32
           description: "MUT-1059: absent keeps it; null clears it; HH:MM sets it. Since 1.247.0-mut1059."
+        paidWith:
+          type: string
+          nullable: true
+          enum:
+            - CASH
+            - BANK
+            - CARD
+            - CHEQUE
+            - null
+          description: "MUT-1468: how it was paid; absent keeps it, null clears it. A PATCH with only paidWith is accepted in a closed month (it changes no money). Since 1.331.0-mut1468."
       additionalProperties: false
     ExpenseMovePreview:
       type: object
@@ -16066,6 +16102,10 @@ components:
           $ref: "#/components/schemas/ProfileType"
         issuesInvoicesElsewhere:
           type: boolean
+        billTermDays:
+          type: integer
+          minimum: 0
+          maximum: 365
       additionalProperties: false
     ProfileTypeChange:
       type: object
@@ -20099,19 +20139,6 @@ components:
         - status
         - active
         - address
-    BillPage:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Bill"
-        nextCursor:
-          type: string
-          nullable: true
-      required:
-        - items
-        - nextCursor
     Bill:
       type: object
       properties:
@@ -20167,6 +20194,11 @@ components:
           type: string
           nullable: true
           description: The vendor's own invoice number
+        allocationNumber:
+          type: string
+          nullable: true
+          pattern: ^\d{9}$
+          description: "MUT-1468: the supplier invoice's allocation number (מספר הקצאה), brought by an expense made into this bill; every payment's expense carries it. Null = none. Since 1.331.0-mut1468."
         notes:
           type: string
           nullable: true
@@ -20208,6 +20240,7 @@ components:
         - daysOverdue
         - title
         - reference
+        - allocationNumber
         - notes
         - categoryId
         - receiptIds
@@ -20226,6 +20259,34 @@ components:
         - UNPAID
         - PARTIAL
         - SETTLED
+    MakeBillFromExpenseRequest:
+      type: object
+      properties:
+        dueDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: On or after the expense's date (422 DUE_BEFORE_ISSUE). Clients default it to the date plus the profile's billTermDays.
+        reference:
+          type: string
+          nullable: true
+          maxLength: 120
+          description: The vendor's own invoice number
+      required:
+        - dueDate
+      additionalProperties: false
+    BillPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bill"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
     CreateBillRequest:
       type: object
       properties:
@@ -21178,6 +21239,16 @@ components:
           pattern: ^([01]\d|2[0-3]):[0-5]\d$
           example: 14:32
           description: "MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059."
+        paidWith:
+          type: string
+          nullable: true
+          enum:
+            - CASH
+            - BANK
+            - CARD
+            - CHEQUE
+            - null
+          description: "MUT-1468: how it was paid. Absent or null records no answer. Since 1.331.0-mut1468."
         suggested:
           allOf:
             - $ref: "#/components/schemas/ReceiptSuggestion"
@@ -46864,7 +46935,7 @@ paths:
       tags:
         - Profiles
       summary: Rename a profile you own, change its default currency or its type
-      description: "One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373). MUT-1296: `issuesInvoicesElsewhere` (\"We issue invoices in another system\") is for a Business profile only (409 CONFLICT, details.reason NOT_BUSINESS); changing the type to PERSONAL turns it off. MUT-787: changing the type to BUSINESS gives you the business role (/v1/me `user.roles.business`) when you don't have it."
+      description: "One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373). MUT-1296: `issuesInvoicesElsewhere` (\"We issue invoices in another system\") is for a Business profile only (409 CONFLICT, details.reason NOT_BUSINESS); changing the type to PERSONAL turns it off. MUT-1468: `billTermDays` (a new bill’s default due days, 0..365) is for a Business profile only too (409 CONFLICT, details.reason NOT_BUSINESS). MUT-787: changing the type to BUSINESS gives you the business role (/v1/me `user.roles.business`) when you don't have it."
       security:
         - session: []
         - deviceSession: []
@@ -50827,6 +50898,88 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expenses/{expenseId}/make-bill:
+    post:
+      tags:
+        - Expenses
+        - Bills
+      summary: Make an expense that was not paid yet a bill (MUT-1468)
+      description: "One transaction: a Bill with the expense's vendor, amount, currency, VAT split, allocation number, category, title and notes, dated the expense's date and due on `dueDate`; the expense's receipts move to it; the expense is deleted (soft) and audited expense.made_bill. A bill is not spend until paid (ADR-360), so the money leaves the spent totals and shows in payables. Business profiles only (409 CONFLICT, details.reason NOT_A_BUSINESS). 409 CONFLICT, details.reason POSTED_BY_BILL (a bill payment's expense), FROM_STATEMENT (a bank statement row made or matched it), LINKED_TO_CUSTOMER or LINKED_TO_PROJECT (a bill has neither: remove the link first), NOT_APPROVED (a firm's waiting or rejected expense), RECEIPT_NOT_READY (an upload on it is unfinished), VERSION_MISMATCH (If-Match is stale); 409 PERIOD_CLOSED in a closed month; 422 VENDOR_REQUIRED without a vendor; 422 DUE_BEFORE_ISSUE. 403 without bills write (a firm's submitter, an accountant). A retry with the same Idempotency-Key answers the same bill. Since 1.331.0-mut1468."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: expenseId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MakeBillFromExpenseRequest"
+      responses:
+        "201":
+          description: The bill
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bill"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:

@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — How an expense was paid, make-bill, and the profile's bill due days (MUT-1468, epic MUT-1402, ADR-481), API 1.331.0-mut1468
+**Why:** the server side of "How was it paid?" (MUT-1420, pick A): an expense records how it was paid, a logged expense that wasn't paid becomes a bill in one step, and each business profile keeps its own default due days (Basel: 30, owner-editable).
+- **Schema:** migration `20261208160000_mut1468_paid_with_bill_term_days`: `expenses.paidWith` (backfilled from bill payments), `organizations.billTermDays` (default 30, CHECK 0..365), `bills.allocationNumber` (CHECK nine digits).
+- **API:** `paidWith` on POST/PATCH/read of expenses (a paidWith-only PATCH passes the month close); `POST /v1/expenses/{expenseId}/make-bill`; `Bill.allocationNumber`; `HostedProfile.billTermDays` and `PATCH /v1/profiles/{id}` `billTermDays`.
+- **Code:** `server/src/bills/{from-expense,term-days}.ts` (new), `bills/{compose,posting}.ts`, `expenses/compose.ts`, `routes/{bills,expenses,profiles}.ts`, `repositories/{ports,memory,prisma,prisma-records-export}.ts`, `auth/{store-guard,firm-roles}.ts`, `schemas.ts`, `serializers.ts`, `app.ts`; regenerated `openapi.yaml` and `src/hosted/api/schema.d.ts`.
+- **Tests:** `routes-expense-make-bill.test.ts`, `routes-expenses-paid-with.test.ts`, `store-contract-bills-from-expense.ts` (memory + Prisma), `migration-mut1468.test.ts`, `src/hosted/local/__tests__/paidWith.test.ts`; updated `route-security`, `routes-expenses`.
+
 ## 2026-12-08 — Bills on every business profile, CARD and CHEQUE, paying a bill asks for its receipt (MUT-1448, epic MUT-1404, ADR-480), API 1.330.0-mut1448
 **Why:** Basel's pick 1 (A): Expenses are bills (payable) and receipts (paid) on every business profile; paying a bill asks for the קבלה; Needs receipt holds what is missing.
 - **Schema:** migration `20261208140000_mut1448_card_cheque_methods` (`PaymentMethod` + `CARD`, `CHEQUE`; additive).

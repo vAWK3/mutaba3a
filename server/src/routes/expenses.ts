@@ -10,6 +10,7 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { endOfMonth, monthOf } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { assertNotPostedByBill } from '../bills/posted.js';
+import { PAID_ANSWER_IN_CLOSED_MONTH } from '../bills/from-expense.js';
 import { assertReceiptExpenseWritable } from '../expenses/receipt-lock.js';
 import { moveExpense, previewExpenseMove } from '../expenses/expense-move.js';
 import { completeExpenseReceipt, receiptAudit, startExpenseReceipt, type ReceiptActor, type ReceiptDeps } from '../expenses/receipts-compose.js';
@@ -264,6 +265,14 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       // stale "13.456" look like a bad amount). The store's version check below still covers a write after this read.
       if (existing.version !== c.get('expectedVersion')) throw versionMismatch(existing.version);
       const now = c.get('now')();
+      // MUT-1468: a payment answer alone changes no money, so it is taken in a closed month too (from-expense.ts).
+      if (PAID_ANSWER_IN_CLOSED_MONTH && Object.keys(body).length === 1 && body.paidWith !== undefined) {
+        const answered = await store.expenses.setPaidWith(organization.id, existing.id, c.get('expectedVersion'), body.paidWith, now);
+        if (answered.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such expense');
+        if (answered.kind === 'stale') throw versionMismatch(answered.record.version);
+        await audit(c, 'expense.updated', 'expense', answered.record.id, { fields: ['paidWith'], version: answered.record.version, paidWith: answered.record.paidWith ?? null });
+        return c.json(serializeExpense(answered.record, expenseContextOf(organization)), 200);
+      }
       const checked = expensePatch(existing, todayFor(organization, now), body);
       const links = requestedLinks(existing, body);
       if (links) Object.assign(checked, await resolveLinks(store, organization.id, links));

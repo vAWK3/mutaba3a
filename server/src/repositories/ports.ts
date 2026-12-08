@@ -89,6 +89,11 @@ export interface Organization {
    * Optional: absent reads false (an older local snapshot never carries it), so read it `=== true`.
    */
   issuesInvoicesElsewhere?: boolean;
+  /**
+   * MUT-1468 (epic MUT-1402): a new bill's due date defaults to its date plus these days (0..365, CHECK). Optional:
+   * absent reads BILL_TERM_DAYS_DEFAULT (30; an older local snapshot never carries it), so read it with `billTermDaysOf`.
+   */
+  billTermDays?: number;
   createdAt: Date;
 }
 
@@ -253,6 +258,8 @@ export interface UpdateOwnedOrganizationPatch {
   profileType?: ProfileType;
   /** MUT-1296: true only on a profile that is (or becomes) BUSINESS (`not_business` otherwise). A change to PERSONAL writes false. */
   issuesInvoicesElsewhere?: boolean;
+  /** MUT-1468: 0..365 (the route checks the range), only on a profile that is (or stays) BUSINESS (`not_business` otherwise). */
+  billTermDays?: number;
 }
 
 /** What a type change does to a profile's expenses and categories (MUT-182: it replaces the categories). */
@@ -5556,6 +5563,11 @@ export interface ExpenseRecord {
   /** MUT-1135: "No receipt" (it leaves Needs receipt). Optional: absent reads false. */
   receiptWaived?: boolean;
   /**
+   * MUT-1468 (epic MUT-1402): how it was paid; null or absent = not answered (a device's older records never carry it).
+   * A bill payment's posted expense carries the payment's method (bill payments are never edited, so it never drifts).
+   */
+  paidWith?: PaymentMethod | null;
+  /**
    * MUT-307 (firm-books §5): only APPROVED rows count in money totals (`ExpenseFilter.approval`). Optional like the bill
    * fields: absent reads APPROVED (a device's records never carry it). `rejectionReason` is set exactly when REJECTED.
    */
@@ -5598,6 +5610,8 @@ export interface CreateExpenseInput {
   statementConfirmId?: string | null;
   /** MUT-307: approval.ts `initialApprovalFor` on every creation path; absent = APPROVED (bill postings, statements). */
   approval?: ExpenseApproval;
+  /** MUT-1468: how it was paid (absent or null = not answered); a bill posting sets its payment's method. */
+  paidWith?: PaymentMethod | null;
 }
 
 /** MUT-307 (firm-books §5): an expense's approval. APPROVED is every row of a profile that doesn't require approval. */
@@ -5612,7 +5626,7 @@ export interface ExpenseApprovalPatch {
 }
 
 /** Absent key = unchanged; null = cleared. MUT-272: `currency` only ever arrives with `amountMinor` (`expensePatch`'s pair rule, ADR-096). */
-export type UpdateExpensePatch = Partial<Pick<CreateExpenseInput, 'occurredOn' | 'amountMinor' | 'currency' | 'title' | 'vendor' | 'vendorId' | 'categoryId' | 'customerId' | 'projectId' | 'notes' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'allocationNumber' | 'occurredTime'>> & ExpenseApprovalPatch;
+export type UpdateExpensePatch = Partial<Pick<CreateExpenseInput, 'occurredOn' | 'amountMinor' | 'currency' | 'title' | 'vendor' | 'vendorId' | 'categoryId' | 'customerId' | 'projectId' | 'notes' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'allocationNumber' | 'occurredTime' | 'paidWith'>> & ExpenseApprovalPatch;
 
 // ---- MUT-254: vendors --------------------------------------------------------
 
@@ -5860,6 +5874,12 @@ export interface ExpenseRepository {
    * then id. A receipt attached or matched later takes the row off by this query alone.
    */
   needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }, rule?: NeedsReceiptRule): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
+  /**
+   * MUT-1468: sets how it was paid (null clears it) on a live expense at `expectedVersion`, outside the month close: it
+   * changes no money (inbox decision mut-1420-1208135934-2; from-expense.ts `PAID_ANSWER_IN_CLOSED_MONTH`). The version
+   * moves on every write. Under `own`, another person's expense is `not_found`.
+   */
+  setPaidWith(organizationId: string, id: string, expectedVersion: number, paidWith: PaymentMethod | null, at: Date, own?: OwnRows): Promise<UpdateResult<ExpenseRecord>>;
   /** MUT-1135: sets or clears "No receipt" on a live expense; the version moves only when it changes. Null when there is no such live expense. */
   setReceiptWaived(organizationId: string, id: string, waived: boolean, at: Date): Promise<{ record: ExpenseRecord; changed: boolean } | null>;
 }
@@ -7851,6 +7871,8 @@ export interface BillRecord {
   title: string | null;
   /** The vendor's own invoice number. */
   reference: string | null;
+  /** MUT-1468: the supplier invoice's allocation number, nine digits; null/absent = none (only an expense made into a bill brings one). */
+  allocationNumber?: string | null;
   notes: string | null;
   categoryId: string | null;
   /** Null once that person deleted their account. */
@@ -7880,7 +7902,32 @@ export interface CreateBillInput {
   createdByUserId: string;
   /** A READY To-review receipt of this profile to file to the bill in the same transaction (D8); null for none. */
   receiptId: string | null;
+  /** MUT-1468: only `bills.createFromExpense` sets it (the expense's own number); absent = none. */
+  allocationNumber?: string | null;
 }
+
+/**
+ * MUT-1468 (epic MUT-1402): an expense that was not paid yet, made a bill in one transaction. The bill is `bill`
+ * (bills/from-expense.ts built it from the expense); the expense must still be at `expectedVersion`.
+ */
+export interface CreateBillFromExpenseInput {
+  organizationId: string;
+  expenseId: string;
+  expectedVersion: number;
+  bill: Omit<CreateBillInput, 'receiptId'>;
+}
+
+/**
+ * `stale`: the expense moved on (version); `refused`: a rule re-checked under the lock (from-expense.ts) refuses it now.
+ * The expense's receipts are re-filed to the bill and the expense is soft-deleted, or nothing is written.
+ */
+export type CreateBillFromExpenseResult =
+  | { kind: 'created'; bill: BillRecord; receiptIds: string[] }
+  | { kind: 'not_found' }
+  | { kind: 'stale'; currentVersion: number }
+  | { kind: 'refused'; expense: ExpenseRecord }
+  /** An upload on the expense is unfinished: finish or remove it first (as a move, MUT-589). */
+  | { kind: 'receipt_not_ready' };
 
 /** Absent = unchanged; null clears an optional field. */
 export type UpdateBillPatch = Partial<Pick<CreateBillInput, 'vendorId' | 'vendor' | 'currency' | 'grossMinor' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'issueDate' | 'dueDate' | 'title' | 'reference' | 'notes' | 'categoryId'>>;
@@ -8010,6 +8057,12 @@ export interface BillPaymentCursor {
  */
 export interface BillRepository {
   create(input: CreateBillInput, at: Date, audit: (bill: BillRecord) => AuditEventInput[]): Promise<CreateBillResult>;
+  /**
+   * MUT-1468: makes a live expense a bill (bills/from-expense.ts), under the expense's row lock and the month close:
+   * the bill is created, every live receipt on the expense is re-filed to it, and the expense is soft-deleted, all or
+   * nothing. `stillAllowed` re-checks the expense as read under the lock (the route's own checks ran on an earlier read).
+   */
+  createFromExpense(input: CreateBillFromExpenseInput, at: Date, stillAllowed: (expense: ExpenseRecord) => boolean, audit: (bill: BillRecord) => AuditEventInput[]): Promise<CreateBillFromExpenseResult>;
   /** A live bill of this profile, or null. */
   getById(organizationId: string, id: string): Promise<BillRecord | null>;
   list(organizationId: string, filter: BillFilter, page: { limit: number; cursor: BillCursor | null }): Promise<{ items: BillRecord[]; nextCursor: BillCursor | null }>;

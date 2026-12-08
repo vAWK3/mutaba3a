@@ -442,6 +442,8 @@ export class PrismaLedgerStore implements LedgerStore {
           // MUT-1296: refused before any write (the CHECK would refuse it anyway); a change to PERSONAL clears it.
           const elsewhere = issuesElsewhereWrite(current, patch.profileType ?? from, patch.issuesInvoicesElsewhere);
           if (elsewhere === 'refuse') return { kind: 'not_business' as const };
+          // MUT-1468: the bill due days are a business profile's.
+          if (patch.billTermDays !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' as const };
           const typeChange = retype ? await replaceCategories(tx, id, preset ?? [], at) : null;
           const data: Prisma.OrganizationUncheckedUpdateInput = { version: { increment: 1 } };
           // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
@@ -450,6 +452,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (patch.defaultCurrency !== undefined) data.defaultCurrency = patch.defaultCurrency;
           if (patch.profileType !== undefined) data.profileType = patch.profileType;
           if (elsewhere.value !== undefined) data.issuesInvoicesElsewhere = elsewhere.value;
+          if (patch.billTermDays !== undefined) data.billTermDays = patch.billTermDays;
           const record = await tx.organization.update({ where: { id }, data });
           const events = ownedProfileUpdatedAudit(id, { from, to: record.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 }, elsewhere.change);
           await tx.auditEvent.createMany({ data: auditRows(events, at) });
@@ -4670,6 +4673,16 @@ export class PrismaLedgerStore implements LedgerStore {
           return count === 1 ? { kind: 'updated' as const, record } : { kind: 'stale' as const, record };
         }),
       ),
+    // MUT-1468: no month-close check (a paid answer changes no money); the version check is the update's own.
+    setPaidWith: (organizationId, id, expectedVersion, paidWith, at, own) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const { count } = await tx.expense.updateMany({ where: { id, organizationId, deletedAt: null, version: expectedVersion, ...ownWhere(own) }, data: { paidWith, version: { increment: 1 }, updatedAt: at } });
+          const record = await tx.expense.findFirst({ where: { id, organizationId, deletedAt: null, ...ownWhere(own) } });
+          if (!record) return { kind: 'not_found' as const };
+          return count === 1 ? { kind: 'updated' as const, record } : { kind: 'stale' as const, record };
+        }),
+      ),
     softDelete: (organizationId, id, at, receipts, own) =>
       this.prisma.$transaction(async (tx) => {
         // MUT-312 (§9.2): a live row dated in a closed month stays.
@@ -4786,6 +4799,32 @@ export class PrismaLedgerStore implements LedgerStore {
           return { kind: 'created' as const, bill };
         }, RECEIPT_TX_OPTIONS),
       ),
+    createFromExpense: (input, at, stillAllowed, audit) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const { organizationId, expenseId } = input;
+          // The org row first (the month close, as every expense and bill write), then the expense row, then its receipts:
+          // the order a delete, a move and a receipt completion take.
+          const dated = await tx.expense.findFirst({ where: { id: expenseId, organizationId, deletedAt: null }, select: { occurredOn: true } });
+          if (!dated) return { kind: 'not_found' as const };
+          await lockOpenPeriod(tx, organizationId, [dated.occurredOn, input.bill.issueDate]);
+          if (!(await lockLiveExpense(tx, organizationId, expenseId))) return { kind: 'not_found' as const };
+          // A date changed after the read above also moved the version, so this refuses it.
+          const expense: ExpenseRecord = await tx.expense.findUniqueOrThrow({ where: { id: expenseId } });
+          if (expense.version !== input.expectedVersion) return { kind: 'stale' as const, currentVersion: expense.version };
+          if (!stillAllowed(expense)) return { kind: 'refused' as const, expense };
+          const receipts = await tx.expenseReceipt.findMany({ where: { organizationId, expenseId, deletedAt: null }, select: { id: true, status: true } });
+          if (receipts.some((r) => r.status !== 'READY')) return { kind: 'receipt_not_ready' as const };
+          const bill: BillRecord = await tx.bill.create({ data: { ...input.bill, status: 'OPEN', paidMinor: 0n, version: 1, createdAt: at, updatedAt: at } });
+          const receiptIds = receipts.map((r) => r.id);
+          // One UPDATE per row sets both sides, so the filing CHECK (one of expense or bill, FILED) holds throughout.
+          if (receiptIds.length > 0) await tx.expenseReceipt.updateMany({ where: { id: { in: receiptIds } }, data: { expenseId: null, billId: bill.id, filingStatus: 'FILED', version: { increment: 1 } } });
+          await tx.expense.update({ where: { id: expenseId }, data: { deletedAt: at } });
+          const events = audit(bill);
+          if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
+          return { kind: 'created' as const, bill, receiptIds };
+        }, RECEIPT_TX_OPTIONS),
+      ),
     getById: (organizationId, id) => this.prisma.bill.findFirst({ where: { id, organizationId, deletedAt: null } }),
     list: async (organizationId, filter, page) => {
       const rows: BillRecord[] = await this.prisma.bill.findMany({
@@ -4899,7 +4938,7 @@ export class PrismaLedgerStore implements LedgerStore {
           for (const [i, planned] of plan.allocations.entries()) {
             const bill = byId.get(planned.billId)!;
             const posted = await tx.billAllocation.aggregate({ where: { organizationId, billId: bill.id, billPayment: { status: 'POSTED' } }, _sum: { vatMinor: true } });
-            const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: posted._sum.vatMinor ?? 0n, createdByUserId: input.createdByUserId });
+            const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: posted._sum.vatMinor ?? 0n, createdByUserId: input.createdByUserId, method: input.method });
             const expense = await createExpenseRow(tx, posting.expense, at);
             allocations.push(await tx.billAllocation.create({ data: { organizationId, billPaymentId: payment.id, billId: bill.id, amountMinor: planned.amountMinor, vatMinor: posting.vatMinor, expenseId: expense.id, createdAt: new Date(at.getTime() + i) } }));
             const paid = bill.paidMinor + planned.amountMinor;

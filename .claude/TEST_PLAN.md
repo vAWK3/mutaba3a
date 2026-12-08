@@ -88,6 +88,15 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## How an expense was paid, make-bill, bill due days (MUT-1468, 2026-12-08)
+
+- `server/src/__tests__/routes-expenses-paid-with.test.ts`: `paidWith` round trip for CASH, BANK, CARD, CHEQUE on create, GET and the list; an old client gets null and its edits keep the answer; PATCH sets, changes, clears, 422 on an unknown method, 409 stale; in a closed month only a paidWith-only PATCH passes; a bill payment's expense stays `POSTED_BY_BILL`.
+- `server/src/__tests__/routes-expense-make-bill.test.ts`: make-bill carries vendor, money, VAT, allocation number, title, notes, the date, and moves the receipt; the money counts once (spent totals, payables, VAT summary before, after and after paying; the posted expense reads `paidWith` CARD and the allocation number); idempotent retry; every refusal (NOT_A_BUSINESS, LINKED_TO_CUSTOMER, LINKED_TO_PROJECT, NOT_APPROVED, VERSION_MISMATCH, FROM_STATEMENT, RECEIPT_NOT_READY, VENDOR_REQUIRED, DUE_BEFORE_ISSUE, POSTED_BY_BILL, PERIOD_CLOSED); `billTermDays` reads 30, sets 0..365, 422 out of range, 409 `NOT_BUSINESS` on a Personal profile.
+- `server/src/repositories/__tests__/store-contract-bills-from-expense.ts` (memory + Prisma, `test:db`): `createFromExpense` all or nothing (stale, refused, unfinished upload, not found), the posting's method and allocation number, `setPaidWith`.
+- `migration-mut1468.test.ts`: three columns, two CHECKs, one backfill UPDATE of the new column only.
+- `src/hosted/local/__tests__/paidWith.test.ts`: signed out, `paidWith` on create and PATCH, snapshot round trip at the same format version, records file, make-bill not mounted, `billTermDays` 30.
+- Release QA: none new (server only; MUT-1420 and MUT-1470 carry the flows).
+
 ## Bills on every business profile, CARD/CHEQUE, Needs receipt widened (MUT-1448, 2026-12-08)
 
 - `server/src/__tests__/routes-bills-business.test.ts`: a Business profile adds, pays and reads bills; a Personal profile is 409 `NOT_A_BUSINESS` on every bills route and `/v1/me` says `bills: none`; CARD and CHEQUE bill payments record, an unknown method is 422; a CHEQUE payment line on an issued receipt is `CHEQUE_DETAILS_REQUIRED`; a payment's `receiptAsk` names its posted expense, which lists on Needs receipt and leaves once a receipt is attached (upload or refile) or it is marked No receipt; taking a receipt off it stays `POSTED_BY_BILL`; the bill's own document never counts; a reversal takes it off; a direct expense lists only when entered since `NEEDS_RECEIPT_SINCE`, without `BANK_STATEMENTS`, paged.
