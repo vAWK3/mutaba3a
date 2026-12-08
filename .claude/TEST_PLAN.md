@@ -6020,3 +6020,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 ## MUT-672 — thirteen guides promoted (2026-12-07)
 - `guides.test.ts`: neutral scenes carried over (six); the contract check counts portal and phone guides. `analytics-taxonomy.test.ts`: 2.47.0 pinned, the guide enum shape. `phone-guides.test.ts`: ten phone guides, new sha pin. `getStarted.test.ts`: expense and claude open their guides, scan and client do not. `howto.test.mjs`: 16 web guides are how-to pages, each prerendered.
 - QA: `portal.guides.promoted-guides-open`, `web-built.help.promoted-guide-pages` (passing); phone `ios.guides.sheet` gained a Scan step (to record).
+
+## MUT-1407 - client numbers (2026-12-08)
+- `numbering.test.ts` (nextFree, categories, defaults, overlap, out of range), `desk.test.ts` (`changedByClient`), `routes-client-records.test.ts` (who may, proposal, taken number and race, If-Match, no renumber on a type change, ranges, desk row fields, owners never see, audit without values, one read per list, flag off), store contract `store-contract-client-records.ts` (memory; Postgres with `MUTABA3A_TEST_DATABASE_URL`), purge catalogue, route security list.
