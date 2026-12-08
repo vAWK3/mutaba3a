@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountantClientWithStats, DeskCustomer } from '../deskRules';
-import { buildDeskRows, canTakeCardFor, dueInDays, trialBadgeOf, edgeOf, filterCounts, matchesDeskFilter, matchesDeskRow, nextActionOf, pillOf, sortByUrgency, urgencyOf } from '../deskRules';
+import { buildDeskRows, canTakeCardFor, dueInDays, trialBadgeOf, edgeOf, filterCounts, matchDeskRow, matchesDeskFilter, matchesDeskRow, nextActionOf, pillOf, sortByUrgency, urgencyOf } from '../deskRules';
 import type { ClientVat } from '../vatPeriodRules';
 
 /**
@@ -140,6 +140,8 @@ describe('search', () => {
   it('matches the business, the owner and the email, ignoring case, and everything on an empty query', () => {
     for (const q of ['café', 'SAMER', 'cafenour.ps', '']) expect(matchesDeskRow(row!, q), q).toBe(true);
     expect(matchesDeskRow(row!, 'jaber')).toBe(false);
+    // MUT-1408: the fold, and the identifiers the desk row carries
+    expect(matchDeskRow(row!, 'CAFÉ')).toBe('name');
   });
 });
 

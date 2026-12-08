@@ -4182,7 +4182,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description MUT-1408: only the readable clients whose profile holds this ID number (digest match; 30 a minute per person). Since 1.340.0-mut1408. */
+                    idNumber?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -4198,8 +4201,17 @@ export interface paths {
                         "application/json": components["schemas"]["AccountantClientList"];
                     };
                 };
-                /** @description Accountant access is off on this server */
+                /** @description Accountant access is off on this server, or `idNumber` is asked while CLIENT_IDENTITY is off */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: more than 30 ID lookups a minute */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };

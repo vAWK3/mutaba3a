@@ -31,10 +31,12 @@ import type { CurrentTerms } from '../legal.js';
 import type { Logger } from '../logger.js';
 import { ownedProfileOf, personalProfileFor } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
+import { parseIdNumber, type SealedIdVault } from '../pii/sealed-id.js';
 import type { AccountantGrantRecord, LedgerStore, Organization, UserRecord } from '../repositories/ports.js';
 import {
   AccountantClientListSchema,
   AccountantClientSchema,
+  ClientBooksQuerySchema,
   ClientContactSchema,
   SetClientContactRequestSchema,
   AccountantGrantListSchema,
@@ -96,6 +98,9 @@ export interface AccountantRouteOptions {
   ipLimiter: RateLimiter;
   /** Invites per owner (ACCOUNTANT_INVITE_POLICY). */
   inviteLimiter: RateLimiter;
+  /** MUT-1408 (CLIENT_IDENTITY): the vault that digests a typed ID for `GET /v1/clients?idNumber=`, and its limiter (30 a minute per person). */
+  clientIdentityVault?: SealedIdVault;
+  idLookupLimiter?: RateLimiter;
   /** ACCOUNTANTS_PER_PROFILE_MAX. */
   maxPerProfile: number;
   terms: CurrentTerms;
@@ -137,6 +142,25 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
   const planConfig = options.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
   const partnerConfig = options.partnerProgram ?? PARTNER_PROGRAM_OFF;
   const app = new OpenAPIHono<AppEnv>();
+
+  /**
+   * MUT-1408 (AC 4): the readable rows whose profile holds this ID number, matched on the keyed digest (the number itself is
+   * never read, logged or stored). A number that is not a valid ID, or that no readable client holds, matches none. 30 a minute per person.
+   */
+  async function rowsWithId<R extends { profileId: string; status: string; needsPlan?: boolean }>(userId: string, raw: string, rows: readonly R[], now: Date, c: Context<AppEnv>): Promise<R[]> {
+    const budget = await (options.idLookupLimiter ?? { check: async () => ({ allowed: true, limit: 0, remaining: 0, retryAfterSeconds: 0 }) }).check(`client-id-lookup:${userId}`, now);
+    if (!budget.allowed) {
+      c.header('Retry-After', String(budget.retryAfterSeconds));
+      throw new ApiError('RATE_LIMITED', 'Too many lookups; try again in a moment', { retryAfterSeconds: budget.retryAfterSeconds });
+    }
+    const parsed = parseIdNumber(raw, 'IL_ID');
+    if (!parsed.ok) return [];
+    const digest = options.clientIdentityVault!.digest(parsed.id);
+    const readable = rows.filter((r) => r.status === 'active' && r.needsPlan !== true);
+    const identities = await store.taxIdentities.listOf(readable.map((r) => r.profileId));
+    const holders = new Set(identities.filter((i) => i.idNumberDigest === digest).map((i) => i.organizationId));
+    return readable.filter((r) => holders.has(r.profileId));
+  }
 
   /** MUT-565: the person's Accountant plan (one billing read); never read while ACCOUNTANT_PLAN is off. */
   const planOf = async (userId: string, now: Date): Promise<AccountantPlan | null> =>
@@ -460,17 +484,23 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       description:
         'MUT-575 (ADR-249). The rows of /v1/me `clients` (active first, oldest accept first; then ended, newest end first), each with `entriesThisMonth` (live expenses and received payments dated in the current calendar month in the profile’s timezone) and `lastActivityAt` (when the newest was logged). Ended rows (the owner revoked access or is closing their account) carry null stats and stay until removed with DELETE /v1/clients/{profileId}. Empty for a person who reads no client. MUT-583: `viaPartnerLink` marks owners who signed up through your partner link (an active partner only).',
       security: SESSION_ONLY,
+      request: { query: ClientBooksQuerySchema },
       responses: {
         200: { description: 'The client books', content: { 'application/json': { schema: AccountantClientListSchema } } },
-        404: errorResponse('Accountant access is off on this server'),
+        404: errorResponse('Accountant access is off on this server, or `idNumber` is asked while CLIENT_IDENTITY is off'),
+        429: errorResponse('RATE_LIMITED: more than 30 ID lookups a minute'),
       },
     }),
     async (c) => {
       const userId = c.get('identity').user.id;
       const now = c.get('now')();
+      const { idNumber } = c.req.valid('query');
+      if (idNumber !== undefined && (!c.get('clientIdentity') || !options.clientIdentityVault)) throw new ApiError('NOT_FOUND', 'Not found');
       const plan = await planOf(userId, now);
       const viaLink = (owners: readonly string[]) => partnerLinkRefereesOf(store, partnerConfig, userId, owners);
-      return c.json({ items: (await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now, viaLink, c.get('clientIdentity'))).rows }, 200);
+      const rows = (await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now, viaLink, c.get('clientIdentity'))).rows;
+      if (idNumber === undefined) return c.json({ items: rows }, 200);
+      return c.json({ items: await rowsWithId(userId, idNumber, rows, now, c) }, 200);
     },
   );
 

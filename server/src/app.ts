@@ -723,7 +723,9 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.339.0-mut1409';
+export const API_VERSION = '1.340.0-mut1408';
+/** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
+const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -999,6 +1001,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       passwordHasher,
       ipLimiter: signInIpLimiter,
       inviteLimiter: deps.accountantInviteLimiter ?? new SlidingWindowRateLimiter(ACCOUNTANT_INVITE_POLICY.perUserPerHour, 3_600_000),
+      clientIdentityVault,
+      idLookupLimiter: new SlidingWindowRateLimiter(CLIENT_ID_LOOKUPS_PER_MINUTE),
       maxPerProfile: deps.accountantsPerProfileMax ?? ACCOUNTANTS_PER_PROFILE_DEFAULT,
       accountantPlan,
       partnerProgram,
