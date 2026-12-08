@@ -134,6 +134,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.53.0': '39425ef213dfe7834866c6c24c7b0f39a3f05b9522b0780d0930f23513e3322e',
   // MUT-1473 (epic MUT-1402): payment_account_added (kind, source) and payment_account_picked (kind, surface, preselected), portal.
   '2.54.0': '263f5781a36fbb328627e15a09817ee94f77c283a51fe68f4dd928904e3566d5',
+  // MUT-1469/1470/1474 (epic MUT-1402): the phone sends the bill receipt (how: scan | upload), paid answer, bill due days and payment account events too.
+  '2.55.0': '695dc6297fec60d044192e0cb0c6a93eefe3bdf4199374ac2dabad7f61ad3bd1',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -323,13 +325,13 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       nav_bar_opened: ['ios', 'android'],
       special_sheet_opened: ['ios', 'android'],
       expense_view_opened: ['portal'],
-      expense_paid_answered: ['portal'],
-      bill_term_days_changed: ['portal'],
-      payment_account_added: ['portal'],
-      payment_account_picked: ['portal'],
-      bill_receipt_asked: ['portal'],
-      bill_receipt_added: ['portal'],
-      bill_receipt_later: ['portal'],
+      expense_paid_answered: ['portal', 'ios', 'android'],
+      bill_term_days_changed: ['portal', 'ios', 'android'],
+      payment_account_added: ['portal', 'ios', 'android'],
+      payment_account_picked: ['portal', 'ios', 'android'],
+      bill_receipt_asked: ['portal', 'ios', 'android'],
+      bill_receipt_added: ['portal', 'ios', 'android'],
+      bill_receipt_later: ['portal', 'ios', 'android'],
       empty_guide_shown: ['portal'],
       empty_guide_opened: ['portal'],
       empty_guide_hidden: ['portal'],
