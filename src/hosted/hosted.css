@@ -3278,7 +3278,7 @@ div.hp-msg-row-main { cursor: default; }
 .hp-way { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); background: var(--surface); }
 .hp-way-main, .hp-way-title { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-medium); }
 .hp-way-main { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; min-block-size: 44px; text-align: start; }
-.hp-way-qr { inline-size: 120px; block-size: 120px; background: #fff; padding: var(--space-1); border-radius: var(--radius-md); line-height: 0; }
+.hp-way-qr { inline-size: 120px; block-size: 120px; background: var(--qr-plate); padding: var(--space-1); border-radius: var(--radius-md); line-height: 0; }
 /* MUT-1432: the empty page's one quiet guide row. Hide collapses it in place (200 ms); reduced motion removes it at once. */
 .hp-empty-guide { display: grid; grid-template-rows: 1fr; margin-block-start: var(--space-3); opacity: 1; transition: grid-template-rows 200ms var(--ease-spring), opacity 200ms var(--ease-spring), margin-block-start 200ms var(--ease-spring); }
 .hp-empty-guide.is-hidden { grid-template-rows: 0fr; opacity: 0; margin-block-start: 0; }
