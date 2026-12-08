@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MTB3A</title>
+<script>
+  // MUT-1419: the QR on the portal's Expenses page opens this; each phone goes to its own store, anything else to the home page.
+  var ua = navigator.userAgent || '';
+  var target = '/';
+  if (/iPhone|iPad|iPod/i.test(ua)) target = 'https://apps.apple.com/us/app/متابعة-مالية/id6821813829';
+  else if (/Android/i.test(ua)) target = 'https://play.google.com/store/apps/details?id=com.barmajiyat.mutaba3a';
+  location.replace(target);
+</script>
+</head>
+<body></body>
+</html>

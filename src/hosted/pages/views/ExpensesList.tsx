@@ -4,6 +4,9 @@ import { useProfileDrawers } from '../../shell/ProfileDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import { WaysToLog } from '../../components/WaysToLog';
+import { useWaysToLog } from '../../components/waysRules';
+import { useExpenseViewFacts } from '../expenses/useExpenseViewFacts';
 import type { Currency, Customer, Expense } from '../../api/client';
 import { CategoryFilter, ClientFilter, DateFilter, FilterBar } from '../../components/FilterControls';
 import { HostedTable, type Column } from '../../components/HostedTable';
@@ -197,6 +200,10 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
       {t('hosted.expenses.record')}
     </Button>
   ) : null;
+  // MUT-1419: an empty page shows every way to log, once nothing waits in To review; a read-only profile has none to offer.
+  const ways = useWaysToLog();
+  const nothingWaiting = useExpenseViewFacts().toReview === 0;
+  const emptyAction = writable && nothingWaiting ? <WaysToLog onType={openNew} facts={ways} /> : recordButton;
   // A `?newExpense` link on a read-only profile opens nothing (review R4).
   const creating = Boolean(filters.newExpense) && writable;
 
@@ -229,7 +236,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           isNarrowed(filters, { newExpense: undefined, expense: undefined, moveExpense: undefined }) ? (
             <NoMatch onClear={() => setFilters({})} />
           ) : (
-            <Empty title={t('hosted.expenses.empty.title')} action={recordButton} />
+            <Empty title={t('hosted.expenses.empty.title')} action={emptyAction} />
           )
         }
       >

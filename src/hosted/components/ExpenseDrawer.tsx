@@ -28,6 +28,8 @@ import { PostedByBillNote } from './bills/PostedByBillNote';
 import { ClosedMonthNotice } from './ClosedMonthNotice';
 import { closedMonthOf } from '../data/closeRules';
 import { useOptionalProfile } from '../session/me';
+import { WaysToLog } from './WaysToLog';
+import { useWaysToLog, waysBeyondTyping } from './waysRules';
 import { useReceiptsAvailability } from '../data/receiptQueries';
 
 export type { HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
@@ -256,6 +258,11 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   // MUT-1328: Move needs the receipts library (hosted, switched on); signed out there is no To review to go back to.
   const receiptsLibrary = useReceiptsAvailability(profileId).availability;
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
+  // MUT-1419: a new expense starts on the ways to log when something beside typing applies (the phone's QR on a wide screen, the person's receipts address).
+  const ways = useWaysToLog();
+  const [typing, setTyping] = useState(false);
+  const { scan, email } = waysBeyondTyping(ways);
+  const showWays = mode === 'create' && !typing && !readOnly && !submitter && (scan || email) && queued.length === 0 && !isDirty;
 
   if (isLoading) {
     return (
@@ -263,6 +270,14 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         <div className="loading loading--section">
           <BrandLoader size={40} />
         </div>
+      </Drawer>
+    );
+  }
+
+  if (showWays) {
+    return (
+      <Drawer title={t('hosted.expenses.drawer.newTitle')} onClose={close} closeLabel={t('common.close')}>
+        <WaysToLog onType={() => setTyping(true)} facts={ways} />
       </Drawer>
     );
   }

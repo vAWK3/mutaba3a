@@ -715,6 +715,12 @@
         "label": "Layout",
         "list": "List",
         "grid": "Grid"
+      },
+      "ways": {
+        "type": "Type it",
+        "scan": "Scan with the phone",
+        "email": "Send by email",
+        "label": "Ways to log an expense"
       }
     },
     "conversions": {
