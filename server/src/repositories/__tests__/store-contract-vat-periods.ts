@@ -116,6 +116,23 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
       expect(await store.reminders.expenseEntryCounts('00000000-0000-4000-8000-000000000000', [organizationId], since)).toEqual({ byHand: 0, shared: 0 });
     });
 
+    it('MUT-1229: ladder usage counts phone entries, widget entries, receipts, browser sessions, grants and closed periods, nothing else', async () => {
+      const store = await makeStore();
+      const { organizationId, ownerId } = await client(store);
+      const none = { phoneEntries: 0, widgetEntries: 0, scanReceipts: 0, portalSessions: 0, accountantGrants: 0, periodsClosed: 0 };
+      expect(await store.reminders.ladderUsage(ownerId, [organizationId])).toEqual(none);
+      const make = (captureSource: string | null) =>
+        store.expenses.create(
+          { organizationId, occurredOn: '2026-11-01', amountMinor: 1200n, currency: 'ILS', title: null, vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: ownerId, captureSource, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null } as Parameters<typeof store.expenses.create>[0],
+          at(1),
+        );
+      for (const source of [null, 'app', 'share', 'widget', 'siri', 'mcp']) await make(source);
+      // null (no surface) and mcp are not phone captures; app, share, widget and siri are, the last two the widget kind.
+      expect(await store.reminders.ladderUsage(ownerId, [organizationId])).toEqual({ ...none, phoneEntries: 4, widgetEntries: 2 });
+      expect(await store.reminders.ladderUsage('00000000-0000-4000-8000-000000000000', [organizationId])).toEqual(none);
+      expect(await store.reminders.ladderUsage(ownerId, [])).toEqual(none);
+    });
+
     it('announces a period once: the second call inserts nothing, even raced', async () => {
       const store = await makeStore();
       const { organizationId } = await client(store);

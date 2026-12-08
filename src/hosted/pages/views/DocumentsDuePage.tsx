@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Navigate } from '@tanstack/react-router';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Input';
@@ -12,11 +13,11 @@ import { Skeleton } from '../../components/QueryView';
 import { SectionTabs } from '../../components/SectionTabs';
 import { useToast } from '../../components/Toast';
 import { useDocumentsDue, useIssueDue, useMarkNotForInvoice, type DueView } from '../../data/documentsDueQueries';
-import { useIssuingSetup } from '../../data/issuingQueries';
+import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { useCustomerDirectory } from '../../data/queries';
 import { formatDay } from '../../format/dates';
 import { formatDecimal } from '../../format/DecimalAmount';
-import { useWritableFor } from '../../session/me';
+import { useCanIssue } from '../../data/issuingAccess';
 import { documentTabs } from './issuedTabs';
 import { PageHeader, useBackTo } from './shared';
 import { isTwoFactorRefusal } from '../../twoFactor/twoFactor';
@@ -47,13 +48,15 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const [groupConfirm, setGroupConfirm] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<IssueStart | null>(null);
   const [attach, setAttach] = useState<ExternalEntry | null>(null);
-  const setup = useIssuingSetup(profile.id);
-  const due = useDocumentsDue(profile.id, view, olderThan, !!setup.data);
+  // MUT-1296: nothing is due while the profile issues its invoices in another system; the page then sends a bookmark to Issued.
+  const elsewhere = issuesElsewhere(profile);
+  const setup = useIssuingSetup(profile.id, !elsewhere);
+  const due = useDocumentsDue(profile.id, view, olderThan, !!setup.data && !elsewhere);
   const names = useCustomerDirectory(profile.id);
   const issueAll = useIssueDue(profile.id);
   const accountDrawers = useAccountDrawers();
   const mark = useMarkNotForInvoice(profile.id);
-  const writable = useWritableFor(profile) && profile.owned === true;
+  const writable = useCanIssue(profile);
   const back = useBackTo('clients');
 
   const nameOf = (customerId: string | null) => (customerId ? (names.data?.get(customerId)?.name ?? '—') : t('hosted.documentsDue.noClient'));
@@ -65,6 +68,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const shown = groups.flatMap((g) => g.items);
   const chosen = shown.filter((i) => selected.has(keyOf(i.entry)));
 
+  if (elsewhere) return <Navigate to={`/p/${profile.id}/documents/issued`} replace />;
   if (setup.error instanceof ApiError && setup.error.status === 404) return null;
 
   const resetSelection = () => {
@@ -162,7 +166,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   return (
     <section className="hp-issued hp-due" aria-labelledby="hp-due-title">
       <PageHeader title={t('hosted.documents.title')} back={back} />
-      <SectionTabs {...documentTabs(profile.id, t)} />
+      <SectionTabs {...documentTabs(profile.id, t, { toIssue: !elsewhere })} />
       <h2 id="hp-due-title" className="sr-only">
         {t('hosted.documentsDue.title')}
       </h2>
@@ -316,7 +320,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
           }}
         />
       )}
-      {attach && <AttachExternalInvoiceDrawer profile={profile} entry={attach} existing={null} onClose={() => setAttach(null)} />}
+      {attach && <AttachExternalInvoiceDrawer profile={profile} entry={attach} existing={[]} onClose={() => setAttach(null)} />}
     </section>
   );
 }

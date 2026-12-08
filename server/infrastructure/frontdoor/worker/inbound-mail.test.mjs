@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { createHash, createHmac } from 'node:crypto';
 import { describe, it } from 'node:test';
-import { handleEmail, HEADERS, MAX_BYTES, signedHeaders } from './inbound-mail.js';
+import { acceptsRecipient, handleEmail, HEADERS, MAX_BYTES, NO_SUCH_ADDRESS, signedHeaders } from './inbound-mail.js';
 
 const SECRET = 'inbound-hmac-secret-for-worker-tests';
 const NOW = 1_764_633_600_000;
@@ -13,7 +13,7 @@ function message(over = {}) {
   const rejected = [];
   return {
     from: 'alice@gmail.com',
-    to: 'receipts@mtb3a.com',
+    to: 'receipts@mtb3a.cloud',
     rawSize: 1234,
     raw: 'raw-stream',
     headers: new Headers({ 'message-id': '<m1@mail.gmail.com>' }),
@@ -30,7 +30,7 @@ function apiSignature(env) {
 describe('signedHeaders', () => {
   it('signs exactly what the API checks', async () => {
     const h = await signedHeaders(message(), SECRET, NOW);
-    const env = { ts: String(NOW), from: 'alice@gmail.com', to: 'receipts@mtb3a.com', size: '1234', messageIdHash: createHash('sha256').update('<m1@mail.gmail.com>').digest('hex') };
+    const env = { ts: String(NOW), from: 'alice@gmail.com', to: 'receipts@mtb3a.cloud', size: '1234', messageIdHash: createHash('sha256').update('<m1@mail.gmail.com>').digest('hex') };
     assert.equal(h[HEADERS.messageIdHash], env.messageIdHash);
     assert.equal(h[HEADERS.signature], apiSignature(env));
     assert.equal(h[HEADERS.from], 'alice@gmail.com');
@@ -38,8 +38,8 @@ describe('signedHeaders', () => {
   });
 
   it('carries Gmail\'s +caf_ envelope as it came (the forwarder identity lives there)', async () => {
-    const h = await signedHeaders(message({ from: 'alice+caf_=receipts=mtb3a.com@gmail.com' }), SECRET, NOW);
-    assert.equal(h[HEADERS.from], 'alice+caf_=receipts=mtb3a.com@gmail.com');
+    const h = await signedHeaders(message({ from: 'alice+caf_=receipts=mtb3a.cloud@gmail.com' }), SECRET, NOW);
+    assert.equal(h[HEADERS.from], 'alice+caf_=receipts=mtb3a.cloud@gmail.com');
   });
 
   it('hashes an empty Message-ID when there is none', async () => {
@@ -74,6 +74,26 @@ describe('handleEmail', () => {
   it('drops on 4xx (no bounce to a forged sender) and throws on 5xx (the sender retries)', async () => {
     assert.equal(await handleEmail(message(), env, async () => new Response(null, { status: 401 }), NOW), 'dropped');
     await assert.rejects(handleEmail(message(), env, async () => new Response(null, { status: 503 }), NOW), /api 503/);
+  });
+
+  it('MUT-1297: sends on only receipts@ and copies addresses; anything else is refused at SMTP without calling the API', async () => {
+    assert.equal(acceptsRecipient('receipts@mtb3a.cloud'), true);
+    assert.equal(acceptsRecipient('Inv-7k2m9q4xwd3p@MTB3A.cloud'), true);
+    for (const to of ['nobody@mtb3a.cloud', 'inv-7k2m9q4xwd3@mtb3a.cloud', 'inv-7k2m9q4xwd3o@mtb3a.cloud', 'inv-7k2m9q4xwd3p@mtb3a.com', 'receipts@mtb3a.cloud.evil', '']) {
+      const m = message({ to });
+      let called = false;
+      assert.equal(await handleEmail(m, env, async () => ((called = true), new Response(null, { status: 202 })), NOW), 'rejected', to);
+      assert.equal(called, false, to);
+      assert.deepEqual(m.rejected, [NO_SUCH_ADDRESS], to);
+    }
+    const copy = message({ to: 'inv-7k2m9q4xwd3p@mtb3a.cloud' });
+    assert.equal(await handleEmail(copy, env, async () => new Response(null, { status: 202 }), NOW), 'accepted');
+  });
+
+  it('MUT-1297: the API\'s 410 (a copies address that takes no mail) is refused at SMTP', async () => {
+    const m = message({ to: 'inv-7k2m9q4xwd3p@mtb3a.cloud' });
+    assert.equal(await handleEmail(m, env, async () => new Response(null, { status: 410 }), NOW), 'rejected');
+    assert.deepEqual(m.rejected, [NO_SUCH_ADDRESS]);
   });
 
   it('throws when it is not configured (a temporary failure, never a silent drop)', async () => {

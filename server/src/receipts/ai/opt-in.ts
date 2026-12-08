@@ -1,6 +1,7 @@
+import { acceptedCurrent } from '../../consent/view.js';
 import { ApiError } from '../../errors.js';
 import type { AuditEventInput, ExpenseReceiptRecord, LedgerStore, ReceiptSuggestion } from '../../repositories/ports.js';
-import { RECEIPT_AI_CONSENT_VERSION, receiptAiOn } from './consent.js';
+import { RECEIPT_AI_AGREEMENT_ID, RECEIPT_AI_CONSENT_VERSION, receiptAiOn } from './consent.js';
 import { loadReceiptAiGate, RECEIPT_AI_PLANS, type ReceiptAiGateStore } from './gate.js';
 import { aiAvailableFrom, loadProfileEntitlements } from './view.js';
 
@@ -9,7 +10,9 @@ import { aiAvailableFrom, loadProfileEntitlements } from './view.js';
  *
  *  - On records the consent time and the current consent version, with `user.receipt_ai_changed` in every profile the
  *    person belongs to; off clears both. Only for a person one of whose profiles is on Solo, Business or Firm
- *    (403 PLAN_REQUIRED otherwise; turning off is always allowed).
+ *    (403 PLAN_REQUIRED otherwise; turning off is always allowed), and who said yes to the current `receipt_ai`
+ *    agreement (MUT-1253, 409 AI_AGREEMENT_REQUIRED otherwise; checked before `readFirst` and the backfill, so
+ *    nothing is read or claimed without it).
  *  - From the offer, `readFirst` names the receipt the offer was on: it must be the person's own To-review receipt
  *    (404 otherwise), and it is asked for first.
  *  - The first time it is turned on (Basel, 2026-12-02), the person's To-review receipts from the last 30 days that
@@ -49,7 +52,7 @@ export interface SetReceiptAiOutcome {
  * `sessionStore` writes the person's own row (guarded); `store` reads receipts and the payers' plans across the
  * person's profiles (unguarded, like the reader's job).
  */
-export async function setReceiptAi(deps: { sessionStore: Pick<LedgerStore, 'users'>; store: OptInStore; requester: ReceiptAiRequester | null }, input: SetReceiptAiInput): Promise<SetReceiptAiOutcome> {
+export async function setReceiptAi(deps: { sessionStore: Pick<LedgerStore, 'users' | 'consents'>; store: OptInStore; requester: ReceiptAiRequester | null }, input: SetReceiptAiInput): Promise<SetReceiptAiOutcome> {
   const { sessionStore, store, requester } = deps;
   const { userId, now } = input;
   const current = await sessionStore.users.receiptAiOf(userId);
@@ -63,6 +66,9 @@ export async function setReceiptAi(deps: { sessionStore: Pick<LedgerStore, 'user
 
   if (!aiAvailableFrom((await loadProfileEntitlements(store, userId, now)).flatMap((p) => (p.entitlement ? [p.entitlement] : [])))) {
     throw new ApiError('PLAN_REQUIRED', 'AI reading comes with Solo, Business or Firm');
+  }
+  if (!acceptedCurrent(await sessionStore.consents.answersOf(userId), RECEIPT_AI_AGREEMENT_ID)) {
+    throw new ApiError('AI_AGREEMENT_REQUIRED', 'Agree to AI reading first (PUT /v1/me/consents/receipt_ai)');
   }
   const first = input.readFirst ? await ownToReview(store, userId, input.readFirst) : null;
   if (input.readFirst && !first) throw new ApiError('NOT_FOUND', 'No such receipt to review');

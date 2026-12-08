@@ -2,8 +2,9 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { stubTurnstile } from '../../support/turnstile';
-import { QA_TERMS_VERSION } from '../../support/portal';
+import { OFFICE_A, QA_TERMS_VERSION, office } from '../../support/portal';
 import { ClientBooksApi, INVITE_TOKEN, STUDIO } from '../../support/clientBooksApi';
+import { FakeApi, expense } from '../../support/portalApi';
 
 /**
  * MUT-562 (layout B): the page an accountant invite's email opens, over MUT-559's routes in an in-memory API. Signed
@@ -143,5 +144,88 @@ test('With the free client books used, the Accountant plan takes Accept’s plac
     await page.goto('/accountant-invite?billing=true&checkout=success');
     await expect(page).toHaveURL(new RegExp(`/client-books/${STUDIO}`), { timeout: 20_000 });
     expect(api.calls('POST', '/v1/accountant-invites/accept')).toHaveLength(1);
+  });
+});
+
+
+/**
+ * MUT-609 (epic MUT-1222, "Inside the pause"): the invite-your-accountant offer on Home, over the FakeApi's arbiter in miniature.
+ * When the offer is due (owned Business profile, 20 entries, a period end, no accountant, not in the first 7 days) is the
+ * server's rule and route-tested; the FakeApi seeds a profile where it is due.
+ */
+const OFFER_HOME = `/p/${OFFICE_A}`;
+const OFFER_ENDED = {
+  key: '2026-B5', kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10, start: '2026-09-01', end: '2026-10-31', dueDate: '2026-11-15',
+  state: 'OPEN', note: null, askedCount: 0, missingCount: null, counts: { expenses: 20, withReceipt: 20, toFile: 0 },
+};
+const OFFER_TITLE = 'Let your accountant see Sep – Oct 2026';
+/** Past the idle wait (1.5 s) and the second a moment must be on screen (1 s). */
+const OFFER_SETTLE = { timeout: 10_000 };
+
+function offerWorld() {
+  const expenses = Array.from({ length: 20 }, (_, i) => expense(i + 1, { amount: '12.00', occurredOn: '2026-10-20' }));
+  return new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    expenses,
+    moments: true,
+    inviteOffer: {},
+    accountants: { [OFFICE_A]: [] },
+    reminders: { rhythm: { kind: 'BIMONTHLY', recordsDueDay: 15, setBy: 'OWNER' }, previous: OFFER_ENDED, accountant: 'none' },
+  });
+}
+
+test('At a period end the invite offer shows on Home: Not now hides it; I don\'t have an accountant ends it and leaves one quiet row in Sharing', { tag: '@portal.accountant-invite.invite-offer' }, async ({ page, step }) => {
+  const api = offerWorld();
+
+  await step('Open Home on a Business profile with 20 entries at the end of a period', async () => {
+    await api.open(page, OFFER_HOME);
+    const offer = page.getByRole('region', { name: OFFER_TITLE });
+    await expect(offer).toBeVisible(OFFER_SETTLE);
+    await expect(offer.getByRole('button', { name: 'Invite' })).toBeVisible();
+    await expect(offer.getByRole('button', { name: 'Not now' })).toBeVisible();
+    await expect(offer.getByRole('button', { name: 'I don\u2019t have an accountant' })).toBeVisible();
+    await expect(offer.getByRole('button', { name: 'Fewer like this' })).toHaveCount(0);
+    await expect(offer.locator('[data-scene="tip-invite-accountant"]')).toHaveCount(1);
+    await expect.poll(() => api.momentEvents.filter((e) => e.momentId === 'ask.invite_accountant' && e.kind === 'shown').length).toBe(1);
+    expect(api.momentEvents.find((e) => e.kind === 'shown')).toMatchObject({ profileId: OFFICE_A, channel: 'portal' });
+  });
+
+  await step('Press Not now', async () => {
+    await page.getByRole('region', { name: OFFER_TITLE }).getByRole('button', { name: 'Not now' }).click();
+    await expect(page.getByRole('region', { name: OFFER_TITLE })).toHaveCount(0);
+    await expect.poll(() => api.momentEvents.filter((e) => e.momentId === 'ask.invite_accountant' && e.kind === 'answered').length).toBe(1);
+    expect(api.momentEvents.find((e) => e.kind === 'answered')).toMatchObject({ answer: 'later', profileId: OFFICE_A });
+  });
+
+  const second = offerWorld();
+  const other = await page.context().newPage();
+  await step("Open Home on a second such profile and press I don't have an accountant", async () => {
+    await second.open(other, OFFER_HOME);
+    const offer = other.getByRole('region', { name: OFFER_TITLE });
+    await expect(offer).toBeVisible(OFFER_SETTLE);
+    await offer.getByRole('button', { name: 'I don\u2019t have an accountant' }).click();
+    await expect(other.getByRole('region', { name: OFFER_TITLE })).toHaveCount(0);
+    await expect.poll(() => second.momentEvents.filter((e) => e.kind === 'answered').length).toBe(1);
+    expect(second.momentEvents.find((e) => e.kind === 'answered')).toMatchObject({ answer: 'stop', profileId: OFFICE_A });
+  });
+
+  await step('Open Sharing', async () => {
+    await other.goto(`${OFFER_HOME}/you/sharing`);
+    const row = other.getByTestId('have-accountant-row');
+    await expect(row).toBeVisible();
+    await expect(row.getByText('Have an accountant now?')).toBeVisible();
+    await expect(other.getByTestId('have-accountant-row')).toHaveCount(1);
+  });
+  await other.close();
+
+  await step('Open Home in Arabic', async () => {
+    const arabic = offerWorld();
+    const ar = await page.context().newPage();
+    await arabic.open(ar, OFFER_HOME, 'ar');
+    const offer = ar.getByRole('region', { name: /^دع محاسبك يرى/ });
+    await expect(offer).toBeVisible(OFFER_SETTLE);
+    expect(await ar.evaluate(() => document.documentElement.dir)).toBe('rtl');
+    await expect(offer.locator('[data-scene-art="tip-invite-accountant-rtl"]')).toHaveCount(1);
+    await ar.close();
   });
 });

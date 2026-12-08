@@ -118,4 +118,4 @@ Status: approved. Next: the test plan (`operator-feature-adoption-tests.md`), th
 
 ## 11. Companion work already done or staged
 - PostHog dashboards MTB3A feature usage and MTB3A pilot and billing exist (project Mutaba3a). Sentry uptime monitors for the API and the website exist but are disabled until the org has a free uptime seat.
-- Contract 2.36.0 (eight unmetered-feature events, portal only, before any code sends them) is in `docs/analytics/events.json`; those events stay empty until the portal emits them (MUT-1256: emit with `trackPortal`, one place per drawer, tests per `portalAnalytics.test.ts`).
+- Contract 2.48.0 (renumbered from 2.36.0 when main reached 2.47.0; eight unmetered-feature events, portal only, before any code sends them) is in `docs/analytics/events.json`; those events stay empty until the portal emits them (MUT-1256: emit with `trackPortal`, one place per drawer, tests per `portalAnalytics.test.ts`).

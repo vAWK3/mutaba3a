@@ -1,4 +1,6 @@
+import { storeZip } from './storeZip';
 import fs from 'node:fs';
+import { BooksCheckStub, type BooksCheckSeed } from './booksCheckStub';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shouldAsk, type ConsentRuleEntry } from '../../server/src/consent/rules';
@@ -25,6 +27,7 @@ export const STORAGE = 'https://storage.googleapis.com/qa-bucket';
 /** MUT-1115: the catalog's usage ask, the one entry the stub asks about. */
 const consentCatalog = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../server/src/consent/catalog.json'), 'utf8')) as { consents: (ConsentRuleEntry & { id: string })[] };
 const USAGE_CONSENT_ENTRY = consentCatalog.consents.find((c) => c.id === 'usage_analytics')!;
+const RECEIPT_AI_AGREEMENT = consentCatalog.consents.find((c) => c.id === 'receipt_ai')!;
 
 /** A UUID the portal's URL parsers accept; `kind` keeps families apart (customers use customer() from portal.ts). */
 export const uid = (kind: number, n: number) => `${kind.toString(16)}${String(n).padStart(7, '0')}-0000-4000-8000-000000000000`;
@@ -266,6 +269,8 @@ export interface StubLibraryReceipt {
   billId?: string | null;
   /** MUT-1073: how it arrived; absent = upload. */
   source?: 'upload' | 'email';
+  /** MUT-1332: the server made its thumbnail (served as a real 1×1 image at its own URL). */
+  hasThumbnail?: boolean;
 }
 
 export function libraryReceipt(n: number, r: Partial<StubLibraryReceipt> = {}): StubLibraryReceipt {
@@ -526,7 +531,7 @@ export interface FakeApiSeed {
    * MUT-604 (MUT-601): reminders on for the open Business profile: the rhythm (null = unset, the ask is due), the previous
    * period as period-status sends it, whether an accountant is on MTB3A, and the person's reminder switches.
    */
-  reminders?: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous?: Record<string, unknown>; accountant?: 'none' | 'pending' | 'active'; phones?: number };
+  reminders?: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous?: Record<string, unknown>; accountant?: 'none' | 'pending' | 'active'; phones?: number; tipsLevel?: 'more' | 'normal' | 'fewer' | 'off' };
   /** How many customer(i) clients (Client 1, Client 2, …). */
   clients?: number;
   /** MUT-9: names for the first clients, in order, in place of "Client 1", "Client 2" (an Arabic name, a comma, a quote). */
@@ -592,6 +597,8 @@ export interface FakeApiSeed {
    * call answers 404, as a server with RECEIPTS_LIBRARY off does, so the Receipts tab stays hidden.
    */
   receipts?: StubLibraryReceipt[];
+  /** MUT-1062: the books check, with what a check finds (qa/support/booksCheckStub.ts). */
+  booksCheck?: BooksCheckSeed;
   /** MUT-260: vendors already saved on the profile (as earlier expenses would have), with their last category. */
   vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub }[];
   /**
@@ -625,14 +632,38 @@ export interface FakeApiSeed {
   /**
    * MUT-1011: /v1/me `receiptAi` (a paid person with the flag on). `aiRead` is the suggestion the AI adds to a receipt the
    * moment it is read: PUT /v1/me/receipt-ai with `readFirst` merges it into that receipt, as the server's phase-2 job does.
+   * MUT-1253: `agreed` is a yes to the current `receipt_ai` agreement (default: on, since on needs it); without it, turning
+   * on answers 409 AI_AGREEMENT_REQUIRED, and PUT /v1/me/consents/receipt_ai records the answer.
    */
-  receiptAi?: { on?: boolean; offer?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap'; resetsOn?: string }; aiRead?: Record<string, unknown> };
+  receiptAi?: { on?: boolean; offer?: boolean; agreed?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap'; resetsOn?: string }; aiRead?: Record<string, unknown> };
   /**
    * MUT-611: the feature prompt (GET /v1/me/prompts/next?surface=portal). The scan prompt is offered while 5 or more of the
    * seeded `expenses` stand without a receipt (the stub's expenses carry none) and until it is answered; `guideId` is the
    * guide Show me how opens (null = none).
    */
   featurePrompt?: { guideId: string | null };
+  /**
+   * MUT-1226 (ADR-443): the moments arbiter is on (`/v1/me` features names `moments`). GET /v1/me/moments/next answers as the
+   * server's arbiter does in miniature: the due ask of highest class, skipping `exclude`, anything answered, and anything
+   * but the app's own entry: consent.usage_analytics (the usage consent unanswered), ask.daily_checkin (named as a candidate
+   * while `dailyCheckin.offerDue`), then tip.scan (the `featurePrompt` rule). Phone and portal read the same state, so an
+   * answer on one is none on the other. POST /v1/me/moments/events keeps the rows (`momentEvents`) and applies an answer to
+   * the ask, once.
+   */
+  moments?: boolean;
+  /**
+   * MUT-1248: which slot the scan tip is due in (default both). `after_save` leaves Home idle quiet, so a spec can save an
+   * expense and see the card. Tips Off (the seeded reminders' `tipsLevel`) and a tip answered `fewer_like_this` (until its
+   * `undo`) make the tip not due, as the server's arbiter does.
+   */
+  tipSlot?: 'after_save' | 'idle' | 'both';
+  /**
+   * MUT-609: the invite-your-accountant offer (`ask.invite_accountant`) is due on the profile the page names (`profileId` on
+   * GET /v1/me/moments/next), in `slot` (default idle), as the server's eligibility says for an owned Business profile with
+   * 20 entries at a period end (that rule is route-tested, not re-run here). An answer ends it as ADR-383 does: later and
+   * ignored hide it, stop and accept end it; period-status reports the last answer (needs `reminders` for the route).
+   */
+  inviteOffer?: { slot?: 'after_save' | 'idle' | 'both' };
   getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude'>; done?: string[]; dismissed?: boolean };
   /** MUT-740: a document has been issued, so the issuer's country is locked (the setup status says `countryLocked`). */
   countryLocked?: boolean;
@@ -659,7 +690,7 @@ export interface FakeApiSeed {
   /**
    * MUT-679 AC3c: `ended` is a connection whose 90 days have run out: the status reads `expired` until the person connects again.
    */
-  taxAuthority?: { plan: 'starter' | 'solo'; connected?: boolean; ended?: boolean };
+  taxAuthority?: { plan: 'starter' | 'solo'; connected?: boolean; ended?: boolean; /** MUT-1321: the send is refused with this reason (422). */ sendRefusal?: 'UNIFORM_FILE_TOO_LARGE' | 'UNIFORM_FILE_NO_PERMISSION' | 'UNIFORM_FILE_NO_REQUIREMENT' };
 }
 
 /** MUT-660: one due document as the server lists it. `hasTaxDocument` makes marking it answer 409 HAS_TAX_DOCUMENT. */
@@ -1044,6 +1075,8 @@ export class FakeApi {
   private readonly verdicts: Record<string, Verdict | { refuse: 402 | 500 }>;
   /** MUT-333: set while the account is closing; then only Me, Keep my account and sign-out answer (403 ACCOUNT_CLOSING). */
   closure: { requestedAt: string; deleteAfter: string } | null;
+  /** MUT-1062: the books check (BOOKS_CHECK on); absent = off, /v1/me carries no `booksCheck` and every /v1/books-check call answers 404. */
+  readonly booksCheck: BooksCheckStub | null;
   /** MUT-260: the receipts library; null = off (404). */
   readonly libraryReceipts: StubLibraryReceipt[] | null;
   /** MUT-561: accountants per profile; null = accountant access off on this server. */
@@ -1062,20 +1095,28 @@ export class FakeApi {
   private readonly invoicingDetailsOnly: boolean;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
   private usageAnswer: { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' } | null;
-  private receiptAi: { on: boolean; offer: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
-  private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean } } | null;
+  private receiptAi: { on: boolean; offer: boolean; agreed: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
+  private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean; tipsLevel: 'more' | 'normal' | 'fewer' | 'off' } } | null;
   private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
-  private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; monthlySummary: boolean } | null;
+  private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; productNews: boolean; monthlySummary: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-611: the feature prompt's guide and the answer the person gave (null = still due). */
   private readonly featurePrompt: { guideId: string | null; answer: string | null } | null;
+  private readonly momentsOn: boolean;
+  private readonly tipSlot: 'after_save' | 'idle' | 'both';
+  /** MUT-609: the invite offer's slot and the answer it was given (null = still due). */
+  private readonly inviteOffer: { slot: 'after_save' | 'idle' | 'both'; answer: string | null } | null;
+  private readonly momentsAnswered = new Set<string>();
   /** MUT-740: the setup status's `countryLocked`. */
   private readonly countryLocked: boolean;
   private readonly externalReading: NonNullable<FakeApiSeed['externalReading']>;
   private readonly offerAfterSave: boolean;
   private readonly manualAllocation: boolean;
   /** MUT-736: the Tax Authority here, per the payer's plan; `connected` per profile. */
-  private readonly taxAuthority: { plan: 'starter' | 'solo'; connected: Set<string>; initiallyConnected: boolean; ended: boolean } | null;
+  private readonly taxAuthority: { plan: 'starter' | 'solo'; connected: Set<string>; initiallyConnected: boolean; ended: boolean; sendRefusal: string | null } | null;
+  /** MUT-1321: the uniform-file sends per profile, newest first (the Tax Authority's stand-in). */
+  private readonly uniformSends = new Map<string, Json[]>();
+  private readonly approvedSends = new Set<string>();
   /** MUT-660: what is due, and what was marked not for invoice. */
   private readonly due: { items: DueSeed[]; marked: DueSeed[] };
   private readonly invoiceSplit: FakeApiSeed['invoiceSplit'] | null;
@@ -1086,6 +1127,36 @@ export class FakeApi {
   private readonly billsFake: FakeBills;
 
   constructor(seed: FakeApiSeed) {
+    this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
+    // MUT-1053/1054: a fix moves the library the way the server does: a match files the receipt, a copy leaves, Undo reverses both.
+    if (this.booksCheck) {
+      const removed = new Map<string, StubLibraryReceipt>();
+      this.booksCheck.hooks = {
+        applied: (f, expenseId) => {
+          const library = this.libraryReceipts ?? [];
+          if (f.rule === 'R5') {
+            const r = library.find((x) => x.id === f.receiptIds[0]);
+            if (r) Object.assign(r, { filingStatus: 'FILED', expenseId: expenseId ?? f.candidates[0]?.expenseId ?? null });
+          }
+          if (f.rule === 'R1') {
+            const copy = library.find((x) => x.id === f.receiptIds.find((id) => id !== f.actionArgs.keepReceiptId));
+            if (copy) {
+              removed.set(copy.id, copy);
+              library.splice(library.indexOf(copy), 1);
+            }
+          }
+        },
+        undone: (f) => {
+          const library = this.libraryReceipts ?? [];
+          if (f.rule === 'R5') {
+            const r = library.find((x) => x.id === f.receiptIds[0]);
+            if (r) Object.assign(r, { filingStatus: 'TO_REVIEW', expenseId: null });
+          }
+          if (f.rule === 'R2') for (const r of library.filter((x) => f.receiptIds.includes(x.id) && x.filingStatus === 'FILED')) Object.assign(r, { filingStatus: 'TO_REVIEW', expenseId: null });
+          for (const [id, r] of removed) if (f.receiptIds.includes(id)) { library.push(r); removed.delete(id); }
+        },
+      };
+    }
     this.vatPeriod = seed.vatPeriod ? { ...seed.vatPeriod } : null;
     this.reports = { ...(seed.reports ?? {}) };
     this.verdicts = { ...(seed.verdicts ?? {}) };
@@ -1152,18 +1223,21 @@ export class FakeApi {
     this.invoicingDetailsOnly = seed.invoicing === 'details';
     this.usageAnswer = seed.usageConsent ? (seed.usageConsent.choice ? { version: seed.usageConsent.version ?? 2, choice: seed.usageConsent.choice, source: seed.usageConsent.source ?? 'prompt' } : null) : { version: 2, choice: 'no', source: 'prompt' };
     this.receiptAi = seed.receiptAi
-      ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
+      ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, agreed: seed.receiptAi.agreed ?? seed.receiptAi.on ?? false, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
       : null;
-    this.reminders = seed.reminders ? { rhythm: seed.reminders.rhythm, previous: seed.reminders.previous ?? null, accountant: seed.reminders.accountant ?? 'active', askAnswered: false, prefs: { kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true, streak: true }, bestTime: 'learn', daysOff: [], tips: true } } : null;
+    this.reminders = seed.reminders ? { rhythm: seed.reminders.rhythm, previous: seed.reminders.previous ?? null, accountant: seed.reminders.accountant ?? 'active', askAnswered: false, prefs: { kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true, streak: true }, bestTime: 'learn', daysOff: [], tips: seed.reminders.tipsLevel !== 'off', tipsLevel: seed.reminders.tipsLevel ?? 'normal' } } : null;
     this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
-    this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, monthlySummary: true, ...seed.mailPrefs } : null;
+    this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, productNews: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
     this.featurePrompt = seed.featurePrompt ? { guideId: seed.featurePrompt.guideId, answer: null } : null;
+    this.momentsOn = seed.moments ?? false;
+    this.tipSlot = seed.tipSlot ?? 'both';
+    this.inviteOffer = seed.inviteOffer ? { slot: seed.inviteOffer.slot ?? 'idle', answer: null } : null;
     this.countryLocked = seed.countryLocked ?? false;
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
     this.offerAfterSave = seed.offerAfterSave ?? true;
     this.manualAllocation = seed.manualAllocation ?? false;
-    this.taxAuthority = seed.taxAuthority ? { plan: seed.taxAuthority.plan, connected: new Set(), initiallyConnected: seed.taxAuthority.connected ?? false, ended: seed.taxAuthority.ended ?? false } : null;
+    this.taxAuthority = seed.taxAuthority ? { plan: seed.taxAuthority.plan, connected: new Set(), initiallyConnected: seed.taxAuthority.connected ?? false, ended: seed.taxAuthority.ended ?? false, sendRefusal: seed.taxAuthority.sendRefusal ?? null } : null;
     this.due = { items: [...(seed.documentsDue ?? [])], marked: [] };
     this.invoiceSplit = seed.invoiceSplit ?? null;
     this.shareLinks = seed.shareLinks ? new Map(Object.entries(seed.shareLinks).map(([id, links]) => [id, [...links]])) : null;
@@ -1185,6 +1259,10 @@ export class FakeApi {
   /** MUT-660: documents due, Issue all and the not-for-invoice marks, as the server answers them (in miniature). */
   private dueAnswer(e: Logged, id: string | undefined, q: (key: string) => string | undefined) {
     if (!this.issuing) return notFound();
+    // MUT-1296 (ADR-457): nothing is due while the profile issues its invoices elsewhere; Not for invoice still lists what was marked.
+    const elsewhere = this.profiles.find((p) => p.stub.id === e.headers['x-mutaba3a-profile'])?.stub.issuesInvoicesElsewhere === true;
+    if (elsewhere && e.method === 'GET' && id === 'count') return json({ total: 0 });
+    if (elsewhere && e.method === 'GET' && !id && q('view') !== 'not-for-invoice') return json({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } });
     const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null });
     const body = (e.body ?? {}) as { items?: Array<{ kind: string; id: string }>; value?: boolean; customerId?: string | null };
     const same = (d: DueSeed, r: { kind: string; id: string }) => d.entry.id === r.id && d.entry.kind === r.kind;
@@ -1291,13 +1369,14 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : [])] },
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
       ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
       billingStanding: this.billingStanding,
-      consents: [this.usageConsentState()],
+      consents: [this.usageConsentState(), this.agreementState()],
       ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),
+      ...(this.booksCheck ? { booksCheck: { access: this.booksCheck.access } } : {}),
       ...(this.starter ? { plan: this.starterPlan() } : {}),
       ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1 } } : {}),
       // MUT-731: the server publishes Starter's one business plus the personal profile as the owned-profile cap (me.ts).
@@ -1372,6 +1451,56 @@ export class FakeApi {
     return notFound();
   }
 
+  /** MUT-1226: every row POST /v1/me/moments/events took, in order (the ledger the phone and the portal share). */
+  readonly momentEvents: Array<Record<string, unknown>> = [];
+
+  /** MUT-1226: the arbiter in miniature (see `moments` in the seed). */
+  private momentsAnswer(method: string, sub: string | undefined, query: URLSearchParams, body: unknown) {
+    if (sub === 'events' && method === 'POST') {
+      const events = ((body ?? {}) as { events?: Array<Record<string, unknown>> }).events ?? [];
+      for (const event of events) {
+        this.momentEvents.push(event);
+        if (event.kind !== 'answered') continue;
+        if (event.answer === 'undo') {
+          // MUT-1248: Fewer like this taken back: the moment is due again.
+          this.momentsAnswered.delete(String(event.momentId));
+          if (event.momentId === 'tip.scan' && this.featurePrompt) this.featurePrompt.answer = null;
+          continue;
+        }
+        this.momentsAnswered.add(String(event.momentId));
+        if (event.momentId === 'ask.invite_accountant' && this.inviteOffer) this.inviteOffer.answer = String(event.answer);
+        if (event.momentId === 'tip.scan' && this.featurePrompt) this.featurePrompt.answer = String(event.answer);
+        if (event.momentId === 'ask.daily_checkin' && this.checkin) {
+          this.checkin.timesShown += 1;
+          this.checkin.offerDue = false;
+        }
+      }
+      return json({ accepted: events.length, duplicates: 0 });
+    }
+    if (sub === 'next' && method === 'GET') {
+      const exclude = new Set((query.get('exclude') ?? '').split(','));
+      const named = new Set((query.get('candidates') ?? '').split(','));
+      const consentDue = shouldAsk(USAGE_CONSENT_ENTRY, this.usageAnswer);
+      const checkinDue = named.has('ask.daily_checkin') && this.checkin?.offerDue === true;
+      const tipsLevel = this.reminders?.prefs.tipsLevel ?? 'normal';
+      const slotOk = this.tipSlot === 'both' || this.tipSlot === query.get('slot');
+      const tipDue = tipsLevel !== 'off' && slotOk && this.featurePrompt !== null && this.featurePrompt.answer === null && this.expenses.filter((x) => !(x as { receipts?: unknown[] }).receipts?.length).length >= 5;
+      const inviteProfile = query.get('profileId');
+      const inviteDue = this.inviteOffer !== null && this.inviteOffer.answer === null && tipsLevel !== 'off' && inviteProfile !== null && (this.inviteOffer.slot === 'both' || this.inviteOffer.slot === query.get('slot'));
+      const ordered: Array<{ id: string; due: boolean; class: string; source: Record<string, unknown>; payload: Record<string, unknown> }> = [
+        { id: 'consent.usage_analytics', due: consentDue, class: 'consent', source: { kind: 'consent', consentId: 'usage_analytics' }, payload: {} },
+        { id: 'ask.daily_checkin', due: checkinDue, class: 'service', source: { kind: 'prompt', key: 'dailyCheckin', scope: 'user' }, payload: {} },
+        { id: 'tip.scan', due: tipDue, class: 'discovery', source: { kind: 'prompt', key: 'feature.scan', scope: 'user' }, payload: { guideId: this.featurePrompt?.guideId ?? null } },
+        { id: 'ask.invite_accountant', due: inviteDue, class: 'discovery', source: { kind: 'prompt', key: 'inviteAccountant', scope: 'profile' }, payload: { profileId: inviteProfile } },
+      ];
+      const entryIsApp = (query.get('entry') ?? 'app') === 'app';
+      const pick = entryIsApp ? ordered.find((m) => m.due && !exclude.has(m.id) && !this.momentsAnswered.has(m.id)) : undefined;
+      const moment = pick ? { id: pick.id, class: pick.class, interrupting: true, source: pick.source, payload: pick.payload } : null;
+      return json({ moment, allowance: { inApp: 1, push: 1, validUntil: '2099-01-01T00:00:00.000Z' }, tipsLevel, holdout: false, engine: true, off: [] });
+    }
+    return notFound();
+  }
+
   /** MUT-1115: the usage consent as the server's `consentStatesOf` shows it, `ask` by its own pure rule. */
   private usageConsentState() {
     const entry = USAGE_CONSENT_ENTRY;
@@ -1387,6 +1516,21 @@ export class FakeApi {
     return json(this.usageConsentState());
   }
 
+  /** MUT-1253: the `receipt_ai` agreement as the server shows it (only a yes is ever recorded by the portal). */
+  private agreementState() {
+    const entry = RECEIPT_AI_AGREEMENT;
+    const agreed = this.receiptAi?.agreed ?? false;
+    return { id: entry.id, version: entry.version, answer: agreed ? { version: entry.version, choice: 'yes', answeredAt: '2026-12-04T09:00:00.000Z' } : null, ask: !agreed };
+  }
+
+  /** MUT-1253: PUT /v1/me/consents/receipt_ai. */
+  private agreementAnswer(method: string, body: unknown) {
+    if (method !== 'PUT') return notFound();
+    const b = body as { version: number; choice: 'yes' | 'no' };
+    if (this.receiptAi) this.receiptAi.agreed = b.choice === 'yes' && b.version === RECEIPT_AI_AGREEMENT.version;
+    return json(this.agreementState());
+  }
+
   /** MUT-1011: /v1/me `receiptAi`; the offer only shows while the person is off and hasn't said Not now. */
   private receiptAiState() {
     const a = this.receiptAi!;
@@ -1399,6 +1543,7 @@ export class FakeApi {
     if (!a) return notFound();
     if (method === 'PUT' && !sub) {
       const b = body as { on: boolean; readFirst?: string };
+      if (b.on && !a.agreed) return json({ error: { code: 'AI_AGREEMENT_REQUIRED', message: 'Agree first' } }, 409);
       a.on = b.on;
       const target = b.on && b.readFirst ? (this.libraryReceipts ?? []).find((r) => r.id === b.readFirst) : undefined;
       if (target) {
@@ -1646,13 +1791,14 @@ export class FakeApi {
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'PUT, GET', 'Access-Control-Allow-Headers': '*' };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (request.method() === 'PUT') return route.fulfill({ status: 200, headers: cors, body: '' });
-    // MUT-260 (A8): a library receipt's original, by its type, served the way its signed URL asked (inline or attachment).
+    // MUT-260 (A8): a library receipt's original, by its type, served the way its signed URL asked (inline or attachment),
+    // under its own name as the real signed URL's response-content-disposition does (MUT-1330).
     const url = new URL(request.url());
     if (url.pathname.includes('/library/')) {
       const mime = url.searchParams.get('mime') ?? 'application/pdf';
       const disposition = url.searchParams.get('disposition') === 'inline' ? 'inline' : 'attachment';
       const body = mime === 'image/png' ? PNG_1PX : mime === 'image/jpeg' ? JPEG_1PX : Buffer.from('%PDF-1.4 qa');
-      return route.fulfill({ status: 200, headers: { ...cors, 'Content-Type': mime, 'Content-Disposition': `${disposition}; filename="receipt"` }, body });
+      return route.fulfill({ status: 200, headers: { ...cors, 'Content-Type': mime, 'Content-Disposition': `${disposition}; filename="${url.searchParams.get('name') ?? 'receipt'}"` }, body });
     }
     return route.fulfill({ status: 200, headers: { ...cors, 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="file.pdf"' }, body: '%PDF-1.4 qa' });
   }
@@ -1718,6 +1864,7 @@ export class FakeApi {
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
     // MUT-676: the Get started steps and the person's Hide.
     if (resource === 'me' && id === 'consents' && sub === 'usage_analytics') return this.consentAnswer(method, e.body);
+    if (resource === 'me' && id === 'consents' && sub === 'receipt_ai') return this.agreementAnswer(method, e.body);
     if (resource === 'me' && id === 'receipt-ai') return this.receiptAiAnswer(method, sub, e.body);
     if (resource === 'me' && id === 'get-started') return this.getStartedAnswer(method, sub);
     // MUT-1004: the daily check-in (GET|PUT); restored here, an earlier merge dropped it. Without a seed the server has none: no group.
@@ -1733,6 +1880,8 @@ export class FakeApi {
       }
       return json({ push: false, email: c.email, time: c.time, days: c.days, timezone: 'Asia/Jerusalem', enabled: c.enabled, phones: c.phones, offerDue: c.offerDue });
     }
+    // MUT-1226: the moments arbiter (next, events).
+    if (this.momentsOn && resource === 'me' && id === 'moments') return this.momentsAnswer(method, sub, query, e.body);
     // MUT-611: the one feature prompt and its answer.
     if (resource === 'me' && id === 'prompts' && this.featurePrompt) {
       if (method === 'GET' && sub === 'next') {
@@ -1763,8 +1912,10 @@ export class FakeApi {
     if (!this.reminders && resource === 'me' && id === 'reminders' && !sub) return notFound();
     if (this.reminders && resource === 'me' && id === 'reminders' && !sub) {
       if (method === 'PUT') {
-        const patch = (e.body ?? {}) as { kinds?: Record<string, boolean>; tips?: boolean };
-        this.reminders.prefs = { ...this.reminders.prefs, kinds: { ...this.reminders.prefs.kinds, ...patch.kinds }, tips: patch.tips ?? this.reminders.prefs.tips };
+        const patch = (e.body ?? {}) as { kinds?: Record<string, boolean>; tips?: boolean; tipsLevel?: 'more' | 'normal' | 'fewer' | 'off' };
+        // MUT-1248: tipsLevel wins; an old app's `tips` boolean is on = Normal (unless a level is set), off = Off.
+        const tipsLevel = patch.tipsLevel ?? (patch.tips === undefined ? this.reminders.prefs.tipsLevel : patch.tips ? (this.reminders.prefs.tipsLevel === 'off' ? 'normal' : this.reminders.prefs.tipsLevel) : 'off');
+        this.reminders.prefs = { ...this.reminders.prefs, kinds: { ...this.reminders.prefs.kinds, ...patch.kinds }, tips: tipsLevel !== 'off', tipsLevel };
       }
       return json(this.reminders.prefs);
     }
@@ -1781,7 +1932,7 @@ export class FakeApi {
     }
     // MUT-615: a reminder mail's mail-off page (restored).
     if (resource === 'mail-preferences' && id === 'category' && method === 'POST' && this.mailPrefs) {
-      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
+      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews'; on: boolean };
       if (change.token === 'dead.token') return notFound();
       this.mailPrefs[change.category] = change.on;
       return json({ category: change.category, on: change.on });
@@ -1941,6 +2092,7 @@ export class FakeApi {
     if (resource === 'fx-rates' && method === 'GET') return this.fxRates === 'unavailable' ? json({ error: { code: 'FX_RATES_UNAVAILABLE', message: 'No rates' } }, 503) : json(this.fxRates);
     if (resource === 'conversions') return this.conversionAnswer(e, id);
     if (resource === 'receipts') return this.libraryAnswer(e, id, sub);
+    if (resource === 'books-check') return (this.booksCheck && this.booksCheck.answer(e)) ?? notFound();
     return undefined;
   }
 
@@ -2086,20 +2238,23 @@ export class FakeApi {
     const mine = (r: StubLibraryReceipt) => !r.profileId || r.profileId === here;
     const ready = library.filter((r) => r.status === 'READY' && mine(r));
     if (e.method === 'GET' && !id) {
-      const status = q('filingStatus');
-      const rows = ready.filter((r) => !status || r.filingStatus === status).map((r) => this.libraryItem(r));
-      return paged(rows, Number(q('limit') ?? 24), q('cursor'));
+      const { matching, rows } = this.libraryMatching(ready, q);
+      const page = paged(rows, Number(q('limit') ?? 24), q('cursor'));
+      return q('cursor') ? page : json({ ...(JSON.parse(page.body) as object), matchingCount: matching.length });
     }
     if (e.method === 'GET' && id === 'counts') return json({ toReview: ready.filter((r) => r.filingStatus === 'TO_REVIEW').length, filed: ready.filter((r) => r.filingStatus === 'FILED').length });
+    if (e.method === 'POST' && id === 'zip-ticket') return this.zipTicketAnswer(ready, (e.body ?? {}) as { ids?: string[]; filter?: Record<string, string> });
     if (e.method === 'POST' && id === 'uploads') {
-      const b = e.body as { filename: string; mimeType: StubLibraryReceipt['mimeType']; sizeBytes: number };
+      const b = e.body as { filename: string; mimeType: StubLibraryReceipt['mimeType']; sizeBytes: number; batchId?: string };
+      this.booksCheck?.noteUpload(b.batchId);
       const made = libraryReceipt(0, { id: this.nextId(0xb), filename: b.filename, mimeType: b.mimeType, sizeBytes: b.sizeBytes, status: 'PENDING_UPLOAD', receivedOn: this.today, completedAt: null });
       library.unshift(made);
       return json({ receipt: made, upload: { url: `${STORAGE}/upload/${made.id}`, method: 'PUT', headers: { 'Content-Type': b.mimeType }, expiresAt: '2099-01-01T00:00:00Z' } }, 201);
     }
+    if (e.method === 'POST' && sub === 'refile' && id) return this.refileAnswer(id, (e.body as { expenseId: string | null }).expenseId);
     const found = library.find((r) => r.id === id && mine(r));
     if (!found) return notFound();
-    if (e.method === 'GET' && !sub) return json({ ...found, vendorDefaults: this.receiptVendorDefaults(found, here) });
+    if (e.method === 'GET' && !sub) return json({ ...found, ...(this.booksCheck?.checksFor(found.id) ? { checks: this.booksCheck.checksFor(found.id) } : {}), vendorDefaults: this.receiptVendorDefaults(found, here) });
     if (e.method === 'POST' && sub === 'move') return this.moveAnswer(found, here, (e.body as { profileId: string }).profileId);
     if (e.method === 'DELETE' && !sub) {
       library.splice(library.indexOf(found), 1);
@@ -2112,8 +2267,13 @@ export class FakeApi {
     }
     if (e.method === 'GET' && sub === 'download') {
       if (found.status !== 'READY') return json({ error: { code: 'VALIDATION_FAILED', message: 'Not ready', details: { reason: 'ATTACHMENT_NOT_READY' } } }, 422);
+      if (q('variant') === 'thumbnail') {
+        // MUT-1332: the server-made WebP preview, inline; a 1×1 PNG stands in for it so the card's <img> decodes.
+        if (!found.hasThumbnail) return json({ error: { code: 'NOT_FOUND', message: 'This receipt has no preview', details: { reason: 'THUMBNAIL_UNAVAILABLE' } } }, 404);
+        return json({ url: `${STORAGE}/library/${found.id}?mime=image/png&disposition=inline&name=thumb.webp&thumb=1`, expiresAt: '2099-01-01T00:00:00Z', filename: 'thumb.webp', mimeType: 'image/webp' });
+      }
       const disposition = q('disposition') === 'inline' ? 'inline' : 'attachment';
-      return json({ url: `${STORAGE}/library/${found.id}?mime=${encodeURIComponent(found.mimeType)}&disposition=${disposition}`, expiresAt: '2099-01-01T00:00:00Z', filename: found.filename, mimeType: found.mimeType });
+      return json({ url: `${STORAGE}/library/${found.id}?mime=${encodeURIComponent(found.mimeType)}&disposition=${disposition}&name=${encodeURIComponent(found.filename)}`, expiresAt: '2099-01-01T00:00:00Z', filename: found.filename, mimeType: found.mimeType });
     }
     if (e.method === 'POST' && sub === 'approve') {
       if (found.filingStatus === 'FILED') return json({ error: { code: 'CONFLICT', message: 'Already filed', details: { reason: 'RECEIPT_ALREADY_FILED', expenseId: found.expenseId } } }, 409);
@@ -2121,8 +2281,15 @@ export class FakeApi {
       const b = { ...(e.body as Json) };
       delete b.suggested;
       delete b.captureSource;
+      // MUT-1219: `fileWith` files the pair's other documents onto the new expense and applies the R2 finding.
+      const fileWith = Array.isArray(b.fileWith) ? (b.fileWith as string[]) : [];
+      delete b.fileWith;
       const made = { ...expense(this.serial++, { amount: String(b.amount), currency: b.currency as Currency }), ...b, id: this.nextId(0x9), receipts: [] as StubReceipt[] } as StubExpense;
       delete (made as { vendorDetails?: unknown }).vendorDetails;
+      if (fileWith.length > 0) {
+        this.booksCheck?.applyPair(found.id);
+        for (const other of library.filter((x) => fileWith.includes(x.id))) Object.assign(other, { filingStatus: 'FILED', expenseId: made.id });
+      }
       const vatIn = (b.vat as VendorVatStub | null | undefined) ?? null;
       made.vat = splitExpenseVat(made.amount, made.currency as Currency, vatIn);
       stampAllocationNumber(made);
@@ -2157,6 +2324,31 @@ export class FakeApi {
     return json({ expense: found, fromProfileId: from, changes });
   }
 
+  /**
+   * MUT-1328: POST /v1/receipts/{id}/refile, as the server answers it: a receipt on an expense (or in the library) moves
+   * onto another expense, or back to To review for null; an unknown receipt or expense is 404. Answers the receipt.
+   */
+  private refileAnswer(receiptId: string, to: string | null) {
+    const target = to ? this.expenses.find((x) => x.id === to) : null;
+    if (to && !target) return json({ error: { code: 'NOT_FOUND', message: 'No such expense', details: { reason: 'EXPENSE_NOT_FOUND' } } }, 404);
+    const source = this.expenses.find((x) => x.receipts.some((r) => r.id === receiptId));
+    const onExpense = source?.receipts.find((r) => r.id === receiptId);
+    if (source && onExpense) {
+      source.receipts.splice(source.receipts.indexOf(onExpense), 1);
+      if (target) {
+        target.receipts.push({ ...onExpense, expenseId: target.id });
+        return json({ ...onExpense, expenseId: target.id, filingStatus: 'FILED' });
+      }
+      const back = libraryReceipt(0, { id: onExpense.id, filename: onExpense.filename, mimeType: onExpense.mimeType as StubLibraryReceipt['mimeType'], sizeBytes: onExpense.sizeBytes, receivedOn: this.today });
+      (this.libraryReceipts ?? []).unshift(back);
+      return json(back);
+    }
+    const inLibrary = (this.libraryReceipts ?? []).find((r) => r.id === receiptId);
+    if (!inLibrary) return json({ error: { code: 'NOT_FOUND', message: 'No such receipt', details: { reason: 'RECEIPT_NOT_FOUND' } } }, 404);
+    Object.assign(inLibrary, { expenseId: to, filingStatus: to ? 'FILED' : 'TO_REVIEW', version: inLibrary.version + 1 });
+    return json(inLibrary);
+  }
+
   /** MUT-503: POST /v1/receipts/{id}/move, as the server answers it: filed 409, a lapsed target 402, else moved. */
   private moveAnswer(found: StubLibraryReceipt, from: string | undefined, to: string) {
     if (found.filingStatus === 'FILED') return json({ error: { code: 'CONFLICT', message: 'Already filed', details: { reason: 'RECEIPT_ALREADY_FILED', expenseId: found.expenseId } } }, 409);
@@ -2169,9 +2361,50 @@ export class FakeApi {
   }
 
   /** A list row: the receipt and, when filed on an expense that still exists, that expense's summary (MUT-258). */
+  /** MUT-1335: the library's rows under the filters (a list query or a zip request's filter), and in the requested order. */
+  private libraryMatching(ready: StubLibraryReceipt[], q: (key: string) => string | undefined) {
+    const status = q('filingStatus');
+    // MUT-1335: the invoice and upload date ranges, No date yet and the invoice-date sort, as the server answers them.
+    const [invFrom, invTo, upFrom, upTo] = [q('invoiceFrom'), q('invoiceTo'), q('uploadedFrom') ?? q('from'), q('uploadedTo') ?? q('to')];
+    const sort = q('sort');
+    const matching = ready
+      .filter((r) => !status || r.filingStatus === status)
+      .map((r) => this.libraryItem(r))
+      .filter((r) => (!upFrom || r.receivedOn >= upFrom) && (!upTo || r.receivedOn <= upTo))
+      .filter((r) => (q('invoice') === 'none' ? r.invoiceOn === null : true))
+      .filter((r) => (!invFrom && !invTo) || (r.invoiceOn !== null && (!invFrom || r.invoiceOn >= invFrom) && (!invTo || r.invoiceOn <= invTo)));
+    const dated = (r: { invoiceOn: string | null }) => r.invoiceOn ?? '';
+    const rows = sort ? [...matching].sort((a, b) => (a.invoiceOn === null ? 1 : b.invoiceOn === null ? -1 : sort === 'invoice_asc' ? dated(a).localeCompare(dated(b)) : dated(b).localeCompare(dated(a)))) : matching;
+    return { matching, rows };
+  }
+
+  /** MUT-1333 over MUT-1336: the receipts zip's tickets, by ticket, and the zip the stream answers with. */
+  private readonly zipTickets = new Map<string, ReturnType<FakeApi['libraryItem']>[]>();
+  private zipTicketAnswer(ready: StubLibraryReceipt[], body: { ids?: string[]; filter?: Record<string, string> }) {
+    const rows = body.ids ? body.ids.map((id) => ready.find((r) => r.id === id)).filter((r): r is StubLibraryReceipt => Boolean(r)).map((r) => this.libraryItem(r)) : this.libraryMatching(ready, (key) => body.filter?.[key]).matching;
+    if (body.ids && rows.length < body.ids.length) return json({ error: { code: 'NOT_FOUND', message: 'No such receipt', details: { reason: 'RECEIPT_NOT_FOUND' } } }, 404);
+    if (rows.length > 200) return json({ error: { code: 'VALIDATION_FAILED', message: 'too large', details: { reason: 'SELECTION_TOO_LARGE', count: rows.length, bytes: rows.length * 2048, maxCount: 200, maxBytes: 524_288_000 } } }, 422);
+    const ticket = `qa-zip-${this.zipTickets.size + 1}`;
+    this.zipTickets.set(ticket, rows);
+    return json({ ticket, expiresAt: new Date(Date.now() + 120_000).toISOString(), count: rows.length, skipped: 0, bytes: rows.length * 2048 });
+  }
+
+  private zipStreamAnswer(ticket: string) {
+    const rows = this.zipTickets.get(ticket);
+    if (!rows) return notFound();
+    const entries = rows.map((r, i) => ({ name: `receipts/${r.invoiceOn ?? r.receivedOn}-${r.filename.replace(/\.[^.]*$/, '')}-${i + 1}${/\.[^.]*$/.exec(r.filename)?.[0] ?? ''}`, data: Buffer.from(`qa ${r.id}`) }));
+    const csv = ['Invoice date,Upload date,File name,File', ...rows.map((r, i) => `${r.invoiceOn ?? ''},${r.receivedOn},${r.filename},${entries[i]!.name}`)].join('\r\n') + '\r\n';
+    const body = storeZip([...entries, { name: 'index.csv', data: Buffer.from(`\ufeff${csv}`) }]);
+    return { status: 200, contentType: 'application/zip', headers: { 'Content-Disposition': `attachment; filename="mtb3a-receipts-${rows.length}.zip"` }, body };
+  }
+
   private libraryItem(r: StubLibraryReceipt) {
     const x = r.expenseId ? this.expenses.find((e) => e.id === r.expenseId) : undefined;
-    return { ...r, expense: x ? { vendor: x.vendor, title: x.title, amount: x.amount, currency: x.currency, occurredOn: x.occurredOn, categoryId: x.categoryId } : null };
+    const checks = this.booksCheck?.checksFor(r.id);
+    // MUT-1335: the invoice date: the filed expense's date, else the date read from the receipt, else none.
+    const read = (r.suggested as { date?: { value?: string } } | null)?.date?.value;
+    const invoiceOn = x ? x.occurredOn : read && /^\d{4}-\d{2}-\d{2}$/.test(read) ? read : null;
+    return { ...r, ...(checks ? { checks } : {}), invoiceOn, expense: x ? { vendor: x.vendor, title: x.title, amount: x.amount, currency: x.currency, occurredOn: x.occurredOn, categoryId: x.categoryId } : null };
   }
 
   /** MUT-237: a wrong current password is refused; a correct one replaces it, as the server does. */
@@ -2230,11 +2463,11 @@ export class FakeApi {
       return json({ on: state.monthlySummary });
     }
     if (method === 'PUT') {
-      const change = body as { category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
+      const change = body as { category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews'; on: boolean };
       state[change.category] = change.on;
       return json({ category: change.category, on: change.on });
     }
-    return json({ accountantNotices: { on: state.accountantNotices }, periodNotices: { on: state.periodNotices }, dailyCheckin: { on: state.dailyCheckin } });
+    return json({ accountantNotices: { on: state.accountantNotices }, periodNotices: { on: state.periodNotices }, dailyCheckin: { on: state.dailyCheckin }, productNews: { on: state.productNews } });
   }
 
   /** MUT-676: GET /v1/me/get-started and POST …/dismiss. The invoicing step follows the setup the person finishes (details and numbering), never a flag. */
@@ -2249,7 +2482,7 @@ export class FakeApi {
       counts: { unsorted: 0, receiptsToReview: 0, overdueClients: 0 },
       countsAsOf: new Date().toISOString(),
       accountant: { state: state.accountant },
-      prompts: { rhythm: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: unset && !state.askAnswered }, inviteAccountant: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: true } },
+      prompts: { rhythm: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: unset && !state.askAnswered }, inviteAccountant: { timesShown: 0, hiddenUntil: null, lastAnswer: this.inviteOffer?.answer ?? null, stoppedAt: this.inviteOffer?.answer === 'stop' || this.inviteOffer?.answer === 'accept' ? '2026-11-27T09:00:00.000Z' : null, due: this.inviteOffer ? this.inviteOffer.answer === null : true } },
       schedulesReminders: true,
       reminderDefaults: { slot: 'morning', caps: { perDay: 1, perWeek: 2 }, flags: { reminders: true, dailyCheckin: true } },
     };
@@ -2312,6 +2545,7 @@ export class FakeApi {
         return setup();
       }
       if (id === 'styles' && method === 'GET') return json({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] });
+      if (id === 'uniform-file' && sub === 'transmissions') return this.uniformSendsAnswer(e, profileId!, subId);
       // MUT-569: the uniform file: the documents dated in the range, counted as the API counts them; the zip is a stand-in.
       if (id === 'uniform-file' && method === 'GET') {
         const from = e.query.get('from') ?? '';
@@ -2496,6 +2730,32 @@ export class FakeApi {
     return !!this.taxAuthority && (this.taxAuthority.connected.has(profileId) || this.taxAuthority.initiallyConnected);
   }
 
+  /** MUT-1321: send the unified files (a stand-in that keeps one row per send), list the sends, read one's answer. */
+  private uniformSendsAnswer(e: Logged, profileId: string, sendId: string | undefined) {
+    const rows = this.uniformSends.get(profileId) ?? [];
+    if (!sendId && e.method === 'GET') return json({ transmissions: rows });
+    if (!sendId && e.method === 'POST') {
+      if (!this.isConnected(profileId)) return json({ error: { code: 'CONFLICT', message: 'Connect this profile to the Tax Authority first', details: { reason: 'TAX_AUTHORITY_NOT_CONNECTED' } } }, 409);
+      if (this.taxAuthority?.sendRefusal) return json({ error: { code: 'VALIDATION_FAILED', message: 'Refused', details: { reason: this.taxAuthority.sendRefusal } } }, 422);
+      const body = (e.body ?? {}) as { from?: string; to?: string };
+      const row = { id: uid(0xf1, rows.length + 1), from: String(body.from), to: String(body.to), ini: 'Uploaded', bkm: 'Uploaded', description: null, createdAt: '2026-12-06T10:00:00.000Z', updatedAt: '2026-12-06T10:00:00.000Z' };
+      this.uniformSends.set(profileId, [row, ...rows]);
+      return json(row, 201);
+    }
+    if (sendId && e.method === 'POST' && e.path.endsWith('/refresh')) {
+      const row = rows.find((r) => r.id === sendId);
+      if (!row) return notFound();
+      if (this.approvedSends.has(profileId)) Object.assign(row, { ini: 'Approved', bkm: 'Approved' });
+      return json(row);
+    }
+    return notFound();
+  }
+
+  /** MUT-1321: from now on the Tax Authority's stand-in answers Approved for this profile's sends (the next read). */
+  approveSends(profileId: string): void {
+    this.approvedSends.add(profileId);
+  }
+
   /** MUT-571 + MUT-736: the Tax Authority step's routes. 404 where the Tax Authority isn't on here (no seed). */
   private taxAuthorityAnswer(e: Logged, profileId: string, sub: string | undefined) {
     const ta = this.taxAuthority;
@@ -2614,6 +2874,11 @@ export class FakeApi {
   /** MUT-561: MUT-559's owner routes, as the server answers them (one invite per address, the limit, never yourself). */
   /** MUT-561 + MUT-314: a ticket (what the period holds), and the stream that answers it with an attachment. */
   private periodDownloadAnswer(e: Logged, id: string | undefined, q: (key: string) => string | undefined) {
+    // MUT-1333: the receipts library's zip is a ticket of its own on the same stream.
+    if (e.method === 'POST' && id === 'stream') {
+      const zipTicket = new URLSearchParams(e.raw?.toString() ?? '').get('ticket') ?? '';
+      if (zipTicket.startsWith('qa-zip-')) return this.zipStreamAnswer(zipTicket);
+    }
     if (!this.periodDownloads) return notFound();
     if (e.method === 'GET' && id === 'ticket') {
       const type = q('type');
@@ -2701,8 +2966,9 @@ export class FakeApi {
   private profileAnswer(e: Logged, id?: string, sub?: string, subId?: string) {
     const state = this.profiles.find((p) => p.stub.id === id);
     if (e.method === 'POST' && !id) {
-      const body = e.body as { name: string; type: 'BUSINESS' | 'PERSONAL'; defaultCurrency?: Currency };
-      const stub: StubProfile = { id: this.nextId(0x7), name: body.name, type: body.type, owned: true, writerOfRecord: null };
+      const body = e.body as { name: string; type: 'BUSINESS' | 'PERSONAL'; defaultCurrency?: Currency; issuesInvoicesElsewhere?: boolean };
+      // MUT-1296: as the server, true needs a Business profile (422 there; the portal never sends it otherwise).
+      const stub: StubProfile = { id: this.nextId(0x7), name: body.name, type: body.type, owned: true, writerOfRecord: null, ...(body.type === 'BUSINESS' && body.issuesInvoicesElsewhere ? { issuesInvoicesElsewhere: true } : {}) };
       this.profiles.unshift({ stub, defaultCurrency: body.defaultCurrency ?? 'ILS', version: 1 });
       return json(this.me().profiles[0], 201);
     }
@@ -2732,9 +2998,13 @@ export class FakeApi {
     }
     if (e.method === 'PATCH') {
       if (e.headers['if-match'] !== String(state.version)) return conflict('VERSION_MISMATCH');
-      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL' };
+      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL'; issuesInvoicesElsewhere?: boolean };
       const typeChanged = body.type !== undefined && body.type !== state.stub.type;
-      state.stub = { ...state.stub, name: body.name ?? state.stub.name, type: body.type ?? state.stub.type };
+      const nextType = body.type ?? state.stub.type;
+      // MUT-1296: only a Business profile issues elsewhere (409 NOT_BUSINESS); leaving Business clears it.
+      if (body.issuesInvoicesElsewhere === true && nextType !== 'BUSINESS') return conflict('NOT_BUSINESS');
+      const elsewhere = nextType === 'BUSINESS' && (body.issuesInvoicesElsewhere ?? state.stub.issuesInvoicesElsewhere === true);
+      state.stub = { ...state.stub, name: body.name ?? state.stub.name, type: nextType, issuesInvoicesElsewhere: elsewhere };
       state.defaultCurrency = body.defaultCurrency ?? state.defaultCurrency;
       state.version += 1;
       const profile = this.me().profiles.find((p) => p.id === id);

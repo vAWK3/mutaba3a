@@ -1,0 +1,41 @@
+import { useT } from '../../lib/i18n/core';
+import type { HostedProfile } from '../api/client';
+import { useProfileDrawers } from './ProfileDrawers';
+import { ringColorOf } from './YouIsland';
+
+/** The chip's id: the sheet returns focus to it, and `aria-controls` points the other way at the sheet's. */
+export const PROFILE_CHIP_ID = 'hp-profile-chip';
+export const PROFILE_SHEET_ID = 'hp-profile-sheet';
+
+/**
+ * The profile chip (MUT-1389, Model 2 "two handles"): `● Rana Studio ▾` beside the section pill. The dot is the profile's
+ * colour (`ringColorOf`, the hash that used to ring the You island), the name its own, cut with an ellipsis; on the
+ * Glance, which spans profiles, it reads All profiles. One tap opens the sheet (`?profiles=1`); a second, or Escape,
+ * or a tap outside, closes it and focus returns here. A button, never a link: it opens a dialog.
+ */
+export function ProfileChip({ profile, glance }: { profile: HostedProfile; glance: boolean }) {
+  const t = useT();
+  const drawers = useProfileDrawers();
+  const open = drawers.state.profiles === true;
+  const name = glance ? t('hosted.shell.chip.allProfiles') : profile.name;
+  return (
+    <button
+      type="button"
+      id={PROFILE_CHIP_ID}
+      className="hp-profile-chip hp-glass press"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls={open ? PROFILE_SHEET_ID : undefined}
+      aria-label={t('hosted.shell.chip.label', { name })}
+      onClick={() => (open ? drawers.close() : drawers.openProfiles())}
+    >
+      <span className="hp-profile-chip-dot" style={glance ? undefined : { background: ringColorOf(profile.id) }} aria-hidden="true" />
+      <span className="hp-profile-chip-name" dir="auto">
+        {name}
+      </span>
+      <span className="hp-profile-chip-caret" aria-hidden="true">
+        ▾
+      </span>
+    </button>
+  );
+}

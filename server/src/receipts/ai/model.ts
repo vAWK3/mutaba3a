@@ -3,8 +3,9 @@ import type { SuggestedField } from '../../repositories/ports.js';
 import type { AiRead } from './schema.js';
 
 /**
- * MUT-1009: the AI model behind one port, so the reader is tested with a fake and never the network. The Vertex
- * adapter (vertex-claude.ts) and QA's fake (fake-model.ts, RECEIPT_AI_FAKE) implement it.
+ * MUT-1009: the AI model behind one port, so the reader is tested with a fake and never the network. Claude on
+ * Anthropic's own API (anthropic-claude.ts, MUT-1319) or on Vertex AI (vertex-claude.ts), both over claude-messages.ts,
+ * and QA's fake (fake-model.ts, RECEIPT_AI_FAKE) implement it; provider.ts picks one.
  */
 
 /** What the model reads: the receipt image from the OCR service, or a text-layer PDF's text (never its image). */

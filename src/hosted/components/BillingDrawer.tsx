@@ -56,6 +56,8 @@ import { trialWelcomeApplies } from '../data/trialPrompt';
 import { useAnswerTrialPrompt } from '../data/trialPromptQueries';
 import { ME_KEY, useMe } from '../session/me';
 import { takeTrialWelcomeOffer } from '../session/trialWelcomeOffer';
+import { useMomentRendered } from '../moments/momentGate';
+import { answerMoment } from '../moments/momentLedger';
 import { SUPPORT_EMAIL } from '../terms';
 import { Amount, Banner, BuyerChoice } from './billingParts';
 import { formatMinor, sentence } from './billingText';
@@ -99,6 +101,8 @@ export interface BillingDrawerProps {
   step: BillingStep | undefined;
   /** MUT-705 / MUT-734: the plan an Upgrade asked for (`?billingPlan=`); the Subscribe step or Change plan opens on it. */
   wantedPlan?: PlanName | 'starter';
+  /** MUT-365: the period chosen on the website or the /signup picker (`?billingInterval=`); the Subscribe step opens on it. */
+  wantedInterval?: 'month' | 'year';
   checkout: 'success' | 'cancelled' | undefined;
   /** Back from the Customer Portal (`?portal=returned`). */
   portalReturned?: boolean;
@@ -116,13 +120,13 @@ type Failure = 'needsHelp' | 'alreadySubscribed' | 'tooMany' | 'changed' | 'sess
 type Awaiting = 'pause' | 'noPause' | 'cancel' | 'noCancel';
 
 /** One drawer frame for every state: switching loading → content, or status → Subscribe, swaps its body, never the frame. */
-export function BillingDrawer({ step, wantedPlan, checkout, portalReturned = false, cardUpdated = false, onStep, onClose }: BillingDrawerProps) {
+export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, portalReturned = false, cardUpdated = false, onStep, onClose }: BillingDrawerProps) {
   const t = useT();
   const billing = useQuery(billingQuery);
   const phase = useCheckoutReturn(checkout, billing.data);
   usePortalReturn(portalReturned, billing.data);
   useCardRetryOnReturn(cardUpdated);
-  const subscribe = useSubscribeForm(billing.data, wantedPlan);
+  const subscribe = useSubscribeForm(billing.data, wantedPlan, wantedInterval);
   const subscribing = step === 'subscribe' && billing.data !== undefined;
   const welcome = useTrialWelcome(step === 'welcome', billing.data, onStep, onClose);
   const welcomeTitle = step === 'welcome' && (billing.isPending || welcome.open);
@@ -438,6 +442,14 @@ function StatusView({
   const switchLine = yearlySwitchLineOf(billing);
   const starterUsage = starterUsageOf(billing);
   const pilot = billingPilotOf(billing);
+  // MUT-1353 (contract 2.45.0): once per opening, the client saw the accountant's trial, with the days left.
+  const trialDaysLeft = view.panel.kind === 'accountantTrial' ? view.panel.daysLeft : null;
+  const trialSeen = useRef(false);
+  useEffect(() => {
+    if (trialDaysLeft === null || trialSeen.current) return;
+    trialSeen.current = true;
+    void trackPortal('billing_accountant_trial_viewed', { days_left: trialDaysLeft });
+  }, [trialDaysLeft]);
   const onStarter = view.panel.kind === 'starter' || (view.panel.kind === 'pilotEnded' && view.panel.onStarter);
   // MUT-705: a paid plan's month (Solo, Business, Firm); Starter and the pilot keep their own bodies below.
   const paidUsage = planUsageOf(billing);
@@ -741,6 +753,15 @@ function panelCopy(
             headline: k('pilot.freeUntil', { date: longDay(panel.endsAt) }),
             context: k('pilot.offLine', { plan: t('hosted.plan.name.business') }),
           };
+    // MUT-1353 (ADR-469): the accountant's after-pilot trial: "Trial", then "N days left" (butter) in the last 3 days.
+    // `lastDay` is a calendar day; noon UTC is that same day in every zone `day` may format it in.
+    case 'accountantTrial':
+      return {
+        chip: panel.lastDays ? tp('hosted.billing.pilot.daysLeft', panel.daysLeft) : t('hosted.billing.accountantTrial.chip'),
+        tone: panel.lastDays ? 'butter' : 'lavender',
+        headline: t('hosted.billing.accountantTrial.headline', { plan: t(`hosted.plan.name.${panel.plan.toLowerCase()}`), date: day(`${panel.lastDay}T12:00:00Z`) }),
+        context: panel.from ? t('hosted.billing.accountantTrial.from', { name: panel.from }) : null,
+      };
     case 'pilotEnded':
       return panel.onStarter
         ? { chip: t('hosted.plan.name.starter'), tone: 'mint', headline: k('pilot.ended'), context: null }
@@ -987,7 +1008,7 @@ function entitlementPanel(profile: BillingProfile): BillingPanel {
  * else Monthly), by a render-time adjustment; refetches never change it, only the person's tap does. DD4: an offer the
  * server says has ended is never shown or sent again in this drawer.
  */
-function useSubscribeForm(billing: BillingOverview | undefined, wantedPlan?: PlanName | 'starter') {
+function useSubscribeForm(billing: BillingOverview | undefined, wantedPlan?: PlanName | 'starter', wantedInterval?: 'month' | 'year') {
   const { pathname } = useLocation();
   const { language } = useLanguage();
   const [legacyCountry, setCountry] = useState('');
@@ -1010,8 +1031,10 @@ function useSubscribeForm(billing: BillingOverview | undefined, wantedPlan?: Pla
   // Render-time adjustment, not an effect (react-hooks v7): set once, on the first render with billing data.
   if (chosen === null && billing) {
     const opening = openingIntervalOf(billing, plan);
-    setBillingInterval(opening.interval);
-    setOpenedWith(opening.offerId);
+    // MUT-365: a period chosen before (the website, the /signup picker) wins; the launch offer rides only a yearly one.
+    const interval = wantedInterval ?? opening.interval;
+    setBillingInterval(interval);
+    setOpenedWith(interval === opening.interval ? opening.offerId : null);
   }
   const interval = chosen ?? 'month';
   const checkout = useStartCheckout();
@@ -1302,12 +1325,14 @@ function useTrialWelcome(active: boolean, billing: BillingOverview | undefined, 
   const endsAt = billing?.trial?.endsAt ?? me.profiles.find((p) => p.isPersonalDefault)?.billing?.until ?? null;
   const accept = () => {
     answer.mutate('welcome-accepted');
+    void answerMoment('notice.trial', 'accept');
     void trackPortal('trial_card_prompt_accepted', { prompt: 'first_run' });
     onStep('subscribe', true);
   };
   const skip = () => {
     if (active) {
       answer.mutate('welcome-skipped');
+      void answerMoment('notice.trial', 'later');
       void trackPortal('trial_card_prompt_skipped', { prompt: 'first_run' });
     }
     onClose();
@@ -1322,6 +1347,8 @@ function WelcomeBody({ welcome }: { welcome: TrialWelcome }) {
   const { language } = useLanguage();
   const headline = useRef<HTMLHeadingElement>(null);
   const shown = useRef(false);
+  // MUT-1226: the first-run step is the arbiter's `notice.trial` moment when it opened it; it counts as shown after 1 s here.
+  useMomentRendered('notice.trial');
   const tp = useTp();
   const date = welcome.endsAt ? formatInstant(welcome.endsAt, language) : '';
   // Review: someone first signing in days into the trial (an approval that waited) reads the days left, not "has started".

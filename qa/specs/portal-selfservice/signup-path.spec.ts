@@ -12,7 +12,7 @@ import { stubTurnstile } from '../../support/turnstile';
 const PASSWORD = 'a long enough passphrase';
 const COPY = {
   en: { choice: 'What will you track?', business: 'For a business', private: 'For my own expenses', finish: 'Finish creating your account', password: 'New password', terms: /terms of service/, create: 'Create account', yours: 'Your business', name: 'Business name', line1: 'Address', city: 'City', postal: 'Postal code (optional)', country: 'Country', next: 'Continue', getStarted: 'Get started', addClient: 'Add a client', addExpense: 'Record an expense', scanNext: 'Next', scan1: 'Photograph a receipt', scan2: 'The amount and date are read for you', scan3: 'Every receipt lands in your month', count: '12 scans a month', scanCta: 'Scan a receipt', clientName: 'Client name', add: 'Add', done: 'Done', errors: ['Enter the business name.', 'Enter the address.', 'Enter the city.', 'Choose the country.'] },
-  ar: { choice: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصروفاتي الشخصية', finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'أنشئ الحساب', yours: 'عملك', name: 'اسم العمل', line1: 'العنوان', city: 'المدينة', postal: 'الرمز البريدي (اختياري)', country: 'البلد', next: 'متابعة', getStarted: 'ابدأ', addClient: 'أضف عميلًا', addExpense: 'سجّل مصروفًا', scanNext: 'التالي', scan1: 'صوّر إيصالًا', scan2: 'المبلغ والتاريخ يُقرآن لك', scan3: 'كل إيصال يدخل شهرك', count: '12 مسحًا في الشهر', scanCta: 'صوّر إيصالًا', clientName: 'اسم العميل', add: 'أضف', done: 'تم', errors: ['أدخل اسم العمل.', 'أدخل العنوان.', 'أدخل المدينة.', 'اختر البلد.'] },
+  ar: { choice: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصروفاتي الشخصية', finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'أنشئ الحساب', yours: 'عملك', name: 'اسم العمل', line1: 'العنوان', city: 'المدينة', postal: 'الرمز البريدي (اختياري)', country: 'البلد', next: 'متابعة', getStarted: 'ابدأ', addClient: 'أضف زبونًا', addExpense: 'سجّل مصروفًا', scanNext: 'التالي', scan1: 'صوّر إيصالًا', scan2: 'المبلغ والتاريخ يُقرآن لك', scan3: 'كل إيصال يدخل شهرك', count: '12 مسحًا في الشهر', scanCta: 'صوّر إيصالًا', clientName: 'اسم الزبون', add: 'أضف', done: 'تم', errors: ['أدخل اسم العمل.', 'أدخل العنوان.', 'أدخل المدينة.', 'اختر البلد.'] },
 } as const;
 type Language = keyof typeof COPY;
 
@@ -72,6 +72,35 @@ test('A person chooses a business, fills the business screen with a full address
   });
   await step('The account has the business role and no accountant role (MUT-787)', async () => {
     expect((await meOf(page)).user.roles).toEqual({ business: true, accountant: false, choiceMade: true });
+  });
+});
+
+test('On the business screen a person turns on «We issue invoices in another system»; the new business starts with it on', { tag: '@portal-selfservice.signup-path.signup-issues-elsewhere' }, async ({ page, step }) => {
+  const email = address('mut1296-elsewhere');
+  const c = COPY.en;
+  const toggle = page.getByRole('switch', { name: 'We issue invoices in another system' });
+  await step('Open the link, press "For a business", set a password and skip the passkey', async () => {
+    await page.goto('/setup');
+    await signUp(page, email, 'en', 'business');
+  });
+  await step('Fill the business screen, turn on «We issue invoices in another system» and press Continue', async () => {
+    await expect(page.getByRole('heading', { level: 1, name: c.yours })).toBeVisible();
+    await page.getByLabel(c.name).fill('QA business');
+    await page.getByLabel(c.line1).fill('1 Test Street');
+    await page.getByLabel(c.city).fill('Ramallah');
+    await page.getByLabel(c.country, { exact: true }).selectOption('PS');
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('button', { name: c.next }).click();
+  });
+  await step('Home opens on the new business with no To issue group, and /v1/me says the switch is on', async () => {
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'To issue' })).toHaveCount(0);
+    const id = /\/p\/([0-9a-f-]{36})$/.exec(page.url())![1];
+    const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; issuesInvoicesElsewhere: boolean }> };
+    expect(me.profiles.find((p) => p.id === id)?.issuesInvoicesElsewhere).toBe(true);
   });
 });
 
@@ -178,7 +207,7 @@ test('The Get started card ticks "Add a client" once the business has a client, 
     await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
     home = page.url();
   });
-  await step('Press "أضف عميلًا": the add-client drawer opens; type a name and press أضف', async () => {
+  await step('Press "أضف زبونًا": the add-client drawer opens; type a name and press أضف', async () => {
     await page.getByRole('button', { name: c.addClient }).click();
     await page.getByLabel(c.clientName).fill('Layla');
     await page.getByRole('button', { name: c.add, exact: true }).click();

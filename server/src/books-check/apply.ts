@@ -32,7 +32,8 @@ export interface Applied {
   affected: { receipts: string[]; expenses: string[] };
 }
 
-const stale = () => new ApiError('BOOKS_CHECK_STALE', 'The records this finding was about changed since the check; run it again');
+/** `CHANGED`: its records moved since the check (MUT-1062: the row says so and offers Check again). `NOT_OPEN`: it was applied, dismissed or replaced already, nothing moved (the row just leaves). */
+const stale = (reason: 'CHANGED' | 'NOT_OPEN' = 'CHANGED') => new ApiError('BOOKS_CHECK_STALE', 'The records this finding was about changed since the check; run it again', { reason });
 const notApplicable = (action: string) => new ApiError('VALIDATION_FAILED', 'This finding has no fix to apply here; open it instead', { reason: 'NOT_APPLICABLE', action });
 
 async function mustFinding(ctx: ApplyContext, id: string): Promise<BooksCheckFindingRecord> {
@@ -42,7 +43,7 @@ async function mustFinding(ctx: ApplyContext, id: string): Promise<BooksCheckFin
 }
 
 /** The finding's records as they are now give the fingerprint it was found at, or it is STALE (marked so). */
-async function assertFresh(ctx: ApplyContext, finding: BooksCheckFindingRecord): Promise<void> {
+export async function assertFresh(ctx: Pick<ApplyContext, 'store' | 'organizationId'>, finding: BooksCheckFindingRecord): Promise<void> {
   const expenseIds = [...finding.refs.expenseIds, ...finding.refs.candidates.map((c) => c.expenseId)];
   const now = await ctx.store.booksCheck.versionsOf(ctx.organizationId, finding.refs.receiptIds, expenseIds);
   if (dataFingerprint(now) === finding.dataFingerprint) return;
@@ -188,30 +189,73 @@ function audit(ctx: ApplyContext, action: string, entityId: string, metadata: Re
 }
 
 async function applyOne(ctx: ApplyContext, finding: BooksCheckFindingRecord, fixAllId: string | null): Promise<Applied> {
-  if (finding.status !== 'OPEN') throw stale();
+  if (finding.status !== 'OPEN') throw stale('NOT_OPEN');
   await assertFresh(ctx, finding);
   const steps = await runAction(ctx, finding);
   if (!(await ctx.store.booksCheck.markApplied(finding.id, { at: ctx.now, userId: ctx.userId, inverse: steps, fixAllId }))) {
     // Applied twice at once: the other one won; this one's writes go back.
     await rollBack(ctx, steps);
-    throw stale();
+    throw stale('NOT_OPEN');
   }
   await audit(ctx, 'books_check.applied', finding.id, { rule: finding.rule, action: finding.action, confidence: finding.confidence });
   return { finding: { ...finding, status: 'APPLIED', appliedAt: ctx.now, appliedByUserId: ctx.userId, fixAllId }, affected: affectedOf(steps) };
 }
 
-/** `POST /v1/books-check/findings/{id}/apply`. */
-export async function applyFinding(ctx: ApplyContext, findingId: string): Promise<Applied> {
-  return applyOne(ctx, await mustFinding(ctx, findingId), null);
+/** MUT-1219 (AC8): what the person picked instead of the top candidate. */
+export interface ApplyChoice {
+  expenseId?: string;
+}
+
+const notACandidate = (expenseId: string) => new ApiError('VALIDATION_FAILED', 'File onto one of this finding’s matches', { field: 'expenseId', reason: 'NOT_A_CANDIDATE', expenseId });
+
+/**
+ * The finding as it is applied with the person's pick: a SUGGESTED R5 files onto any of its stored candidates; an EXACT
+ * one only onto its own expense (the pick changes nothing); any other action takes no pick. Undo needs nothing more:
+ * the unfile step names the expense the receipt went onto.
+ */
+function withChoice(finding: BooksCheckFindingRecord, choice: ApplyChoice | undefined): BooksCheckFindingRecord {
+  const chosen = choice?.expenseId;
+  if (chosen === undefined) return finding;
+  if (finding.action !== 'FILE_ONTO') throw notACandidate(chosen);
+  if (chosen === finding.actionArgs.expenseId) return finding;
+  if (finding.confidence === 'EXACT' || !finding.refs.candidates.some((c) => c.expenseId === chosen)) throw notACandidate(chosen);
+  return { ...finding, actionArgs: { ...finding.actionArgs, expenseId: chosen } };
+}
+
+/** `POST /v1/books-check/findings/{id}/apply`, with MUT-1219's optional pick of another candidate. */
+export async function applyFinding(ctx: ApplyContext, findingId: string, choice?: ApplyChoice): Promise<Applied> {
+  const finding = await mustFinding(ctx, findingId);
+  if (finding.status !== 'OPEN') throw stale('NOT_OPEN');
+  const applied = await applyOne(ctx, withChoice(finding, choice), null);
+  // The stored finding keeps its own arguments; `affected` names the expense the receipt went onto.
+  return { ...applied, finding: { ...applied.finding, actionArgs: finding.actionArgs } };
 }
 
 /** `POST /v1/books-check/findings/{id}/dismiss`: hidden until its records change (the fingerprint it was found at). */
 export async function dismissFinding(ctx: ApplyContext, findingId: string): Promise<BooksCheckFindingRecord> {
   const finding = await mustFinding(ctx, findingId);
-  if (finding.status !== 'OPEN' || !(await ctx.store.booksCheck.setFindingStatus(finding.id, 'OPEN', 'DISMISSED'))) throw stale();
+  if (finding.status !== 'OPEN' || !(await ctx.store.booksCheck.setFindingStatus(finding.id, 'OPEN', 'DISMISSED'))) throw stale('NOT_OPEN');
   await ctx.store.booksCheck.dismiss(ctx.organizationId, finding.subjectKey, finding.dataFingerprint, ctx.userId, ctx.now);
   await audit(ctx, 'books_check.dismissed', finding.id, { rule: finding.rule });
   return { ...finding, status: 'DISMISSED' };
+}
+
+/**
+ * MUT-1062, `POST /v1/books-check/findings/{id}/restore`: the person takes a dismissal back. The dismissal goes; a
+ * finding of the latest report is OPEN again at once, one of an older run (`rerun: true`) comes back through a new check
+ * (the caller runs it), since the engine no longer emits what a dismissal held.
+ */
+export async function restoreFinding(ctx: ApplyContext, findingId: string): Promise<{ finding: BooksCheckFindingRecord; rerun: boolean }> {
+  const finding = await mustFinding(ctx, findingId);
+  if (finding.status !== 'DISMISSED') throw stale('NOT_OPEN');
+  const held = (await ctx.store.booksCheck.dismissals(ctx.organizationId)).some((d) => d.subjectKey === finding.subjectKey && d.dataFingerprint === finding.dataFingerprint);
+  if (!held) throw stale('NOT_OPEN');
+  await ctx.store.booksCheck.undismiss(ctx.organizationId, finding.subjectKey);
+  const latest = await ctx.store.booksCheck.latest(ctx.organizationId);
+  const inLatest = latest?.run.id === finding.runId;
+  if (inLatest) await ctx.store.booksCheck.setFindingStatus(finding.id, 'DISMISSED', 'OPEN');
+  await audit(ctx, 'books_check.restored', finding.id, { rule: finding.rule });
+  return { finding: { ...finding, status: inLatest ? 'OPEN' : 'DISMISSED' }, rerun: !inLatest };
 }
 
 export interface FixAllResult {

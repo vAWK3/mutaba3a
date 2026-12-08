@@ -45,6 +45,12 @@ const API_ORIGIN = `http://127.0.0.1:${API_PORT}`;
 const PORTAL_ORIGIN = `http://127.0.0.1:${PORTAL_PORT}`;
 const DB_NAME = 'mutaba3a_qa_billing';
 const DATABASE_URL = `postgresql://mutaba3a:mutaba3a@localhost:54329/${DB_NAME}`;
+/**
+ * MUT-1299: the API's Prisma pool, capped so two QA kits (this one and the phone's floor servers) share
+ * mutaba3a-test-pg's connections. Prisma's default is about 23 here. Migrations keep the bare URL.
+ */
+const QA_DB_POOL_SIZE = Number(process.env.QA_DB_POOL_SIZE ?? 5);
+const API_DATABASE_URL = `${DATABASE_URL}?connection_limit=${QA_DB_POOL_SIZE}`;
 // Local QA-only values, not secrets: the API runs on loopback for the length of a QA run.
 const ADMIN_TOKEN = 'qa-portal-live-admin-token-0123456789abcdef';
 const PEPPER = 'qa-portal-live-session-pepper-0123456789abcdef';
@@ -322,7 +328,7 @@ async function main() {
       PORT: String(API_PORT),
       // MUT-463: loopback only, so the committed admin token can't be used from the network.
       HOST: '127.0.0.1',
-      DATABASE_URL,
+      DATABASE_URL: API_DATABASE_URL,
       MUTABA3A_ADMIN_TOKEN: ADMIN_TOKEN,
       API_KEY_ENVIRONMENT: 'test',
       SESSION_TOKEN_PEPPER: PEPPER,

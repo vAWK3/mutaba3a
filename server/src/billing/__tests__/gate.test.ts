@@ -58,7 +58,9 @@ describe('profileGateRefuses', () => {
     expect(profileGateRefuses('locked', 'GET', 'GET /v1/records-export/receipts/:receiptId')).toBe(false);
     expect(profileGateRefuses('locked', 'POST', 'POST /v1/expenses')).toBe(true);
     expect(profileGateRefuses('locked', 'GET', 'GET /v1/period-downloads/ticket')).toBe(false);
-    expect([...LOCKED_OPEN_ENDPOINTS].every((e) => e.startsWith('GET /v1/records-export') || e === 'GET /v1/period-downloads/ticket')).toBe(true);
+    // MUT-1336: the receipts selection's mint is a POST that only reads.
+    expect(profileGateRefuses('locked', 'POST', 'POST /v1/receipts/zip-ticket')).toBe(false);
+    expect([...LOCKED_OPEN_ENDPOINTS].every((e) => e.startsWith('GET /v1/records-export') || e === 'GET /v1/period-downloads/ticket' || e === 'POST /v1/receipts/zip-ticket')).toBe(true);
   });
 });
 

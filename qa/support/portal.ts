@@ -56,6 +56,8 @@ export interface StubProfile {
   owners?: StubOwner[];
   /** MUT-1099: the profile's owner invitations (OWNER_INVITES on); absent = off (`ownerInvites: null`). */
   ownerInvites?: StubOwnerInvite[];
+  /** MUT-704: the plan's owner seats, creator included (Solo 1, Business and Firm 3); default 3. */
+  ownerLimit?: number;
   /** MUT-373: the person's built-in personal profile. */
   personalDefault?: boolean;
   /** MUT-358/362: the profile's billing entitlement as /v1/me reports it; absent = the field is left out. */
@@ -66,6 +68,8 @@ export interface StubProfile {
   requireApproval?: boolean;
   /** MUT-312: the firm's months are closed through this one (YYYY-MM). */
   closedThroughMonth?: string | null;
+  /** MUT-1296: «We issue invoices in another system» (a Business profile only); off when absent. */
+  issuesInvoicesElsewhere?: boolean;
 }
 
 /** MUT-787: the account roles /v1/me carries: `business` is the person's own choice, `accountant` is the operator's. */
@@ -113,7 +117,7 @@ export function hostedProfile(p: StubProfile) {
     firmRequestedBy: null,
     // MUT-1099: owner invites are off in the stub unless a spec seeds them (an array, even empty, turns them on).
     ownerInvites: p.ownerInvites ?? null,
-    ownerLimit: 3,
+    ownerLimit: p.ownerLimit ?? 3,
     type: p.type,
     version: 1,
     firm: p.firm ?? false,
@@ -123,6 +127,7 @@ export function hostedProfile(p: StubProfile) {
     firmRequestedAt: p.owned ? (p.firmRequestedAt ?? null) : null,
     ...(p.billing ? { billing: p.billing } : {}),
     ...(p.hasLogo ? { hasLogo: true } : {}),
+    issuesInvoicesElsewhere: p.type === 'BUSINESS' && p.issuesInvoicesElsewhere === true,
   };
 }
 
@@ -258,6 +263,8 @@ export async function openSignedInPortal(
     if (method === 'GET' && pathname === '/v1/me/get-started') return route.fulfill(json({ steps: [], dismissed: false }));
     // MUT-260: no receipts library unless a spec turns it on (FakeApi `receipts`), as on a server with it off.
     if (pathname.startsWith('/v1/receipts')) return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
+    // MUT-794: Home reads needs-receipt as {groups, needsInvoice}; the empty list below crashed it (a spec landing on Home); unstubbed is a 404.
+    if (method === 'GET' && pathname === '/v1/expenses/needs-receipt') return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
     if (method === 'GET') return route.fulfill(json({ items: [], nextCursor: null }));
     return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
   });
@@ -314,3 +321,6 @@ export async function signedOutServer(page: Page, language: 'en' | 'ar' | 'he' |
   if (mode) await page.context().addInitScript(([key, value]) => localStorage.getItem(key) === null && localStorage.setItem(key, value), [MODE_KEY, mode] as const);
   return server;
 }
+
+/** MUT-1334: the Receipts page is a list from 1024 px and the grid of cards below it; a spec about its cards sets this first. */
+export const GRID_VIEWPORT = { width: 820, height: 1100 };

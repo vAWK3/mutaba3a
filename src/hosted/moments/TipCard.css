@@ -1,0 +1,77 @@
+/* MUT-1248: the tip card after a save and the tip notice on Home (ANIMATION-SPEC section 9.6). `settle` is the critically damped
+   spring's CSS stand-in: 350 ms, no overshoot. Height opens from the bottom edge (the card) or from the top (the notice) by
+   animating the grid row from 0fr to 1fr; the content fades in 120-350 ms and out 0-150 ms, linear. */
+.hp-tip {
+  --tip-settle: cubic-bezier(.2, .8, .2, 1);
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 350ms var(--tip-settle);
+}
+.hp-tip[data-open='true'] { grid-template-rows: 1fr; }
+.hp-tip-clip { min-block-size: 0; overflow: hidden; }
+
+.hp-tip-body { opacity: 0; transition: opacity 150ms linear; }
+.hp-tip[data-open='true'] .hp-tip-body { opacity: 1; transition: opacity 230ms linear 120ms; }
+
+/* The card: over the page, bottom inline-start, its bottom edge fixed so it grows upward. Above the page and a drawer's
+   scrim is not needed: an open drawer hides it. Under the toast (210) so Undo is never covered. */
+.hp-tip--card {
+  position: fixed;
+  inset-block-end: var(--space-5);
+  inset-inline-start: var(--space-5);
+  inline-size: min(380px, calc(100vw - 2 * var(--space-4)));
+  z-index: 205;
+}
+.hp-tip--card .hp-tip-body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+}
+@media (max-width: 26rem) {
+  .hp-tip--card { inset-inline: var(--space-4); inset-block-end: var(--space-4); inline-size: auto; }
+  .hp-tip-actions { flex-direction: column; align-items: stretch; }
+}
+@media (max-height: 520px), (min-resolution: 2dppx) and (max-height: 420px) {
+  .hp-tip--card .hp-tip-body { max-block-size: 60vh; overflow-y: auto; }
+}
+
+/* Home's notice: today's banner (hp-banner-info), grown to art, title, body and three actions. It pushes the list down
+   and collapses in place; its margin lives inside the clip so the gap closes with it. */
+.hp-tip--notice .hp-tip-body { align-items: flex-start; margin-block-end: var(--space-3); }
+
+.hp-tip-art { flex: none; display: grid; place-items: center; color: var(--accent-2); }
+.hp-tip-text { flex: 1; min-inline-size: 0; display: grid; gap: var(--space-1); }
+.hp-tip-title { margin: 0; font-weight: var(--weight-semibold); }
+.hp-tip-copy { margin: 0; color: var(--muted); font-size: var(--text-label); }
+.hp-tip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-block-start: var(--space-2); }
+.hp-tip-actions .btn { min-block-size: 44px; }
+.hp-tip-fewer { display: inline-flex; align-items: center; min-block-size: 44px; }
+.hp-tip-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  margin: calc(-1 * var(--space-2));
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.hp-tip-close svg { inline-size: 20px; block-size: 20px; }
+.hp-tip-close:hover { color: var(--text); background: var(--surface-hover); }
+.hp-tip-close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* Reduced motion: no height animation. The content cross-fades over 200 ms; the box jumps to its new height when the fade ends. */
+@media (prefers-reduced-motion: reduce) {
+  .hp-tip { transition: grid-template-rows 0s linear 200ms; }
+  .hp-tip[data-open='true'] { transition: none; }
+  .hp-tip-body, .hp-tip[data-open='true'] .hp-tip-body { transition: opacity 200ms linear; }
+}

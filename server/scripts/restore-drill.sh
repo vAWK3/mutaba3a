@@ -114,14 +114,20 @@ done
 BUCKET="${BUCKET:-${PROJECT}-mutaba3a-attachments}"
 
 # Drilling the frozen old project after the move would prove nothing about today's backups. The overlap's own
-# checks set LEGACY_STACK=1; teardown always may, to clean up drill instances left there.
+# checks set LEGACY_STACK=1 (the forwarder project) or, MUT-1119, PREVIOUS_STACK=1 (the previous project); while a
+# move is pending its source is still the one serving, so it may be drilled. Teardown always may, to clean up drill
+# instances left there.
 refuse_legacy_project() {
-  local live legacy
-  live="$(gcp_config_value "${GCP_CONFIG}" "${ENVIRONMENT:-production}" project)"
-  legacy="$(gcp_config_value "${GCP_CONFIG}" "${ENVIRONMENT:-production}" legacyProject)"
-  [[ -n "${legacy}" && "${PROJECT}" == "${legacy}" && "${LEGACY_STACK:-0}" != 1 ]] || return 0
-  cutover_pending "${GCP_CONFIG}" "${ENVIRONMENT:-production}" && return 0
-  die "${PROJECT} is MTB3A's old project; production runs in ${live} (config/gcp.json, ADR-232). Drill ${live}, or set LEGACY_STACK=1 to drill the old one during the overlap."
+  local env="${ENVIRONMENT:-production}" live role flag
+  live="$(gcp_config_value "${GCP_CONFIG}" "${env}" project)"
+  role="$(gcp_role_of "${GCP_CONFIG}" "${env}" "${PROJECT}")"
+  case "${role}" in
+    forwarder) flag=LEGACY_STACK; [[ "${LEGACY_STACK:-0}" == 1 ]] && return 0 ;;
+    previous) flag=PREVIOUS_STACK; [[ "${PREVIOUS_STACK:-0}" == 1 ]] && return 0 ;;
+    *) return 0 ;;
+  esac
+  cutover_pending "${GCP_CONFIG}" "${env}" && [[ "$(cutover_source_role "${GCP_CONFIG}" "${env}")" == "${role}" ]] && return 0
+  die "${PROJECT} is MTB3A's old project; production runs in ${live} (config/gcp.json, ADR-232). Drill ${live}, or set ${flag}=1 to drill the old one during the overlap."
 }
 [[ "${SUBCOMMAND}" == "teardown" ]] || refuse_legacy_project
 

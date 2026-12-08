@@ -408,21 +408,52 @@ variable "bank_statements_enabled" {
   default     = false
 }
 
+# MUT-507: the invoice inbox (income_invoices.tf).
+variable "invoice_inbox_enabled" {
+  description = "MUT-507: the invoice inbox, invoices issued elsewhere read on the receipt-ocr service: INVOICE_INBOX=true on the API and the 5-minute invoice sweep (reads and cleanup). Needs server_ocr_enabled; false (default) = none of it, and the API gets INVOICE_INBOX=false."
+  type        = bool
+  default     = false
+}
+
+variable "invoice_inbox_for_all" {
+  description = "MUT-1294: sets INVOICE_INBOX_FOR_ALL=true, so every owner of a business profile gets the invoice inbox with no operator grant. false (default) = only people the operator granted `invoice_inbox` get it. Applies only while invoice_inbox_enabled."
+  type        = bool
+  default     = false
+}
+
+# MUT-1297: invoice copies by email (income_invoices.tf).
+variable "invoice_copies" {
+  description = "MUT-1297 (ADR-458): sets INVOICE_COPIES=true and mounts INBOUND_HMAC_SECRET (email_receipts.tf): each Business profile gets an inv-…@mtb3a.cloud address whose mail becomes invoice-inbox items. Needs invoice_inbox_enabled. Turn on only after the Worker and the receipts domain's catch-all change are live (docs/operations/before-release.md, MUT-1297). false (default) = the settings routes answer 404 and every copies address is refused."
+  type        = bool
+  default     = false
+}
+
 # MUT-1014: the receipt AI fallback (receipt_ai.tf).
 variable "receipt_ai_enabled" {
-  description = "MUT-1014: the API may call Claude on Vertex AI (eu) to fill a receipt's date, total and vendor: enables aiplatform.googleapis.com, grants the API's service account roles/aiplatform.user, and sets RECEIPT_AI=true, VERTEX_PROJECT, VERTEX_LOCATION=eu, RECEIPT_AI_MODEL and RECEIPT_AI_ESCALATION_MODEL on the API. Needs server_ocr_enabled; false (default) = none of it, and the API gets RECEIPT_AI=false. Never on before the privacy policy lists the sub-processor (MUT-1008) and the models are enabled in Model Garden (docs/operations/before-release.md)."
+  description = "MUT-1014: the API may call Claude to fill a receipt's date, total and vendor, on receipt_ai_provider (MUT-1319): sets RECEIPT_AI=true, RECEIPT_AI_PROVIDER, RECEIPT_AI_MODEL and RECEIPT_AI_ESCALATION_MODEL on the API, plus the Anthropic key as a secret env (anthropic) or VERTEX_PROJECT, VERTEX_LOCATION=eu, aiplatform.googleapis.com and roles/aiplatform.user (vertex). Needs server_ocr_enabled; false = none of it, and the API gets RECEIPT_AI=false. Never on before the privacy policy names the provider (MUT-1008, MUT-1319) and its prerequisites are done (docs/operations/before-release.md)."
   type        = bool
   default     = true
 }
 
+variable "receipt_ai_provider" {
+  description = "MUT-1319 (ADR-464): who runs receipt AI. anthropic (default): Anthropic's own API, in whatever region Anthropic uses, with the key from Secret Manager (mutaba3a-api-anthropic-api-key, created empty whatever receipt_ai_enabled says; add the version before turning receipt AI on). vertex: Claude on Vertex AI in the eu multi-region (MUT-1014), with roles/aiplatform.user for the API's service account."
+  type        = string
+  default     = "anthropic"
+
+  validation {
+    condition     = contains(["anthropic", "vertex"], var.receipt_ai_provider)
+    error_message = "receipt_ai_provider is anthropic or vertex."
+  }
+}
+
 variable "receipt_ai_model" {
-  description = "MUT-1014: the model id the API sends to Vertex for the first read, as Model Garden names it. Confirm the exact id there before enabling."
+  description = "MUT-1014: the model id for the first read (Anthropic's id; on vertex, as Model Garden names it). Confirm the exact id before enabling."
   type        = string
   default     = "claude-haiku-5-5"
 }
 
 variable "receipt_ai_escalation_model" {
-  description = "MUT-1014: the model id for fields the first read left empty, as Model Garden names it."
+  description = "MUT-1014: the model id for fields the first read left empty (Anthropic's id; on vertex, as Model Garden names it)."
   type        = string
   default     = "claude-sonnet-5-5"
 }
@@ -489,8 +520,14 @@ variable "legacy_stack" {
   default     = false
 }
 
+variable "previous_stack" {
+  description = "MUT-1212 (ADR-433): this is the project a move left (mtb3a-production after the Tel Aviv move, ADR-433), applied with PREVIOUS_STACK=1 and previous.tfvars. Unlike legacy_stack it stays a full stack: it keeps generating its forwarder token (project-move.sh secrets carried the same value into the new project), its database, buckets and keys stay for the rollback; only the forwarder's own service account is added, so legacy_forwarder can turn it into a forwarder. false (default)."
+  type        = bool
+  default     = false
+}
+
 variable "legacy_forwarder" {
-  description = "MUT-487 (D6/D7, AM4): runs the service as the legacy run.app forwarder (server/src/forwarder.ts) to forward_to: no database mount, no secrets but the forwarder token, its own service account, every Scheduler job paused. Only with legacy_stack. MUT-521 retires it."
+  description = "MUT-487 (D6/D7, AM4): runs the service as the legacy run.app forwarder (server/src/forwarder.ts) to forward_to: no database mount, no secrets but the forwarder token, its own service account, every Scheduler job paused. Only with legacy_stack or previous_stack (MUT-1212). MUT-521 retires it."
   type        = bool
   default     = false
 }
@@ -668,6 +705,30 @@ variable "accountant_provisioning" {
   default     = false
 }
 
+variable "accountant_trials" {
+  description = "MUT-1352..1355 (ADR-469): sets ACCOUNTANT_TRIALS=true: an approved accountant gives the customer a free trial at set-up (Business 1-60 days until 2027-02-01, a chosen plan 1-30 days after), changes its length, and the after-pilot trial mails run. Needs accountant_provisioning. false (default) = a set-up with a trial is refused (422 TRIALS_OFF) and the desk offers none. The window's end and the cohort keep their code defaults (ACCOUNTANT_TRIAL_PILOT_ENDS_AT 2027-02-01, ACCOUNTANT_TRIAL_COHORT accountant)."
+  type        = bool
+  default     = false
+}
+
+variable "support_desk" {
+  description = "MUT-1240 (epic MUT-1238, ADR-470): sets SUPPORT_DESK_ENABLED=true: people can ask for help from inside MTB3A (/v1/support/*, `support` in /v1/me features) and signed out (POST /v1/support/public, Turnstile). false (default) = those routes answer 404; the operator console's desk stays on so staff can test. Turn on once S1a-S1d are merged and the security review is done."
+  type        = bool
+  default     = false
+}
+
+variable "support_ai_drafts" {
+  description = "MUT-1244 (epic MUT-1238, ADR-471): sets SUPPORT_AI_DRAFTS_ENABLED=true: staff can ask for an AI draft of a support reply (POST /v1/operator/support/threads/{id}/draft), written by Claude through receipt_ai_provider (the Anthropic key secret, or Vertex in the EU). false (default) = 404. Turn on only after `npm --prefix server run eval:support` passes (must-refuse 10/10, must-answer at least 16/20)."
+  type        = bool
+  default     = false
+}
+
+variable "support_ai_model" {
+  description = "MUT-1244: the model that writes support drafts (SUPPORT_AI_MODEL)."
+  type        = string
+  default     = "claude-sonnet-5-5"
+}
+
 variable "partner_program" {
   description = "MUT-580 (ADR-374): sets PARTNER_PROGRAM=true: approved partners (the per-user partner_program feature) get a /join link, the accounts created through it, the customers they create and the pilot testers they bring become their referrals, and the daily partner-referral-sweep job expires unpaid ones after 90 days. false (default) = partner routes answer 404, /v1/join answers {valid:false}, nothing is attributed and no sweep job exists. Turn on after the /join page and Partner page ship (MUT-1019, MUT-583) and MUT-585's terms (docs/operations/before-release.md)."
   type        = bool
@@ -698,6 +759,18 @@ variable "payroll" {
   default     = false
 }
 
+variable "books_check" {
+  description = "MUT-1060/1064 (epic MUT-1055, ADR-432): sets BOOKS_CHECK=true: the books check (report, fixes, Fix all, Undo) opens to every account, with the free plans seeing counts only. false (default) = every /v1/books-check route answers 404 and /v1/me has no booksCheck. Needs its migrations applied and the MUT-1092 hash backfill run first. Turned on only at the release, on Basel's command (docs/operations/before-release.md, MUT-1064)."
+  type        = bool
+  default     = false
+}
+
+variable "books_check_public" {
+  description = "MUT-1064: sets BOOKS_CHECK_PUBLIC=true with books_check: GET /v1/self-service says booksCheck: true and the website shows its Books check block. false (default) = the feature can be on for the testers while the website says nothing. Needs books_check."
+  type        = bool
+  default     = false
+}
+
 variable "reminders" {
   description = "MUT-603 (epic MUT-601, ADR-383): sets REMINDERS_ENABLED=true: period-status answers reminderDefaults.flags.reminders true, so the portal shows the period card and the phone plans its reminders. false (default) = the apps plan none. Needs the privacy policy (MUT-616) live on the website."
   type        = bool
@@ -710,8 +783,26 @@ variable "daily_checkin" {
   default     = false
 }
 
+variable "moments_engine" {
+  description = "MUT-1222 (ADR-441, ADR-442): sets MOMENTS_ENGINE=true: the moments arbiter (GET /v1/me/moments/next, the push plan, the ledger and its budget) decides what the portal and the phone show, replacing the legacy per-feature prompts and the reminder caps. false (default) = the legacy routes run and the ledger still fills from them. Turn on when the portal and phone releases that carry the moments are live; Basel decides at the release. The holdout's salt (MOMENTS_HOLDOUT_SALT) is generated in moments.tf and is always set."
+  type        = bool
+  default     = false
+}
+
+variable "moments_learning" {
+  description = "MUT-1230 (ADR-445): sets MOMENTS_LEARNING=true: the nightly job (POST /jobs/v1/moments/learn, 04:40 Jerusalem) learns each person's rhythm and moments multiplier and the arbiter applies them. Needs moments_engine and the MUT-1230 migration applied. false (default) = the job answers 200 enabled:false and writes nothing, and a stored profile is ignored (multiplier 1). The privacy policy wording (MUT-1234) is approved; Basel decides at the release."
+  type        = bool
+  default     = false
+}
+
+variable "product_news_mail" {
+  description = "MUT-1233 (ADR-446): sets PRODUCT_NEWS_MAIL=true: the operator's Send on Operator > Product news mails an approved month's issue to everyone who has not opted out (POST /jobs/v1/product-news/send). Needs the MUT-1233 migration applied and the privacy policy (MUT-1234) live. false (default) = the job answers 200 skipped and sends nothing. Each month's draft still needs Basel's approval. Basel decides at the release."
+  type        = bool
+  default     = false
+}
+
 variable "email_receipts" {
-  description = "MUT-1080 (epic MUT-1067, ADR-390): sets EMAIL_RECEIPTS=true and mounts INBOUND_HMAC_SECRET (generated in email_receipts.tf): receipts@ files forwarded receipts for people the operator granted email_receipts (stage 1), and the daily upkeep job (POST /jobs/v1/receipt-email/maintenance, 00:10 Jerusalem) runs. Needs server_ocr_enabled (the inbound task rides its READ_QUEUE). false (default) = every /v1/receipt-email route answers 404 and POST /v1/email/inbound answers 503. Turn on only once Cloudflare's Worker, Email Routing rule and apex MX/SPF are live (docs/operations/before-release.md, MUT-1080)."
+  description = "MUT-1080 (epic MUT-1067, ADR-390): sets EMAIL_RECEIPTS=true and mounts INBOUND_HMAC_SECRET (generated in email_receipts.tf): receipts@ files forwarded receipts for people the operator granted email_receipts (stage 1), and the daily upkeep job (POST /jobs/v1/receipt-email/maintenance, 00:10 Jerusalem) runs. Needs server_ocr_enabled (the inbound task rides its READ_QUEUE). false (default) = every /v1/receipt-email route answers 404 and POST /v1/email/inbound answers 503. Turn on only once Cloudflare's Worker, the Email Routing rule and the MX/SPF of the receipts domain (receipts@mtb3a.cloud, MUT-1257; never the apex domain's, which are Microsoft 365's) are live (docs/operations/before-release.md, MUT-1080)."
   type        = bool
   default     = false
 }
@@ -782,3 +873,55 @@ variable "software_house_name" {
   }
 }
 
+
+variable "auth_log_archive" {
+  description = "MUT-1212 (ADR-433): creates the auth-log archive bucket (auth_log.tf) that project-move.sh auth-log fills with the previous project's last 365 days of authentication events at the Tel Aviv move. true on the project the move lands in (production-il.tfvars.example); false (default) elsewhere."
+  type        = bool
+  default     = false
+}
+
+# MUT-1211 (ADR-433 decision 3, ADR-453): the weekly encrypted copy of the books in a second place in Israel, AWS S3
+# il-central-1. The GCP side is here (israel_backup.tf); the AWS side is its own stack, server/infrastructure/israel-backup.
+variable "israel_backup_enabled" {
+  description = "MUT-1211: the weekly Cloud Run job that exports the database and the stored files, age-encrypted, to AWS S3 in il-central-1. false (default) creates nothing. On, it needs every israel_backup_* value below and alert_email (DEPLOYMENT.md §6j)."
+  type        = bool
+  default     = false
+}
+
+variable "israel_backup_image_tag" {
+  description = "MUT-1211: tag of the mutaba3a-israel-backup image (server/israel-backup/Dockerfile) in this stack's registry. Built and pushed by the operator (DEPLOYMENT.md §6j), not by deploy.sh: the job doesn't follow the API's commits."
+  type        = string
+  default     = null
+}
+
+variable "israel_backup_age_recipients" {
+  description = "MUT-1211: the age public keys (age1…) every object is encrypted to, at least two: Basel's offline key and the offline recovery key. Public keys only; the private keys are in no GCP or AWS resource (docs/operations/israel-backup-keys.md)."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for r in var.israel_backup_age_recipients : can(regex("^age1[02-9ac-hj-np-z]{58}$", r))])
+    error_message = "israel_backup_age_recipients holds age X25519 public keys (age1 followed by 58 bech32 characters), never a private key."
+  }
+}
+
+variable "israel_backup_aws_role_arn" {
+  description = "MUT-1211: the AWS role the job assumes by web identity (the israel-backup stack's backup_role_arn output). It is also the audience of the job's Google ID token, which the role's trust policy checks."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.israel_backup_aws_role_arn == "" || can(regex("^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_-]+$", var.israel_backup_aws_role_arn))
+    error_message = "israel_backup_aws_role_arn is an IAM role ARN, arn:aws:iam::<12-digit account>:role/<name>."
+  }
+}
+
+variable "israel_backup_weekly_bucket" {
+  description = "MUT-1211: the S3 bucket for the weekly exports (the israel-backup stack's weekly_bucket output)."
+  type        = string
+  default     = ""
+}
+
+variable "israel_backup_quarter_bucket" {
+  description = "MUT-1211: the S3 bucket for the first-week-of-quarter exports, Object Lock compliance 7 years (the israel-backup stack's quarter_bucket output)."
+  type        = string
+  default     = ""
+}

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { getLocale, useLanguage } from '../../lib/i18n/core';
 import { Button } from '../../components/ui/Button';
 import { useToast } from './Toast';
@@ -75,10 +75,14 @@ export interface QueuedReceiptsProps {
  */
 export function QueuedReceipts({ files, onChange }: QueuedReceiptsProps) {
   const { t } = useLanguage();
+  const titleId = useId();
   const room = MAX_RECEIPTS_PER_EXPENSE - files.length;
   return (
-    <div className="form-group">
-      <label className="form-label">{t('hosted.expenses.drawer.receipts.title')}</label>
+    // MUT-895: a group named by its heading; the label had no control to name.
+    <div className="form-group" role="group" aria-labelledby={titleId}>
+      <span className="form-label" id={titleId}>
+        {t('hosted.expenses.drawer.receipts.title')}
+      </span>
       {files.length > 0 && (
         <>
           <ul className="hp-receipt-list">

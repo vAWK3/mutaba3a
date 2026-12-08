@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
 import { fail, ok, stubApi } from '../../__tests__/harness';
-import { uploadExpenseReceipt } from '../receiptUpload';
+import { putWithProgress, uploadExpenseReceipt } from '../receiptUpload';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -52,5 +52,57 @@ describe('uploadExpenseReceipt (MUT-491 R1)', () => {
     const api = stubApi({ [`POST ${base}`]: () => fail(422, 'VALIDATION_FAILED', { reason: 'TOO_MANY_RECEIPTS' }) });
     await expect(uploadExpenseReceipt(P, E, file)).rejects.toMatchObject({ status: 422 });
     expect(api.calls).toHaveLength(1);
+  });
+});
+
+/** MUT-509: the inbox's PUT reports progress, so it is an XMLHttpRequest (fetch reports none). */
+describe('putWithProgress', () => {
+  class FakeXhr {
+    static last: FakeXhr;
+    status = 0;
+    withCredentials = true;
+    sent: unknown = null;
+    headers: Record<string, string> = {};
+    upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null };
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor() {
+      FakeXhr.last = this;
+    }
+    open() {}
+    setRequestHeader(name: string, value: string) {
+      this.headers[name] = value;
+    }
+    send(body: unknown) {
+      this.sent = body;
+    }
+  }
+  const file = new File(['abc'], 'a.pdf', { type: 'application/pdf' });
+
+  it('sends the headers without credentials and reports progress 0–100', async () => {
+    vi.stubGlobal('XMLHttpRequest', FakeXhr);
+    const progress = vi.fn();
+    const done = putWithProgress('https://storage.example/x', { 'Content-Type': 'application/pdf' }, file, progress);
+    const xhr = FakeXhr.last;
+    expect(xhr.withCredentials).toBe(false);
+    expect(xhr.headers).toEqual({ 'Content-Type': 'application/pdf' });
+    xhr.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 4 });
+    xhr.status = 200;
+    xhr.onload?.();
+    await done;
+    expect(progress.mock.calls.map((c) => c[0])).toEqual([25, 100]);
+    expect(xhr.sent).toBe(file);
+  });
+
+  it('turns a non-2xx answer and a network failure into ApiErrors', async () => {
+    vi.stubGlobal('XMLHttpRequest', FakeXhr);
+    const refused = putWithProgress('https://storage.example/x', {}, file, () => {});
+    FakeXhr.last.status = 403;
+    FakeXhr.last.onload?.();
+    await expect(refused).rejects.toMatchObject({ status: 403 });
+    const lost = putWithProgress('https://storage.example/x', {}, file, () => {});
+    FakeXhr.last.onerror?.();
+    await expect(lost).rejects.toMatchObject({ status: 0, code: 'NETWORK' });
+    expect(ApiError).toBeDefined();
   });
 });

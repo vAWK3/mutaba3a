@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
+import { GRID_VIEWPORT } from '../../support/portal';
 import { person } from '../../support/agent';
 import { chooseLanguage, grantPlan, planLimitsInForce, setPlanLimits } from '../../support/selfService';
 
@@ -15,6 +16,7 @@ const FIXTURE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..',
 const FILE_NAME = 'usage-receipt.jpg';
 
 test('A finished receipt upload counts one scan this month, against Solo’s 100', { tag: '@portal-selfservice.usage.billing-usage' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   await chooseLanguage(page, 'en');
   const me = await person(page, { agentAccess: false });
   await grantPlan(me.id, 'SOLO');

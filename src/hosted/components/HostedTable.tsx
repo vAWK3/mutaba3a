@@ -10,15 +10,19 @@ import '../../components/ui/Table.css';
 
 export interface Column<Row> {
   key: string;
-  header: string;
+  header: ReactNode;
+  /** MUT-1334: the column the rows are ordered by says so (`aria-sort`); absent on the others. */
+  ariaSort?: 'ascending' | 'descending' | 'none';
   cell: (row: Row) => ReactNode;
   numeric?: boolean;
   /** Pinned to the table's inline end while the other columns scroll (MUT-133, design 8A): the row action stays in view on a narrow window. */
   stickyEnd?: boolean;
+  /** MUT-509: the column's own class on its header and cells, e.g. one a narrow window folds away. */
+  className?: string;
 }
 
 function cellClass<Row>(column: Column<Row>): string | undefined {
-  const classes = [column.numeric && 'hp-num', column.stickyEnd && 'hp-sticky-end'].filter(Boolean);
+  const classes = [column.numeric && 'hp-num', column.stickyEnd && 'hp-sticky-end', column.className].filter(Boolean);
   return classes.length ? classes.join(' ') : undefined;
 }
 
@@ -44,6 +48,8 @@ interface HostedTableProps<Row> {
   canOpen?: (row: Row) => boolean;
   /** Extra classes for a row, e.g. the after-save `row-flash` tint (MUT-91). */
   rowClassName?: (row: Row) => string | undefined;
+  /** MUT-1334: data attributes for a row (`data-receipt-id`), for tests and focus handling. */
+  rowAttrs?: (row: Row) => Record<string, string>;
   /**
    * MUT-647 (round 3, path B): a file dropped on a row is handed to the caller with that row (an invoice issued
    * elsewhere, attached to the entry). Rows refused by `canDropFile` take no drop. Mouse-only by nature: every row
@@ -55,7 +61,7 @@ interface HostedTableProps<Row> {
 
 const carriesFiles = (event: DragEvent) => Array.from(event.dataTransfer.types).includes('Files');
 
-export function HostedTable<Row>({ columns, rows, rowKey, label, detail, onRowClick, linkColumn, canOpen, rowClassName, onRowFileDrop, canDropFile }: HostedTableProps<Row>) {
+export function HostedTable<Row>({ columns, rows, rowKey, label, detail, onRowClick, linkColumn, canOpen, rowClassName, rowAttrs, onRowFileDrop, canDropFile }: HostedTableProps<Row>) {
   const linkKey = linkColumn ?? columns[0]?.key;
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   return (
@@ -64,7 +70,7 @@ export function HostedTable<Row>({ columns, rows, rowKey, label, detail, onRowCl
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key} scope="col" className={cellClass(column)}>
+              <th key={column.key} scope="col" className={cellClass(column)} aria-sort={column.ariaSort}>
                 {column.header}
               </th>
             ))}
@@ -97,7 +103,7 @@ export function HostedTable<Row>({ columns, rows, rowKey, label, detail, onRowCl
               : {};
             return (
               <Fragment key={key}>
-                <tr className={className} onClick={open ? () => open(row) : undefined} {...dropProps}>
+                <tr className={className} onClick={open ? () => open(row) : undefined} {...rowAttrs?.(row)} {...dropProps}>
                   {columns.map((column) => (
                     <td key={column.key} className={cellClass(column)}>
                       {open && column.key === linkKey ? <RowLink onActivate={() => open(row)}>{column.cell(row)}</RowLink> : column.cell(row)}

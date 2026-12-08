@@ -169,6 +169,17 @@ Four events, epic MUT-579. PostHog carries the top of the funnel only: the hoste
 | Turn on (and the toggle) | Share anonymous usage | مشاركة الاستخدام المجهول |
 | Decline | Not now | ليس الآن |
 
+## What is not analytics: the moments ledger (MUT-1234, epic MUT-1222)
+
+The `moment_events` table (server, person-scoped) records which tip, question or notice a person was
+shown, sent or opened, how they answered, and where, so one budget governs them all. It is
+product state, not analytics: it never leaves our database, is never sent to PostHog or Sentry, and
+holds no receipt, amount, name or note (ids, counts and the time only). Retention 13 months; deleted with the
+account. The moments learning (MUT-1230) reads entry days, opens and answers from it and from the
+account's own activity timestamps, nothing else. The monthly product-news email (MUT-1233) carries no
+open or click tracking. Policy section: `landing.privacyPolicy.moments` (and the `email` section); the
+wording waits for Basel's approval before `MOMENTS_LEARNING` or `PRODUCT_NEWS_MAIL` is turned on.
+
 ## Changing the contract
 
 1. **Bump `version` in `events.json`.**

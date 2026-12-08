@@ -9,6 +9,7 @@ import { CUSTOMERS, PROJECTS, receivable } from '../../pages/__tests__/fixtures'
 import { useSavedFlashStore } from '../../../lib/savedFlashStore';
 import { ToastProvider } from '../Toast';
 import { SettleClientDrawer, type SettleClientDrawerProps } from '../SettleClientDrawer';
+import { unnamedControls } from '../../__tests__/a11yNames';
 
 /** MUT-1025: Record payment for several entries (MUT-85 portal, design A). */
 
@@ -58,7 +59,8 @@ const fail = (status: number, code: string, details?: unknown) => json({ error: 
 interface Routes {
   owed?: () => Receivable[];
   taxed?: () => Receivable[];
-  capped?: boolean;
+  /** Serve the list in pages of this size, the cursor being the next offset (MUT-1032). */
+  pageSize?: number;
   settle?: (request: StubRequest) => Response | Promise<Response>;
   pref?: string | null;
 }
@@ -68,7 +70,7 @@ const settled = (request: StubRequest, issues: unknown[] = []) => {
   return json({ payment: { id: PAYMENT }, receivables: allocations.map((a) => [OCT, NOV, DEC, LATER].find((r) => r.id === a.receivableId)), issues }, 201);
 };
 
-function stub({ owed = () => [DEC, OCT, NOV], taxed = () => [], capped = false, settle = (r) => settled(r), pref = null }: Routes = {}) {
+function stub({ owed = () => [DEC, OCT, NOV], taxed = () => [], pageSize = Infinity, settle = (r) => settled(r), pref = null }: Routes = {}) {
   const calls: StubRequest[] = [];
   vi.stubGlobal(
     'fetch',
@@ -80,8 +82,10 @@ function stub({ owed = () => [DEC, OCT, NOV], taxed = () => [], capped = false, 
       if (url.pathname === '/v1/customers') return json({ items: CUSTOMERS.map((c, i) => (i === 0 ? { ...c, documentsPreference: pref } : c)), nextCursor: null });
       if (url.pathname === '/v1/projects') return json({ items: PROJECTS, nextCursor: null });
       if (method === 'GET' && url.pathname === '/v1/receivables') {
-        const items = url.searchParams.get('origin') === 'ISSUED_DOCUMENT' ? taxed() : owed();
-        return json({ items, nextCursor: capped ? 'more' : null });
+        const all = url.searchParams.get('origin') === 'ISSUED_DOCUMENT' ? taxed() : owed();
+        const from = Number(url.searchParams.get('cursor') ?? 0);
+        const to = from + pageSize;
+        return json({ items: all.slice(from, to), nextCursor: to < all.length ? String(to) : null });
       }
       if (method === 'POST' && url.pathname === '/v1/receivables/settle') return settle(request);
       return fail(404, 'NOT_FOUND');
@@ -119,6 +123,13 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SettleClientDrawer (MUT-1025)', () => {
+  it('MUT-895: names every field, each entry checkbox by its row', async () => {
+    stub();
+    open();
+    await screen.findAllByTestId('settle-client-row');
+    expect(unnamedControls()).toEqual([]);
+  });
+
   it('lists due entries oldest first, all selected, the amount prefilled with their total and the title with what is left', async () => {
     stub();
     open();
@@ -225,10 +236,22 @@ describe('SettleClientDrawer (MUT-1025)', () => {
     expect(screen.getAllByRole('button', { name: 'Close' }).length).toBeGreaterThan(0);
   });
 
-  it('says Showing the oldest 200 when there are more', async () => {
-    stub({ capped: true });
+  it('MUT-1032: reads every page, so a client with 250 open entries can pick any of them, oldest first by due date', async () => {
+    // 250 due entries, newest first as the server might return them; the oldest sits on the last page.
+    const many = Array.from({ length: 250 }, (_, i) => {
+      const n = 249 - i;
+      const id = `b0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+      const day = new Date(Date.UTC(2025, 0, 1) + n * 86_400_000).toISOString().slice(0, 10);
+      return entry(id, `Entry ${n}`, '10.00', day);
+    });
+    const { calls } = stub({ owed: () => many, pageSize: 200 });
     open();
-    expect(await screen.findByText('Showing the oldest 200')).toBeInTheDocument();
+    await waitFor(() => expect(rows()).toHaveLength(250));
+    expect(within(rows()[0]!).getByRole('checkbox').getAttribute('id')).toBe('hosted-settle-row-b0000000-0000-4000-8000-000000000000');
+    expect(within(rows()[249]!).getByRole('checkbox').getAttribute('id')).toBe('hosted-settle-row-b0000000-0000-4000-8000-000000000249');
+    expect(screen.queryByText(/Showing the oldest/)).not.toBeInTheDocument();
+    const owedReads = calls.filter((c) => c.url.pathname === '/v1/receivables' && c.url.searchParams.get('origin') === 'ADJUSTMENT');
+    expect(owedReads.map((c) => c.url.searchParams.get('cursor'))).toEqual([null, '200']);
   });
 
   it('saves one request with the split, Bank by default, then toasts per entry, flashes the ledger line and tracks entries only', async () => {

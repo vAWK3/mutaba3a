@@ -343,13 +343,17 @@ if [[ "$MODE" == "server" ]]; then
   head_ "Configuration"
 
   TF_DIR="server/infrastructure/terraform"
-  # MUT-487 (AM5, AM8): the old project runs from legacy.tfvars with LEGACY_STACK=1; each project has its own data dir.
+  # MUT-487 (AM5, AM8): the old project runs from legacy.tfvars with LEGACY_STACK=1, MUT-1119 the previous one from
+  # previous.tfvars with PREVIOUS_STACK=1; each project has its own data dir.
   TFVARS="${TF_DIR}/${ENVIRONMENT}.tfvars"
-  # Until the cutover (config/gcp.json "cutover": "pending") the old project is the default, as in deploy.sh.
-  if [[ -z "${LEGACY_STACK:-}" ]]; then
+  # Until the cutover (config/gcp.json "cutover": "pending") the move's source is the default, as in deploy.sh.
+  if [[ -z "${LEGACY_STACK:-}" && -z "${PREVIOUS_STACK:-}" ]]; then
     LEGACY_STACK="$( (source server/scripts/lib/legacy-stack.sh && default_legacy_stack config/gcp.json "$ENVIRONMENT") 2>/dev/null || echo 0)"
+    PREVIOUS_STACK="$( (source server/scripts/lib/legacy-stack.sh && default_previous_stack config/gcp.json "$ENVIRONMENT") 2>/dev/null || echo 0)"
   fi
-  [[ "${LEGACY_STACK:-0}" == "1" ]] && TFVARS="${TF_DIR}/legacy.tfvars"
+  export LEGACY_STACK="${LEGACY_STACK:-0}" PREVIOUS_STACK="${PREVIOUS_STACK:-0}"
+  [[ "${LEGACY_STACK}" == "1" ]] && TFVARS="${TF_DIR}/legacy.tfvars"
+  [[ "${PREVIOUS_STACK}" == "1" ]] && TFVARS="${TF_DIR}/previous.tfvars"
   if [[ -f "$TFVARS" ]]; then
     ok "$TFVARS present"
   else
@@ -428,15 +432,16 @@ if [[ "$MODE" == "server" ]]; then
   fi
 
   # MUT-487 (ADR-232, AM5): which stack this release acts on, before anything is built or applied. deploy.sh
-  # refuses any project but config/gcp.json's, and the old one unless LEGACY_STACK=1 (lib/release-guard.sh).
+  # refuses any project but config/gcp.json's, the forwarder unless LEGACY_STACK=1 and the previous project unless
+  # PREVIOUS_STACK=1 (lib/release-guard.sh).
   head_ "Project"
-  printf '  stack: project=%s bucket=%s LEGACY_STACK=%s tfvars=%s\n' "${GCP_PROJECT_ID:-unset}" "${TF_STATE_BUCKET:-unset}" "${LEGACY_STACK:-0}" "$TFVARS"
+  printf '  stack: project=%s bucket=%s LEGACY_STACK=%s PREVIOUS_STACK=%s tfvars=%s\n' "${GCP_PROJECT_ID:-unset}" "${TF_STATE_BUCKET:-unset}" "${LEGACY_STACK:-0}" "${PREVIOUS_STACK:-0}" "$TFVARS"
   # shellcheck disable=SC2329,SC2034,SC1091 # die/warn/SERVER_DIR are read by the sourced guard
   if [[ -n "${GCP_PROJECT_ID:-}" ]] && GUARD_OUT="$( (die() { echo "$*"; exit 1; }; warn() { echo "$*"; }; SERVER_DIR=server; source server/scripts/lib/release-guard.sh && guard_project_release "$GCP_PROJECT_ID") 2>&1)"; then
     ok "GCP_PROJECT_ID=${GCP_PROJECT_ID} is allowed${GUARD_OUT:+ ${DIM}(${GUARD_OUT})${NC}}"
   else
     bad "${GUARD_OUT:-GCP_PROJECT_ID is not set}"
-    hint "config/gcp.json names the project; the old one only with LEGACY_STACK=1 (server/DEPLOYMENT.md §6d)"
+    hint "config/gcp.json names the project; the forwarder only with LEGACY_STACK=1, the previous project only with PREVIOUS_STACK=1 (server/DEPLOYMENT.md §6d, §6i)"
   fi
   # MUT-523: each project's own region (config/gcp.json), in GCP_REGION and in the tfvars, as deploy.sh checks it.
   if [[ -z "${GCP_REGION:-}" && -n "${GCP_PROJECT_ID:-}" ]]; then
@@ -447,7 +452,7 @@ if [[ "$MODE" == "server" ]]; then
     ok "region ${GCP_REGION} for ${GCP_PROJECT_ID}, in GCP_REGION and $TFVARS"
   else
     bad "${GUARD_OUT:-GCP_PROJECT_ID is not set, so the region is unknown}"
-    hint "config/gcp.json names each project's region (europe-west1 for mtb3a-production, me-west1 for malafat-production); the tfvars must set the same region (MUT-523)"
+    hint "config/gcp.json names each project's region (its own and each legacy entry's); the tfvars must set the same region (MUT-523)"
   fi
 
   # MUT-523: who this release acts as. deploy.env's GCP_ACCOUNT / GCP_ADC_FILE, for this checkout's runs only.

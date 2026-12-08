@@ -61,7 +61,9 @@ test('You › Notifications mirrors the phone switches', { tag: '@portal.reminde
   await step('Open You › Notifications', async () => {
     await api.open(page, `${HOME}/you/notifications`, 'en');
     const group = page.getByRole('region', { name: 'Phone reminders' });
-    await expect(group.getByRole('switch')).toHaveCount(6);
+    await expect(group.getByRole('switch')).toHaveCount(5);
+    // MUT-1248: Tips is a four-part level in the same group, not a switch
+    await expect(group.getByRole('radiogroup', { name: 'Tips' }).getByRole('radio', { name: 'Normal' })).toHaveAttribute('aria-checked', 'true');
     for (const sw of await group.getByRole('switch').all()) await expect(sw).toHaveAttribute('aria-checked', 'true');
   });
 

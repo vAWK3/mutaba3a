@@ -43,6 +43,22 @@ features:
       - The business screen asks name, currency (ILS), address and country; the postal code is optional
       - Home opens on the new business profile with the "Get started" card and its two items
       - /v1/me says the account has the business role and not the accountant role
+  - id: signup-issues-elsewhere
+    title: On the business screen a person turns on «We issue invoices in another system»; the new business starts with it on (MUT-1296)
+    tier: secondary
+    tickets: [MUT-1296]
+    paths:
+      - src/hosted/pages/auth/SignupBusinessStep.tsx
+      - src/hosted/pages/auth/signupBusiness.ts
+      - src/hosted/components/ProfileCreateDrawer.tsx
+      - server/src/routes/profiles.ts
+    steps:
+      - Open the signup mail's link, press "For a business", set a password and skip the passkey
+      - Fill the business screen, turn on «We issue invoices in another system» and press Continue
+    expect:
+      - The switch is off until turned on
+      - Home opens on the new business and has no To issue group
+      - /v1/me says the new business has issuesInvoicesElsewhere true
   - id: signup-private-path
     title: A person chooses "For my own expenses" and walks the three receipt screens to capture
     tier: secondary

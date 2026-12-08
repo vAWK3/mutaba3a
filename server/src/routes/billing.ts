@@ -32,9 +32,10 @@ import {
 } from '../billing/checkout.js';
 import type { BillingProvider } from '../billing/provider.js';
 import { planChangeView } from '../billing/plan-change.js';
-import { pilotRecapFor, recapView } from '../billing/recap-read.js';
+import { pilotRecapFor, recapView, sharedPilotRecapFor } from '../billing/recap-read.js';
 import { pilotWindowOf } from '../billing/recap.js';
-import { pilotEndedOf, pilotGraceEndsAtOf, pilotOf, pilotPlansOf, pilotPricesOf, pilotStageOf } from '../billing/pilot.js';
+import { payingNow, pilotEndedOf, pilotGraceEndsAtOf, pilotLastDayOf, pilotOf, pilotPlansOf, pilotPricesOf, pilotStageOf } from '../billing/pilot.js';
+import { trialStartDayOf } from '../billing/accountant-trial.js';
 import { giftAvailable, giftCovers, giftUntil, NO_GIFT } from '../usage/gift.js';
 import { stripeProvider } from '../billing/stripe/provider.js';
 import { catalogFor, comebackIdsOf, firstAmountsOf, firstYearOf, OFFERS, offerEligible, offerView, oneOfferOf, type Offer, type OfferCatalogs, type OfferEntry, type PilotOfferWindow } from '../billing/offer.js';
@@ -58,7 +59,7 @@ import type { Logger } from '../logger.js';
 import { ownedProfilesOf, profileTypeOf } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { BillingSubscriptionRecord, JsonObject, LedgerStore, Organization, UserRecord } from '../repositories/ports.js';
-import { ActivationCheckoutRequestSchema, BillingOverviewSchema, BillingRedirectSchema, CardRetryResponseSchema, CheckoutSessionRequestSchema, ErrorEnvelopeSchema, PilotWatchConsentSchema, PilotWelcomeSeenSchema, PortalSessionRequestSchema, ProvisionCustomerParamSchema } from '../schemas.js';
+import { ActivationCheckoutRequestSchema, BillingOverviewSchema, BillingRedirectSchema, CardRetryResponseSchema, CheckoutSessionRequestSchema, ErrorEnvelopeSchema, PilotDroppedSeenSchema, PilotWatchConsentSchema, PilotWelcomeSeenSchema, PortalSessionRequestSchema, ProvisionCustomerParamSchema } from '../schemas.js';
 
 /**
  * MUT-362 (plan §2.4, ADR-170): Settings › Billing. Signed in only, outside PORTAL_ROUTES (the signed-out portal has
@@ -71,6 +72,7 @@ import { ActivationCheckoutRequestSchema, BillingOverviewSchema, BillingRedirect
  *   POST /v1/billing/card-retry        MUT-533 (D5): back from the card form, pay the past-due invoice on the new card
  *   POST /v1/billing/pilot-welcome     MUT-752 (ADR-296): the pilot Welcome was closed (once per person)
  *   POST /v1/billing/pilot-watch-consent  MUT-777 (ADR-333): the tester's one yes to watched sessions
+ *   POST /v1/billing/pilot-dropped-seen   MUT-1215 (ADR-440): a client first saw the pilot's grace end (once per person)
  */
 export const BILLING_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([
   'GET /v1/billing',
@@ -79,6 +81,7 @@ export const BILLING_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new 
   'POST /v1/billing/card-retry',
   'POST /v1/billing/pilot-welcome',
   'POST /v1/billing/pilot-watch-consent',
+  'POST /v1/billing/pilot-dropped-seen',
 ]);
 
 /** Each session press can cost Stripe calls; ten a minute is far above any person's need. */
@@ -216,9 +219,11 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
           // MUT-752 (ADR-296): the free pilot, from the same facts and `now` as the entitlements.
           pilot: await pilotView(store, user.id, owned, now, catalogs.plans),
           // MUT-753 (ADR-330): the pilot's end state, from the same facts.
-          pilotEnded: pilotEndedView(user.id, owned, now, store.billing.pilotEnd),
+          pilotEnded: await pilotEndedView(store, user.id, owned, now),
+          // MUT-1352 (ADR-469): an after-pilot trial an accountant gave, from the same facts.
+          accountantTrial: await accountantTrialView(store, user.id, owned, now),
           // MUT-1103 (ADR-388): the recap of the pilot, with PILOT_END on only (off: the shape of before, byte for byte).
-          ...(store.billing.pilotEnd ? { pilotRecap: await pilotRecapView(store, user.id, owned, now) } : {}),
+          ...(store.billing.pilotEnd ? await recapViews(store, user.id, owned, now) : {}),
           // MUT-734 (ADR-291): the scheduled change and where the person may move (only while plans are on sale).
           ...(provider ? planChangeView(shown, await store.billing.planChangesOf(user.id)) : { scheduledChange: null, pendingChange: null, planChange: { canUpgradeTo: [], canDowngradeTo: [] } }),
         },
@@ -488,6 +493,38 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
     },
   );
 
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/billing/pilot-dropped-seen',
+      tags: ['Billing'],
+      summary: 'A client saw the pilot’s grace end',
+      description:
+        'MUT-1215 (ADR-440): web or phone calls this the first time it opens after the pilot’s 7-day grace ended with no paid plan ' +
+        '(`GET /v1/billing` `pilotEnded.stage` is `grace_over` and `droppedSeenAt` is null). The first call stores the instant and answers ' +
+        '`first: true`: that client sends `pilot_dropped_to_starter`. Every later call, on any device, answers `first: false` with the stored instant. ' +
+        'Before the grace is over, for a revoked pilot, after paying and with PILOT_END off it records nothing and answers `droppedSeenAt: null`, `first: false`. ' +
+        'Additive since 1.301.0-mut1215.',
+      security: SESSION_ONLY,
+      responses: {
+        200: { description: 'Recorded, or not due', content: { 'application/json': { schema: PilotDroppedSeenSchema } } },
+        401: refusedResponses[401],
+        403: refusedResponses[403],
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const now = c.get('now')();
+      const owned = await ownedWithEntitlements(store, user.id, now);
+      const ended = store.billing.pilotEnd ? pilotEndedOf(pilotFactsOf(user.id, owned), now) : null;
+      const graceEndsAt = ended && !ended.revoked ? pilotGraceEndsAtOf(ended.endedAt) : null;
+      if (!graceEndsAt || now < graceEndsAt) return c.json({ droppedSeenAt: null, first: false }, 200);
+      const marked = await store.billing.markPilotDroppedSeen(user.id, now, graceEndsAt);
+      if (!marked) throw new ApiError('UNAUTHENTICATED', 'No valid session');
+      return c.json({ droppedSeenAt: marked.seenAt.toISOString(), first: marked.changed }, 200);
+    },
+  );
+
   return app;
 }
 
@@ -617,6 +654,30 @@ async function pilotRecapView(store: LedgerStore, userId: string, owned: Awaited
   return window ? recapView(await pilotRecapFor(store, userId, owned.profiles, window, now)) : null;
 }
 
+/**
+ * MUT-1352 (ADR-469, plan T8): the after-pilot trial an accountant gave (a live own grant with `givenByUserId` and no
+ * cohort) while an operator grant covers the person and they don't pay. The trial's first day is the oldest grant the
+ * same accountant gave them (Change length replaces the grant). `givenBy` is null once that account is deleted.
+ */
+async function accountantTrialView(store: LedgerStore, userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date) {
+  const facts = pilotFactsOf(userId, owned);
+  if (!facts.sources.includes('OPERATOR') || payingNow(facts.subscriptions, now)) return null;
+  const own = owned.facts.grants.filter((g) => g.userId === userId);
+  const live = own
+    .filter((g) => g.givenByUserId !== null && g.cohort === null && g.revokedAt === null && g.expiresAt !== null && g.expiresAt > now)
+    .sort((a, b) => b.expiresAt!.getTime() - a.expiresAt!.getTime())[0];
+  if (!live) return null;
+  const first = own.filter((g) => g.givenByUserId === live.givenByUserId).reduce((min, g) => (g.createdAt < min ? g.createdAt : min), live.createdAt);
+  const accountant = live.givenByUserId ? await store.users.getById(live.givenByUserId) : null;
+  return {
+    plan: live.tier as 'SOLO' | 'BUSINESS' | 'FIRM',
+    startDay: trialStartDayOf(first),
+    lastDay: pilotLastDayOf(live.expiresAt!),
+    endsAt: live.expiresAt!.toISOString(),
+    givenBy: accountant ? { name: accountant.displayName } : null,
+  };
+}
+
 function pilotFactsOf(userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>) {
   return { userId, grants: owned.facts.grants, subscriptions: owned.facts.subscriptions.filter((s) => s.userId === userId), sources: owned.entitlements.map((e) => e.source) };
 }
@@ -637,13 +698,33 @@ function pilotOfferWindowOf(store: LedgerStore, userId: string, owned: Awaited<R
  * ended by expiry also carries `graceEndsAt` and `stage` (grace, then grace_over); a revoked one carries neither (a
  * revoke has no grace). Off: the shape of before, byte for byte.
  */
-function pilotEndedView(userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date, pilotEnd: boolean) {
+async function pilotEndedView(store: LedgerStore, userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date) {
   const ended = pilotEndedOf(pilotFactsOf(userId, owned), now);
   if (!ended) return null;
   const view = { cohort: ended.cohort, endedAt: ended.endedAt.toISOString() };
-  if (!pilotEnd || ended.revoked) return view;
+  if (!store.billing.pilotEnd || ended.revoked) return view;
   // After the end only the grace dates matter, so the grant's creation (the countdown's skip rule) is not needed here.
-  return { ...view, graceEndsAt: pilotGraceEndsAtOf(ended.endedAt).toISOString(), stage: pilotStageOf({ createdAt: ended.endedAt, endsAt: ended.endedAt }, now) };
+  const graceEndsAt = pilotGraceEndsAtOf(ended.endedAt);
+  const stage = pilotStageOf({ createdAt: ended.endedAt, endsAt: ended.endedAt }, now);
+  const base = { ...view, graceEndsAt: graceEndsAt.toISOString(), stage };
+  if (stage !== 'grace_over') return base;
+  // MUT-1215 (ADR-440): one primary-key read, only once the grace is over.
+  const seen = await store.billing.pilotDroppedSeenOf(userId);
+  return { ...base, droppedSeenAt: seen && seen >= graceEndsAt ? seen.toISOString() : null };
+}
+
+/**
+ * MUT-1103 and MUT-1215 (ADR-388, ADR-440): the person's own `pilotRecap`, and for a co-owner with no pilot of their own the
+ * creator's pilot as `sharedPilotRecap`. Only with PILOT_END on; a creator's own recap makes the shared one null.
+ */
+async function recapViews(store: LedgerStore, userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date) {
+  const own = await pilotRecapView(store, userId, owned, now);
+  if (own) return { pilotRecap: own, sharedPilotRecap: null };
+  const shared = await sharedPilotRecapFor(store, userId, now);
+  return {
+    pilotRecap: own,
+    sharedPilotRecap: shared ? { ...recapView(shared.recap), cohort: shared.cohort, endsAt: shared.endsAt.toISOString(), stage: shared.stage } : null,
+  };
 }
 
 /**

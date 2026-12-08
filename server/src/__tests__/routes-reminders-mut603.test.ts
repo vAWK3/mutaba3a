@@ -169,10 +169,10 @@ describe('soft asks', () => {
 describe('/v1/me/reminders', () => {
   it('defaults, then a partial change keeps the rest', async () => {
     const { h, owner } = await setup();
-    expect(await read(await call(h, 'GET', '/v1/me/reminders', owner))).toEqual({ kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true, streak: false }, bestTime: 'learn', daysOff: [], tips: true });
+    expect(await read(await call(h, 'GET', '/v1/me/reminders', owner))).toEqual({ kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true, streak: false }, bestTime: 'learn', daysOff: [], tips: true, tipsLevel: 'normal' });
     const put = await call(h, 'PUT', '/v1/me/reminders', owner, { kinds: { owed: false }, daysOff: ['sat', 'fri'] });
     expect(put.status).toBe(200);
-    expect(await read(put)).toEqual({ kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: false, streak: false }, bestTime: 'learn', daysOff: ['fri', 'sat'], tips: true });
+    expect(await read(put)).toEqual({ kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: false, streak: false }, bestTime: 'learn', daysOff: ['fri', 'sat'], tips: true, tipsLevel: 'normal' });
     expect(await read(await call(h, 'PUT', '/v1/me/reminders', owner, { bestTime: 'evening' }))).toMatchObject({ kinds: { owed: false }, bestTime: 'evening', daysOff: ['fri', 'sat'] });
     expect((await call(h, 'PUT', '/v1/me/reminders', owner, { kinds: { lunch: true } })).status).toBe(422);
   });

@@ -361,3 +361,30 @@ describe('terms acceptance (MUT-324) reaches the profiles a person co-owns', () 
     expect(orgs).not.toContain(basel.personalId);
   });
 });
+
+describe('MUT-1296: the issues-elsewhere switch and who sets it', () => {
+  it('T13/T21: a co-owner turns it on; the creator then sees it on too', async () => {
+    const { h, basel, lina, id } = await shared();
+    const version = (await profileIn(h, lina, id)).version as number;
+    const res = await h.app.request(`/v1/profiles/${id}`, json({ issuesInvoicesElsewhere: true }, lina.me({ 'if-match': String(version) }), 'PATCH'));
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect((await profileIn(h, basel, id)).issuesInvoicesElsewhere).toBe(true);
+  });
+
+  it('T14/T21: a member who doesn’t own it is refused NOT_OWNER, and sees the owner’s value', async () => {
+    const h = harness();
+    const basel = await person(h, { displayName: 'Basel Sader' });
+    const id = await businessOf(h, basel);
+    const omar = await person(h, { displayName: 'Omar' });
+    // A firm's member (firm features on in place): they belong to the profile without owning it.
+    expect((await h.app.request(`/admin/v1/organizations/${id}`, json({ firmEnabled: true }, admin, 'PATCH'))).status).toBe(200);
+    // The operator route refuses owned profiles; a firm invitation lands as this store grant.
+    const granted = await h.store.memberships.grant(omar.userId, id, new Date('2026-10-14T09:00:00Z'));
+    expect(granted.membership.role).not.toBe('OWNER');
+    const refused = await h.app.request(`/v1/profiles/${id}`, json({ issuesInvoicesElsewhere: true }, omar.me({ 'if-match': '1' }), 'PATCH'));
+    expect(refused.status).toBe(403);
+    expect((await read(refused)).error.details).toMatchObject({ reason: 'NOT_OWNER' });
+    expect((await h.app.request(`/v1/profiles/${id}`, json({ issuesInvoicesElsewhere: true }, basel.me({ 'if-match': String((await profileIn(h, basel, id)).version) }), 'PATCH'))).status).toBe(200);
+    expect((await profileIn(h, omar, id)).issuesInvoicesElsewhere).toBe(true);
+  });
+});

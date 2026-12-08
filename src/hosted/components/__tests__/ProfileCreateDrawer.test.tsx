@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, fail, locationOf, me, never, ok, profile, renderPortal, stubApi, openYou, type Handler, type StubRequest } from '../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, fail, locationOf, me, never, ok, profile, renderPortal, stubApi, type Handler, type StubRequest, openProfileSheet } from '../../__tests__/harness';
 import type { HostedProfile } from '../../api/client';
 import { SLOW_UNDER_COVERAGE } from '../../../test/timeouts';
 
 /**
  * MUT-183: the New profile drawer, driven through the real router. Opened from
- * You › Profiles (MUT-425) or by `?newProfile=true` (ADR-008), never a page.
+ * the profile chip's sheet (MUT-1389) or by `?newProfile=true` (ADR-008), never a page.
  */
 
 const NEW_ID = '44444444-4444-4444-8444-444444444444';
@@ -22,7 +22,7 @@ function portal(path: string, routes: Record<string, Handler> = {}, profiles: Ho
 const posts = (calls: StubRequest[]) => calls.filter((c) => c.method === 'POST' && c.url.pathname === '/v1/profiles');
 
 async function openFromSwitcher(user: ReturnType<typeof renderPortal>['user']) {
-  await openYou(user);
+  await openProfileSheet(user);
   await user.click(await screen.findByRole('button', { name: /New profile/ }));
   return screen.findByRole('dialog', { name: 'New profile' });
 }
@@ -42,10 +42,10 @@ afterEach(() => {
 });
 
 describe('New profile drawer (MUT-183)', () => {
-  it('CR1: opens over You › Profiles through the URL (MUT-425), not as a page', SLOW_UNDER_COVERAGE, async () => {
+  it('CR1: opens over the page through the URL, from the chip’s sheet (MUT-1389), not as a page', SLOW_UNDER_COVERAGE, async () => {
     const { user, router } = portal(`/p/${ORG_A}`);
     const dialog = await openFromSwitcher(user);
-    expect(locationOf(router)).toBe(`/p/${ORG_A}/you?newProfile=true`);
+    expect(locationOf(router)).toBe(`/p/${ORG_A}?newProfile=true`);
     expect(within(dialog).getByRole('heading', { name: 'New profile' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Sections' })).toBeInTheDocument();
   });
@@ -104,7 +104,7 @@ describe('New profile drawer (MUT-183)', () => {
     await user.click(screen.getByRole('button', { name: 'Create profile' }));
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${NEW_ID}`));
     expect(posts(api.calls)[0].body).toEqual({ name: 'Nour Studio', type: 'BUSINESS', defaultCurrency: 'USD', timezone: 'Asia/Jerusalem' });
-    expect(await screen.findByRole('link', { name: 'You · Nour Studio' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Profile: Nour Studio' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'New profile' })).toBeNull();
     expect(await screen.findByText('Nour Studio is ready')).toBeInTheDocument();
     await waitFor(() => expect(api.count('GET /v1/me')).toBeGreaterThanOrEqual(2));
@@ -159,7 +159,7 @@ describe('New profile drawer (MUT-183)', () => {
     await fill(user, 'Side Studio');
     await user.click(screen.getByRole('button', { name: 'Create profile' }));
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${NEW_ID}`));
-    expect(await screen.findByRole('link', { name: 'You · Side Studio' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Profile: Side Studio' })).toBeInTheDocument();
     expect(screen.queryByText("This profile isn't available")).toBeNull();
   });
 
@@ -253,6 +253,37 @@ describe('New profile drawer (MUT-183)', () => {
     await openFromSwitcher(user);
     await act(() => router.history.back());
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New profile' })).toBeNull());
-    expect(locationOf(router)).toBe(`/p/${ORG_A}/you`);
+    expect(locationOf(router)).toBe(`/p/${ORG_A}`);
+  });
+});
+
+describe('MUT-1296: «We issue invoices in another system» in the New profile drawer (P18)', () => {
+  const TOGGLE = 'We issue invoices in another system';
+
+  it('shows for Business only, off by default, and is sent when on', async () => {
+    const { user, api } = portal(`/p/${ORG_A}?newProfile=true`, { 'POST /v1/profiles': () => ok(created('Shop'), 201) });
+    const dialog = await screen.findByRole('dialog', { name: 'New profile' });
+    expect(within(dialog).queryByRole('switch', { name: TOGGLE })).toBeNull();
+    await fill(user, 'Shop', 'Personal');
+    expect(within(dialog).queryByRole('switch', { name: TOGGLE })).toBeNull();
+    await user.click(within(dialog).getByRole('radio', { name: /^Business/ }));
+    const toggle = within(dialog).getByRole('switch', { name: TOGGLE });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('button', { name: 'Create profile' }));
+    await waitFor(() => expect(posts(api.calls)).toHaveLength(1));
+    expect(posts(api.calls)[0].body).toMatchObject({ type: 'BUSINESS', issuesInvoicesElsewhere: true });
+  });
+
+  it('is not sent when off, nor for a Personal profile after turning it on as Business', async () => {
+    const { user, api } = portal(`/p/${ORG_A}?newProfile=true`, { 'POST /v1/profiles': () => ok(created('Home'), 201) });
+    const dialog = await screen.findByRole('dialog', { name: 'New profile' });
+    await fill(user, 'Home');
+    await user.click(within(dialog).getByRole('switch', { name: TOGGLE }));
+    await user.click(within(dialog).getByRole('radio', { name: /^Personal/ }));
+    await user.click(screen.getByRole('button', { name: 'Create profile' }));
+    await waitFor(() => expect(posts(api.calls)).toHaveLength(1));
+    expect(posts(api.calls)[0].body).not.toHaveProperty('issuesInvoicesElsewhere');
   });
 });

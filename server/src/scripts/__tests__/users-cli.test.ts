@@ -12,6 +12,8 @@ import { createMailer } from '../../email/mailer.js';
 import { MemoryMailTransport } from '../../email/transports/memory.js';
 import { CURRENT_TERMS } from '../../legal.js';
 import { runUsersCommand } from '../users.js';
+import { FakePushSender } from '../../push/fake-sender.js';
+import { createPushService } from '../../push/service.js';
 
 const TOKEN = 'cli-admin-token-with-at-least-32-characters';
 const URL_BASE = 'http://mutaba3a.test';
@@ -138,6 +140,49 @@ describe('users CLI (npm run provision:user and friends)', () => {
     expect(await h.store.memberships.find(creator.id, created.organization.id)).toMatchObject({ role: 'OWNER' });
     expect(h.out).toEqual([`${created.organization.id}: lina@studio.ps is now the main owner (was ${creator.id}; they stay a co-owner and may leave)`]);
     expect(await h.run(['transfer-owner', '--organization-id', created.organization.id, '--to', 'omar@studio.ps'])).not.toBe(0);
+  });
+
+  it('push-test sends to the person\'s phones and prints one line per phone, never a token (MUT-1251)', async () => {
+    const store = new MemoryLedgerStore();
+    const sender = new FakePushSender((d) => (d.token === 'gone-token' ? { outcome: 'invalid_token', errorCode: 'UNREGISTERED' } : d.token === 'denied-token' ? { outcome: 'failed', errorCode: 'PERMISSION_DENIED' } : 'sent'));
+    const h = harness({ store, push: createPushService({ store, sender, logger: pino({ level: 'silent' }) }) });
+    expect(await h.run(['create', '--email', 'dana@books.ps', '--name', 'Dana', '--currency', 'ILS', '--timezone', 'Asia/Jerusalem'])).toBe(0);
+    const dana = (await store.users.findByEmail('dana@books.ps'))!;
+    const at = new Date();
+    for (const [i, platform, token] of [[1, 'ios', 'ok-token'], [2, 'android', 'denied-token'], [3, 'ios', 'gone-token']] as const) {
+      const session = await store.sessions.create({ userId: dana.id, tokenDigest: String(i).padEnd(64, '0'), kind: 'device', at, idleExpiresAt: new Date(at.getTime() + 864e5), absoluteExpiresAt: new Date(at.getTime() + 864e5), userAgent: null });
+      await store.pushDevices.register({ userId: dana.id, sessionId: session.id, platform, token, environment: 'production', at });
+    }
+    h.out.length = 0;
+
+    expect(await h.run(['push-test', 'Dana@books.ps'])).toBe(0);
+    expect(h.out[0]).toBe('dana@books.ps: 3 phones');
+    expect(h.out.slice(1, 4).sort()).toEqual([
+      '  android production: failed PERMISSION_DENIED (the API\'s service account lacks the FCM role on the Firebase project)',
+      '  ios production: sent',
+      '  ios production: token gone UNREGISTERED (the app was removed or its token rotated; the row is deleted)',
+    ]);
+    expect(h.out.slice(4)).toEqual(['1 sent, 1 failed, 1 removed']);
+    expect(h.out.join('\n')).not.toMatch(/ok-token|denied-token|gone-token/);
+    expect(await h.run(['push-test'])).toBe(1);
+    expect(h.err.at(-1)).toMatch(/email/);
+  });
+
+  it('push-test says so when the person has no phone or push is off (MUT-1251)', async () => {
+    const store = new MemoryLedgerStore();
+    const h = harness({ store, push: createPushService({ store, sender: new FakePushSender(), logger: pino({ level: 'silent' }) }) });
+    await h.run(['create', '--email', 'omar@studio.ps', '--name', 'Omar', '--currency', 'ILS', '--timezone', 'Asia/Jerusalem']);
+    expect(await h.run(['push-test', 'omar@studio.ps'])).toBe(1);
+    expect(h.err.at(-1)).toMatch(/404 NOT_FOUND: No phone registered/);
+    const off = harness();
+    await off.run(['create', '--email', 'omar@studio.ps', '--name', 'Omar', '--currency', 'ILS', '--timezone', 'Asia/Jerusalem']);
+    expect(await off.run(['push-test', 'omar@studio.ps'])).toBe(1);
+    expect(off.err.at(-1)).toMatch(/409 CONFLICT: Push is off/);
+  });
+
+  it('a stray argument is refused for every other command', async () => {
+    const h = harness();
+    expect(await h.run(['revoke-sessions', 'someone@x.ps'])).toBe(2);
   });
 
   it('grant refuses a --role other than owner', async () => {

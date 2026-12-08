@@ -1,12 +1,15 @@
 import { initialApprovalOf } from '../expenses/approval.js';
+import { removeThumbnail } from '../receipts/thumbnails/keys.js';
 import { requestUsage } from '../usage/request.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
-import { assertIsoDate, todayFor, validationError } from '../agreements/compose.js';
+import { todayFor, validationError } from '../agreements/compose.js';
 import { isDownloadable } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { ApiError } from '../errors.js';
+import { readAll } from '../email/inbound/pipeline.js';
+import { inboundViewKey, renderOriginalEmailPdf } from '../email/inbound/original-view.js';
 import type { ReceiptReadTrigger } from '../receipts/reading/reader.js';
 import { completeLibraryReceipt, MAX_PENDING_LIBRARY_UPLOADS, moveLibraryReceipt, receiptAudit, signReceiptUpload, startLibraryReceipt, type ReceiptActor, type ReceiptDeps } from '../expenses/receipts-compose.js';
 import { learnedFromNew, MAX_RECEIPTS_PER_EXPENSE, prepareExpenseCreate, tooManyReceipts, touchExpenseVendor, withCategoryForeignKey, withResolvedVendor } from '../expenses/compose.js';
@@ -14,7 +17,11 @@ import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { decodeReceiptCursor, encodeReceiptCursor } from '../receipts/cursor.js';
-import type { ApprovedReceiptFields, ExpenseReceiptRecord, JsonObject, LedgerStore } from '../repositories/ports.js';
+import { receiptLibraryFilter } from '../receipts/library-filter.js';
+import { todayIn } from '../dates.js';
+import { mintSelection, type SelectionFilterClaim } from '../period-pack/index.js';
+import { checkMintBudget, type PeriodDownloadServices } from './period-downloads.js';
+import type { ApprovedReceiptFields, ExpenseReceiptRecord, FileReceiptResult, FileWithPairResult, JsonObject, LedgerStore } from '../repositories/ports.js';
 import {
   ApproveReceiptRequestSchema,
   ApproveReceiptResponseSchema,
@@ -31,17 +38,25 @@ import {
   MoveReceiptRequestSchema,
   MoveReceiptResponseSchema,
   ReceiptCountsSchema,
+  ReceiptZipTicketRequestSchema,
+  ReceiptZipTicketSchema,
   ReceiptDownloadQuerySchema,
+  ReceiptDownloadSchema,
   ReceiptIdParamSchema,
   ReceiptPageSchema,
   ReceiptSuggestionSchema,
+  RefileReceiptRequestSchema,
   SignedUploadSchema,
 } from '../schemas.js';
 import { expectsAllocationNumber } from '../receipts/extract/merge.js';
 import { expenseContextOf, serializeExpense, serializeExpenseReceipt, serializeReceiptLibraryItem } from '../serializers.js';
 import { receiptVendorDefaults, withLiveSuggestedCategory } from '../vendors/receipt-defaults.js';
-import { booksCheckAccess } from '../books-check/access.js';
+import { booksCheckAccess, BOOKS_CHECK_NEXT_PLAN } from '../books-check/access.js';
+import { pairForApprove } from '../books-check/approve-pair.js';
+import { firmRoleOf, roleNotPermitted } from '../auth/firm-roles.js';
+import { assertReceiptExpenseWritable } from '../expenses/receipt-lock.js';
 import { receiptChecksOf } from './books-check.js';
+import { loadSubjects } from '../books-check/subjects.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { PERSON, PERSON_OR_MALAFAT } from './security.js';
 
@@ -62,6 +77,10 @@ export interface ReceiptRouteOptions {
   reading?: ReceiptReadTrigger | null;
   /** MUT-1060 (BOOKS_CHECK): receipts carry the latest books check's open findings (`checks`). */
   booksCheck?: boolean;
+  /** MUT-1336: the selection zip's mint (the period download's services and ticket pepper); absent = the route answers 404. */
+  zip?: { services: PeriodDownloadServices; pepper: string };
+  /** MUT-1143: test seam; default draws the PDF with pdfmake (original-view.ts). */
+  renderOriginal?: (raw: Buffer) => Promise<Buffer>;
 }
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
@@ -111,7 +130,37 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
     const access = await booksCheckAccess(store, organization, firmRole, c.get('now')());
     if (access === 'none') return null;
     const findings = await store.booksCheck.openFindingsForReceipts(organization.id, receiptIds);
-    return (id) => receiptChecksOf(findings, id, access);
+    // MUT-1219: the other side of every finding on the page, from one read per table.
+    const subjects = access === 'full' ? await loadSubjects(store, organization.id, findings, options.scanning !== false) : undefined;
+    return (id) => receiptChecksOf(findings, id, access, subjects);
+  }
+
+  /**
+   * MUT-1219 (AC10): approve's `fileWith`, allowed with the full books check only (403 PLAN_REQUIRED on counts, as the
+   * books check's own fixes; 422 NOT_IN_PAIR while BOOKS_CHECK is off, as there is no finding to name them).
+   */
+  async function pairOf(c: Context<AppEnv>, receiptId: string, fileWith: readonly string[]) {
+    const { organization, firmRole } = sessionAuth(c);
+    if (!options.booksCheck) throw new ApiError('VALIDATION_FAILED', 'These receipts are not one payment’s documents in the books check', { field: 'fileWith', reason: 'NOT_IN_PAIR' });
+    const access = await booksCheckAccess(store, organization, firmRole, c.get('now')());
+    if (access === 'none') throw roleNotPermitted('SUBMITTER', { action: 'books-check' });
+    if (access !== 'full') throw new ApiError('PLAN_REQUIRED', 'Fixing the books check comes with Solo, Business or Firm', { feature: 'booksCheck', nextPlan: BOOKS_CHECK_NEXT_PLAN });
+    return pairForApprove({ store, organizationId: organization.id }, receiptId, fileWith);
+  }
+
+  /** GET /v1/receipts/{id}'s answer for one receipt (refile answers the same shape, MUT-1328). */
+  async function receiptDetail(c: Context<AppEnv>, receipt: ExpenseReceiptRecord) {
+    const { organization } = sessionAuth(c);
+    // MUT-557 (D4): the review marks the allocation number as needed, on a firm profile only (as its form shows it).
+    const allocationNumberExpected = expenseContextOf(organization).firm && receipt.suggested !== null && !receipt.suggested.allocationNumber && expectsAllocationNumber(receipt.suggested);
+    const checks = await checksFor(c, [receipt.id]);
+    return { ...serializeExpenseReceipt(receipt), suggested: await withLiveSuggestedCategory(store, organization.id, receipt.suggested), vendorDefaults: await receiptVendorDefaults(store, organization, receipt), allocationNumberExpected, ...(checks ? { checks: checks(receipt.id) } : {}) };
+  }
+
+  /** MUT-1327/1328 (ADR-461): the receipt's expense may change (bill payment, a submitter's approved row, closed month). */
+  function assertExpenseWritable(c: Context<AppEnv>, expenseId: string | null) {
+    const { organization, membershipRole } = sessionAuth(c);
+    return assertReceiptExpenseWritable(store, organization, firmRoleOf(organization, membershipRole), expenseId);
   }
 
   function signUpload(receipt: ExpenseReceiptRecord, now: Date) {
@@ -194,8 +243,9 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       method: 'get',
       path: '/v1/receipts',
       tags: ['Receipts'],
-      summary: "The profile's receipts library, newest upload first",
-      description: 'READY receipts only. filingStatus TO_REVIEW is the review queue; from/to are inclusive upload days in the profile timezone.',
+      summary: "The profile's receipts library, newest upload first or by invoice date",
+      description:
+        'READY receipts only. filingStatus TO_REVIEW is the review queue. uploadedFrom/uploadedTo (from/to, deprecated) are inclusive upload days in the profile timezone; invoiceFrom/invoiceTo inclusive invoice dates (the filed expense\'s or bill\'s date, else the date read), leaving out receipts with none; invoice=none lists exactly those. sort=invoice_desc|invoice_asc puts receipts with no invoice date last. The first page (no cursor) carries matchingCount. 400 names the field: a day that is no day, an end before its start, invoice=none with an invoice range, a cursor from another sort.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:read')] as const,
       request: { query: ListReceiptsQuerySchema },
@@ -205,16 +255,56 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       storage();
       const { organization } = sessionAuth(c);
       const q = c.req.valid('query');
-      if (q.from) assertIsoDate(q.from, 'from');
-      if (q.to) assertIsoDate(q.to, 'to');
-      if (q.from && q.to && q.from > q.to) throw validationError('END_BEFORE_START', '`to` is before `from`', { field: 'to' });
-      const page = await store.expenseReceipts.list(
-        organization.id,
-        { ...(q.filingStatus ? { filingStatus: q.filingStatus } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) },
-        { limit: q.limit, cursor: q.cursor ? decodeReceiptCursor(q.cursor) : null },
-      );
+      const page = await store.expenseReceipts.list(organization.id, receiptLibraryFilter(q), { limit: q.limit, ...(q.sort ? { sort: q.sort } : {}), cursor: q.cursor ? decodeReceiptCursor(q.cursor, q.sort) : null });
       const checks = await checksFor(c, page.items.map((r) => r.id));
-      return c.json({ items: page.items.map((r) => ({ ...serializeReceiptLibraryItem(r), ...(checks ? { checks: checks(r.id) } : {}) })), nextCursor: page.nextCursor ? encodeReceiptCursor(page.nextCursor) : null }, 200);
+      return c.json(
+        {
+          items: page.items.map((r) => ({ ...serializeReceiptLibraryItem(r), ...(checks ? { checks: checks(r.id) } : {}) })),
+          nextCursor: page.nextCursor ? encodeReceiptCursor(page.nextCursor) : null,
+          ...(page.matchingCount !== undefined ? { matchingCount: page.matchingCount } : {}),
+        },
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/receipts/zip-ticket',
+      tags: ['Receipts'],
+      summary: 'Start a zip of chosen receipts, or of every receipt matching the library filters',
+      description:
+        'MUT-1336 (ADR-248 addendum). `{ ids }` (1–200, no repeats) or `{ filter }` (the list\'s filters): a 120-second ticket for POST /v1/period-downloads/stream, which streams `mtb3a-receipts-<date>-<count>.zip` (one date range in the filter: `mtb3a-receipts-<from>_<to>.zip`): `receipts/<date>-<vendor or file name>-<n>.<ext>` and index.csv last. Checked here, before any file is read: an id the profile does not have 404 NOT_FOUND (details.reason RECEIPT_NOT_FOUND); over 200 files or the period download\'s byte cap 422 VALIDATION_FAILED (details.reason SELECTION_TOO_LARGE, { count, bytes, maxCount, maxBytes }); nothing downloadable 422 (NOTHING_TO_DOWNLOAD). Receipts not scanned clean are left out and counted in `skipped`. Needs `expenses:read` only, as GET /v1/receipts/{id}/download does (a firm submitter has no `attachments` scope). Read-only viewers and lapsed profiles download; a firm submitter zips only their own uploads. Shares the period downloads\' 30 starts an hour. Since 1.322.0-mut1336.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('expenses:read')] as const,
+      request: { body: jsonBody(ReceiptZipTicketRequestSchema) },
+      responses: { 200: { description: 'The ticket', content: { 'application/json': { schema: ReceiptZipTicketSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses, ...notConfigured },
+    }),
+    async (c) => {
+      storage();
+      const zip = options.zip;
+      if (!zip) throw new ApiError('NOT_FOUND', 'Not found');
+      const auth = sessionAuth(c);
+      const body = c.req.valid('json');
+      const now = c.get('now')();
+      await checkMintBudget(c, zip.services.mintLimiter, `user:${auth.user.id}`);
+      const request = 'ids' in body ? { ids: body.ids } : { filter: receiptLibraryFilter(body.filter) as SelectionFilterClaim };
+      const minted = await mintSelection(store, {
+        pepper: zip.pepper,
+        request,
+        kind: auth.access === 'accountant' ? 'accountant' : 'member',
+        organization: auth.organization,
+        sub: auth.user.id,
+        sid: auth.session?.id ?? null,
+        gid: auth.via?.grantId ?? null,
+        lang: auth.user.locale,
+        now,
+        today: todayIn(auth.organization.timezone, now),
+        scanning: options.scanning !== false,
+        limits: zip.services.limits,
+      });
+      return c.json(minted, 200);
     },
   );
 
@@ -250,10 +340,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       storage();
       const { organization } = sessionAuth(c);
       const receipt = await mustGet(organization.id, c.req.valid('param').receiptId);
-      // MUT-557 (D4): the review marks the allocation number as needed, on a firm profile only (as its form shows it).
-      const allocationNumberExpected = expenseContextOf(organization).firm && receipt.suggested !== null && !receipt.suggested.allocationNumber && expectsAllocationNumber(receipt.suggested);
-      const checks = await checksFor(c, [receipt.id]);
-      return c.json({ ...serializeExpenseReceipt(receipt), suggested: await withLiveSuggestedCategory(store, organization.id, receipt.suggested), vendorDefaults: await receiptVendorDefaults(store, organization, receipt), allocationNumberExpected, ...(checks ? { checks: checks(receipt.id) } : {}) }, 200);
+      return c.json(await receiptDetail(c, receipt), 200);
     },
   );
 
@@ -262,12 +349,12 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       method: 'get',
       path: '/v1/receipts/{receiptId}/download',
       tags: ['Receipts'],
-      summary: 'A short-lived signed download URL for a READY receipt',
+      summary: 'A short-lived signed download URL for a READY receipt, or for its thumbnail',
       description: '`disposition=inline` (MUT-260) signs a URL that displays the file instead of saving it, for the portal\'s preview. The response type is always the stored one: PDF, JPEG or PNG.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:read')] as const,
       request: { params: ReceiptIdParamSchema, query: ReceiptDownloadQuerySchema },
-      responses: { 200: { description: 'Signed URL', content: { 'application/json': { schema: AttachmentDownloadSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses, ...notConfigured },
+      responses: { 200: { description: 'Signed URL', content: { 'application/json': { schema: ReceiptDownloadSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses, ...notConfigured },
     }),
     async (c) => {
       const s = storage();
@@ -275,9 +362,49 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const receipt = await mustGet(organization.id, c.req.valid('param').receiptId);
       // MUT-56: served only when uploaded (READY) and scanned clean; the link is pinned to the scanned version.
       if (!isDownloadable(receipt, options.scanning !== false)) throw validationError('ATTACHMENT_NOT_READY', receipt.status === 'READY' ? 'The file has not been checked yet' : 'The upload has not been completed', receipt.status === 'READY' ? { scanStatus: receipt.scanStatus ?? 'PENDING' } : undefined);
-      const { disposition } = c.req.valid('query');
+      const { disposition, variant } = c.req.valid('query');
+      if (variant === 'thumbnail') {
+        // MUT-1332: the server-made preview, always inline; a WebP the API wrote itself, beside the scanned original.
+        if (receipt.thumbnailStatus !== 'READY' || !receipt.thumbnailKey) throw new ApiError('NOT_FOUND', 'This receipt has no preview', { reason: 'THUMBNAIL_UNAVAILABLE' });
+        const filename = `${receipt.filename.replace(/\.[^.]*$/, '')}.webp`;
+        const thumb = await s.signDownload(receipt.thumbnailKey, { filename, mimeType: 'image/webp', ttlSeconds: options.urlTtlSeconds, now: c.get('now')(), disposition: 'inline' });
+        return c.json({ url: thumb.url, expiresAt: thumb.expiresAt.toISOString(), filename, mimeType: 'image/webp' as const }, 200);
+      }
       const signed = await s.signDownload(receipt.storageKey, { filename: receipt.filename, mimeType: receipt.mimeType, ttlSeconds: options.urlTtlSeconds, now: c.get('now')(), disposition, generation: receipt.objectGeneration ?? null });
       return c.json({ url: signed.url, expiresAt: signed.expiresAt.toISOString(), filename: receipt.filename, mimeType: receipt.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png' }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/receipts/{receiptId}/original-email',
+      tags: ['Receipts'],
+      summary: 'A short-lived signed URL of the original email behind a receipt that came by email (MUT-1143)',
+      description:
+        'The kept email drawn as a text-only PDF (subject, sender and date when known, body as text); never the .eml and never HTML, so nothing in it loads or runs. ' +
+        'Same access as the receipt\'s own download. 404 for a receipt that was uploaded, for an email no longer kept, and while EMAIL_RECEIPTS is off. Additive since 1.313.0-mut1143.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('expenses:read')] as const,
+      request: { params: ReceiptIdParamSchema },
+      responses: { 200: { description: 'Signed URL of a PDF', content: { 'application/json': { schema: AttachmentDownloadSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses, ...notConfigured },
+    }),
+    async (c) => {
+      const s = storage();
+      const { organization } = sessionAuth(c);
+      const receipt = await mustGet(organization.id, c.req.valid('param').receiptId);
+      // Scoped to this profile in the query: another profile's email (a receipt moved here) is never reachable through this one.
+      const email = receipt.source === 'EMAIL' && receipt.inboundEmailId ? await store.inboundEmails.keptOriginal(organization.id, receipt.inboundEmailId) : null;
+      if (!email) throw new ApiError('NOT_FOUND', 'No original email for this receipt');
+      const viewKey = inboundViewKey(organization.id, email.id);
+      if (!(await s.head(viewKey))) {
+        const raw = await readAll(await s.read(email.rawStorageKey));
+        if (!raw) throw new ApiError('NOT_FOUND', 'No original email for this receipt');
+        await s.write(viewKey, await (options.renderOriginal ?? renderOriginalEmailPdf)(raw), 'application/pdf');
+      }
+      const filename = 'original-email.pdf';
+      const signed = await s.signDownload(viewKey, { filename, mimeType: 'application/pdf', ttlSeconds: options.urlTtlSeconds, now: c.get('now')(), disposition: 'inline', generation: null });
+      return c.json({ url: signed.url, expiresAt: signed.expiresAt.toISOString(), filename, mimeType: 'application/pdf' as const }, 200);
     },
   );
 
@@ -334,19 +461,31 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       // MUT-307 (§5.1): a submitter's approved receipt becomes an expense waiting for approval where the firm requires it.
       const expense = { ...(await withResolvedVendor(store, organization.id, prepared, body.vendorDetails, now)), approval: await initialApprovalOf(store, organization, user.id) };
       const approved: ApprovedReceiptFields = { occurredOn: expense.occurredOn, amountMinor: expense.amountMinor.toString(), currency: expense.currency, vendor: expense.vendor, categoryId: expense.categoryId };
-      const result = await withCategoryForeignKey(() =>
-        store.expenseReceipts.fileAsExpense({ organizationId: organization.id, receiptId, userId: user.id, expense, approved, ...(body.suggested ? { suggested: body.suggested } : {}) }, now),
+      // MUT-1219 (AC10): the pair's other documents, checked against the books check's open finding before any write.
+      const pair = body.fileWith ? await pairOf(c, receiptId, body.fileWith) : null;
+      const filing = { organizationId: organization.id, receiptId, userId: user.id, expense, approved, ...(body.suggested ? { suggested: body.suggested } : {}) };
+      const result = await withCategoryForeignKey<FileReceiptResult | FileWithPairResult>(() =>
+        pair && body.fileWith ? store.expenseReceipts.fileAsExpenseWithPair({ ...filing, fileWith: { receiptIds: body.fileWith, findingId: pair.id, maxReceipts: MAX_RECEIPTS_PER_EXPENSE } }, now) : store.expenseReceipts.fileAsExpense(filing, now),
       );
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such receipt');
       if (result.kind === 'already_filed') throw await alreadyFiled(organization.id, receiptId);
       if (result.kind === 'not_ready') throw validationError('ATTACHMENT_NOT_READY', 'The upload has not been completed');
+      if (result.kind === 'pair_refused' && result.reason === 'too_many_receipts') throw tooManyReceipts();
+      if (result.kind === 'pair_refused' || result.kind === 'finding_stale') {
+        // The other document moved since the check (filed, deleted) or the finding was applied meanwhile: never forced.
+        if (pair) await store.booksCheck.setFindingStatus(pair.id, 'OPEN', 'STALE');
+        throw new ApiError('BOOKS_CHECK_STALE', 'The records this finding was about changed since the check; run it again');
+      }
+      const filedWith = 'others' in result ? result.others : [];
       await touchExpenseVendor(store, result.expense, now, learnedFromNew(result.expense));
       // The same row POST /v1/expenses writes, same keys, so anything counting expense.created counts these; receiptId marks where it came from.
       await audit(c, 'expense.created', 'expense', result.expense.id, { currency: result.expense.currency, occurredOn: result.expense.occurredOn, receiptId: result.receipt.id, ...(body.captureSource ? { captureSource: body.captureSource } : {}) });
       await audit(c, 'expense_receipt.filed', 'expense_receipt', result.receipt.id, { expenseId: result.expense.id, mode: 'new' });
+      for (const other of filedWith) await audit(c, 'expense_receipt.filed', 'expense_receipt', other.id, { expenseId: result.expense.id, mode: 'pair' });
+      if (pair) await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'books_check.applied', entityType: 'books_check', entityId: pair.id, metadata: { rule: pair.rule, action: pair.action, confidence: pair.confidence, via: 'approve' }, requestId: c.get('requestId') });
       // MUT-1142: true once per account, on the first approved receipt that came by email.
       const firstEmailApproval = result.receipt.source === 'EMAIL' ? await store.receiptEmailSenders.markFirstEmailApproved(user.id, now) : false;
-      return c.json({ expense: serializeExpense(result.expense, expenseContextOf(organization)), receipt: serializeExpenseReceipt(result.receipt), firstEmailApproval }, 201);
+      return c.json({ expense: serializeExpense(result.expense, expenseContextOf(organization)), receipt: serializeExpenseReceipt(result.receipt), firstEmailApproval, ...(pair ? { filedWith: filedWith.map(serializeExpenseReceipt) } : {}) }, 201);
     },
   );
 
@@ -408,11 +547,13 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       path: '/v1/receipts/{receiptId}',
       tags: ['Receipts'],
       summary: 'Delete a receipt (soft; the object is removed)',
-      description: 'Any filing status: a filed receipt leaves its expense. 204 again for a receipt already deleted; 404 for an id this profile never had.',
+      description:
+        'Any filing status: a filed receipt leaves its expense. 204 again for a receipt already deleted; 404 for an id this profile never had. ' +
+        'MUT-1327 (since 1.319.0-mut1328): a receipt on an expense that may not change is refused as an edit of that expense is: 409 PERIOD_CLOSED in a closed month, 409 CONFLICT POSTED_BY_BILL for a bill payment\'s expense, 403 ROLE_NOT_PERMITTED for a submitter\'s approved expense.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write')] as const,
       request: { params: ReceiptIdParamSchema },
-      responses: { 204: { description: 'Deleted (or already was)' }, ...notFoundResponse, ...validationResponse, ...errorResponses, ...notConfigured },
+      responses: { 204: { description: 'Deleted (or already was)' }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses, ...notConfigured },
     }),
     async (c) => {
       const s = storage();
@@ -425,10 +566,50 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
         if (!(await store.expenseReceipts.softDelete(organization.id, receiptId, now))) throw new ApiError('NOT_FOUND', 'No such receipt');
         return c.body(null, 204);
       }
+      await assertExpenseWritable(c, receipt.expenseId);
       await store.expenseReceipts.softDelete(organization.id, receipt.id, now);
       await s.remove(receipt.storageKey);
+      await removeThumbnail(s, receipt);
       await audit(c, 'expense_receipt.deleted', 'expense_receipt', receipt.id, { expenseId: receipt.expenseId });
       return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/receipts/{receiptId}/refile',
+      tags: ['Receipts'],
+      summary: 'Move a receipt onto another expense of this profile, or back to To review (MUT-1328)',
+      description:
+        '`expenseId` files the receipt (filed or To review) onto that expense; null sends it back to To review. The receipt keeps its id, file, suggestion and approval; no expense field changes. ' +
+        `Answers the receipt as GET /v1/receipts/{receiptId} does. The same place again changes nothing (200). 404 NOT_FOUND with details.reason RECEIPT_NOT_FOUND or EXPENSE_NOT_FOUND (an expense of another profile is not found here); ` +
+        `the receipt's current expense and the target are each checked as an edit of that expense: 409 PERIOD_CLOSED in a closed month, 409 CONFLICT POSTED_BY_BILL for a bill payment's expense, 403 ROLE_NOT_PERMITTED for a submitter's approved expense; ` +
+        `422 ATTACHMENT_NOT_READY before the upload completes; 422 TOO_MANY_RECEIPTS once the target holds ${MAX_RECEIPTS_PER_EXPENSE}. Audited as expense_receipt.refiled. Since 1.319.0-mut1328.`,
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('expenses:write')] as const,
+      request: { params: ReceiptIdParamSchema, body: jsonBody(RefileReceiptRequestSchema) },
+      responses: { 200: { description: 'Refiled (or already there)', content: { 'application/json': { schema: ReceiptDetailSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses, ...notConfigured },
+    }),
+    async (c) => {
+      storage();
+      const { organization } = sessionAuth(c);
+      const receiptId = c.req.valid('param').receiptId;
+      const targetId = c.req.valid('json').expenseId;
+      const current = await store.expenseReceipts.getById(organization.id, receiptId);
+      if (!current) throw new ApiError('NOT_FOUND', 'No such receipt', { reason: 'RECEIPT_NOT_FOUND' });
+      if (current.expenseId !== targetId) {
+        await assertExpenseWritable(c, current.expenseId);
+        if (targetId && !(await assertExpenseWritable(c, targetId))) throw new ApiError('NOT_FOUND', 'No such expense', { reason: 'EXPENSE_NOT_FOUND' });
+      }
+      // The store checks the closed months again under the organization row's lock, so a close racing this lands first or after.
+      const result = await store.expenseReceipts.refile({ organizationId: organization.id, receiptId, expenseId: targetId, maxReceipts: MAX_RECEIPTS_PER_EXPENSE });
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such receipt', { reason: 'RECEIPT_NOT_FOUND' });
+      if (result.kind === 'expense_not_found') throw new ApiError('NOT_FOUND', 'No such expense', { reason: 'EXPENSE_NOT_FOUND' });
+      if (result.kind === 'not_ready') throw validationError('ATTACHMENT_NOT_READY', 'The upload has not been completed');
+      if (result.kind === 'too_many_receipts') throw tooManyReceipts();
+      if (result.changed) await audit(c, 'expense_receipt.refiled', 'expense_receipt', result.receipt.id, { fromExpenseId: result.fromExpenseId, toExpenseId: targetId });
+      return c.json(await receiptDetail(c, result.receipt), 200);
     },
   );
 

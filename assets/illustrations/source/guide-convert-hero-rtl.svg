@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 96" width="120" height="96">
+<path d="M 36,22 Q 64,12 80,34" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<path d="M 80,29 L 80,34 L 75.67,31.5" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="88" cy="60" r="18" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="88" cy="60" r="8.64" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="28" cy="34" r="11" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="28" cy="34" r="5.28" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 68,66 Q 44,70 32,48" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 31.83,53 L 32,48 L 36.24,50.65" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="47" cy="63" r="5" id="nuqta" fill="#E89960" stroke="none"/>
+</svg>

@@ -35,7 +35,16 @@ function hasLimits(plan: UsagePlan): plan is PlanName | FreePlanName {
  * limits in force (billing/plan-limits.ts, from the stored changes); without one, the code values.
  */
 export function capOf(plan: UsagePlan, meter: UsageMeter, table: LimitsTable = PLAN_LIMITS): number | null {
-  return hasLimits(plan) ? table[plan][LIMIT_FIELD[meter]] : null;
+  const limited = meterPlanOf(plan, meter);
+  return hasLimits(limited) ? table[limited][LIMIT_FIELD[meter]] : null;
+}
+
+/**
+ * Basel (2026-12-06): a Malafat-covered profile counts as Business for emailed receipts, and for that meter only;
+ * Malafat bills it separately. Its other meters stay uncapped. The Business row is the operator-editable one (MUT-949).
+ */
+export function meterPlanOf(plan: UsagePlan, meter: UsageMeter): UsagePlan {
+  return plan === 'malafat' && meter === 'EMAIL_RECEIPTS' ? 'business' : plan;
 }
 
 /**

@@ -1,0 +1,125 @@
+app: portal
+area: books-check
+title: Books check (Spent › Books check, the batch banner, Home's count)
+tier: secondary
+# MUT-1062 (epic MUT-1055, layout A): the report on the portal, reading only the server's books-check routes.
+paths:
+  - src/hosted/pages/check/BooksCheck.tsx
+  - src/hosted/pages/check/BooksCheckPage.tsx
+  - src/hosted/pages/check/BooksCheckParts.tsx
+  - src/hosted/pages/check/booksCheckFormat.ts
+  - src/hosted/pages/check/reducedMotion.ts
+  - src/hosted/pages/check/useCauseText.ts
+  - src/hosted/pages/check/booksCheck.css
+  - src/hosted/components/BooksCheckBatchBanner.tsx
+  - src/hosted/pages/home/BooksCheckGroup.tsx
+  - src/hosted/data/booksCheckBatch.ts
+  - src/hosted/data/booksCheckQueries.ts
+  - src/hosted/data/booksCheckRules.ts
+  - src/hosted/pages/check/ReviewMatch.tsx
+  - src/hosted/pages/check/reviewMatch.css
+  - src/hosted/lib/booksCheckView.ts
+features:
+  - id: report
+    title: A batch of receipts is checked; the banner opens the report, Fix all and one-tap fixes each have an Undo, and Not a match can be restored
+    tier: secondary
+    tickets: [MUT-1062]
+    steps:
+      - Open Expenses › Receipts and upload three receipts at once
+      - Read the banner and open the report from it
+      - Check the counts, then Fix the exact ones, and Undo
+      - File the possible match onto the second candidate, and Undo
+      - Mark the possible match Not a match, open Dismissed and Restore it
+      - Open Home
+    expect:
+      - The three uploads carry one batch id, the upload toast is replaced by "2 matched · 1 need you", and View opens Books check
+      - The report shows "2 exact" and "2 need you", the matches under "Receipts for recorded expenses" with the possible one first, and Fix 2 exact
+      - Fix all sends one call with an Idempotency-Key, the rows leave, "2 fixed" has Undo, and Undo calls the server and checks again so both rows return
+      - The possible match files onto the candidate picked (expenseId in the body), the row leaves, "Filed" has Undo, and Undo brings it back
+      - Not a match moves it to "Dismissed · 1"; Restore lists it again
+      - Home's Needs you shows Books check with the count of what needs the person
+  - id: changed-since
+    title: A fix refused because the records changed says so on the row and offers Check again
+    tier: secondary
+    tickets: [MUT-1062]
+    steps:
+      - Open Books check, whose first exact match changed since the check
+      - File it onto its expense
+      - Press Check again
+    expect:
+      - The row shows "Changed since the check" and its button is Check again; nothing else changes
+      - Check again asks for a new check
+  - id: teaser
+    title: A free or trial plan sees the counts and See plans, never a row
+    tier: secondary
+    tickets: [MUT-1062]
+    steps:
+      - Open Books check on a free plan
+      - Press See plans
+    expect:
+      - The page shows "15 to fix", "On paid plans" and the count per kind, with no row, no Fix all and no detail
+      - See plans opens Billing
+  - id: empty
+    title: First run, then nothing to fix
+    tier: secondary
+    tickets: [MUT-1062]
+    steps:
+      - Open Books check on a profile that was never checked
+      - Press Check now
+    expect:
+      - The first-run page offers Check now
+      - After the check the page says "Nothing to fix" with the time of the check and Check again
+  - id: role
+    title: A firm's submitter has no Books check tab and the page sends them away
+    tier: secondary
+    tickets: [MUT-1062]
+    steps:
+      - Open Expenses as a firm's submitter
+      - Open the Books check address
+    expect:
+      - Expenses shows no Books check tab and no request goes to the books check
+      - The address leads back to Expenses
+  - id: review-match
+    title: A receipt the check matched asks "Is it this expense?" first; Yes files it with Undo, a possible one pages through its candidates, No opens the form
+    tier: secondary
+    tickets: [MUT-1053]
+    paths:
+      - src/hosted/pages/views/ReceiptReview.tsx
+    steps:
+      - Open a receipt the check matched exactly to an expense
+      - Press Yes, file onto it, then Undo
+      - Open a possible match with two candidates, page to the second and press Yes
+      - Open the exact one again and press No, new expense, then Approve
+    expect:
+      - The question, the exact chip and the cause show before any form field
+      - Yes sends one keyed apply, opens the next receipt and the toast says Filed with Undo; Undo calls the server and the receipt returns with its question
+      - The pager says 1 of 2 then 2 of 2, and Yes sends the second candidate's expenseId
+      - No shows the form with a recall line; Approve files a new expense and sends no apply
+  - id: review-flags
+    title: Copies and invoice + receipt pairs are flagged on the library cards and in review, and fixed in one tap with Undo
+    tier: secondary
+    tickets: [MUT-1054]
+    paths:
+      - src/hosted/pages/views/ReceiptReview.tsx
+      - src/hosted/components/ReceiptCard.tsx
+    steps:
+      - Open Expenses › Receipts
+      - Open the copy, press Delete copy, then Undo
+      - Open the invoice of the pair, press Record as one expense, fill the form and Approve, then Undo
+    expect:
+      - The copy's card says Copy, both documents of the pair say Same payment, and no other card is flagged
+      - The copy shows the original beside it; Delete copy sends one apply, its card leaves the library, and Undo brings it back
+      - Approve sends fileWith with the other document, the toast says Recorded as one expense, and Undo undoes the finding
+  - id: review-states
+    title: A match changed since the check says so and offers Check again; a free plan sees the kind and See plans
+    tier: secondary
+    tickets: [MUT-1053, MUT-1054]
+    paths:
+      - src/hosted/pages/views/ReceiptReview.tsx
+    steps:
+      - Press Yes on a match whose records changed, then Check again
+      - Open a receipt on a free plan, then press See plans
+    expect:
+      - The chip says Changed since the check, Yes is gone and Check again asks for a new check
+      - The review shows Matching expense found and On paid plans above today's form, with no expense and no question
+      - See plans opens Billing

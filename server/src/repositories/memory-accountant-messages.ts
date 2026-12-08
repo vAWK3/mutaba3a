@@ -181,7 +181,7 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
 
   claimDue: AccountantMessageRepository['claimDue'] = async ({ now, staleBefore, limit }) => {
     const due = [...this.#sends.values()]
-      .filter((s) => (s.status === 'SCHEDULED' && s.scheduledFor.getTime() <= now.getTime()) || (s.status === 'SENDING' && s.claimedAt !== null && s.claimedAt.getTime() < staleBefore.getTime()))
+      .filter((s) => (s.status === 'SCHEDULED' && s.scheduledFor.getTime() <= now.getTime()) || (s.status === 'SENDING' && s.materializedAt === null && s.claimedAt !== null && s.claimedAt.getTime() < staleBefore.getTime()))
       .sort((a, b) => a.scheduledFor.getTime() - b.scheduledFor.getTime() || a.id.localeCompare(b.id))
       .slice(0, limit);
     for (const s of due) {
@@ -344,6 +344,12 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     if (!this.deps.personExists(recipientUserId) || !this.deps.personExists(accountantUserId)) throw new ForeignKeyViolation('accountant_message_mutes');
     this.#mutes.set(key, { recipientUserId, accountantUserId, source: source as AccountantMessageMuteSource, createdAt: at });
   };
+
+  pendingPushTimes: AccountantMessageRepository['pendingPushTimes'] = async (recipientUserId, { from, to }) =>
+    [...this.#deliveries.values()]
+      .filter((d) => d.channel === 'PUSH' && d.status === 'PENDING' && d.notBefore !== null && d.notBefore.getTime() <= to.getTime() && this.#messages.get(d.messageId)?.recipientUserId === recipientUserId)
+      .map((d) => new Date(Math.max(d.notBefore!.getTime(), from.getTime())))
+      .sort((a, b) => a.getTime() - b.getTime());
 
   mutedAmong: AccountantMessageRepository['mutedAmong'] = async (accountantUserId, recipientUserIds) => new Set(recipientUserIds.filter((id) => this.#mutes.has(`${id}:${accountantUserId}`)));
 

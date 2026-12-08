@@ -1,4 +1,14 @@
 import { usagePruneRoutes } from './routes/usage-prune.js';
+import { momentsGoalsJobRoutes } from './routes/moments-goals-job.js';
+import { momentsLearnJobRoutes } from './routes/moments-learn-job.js';
+import { OPERATOR_PRODUCT_NEWS_ROUTES, operatorProductNewsRoutes } from './routes/operator-product-news.js';
+import { SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, SUPPORT_PUBLIC_PER_IP_PER_HOUR, SUPPORT_PUBLIC_WINDOW_MS, supportRoutes } from './routes/support.js';
+import { OPERATOR_SUPPORT_ROUTES, operatorSupportRoutes, SUPPORT_DRAFTS_PER_MINUTE } from './routes/operator-support.js';
+import type { SupportDraftModel } from './support/ai/draft.js';
+import type { SupportGuide } from './support/ai/guides-corpus.js';
+import { PUBLISHED_GUIDES } from './support/ai/guides.generated.js';
+import { loggedSupportEvents, type SupportEvents } from './support/service.js';
+import { productNewsSendRoutes } from './routes/product-news-send.js';
 import { accountantSweepRoutes } from './routes/accountant-sweep.js';
 import { PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, pushDeviceRoutes } from './routes/push-devices.js';
 import { DISABLED_PUSH, type PushService } from './push/service.js';
@@ -28,6 +38,10 @@ import { OPERATOR_USAGE_ROUTES, operatorUsageRoutes } from './routes/operator-us
 import { OPERATOR_PILOT_ENDING_ROUTES, operatorPilotEndingRoutes } from './routes/operator-pilot-ending.js';
 import { OPERATOR_CONSENT_ROUTES, operatorConsentRoutes } from './routes/operator-consents.js';
 import { CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, consentRoutes } from './routes/consents.js';
+import { MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, momentRoutes } from './routes/moments.js';
+import { OPERATOR_MOMENT_ROUTES, operatorMomentRoutes } from './routes/operator-moments.js';
+import { MOMENTS_OFF, type MomentsServerSettings } from './moments/settings.js';
+import { MomentSwitchCache } from './moments/switches.js';
 import { OPERATOR_PROVISIONING_ROUTES, operatorProvisioningRoutes } from './routes/operator-provisioning.js';
 import { OPERATOR_PARTNER_ROUTES, operatorPartnerRoutes } from './routes/operator-partners.js';
 import { adminAttachmentScanRoutes } from './routes/admin-attachment-scan.js';
@@ -79,6 +93,7 @@ import type { MemoryMailTransport } from './email/transports/memory.js';
 import { NOOP_TRANSPORT } from './email/transports/noop.js';
 import { STRIPE_WEBHOOK_POLICY, stripeBillingRoutes } from './routes/stripe-billing.js';
 import { trialMailRoutes } from './routes/trial-mail.js';
+import { accountantTrialMailRoutes } from './routes/accountant-trial-mail.js';
 import { pilotEndMailRoutes } from './routes/pilot-end-mail.js';
 import { cardFailedMailRoutes } from './routes/card-failed-mail.js';
 import { taxAuthorityReminderRoutes } from './routes/tax-authority-reminders.js';
@@ -91,6 +106,7 @@ import { EMAIL_RECEIPTS_OFF, RECEIPT_EMAIL_ENDPOINTS, RECEIPT_EMAIL_ORGANIZATION
 import { SENDER_ADD_POLICY, SENDER_VERIFY_MAIL_POLICY } from './receipt-email/senders.js';
 import { DEV_INBOUND_PATH, INBOUND_ENDPOINTS, INBOUND_JOB_PATH, INBOUND_WEBHOOK_POLICY, receiptEmailInboundRoutes, type InboundDispatcher } from './routes/receipt-email-inbound.js';
 import { systemResolver, type ResolveTxt } from './email/inbound/auth.js';
+import { sendReceiptsAddressMail } from './email/receipts-address-mail.js';
 import { releaseHeldEmails, type InboundPipelineDeps } from './email/inbound/pipeline.js';
 import { userSubjectKey } from './usage/subject.js';
 import type { ReceiptAiRequester } from './receipts/ai/opt-in.js';
@@ -134,7 +150,7 @@ import { TwoFactorKeys } from './auth/two-factor.js';
 import { ACCOUNTANT_ENDPOINTS, ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, accountantRoutes } from './routes/accountants.js';
 import { OWNER_INVITE_ENDPOINTS, OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ownerInviteRoutes } from './routes/owner-invites.js';
 import { OWNER_INVITE_POLICY } from './co-owner-invites.js';
-import { ACCOUNTANT_CUSTOMER_ENDPOINTS, ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, accountantCustomerRoutes } from './routes/accountant-customers.js';
+import { ACCOUNTANT_CUSTOMER_ENDPOINTS, ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, accountantCustomerRoutes, type AccountantTrialConfig } from './routes/accountant-customers.js';
 import { ACCOUNTANT_INVITE_POLICY, ACCOUNTANTS_PER_PROFILE_DEFAULT } from './accountants/grants.js';
 import { FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES, firmMemberRoutes } from './routes/firm-members.js';
 import { FIRM_INVITE_POLICY } from './firm.js';
@@ -178,6 +194,10 @@ import { receiptReadingRoutes } from './routes/receipt-reading.js';
 import { RECEIPT_READ_JOB_PATH } from './receipts/reading/cloud-tasks.js';
 import { createStatementReader } from './bank-statements/job.js';
 import { bankStatementRoutes, STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
+import { createInvoiceReader, type InvoiceReader } from './income-invoices/reading/job.js';
+import { INCOME_INVOICE_READ_JOB_PATH, incomeInvoiceRoutes } from './routes/income-invoices.js';
+import { invoiceCopiesRoutes } from './routes/invoice-copies.js';
+import { invoiceCopiesUpkeep, type InvoiceCopiesDeps } from './email/inbound/invoice-copies.js';
 import { needsReceiptRoutes } from './routes/needs-receipt.js';
 import { BOOKS_CHECK_ENDPOINTS, booksCheckRoutes } from './routes/books-check.js';
 import { booksCheckJobRoutes } from './routes/books-check-job.js';
@@ -185,6 +205,8 @@ import { afterReceiptSettled, BOOKS_CHECK_JOB_PATH, runBatchJob, sweepBatches, t
 import { InlineDispatcher, type ReadDispatcher } from './receipts/reading/dispatcher.js';
 import type { ReadJobVerifier } from './receipts/reading/oidc.js';
 import { createReceiptReader } from './receipts/reading/reader.js';
+import { createReceiptThumbnailer } from './receipts/thumbnails/thumbnailer.js';
+import type { RenderInWorker } from './receipts/thumbnails/sandbox.js';
 import { createReceiptAiReader } from './receipts/ai/ai-reader.js';
 import type { ReceiptAiModel } from './receipts/ai/model.js';
 import type { ReceiptAiEvents } from './receipts/ai/telemetry.js';
@@ -323,7 +345,7 @@ export interface AppDependencies {
    */
   receiptAiRequester?: ReceiptAiRequester | null;
   /**
-   * MUT-1009: the AI fallback's model (Claude on Vertex AI, or QA's fake under RECEIPT_AI_FAKE). With `receiptAi` and
+   * MUT-1009: the AI fallback's model (Claude on Anthropic's API or Vertex AI, MUT-1319; or QA's fake under RECEIPT_AI_FAKE). With `receiptAi` and
    * `receiptReading`, the read job's AI phase runs. Absent or null = no AI read.
    */
   receiptAiModel?: ReceiptAiModel | null;
@@ -394,6 +416,12 @@ export interface AppDependencies {
    */
   receiptReading?: { ocr: OcrClient; dispatcher: ReadDispatcher } | null;
   /** MUT-441 (R8): checks the read job's Google OIDC token. Null or absent = POST /jobs/v1/receipts/read answers 503. */
+  /**
+   * MUT-1332 (ADR-462, RECEIPT_THUMBNAILS): receipt thumbnails, phase `thumb` of the read job, scheduled by `dispatcher`
+   * (an InlineDispatcher is bound here). Needs `attachments`; made only while `attachmentScan` is on. Null or absent =
+   * none made (existing ones are still served). `render` is index.ts's worker-thread sandbox (a fake in tests).
+   */
+  receiptThumbnails?: { dispatcher: ReadDispatcher; render: RenderInWorker } | null;
   receiptReadVerifier?: ReadJobVerifier | null;
   /**
    * MUT-791 (BANK_STATEMENTS): statements read on the receipts' OCR service (`receiptReading.ocr`), scheduled by their own
@@ -401,6 +429,20 @@ export interface AppDependencies {
    * absent = the /v1/bank-statements routes are not mounted. The job checks the same OIDC token as the receipt read's.
    */
   bankStatements?: { dispatcher: ReadDispatcher } | null;
+  /**
+   * MUT-507 (INVOICE_INBOX, ADR-448): the invoice inbox, read on the receipts' OCR service (`receiptReading.ocr`) and
+   * scheduled by its own `dispatcher` (an InlineDispatcher is bound to the reader here). Needs `receiptReading` and
+   * `attachments`. Null or absent = the /v1/income-invoices routes are not mounted. The job checks the receipt read's OIDC token.
+   * MUT-1294 (ADR-448 decision 29): `forAll` (INVOICE_INBOX_FOR_ALL) opens it to everyone; otherwise (absent or false)
+   * only to people holding the operator's `invoice_inbox` grant.
+   */
+  invoiceInbox?: { dispatcher: ReadDispatcher; forAll?: boolean } | null;
+  /**
+   * MUT-1297 (INVOICE_COPIES, ADR-458): invoice copies by email, beside the inbox (needs `invoiceInbox`). Absent or false:
+   * the /v1/invoice-copies routes are not mounted, `invoice_copies` is never in /v1/me, and the webhook refuses every
+   * copies address (410, the Worker's SMTP refusal).
+   */
+  invoiceCopies?: boolean;
   /**
    * MUT-559 (ACCOUNTANT_ACCESS, ADR-245): accountant grants. Absent or false = every accountant route answers 404,
    * /v1/me has no `clients`, and selectProfile never reads a grant (the server deploys dark).
@@ -418,6 +460,11 @@ export interface AppDependencies {
    * POST /v1/accountant/customers answers 404 (the server deploys dark).
    */
   accountantProvisioning?: boolean;
+  /**
+   * MUT-1352 (ACCOUNTANT_TRIALS, ADR-469): an approved accountant gives the customer a trial at set-up. Absent or null =
+   * off: a set-up with `trial` is refused (422 TRIALS_OFF) and the desk list's `trialPolicy` is null.
+   */
+  accountantTrials?: AccountantTrialConfig | null;
   /** MUT-780 (ADR-350): the phone push path. Absent = push is dark: the register routes answer 404 and nothing is sent. */
   push?: PushService;
   /** MUT-782 (VAT_PERIOD_REMINDERS): VAT period reminders and "all receipts sent". Absent or false = every route and the daily job answer 404. */
@@ -446,6 +493,25 @@ export interface AppDependencies {
   /** MUT-603: the operator's reminder settings (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_*). Absent = off, morning, 1/day, 2/week. */
   reminders?: ReminderServerSettings;
   /**
+   * MUT-1224 (MOMENTS_*, epic MUT-1222): the moments engine and its budget. Absent = engine off with Basel's budget: the
+   * arbiter answers what the old rules would, the ledger is still written, /v1/me names no `moments`.
+   */
+  moments?: MomentsServerSettings;
+  /** MUT-1233 (PRODUCT_NEWS_MAIL, PRODUCT_NEWS_HEBREW): the monthly product-news email. Absent = off: Send sends nothing. */
+  productNews?: { enabled: boolean; hebrew: boolean };
+  /** MUT-1240 (SUPPORT_DESK_ENABLED, ADR-470): the support desk's person-facing routes. Absent = off (404); the operator's desk is always on. */
+  supportDesk?: boolean;
+  /** MUT-1240: where the desk's product events go. Absent = a structured log line (the API has no PostHog client). */
+  supportEvents?: SupportEvents;
+  /** MUT-1244 (SUPPORT_AI_DRAFTS_ENABLED, ADR-471): the model behind support drafts. Absent = drafts off (404). */
+  supportDraftModel?: SupportDraftModel;
+  /** MUT-1244: one draft per operator and thread a minute (a test passes its own). */
+  supportDraftLimiter?: RateLimiter;
+  /** MUT-1244: the published guides drafts lean on (tests pass their own; default the generated copy). */
+  supportGuides?: readonly SupportGuide[];
+  /** MUT-1240: the signed-out Ask's limit per ip. Absent = 5 an hour. */
+  supportPublicLimiter?: RateLimiter;
+  /**
    * MUT-1002: how a person turns the daily check-in mail off (MUT-615's unsubscribe link and headers). Absent = the mail
    * channel is unavailable and the sweep sends push only (an opt-out mail never goes without its unsubscribe).
    */
@@ -461,7 +527,7 @@ export interface AppDependencies {
    */
   emailReceipts?: EmailReceiptsConfig;
   /**
-   * MUT-1073 (ADR-390): the intake for receipts@mtb3a.com. Absent = the webhook and its jobs answer 503 (and 404 while
+   * MUT-1073 (ADR-390): the intake for receipts@mtb3a.cloud. Absent = the webhook and its jobs answer 503 (and 404 while
    * EMAIL_RECEIPTS is off). `secret` is INBOUND_HMAC_SECRET (the Worker's); `verifier` the task's Google OIDC check
    * (defaults to receiptReadVerifier: the same queue service account).
    */
@@ -545,7 +611,7 @@ export interface AppDependencies {
  * Session routes that act on the person, not on an organization (no X-Mutaba3a-Profile). authenticate() selects a
  * profile for every other session route; exported so a test can walk the profile-scoped ones (MUT-559's matrix).
  */
-export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES]);
+export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_MOMENT_ROUTES, ...OPERATOR_PRODUCT_NEWS_ROUTES, ...SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_SUPPORT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES]);
 
 /** MUT-434: requests per minute one agent grant may make on /mcp. */
 export const AGENT_REQUESTS_PER_MINUTE = 120;
@@ -612,9 +678,10 @@ function isLegacyPageVisit(method: string, path: string): boolean {
 // own origin, so a receipt can never script the portal. In dev the local driver's URLs are same-origin ('self').
 // MUT-368: Cloudflare Turnstile on /signup and /recover: its script (explicit render) and its challenge frame. Both
 // directives are spelled out because default-src covers neither once script-src names another origin.
+// MUT-545: base-uri and object-src, which default-src doesn't cover: no injected <base> or plugin content.
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 const STORAGE_ORIGIN = 'https://storage.googleapis.com';
-const PORTAL_CSP = `default-src 'self'; script-src 'self' ${TURNSTILE_ORIGIN}; frame-src 'self' ${TURNSTILE_ORIGIN} ${STORAGE_ORIGIN}; connect-src 'self' ${STORAGE_ORIGIN} https://eu.i.posthog.com ${SENTRY_INGEST_ORIGIN}; img-src 'self' data: ${STORAGE_ORIGIN}; frame-ancestors 'none'; form-action 'self'`;
+const PORTAL_CSP = `default-src 'self'; script-src 'self' ${TURNSTILE_ORIGIN}; frame-src 'self' ${TURNSTILE_ORIGIN} ${STORAGE_ORIGIN}; connect-src 'self' ${STORAGE_ORIGIN} https://eu.i.posthog.com ${SENTRY_INGEST_ORIGIN}; img-src 'self' data: ${STORAGE_ORIGIN}; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'`;
 
 /** A source map: uploaded to Sentry at build time, never served (MUT-149 AC4, D6 layer 3). */
 const isSourceMap = (path: string) => path.endsWith('.map');
@@ -632,7 +699,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.297.0-mut1193';
+export const API_VERSION = '1.326.0-mut1244';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -648,8 +715,15 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const accountantPlan = deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
   const partnerProgram = deps.partnerProgram ?? PARTNER_PROGRAM_OFF;
   const emailReceipts = deps.emailReceipts ?? EMAIL_RECEIPTS_OFF;
+  // MUT-1297: invoice copies ride on the inbox (its items, its gate, its grant).
+  const invoiceInboxOn = Boolean(deps.invoiceInbox && deps.receiptReading && deps.attachments);
+  const invoiceCopiesOn = invoiceInboxOn && (deps.invoiceCopies ?? false);
   const scanOn = deps.attachmentScan ?? false;
-  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), booksCheck: Boolean(deps.booksCheck), accountantPlan, partnerProgram: partnerProgram.on });
+  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, accountantPlan, partnerProgram: partnerProgram.on });
+  // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
+  const momentSettings = deps.moments ?? MOMENTS_OFF;
+  const supportEvents = deps.supportEvents ?? loggedSupportEvents(deps.logger);
+  const momentSwitches = new MomentSwitchCache();
 
   // The store guard reads the request it runs in from here (store-guard.ts).
   app.use('*', contextStorage());
@@ -665,6 +739,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     c.header('Strict-Transport-Security', 'max-age=31536000');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    // MUT-545: the portal uses no camera stream, microphone or location (photos come from a file input), and is
+    // never framed: X-Frame-Options for browsers that predate the CSP's frame-ancestors.
+    c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    c.header('X-Frame-Options', 'DENY');
     const started = Date.now();
     await next();
     const durationMs = Date.now() - started;
@@ -757,8 +835,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-580: the partner's page and the operator's partner routes (GET /v1/join answers {valid:false} instead).
     { endpoints: new Set([...PARTNER_ENDPOINTS, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_TERMS_ADMIN_ENDPOINTS]), on: partnerProgram.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1072: receipts by email (the senders; MUT-1073 adds the inbound webhook to the same switch).
-    // MUT-1073: the inbound webhook, its task and its upkeep, on the same switch (dev-inbound too).
-    { endpoints: new Set([...RECEIPT_EMAIL_ENDPOINTS, ...INBOUND_ENDPOINTS, `POST ${DEV_INBOUND_PATH}`]), on: emailReceipts.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    { endpoints: RECEIPT_EMAIL_ENDPOINTS, on: emailReceipts.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1073: the inbound webhook, its task and its upkeep (dev-inbound too); MUT-1297: invoice copies use the same door.
+    { endpoints: new Set([...INBOUND_ENDPOINTS, `POST ${DEV_INBOUND_PATH}`]), on: emailReceipts.on || invoiceCopiesOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
   ];
   const darkLaunchGate: MiddlewareHandler<AppEnv> = async (c, next) => {
     const endpoint = endpointKey(c);
@@ -791,7 +870,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const sharedJobAuth = jobAuth(deps.jobToken ?? null);
   // The read jobs take Google's OIDC tokens on their own routes, never the shared X-Job-Token.
   // MUT-1073: the inbound email task is a Cloud Task too (Google OIDC on its own route).
-  app.use('/jobs/*', (c, next) => (c.req.path === RECEIPT_READ_JOB_PATH || c.req.path === STATEMENT_READ_JOB_PATH || c.req.path === INBOUND_JOB_PATH || c.req.path === BOOKS_CHECK_JOB_PATH ? next() : sharedJobAuth(c, next)));
+  app.use('/jobs/*', (c, next) => (c.req.path === RECEIPT_READ_JOB_PATH || c.req.path === STATEMENT_READ_JOB_PATH || c.req.path === INCOME_INVOICE_READ_JOB_PATH || c.req.path === INBOUND_JOB_PATH || c.req.path === BOOKS_CHECK_JOB_PATH ? next() : sharedJobAuth(c, next)));
 
   // MUT-61: register CaptureSource as itself before any route references it. The generator otherwise takes the first
   // use it meets as the component; Payment's nullable response field made the shared component nullable, and every
@@ -926,7 +1005,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       turnstile: selfService.turnstile,
     }),
   );
-  app.route('/', accountantCustomerRoutes({ store, settings: sessions, mailer, logger: deps.logger, partnerProgram }));
+  app.route('/', accountantCustomerRoutes({ store, settings: sessions, mailer, logger: deps.logger, partnerProgram, trials: deps.accountantTrials ?? null }));
   // MUT-782 (ADR-343): the client's Done and the accountant's period and review, on the store the routes check themselves.
   app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, accountantPlan, mail: { mailer, logger: deps.logger, settings: sessions } }));
   // MUT-980 (epic MUT-977): the accountant's message templates and preview; `baseStore` for the plan check, as above.
@@ -949,7 +1028,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   app.route('/', reportingRhythmRoutes({ store }));
   app.route('/', periodStatusRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
-  app.route('/', promptRoutes({ store, taxEnvironment: deps.taxAuthority?.client.environment ?? null }));
+  app.route('/', promptRoutes({ store, taxEnvironment: deps.taxAuthority?.client.environment ?? null, moments: momentSettings, momentSwitches }));
+  // MUT-1224 (ADR-441, ADR-442): the moments arbiter, ledger and push plan.
+  app.route('/', momentRoutes({ store, settings: momentSettings, switches: momentSwitches, taxEnvironment: deps.taxAuthority?.client.environment ?? null }));
   app.route('/', meReminderRoutes({ store }));
   app.route('/', meDailyCheckinRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
   app.route('/', integrationRoutes(store, deps.version));
@@ -976,6 +1057,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     metering: true,
     receiptsLibrary: deps.receiptsLibrary ?? false,
     logger: deps.logger,
+    // MUT-507: where the invoice inbox is mounted (below, under the same condition).
+    issuedElsewhereLinks: Boolean(deps.invoiceInbox && deps.receiptReading && deps.attachments),
     // MUT-571/572: hosted only, like the PDF.
     taxAuthority: deps.taxAuthority ? { ...deps.taxAuthority, store, alerts: securityAlerts } : null,
     manualAllocationUrl: deps.manualAllocationUrl ?? null,
@@ -999,7 +1082,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   if (deps.bankStatements && deps.receiptReading && deps.attachments) app.route('/', needsReceiptRoutes(store));
   // MUT-1060: the books check's report, always in the contract; the dark-launch table answers 404 while BOOKS_CHECK is off.
   // FX rates are read and cached on the store beneath the guard.
-  app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger }));
+  app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger, scanning: scanOn }));
   for (const route of PORTAL_ROUTES) app.route('/', route(portalRouteDeps));
   // MUT-325: signed in only, so outside PORTAL_ROUTES; signed out, Your data writes the same file from this device.
   app.route('/', recordsExportRoutes(store, { storage: deps.attachments ?? null, scanning: scanOn, logger: deps.logger }));
@@ -1082,8 +1165,11 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', billingGiftRoutes(store));
   // MUT-731 (ADR-284): the person's Starter choices (continue free, the active business, the trial step shown).
   app.route('/', billingStarterRoutes(store));
-  // MUT-950: the plans' limits (public) and the person's "seen" cursor for their changes.
-  app.route('/', plansRoutes(store));
+  // MUT-950: the plans' limits (public) and the person's "seen" cursor for their changes. MUT-365: with their prices and launch offer.
+  app.route(
+    '/',
+    plansRoutes(store, { checkout: deps.stripe?.checkoutGateway ?? null, planSales: deps.planSales ?? false, logger: deps.logger, ...(deps.offers ? { offers: deps.offers } : {}) }),
+  );
   // MUT-441: the server's reader, on the unguarded store (a job, and the uploader's grant, act for no principal).
   // MUT-1009: the AI fallback's phase of the same job, only where RECEIPT_AI is on and a model is configured.
   const receiptAiReader =
@@ -1121,10 +1207,15 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         })
       : null;
   if (receiptReader && deps.receiptReading?.dispatcher instanceof InlineDispatcher) deps.receiptReading.dispatcher.bind((id, phase) => (phase === 'ai' ? receiptReader.readAi(id) : phase === 'hash' ? receiptReader.readHash(id) : receiptReader.readOne(id)));
-  app.route('/', receiptReadingRoutes({ reader: receiptReader, verifier: deps.receiptReadVerifier ?? null }));
+  const receiptThumbnailer =
+    deps.receiptThumbnails && deps.attachments
+      ? createReceiptThumbnailer({ store: deps.store, storage: deps.attachments, dispatcher: deps.receiptThumbnails.dispatcher, render: deps.receiptThumbnails.render, logger: deps.logger, now, enabled: true, scanning: scanOn })
+      : null;
+  if (receiptThumbnailer && deps.receiptThumbnails?.dispatcher instanceof InlineDispatcher) deps.receiptThumbnails.dispatcher.bind((id) => receiptThumbnailer.make(id));
+  app.route('/', receiptReadingRoutes({ reader: receiptReader, thumbnails: receiptThumbnailer, verifier: deps.receiptReadVerifier ?? null }));
   // MUT-1061: the batch job, on the read queue's OIDC (404 while BOOKS_CHECK is off: the dark-launch table).
   app.route('/', booksCheckJobRoutes({ batch: booksCheckBatch, verifier: deps.receiptReadVerifier ?? null }));
-  // MUT-1073 (epic MUT-1067, ADR-390): receipts@mtb3a.com's intake, on the unguarded store (a job acts for no principal).
+  // MUT-1073 (epic MUT-1067, ADR-390): receipts@mtb3a.cloud's intake, on the unguarded store (a job acts for no principal).
   // Always mounted, like the Resend webhook: unconfigured, the webhook and its jobs answer 503 (404 while the flag is off).
   const inbound = deps.inboundEmail ?? { secret: null, dispatcher: null, production: true };
   // MUT-1088: one box for the intake (seals) and GET /v1/receipt-email (opens).
@@ -1145,6 +1236,25 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     now,
     ...(inbound.renderBody ? { renderBody: inbound.renderBody } : {}),
   };
+  // MUT-1297 (ADR-458): invoice copies' intake. The invoice reader is made further down (with the inbox's routes), so
+  // the read ask is looked up when a copy files.
+  let invoiceReaderRef: InvoiceReader | null = null;
+  const invoiceCopiesDeps: Omit<InvoiceCopiesDeps, 'storage'> = {
+    store: deps.store,
+    resolveTxt: inboundPipeline.resolveTxt,
+    on: invoiceCopiesOn,
+    forAll: deps.invoiceInbox?.forAll ?? false,
+    requestRead: () => {
+      const reader = invoiceReaderRef;
+      return reader ? (record) => reader.requested(record) : null;
+    },
+    mailer,
+    plansLink: inboundPipeline.plansLink,
+    logger: deps.logger,
+    reportError: inboundPipeline.reportError,
+    now,
+    ...(inbound.renderBody ? { renderBody: inbound.renderBody } : {}),
+  };
   /** MUT-1073: an upgrade files the payer's held mail at once (the Stripe sync's plan-change path). */
   const releaseHeldFor = async (payerUserId: string) => (deps.attachments && emailReceipts.on ? releaseHeldEmails({ ...inboundPipeline, storage: deps.attachments }, { subjectKey: userSubjectKey(payerUserId) }) : null);
   app.route(
@@ -1155,6 +1265,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       dispatcher: inbound.dispatcher,
       verifier: inbound.verifier ?? deps.receiptReadVerifier ?? null,
       pipeline: inboundPipeline,
+      copies: invoiceCopiesDeps,
       ipLimiter: inbound.ipLimiter ?? new SlidingWindowRateLimiter(INBOUND_WEBHOOK_POLICY.ipPerMinute),
       trustedProxyHops: sessions.trustedProxyHops,
       ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}),
@@ -1171,6 +1282,26 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   }
   // MUT-436: one budget for starting receipt uploads, whether a person's session or their agent starts them.
   const receiptUploadLimiter = deps.receiptUploadLimiter ?? new SlidingWindowRateLimiter(RECEIPT_UPLOAD_POLICY.perMinute);
+  // MUT-507: the invoice inbox, read on the same OCR service; hosted only (outside PORTAL_ROUTES), and only where turned on.
+  if (deps.invoiceInbox && deps.receiptReading && deps.attachments) {
+    // Slice 6 (ADR-371): the AI fallback's phase of the same job, where RECEIPT_AI is on and a model is configured, as for receipts.
+    const invoiceAi = deps.receiptAi && deps.receiptAiModel ? { model: deps.receiptAiModel } : null;
+    const invoiceReader = createInvoiceReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.invoiceInbox.dispatcher, logger: deps.logger, now, ai: invoiceAi });
+    invoiceReaderRef = invoiceReader;
+    const copiesStorage = deps.attachments;
+    // MUT-1297: the copies upkeep rides the invoice sweep (held mail can wait while INVOICE_COPIES is off; it expires).
+    const copiesUpkeep = async () => {
+      const summary = await invoiceCopiesUpkeep({ ...invoiceCopiesDeps, storage: copiesStorage });
+      if (Object.values(summary).some((n) => n > 0)) deps.logger.info({ event: 'invoice_copies_upkeep', ...summary }, 'invoice copies upkeep');
+    };
+    if (deps.invoiceInbox.dispatcher instanceof InlineDispatcher) deps.invoiceInbox.dispatcher.bind((id, phase) => (phase === 'ai' ? invoiceReader.readAi(id) : invoiceReader.readOne(id)));
+    app.route(
+      '/',
+      incomeInvoiceRoutes(store, { storage: deps.attachments, reader: invoiceReader, verifier: deps.receiptReadVerifier ?? null, uploadLimiter: receiptUploadLimiter, scanning: scanOn, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, receiptsLibrary: deps.receiptsLibrary ?? false, forAll: deps.invoiceInbox.forAll ?? false, upkeep: copiesUpkeep }),
+    );
+    // MUT-1297 (ADR-458): the copies address's settings, beside the inbox, only where INVOICE_COPIES is on.
+    if (invoiceCopiesOn) app.route('/', invoiceCopiesRoutes(store, { forAll: deps.invoiceInbox.forAll ?? false }));
+  }
   // MUT-642: the registry lookup calls data.gov.il, so it's hosted only, outside PORTAL_ROUTES.
   app.route('/', businessLookupRoutes({ registry: deps.registry ?? null, limiter: deps.businessLookupLimiter ?? new SlidingWindowRateLimiter(30) }));
   // MUT-308 (ADR-360): bills are a firm feature and a device never has a firm (B308-16), so hosted only, outside PORTAL_ROUTES.
@@ -1189,6 +1320,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         uploadLimiter: receiptUploadLimiter,
         reading: receiptReader,
         booksCheck: Boolean(deps.booksCheck),
+        // MUT-1336: the selection zip's mint shares the period downloads' limits, budget and ticket.
+        zip: { services: downloadServices, pepper: sessions.pepper },
       }),
     );
   }
@@ -1196,7 +1329,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', publicFxRateRoutes({ rates: deps.fxRates ?? null, ipLimiter: deps.publicFxIpLimiter ?? new SlidingWindowRateLimiter(PUBLIC_FX_POLICY.ipPerMinute), trustedProxyHops: sessions.trustedProxyHops, ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}) }));
   app.route('/', adminRoutes({ store, adminToken: deps.adminToken, keyEnvironment: deps.keyEnvironment }));
   app.route('/', adminOAuthClientRoutes({ store, logger: deps.logger, issuer: sessions.portalOrigin ?? null, localHttp: deps.oauthClientLocalHttp ?? false }));
-  app.route('/', adminUserRoutes({ store, logger: deps.logger, sessions, terms, reporter, mailer, alerts: securityAlerts }));
+  app.route('/', adminUserRoutes({ store, logger: deps.logger, sessions, terms, reporter, mailer, alerts: securityAlerts, push: deps.push ?? DISABLED_PUSH }));
   // MUT-1151 (ADR-420): the incident register and the two-step coverage list.
   app.route('/', adminSecurityRoutes({ store, logger: deps.logger }));
   // MUT-367: the signup review queue (operator; the store guard refuses every principal, as for accountSetup).
@@ -1210,15 +1343,25 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', operatorPilotEndingRoutes(deps.store, sessions.portalOrigin));
   // MUT-1112 (ADR-386): Operator › Consents, the anonymous answer counts, on the same unguarded store behind the same gate.
   app.route('/', operatorConsentRoutes(deps.store));
+  // MUT-1224 (ADR-442): Operator › Moments, the per-moment switch, on the same unguarded store behind the same gate.
+  app.route('/', operatorMomentRoutes({ store: deps.store, logger: deps.logger, settings: momentSettings, switches: momentSwitches }));
+  // MUT-1233: Operator › Product news (draft, preview, Approve, Send), on the same unguarded store behind the same gate.
+  app.route('/', operatorProductNewsRoutes({ store: deps.store, mailer, logger: deps.logger, enabled: deps.productNews?.enabled ?? false, hebrew: deps.productNews?.hebrew ?? false, portalOrigin: sessions.portalOrigin, pepper: sessions.pepper }));
   app.route('/', operatorProvisioningRoutes(deps.store));
   app.route('/', operatorPartnerRoutes({ store: deps.store, settings: sessions, config: partnerProgram, logger: deps.logger }));
   // MUT-735 (ADR-281 §12): the daily usage retention job (/jobs/*, the job token), on the unguarded store.
   app.route('/', usagePruneRoutes({ store: deps.store, logger: deps.logger, storage: deps.attachments ?? null }));
+  // MUT-1232 (ADR-444): the nightly moment goals (/jobs/*, the job token), on the unguarded store.
+  app.route('/', momentsGoalsJobRoutes({ store: deps.store, logger: deps.logger }));
+  // MUT-1230 (ADR-445): the nightly learning job; does nothing while MOMENTS_LEARNING is off.
+  app.route('/', momentsLearnJobRoutes({ store: deps.store, logger: deps.logger, settings: momentSettings }));
+  // MUT-1233: the monthly product-news send as a job route (the job token); the operator's Send runs the same code. Dark while PRODUCT_NEWS_MAIL is off.
+  app.route('/', productNewsSendRoutes({ store: deps.store, mailer, logger: deps.logger, enabled: deps.productNews?.enabled ?? false, hebrew: deps.productNews?.hebrew ?? false, portalOrigin: sessions.portalOrigin, pepper: sessions.pepper }));
   // MUT-767 (ADR-300): the daily sweep of unclaimed provisioned accounts, on the unguarded store.
   app.route('/', accountantSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.accountantProvisioning ?? false, push: deps.push ?? DISABLED_PUSH }));
   // MUT-780 (ADR-351): a signed-in phone's push token.
   app.route('/', pushDeviceRoutes({ store, enabled: (deps.push ?? DISABLED_PUSH).enabled }));
-  app.route('/', attachmentScanJobRoutes({ store: deps.store, storage: deps.attachments ?? null, scanner: deps.attachmentScanner ?? null, enabled: scanOn, logger: deps.logger, ...(deps.attachmentScanTimeoutMs ? { timeoutMs: deps.attachmentScanTimeoutMs } : {}) }));
+  app.route('/', attachmentScanJobRoutes({ store: deps.store, storage: deps.attachments ?? null, scanner: deps.attachmentScanner ?? null, enabled: scanOn, logger: deps.logger, ...(deps.attachmentScanTimeoutMs ? { timeoutMs: deps.attachmentScanTimeoutMs } : {}), ...(receiptThumbnailer ? { onClean: (t) => receiptThumbnailer.requested(t.id) } : {}) }));
   // MUT-1147: the payroll retention sweep (7 years after the end day), daily, on the unguarded store; PAYROLL off answers 404 after the job token.
   app.route('/', payrollJobRoutes({ store: deps.store, storage: deps.attachments ?? null, logger: deps.logger, enabled: Boolean(deps.payroll) }));
   // MUT-1002 (ADR-385): the daily check-in, every 15 minutes.
@@ -1253,7 +1396,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const stripe = deps.stripe
     ? {
         webhookGateway: deps.stripe.webhookGateway,
-        sync: createStripeSync({ store: deps.store, webhookGateway: deps.stripe.webhookGateway, reconcileGateway: deps.stripe.reconcileGateway, ...(deps.stripe.checkoutGateway ? { invoiceTaxNumbers: deps.stripe.checkoutGateway, customerEmails: deps.stripe.checkoutGateway } : {}), ...(taxFollowsAddress ? { taxFollowsAddress } : {}), onSubscriptionChanged: releaseHeldFor, logger: deps.logger, now }),
+        sync: createStripeSync({ store: deps.store, webhookGateway: deps.stripe.webhookGateway, reconcileGateway: deps.stripe.reconcileGateway, ...(deps.stripe.checkoutGateway ? { invoiceTaxNumbers: deps.stripe.checkoutGateway, customerEmails: deps.stripe.checkoutGateway } : {}), ...(taxFollowsAddress ? { taxFollowsAddress } : {}), onSubscriptionChanged: async (payer, change) => {
+            await releaseHeldFor(payer);
+            await sendReceiptsAddressMail({ on: emailReceipts.on, store: deps.store, mailer, logger: deps.logger }, payer, change).catch((err: unknown) => deps.logger.error({ err, code: 'receipts_address_mail_failed' }, 'receipts address mail not sent'));
+          }, logger: deps.logger, now }),
       }
     : null;
   app.route(
@@ -1281,6 +1427,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       planSales: deps.planSales ?? false,
     }),
   );
+  // MUT-1355 (ADR-469): the daily end-of-trial notices for accountant trials, dark unless ACCOUNTANT_TRIALS.
+  app.route('/', accountantTrialMailRoutes({ store: deps.store, mailer, logger: deps.logger, push: deps.push ?? DISABLED_PUSH, portalOrigin: sessions.portalOrigin, enabled: Boolean(deps.accountantTrials) }));
   // MUT-1104: the daily pilot-end mails (job + operator), on the unguarded store like the trial mails.
   app.route(
     '/',
@@ -1296,6 +1444,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       refuseLoopbackLinks: deps.trialMail?.refuseLoopbackLinks ?? false,
       checkout: deps.stripe?.checkoutGateway ?? null,
       ...(deps.offers ? { offers: deps.offers } : {}),
+      push: deps.push ?? DISABLED_PUSH,
     }),
   );
   // MUT-525 (DD8): the daily launch-offer renewal notices (job + operator), on the unguarded store like the trial mails.
@@ -1381,6 +1530,29 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   );
   // MUT-1112 (ADR-386): the person's consent answers (hosted only: the signed-out portal has no account to keep them with).
   app.route('/', consentRoutes(store));
+  // MUT-1240 (ADR-470): the support desk: a person's threads (guarded store) and the signed-out Ask (base store, its own
+  // ip limit and signup's Turnstile verifier), dark unless SUPPORT_DESK_ENABLED; the operator's desk is always on.
+  app.route(
+    '/',
+    supportRoutes({
+      store,
+      baseStore: deps.store,
+      enabled: deps.supportDesk ?? false,
+      settings: sessions,
+      turnstile: selfService.turnstile,
+      publicLimiter: deps.supportPublicLimiter ?? new SlidingWindowRateLimiter(SUPPORT_PUBLIC_PER_IP_PER_HOUR, SUPPORT_PUBLIC_WINDOW_MS),
+      events: supportEvents,
+    }),
+  );
+  app.route(
+    '/',
+    operatorSupportRoutes({
+      store: deps.store,
+      logger: deps.logger,
+      events: supportEvents,
+      drafts: { model: deps.supportDraftModel ?? null, corpus: deps.supportGuides ?? PUBLISHED_GUIDES, limiter: deps.supportDraftLimiter ?? new SlidingWindowRateLimiter(SUPPORT_DRAFTS_PER_MINUTE, 60_000) },
+    }),
+  );
   app.route('/', receiptAiRoutes({ sessionStore: store, store: deps.store, requester: deps.receiptAiRequester ?? receiptAiReader?.requester ?? null }));
   // MUT-571 AC3: the daily Tax Authority re-consent reminders (job + operator), on the unguarded store like the trial mails.
   app.route(
@@ -1535,7 +1707,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         '',
         'PATCH routes require `If-Match: <version>` (optimistic concurrency).',
         '',
-        'Minimum app version (MUT-293): a phone client sends `X-App-Platform: ios|android` and `X-App-Build: <int>` on every request. Below the configured floor for that platform, every endpoint except sign-in (`POST /v1/sessions`, `POST /v1/device-sessions`) and `/health` answers 426 APP_UPDATE_REQUIRED with `details: { platform, minimumBuild }`. Between the floor and the configured recommended build, the request still succeeds but carries `X-Update-Available: true` and `X-Recommended-Build: <int>`. A request with no `X-App-Platform` header (the portal, or any build older than this contract version) is untouched — this is scoped to the phone API only, not enforced against it.',
+        'Minimum app version (MUT-293): a phone client sends `X-App-Platform: ios|android` and `X-App-Build: <int>` on every request. Below the configured floor for that platform, every endpoint except sign-in (`POST /v1/sessions`, `POST /v1/device-sessions`) and `/health` answers 426 APP_UPDATE_REQUIRED with `details: { platform, minimumBuild }`. A sign-in below the floor that would answer 403 TWO_FACTOR_REQUIRED answers that 426 instead (MUT-850: the floor is the first build that can finish a second step). Between the floor and the configured recommended build, the request still succeeds but carries `X-Update-Available: true` and `X-Recommended-Build: <int>`. A request with no `X-App-Platform` header (the portal, or any build older than this contract version) is untouched — this is scoped to the phone API only, not enforced against it.',
         '',
         'Maintenance (MUT-551): while the server\'s maintenance switch is on, every request carrying `X-App-Platform` answers 503 MAINTENANCE, sign-in included, before the minimum-build check. The portal and API keys are untouched.',
         '',
@@ -1603,6 +1775,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       { name: 'Your data', description: 'Download my records: a profile as the records file the signed-out portal restores, and its receipt files (sessions only)' },
       { name: 'Email', description: 'Resend\'s bounce and complaint webhook (MUT-359)' },
       { name: 'Admin', description: 'Operator provisioning: organizations, API keys, users and memberships' },
+      { name: 'Support', description: 'The support desk (MUT-1240): a person asks for help from inside MTB3A, or signed out by email; dark unless SUPPORT_DESK_ENABLED' },
       { name: 'Operator', description: 'The portal\'s operator console (MUT-459): a signed-in operator, a passkey step-up on every write; 404 for everyone else' },
     ],
   });

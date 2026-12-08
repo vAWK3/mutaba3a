@@ -30,6 +30,60 @@
 
 ---
 
+## Invoice inbox (MUT-507, ADR-448)
+
+| Component | Path | Use |
+|---|---|---|
+| `readIssuedInvoice` | `server/src/income-invoices/reading/read-issued-invoice.ts` | Pure: document type, due date, net/VAT/gross, who was billed and the seller check from an OCR read. |
+| `createInvoiceReader` | `server/src/income-invoices/reading/job.ts` | The read job: OCR read, AI phase, sweep and cleanup. |
+| `createAiReadPhase`, `AiReadPort` | `server/src/receipts/ai/ai-phase.ts` | The shared AI read; receipts and the inbox each supply a port. |
+| `createReceiptThumbnailer`, `createRenderSandbox`, `renderThumbnail`, `thumbnailKeyOf`/`removeThumbnail` | `server/src/receipts/thumbnails/` | MUT-1332: receipt thumbnails: the job (CLEAN only, final outcomes), the worker-thread sandbox (index.ts only), the pure renderer, and the browser-safe key helpers. |
+| `matchInvoice`, `suggestionFor` | `server/src/income-invoices/match.ts`, `suggest.ts` | Candidates for an item, pure, and the store-backed suggestion. |
+| `invoiceInboxProfileOf` | `server/src/income-invoices/gate.ts` | Who may use the inbox. |
+| `approveItem`, `approveDaily` | `server/src/income-invoices/approve.ts` | The per-item approve batch. |
+| `incomeInvoices` repository | `server/src/repositories/ports.ts` | The inbox's storage (memory and Prisma). |
+
+## Moments learning (MUT-1230, ADR-445)
+
+| Component | Path | Use |
+|---|---|---|
+| `learnProfile`, `rhythmAllows`, `usableProfile`, `multiplierOf`, `parseProfile` | `server/src/moments/learn.ts` | Pure: a person's rhythm, budget multiplier and push hour from entries and ledger rows; the batcher's discovery window; the stored profile as the arbiter may use it. |
+| `runLearning` | `server/src/moments/learn-run.ts` | The nightly run over `MomentProfileRepository`, 500 per batch, idempotent. |
+| `learnedOf` | `server/src/moments/learned.ts` | The multiplier and rhythm the arbiter applies (1 and null while off). |
+| `MomentProfileRepository`, `MomentsRepository.rowsOfUsers` | `server/src/repositories/ports.ts` | The stored profile and the job's batch pick. |
+| `PersonLookup` | `src/hosted/pages/operator/OperatorMomentsPage.tsx` | Read-only learned values for one address in Operator > Moments. |
+
+## Moments holdout, goals and operator view (MUT-1232, ADR-444)
+
+| Component | Path | Use |
+|---|---|---|
+| `inHoldout`, `holdoutRow`, `holdoutBucket` | `server/src/moments/holdout.ts` | Who is held out (hash, unstored) and the one `suppressed` row that marks it. |
+| `runGoals`, `GOAL_RULES` | `server/src/moments/goals.ts` | Nightly goal rows per cohort from a `GoalFactsRepository`. |
+| `momentStats` | `server/src/moments/aggregates.ts` | The 30/90-day numbers of one moment, null rates under `MIN_PEOPLE`. |
+| `MomentsRepository.aggregatesSince`, `rowsSince`; `GoalFactsRepository` | `server/src/repositories/ports.ts` | One GROUP BY for the operator view; when people did things. |
+| `OperatorMomentsPage`, `useOperatorMoments` | `src/hosted/pages/operator/`, `src/hosted/data/operatorMomentsQueries.ts` | Operator > Moments: `RowGroup` + `RowSwitch` rows, `SegmentedControl` for 30/90 days. |
+
+## Moments arbiter, portal (MUT-1226, ADR-443)
+
+| Component | Path | Use |
+|---|---|---|
+| `MomentsProvider` | `src/hosted/moments/MomentsProvider.tsx` | Wraps the shell; runs the engine only when `features.moments` is on and the portal is signed in. |
+| `useMoment(slot, request)` | `src/hosted/moments/useMoment.ts` | TanStack query of `GET /v1/me/moments/next` for a slot. |
+| `useMomentGate(id)` / `useMomentRendered(id, drawn)` | `src/hosted/moments/momentGate.ts` | A moved ask draws only when chosen (always true with the arbiter off); reports it is on screen for the 1 s `shown` rule. |
+| `answerMoment(id, answer)` | `src/hosted/moments/momentLedger.ts` | The one way a moved ask answers (events outbox). |
+| `PORTAL_MOMENTS` | `src/hosted/moments/portalMoments.ts` | What the portal can draw, its slots and drawer rule; held to the catalog by a test. |
+
+## Save confirmation (MUT-628)
+
+| Component | Path | Use |
+|---|---|---|
+| `SaveMomentHost` / `presentSaveMoment` | `src/hosted/components/SaveMoment/` | The portal's full-screen save confirmation (art, "[amount] for [profile] as [type]", 6 s Undo, Confirm, Done). A drawer calls `useHeldCreate()(request)` instead of awaiting its create; resolves `saved` or `undone`. Expense and income only; `registerAfterSave` is the `after_save` slot (MUT-1226). |
+| `TipNotice` / `TipSaveCardHost` | `src/hosted/moments/TipCard.tsx` | MUT-1248: the arbiter's tip, drawn from one body two ways: Home's grown notice (idle slot) and the card after a save (after_save slot, bottom inline-start, shell, after `main`). Art, title, body, Show me how, Not now, Fewer like this (+ ✕ on the card); settle height motion; never takes focus. |
+| `TipFrame` | `src/hosted/moments/TipFrame.tsx` | MUT-609: the body a tip and the invite offer share (container, settle motion, landmark, ✕, Esc, focus rules); the caller passes art, title, optional body and the actions. |
+| `InviteAccountantOffer` | `src/hosted/moments/offers/InviteAccountantOffer.tsx` | MUT-609: the `ask.invite_accountant` card/notice: title with the period, Invite (accept, then the invite drawer), Not now (later), I don't have an accountant (stop); D2 art. Drawn by `TipCard`'s hosts. |
+| `useTipAnswers` | `src/hosted/moments/useTipAnswers.ts` | MUT-1248: a tip's answers through the moments ledger; Fewer like this closes it and offers a 5 s Undo toast (`undoMoment`). |
+| `HeldCreate` | `.../SaveMoment/heldCreate.ts` | A request sent once on Confirm / timeout, never after Undo, by keepalive on `pagehide`. |
+
 ## Signup and Home (MUT-788)
 
 - `SignupChoiceStep` (`src/hosted/pages/auth/SignupChoiceStep.tsx`): the two-tile choice on `/setup`. Tiles use the generated `ChoiceBusinessIcon` / `ChoicePrivateIcon`.
@@ -1428,7 +1482,7 @@ const { q, sort, dir } = useMemo(() => resolveClientsSearch(search), [search]);
 
 ### SearchInput
 **Location**: `src/components/filters/SearchInput.tsx`
-**Purpose**: Debounced search input.
+**Purpose**: Debounced search input. MUT-895: named by its placeholder text (`aria-label`), so tests and specs find it with `getByLabel`; the clear button is named `common.clearSearch`.
 
 ```tsx
 <SearchInput
@@ -1850,19 +1904,21 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 | `components/ClientPicker.tsx`, `ProjectPicker.tsx` (MUT-44) | `EntityTypeahead` fed by the read-only `useCustomerDirectory`/`useProjectDirectory`; no create-new branch (MUT-42 D6: existing org records only) | `ExpenseDrawer` |
 | `components/ClientBusinessDetails.tsx` (MUT-642) | The client's VAT/company number and address card; `useBusinessLookup` fills the registry name and an empty address, `useUpdateCustomer` saves (If-Match); `completeNumber()` (customerQueries) reads 9 digits | `ClientDetailPage` |
 | `pages/invoicing/InvoicingSetupPage.tsx` (MUT-646) | You › Profiles › Invoicing: the intro cards, then `Letterhead` (the numbered regions are the steps) beside the open step's form (`InvoicingSteps.tsx`); progress from `useIssuingSetup` (`data/issuingQueries.ts`) | router `/p/:id/you/invoicing` |
-| `components/InvoicingEntryRow.tsx` (MUT-646) | The way into the invoicing setup; shown only when `GET /v1/issuing/setup` answers | `YouProfiles` |
+| `components/InvoicingEntryRow.tsx` (MUT-646) | The way into the invoicing setup; shown when `GET /v1/issuing/setup` answers or (MUT-1296) the invoice inbox serves the profile; sub-line «In another system» while the profile issues elsewhere | `ProfileSheet` (was `YouProfiles`) |
 | `components/IssueDocumentDrawer.tsx` (MUT-570) | Issue a document: client, type, lines, payment, live preview totals, draft PDF; `IssueStart` prefills (receipt for a tax invoice, credit note, similar, a client) | `IssuedDocumentsPage`, `IssuedDocumentPage` |
 | `components/AttachExternalInvoiceDrawer.tsx` (MUT-647) | Attach an invoice issued elsewhere: choose or drop the file, the server reads it, confirm or correct (amount mismatch said, never blocking); an attached one opens its file or is removed | `ExternalInvoiceColumn` |
 | `components/ExternalInvoiceColumn.tsx` (MUT-647) | `useExternalInvoiceColumn`: the Document column (Attach / Issued elsewhere), the row file drop, and the drawer, where issuing is on | `ReceivablesList`, `PaymentsList` |
 | `pages/views/IssuedDocuments.tsx` (MUT-570) | Documents › Issued list and the document page; `docTypeIcons.tsx` maps each type to its M icon | router `/p/:id/documents/issued[/:documentId]`, `ClientDetailPage` |
-| `components/ReceiptUploader.tsx` (MUT-44) | `ReceiptUploader` (start → PUT the signed URL → complete; PDF/JPEG/PNG, 10 MB, 10-receipt cap counting only READY). Signed out (MUT-287) the server signs `local-blob:` and the file goes to this device (`localFiles.put`); download passes the filename. MUT-491: uploads one at a time, each listed until it lands (failed: Upload again, Remove, no toast); `incoming` files from a new expense, `onIncomingSettled(failedNames)` once | `ExpenseDrawer` (edit mode) |
-| `components/ReceiptPickButton.tsx` (MUT-491) | `ReceiptPickButton` (hidden multi-file input, `checkReceiptFile` per file, first problem toasted, files past `room` named with FSI isolates), `QueuedReceipts` (a new expense's picks with Remove, controlled), `MAX_RECEIPTS_PER_EXPENSE` | `ReceiptUploader`, `ExpenseDrawer` (create) |
+| `components/ReceiptUploader.tsx` (MUT-44) | `ReceiptUploader` (start → PUT the signed URL → complete; PDF/JPEG/PNG, 10 MB, 10-receipt cap counting only READY). Signed out (MUT-287) the server signs `local-blob:` and the file goes to this device (`localFiles.put`); download passes the filename. MUT-491: uploads one at a time, each listed until it lands (failed: Upload again, Remove, no toast); `incoming` files from a new expense, `onIncomingSettled(failedNames)` once. MUT-1328: `canRefile` shows `ReceiptRefileMenu` beside Delete | `ExpenseDrawer` (edit mode) |
+| `components/ReceiptRefileMenu.tsx` (MUT-1328) | `ReceiptRefileMenu`: Move on a receipt row, a `usePopover` menu with Back to To review, a filter and the profile's other expenses (first page of `useExpenses`); `useRefileReceipt` (receiptQueries) refreshes both expenses, the list and the library | `ReceiptUploader` |
+| `components/ReceiptPickButton.tsx` (MUT-491) | `ReceiptPickButton` (hidden multi-file input, `checkReceiptFile` per file, first problem toasted, files past `room` named with FSI isolates), `QueuedReceipts` (a new expense's picks with Remove, controlled; MUT-895: a `role="group"` named by its Receipts heading, as is `ReceiptUploader`'s section), `MAX_RECEIPTS_PER_EXPENSE` | `ReceiptUploader`, `ExpenseDrawer` (create) |
 | `data/receiptUpload.ts` (MUT-491) | `uploadReceiptFile({ start, complete, remove }, file)` (one cleanup rule: delete after a failed PUT or a 4xx complete), `uploadExpenseReceipt`, `uploadLibraryReceipt`, `putToSignedUrl` (moved from expenseQueries) | `receiptQueries.ts` |
 | `data/download.ts` (MUT-287) | `downloadNavigator.open(url, filename)` (signed URL: top-level navigation; `local-blob:`: object URL + `<a download>`), `localFiles.put`/`read` (the local backend's receipt files) | `ReceiptUploader`, `DocumentsList`, `expenseQueries.putToSignedUrl` |
 | `components/expenseApiErrors.ts` (MUT-44) | `applyExpenseApiError` (MUT-42's `VALIDATION_FAILED`/`CONFLICT` reasons → `setError(..., {type:'manual'})` or a toast) | `ExpenseDrawer` |
 | `components/Brand.tsx`, `Icons.tsx` | `Wordmark`, `LanguageSwitch` (explicit, persisted), `InfoIcon`, `AlertIcon`, `LockIcon` | sign-in, shell |
 | `shell/` | `HostedShell` (MUT-426, ADR-195: the floating chrome, Reports corner icon → the pill of four destinations lit by `destinationOf` → `YouIsland`, over `<main>`), `destinations` (MUT-424, ADR-192: `DESTINATIONS`, `destinationOf`, `destinationPath`, `NO_DESTINATION`; pure), `YouIsland` (MUT-426: the profile name + ringed avatar, a link into You with `from`/`back`, lit on You; `RING_COLORS`, `ringColorOf`), `pageMotion` (MUT-426 D6: `depthOf`, `pageMotionOf`, `viewTransitionOption`, `supportsViewTransitionTypes`; pure), `youRoutes` (`YOU_PARTS`, `youPath`, `isYouPath`, `sectionOf`, `parseYouSearch` with `from` and `back`, `switchTarget`, `islandTarget`), `initialsOf`, `usePopover` (the portal's twin of `useMenuButton`, which it may not import; groups use it) | `ProfileLayout` |
-| `pages/you/` (MUT-425, ADR-187) | `YouPage({ part, profile, search })` with `YouProfiles`, `YouAccount`, `YouApp`: the page that replaced the switcher and the account menu; every row opens the shell's drawers by URL key | router (`/p/:id/you…`, `/you…`) |
+| `pages/you/` (MUT-425, ADR-187; MUT-1389) | `YouPage({ part, profile, search })` with `YouAccount`, `YouNotifications`, `YouApp`, `YouHelp` (Guides; MUT-1384 adds Ask and Your questions): the person's page; every row opens the shell's drawers by URL key. `YouProfiles` is gone: its rows are `ProfileSheet` | router (`/p/:id/you…`, `/you…`) |
+| `shell/ProfileChip.tsx`, `shell/ProfileSheet.tsx`, `shell/profileSwitch.ts` (MUT-1389, ADR-472) | `ProfileChip({ profile, glance })` (a dialog button, `●` name `▾`), `ProfileSheet({ active })` (`?profiles=1`: profiles with one mark, This profile, New and Manage profiles), `switchTarget(pathname, targetId, target)` (keeps the section); `profileMarkOf` in `data/profileRules.ts` | `HostedShell`, Sharing/Employees/Invoicing back links (`profileSheetPath`) |
 | `components/YouRows.tsx` (MUT-425) | `RowGroup`, `RowButton` (`inert` = focusable but does nothing, `current`, `tone`), `RowLink` (new tab), `RowNavLink` (MUT-424: a router link row with a bidi-mirrored ›; MUT-527: `search` for deep links), `RowSwitch` (`role=switch`; MUT-462: `sub`, `busy`, `inert`), `RowNote` | You page, `MalafatRows`, `UsageSwitchRow`, `AppDownloadRows`, the operator account page (MUT-461/462) |
 | `components/ProfileKindLine.tsx` (MUT-425, eng D9) | the kind and shared cue under a profile's name (`useProfileKind`) | You › Profiles, Manage profiles |
 | `components/ProfileLogo.tsx` (2026-11-28) | the profile's issuer logo (MUT-646) at 28px before its name; reads `GET /v1/issuing/setup` `hasLogo`; nothing when signed out, personal, or without a logo | You › Profiles, Manage profiles |
@@ -1937,7 +1993,8 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 |---|---|
 | `shell/AccountDrawers.tsx` | Mounts account-level drawers (`?changePassword=`), a sibling of `ProfileDrawers` so account concerns don't grow that one's unrelated scope; same `go()`/URL-merge pattern, same `ProfileDrawerSearch` key registry (one shared overlay-key set every page's `useReplaceSearch` already carries forward). |
 | `analytics/portalAnalytics.ts` (MUT-155) | `usePortalUsage` (zustand: `choice` `on`/`off`/`null`/`unavailable`, `owner`), `syncPortalUsage(userId)`, `choosePortalUsage(choice, prompt)`, `endPortalUsage()`, `trackPortal(event, props)`. The only portal module that loads posthog-js (lint-enforced); it loads the SDK and `lib/analytics/posthogConfig` together, lazily, after a yes. |
-| `consent/ConsentAsk.tsx` `ConsentAsk({ entry, onAnswer })`, `consent/useUsageAsk.ts`, `consent/catalog.ts` (MUT-1115, replaces `UsagePrompt`) | The consent engine's drawer (portal form B): a non-modal `aside` from the inline-end edge (a bottom panel under 600px), art, title, ✓ and ✗ lists from the catalog, two equal buttons; only an answer closes it. Shown by `HostedShell` on Home when the server's `consents` says ask. |
+| `consent/ConsentAsk.tsx` `ConsentAsk({ entry, onAnswer, over?, busy? })`, `consent/useUsageAsk.ts`, `consent/catalog.ts` (MUT-1115, replaces `UsagePrompt`) | The consent engine's drawer (portal form B): a non-modal `aside` from the inline-end edge (a bottom panel under 600px), art, title, ✓ and ✗ lists from the catalog, two equal buttons; only an answer closes it. Shown by `HostedShell` on Home when the server's `consents` says ask. MUT-1253: plain `points` (an agreement) render as a plain list; art and lists only when the entry has them; `over` lifts it above a drawer (z 220); `busy` disables both buttons. |
+| `consent/useReceiptAiAgreement.tsx` `useReceiptAiAgreement({ source, onError })` → `{ request, refused, sheet }`, `isAgreementRefusal(error)`; `catalog.ts` `RECEIPT_AI_AGREEMENT`, `acceptedNow(entry, consents)` (MUT-1253) | The AI reading agreement before turning AI reading on: `request(turnOn)` turns on at once when /v1/me `consents` holds a yes to the current `receipt_ai`, otherwise opens `ConsentAsk` (portalled to `body`, `over`); Agree records the yes then calls `turnOn`; Not now sends nothing; `refused` (a 409 AI_AGREEMENT_REQUIRED) asks again. Used by `ReceiptAiSwitchRow` (`settings`) and `ReceiptAiOffer` (`prompt`). |
 | `components/UsageSwitchRow.tsx` (MUT-155; was `UsageMenuItem`, MUT-425) | "Share anonymous usage" switch on You › App; absent on a build with no key. |
 | `components/ChangePasswordDrawer.tsx` | Current + new password, reusing `setupLink.ts`'s `passwordProblem`/`NEW_PASSWORD_POLICY` and field shape (visible rule hint, inline refusal before any request). A wrong current password is a banner (account doesn't recognise it), not a field error. |
 
@@ -2146,7 +2203,7 @@ await importProfileFile(file, existing ? { mode: 'merge', profileId: existing.id
 Tests: `src/hosted/pages/__tests__/destinations.test.tsx`; QA `portal.shell.one-level-in`.
 
 ### SectionTabs — `src/hosted/components/SectionTabs.tsx`
-**Purpose**: sub-pages of one section as underlined router links in a labelled `<nav>`, `aria-current="page"` on the lit one (17A). Props: `label`, `tabs: { to, label, exact?, search? }[]` (`exact` for the parent route's own tab; `search` carried by the link, MUT-425's `from`), `variant?: 'underline' | 'segmented'` (MUT-425: the You page's Profiles · Account · App pill). Not a tablist: each tab is a route. `useExpensesTabs()` (ExpenseGroupsList.tsx) builds Expenses · Groups.
+**Purpose**: sub-pages of one section as underlined router links in a labelled `<nav>`, `aria-current="page"` on the lit one (17A). Props: `label`, `tabs: { to, label, exact?, search? }[]` (`exact` for the parent route's own tab; `search` carried by the link, MUT-425's `from`), `variant?: 'underline' | 'segmented'` (MUT-425: the You page's Account · Notifications · App · Help pill). Not a tablist: each tab is a route. `useExpensesTabs()` (ExpenseGroupsList.tsx) builds Expenses · Groups.
 Tests: `src/hosted/pages/__tests__/ExpenseGroups.test.tsx` (aria-current on both routes).
 
 ### DayBars — `src/hosted/components/groups/DayBars.tsx`
@@ -2801,6 +2858,59 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 
 | `src/hosted/components/CategoriesDrawer.tsx` | MUT-964: expense category editor (list, New, Edit panes; archive in place); mounted from `?categories=` in `shell/ProfileDrawers.tsx` | `<CategoriesDrawer profileId pane onPane onList onNew onClose />` |
 | `src/hosted/components/MadeInCaption.tsx` | MUT-964: plain "From Malafat" second line on a Malafat-made row | `<MadeInCaption madeIn={row.madeIn} />` |
-| `src/hosted/components/ReceiptAiSwitchRow.tsx` | MUT-1011: You › App switch "Read receipts with AI" with the consent line and the month's count; renders nothing unless `me.receiptAi.available` | `<ReceiptAiSwitchRow />` in `pages/you/YouApp.tsx` |
+| `src/hosted/components/ReceiptAiSwitchRow.tsx` | MUT-1011: You › App switch "Read receipts with AI" with the month's count; renders nothing unless `me.receiptAi.available`. MUT-1253: turning on goes through `useReceiptAiAgreement` (the one-line consent line went to the agreement) | `<ReceiptAiSwitchRow />` in `pages/you/YouApp.tsx` |
 | `src/hosted/components/ReceiptAiOffer.tsx` | MUT-1011: the review's one-line "Fill the gaps with AI" (Read / Not now) for a receipt with a gap | `<ReceiptAiOffer profileId receipt />` in `pages/views/ReceiptReview.tsx` |
 | `src/hosted/pages/members/MemberRow.tsx` | `MemberRow` (a member or a pending invitation: role select, Remove / Revoke / Leave in place, Resend) | Firm › Members (MUT-1130) |
+| `src/hosted/pages/operator/OperatorProductNews.tsx` | MUT-1233: Operator › Product news (issue rows, preview per language, Approve and Send through `OperatorConfirm`, a `Drawer` to write); reuses `RowGroup`, `RowButton`, `RowSwitch`, `SegmentedControl`, `useOperatorRun` | route `/operator/product-news` |
+| `src/hosted/components/invoices/InvoiceSheet.tsx` | MUT-509: Income › Invoices' sheet (rows, daily-total rows, filter chips with counts, checks, action choice, J/K keys, the approve bar) on `HostedTable` | `<InvoiceSheet profileId view items dailyGroups filter onFilter onOpen receiptsLibrary writable online />` in `InvoicesPage` |
+| `src/hosted/components/invoices/InvoiceCell.tsx` | MUT-509: a sheet cell corrected in place (text button → input; Enter/blur saves with If-Match; Escape keeps) | `<InvoiceCell profileId item field="number" label>{shown}</InvoiceCell>` |
+| `src/hosted/components/invoices/InvoiceReviewDrawer.tsx` | MUT-509: one invoice beside its original in a wide drawer (fields as read, Owed/Received, matches, client, Approve/Attach and next, Discard, Move to Receipts) | `?invoice=<id>` on `InvoicesPage` |
+| `src/hosted/components/invoices/InvoicePreviewPopover.tsx` | MUT-509: `InvoicePreviewTrigger`, the original on hover (300 ms) or focus, asked for only then | the sheet's Document cell |
+| `src/hosted/components/invoices/InvoiceDropStrip.tsx`, `InvoiceUploadList.tsx` | MUT-509: drop or choose invoices; one row per file (Waiting, Uploading %, Checking, Reading, Read, Failed + Try again), folding to «N invoices added» | `InvoicesPage` with `useInvoiceFiles` |
+| `src/hosted/components/invoices/InvoiceCopiesRow.tsx` | MUT-1297: the copies address's one row at the top of Income › Invoices (address LTR + Copy; off reads Off) and the host of its drawer (`?copies=1`) | `<InvoiceCopiesRow search setSearch />` as `InvoicesPage`'s `top`, from the router |
+| `src/hosted/components/invoices/InvoiceCopiesDrawer.tsx` | MUT-1297: the copies drawer (`CopyField`, On, Replace address with `InPlaceConfirm`, Recent emails with outcome chips; a row opens its first item) | `<InvoiceCopiesDrawer profileId onClose onOpenItem />` |
+| `src/hosted/data/invoiceCopiesQueries.ts` | MUT-1297: `useCopiesMayShow`, `useInvoiceCopies`, `useInvoiceCopyEmails`, `useSetInvoiceCopiesEnabled`, `useReplaceInvoiceCopiesAddress`, `copyEmailToneOf` (keys under the inbox's) | the row, the drawer, `IssuesElsewhereSection` |
+| `src/hosted/format/dates.ts` `formatInstantTime` | MUT-1297: an instant's day and time in the viewer's zone | Recent emails |
+| `src/hosted/data/useScanAllowance.ts` | MUT-509: the scan limit and gift rules for any upload (extracted from `useReceiptFiles`) | `useReceiptFiles`, `useInvoiceFiles` |
+| `src/hosted/data/signedFile.ts` | MUT-509: `useSignedFile` — a signed URL cached until a minute before it expires | `useReceiptDownload`, `useIncomeInvoiceFile` |
+| `Drawer size="wide"`, `ReceiptPreview source="invoice"`, `ClientPicker onCreateDeferred` | MUT-509 extensions: a wide review drawer; the original of an inbox item; "Add client «name»" handed back to be created with the caller's save | the review drawer |
+
+| `src/hosted/pages/check/BooksCheck.tsx` | `BooksCheck` (the books-check report: groups, detail pane, Fix all, Undo toasts, Dismissed list, first/running/empty/error/offline/teaser states; `readOnly` and `accountant` modes), `BooksCheckParts` (`ReportGroup`, `ReportRow`, `SideCard`, `CandidateList`, `StateScene`), `BooksCheckPage` (`BooksCheckPage`, `ClientBooksCheckPage`) | Spent › Books check, Client books › Books check (MUT-1062) |
+| `src/hosted/components/BooksCheckBatchBanner.tsx` | `BooksCheckBatchBanner` («{m} matched · {n} need you», View) over `data/booksCheckBatch.ts` | Receipts (MUT-1062) |
+| `src/hosted/pages/check/ReviewMatch.tsx` | `ReviewMatchGate` (the receipt review's one question: match with pager, copy, pair, free-plan line, recall line after No; children get `pair` for `fileWith`) over `lib/booksCheckView.ts` (`reviewMatchOf`, `libraryFlagOf`) | Receipt review (MUT-1053/1054) |
+| `src/hosted/components/ReceiptCard.tsx` | the books-check chip (`libraryFlagOf`) | Receipts library (MUT-1054) |
+| `src/hosted/pages/home/BooksCheckGroup.tsx` | `BooksCheckGroup` (a count on Home's Waiting lane) | Home (MUT-1062) |
+| `src/hosted/components/SectionTabs.tsx` | `SectionTab.icon` (a mark before the label) | Expenses tabs: Books check (MUT-1062) |
+## shops/index.ts — readShopOrder (MUT-1074)
+Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, eBay): total, currency, vendor, order number. Used by `readBody` after schema.org markup. Reuse for any new shop (add a table row); do not write a second order reader.
+
+- `EmailSourceMark` (src/hosted/components): email icon, words on hover/focus/tap; `interactive` = button, else labelled image for use inside links. `ForwardScene` (landing): the D4/D5 art.
+
+Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, eBay, MUT-1307: Decathlon, Microsoft, Apple, Trezor, government payments): total, currency, vendor, order number. Used by `readBody` after schema.org markup. Reuse for any new shop (add a table row); do not write a second order reader.
+
+- `BooksCheckSection` (src/pages/landing/components, MUT-1064): the website's Books check block; shows only while `useLandingDoors().booksCheck`; plain-file hero art with light, dark and rtl twins chosen by CSS (`prefers-color-scheme`).
+
+## MUT-1296 — "We issue invoices in another system" (ADR-457)
+| Where | What | Used by |
+|---|---|---|
+| `src/hosted/data/issuingQueries.ts` | `issuesElsewhere(profile)`: the one client rule (`profile?.issuesInvoicesElsewhere === true`); every Issue entry point checks it | issuedQueries, setupHint, HomeTodo, ReceivablesList, PaymentsList, DocumentsDuePage, IssuedDocuments, DocumentsPreferenceField, incomeTabs, the setup page |
+| `src/hosted/pages/invoicing/IssuesElsewhereSection.tsx` | `IssuesElsewhereSection({ profile })`: RowGroup «Invoices» + RowSwitch over `useUpdateProfile`; pending value while saving, failure line and `/v1/me` re-read, inert for non-owners; the MUT-1297 row joins this group | `InvoicingSetupPage` |
+| `src/hosted/pages/home/InvoicesToReviewGroup.tsx` | `InvoicesToReviewGroup({ profileId, count })`: Home's «Invoices to review · N» on `HomeGroup`, See all → `/owed/invoices`, no amounts | `HomeTodo` (in To issue's place) |
+| `src/hosted/data/incomeInvoiceQueries.ts` | `useInboxWhileElsewhere(profile \| null)`: the inbox state asked only while the switch is on (no extra counts call otherwise) | `HostedShell` (incomeFirst), `HomeTodo` |
+| `src/hosted/shell/destinations.ts` | `destinationPath(id, destination, { incomeFirst })`: Income → `/owed/invoices` | `HostedShell` |
+
+| `components/ReceiptDateChip.tsx` (MUT-1334) | `ReceiptDateChip`: one date filter as a chip with its remove button; a popover from the chip (>= 1024 px) or a bottom sheet; presets with real ranges, custom From/To (`DateInput`), No date yet (kind `inv`). Panel is a group of menu items, never `role="dialog"` | `ReceiptFilterBar` |
+| `components/ReceiptFilterBar.tsx` (MUT-1334) | `ReceiptFilterBar` (the two chips and, below 1024 px, a Sort menu on `MoreActionsMenu`), `ReceiptCountLine` ("N receipts", Clear filters, a `trailing` slot for MUT-1333's Download these N) | `ReceiptsGallery` |
+| `components/ReceiptsTable.tsx` (MUT-1334) | `ReceiptsTable`: the wide receipts list on `HostedTable` (sortable Invoice date header with `aria-sort`, vendor link, amount in its own currency, status, row ⋯) | `ReceiptsGallery` |
+| `data/receiptFilters.ts`, `lib/receiptDatePresets.ts` (MUT-1334) | the URL model's helpers (`receiptListFilters`, `withInvoice`, `withAdded`, `withoutFilters`, `filterKinds`) and the presets (`resolvePreset`, `rangeOf`, `rangeLabel`); `HostedTable` gained `Column.ariaSort`, node headers and `rowAttrs` | the Receipts page |
+
+| `components/ReceiptSelectionBar.tsx` (MUT-1333) | `ReceiptSelectionBar`: the floating bar at the bottom while receipts are picked (count live region, Select all N, Clear, Download zip, over-200 notice, over-500 MB notice, failure with Try again); stays mounted and slides away | `ReceiptsGallery` |
+| `data/receiptSelection.ts`, `data/receiptZip.ts` (MUT-1333) | `useReceiptSelection(key, loaded)` (pure `selectionReducer`), `useReceiptsZip(profileId, signature)`, `zipFilterOf`, `zipProblemOf`; `ReceiptCard` gained `select`, `ReceiptsTable` gained `select` (checkbox column) | the Receipts page |
+
+## PricingSection (website) and `src/lib/pricing/plans.ts` (shared) — MUT-365
+**Purpose**: the plans and their prices on the landing (`src/pages/landing/components/PricingSection.tsx`, data from `usePlans()`), and the helpers the portal's /signup picker shares: `fetchPlans` (GET /v1/plans, CORS-simple, null on any doubt), `yearlySaving` / `launchSaving` (against monthly × 12, rounded down), `firstCurrency` (₪ only in Asia/Jerusalem), `formatPlanPrice` (no .00), `RECOMMENDED_PLAN` (Solo). Never adds VAT (ADR-467). Imports neither portal nor server code.
+Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/PricingSection.test.tsx`; QA `web.landing.pricing*`.
+
+
+### useCanIssue / canIssueOn (MUT-1260)
+`src/hosted/data/issuingAccess.ts`: whether the member issues documents and cancels a payment request on a profile (owned, or role BOOKKEEPER) and the plan is writable. Used by IssuedDocuments and DocumentsDuePage; settings screens keep `profile.owned`. Server twin: `canIssueOn` in `personal-profile.ts` and `issuingProfileOf(…, 'read'|'issue'|'settings')`. Test: `data/__tests__/issuingAccess.test.ts`.

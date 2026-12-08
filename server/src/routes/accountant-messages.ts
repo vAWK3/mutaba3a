@@ -118,6 +118,12 @@ const NOT_FOUND = () => new ApiError('NOT_FOUND', 'Not found');
 
 type SendView = z.infer<typeof MessageSendSchema>;
 
+/** When push and email wait for the morning: the next 08:30 for a time in quiet hours, else null. */
+const holdOf = (at: Date): string | null => {
+  const sendable = nextSendableAt(at);
+  return sendable.getTime() > at.getTime() ? sendable.toISOString() : null;
+};
+
 const sendView = (s: AccountantMessageSendRecord): SendView => ({
   id: s.id,
   status: s.status,
@@ -132,6 +138,7 @@ const sendView = (s: AccountantMessageSendRecord): SendView => ({
   createdAt: s.createdAt.toISOString(),
   sentAt: s.sentAt?.toISOString() ?? null,
   cancelledAt: s.cancelledAt?.toISOString() ?? null,
+  holdUntil: holdOf(s.scheduledFor),
 });
 
 /** The reader's view: a closed set of keys, nothing about any other recipient (pinned by a test). */
@@ -240,6 +247,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
           count,
           recipients: books.map((b) => ({ profileId: b.profileId, name: b.name, locale: b.locale, missing: b.missing, channels: b.channels, excluded: b.excluded })),
           cap: { used: cap.used, scheduledThisMonth: cap.scheduledThisMonth, limit: cap.cap, after: cap.used + cap.scheduledThisMonth + count },
+          holdUntil: holdOf(sendAt),
         },
         200,
       );

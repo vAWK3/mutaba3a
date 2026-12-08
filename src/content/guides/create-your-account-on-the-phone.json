@@ -1,0 +1,26 @@
+{
+  "id": "create-your-account-on-the-phone",
+  "surfaces": ["web"],
+  "title": { "ar": "إنشاء حساب من الهاتف", "en": "Create your account on the phone" },
+  "lead": { "ar": "أنشئ حسابك من التطبيق نفسه وابدأ بما تريد أن تتابعه.", "en": "Create your account in the app and start with what you want to track." },
+  "hero": "guide-signup-hero",
+  "steps": [
+    {
+      "text": { "ar": "افتح التطبيق واضغط «أنشئ حسابًا».", "en": "Open the app and press Create an account." },
+      "scene": "guide-signup-1"
+    },
+    {
+      "text": { "ar": "عند «ماذا ستتابع؟» اختر «لعمل تجاري» أو «لمصروفاتي الشخصية».", "en": "At What will you track?, choose For a business or For my own expenses." },
+      "scene": "guide-signup-2"
+    },
+    {
+      "text": { "ar": "للعمل التجاري أدخل الاسم والعملة.", "en": "For a business, enter the name and the currency." },
+      "scene": "guide-signup-3"
+    },
+    {
+      "text": { "ar": "أضف البلد والعنوان.", "en": "Add the country and the address." },
+      "scene": "guide-signup-4"
+    }
+  ],
+  "note": { "ar": "تتابع مصروفاتك الشخصية؟ اقرأ الشاشات الثلاث ثم اضغط «صوّر إيصالًا».", "en": "Tracking your own expenses? Read the three screens, then press Scan a receipt." }
+}

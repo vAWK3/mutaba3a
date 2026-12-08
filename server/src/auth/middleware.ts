@@ -124,6 +124,18 @@ export type AppEnv = {
     payroll: boolean;
     /** MUT-1060 (app-shell.ts, from BOOKS_CHECK): whether /v1/me carries `booksCheck`. */
     booksCheck: boolean;
+    /** MUT-1224 (app-shell.ts, from MOMENTS_ENGINE): whether /v1/me names `moments` in features (clients use the arbiter). */
+    moments: boolean;
+    /**
+     * MUT-509 (app.ts, from INVOICE_INBOX with OCR and attachments): who has the invoice inbox. 'off': nobody; 'granted'
+     * (MUT-1294): people holding the operator's `invoice_inbox` grant; 'all' (INVOICE_INBOX_FOR_ALL): everyone. Always
+     * only on profiles the inbox's gate opens.
+     */
+    invoiceInbox: InvoiceInboxDoor;
+    /** MUT-1297 (app.ts, from INVOICE_COPIES with the inbox): the copies address is offered wherever the inbox is. */
+    invoiceCopies: boolean;
+    /** MUT-1240 (app-shell.ts, from SUPPORT_DESK_ENABLED): /v1/me names `support` in features. */
+    supportDesk: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */
@@ -709,6 +721,9 @@ export function personSession(c: Context<AppEnv>): { user: UserRecord; session: 
 }
 
 /** For handlers of session-only routes (MUT-42): the mirror of keyAuth. */
+/** MUT-1294: who the invoice inbox opens for (AppEnv's `invoiceInbox`). */
+export type InvoiceInboxDoor = 'off' | 'granted' | 'all';
+
 export function sessionAuth(c: AuthReader): SessionAuth {
   const auth = c.get('auth');
   if (auth.kind !== 'session') throw principalNotAccepted();

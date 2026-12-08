@@ -226,6 +226,9 @@ model Organization {
   postalCode            String?
   /// ISO 3166-1 alpha-2.
   addressCountry        String?      @db.VarChar(2)
+  /// MUT-1296 (ADR-457): the business issues its invoices in another system (POS/ERP): no Issue offers, no To issue,
+  /// the invoice inbox first. Only ever true on a BUSINESS profile (CHECK, raw SQL). Set by an owner or co-owner.
+  issuesInvoicesElsewhere Boolean    @default(false)
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
 
@@ -281,6 +284,13 @@ model Organization {
   payslips           Payslip[]
   /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
   bankStatementReads BankStatementRead[]
+  /// MUT-507 (epic MUT-1294): copies of invoices the business issued elsewhere, waiting to become income.
+  incomeInvoices     IncomeInvoice[]
+  /// MUT-1297: the profile's copies addresses and their emails.
+  invoiceCopyAddresses InvoiceCopyAddress[]
+  invoiceCopyEmails    InvoiceCopyEmail[]
+  /// MUT-507 slice 5: the profile's walk-in client (daily totals are a paid Owed under it), once it was first used.
+  walkInCustomer     WalkInCustomer?
   /// MUT-792: the rows this profile confirmed from statements (hashed keys only), kept while the profile exists.
   bankStatementRowKeys BankStatementRowKey[]
   /// MUT-1135: each Confirm of a statement (what it made is on the entries, by statementConfirmId).
@@ -299,6 +309,8 @@ model Organization {
   /// MUT-308 (ADR-360): what a firm owes its vendors, and what it paid on it.
   bills              Bill[]
   billPayments       BillPayment[]
+  /// MUT-1240 (epic MUT-1238): support threads asked from inside this profile (CASCADE with the profile).
+  supportThreads     SupportThread[]
 
   @@index([ownerUserId])
   @@map("organizations")
@@ -456,6 +468,15 @@ model User {
   /// MUT-777 (ADR-333): when the pilot tester said yes, once, to being watched and recorded in later watched sessions
   /// (the Welcome, or the operator's grant on their behalf); NULL = not asked or no. The first yes is kept.
   pilotWatchConsentAt             DateTime?
+  /// MUT-1215 (ADR-440): when a client first saw the end of the pilot's grace (the first open after it); NULL = not yet. Read
+  /// against the grace's end, so a later pilot's drop is still first. One instant for every device.
+  pilotDroppedSeenAt              DateTime?
+  /// MUT-1230 (ADR-445): what the nightly job learned about the person's rhythm, `{ rhythm, multiplier, pushHour, computedAt }`
+  /// (server/src/moments/learn.ts), from account activity and the moments ledger only; NULL = never computed. Read only
+  /// while MOMENTS_LEARNING is on. Deleted with the person.
+  momentProfile                   Json?
+  /// MUT-1230: when `momentProfile` was computed (the job's batch cursor: oldest first, NULL first).
+  momentProfileAt                 DateTime?
   /// MUT-1013 (epic MUT-1006): AI receipt reading, per person, default off. On = a consent time and the consent version
   /// it was given under (receipts/ai/consent.ts); off clears both. A consent under an older version reads as off.
   receiptAiConsentAt              DateTime?
@@ -524,6 +545,8 @@ model User {
   entitlementGrants   EntitlementGrant[]      @relation("GrantCovers")
   /// MUT-752 (ADR-296): pilot grants this person (an accountant) referred.
   referredPilotGrants EntitlementGrant[]      @relation("PilotReferrals")
+  /// MUT-1352 (ADR-469): the trials this accountant gave at set-up.
+  trialsGiven         EntitlementGrant[]      @relation("TrialsGiven")
   /// MUT-1102 (ADR-388): the pilot-end notices sent (or not) to this person.
   pilotEndNotices     PilotEndNotice[]
   retentionEvents     BillingRetentionEvent[]
@@ -531,6 +554,11 @@ model User {
   /// MUT-433 (ADR-196): operator-granted feature flags (server/src/features.ts).
   featureGrants       UserFeatureGrant[]
   bankStatementReads  BankStatementRead[]
+  /// MUT-507: invoice-inbox items this person uploaded, and those they approved.
+  incomeInvoices         IncomeInvoice[]            @relation("IncomeInvoiceUploadedBy")
+  approvedIncomeInvoices IncomeInvoice[]            @relation("IncomeInvoiceApprovedBy")
+  /// MUT-1297: copies addresses this person owns.
+  invoiceCopyAddresses   InvoiceCopyAddress[]       @relation("InvoiceCopyAddressOwner")
   /// MUT-367: the review a PENDING_REVIEW signup waits on (kept, unlinked, after a decline).
   signupReview        SignupReview?
 
@@ -583,14 +611,26 @@ model User {
   billingInvoices        BillingInvoice[]
   /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
   consentAnswers         ConsentAnswer[]
+  /// MUT-1224 (ADR-441): the person's moments ledger (shown, answered, sent, opened, goal, suppressed).
+  momentEvents           MomentEvent[]
   /// MUT-1060 (ADR-432): who asked for a books-check run, dismissed or applied a finding (SET NULL when they go).
   booksCheckRunsRequested BooksCheckRun[]       @relation("BooksCheckRunRequestedBy")
   booksCheckFindingsApplied BooksCheckFinding[] @relation("BooksCheckFindingAppliedBy")
   booksCheckDismissals    BooksCheckDismissal[] @relation("BooksCheckDismissedBy")
   booksCheckFixAlls       BooksCheckFixAll[]    @relation("BooksCheckFixAllBy")
+  /// MUT-1240 (epic MUT-1238, ADR-470): the name a person sees on this operator's support replies; NULL = the first name.
+  supportName             String?               @db.VarChar(80)
+  /// MUT-1240: the person's support threads (CASCADE with the account), the threads this operator owns (SET NULL) and
+  /// the messages they wrote (SET NULL: a staff reply stays when the operator goes).
+  supportThreads          SupportThread[]       @relation("SupportThreadRequester")
+  supportThreadsOwned     SupportThread[]       @relation("SupportThreadOwner")
+  supportMessages         SupportMessage[]      @relation("SupportMessageAuthor")
+  supportThreadViews      SupportThreadView[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
+  /// MUT-1230: the learning job picks the stalest profiles first.
+  @@index([momentProfileAt])
   @@map("users")
 }
 
@@ -780,6 +820,10 @@ model AccountSetupToken {
   /// MUT-580: SIGNUP only: the partner link the sign-up came through; the redeem attributes the new account to it.
   partnerLinkId     String?           @db.Uuid
   partnerLink       PartnerLink?      @relation(fields: [partnerLinkId], references: [id], onDelete: SetNull)
+  /// MUT-365: SIGNUP only: the paid plan ('solo' | 'business' | 'firm') and period ('month' | 'year') chosen with the
+  /// sign-up; both or neither (CHECK). The link's check returns them so the portal opens Billing › Subscribe on them.
+  wantedPlan        String?           @db.VarChar(16)
+  wantedPeriod      String?           @db.VarChar(8)
 
   @@index([userId])
   @@index([email])
@@ -1156,8 +1200,12 @@ model Customer {
   expenses       Expense[]
   /// MUT-665: live statement links to this client's statement.
   statementLinks StatementLink[]
+  /// MUT-507 slice 5: set when this client is the profile's walk-in client.
+  walkInOf       WalkInCustomer?
 
   @@index([organizationId, createdAt, id])
+  /// MUT-507: the invoice inbox finds the client by the registration number it read.
+  @@index([organizationId, taxId])
   @@map("customers")
 }
 
@@ -2027,6 +2075,16 @@ model ExpenseReceipt {
   scanQueuedAt       DateTime?
   scannedAt          DateTime?
   scanEngine         String?             @db.VarChar(80)
+  /// MUT-1335 (ADR-463): the invoice date (YYYY-MM-DD): the live bill's issue date, else the live expense's date, else
+  /// the date read from the receipt, else null. Written only by the database triggers of migration
+  /// 20261206230000_mut1335_receipt_invoice_on (the rule of src/receipts/facts.ts); the code never sets it.
+  invoiceOn          String?             @db.VarChar(10)
+  /// MUT-1332 (ADR-462): the WebP thumbnail beside the original (`<storageKey>.thumb.webp`), set only when READY.
+  thumbnailKey       String?
+  /// MUT-1332: READY | FAILED | UNSUPPORTED | TOO_LARGE (closed in code); null = not tried yet. Every value is final.
+  /// The backfill's partial index WHERE scanStatus = CLEAN AND thumbnailStatus IS NULL is raw SQL in the migration.
+  thumbnailStatus    String?             @db.VarChar(12)
+  thumbnailAt        DateTime?
 
   @@index([scanStatus, scanQueuedAt])
   /// The receipts of one expense.
@@ -2041,6 +2099,8 @@ model ExpenseReceipt {
   @@index([billId])
   /// MUT-255: the library list and its counts.
   @@index([organizationId, filingStatus, receivedOn, createdAt])
+  /// MUT-1335: the library's invoice-date range and sort.
+  @@index([organizationId, invoiceOn, createdAt])
   @@map("expense_receipts")
 }
 
@@ -2404,6 +2464,10 @@ model EntitlementGrant {
   /// MUT-752: the accountant who referred the tester (SET NULL when that account is deleted); only on a pilot (CHECK).
   referredByUserId String?       @db.Uuid
   referredBy       User?         @relation("PilotReferrals", fields: [referredByUserId], references: [id], onDelete: SetNull)
+  /// MUT-1352 (ADR-469): the accountant who gave this trial at set-up (pilot or after); SET NULL when that account is
+  /// deleted. A trial always ends (CHECK).
+  givenByUserId    String?       @db.Uuid
+  givenBy          User?         @relation("TrialsGiven", fields: [givenByUserId], references: [id], onDelete: SetNull)
   /// `admin` for the admin API and CLI; `migration:mut358` for the pre-billing backfill.
   grantedBy        String        @db.VarChar(64)
   createdAt        DateTime      @default(now())
@@ -2413,6 +2477,7 @@ model EntitlementGrant {
 
   @@index([userId])
   @@index([organizationId])
+  @@index([givenByUserId])
   @@map("entitlement_grants")
 }
 
@@ -3123,6 +3188,27 @@ model TaxAuthorityConnection {
   @@map("tax_authority_connections")
 }
 
+/// MUT-1321: one send of a period's unified-structure files (INI and BKM) to the Tax Authority. Metadata only: no file bytes, no signed link, no token.
+model UniformFileTransmission {
+  id              String   @id @default(uuid()) @db.Uuid
+  organizationId  String   @db.Uuid
+  rangeFrom       String   @db.VarChar(10)
+  rangeTo         String   @db.VarChar(10)
+  uniqueId        String   @db.VarChar(64)
+  iniFileUniqueId String   @db.VarChar(64)
+  bkmFileUniqueId String   @db.VarChar(64)
+  /// Uploaded | Approved | Rejected; null until the Tax Authority answers.
+  iniStatus       String?  @db.VarChar(16)
+  bkmStatus       String?  @db.VarChar(16)
+  description     String?
+  createdByUserId String   @db.Uuid
+  createdAt       DateTime
+  updatedAt       DateTime
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("uniform_file_transmissions")
+}
+
 /// MUT-646: every logo a profile ever uploaded, never changed or removed, so an issued document always prints its own.
 model IssuerLogo {
   id             String   @id @default(uuid()) @db.Uuid
@@ -3288,6 +3374,12 @@ model ExternalInvoice {
   createdByUserId String    @db.Uuid
   createdAt       DateTime  @default(now())
   removedAt       DateTime?
+  /// MUT-507 (ADR-448): one of several originals behind one entry (a day's walk-in receipts). The one-live-per-entry
+  /// partial unique index covers part = false only (raw SQL).
+  part            Boolean   @default(false)
+  /// MUT-507: what the document is (TAX_INVOICE | INVOICE_RECEIPT | RECEIPT | CREDIT_NOTE | DAILY_SUMMARY, closed in
+  /// code); null = by entry kind, as before (OWED a tax invoice, RECEIVED an invoice-receipt).
+  docType         String?   @db.VarChar(16)
 
   @@index([organizationId, entryKind, entryId])
   @@map("external_invoices")
@@ -3696,7 +3788,7 @@ model ReceiptEmailSender {
   @@map("receipt_email_senders")
 }
 
-/// MUT-1073 (epic MUT-1067, ADR-390): one email a verified sender forwarded to receipts@mtb3a.com. Unknown, spoofed and
+/// MUT-1073 (epic MUT-1067, ADR-390): one email a verified sender forwarded to receipts@mtb3a.cloud. Unknown, spoofed and
 /// unattributable mail never gets a row (only a log count). One unique index lives in the migration only: a profile
 /// holds a Message-ID once among its non-duplicate rows (`dedupeKey`, NULL on a DUPLICATE row).
 model InboundEmail {
@@ -3797,6 +3889,89 @@ model ConsentCount {
 
   @@id([consentId, version, surface, choice])
   @@map("consent_counts")
+}
+
+/// MUT-1224 (ADR-441, epic MUT-1222): the moments ledger. One row per thing that happened to one moment for one person:
+/// shown, answered, sent (push), opened, goal, suppressed. Append-only, idempotent by (userId, clientEventId), no
+/// content (ids, counts, slot, entry, app build only). The rolling-7-day budget (ADR-442) is read from it. Deleted with
+/// the person; pruned after 13 months (the daily usage prune).
+model MomentEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// For a profile-scoped moment (rhythm, inviteAccountant); no foreign key: the row is the person's.
+  profileId     String?  @db.Uuid
+  momentId      String   @db.VarChar(64)
+  class         String   @db.VarChar(16)
+  kind          String   @db.VarChar(12)
+  channel       String   @db.VarChar(12)
+  answer        String?  @db.VarChar(16)
+  interrupting  Boolean
+  /// When it happened (the client's clock for offline events, clamped to [received - 7 days, received + 5 minutes]).
+  at            DateTime
+  clientEventId String   @db.VarChar(64)
+  meta          Json?
+
+  @@unique([userId, clientEventId])
+  @@index([userId, at])
+  @@index([at])
+  @@map("moment_events")
+}
+
+/// MUT-1224 (ADR-442): the operator's switch per moment, no release needed. A moment with no row is on.
+model MomentSwitch {
+  momentId  String   @id @db.VarChar(64)
+  enabled   Boolean
+  /// The operator's label (byLabelOf), as plan-limit changes keep it.
+  updatedBy String   @db.VarChar(120)
+  updatedAt DateTime
+
+  @@map("moment_switches")
+}
+
+/// MUT-1224: every switch change, append-only: the audit trail (a switch belongs to no profile, so the per-profile
+/// audit log cannot hold it; the plan-limit precedent).
+model MomentSwitchChange {
+  id        String   @id @default(uuid()) @db.Uuid
+  momentId  String   @db.VarChar(64)
+  enabled   Boolean
+  changedBy String   @db.VarChar(120)
+  at        DateTime
+
+  @@index([momentId, at])
+  @@map("moment_switch_changes")
+}
+
+/// MUT-1233 (epic MUT-1222): one issue of the monthly product-news email, by month ("2026-12"). The operator pastes the draft
+/// (Markdown, per locale), Approves it, then Sends it; a month's row is never sent twice (status SENT). Names no person:
+/// `approvedBy` is the operator's label (byLabelOf), as `moment_switches.updatedBy`. `features` are the feature-ladder ids the
+/// issue covers (`scan`, `bankTexts`, `portal`): their discovery tips wait `newsHoldDays` after `sentAt`.
+model ProductNewsIssue {
+  id         String            @id @default(uuid()) @db.Uuid
+  month      String            @unique @db.VarChar(7)
+  status     ProductNewsStatus @default(DRAFT)
+  subjectAr  String            @default("") @db.VarChar(200)
+  subjectEn  String            @default("") @db.VarChar(200)
+  subjectHe  String            @default("") @db.VarChar(200)
+  bodyAr     String            @default("")
+  bodyEn     String            @default("")
+  bodyHe     String            @default("")
+  features   String[]          @default([])
+  approvedBy String?           @db.VarChar(120)
+  approvedAt DateTime?
+  sentAt     DateTime?
+  recipients Int?
+  createdAt  DateTime
+  updatedAt  DateTime
+
+  @@index([status, sentAt])
+  @@map("product_news_issues")
+}
+
+enum ProductNewsStatus {
+  DRAFT
+  APPROVED
+  SENT
 }
 
 enum ConsentChoice {
@@ -4231,4 +4406,326 @@ model BooksCheckFixAll {
   @@index([organizationId, appliedAt(sort: Desc)])
   @@index([runId])
   @@map("books_check_fix_alls")
+}
+
+/// MUT-507 (epic MUT-1294, ADR-448): a copy of an invoice the business issued in its own POS/ERP, waiting as To review
+/// until a person approves it into income. Its file is stored once, under `attachmentId` (minted at upload); the
+/// `attachments` row with that id is created only at approval. Statuses, read states, doc types and the source are
+/// closed in code (VARCHAR). The partial index on (readStatus, readLeaseUntil) WHERE PENDING is raw SQL in the migration.
+model IncomeInvoice {
+  id                 String       @id @db.Uuid
+  organizationId     String       @db.Uuid
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  attachmentId       String       @unique @db.Uuid
+  storageKey         String
+  filename           String
+  mimeType           String       @db.VarChar(64)
+  sizeBytes          Int
+  /// SHA-256 of the bytes, lowercase hex: the same file on the profile is flagged as a duplicate, never refused.
+  contentSha256      String       @db.Char(64)
+  uploadBatchId      String?      @db.Uuid
+  /// UPLOAD | EMAIL (MUT-1297: a copy emailed to the profile's copies address).
+  source             String       @default("UPLOAD") @db.VarChar(8)
+  /// PENDING_UPLOAD | TO_REVIEW | APPROVED | DISCARDED | MOVED
+  status             String       @default("PENDING_UPLOAD") @db.VarChar(16)
+  /// SET NULL when the uploader deletes their account.
+  uploadedByUserId   String?      @db.Uuid
+  uploadedBy         User?        @relation("IncomeInvoiceUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  createdAt          DateTime
+  /// MUT-56: the malware scan (see Attachment); only CLEAN items can be approved.
+  scanStatus         ScanStatus   @default(PENDING)
+  objectGeneration   String?
+  scanAttempts       Int          @default(0)
+  scanLeaseUntil     DateTime?
+  scanQueuedAt       DateTime?
+  scannedAt          DateTime?
+  scanEngine         String?      @db.VarChar(80)
+  /// NONE | PENDING | DONE | FAILED
+  readStatus         String       @default("NONE") @db.VarChar(8)
+  readAttempts       Int          @default(0)
+  readLeaseUntil     DateTime?
+  readRequestedAt    DateTime?
+  readFirstClaimedAt DateTime?
+  /// A code only, never document text.
+  readFailReason     String?      @db.VarChar(40)
+  readerVersion      String?      @db.VarChar(40)
+  /// What the reader found, per field `{ value, source, confidence }`. Only the reader writes it.
+  read               Json?
+  /// The AI fallback (ADR-371): its own state, lease and attempts.
+  aiReadStatus       String       @default("NONE") @db.VarChar(8)
+  aiReadAttempts     Int          @default(0)
+  aiReadLeaseUntil   DateTime?
+  aiReadRequestedAt  DateTime?
+  aiReadFailReason   String?      @db.VarChar(40)
+  /// TAX_INVOICE | INVOICE_RECEIPT | RECEIPT | CREDIT_NOTE | DAILY_SUMMARY | UNKNOWN; null until read.
+  docType            String?      @db.VarChar(16)
+  /// The document was issued to this business, not by it (never income; offered to receipts).
+  billToYou          Boolean      @default(false)
+  /// A person's corrections; the effective value is `edited ?? read`, computed on the server.
+  edited             Json?
+  /// The matcher's stored answer: the action and up to 5 candidates.
+  suggestion         Json?
+  /// What approval did: `{ action, receivableId?, paymentId?, creditId?, customerId?, receiptId? }`.
+  outcome            Json?
+  approvedAt         DateTime?
+  approvedByUserId   String?      @db.Uuid
+  approvedBy         User?        @relation("IncomeInvoiceApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  /// MUT-507 review: the number it was approved with; a credit note writes no link, so its number is found here.
+  approvedNumber     String?      @db.VarChar(64)
+  discardedAt        DateTime?
+  /// DISCARDED and MOVED items: the file is removed after this (30 days), then this is cleared.
+  purgeAfter         DateTime?
+  version            Int          @default(1)
+  /// MUT-509: the oldest other live item of the profile with the same bytes when this one was completed; null when none
+  /// (and on items completed before this column). No foreign key: a live item's row is never deleted.
+  duplicateOf        String?      @db.Uuid
+  /// MUT-1297: the email it came in; SET NULL when that row is deleted (30 days).
+  copyEmailId        String?      @db.Uuid
+  copyEmail          InvoiceCopyEmail? @relation(fields: [copyEmailId], references: [id], onDelete: SetNull)
+  /// MUT-1297 (ADR-458 decision 6): the read's document number, trimmed, upper-cased, inner spaces removed.
+  readNumber         String?      @db.VarChar(64)
+  /// MUT-1297: DUPLICATE when the read job closed an emailed copy; null for a person's discard.
+  discardReason      String?      @db.VarChar(16)
+
+  /// The inbox list and its counts, newest first.
+  @@index([organizationId, status, createdAt(sort: Desc)])
+  /// The same file uploaded again to the profile.
+  @@index([organizationId, contentSha256])
+  /// The scan sweep's claim (as attachments and expense_receipts).
+  @@index([scanStatus, scanQueuedAt])
+  /// The cleanup sweep: PENDING_UPLOAD rows past 24 hours, DISCARDED and MOVED past purgeAfter.
+  @@index([status, createdAt])
+  /// MUT-507 review: an approved credit note's number, checked again by a later approval.
+  @@index([organizationId, approvedNumber])
+  /// MUT-1297: an emailed copy's items, and the same number read twice.
+  @@index([copyEmailId])
+  @@index([organizationId, readNumber])
+  @@map("income_invoices")
+}
+
+/// MUT-1297 (epic MUT-1294, ADR-458): a Business profile's address for invoice copies. One live (ON or OFF) per profile
+/// (the partial unique index `invoice_copy_addresses_one_live` is raw SQL in the migration); REPLACED rows stay so their
+/// local part is refused for good and never issued again.
+model InvoiceCopyAddress {
+  id             String             @id @db.Uuid
+  organizationId String             @db.Uuid
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// `inv-` + 12 of [a-hj-km-np-z2-9]; the address is `<localPart>@<receipts domain>`.
+  localPart      String             @unique @db.VarChar(32)
+  /// ON | OFF | REPLACED (closed in code).
+  status         String             @db.VarChar(8)
+  /// Who created, last turned on or replaced it: whose grant opens the door, and the items' uploader. SET NULL on purge.
+  ownerUserId    String?            @db.Uuid
+  owner          User?              @relation("InvoiceCopyAddressOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
+  replacedAt     DateTime?
+  createdAt      DateTime
+  updatedAt      DateTime
+  emails         InvoiceCopyEmail[]
+
+  @@index([organizationId])
+  @@map("invoice_copy_addresses")
+}
+
+/// MUT-1297: one row per email to a copies address that got past the door (Recent emails, holds, dedupe). Kept 30 days.
+model InvoiceCopyEmail {
+  /// The quarantine id the webhook gave the mail.
+  id             String             @id @db.Uuid
+  organizationId String             @db.Uuid
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  addressId      String             @db.Uuid
+  address        InvoiceCopyAddress @relation(fields: [addressId], references: [id], onDelete: Cascade)
+  /// SHA-256 of the Message-ID (the Worker's signed `x-mtb3a-mid`); never the Message-ID itself.
+  messageIdHash  String             @db.Char(64)
+  /// = messageIdHash, NULL on DUPLICATE and NOT_ACCEPTED rows (the unique index skips NULLs).
+  dedupeKey      String?            @db.Char(64)
+  /// The payer's usage subject when it arrived: what a release scopes by.
+  subjectKey     String             @db.VarChar(80)
+  /// RECEIVED | FILED | DUPLICATE | NO_ATTACHMENT | OVER_CAP | EXPIRED | NOT_ACCEPTED (closed in code).
+  outcome        String             @db.VarChar(16)
+  /// One line, at most 80 characters; NULL for NOT_ACCEPTED. Never logged.
+  subject        String?            @db.VarChar(80)
+  itemCount      Int                @default(0)
+  /// Attachments not filed: not PDF/JPEG/PNG, logos, over 10 MB or past 10 per email.
+  ignoredCount   Int                @default(0)
+  /// `org/<profile>/invoice-copies/<id>.eml` while RECEIVED or OVER_CAP; NULL otherwise.
+  rawStorageKey  String?
+  heldUntil      DateTime?
+  receivedAt     DateTime
+  createdAt      DateTime
+  updatedAt      DateTime
+  items          IncomeInvoice[]
+
+  @@unique([addressId, dedupeKey], map: "invoice_copy_emails_one_message_per_address")
+  @@index([organizationId, receivedAt(sort: Desc)])
+  @@index([addressId, receivedAt])
+  @@index([outcome, heldUntil])
+  @@index([subjectKey, outcome])
+  @@map("invoice_copy_emails")
+}
+
+/// MUT-507 slice 5 (ADR-448 decision 7): the profile's walk-in client «زبائن نقديون», under which a day's walk-in sales
+/// become one paid Owed. Created with the first daily total, under the organization's row lock; the row is the marker,
+/// so the person may rename the client and the next day's total still finds it.
+model WalkInCustomer {
+  organizationId String       @id @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId     String       @unique @db.Uuid
+  customer       Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt      DateTime
+
+  @@map("walk_in_customers")
+}
+
+// ---- MUT-1240 (epic MUT-1238, ADR-470): the support desk ------------------------------------------------------------
+
+enum SupportCategory {
+  signin
+  money
+  tax_authority
+  security
+  how_to
+  billing
+  idea
+  other
+}
+
+enum SupportPriority {
+  P1
+  P2
+  P3
+}
+
+enum SupportStatus {
+  open
+  waiting_on_person
+  closed
+}
+
+enum SupportOutcome {
+  product_fix
+  guide
+  answer
+}
+
+enum SupportChannel {
+  web
+  ios
+  android
+  email
+}
+
+enum SupportAuthorKind {
+  person
+  staff
+  system
+}
+
+enum SupportMessageKind {
+  message
+  reply
+  note
+}
+
+/// MUT-1240: one support conversation. A signed-in person's thread has `userId`; a signed-out ask has only
+/// `requesterEmail`. `replyBy` is the promise (support/clock.ts), recomputed only when the priority changes or a closed
+/// thread reopens. `context` is the allow-listed context pack (support/context-pack.ts); NULL = the person removed it.
+model SupportThread {
+  id             String          @id @default(uuid()) @db.Uuid
+  userId         String?         @db.Uuid
+  organizationId String?         @db.Uuid
+  requesterEmail String?         @db.VarChar(254)
+  locale         String          @default("ar") @db.VarChar(5)
+  category       SupportCategory
+  priority       SupportPriority
+  status         SupportStatus   @default(open)
+  outcome        SupportOutcome?
+  ownerId        String?         @db.Uuid
+  channel        SupportChannel
+  context        Json?
+  replyBy        DateTime
+  firstReplyAt   DateTime?
+  lastMessageAt  DateTime
+  personSeenAt   DateTime?
+  nudgedAt       DateTime?
+  lateNudgedAt   DateTime?
+  /// MUT-1242 (S3): the SHA-256 of the reply-by-email token; unused until then.
+  replyTokenHash String?         @unique @db.VarChar(64)
+  incidentLink   String?         @db.VarChar(300)
+  closedAt       DateTime?
+  createdAt      DateTime
+  updatedAt      DateTime
+
+  user         User?            @relation("SupportThreadRequester", fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner        User?            @relation("SupportThreadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  messages     SupportMessage[]
+  views        SupportThreadView[]
+
+  @@index([status, replyBy])
+  @@index([ownerId, status])
+  @@index([userId, lastMessageAt(sort: Desc)])
+  @@map("support_threads")
+}
+
+/// MUT-1240: one message in a thread. `note` is staff-only and never reaches the person's view.
+model SupportMessage {
+  id           String             @id @default(uuid()) @db.Uuid
+  threadId     String             @db.Uuid
+  authorKind   SupportAuthorKind
+  authorUserId String?            @db.Uuid
+  kind         SupportMessageKind
+  body         String
+  draftUsed    Boolean            @default(false)
+  createdAt    DateTime
+
+  thread SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author User?         @relation("SupportMessageAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+
+  @@index([threadId, createdAt])
+  @@map("support_messages")
+}
+
+/// MUT-1240 (plan D4): when an operator last had an audited read of a thread, so the audit gets at most one
+/// `support.thread.viewed` per operator, thread and hour (one conditional upsert claims the hour).
+model SupportThreadView {
+  threadId       String   @db.Uuid
+  operatorUserId String   @db.Uuid
+  viewedAt       DateTime
+
+  thread   SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  operator User          @relation(fields: [operatorUserId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, operatorUserId])
+  @@index([operatorUserId])
+  @@map("support_thread_views")
+}
+
+/// MUT-1240: the operators' saved replies, a body per locale ({ar, en, he}).
+model SupportSavedReply {
+  id        String   @id @default(uuid()) @db.Uuid
+  title     String   @db.VarChar(120)
+  body      Json
+  createdAt DateTime
+  updatedAt DateTime
+
+  @@map("support_saved_replies")
+}
+
+/// MUT-1240: the desk's settings, one row (id 1). No row = the defaults in support/settings.ts. Hours are minutes after
+/// local midnight in `timezone`; `workingDays` are 0 (Sunday) to 6; `holidays` are local dates (YYYY-MM-DD).
+model SupportSettings {
+  id              Int      @id @default(1)
+  timezone        String   @db.VarChar(64)
+  workingDays     Int[]
+  startMinute     Int
+  endMinute       Int
+  holidays        String[]
+  replyName       String   @db.VarChar(16)
+  retentionMonths Int
+  /// MUT-1240 (Basel 2026-12-07): screenshots are kept 12 months; threads `retentionMonths` (24).
+  screenshotRetentionMonths Int @default(12)
+  hourlyCostMinor Int
+  updatedAt       DateTime
+
+  @@map("support_settings")
 }

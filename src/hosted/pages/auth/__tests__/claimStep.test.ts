@@ -43,6 +43,10 @@ describe('claimNext (DR-7: the card when due, then the app)', () => {
   it('never blocks the app on billing it cannot read or that is not set up', () => {
     expect(paysAlready(null)).toBe(true);
     expect(paysAlready({ configured: false, subscription: null })).toBe(true);
+    // MUT-1353 (ADR-469, T10): a free trial from the accountant covers the customer, so no card step yet.
+    expect(paysAlready({ configured: true, subscription: null, pilot: { cohort: 'accountant' } as never })).toBe(true);
+    expect(paysAlready({ configured: true, subscription: null, accountantTrial: { plan: 'SOLO', startDay: '2027-02-03', lastDay: '2027-03-04', endsAt: '2027-03-04T21:59:59.000Z', givenBy: null } })).toBe(true);
+    expect(paysAlready({ configured: true, subscription: null, pilot: null, accountantTrial: null })).toBe(false);
     expect(claimNext(me([]), null)).toEqual({ to: '/' });
   });
 });

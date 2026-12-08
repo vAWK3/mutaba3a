@@ -139,8 +139,10 @@ is picked up again; deliveries are idempotent per (messageId, channel).
   the template is approved, and the client has a number, has opted in and isn't muted (MUT-988).
 - **Cadence (ADR draft D, *pending Basel*)**: an accountant can message a given client book at most **once a
   day and 3 times a week** (Jerusalem days; the week runs Sunday to Saturday). Clients over that are listed in Check as "Already messaged today" or "this week"
-  and left out. Accountant messages are a person's own accountant speaking, so they **don't use the system-reminder
-  slots** (1/day, 2/week, MUT-601), like ADR-385's opt-in. Push and email never go out 21:00–08:30. They wait until 08:30
+  and left out. Accountant messages are a person's own accountant speaking. **Amended by Basel 2026-12-04 (MUT-1222 Q2):**
+  they **spend from the shared moments budget** (catalog class `accountant`, MUT-1247: each push send writes a
+  `moment_events` row, so a week with an accountant message gets fewer tips) but are **never blocked or delayed by it**;
+  this cadence cap stays their only limit. They no longer sit outside the budget as ADR-385's opt-in does. Push and email never go out 21:00–08:30. They wait until 08:30
   (`notBefore`) while the app row lands at once. Scheduling is offered 08:30–20:30 only.
 - **Abuse caps**: 20 sends a day per accountant, and the mailer's per-recipient cap (ADR-174 d3) still applies.
 - **Monthly cap (*values pending Basel*)**: a new `LIMIT_FIELDS` entry `accountantMessagesPerMonth` and meter

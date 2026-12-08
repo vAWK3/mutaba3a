@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { AppEnv } from '../auth/middleware.js';
+import type { Catalog } from '../billing/checkout.js';
+import { firstAmountsOf, OFFERS, type OfferCatalogs, type OfferEntry } from '../billing/offer.js';
+import { launchOfferFor } from '../billing/offer-read.js';
 import { LIMIT_FIELDS, LIMITED_PLANS } from '../billing/plan-limits.js';
 import { limitsViewOf } from '../billing/plan-limits-store.js';
+import { PLAN_NAMES, type PlanName } from '../billing/plans.js';
+import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
+import { NO_CATALOG, planCatalogsOrNothing } from '../billing/yearly-switch-line.js';
+import type { Logger } from '../logger.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, PlanLimitsSchema } from '../schemas.js';
 import { SESSION_ONLY } from './billing.js';
@@ -22,6 +29,23 @@ const PUBLIC_MAX_AGE_SECONDS = 60;
 
 const LimitFieldSchema = z.enum(LIMIT_FIELDS);
 
+const PricePairSchema = z.object({ month: z.number().int().nonnegative(), year: z.number().int().nonnegative() });
+
+/** MUT-365: a plan's list prices per currency, minor units, before VAT (Stripe adds VAT at Checkout). */
+const PublicPlanPricesSchema = z
+  .object({ ILS: PricePairSchema.nullable(), USD: PricePairSchema.nullable() })
+  .openapi('PublicPlanPrices', { description: 'Minor units, before VAT. A currency without both prices in the catalog is null.' });
+
+/** MUT-365 (MUT-525, ADR-340): the launch offer on a plan's yearly price while its coupon runs and plans are on sale. */
+const PublicPlanLaunchSchema = z
+  .object({
+    id: z.string(),
+    percentOff: z.number().positive().max(100),
+    endsAt: z.string().datetime().openapi({ description: 'The last moment a new Checkout gets it (an hour before the coupon’s redeem-by).' }),
+    firstYear: z.object({ ILS: z.number().int().nonnegative().nullable(), USD: z.number().int().nonnegative().nullable() }).openapi({ description: 'The first year after the coupon, minor units before VAT; null where that currency is not sold.' }),
+  })
+  .openapi('PublicPlanLaunch');
+
 const PublicPlansSchema = z
   .object({
     plans: z.array(
@@ -29,17 +53,57 @@ const PublicPlansSchema = z
         plan: z.enum(LIMITED_PLANS),
         limits: PlanLimitsSchema,
         scheduled: z.array(z.object({ field: LimitFieldSchema, value: z.number().int(), effectiveFrom: z.string().datetime() })).openapi({ description: 'Announced changes, soonest first. A decrease lists here until the first of next month.' }),
+        prices: PublicPlanPricesSchema.nullable().openapi({ description: 'MUT-365: null for Starter, and for every plan while the catalog cannot be read.' }),
+        launch: PublicPlanLaunchSchema.nullable().openapi({ description: 'MUT-365: null for Starter, when no launch coupon runs, or while plans are not on sale.' }),
       }),
     ),
   })
   .openapi('PublicPlans');
+
+export interface PlansRouteOptions {
+  /** Stripe's catalog and coupons (cached by the gateway); null on a server without Stripe: no prices. */
+  checkout: CheckoutGateway | null;
+  /** PLAN_CHECKOUT: the launch offer shows only while someone could take it. */
+  planSales: boolean;
+  offers?: readonly OfferEntry[];
+  logger: Pick<Logger, 'warn' | 'error'>;
+}
+
+type PublicPrices = z.infer<typeof PublicPlanPricesSchema>;
+type PublicLaunch = z.infer<typeof PublicPlanLaunchSchema>;
+
+const NO_PRICES: { prices: Record<PlanName, PublicPrices | null>; launches: Record<PlanName, PublicLaunch | null> } = {
+  prices: { solo: null, business: null, firm: null },
+  launches: { solo: null, business: null, firm: null },
+};
+
+/** MUT-365: the paid plans' prices and launch offers; a Stripe failure hides them, never the read. */
+async function pricesAndLaunches(options: PlansRouteOptions | undefined, now: Date, requestId: string): Promise<typeof NO_PRICES> {
+  if (!options?.checkout) return NO_PRICES;
+  const plans = await planCatalogsOrNothing(options.checkout, options.logger, requestId);
+  if (!plans) return NO_PRICES;
+  const catalogs: OfferCatalogs = { legacy: NO_CATALOG, plans };
+  const result = { prices: { ...NO_PRICES.prices }, launches: { ...NO_PRICES.launches } };
+  for (const plan of PLAN_NAMES) {
+    const catalog = plans[plan];
+    result.prices[plan] = catalog.ILS || catalog.USD ? { ILS: pairOf(catalog.ILS), USD: pairOf(catalog.USD) } : null;
+    if (!options.planSales) continue;
+    const offer = await launchOfferFor(options.checkout, options.offers ?? OFFERS, plan, 'year', catalogs, now, false, options.logger, requestId);
+    result.launches[plan] = offer ? { id: offer.id, percentOff: offer.percentOff, endsAt: offer.endsAt.toISOString(), firstYear: firstAmountsOf(offer, catalog) } : null;
+  }
+  return result;
+}
+
+function pairOf(pair: Catalog['ILS']) {
+  return pair ? { month: pair.month.unitAmount, year: pair.year.unitAmount } : null;
+}
 
 const PlanLimitsSeenRequestSchema = z.object({ through: z.string().datetime().openapi({ description: 'The `announcedAt` of the latest notice the person was shown.' }) }).strict().openapi('PlanLimitsSeenRequest');
 const PlanLimitsSeenSchema = z.object({ seenAt: z.string().datetime() }).openapi('PlanLimitsSeen');
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
-export function plansRoutes(store: Pick<LedgerStore, 'planLimits'>): OpenAPIHono<AppEnv> {
+export function plansRoutes(store: Pick<LedgerStore, 'planLimits'>, options?: PlansRouteOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   app.openapi(
@@ -49,8 +113,11 @@ export function plansRoutes(store: Pick<LedgerStore, 'planLimits'>): OpenAPIHono
       tags: ['Plans'],
       summary: 'What each plan includes: its limits in force and the changes announced',
       description:
-        'MUT-950: public, no session, limits only (prices are in GET /v1/billing). Cached for 60 seconds (`Cache-Control`, `ETag`; ' +
-        'a matching `If-None-Match` is 304). A limit increase is in `limits` at once; a decrease stays in `scheduled` until the first of the next Asia/Jerusalem month, then moves into `limits`.',
+        'MUT-950: public, no session. Cached for 60 seconds (`Cache-Control`, `ETag`; ' +
+        'a matching `If-None-Match` is 304). A limit increase is in `limits` at once; a decrease stays in `scheduled` until the first of the next Asia/Jerusalem month, then moves into `limits`. ' +
+        'MUT-365: each paid plan’s list `prices` from the Stripe catalog (before VAT, whether or not plans are on sale) and, while plans are on sale, ' +
+        'its yearly `launch` offer while the coupon runs; a Stripe failure makes them null rather than failing the read. ' +
+        'CORS-open (`Access-Control-Allow-Origin: *`, no credentials) for the website.',
       security: [],
       responses: {
         200: { description: 'The plans, Starter first', content: { 'application/json': { schema: PublicPlansSchema } } },
@@ -58,15 +125,19 @@ export function plansRoutes(store: Pick<LedgerStore, 'planLimits'>): OpenAPIHono
       },
     }),
     async (c) => {
-      const { limits, scheduled } = await limitsViewOf(store, c.get('now')());
+      const now = c.get('now')();
+      const [{ limits, scheduled }, sold] = await Promise.all([limitsViewOf(store, now), pricesAndLaunches(options, now, c.get('requestId'))]);
       const body = {
         plans: LIMITED_PLANS.map((plan) => ({
           plan,
           limits: { ...limits[plan] },
           scheduled: scheduled.filter((s) => s.plan === plan).map((s) => ({ field: s.field, value: s.value, effectiveFrom: s.effectiveFrom.toISOString() })),
+          prices: plan === 'starter' ? null : sold.prices[plan],
+          launch: plan === 'starter' ? null : sold.launches[plan],
         })),
       };
       const etag = `"${createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 24)}"`;
+      c.header('Access-Control-Allow-Origin', '*');
       c.header('Cache-Control', `public, max-age=${PUBLIC_MAX_AGE_SECONDS}`);
       c.header('ETag', etag);
       if (c.req.header('if-none-match') === etag) return c.body(null, 304);

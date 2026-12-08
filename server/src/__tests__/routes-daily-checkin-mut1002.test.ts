@@ -120,6 +120,22 @@ describe('the sweep', () => {
     expect(await store.dailyCheckin.sendsOf(owner.userId)).toEqual([expect.objectContaining({ localDate: '2026-12-03', channel: 'PUSH', result: 'SENT' })]);
   });
 
+  it('writes one `sent` row in the moments ledger per person and local day, however many runs (MUT-1247)', async () => {
+    const { h, store } = harness();
+    const owner = await person(h);
+    await businessOf(h, owner);
+    await phone(h, owner, 'token-a');
+    await phone(h, owner, 'token-b');
+    await put(h, owner, { push: true });
+    h.setNow(SLOT);
+    await sweep(h);
+    h.setNow(new Date(SLOT.getTime() + 60_000));
+    await sweep(h);
+    const rows = await store.moments.eventsOf(owner.userId, new Date(0));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ momentId: 'push.daily_checkin', class: 'service', kind: 'sent', channel: 'push_server', at: SLOT });
+  });
+
   it('skips a day the person already logged an expense, on any profile', async () => {
     const { h, sender, store } = harness();
     const owner = await person(h);

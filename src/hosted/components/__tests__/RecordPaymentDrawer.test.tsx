@@ -8,6 +8,7 @@ import { profile, type StubRequest } from '../../__tests__/harness';
 import { CUSTOMERS, PROJECTS, receivable } from '../../pages/__tests__/fixtures';
 import { ToastProvider } from '../Toast';
 import { RecordPaymentDrawer } from '../RecordPaymentDrawer';
+import { unnamedControls } from '../../__tests__/a11yNames';
 
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
 vi.mock('../../analytics/portalAnalytics', () => ({ trackPortal }));
@@ -90,6 +91,13 @@ afterEach(() => {
 });
 
 describe('RecordPaymentDrawer counts a confirmed payment (MUT-155, ADR-090)', () => {
+  it('MUT-895: names every field', async () => {
+    stub();
+    renderDrawer();
+    await screen.findByLabelText('Amount (ILS)');
+    expect(unnamedControls()).toEqual([]);
+  });
+
   beforeEach(() => trackPortal.mockClear());
 
   it('sends payment_recorded with the currency, one entry and the surface (no amount, no client), after the server confirms (MUT-1025)', async () => {

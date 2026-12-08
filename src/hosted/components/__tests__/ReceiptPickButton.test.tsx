@@ -38,6 +38,12 @@ function renderQueue(initial: File[] = []) {
 }
 
 describe('QueuedReceipts (MUT-491): receipts picked before the expense exists', () => {
+  it('MUT-895: the section is a group named Receipts, with no label left without a control', () => {
+    renderQueue();
+    expect(screen.getByRole('group', { name: 'Receipts' })).toBeInTheDocument();
+    expect(document.querySelectorAll('label:not([for]):not(:has(input, select, textarea))')).toHaveLength(0);
+  });
+
   it('offers Add receipt, takes several files in one pick, and says they are added on save', () => {
     const { input } = renderQueue();
     expect(screen.getByRole('button', { name: 'Add receipt' })).toBeInTheDocument();

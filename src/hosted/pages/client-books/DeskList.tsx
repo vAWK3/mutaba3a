@@ -4,6 +4,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { monthCount, monthName } from '../employees/employeeRules';
 import type { AccountantClientWithStats } from '../../api/client';
 import { ViaLinkBadge } from './DeskBadge';
+import { TrialBadge } from './DeskTrial';
 import { DeskPill } from './DeskCells';
 import { useTp } from '../../../lib/i18n/plural';
 import { useCountsLine } from './useCountsLine';
@@ -59,6 +60,11 @@ function DeskListRow({ row, item, now, onContact, payslips }: { row: DeskRow; it
           <bdi dir="auto">{row.name}</bdi>
         )}
         <ViaLinkBadge show={row.client?.viaPartnerLink} />
+        {row.customer?.trial && row.state !== 'ended' && (
+          <div className="hp-desk-list-sub">
+            <TrialBadge trial={row.customer.trial} />
+          </div>
+        )}
         {counts && (
           <div className="hp-muted hp-desk-list-sub">
             {counts}

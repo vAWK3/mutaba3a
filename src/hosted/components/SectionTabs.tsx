@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 
 /**
@@ -14,6 +15,8 @@ export interface SectionTab {
   exact?: boolean;
   /** Search the link carries (MUT-425: the You page's `from`); none by default. */
   search?: Record<string, string>;
+  /** MUT-1062: a mark before the label (Books check's icon). Decoration: the label carries the name. */
+  icon?: ReactNode;
 }
 
 export function SectionTabs({ label, tabs, variant = 'underline' }: { label: string; tabs: SectionTab[]; variant?: 'underline' | 'segmented' }) {
@@ -28,6 +31,7 @@ export function SectionTabs({ label, tabs, variant = 'underline' }: { label: str
           activeProps={{ className: 'hp-section-tab-on', 'aria-current': 'page' }}
           className="hp-section-tab"
         >
+          {tab.icon && <span className="hp-section-tab-icon" aria-hidden="true">{tab.icon}</span>}
           {tab.label}
         </Link>
       ))}

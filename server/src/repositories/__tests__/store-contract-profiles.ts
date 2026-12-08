@@ -303,5 +303,89 @@ export function describeLedgerStoreProfilesContract(name: string, makeStore: () 
       expect(await store.organizations.getById(withAddress.organization.id)).toMatchObject({ addressLine1: 'Main St 1', city: 'Nablus', postalCode: null, addressCountry: 'PS' });
       expect(await store.organizations.getById(withoutAddress.organization.id)).toMatchObject({ addressLine1: null, city: null, postalCode: null, addressCountry: null });
     });
+
+    describe('MUT-1296: "We issue invoices in another system"', () => {
+      const elsewhereRows = async (store: LedgerStore, id: string) => (await store.audit.listByOrganization(id, 50)).filter((e) => e.action === 'organization.issues_elsewhere_changed');
+
+      it('stores the switch at creation on a BUSINESS profile, off when absent, and audits it on the creation row (T4)', async () => {
+        const store = await makeStore();
+        const { user } = await owner(store);
+        const on = await store.organizations.createOwned(user.id, { ...owned('Shop'), profileType: 'BUSINESS', issuesInvoicesElsewhere: true }, CAP, by(user.id));
+        const off = await createOwned(store, user.id);
+        if (on.kind !== 'created') throw new Error('cap');
+        expect(on.organization.issuesInvoicesElsewhere).toBe(true);
+        expect((await store.organizations.getById(on.organization.id))?.issuesInvoicesElsewhere).toBe(true);
+        expect((await store.organizations.getById(off.id))?.issuesInvoicesElsewhere === true).toBe(false);
+        const created = (await store.audit.listByOrganization(on.organization.id, 10)).find((e) => e.action === 'organization.created');
+        expect(created?.metadata).toEqual({ owned: true, profileType: 'BUSINESS', issuesInvoicesElsewhere: true });
+      });
+
+      it('turns it on with one version bump, audited updated + issues_elsewhere_changed (T5)', async () => {
+        const store = await makeStore();
+        const { user } = await owner(store);
+        const profile = await createOwned(store, user.id);
+        const result = await store.organizations.updateOwned(profile.id, user.id, 1, { issuesInvoicesElsewhere: true }, null, at(2), upd(user.id, ['issuesInvoicesElsewhere']));
+        expect(result).toMatchObject({ kind: 'updated', record: { issuesInvoicesElsewhere: true, version: 2 }, typeChange: null });
+        expect((await store.organizations.getById(profile.id))?.issuesInvoicesElsewhere).toBe(true);
+        const events = await store.audit.listByOrganization(profile.id, 50);
+        expect(events.find((e) => e.action === 'organization.updated')?.metadata).toEqual({ fields: ['issuesInvoicesElsewhere'] });
+        expect(await elsewhereRows(store, profile.id)).toEqual([expect.objectContaining({ actorType: 'USER', actorId: user.id, metadata: { from: false, to: true, reason: 'owner' } })]);
+        const back = await store.organizations.updateOwned(profile.id, user.id, 2, { issuesInvoicesElsewhere: false }, null, at(3), upd(user.id, ['issuesInvoicesElsewhere']));
+        expect(back).toMatchObject({ kind: 'updated', record: { issuesInvoicesElsewhere: false, version: 3 } });
+        expect((await elsewhereRows(store, profile.id)).map((e) => e.metadata)).toEqual(expect.arrayContaining([{ from: true, to: false, reason: 'owner' }]));
+      });
+
+      it('writing the same value bumps the version but adds no issues_elsewhere_changed row (T6)', async () => {
+        const store = await makeStore();
+        const { user } = await owner(store);
+        const profile = await createOwned(store, user.id);
+        const result = await store.organizations.updateOwned(profile.id, user.id, 1, { issuesInvoicesElsewhere: false }, null, at(2), upd(user.id, ['issuesInvoicesElsewhere']));
+        expect(result).toMatchObject({ kind: 'updated', record: { version: 2 } });
+        expect(await elsewhereRows(store, profile.id)).toEqual([]);
+      });
+
+      it('a type change to PERSONAL writes it false, audited with reason type_changed (T7)', async () => {
+        const store = await makeStore();
+        const { user } = await owner(store);
+        const profile = await createOwned(store, user.id);
+        await store.organizations.updateOwned(profile.id, user.id, 1, { issuesInvoicesElsewhere: true }, null, at(2), upd(user.id, ['issuesInvoicesElsewhere']));
+        const result = await store.organizations.updateOwned(profile.id, user.id, 2, { profileType: 'PERSONAL' }, preset(['Groceries']), at(3), upd(user.id, ['type'], 'personal'));
+        expect(result).toMatchObject({ kind: 'updated', record: { profileType: 'PERSONAL', issuesInvoicesElsewhere: false, version: 3 } });
+        expect((await elsewhereRows(store, profile.id)).map((e) => e.metadata)).toEqual(expect.arrayContaining([{ from: true, to: false, reason: 'type_changed' }]));
+        expect((await store.audit.listByOrganization(profile.id, 50)).some((e) => e.action === 'organization.type_changed')).toBe(true);
+      });
+
+      it('refuses the switch on a PERSONAL profile, or with a change to PERSONAL, writing nothing', async () => {
+        const store = await makeStore();
+        const { user } = await owner(store);
+        const personal = await createOwned(store, user.id, 'PERSONAL');
+        const business = await createOwned(store, user.id);
+        expect(await store.organizations.updateOwned(personal.id, user.id, 1, { issuesInvoicesElsewhere: true }, null, at(2), upd(user.id, ['issuesInvoicesElsewhere']))).toEqual({ kind: 'not_business' });
+        expect(await store.organizations.updateOwned(business.id, user.id, 1, { profileType: 'PERSONAL', issuesInvoicesElsewhere: true }, preset(['Groceries']), at(2), upd(user.id, ['type', 'issuesInvoicesElsewhere'], 'personal'))).toEqual({ kind: 'not_business' });
+        expect(await store.organizations.getById(personal.id)).toMatchObject({ version: 1 });
+        expect(await store.organizations.getById(business.id)).toMatchObject({ version: 1, profileType: 'BUSINESS' });
+        // Turning it off on a PERSONAL profile is harmless: it already is.
+        expect(await store.organizations.updateOwned(personal.id, user.id, 1, { issuesInvoicesElsewhere: false }, null, at(3), upd(user.id, ['issuesInvoicesElsewhere']))).toMatchObject({ kind: 'updated' });
+      });
+
+      it('changes nothing when the version is stale (T8)', async () => {
+        const store = await makeStore();
+        const { user } = await owner(store);
+        const profile = await createOwned(store, user.id);
+        const before = (await store.audit.listByOrganization(profile.id, 50)).length;
+        expect(await store.organizations.updateOwned(profile.id, user.id, 7, { issuesInvoicesElsewhere: true }, null, at(2), upd(user.id, ['issuesInvoicesElsewhere']))).toMatchObject({ kind: 'stale' });
+        expect((await store.organizations.getById(profile.id))?.issuesInvoicesElsewhere === true).toBe(false);
+        expect(await store.audit.listByOrganization(profile.id, 50)).toHaveLength(before);
+      });
+
+      it('issuing.dueInputs carries the switch (T9)', async () => {
+        const store = await makeStore();
+        const { user } = await owner(store);
+        const profile = await createOwned(store, user.id);
+        expect((await store.issuing.dueInputs(profile.id)).issuesElsewhere).toBe(false);
+        await store.organizations.updateOwned(profile.id, user.id, 1, { issuesInvoicesElsewhere: true }, null, at(2), upd(user.id, ['issuesInvoicesElsewhere']));
+        expect((await store.issuing.dueInputs(profile.id)).issuesElsewhere).toBe(true);
+      });
+    });
   });
 }

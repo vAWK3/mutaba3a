@@ -96,9 +96,36 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.34.0': 'e2370259d117bcdc4b215a9cb641d354cdac0b7edd41d5f331804d1e3b6784b7',
   // MUT-1193: `streak` joins the reminder kinds of reminder_opened and reminder_settings_changed.
   '2.35.0': '14da0774188a40663e6ffae798753607bdd4b8b34c7ac73e0b4a4bd8cff4ce2e',
-  // MUT-1256: conversion_recorded, expense_group_created, bill_created, invoicing_setup_completed, language_changed, home_view_changed, connect_approved, two_factor_enabled (portal only), before any code sends them.
-  '2.36.0': '78e24966c2d95e6a9c8c34f99ad2c3f9340be719aa77e96328b02ce4cf1cbd27',
+  // MUT-1215 (epic MUT-1101): `grace` joins the pilot-end `stage`, so events in the 7-day grace carry one.
+  '2.36.0': '0b784ec004011fd422a5debf1d74fbc7e31577ff858eb73ed1a673d525cf4aa4',
+  // MUT-628: the portal emits save_moment_closed (entry_point `drawer`).
+  '2.37.0': '47a4aec9d39c52fafdc72df58223ee7018f4af9fb4dfa10bff06fc9f9be11915',
+  // MUT-1226 (epic MUT-1222): moment_shown and moment_answered, from the portal and both apps.
+  '2.38.0': 'f32bf018b203dce2ec482ceeb19619d4f04ef98eccc832aa3c6d7b1dbba5f023',
+  // MUT-1248 (epic MUT-1222): tips_level_changed, from the portal and both apps.
+  '2.39.0': 'f885eff8c7088b57a895da8d45d3715c790068e5ae0d58cd1776192095efd3fa',
+  // MUT-1080: expense_recorded gains source, edited and hours_to_approval (the receipts-by-email dashboard).
+  '2.40.0': '2a66bd968de3784a89b93993890e42c2820099bc6ac12901c3d88949ae809a83',
+  // MUT-1053/1054: books_check_finding_applied, _dismissed, _teaser_seen and _upgrade_clicked gain the optional `place` (review).
+  '2.41.0': '2ad285cb5132adbc212bfd1e13f658e70f9ba0a332c9f34f50d54a58511c32fa',
+  // MUT-1297 (epic MUT-1294): invoice_copies_address_copied (place: row | drawer) and invoice_copies_switched (on).
+  '2.42.0': 'a1e56c3491f9eb047c8838f6e291694b540fb03a438f699d0170cde4c6866751',
+  // MUT-1332/1333/1334 (epic MUT-1331): the Receipts page: receipt_preview_opened, receipts_filtered, receipts_selected_downloaded, receipts_zip_refused.
+  '2.43.0': '8cd449505553e05446a7cefa0781c9452b0b5d2c202a9142b278e10db5db4675',
+  // MUT-365: pricing_viewed, pricing_period_switched, pricing_plan_chosen (landing and the /signup picker).
+  '2.44.0': '951e2f3f85bacb0765a8468c069bd6d661ae3abda23908835732eb0089883ce7',
+  // MUT-1353 (epic MUT-1351): desk_trial_given, desk_trial_changed, billing_accountant_trial_viewed (portal).
+  '2.45.0': 'a94ce9aba42875827f492c6a88494374060080ae07e96ca0e037346114e6ebf4',
+  // MUT-677 (epic MUT-672): guide_opened and guide_finished are sent by the phone too (its guide sheet).
+  '2.46.0': '97b9825af63031e8413cede24cb6107bdeffaa656038a7efef5e0c3130548dd3',
+  // MUT-672: the guide enum lists the twelve guides promoted from the drafts (every portal or phone guide).
+  '2.47.0': 'd4ba5eedf44b85c264db91b4e486686280b5f99ca4758473b70990033823daaa',
+  // MUT-1256 (was 2.36.0 on this branch; renumbered after main reached 2.47.0): conversion_recorded, expense_group_created, bill_created, invoicing_setup_completed, language_changed, home_view_changed, connect_approved, two_factor_enabled (portal only), before any code sends them.
+  '2.48.0': 'fcc01a228e420f8946191aaf8606c3a9b9cfcd579a0cb8922cea5c37cfadb256',
 };
+
+/** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
+const GUIDE_VALUES = ['tax_authority', 'issue_first_invoice', 'accountant_access', 'record_income_and_expenses', 'owed_and_payments', 'receipts_by_email', 'add_a_co_owner', 'books_check_after_upload', 'convert_between_currencies', 'see_what_you_kept', 'see_where_your_money_went', 'invoices_issued_elsewhere', 'connect_claude', 'scan_a_receipt', 'share_a_bank_text'];
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
 const FORBIDDEN_EMITTERS = ['server', 'web', 'desktop'];
@@ -325,6 +352,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       home_view_changed: ['portal'],
       connect_approved: ['portal'],
       two_factor_enabled: ['portal'],
+      pricing_viewed: ['landing', 'portal'],
+      pricing_period_switched: ['landing', 'portal'],
+      pricing_plan_chosen: ['landing', 'portal'],
       accountant_invited: ['portal'],
       accountant_revoked: ['portal'],
       accountant_accepted: ['portal', 'ios', 'android'],
@@ -333,13 +363,17 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       share_link_revoked: ['portal', 'ios', 'android'],
       // MUT-618: the emailed sign-in code.
       sign_in_code_refused: ['portal', 'ios', 'android'],
-      // MUT-627: the phone's full-screen save moment.
-      save_moment_closed: ['ios', 'android'],
+      // MUT-627 / MUT-628: the phone's full-screen save moment and the portal's save confirmation.
+      save_moment_closed: ['portal', 'ios', 'android'],
       sign_in_code_requested: ['portal', 'ios', 'android'],
       sign_in_code_signed_in: ['portal', 'ios', 'android'],
       share_link_opened: ['portal'],
       period_downloaded: ['portal', 'ios', 'android'],
       accountant_plan_offer_shown: ['portal', 'ios', 'android'],
+      // MUT-1353 (2.45.0): the accountant's trial on the desk and in the client's Billing.
+      desk_trial_given: ['portal'],
+      desk_trial_changed: ['portal'],
+      billing_accountant_trial_viewed: ['portal'],
       // MUT-731: Starter's limits and the free choice after a cancel (portal only; the phone sells nothing).
       plan_cap_reached: ['portal'],
       plan_upgrade_offered: ['portal'],
@@ -366,15 +400,19 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       pilot_checkout_started: ['portal'],
       pilot_converted: ['portal'],
       pilot_dropped_to_starter: ['portal', 'ios', 'android'],
-      // MUT-674: a guide's drawer opened, and Done pressed at its foot (the portal only; the phone joins with MUT-677).
-      guide_opened: ['portal'],
-      guide_finished: ['portal'],
+      // MUT-674: a guide's drawer opened, and Done pressed at its foot; MUT-677 (2.46.0): the phone's guide sheet too.
+      guide_opened: ['portal', 'ios', 'android'],
+      guide_finished: ['portal', 'ios', 'android'],
       daily_checkin_prompt_shown: ['portal', 'ios', 'android'],
       daily_checkin_prompt_answered: ['portal', 'ios', 'android'],
       push_permission_result: ['ios', 'android'],
       daily_checkin_opened: ['portal', 'ios', 'android'],
       daily_checkin_setting_changed: ['portal', 'ios', 'android'],
       mail_prefs_changed: ['portal'],
+      receipt_preview_opened: ['portal'],
+      receipts_filtered: ['portal'],
+      receipts_selected_downloaded: ['portal'],
+      receipts_zip_refused: ['portal'],
       reminder_opened: ['ios', 'android'],
       reminder_settings_changed: ['portal', 'ios', 'android'],
       reporting_rhythm_set: ['portal', 'ios', 'android'],
@@ -382,6 +420,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       invite_offer_answered: ['portal', 'ios', 'android'],
       prompt_shown: ['portal', 'ios', 'android'],
       prompt_answered: ['portal', 'ios', 'android'],
+      moment_shown: ['portal', 'ios', 'android'],
+      moment_answered: ['portal', 'ios', 'android'],
+      tips_level_changed: ['portal', 'ios', 'android'],
       // MUT-1135 (epic MUT-790): a statement's Confirm, its Undo, and No receipt (MUT-793/794/795 send them).
       statement_confirmed: ['portal', 'ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
@@ -389,6 +430,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       receipt_email_sender_added: ['portal', 'ios', 'android'],
       receipt_email_onboarding_seen: ['portal', 'ios', 'android'],
       receipt_email_onboarding_dismissed: ['portal', 'ios', 'android'],
+      // MUT-1297: the invoice copies address copied (place) and switched (on).
+      invoice_copies_address_copied: ['portal', 'ios', 'android'],
+      invoice_copies_switched: ['portal', 'ios', 'android'],
       // MUT-995 (contract 2.26.0): payroll.
       payroll_employee_added: ['portal', 'ios', 'android'],
       payroll_employee_ended: ['portal', 'ios', 'android'],
@@ -431,7 +475,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('pilot_first_invoice_issued')).toEqual({ hours_since_start: 'integer' });
     expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'] });
     // MUT-1109 (ADR-388 amends ADR-298): the pilot-end funnel carries the cohort, but only from a closed list (an unlisted cohort is `other`).
-    const stages = ['d30', 'd14', 'd7', 'd1', 'end', 'grace_over'];
+    const stages = ['d30', 'd14', 'd7', 'd1', 'end', 'grace', 'grace_over'];
     const cohorts = ['dec_2026', 'other'];
     const offers = ['pilot', 'launch', 'none'];
     expect(shape('pilot_end_mail_opened')).toEqual({ stage: stages, cohort: cohorts });
@@ -440,8 +484,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('pilot_converted')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
     expect(shape('pilot_dropped_to_starter')).toEqual({ cohort: cohorts });
     // MUT-674: a guide file's id with dashes as underscores (snake_case, like every enum value), one per portal guide.
-    expect(shape('guide_opened')).toEqual({ guide: ['tax_authority', 'issue_first_invoice', 'accountant_access'] });
-    expect(shape('guide_finished')).toEqual({ guide: ['tax_authority', 'issue_first_invoice', 'accountant_access'] });
+    expect(shape('guide_opened')).toEqual({ guide: GUIDE_VALUES });
+    expect(shape('guide_finished')).toEqual({ guide: GUIDE_VALUES });
   });
 
   it('MUT-309: bill_payment_recorded carries the currency, whether it paid in full, which payment it is and where; never the amount or the vendor', () => {

@@ -60,6 +60,11 @@ export const TEMPLATE_IDS = [
   'receipt-email-cap-reached',
   'receipt-email-no-plan',
   'receipt-email-gmail-confirm',
+  // MUT-1297 (ADR-458 decision 10): invoice copies held over the scan cap.
+  'invoice-copies-held',
+  // MUT-1144 (copy deck §9.6): the receipts address in the paid-trial welcome and the upgrade-confirmed mails.
+  'paid-trial-welcome',
+  'upgrade-confirmed',
   'accountant-message',
   // MUT-1104 (ADR-388): the pilot-end series.
   'pilot-end-d30',
@@ -68,6 +73,13 @@ export const TEMPLATE_IDS = [
   'pilot-end-d1',
   'pilot-end-end',
   'pilot-end-grace-over',
+  // MUT-1355 (ADR-469): the end of an after-pilot trial an accountant gave (three days before, and the day after).
+  'accountant-trial-ending',
+  'accountant-trial-ended',
+  // MUT-1212 (ADR-433): the one notice before the me-west1 move (date and window). Sent by an operator command only.
+  'move-notice',
+  // MUT-1233 (epic MUT-1222): the monthly product-news email, approved per month by an operator; an advertisement (s.30A).
+  'product-news',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -129,6 +141,8 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   'pilot-end-d1',
   'pilot-end-end',
   'pilot-end-grace-over',
+  // MUT-1212: the operator's move notice, once per person (its idempotency key), never capped away by signup requests.
+  'move-notice',
 ]);
 
 /**
@@ -136,6 +150,14 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
  * the day Starter starts: calendar days, never money dates), the recap's counts and the offer's percent and last day.
  * No amount, no client's name. `offLink` is the series' own mail-off page (`pilot-end`).
  */
+/** MUT-1355 (ADR-469): the trial's plan, its last day (Asia/Jerusalem), who gave it (null once unknown) and Subscribe's link. No amount. */
+export interface AccountantTrialMailVars {
+  plan: 'solo' | 'business' | 'firm';
+  lastDay: CalendarDay;
+  accountantName: string | null;
+  link: string;
+}
+
 export interface PilotEndMailVars {
   /** `creator`: the pilot is theirs. `co-owner`: an owner of one of the creator's businesses; named `managerName`, no price. */
   role: 'creator' | 'co-owner';
@@ -153,13 +175,27 @@ export interface PilotEndMailVars {
   offLink: string;
 }
 
+/** MUT-1233: a piece of a product-news paragraph: plain text, or a link's address (read left to right). */
+export type NewsInline = string | { ltr: string };
+
 export interface TemplateVars {
+  /**
+   * MUT-1233 (ADR-159 §5 exception, like `accountant-message`): the issue's words, written by an operator and approved for the
+   * month: `subject` is the operator's line (the template adds «פרסומת:» and the month), `headline` the Markdown's first heading
+   * (null = the default), `paragraphs` its safe subset (paragraphs, bullets, bold, links as their address). `month` is the
+   * issue's month (named in the subject, Levantine in Arabic). `offLink` is the mail-off page, `{portal}/mail-off?mail=product-news#token`.
+   */
+  'product-news': { month: { year: number; month: number }; subject: string; headline: string | null; paragraphs: NewsInline[][]; offLink: string };
   'pilot-end-d30': PilotEndMailVars;
   'pilot-end-d14': PilotEndMailVars;
   'pilot-end-d7': PilotEndMailVars;
   'pilot-end-d1': PilotEndMailVars;
   'pilot-end-end': PilotEndMailVars;
   'pilot-end-grace-over': PilotEndMailVars;
+  'accountant-trial-ending': AccountantTrialMailVars;
+  'accountant-trial-ended': AccountantTrialMailVars;
+  /** MUT-1212 (ADR-433): the move's day (Asia/Jerusalem) and its window, "HH:MM" Israel time. */
+  'move-notice': { day: CalendarDay; from: string; to: string };
   /** MUT-366: a SIGNUP link to /setup. */
   'finish-signup': { link: string; validHours: number };
   /** MUT-366: a signup request for an address that already has an account. */
@@ -333,11 +369,19 @@ export interface TemplateVars {
   'receipt-email-cap-reached': { used: number; cap: number; month: { year: number; month: number }; until: CalendarDay; plansLink: string };
   /** MUT-1073 (copy deck §9.5): to the account email of a sender whose payer has no paid plan, at most once a month. */
   'receipt-email-no-plan': { plansLink: string };
+  /** MUT-1144 (copy deck §9.6): to the payer when a paid trial starts / a plan upgrade lands: the account's receipts address as text. */
+  'paid-trial-welcome': { address: string };
+  'upgrade-confirmed': { address: string };
   /**
    * MUT-1088 (copy deck §8 `emailInGmailAsk`): to the account email of a verified sender's owner when Gmail asks to
    * confirm forwarding from it. No Google link and no code (they wait in the app): `link` opens the portal's receipts.
    */
   'receipt-email-gmail-confirm': { email: string; link: string };
+  /**
+   * MUT-1297 (ADR-458 decision 10): to the account email of the profile's payer, at most once a month, when emailed
+   * invoice copies wait over the month's scans: how many wait, and the day they file themselves (the 1st of next month).
+   */
+  'invoice-copies-held': { held: number; until: CalendarDay; plansLink: string };
   /**
    * MUT-981 (epic MUT-977, ADR draft A): a message the person's accountant wrote, already filled for them, as plain-text
    * lines (escaped by the frame; no HTML from the accountant). Never an amount (the send refuses one, ADR-159 §5); a VAT

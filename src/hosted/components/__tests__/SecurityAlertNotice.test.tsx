@@ -34,6 +34,28 @@ describe('the security alert on Home (MUT-1152)', () => {
     expect(screen.getByRole('button', { name: 'It was me' })).toBeInTheDocument();
   });
 
+  it('shows the time on the 24-hour clock, with no am/pm, in Arabic and English (Basel, 2026-11-28)', async () => {
+    const evening = { ...NEW_DEVICE, at: '2026-12-06T18:03:00.000Z' };
+    for (const locale of ['en', 'ar'] as const) {
+      const { unmount } = portal([evening], locale);
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('20:03');
+      expect(alert.textContent).not.toMatch(/\b[AP]M\b|\d\s?[صم](\s|$)/);
+      unmount();
+    }
+  });
+
+  it('It was me is the button and comes first; Change password is a separate link after it', async () => {
+    portal([NEW_DEVICE]);
+    const alert = await screen.findByRole('alert');
+    const [first, second] = Array.from(alert.querySelectorAll('button'));
+    expect(first).toHaveTextContent('It was me');
+    expect(first).not.toHaveClass('hp-link-button');
+    expect(second).toHaveTextContent('Change password');
+    expect(second).toHaveClass('hp-link-button');
+    expect(alert.querySelector('p')).not.toContainElement(first!);
+  });
+
   it('names the profile on a Tax Authority alert, in Arabic', async () => {
     portal([TAX], 'ar');
     expect(await screen.findByRole('alert')).toHaveTextContent('رفضت سلطة الضرائب ربط Barmajiyat');

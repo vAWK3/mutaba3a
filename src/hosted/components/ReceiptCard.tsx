@@ -2,15 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useLanguage } from '../../lib/i18n/core';
 import type { ReceiptListItem } from '../api/client';
-import { useReceiptDownload } from '../data/receiptQueries';
+import { useReceiptDownload, useReceiptThumbnail } from '../data/receiptQueries';
+import { trackReceiptPreviewOpened } from '../analytics/portalAnalytics';
 import { DecimalAmount } from '../format/DecimalAmount';
 import { formatDay } from '../format/dates';
+import { EmailSourceMark } from './EmailSourceMark';
 import { MoreActionsMenu, type MoreAction } from './MoreActionsMenu';
+import { libraryFlagOf } from '../lib/booksCheckView';
+import '../pages/check/booksCheck.css';
+import '../pages/check/reviewMatch.css';
 
 /**
  * One receipt in the Receipts gallery (MUT-260 D5, layout B): a thumbnail, its status, when it came in, and for a
- * filed receipt its expense's vendor and amount. An image card asks for its signed original only once it scrolls
- * into view, then lets the browser load it lazily; a PDF card shows a PDF tile and fetches nothing.
+ * filed receipt its expense's vendor and amount. A card asks for its picture only once it scrolls into view, then lets
+ * the browser load it lazily. MUT-1332 (ADR-462): the server-made thumbnail when the receipt has one (PDFs too);
+ * without one, an image shows its original and a PDF its tile.
  */
 export interface ReceiptCardProps {
   profileId: string;
@@ -22,6 +28,15 @@ export interface ReceiptCardProps {
   leaving?: boolean;
   /** MUT-657: home shows no totals, so its cards keep the vendor and leave out a filed receipt's amount. */
   showAmount?: boolean;
+  /** MUT-1333: the Receipts page's selection; absent (home), the card is only a link. */
+  select?: CardSelection;
+}
+
+/** MUT-1333: `selecting` = a click picks instead of opening; `onPick` gets the modifier (Shift extends a range). */
+export interface CardSelection {
+  selecting: boolean;
+  selected: boolean;
+  onPick: (shift: boolean) => void;
 }
 
 /** True once the element has been in view (IntersectionObserver); at once where there is none to ask. */
@@ -39,9 +54,12 @@ function useSeen<T extends Element>(): [React.RefObject<T | null>, boolean] {
   return [ref, seen];
 }
 
-function ImageThumb({ profileId, item }: { profileId: string; item: ReceiptListItem }) {
+export function ImageThumb({ profileId, item }: { profileId: string; item: ReceiptListItem }) {
   const [ref, seen] = useSeen<HTMLSpanElement>();
-  const download = useReceiptDownload(profileId, item.id, 'attachment', seen);
+  const thumbnail = item.hasThumbnail === true;
+  const original = useReceiptDownload(profileId, item.id, 'attachment', seen && !thumbnail);
+  const small = useReceiptThumbnail(profileId, item.id, seen && thumbnail);
+  const download = thumbnail ? small : original;
   const retried = useRef(false);
   return (
     <span ref={ref} className="hp-receipt-thumb">
@@ -65,14 +83,36 @@ function ImageThumb({ profileId, item }: { profileId: string; item: ReceiptListI
   );
 }
 
-export function ReceiptCard({ profileId, item, to, actions, leaving = false, showAmount = true }: ReceiptCardProps) {
+export function ReceiptCard({ profileId, item, to, actions, leaving = false, showAmount = true, select }: ReceiptCardProps) {
   const { t, language } = useLanguage();
   const isPdf = item.mimeType === 'application/pdf';
+  const hasThumb = item.hasThumbnail === true;
   const status = item.filingStatus === 'FILED' ? 'filed' : 'to_review';
+  // MUT-1054: the books check's word for a receipt still to review (words, never colour alone); none for a filed one.
+  const flag = status === 'to_review' ? libraryFlagOf(item.id, item.checks) : null;
   return (
-    <li className={`hp-receipt-card ${leaving ? 'hp-receipt-card-leaving' : ''}`} data-receipt-id={item.id} data-status={status} aria-hidden={leaving || undefined}>
-      <Link to={to} className="hp-receipt-card-link" aria-label={t('hosted.receipts.open', { name: item.filename })}>
-        {isPdf ? (
+    <li className={`hp-receipt-card ${leaving ? 'hp-receipt-card-leaving' : ''} ${select?.selected ? 'hp-receipt-card-selected' : ''} ${select?.selecting ? 'hp-receipt-card-selecting' : ''}`} data-receipt-id={item.id} data-status={status} aria-hidden={leaving || undefined}>
+      {select && (
+        <button type="button" role="checkbox" aria-checked={select.selected} aria-label={t('hosted.receipts.library.selectOne', { name: item.filename })} className="hp-receipt-select press" onClick={(event) => select.onPick(event.shiftKey)}>
+          <span className="hp-receipt-select-box" aria-hidden="true">
+            {select.selected ? '✓' : ''}
+          </span>
+        </button>
+      )}
+      <Link
+        to={to}
+        className="hp-receipt-card-link"
+        onClick={(event) => {
+          // MUT-1333: in selection mode, or with Cmd/Ctrl, a click picks the receipt instead of opening it.
+          if (select && (select.selecting || event.metaKey || event.ctrlKey)) {
+            event.preventDefault();
+            select.onPick(event.shiftKey);
+            return;
+          }
+          trackReceiptPreviewOpened(isPdf ? 'pdf' : 'image', hasThumb);
+        }}
+        aria-label={[t('hosted.receipts.open', { name: item.filename }), flag ? t(`hosted.booksCheck.lib.${flag.key}`) : ''].filter(Boolean).join(', ')}>
+        {isPdf && !hasThumb ? (
           <span className="hp-receipt-thumb hp-receipt-thumb-pdf" aria-hidden="true">
             {t('hosted.receipts.pdf')}
           </span>
@@ -83,10 +123,17 @@ export function ReceiptCard({ profileId, item, to, actions, leaving = false, sho
           <span className={`hp-receipt-chip hp-receipt-chip-${status}`}>{t(`hosted.receipts.status.${status}`)}</span>
           <span className="hp-receipt-card-day">{formatDay(item.receivedOn, language)}</span>
         </span>
-        {/* MUT-1075: where it came from, in words (never colour alone) */}
+        {flag && (
+          <span className="hp-receipt-card-meta hp-rc-flag">
+            <span className={`hp-bc-chip hp-bc-chip-${flag.tone}`} data-books-check-flag={flag.key}>
+              {t(`hosted.booksCheck.lib.${flag.key}`)}
+            </span>
+          </span>
+        )}
+        {/* MUT-1075, MUT-1080: where it came from is the email icon; its words show on hover (never a sentence of its own) */}
         {item.source === 'email' && (
           <span className="hp-receipt-card-meta">
-            <span className="hp-receipt-card-day">{t('hosted.emailIn.fromEmail')}</span>
+            <EmailSourceMark label={t('hosted.emailIn.fromEmail')} />
           </span>
         )}
         {/* MUT-441: the server is reading it (the review page fills in when it's done). */}

@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import { thumbnailKeyOf } from '../receipts/thumbnails/keys.js';
 import type { AppEnv } from '../auth/middleware.js';
 import type { Logger } from '../logger.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
@@ -25,6 +26,8 @@ export async function purgeBooksCheckReceiptFiles(store: Pick<LedgerStore, 'book
   for (const { id, storageKey } of await store.booksCheck.receiptsDuePurge(now, BOOKS_CHECK_PURGE_BATCH)) {
     try {
       await storage.remove(storageKey);
+      // MUT-1332: its thumbnail, if one was made (the key is the original's plus a suffix).
+      await storage.remove(thumbnailKeyOf(storageKey));
       await store.booksCheck.markReceiptPurged(id);
       removed += 1;
     } catch {
@@ -44,7 +47,7 @@ export function usagePruneRoutes(options: { store: LedgerStore; logger: Pick<Log
       summary: 'Daily usage retention: events 13 months, counters 25 months, route statistics 90 days (Cloud Scheduler)',
       security: [{ jobToken: [] }],
       responses: {
-        200: { description: 'What was deleted, and the cut-offs (MUT-981: also accountant message sends and deliveries older than 13 months)', content: { 'application/json': { schema: UsagePruneSummarySchema } } },
+        200: { description: 'What was deleted, and the cut-offs (MUT-981: also accountant message sends and deliveries older than 13 months; MUT-1224: moments ledger rows older than 13 months)', content: { 'application/json': { schema: UsagePruneSummarySchema } } },
         401: { description: 'JOB_UNAUTHORIZED', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         503: { description: 'JOBS_NOT_CONFIGURED', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
       },
@@ -56,8 +59,10 @@ export function usagePruneRoutes(options: { store: LedgerStore; logger: Pick<Log
       const accountantMessages = await options.store.accountantMessages.prune(startOfLocalDay(USAGE_TIMEZONE, `${before.eventsMonth}-01`));
       // MUT-1094: the books check's deleted receipts whose 30-day undo window has passed lose their file.
       const booksCheckReceiptFiles = options.storage ? await purgeBooksCheckReceiptFiles(options.store, options.storage, c.get('now')()) : 0;
-      options.logger.info({ job: 'usage-prune', today, ...before, ...deleted, accountantMessageSends: accountantMessages.sends, accountantMessageDeliveries: accountantMessages.deliveries, booksCheckReceiptFiles }, 'usage pruned');
-      return c.json({ deleted, before, retention: USAGE_RETENTION, accountantMessages, booksCheckReceiptFiles }, 200);
+      // MUT-1224 (ADR-441): moments ledger rows, kept as long as the usage events (13 months).
+      const momentEvents = await options.store.moments.prune(startOfLocalDay(USAGE_TIMEZONE, `${before.eventsMonth}-01`));
+      options.logger.info({ job: 'usage-prune', today, ...before, ...deleted, accountantMessageSends: accountantMessages.sends, accountantMessageDeliveries: accountantMessages.deliveries, booksCheckReceiptFiles, momentEvents }, 'usage pruned');
+      return c.json({ deleted, before, retention: USAGE_RETENTION, accountantMessages, booksCheckReceiptFiles, momentEvents }, 200);
     },
   );
   return app;

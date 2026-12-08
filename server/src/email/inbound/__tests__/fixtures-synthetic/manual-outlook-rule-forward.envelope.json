@@ -1,5 +1,5 @@
 {
-  "to": "receipts@mtb3a.com",
+  "to": "receipts@mtb3a.cloud",
   "from": "bob@outlook.com",
   "expect": "FILE MANUAL bob@outlook.com",
   "note": "an Outlook rule set to \"Forward\" sends a new FW: message From the person"

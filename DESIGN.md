@@ -9,7 +9,8 @@ Started in MUT-417, seeded from `docs/brand/README.md`, the portal components (`
 ## Surface
 
 - **Mode:** Operate for the portal. People come to it to record and check money, so scanning comes before expression: tables, rows and drawers, one accent, no decoration that doesn't carry meaning. The website is Present: it's allowed the display face, the hero rhythm (`--landing-section-pad*`) and the mock-ups. The portal's first-visit welcome (`WelcomePage`, MUT-513) is the one Present surface inside the portal: the display face for its headline and the brand illustration (Claude Design "Portal Welcome"), and its own type sizes (`--welcome-*`), including the 15px explainer points.
-- **Shell (MUT-426, ADR-195):** a floating chrome over `<main>` (`src/hosted/shell/HostedShell.tsx`): the Reports corner icon, a pill of four destinations (`shell/destinations.ts`) and the You island (`shell/YouIsland.tsx`). The page reserves the chrome's room (`--hp-chrome-top`), so at rest nothing sits under it. Account and profile settings live on the You page (`pages/you/`), never in a menu.
+- **Shell (MUT-426, ADR-195; MUT-1389, ADR-472):** a floating chrome over `<main>` (`src/hosted/shell/HostedShell.tsx`): the Reports corner icon, the profile chip and the pill of destinations (`shell/destinations.ts`), and the You island (`shell/YouIsland.tsx`). The page reserves the chrome's room (`--hp-chrome-top`), so at rest nothing sits under it. Two handles: the **You island** is the person (an avatar; Account, Notifications, App, Help on the You page, `pages/you/`), the **profile chip** is the open profile and everything that belongs to it.
+- **Profile chip and its sheet (MUT-1389):** `● Rana Studio ▾` at the pill's start (`shell/ProfileChip.tsx`; at the start of the bottom bar on a phone). Glass like the pill (`hp-glass`), `--text-body` medium (`--text-label` on a phone), 44px tall (`--hp-chrome-object`), the profile's colour as a 10px dot (`ringColorOf`, `--profile-ring-1…6`), the name cut with an ellipsis; lit (`--text` on `--bg`) while its sheet is open; on the Glance it reads All profiles; hidden on the You pages and the operator console. Its sheet (`shell/ProfileSheet.tsx`, `?profiles=1`) is a popover under the chip on a desktop and a bottom sheet on a phone with a `--overlay` scrim; `--bg`, `--border-strong`, `--shadow-3`, You-page rows (`hp-you-row`) inside `hp-you-box` groups, one mark per profile (`hp-profile-mark`: `--text-micro` on `--surface-2`). It rises from the chip with the popover spring (`hp-popover-in`, `--duration-toggle`, `--ease-spring`; opacity only under reduced motion) and returns to it: Escape, a tap outside or the chip closes it and focus goes back to the chip. A dialog: focus goes in, Tab stays in, the arrow keys walk the profiles.
 - **Light and dark:** both, following the OS. ThemeToggle can force either with `<html data-theme>`. Every semantic token resolves in all four states; `brand.test.ts` checks this.
 - **Drawer-first:** creating and editing happen in a drawer opened by a URL key (`?newIncome=`, `?changePassword=`, …), never on a "create page".
 
@@ -33,7 +34,7 @@ Pick by role, never by hex. Components read `theme.css` tokens. `hosted.css` rea
 | Info | `--info`, `--accent-2`, `--accent-2-subtle` | `lavenderInk`, `lavender` | info banners (`.hp-banner-info`) |
 | On a filled status ink | `--on-status` | `canvas` | text on a danger button or a completed step: white fails once the inks turn light in dark mode |
 | Focus | `--focus-ring`; `--focus-ring-on-fill` | `focus` | the inset ring on unfilled controls; filled buttons get the outer ring |
-| Profile rings | `--profile-ring-1…6` | `ring1…6` | the You island avatar only, picked by a hash of the profile id (`ringColorOf`) |
+| Profile rings | `--profile-ring-1…6` | `ring1…6` | the profile chip's dot only (MUT-1389; the You island's ring moved with the profile), picked by a hash of the profile id (`ringColorOf`) |
 | Logo plate | `--hp-logo-plate`, `--hp-logo-plate-edge` | `paperWhite`, `fieldBg`; dark: `ink`, `lavenderInk` | the circle under a profile's issuer logo (`ProfileLogo`): print logos are often PNGs with a clear ground, so they sit on paper in both themes, a softer cream in dark. The phone's `MLogoPlate` has the same values |
 | Mark | `--mark-*` | `markDot`, `markLavender`, `markRose`, `markPeach` | the bloom loader only |
 
@@ -77,6 +78,7 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
   - `drawer-footer-right` holds Cancel (`Button variant="secondary"`) then the primary action (`Button`, primary). Example: `ChangePasswordDrawer.tsx`.
   - `drawer-footer-left` holds a record's Delete (`Button variant="danger"`), on edit only. Example: `ExpenseDrawer.tsx`.
   - The primary submits the drawer's `<form>` by `form={FORM_ID}`. While it saves it is busy (`aria-busy` / `isLoading`, `keepLabelWhileLoading` where the label must stay), never removed.
+- **Wide drawer (MUT-509):** `Drawer size="wide"` (class `hp-drawer-wide`, `--drawer-width: 1040px`, still capped at the viewport) is only for a review beside an original: Income › Invoices' `InvoiceReviewDrawer`. The body is the `hp-receipt-review` grid (original | form); under 760 px the original stacks on top.
 - **Panes inside a drawer:** a drawer that needs a second step swaps its body (list → edit in `ProfilesManageDrawer.tsx`; `CorrectionPane.tsx` in `RedateDrawer`) rather than opening a drawer on a drawer.
 
 ### The banner slot
@@ -187,6 +189,14 @@ Use utility language: orientation, status, action. Arabic mirrors the English an
 - **Art:** the scenes and icons are Claude Design's (2026-11-28, `docs/design/vat-period/`); the ones that point (`receipts-sent`, `more-needed`, the client-sent and ask-more icons) ship a mirrored drawing for Arabic.
 - **No money, no explainer line:** the group says the period, the filing day (none for a yearly period) and one action.
 
+
+### Invoices issued elsewhere (MUT-509)
+
+- **Where:** Income's tabs (`SectionTabs`: Owed · Invoices · N), only where the inbox serves the profile. A drop strip (Choose files stays on a phone), one upload row per file (progress bar `hp-progress` at 4 px, failure text `--error`), the view switch (`SegmentedTabs`), filter chips with counts (the desk's `hp-chip`), the sheet (`HostedTable`), the sticky approve bar, the wide review drawer.
+- **Sheet:** cells are text buttons until edited; a day of walk-ins is one total row (`--surface-2`) with its receipts under it while open; a refused row is tinted `--error-subtle` and says its reason under the action. VAT and As fold away under 1100 px, the date under 760 px; the page never scrolls sideways.
+- **Review:** each field read and not changed says «From the invoice» (muted); a new client is a `hp-chip` «New», created only with the approval. One banner at a time: refusal, duplicate (warning), bill to you (info), still reading (status).
+- **No AI wording,** no totals beyond the row's own and the day's, no explainer lines.
+- **Invoicing setup, «We issue invoices in another system» (MUT-1296):** the first group on a Business profile's invoicing setup, a `RowGroup` «Invoices» with one `RowSwitch` (inert for non-owners, a failure line under it, no explainer); the same row under Country on signup's business screen and under the type in New profile (Business only). While on, the page drops the intro and the letterhead steps, Income's tabs put Invoices · N first, and Home's «Invoices to review · N» (`HomeGroup`, no amounts) takes To issue's place.
 
 ### Reminder voice (MUT-602)
 

@@ -1,6 +1,10 @@
+import type { SupportRepository } from '../support/records.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import type { ConsentChoice, ConsentSource } from '../consent/rules.js';
 import type { ConsentSurface } from '../consent/catalog.js';
+import type { MomentClass } from '../moments/catalog.js';
+import type { GoalFact } from '../moments/goals.js';
+import type { MomentChannel, MomentEventKind } from '../moments/budget.js';
 import type { PurgeDecision } from '../accounts/purge-plan.js';
 import type { ApiKeyEnvironment } from '../auth/api-key.js';
 import type { KeyScope } from '../auth/scopes.js';
@@ -19,6 +23,7 @@ import type { PromptAnswer, PromptPolicy, PromptState } from '../prompts/policy.
 import type { ReminderPrefs, ReminderPrefsPatch } from '../reminders/prefs.js';
 import type { RecapCounts } from '../billing/recap.js';
 import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimitRow } from '../billing/plan-limits.js';
+import type { PlanName } from '../billing/plans.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
@@ -79,6 +84,11 @@ export interface Organization {
   city: string | null;
   postalCode: string | null;
   addressCountry: string | null;
+  /**
+   * MUT-1296 (ADR-457): the business issues its invoices in another system. Only ever true on a BUSINESS profile (CHECK).
+   * Optional: absent reads false (an older local snapshot never carries it), so read it `=== true`.
+   */
+  issuesInvoicesElsewhere?: boolean;
   createdAt: Date;
 }
 
@@ -208,6 +218,8 @@ export interface CreateOwnedOrganizationInput {
   profileType: ProfileType;
   /** MUT-788: a BUSINESS profile's address, from signup; absent or null leaves the columns null. */
   address?: OrganizationAddress | null;
+  /** MUT-1296: "We issue invoices in another system", chosen at signup; BUSINESS only (the route refuses it elsewhere). */
+  issuesInvoicesElsewhere?: boolean;
   at: Date;
 }
 
@@ -239,6 +251,8 @@ export interface UpdateOwnedOrganizationPatch {
   name?: string;
   defaultCurrency?: string;
   profileType?: ProfileType;
+  /** MUT-1296: true only on a profile that is (or becomes) BUSINESS (`not_business` otherwise). A change to PERSONAL writes false. */
+  issuesInvoicesElsewhere?: boolean;
 }
 
 /** What a type change does to a profile's expenses and categories (MUT-182: it replaces the categories). */
@@ -284,6 +298,8 @@ export type UpdateOwnedOrganizationResult =
   | { kind: 'stale'; record: Organization }
   /** MUT-373: a profile with more than one owner stays BUSINESS (checked under the row lock, outside voice OV3). */
   | { kind: 'co_owned' }
+  /** MUT-1296: `issuesInvoicesElsewhere: true` on a profile that is not, or would not stay, BUSINESS; nothing was written. */
+  | { kind: 'not_business' }
   /** No such profile, or not owned by this user (an operator firm included). */
   | { kind: 'not_found' };
 
@@ -846,7 +862,7 @@ export interface AttachmentRepository {
 }
 
 /** MUT-56: which table a scan row lives in. */
-export type ScanKind = 'attachment' | 'expense_receipt';
+export type ScanKind = 'attachment' | 'expense_receipt' | 'income_invoice';
 
 /** One file the sweep has claimed (leased) to scan. */
 export interface ScanTarget {
@@ -871,11 +887,14 @@ export interface ScanVerdict {
 export interface ScanReport {
   attachments: Record<ScanStatus, number>;
   expenseReceipts: Record<ScanStatus, number>;
+  /** MUT-507: invoice-inbox items, counted while TO_REVIEW or APPROVED (their file is live). */
+  incomeInvoices: Record<ScanStatus, number>;
 }
 
 export interface ScanRepository {
   /**
-   * Claims ONE READY, live, PENDING row whose lease is free (oldest scan clock first, attachments before receipts), in one
+   * Claims ONE READY, live, PENDING row whose lease is free (oldest scan clock first, attachments before receipts, then
+   * MUT-507's invoice-inbox items, live while TO_REVIEW or APPROVED), in one
    * statement (`FOR UPDATE SKIP LOCKED`): `scanLeaseUntil = now + leaseMs`, `scanAttempts + 1`, and `scanQueuedAt` filled when
    * still null (a row an older revision completed). Null when nothing is waiting.
    */
@@ -1077,6 +1096,11 @@ export interface CustomerRepository {
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateCustomerPatch, at: Date): Promise<UpdateResult<CustomerRecord>>;
   /** Idempotent: an archived customer is returned unchanged. */
   archive(organizationId: string, id: string, at: Date): Promise<CustomerRecord | null>;
+  /**
+   * MUT-507: the profile's oldest ACTIVE customer with this registration number (stored normalized, so the caller
+   * normalizes too: `pack.taxId.normalize`); null when none. An archived customer is never returned.
+   */
+  findByTaxId(organizationId: string, taxId: string): Promise<CustomerRecord | null>;
 }
 
 export interface ProjectRepository {
@@ -1566,6 +1590,8 @@ export interface ReceivableFilter {
   postedFrom?: IsoDate;
   postedTo?: IsoDate;
   status?: ReceivableStatus;
+  /** MUT-507: the invoice inbox's candidates: exact gross. */
+  amountMinor?: bigint;
 }
 
 /** MUT-65: a bare "Owed" receivable, written directly (not through an Agreement/Installment). */
@@ -1873,6 +1899,9 @@ export interface PaymentFilter {
   receivedAfter?: IsoDate;
   /** MUT-481: exact match. */
   receiptNumber?: string;
+  /** MUT-507: the invoice inbox's candidates: exact amount, and currency. */
+  amountMinor?: bigint;
+  currency?: string;
 }
 
 /** MUT-443: what `payments.correct` writes: the original's reversal and its replacement, as one. */
@@ -2033,9 +2062,9 @@ export interface UserRecord {
 /** ADR-279: the one stored choice for promotional mail; turning it back on stores null. */
 export type OfferMailChoice = 'OFF';
 /** MUT-615: the categories a person can switch (their mail's List-Unsubscribe turns the matching one off). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews';
 export type MailPrefs = Partial<Record<MailCategory, 'OFF'>>;
-export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd'];
+export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews'];
 /** The stored JSON as MailPrefs: only known categories set to 'OFF' survive. */
 export function mailPrefsOf(raw: unknown): MailPrefs {
   const out: MailPrefs = {};
@@ -2724,6 +2753,14 @@ export interface SignupLinkRecord extends SetupLinkFields {
   domainReasons: string[];
   /** MUT-580: the partner link the sign-up was asked through; the redeem attributes the account to it. */
   partnerLinkId: string | null;
+  /** MUT-365: the plan chosen with the sign-up (the website or the /signup picker); its check returns it. */
+  wantedPlan: WantedPlan | null;
+}
+
+/** MUT-365: a paid plan and billing period chosen before the account existed. */
+export interface WantedPlan {
+  plan: PlanName;
+  period: 'month' | 'year';
 }
 
 export type AccountSetupTokenRecord = PersonSetupLinkRecord | SignupLinkRecord;
@@ -2773,6 +2810,8 @@ export interface IssueSignupLinkInput {
    * hands its own on (a second "send me the link" without the code keeps the referral).
    */
   partnerLinkId?: string | null;
+  /** MUT-365: the plan chosen with this ask; never inherited (the newest ask says what the person wants now). */
+  wantedPlan?: WantedPlan | null;
 }
 
 /** MUT-366: redeeming a SIGNUP link creates the account it was for. */
@@ -2966,6 +3005,8 @@ export interface EntitlementGrantRecord {
   cohort: string | null;
   /** MUT-752: the accountant who referred the pilot tester; null otherwise (or once that account is deleted). */
   referredByUserId: string | null;
+  /** MUT-1352 (ADR-469): the accountant who gave this trial at set-up (pilot or after); null otherwise or once deleted. */
+  givenByUserId: string | null;
 }
 
 /** A subscription as coverage sees it: with the paying person (null while the customer is unlinked). */
@@ -3058,6 +3099,8 @@ export interface CreateGrantInput {
   cohort?: string | null | undefined;
   /** MUT-752: the referring accountant (needs `cohort`: StateConflict REFERRAL_NEEDS_PILOT; ForeignKeyViolation if unknown). */
   referredByUserId?: string | null | undefined;
+  /** MUT-1352: the accountant who gave this trial (needs `expiresAt`: StateConflict TRIAL_NEEDS_EXPIRY; ForeignKeyViolation if unknown). */
+  givenByUserId?: string | null | undefined;
   at: Date;
   /** Written in the same transaction (MUT-358 §2.6: one row per profile the grant reaches). */
   audit: AuditEventInput[];
@@ -3148,6 +3191,14 @@ export type SaveBillingSubscriptionOutcome = 'created' | 'changed' | 'unchanged'
  */
 /** MUT-419: one person the trial-mail run considers. */
 /** MUT-419: an ACTIVE person, not closing (MUT-333), whose trial began in the window. */
+/** MUT-1355: one after-pilot accountant trial near its end, with the person to tell. */
+export interface AccountantTrialCandidate {
+  userId: string;
+  email: string;
+  locale: UserLocale;
+  grant: EntitlementGrantRecord;
+}
+
 export interface TrialMailCandidate {
   userId: string;
   email: string;
@@ -3326,6 +3377,14 @@ export interface BillingRepository {
   pilotWelcomeSeenOf(userId: string): Promise<Date | null>;
   /** MUT-752: records the Welcome closed (first time only; later calls keep the first date). Null for an unknown user. */
   markPilotWelcomeSeen(userId: string, at: Date): Promise<Date | null>;
+  /** MUT-1215 (ADR-440): when a client first saw the pilot's grace end; null = not yet (or an unknown user). */
+  pilotDroppedSeenOf(userId: string): Promise<Date | null>;
+  /**
+   * MUT-1215: records the first sight of the grace's end. Sets only when nothing is stored or what is stored is older than
+   * `notBefore` (the grace's end), so two devices racing keep one instant (`changed` is true for exactly one of them) and a
+   * later pilot's drop is first again. Null for an unknown user.
+   */
+  markPilotDroppedSeen(userId: string, at: Date, notBefore: Date): Promise<{ seenAt: Date; changed: boolean } | null>;
   /** MUT-777 (ADR-333): when the person said yes to watched sessions; null = not asked or no (or an unknown user). */
   pilotWatchConsentOf(userId: string): Promise<Date | null>;
   /** MUT-777: records the yes (first time only; later calls keep the first date). Null for an unknown user. */
@@ -3341,6 +3400,11 @@ export interface BillingRepository {
    * trial-mail run looks at. PENDING_REVIEW people have no trial until approval; DISABLED people are never mailed.
    */
   trialMailCandidates(window: { startedAfter: Date; startedUpTo: Date }): Promise<TrialMailCandidate[]>;
+  /**
+   * MUT-1355 (ADR-469): unrevoked after-pilot trials an accountant gave (`givenByUserId` set, no cohort) whose expiry is in
+   * (endsAfter, endsUpTo], on ACTIVE people not closing their account, soonest end first.
+   */
+  accountantTrialCandidates(window: { endsAfter: Date; endsUpTo: Date }): Promise<AccountantTrialCandidate[]>;
   /**
    * MUT-525: subscriptions that carried an offer, `active` and not cancelling, whose period ends in (endsAfter,
    * endsUpTo], paid by a linked ACTIVE person who isn't closing their account; soonest renewal first.
@@ -3370,6 +3434,15 @@ export interface BillingRepository {
   /** Sets revokedAt (never deletes); an already-revoked grant comes back unchanged and `audit` is not written. Null if unknown. */
   revokeGrant(id: string, at: Date, audit: AuditEventInput[]): Promise<{ grant: EntitlementGrantRecord; revoked: boolean } | null>;
   getGrant(id: string): Promise<EntitlementGrantRecord | null>;
+  /**
+   * MUT-1352 (ADR-469, plan T7): an accountant's Change length, one transaction. Revokes `revokeId` and creates `input`
+   * (with `input.audit`) in its place, only while that grant is unrevoked, unexpired at `input.at` and was given by
+   * `input.givenByUserId` (the same accountant); `gone` (nothing written) otherwise, so two changes racing never leave
+   * two live trials and no other grant can be replaced. ForeignKeyViolation as createGrant.
+   */
+  replaceGrant(revokeId: string, input: CreateGrantInput & { givenByUserId: string }): Promise<{ kind: 'replaced'; grant: EntitlementGrantRecord } | { kind: 'gone' }>;
+  /** MUT-1352 (plan T8): every grant on these people (their own, never a profile's), revoked and ended ones included; one read for a desk page. */
+  grantsOfUsers(userIds: readonly string[]): Promise<EntitlementGrantRecord[]>;
   /** Newest first; `activeAt` keeps only unrevoked grants that have not expired at that time. */
   listGrants(filter: { userId?: string | undefined; organizationId?: string | undefined; activeAt?: Date | undefined }): Promise<EntitlementGrantRecord[]>;
   /**
@@ -3641,7 +3714,7 @@ export interface LedgerStore {
   expenses: ExpenseRepository;
   expenseCategories: ExpenseCategoryRepository;
   expenseReceipts: ExpenseReceiptRepository;
-  /** MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.com by verified senders. */
+  /** MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.cloud by verified senders. */
   inboundEmails: InboundEmailRepository;
   /** MUT-254: vendors per profile; session-only like expenses (store guard `expenses`). */
   vendors: VendorRepository;
@@ -3698,6 +3771,16 @@ export interface LedgerStore {
   payroll: PayrollRepository;
   /** MUT-1112 (ADR-386): each person's latest answer to a person-scope consent, and the anonymous answer counts. */
   consents: ConsentRepository;
+  /** MUT-1224 (ADR-441): the moments ledger (person-scoped) and the operator's per-moment switches. */
+  moments: MomentsRepository;
+  /** MUT-1232 (ADR-444): when a person did a thing the goals count (the nightly goals job; never a request path). */
+  goalFacts: GoalFactsRepository;
+  /** MUT-1230 (ADR-445): what the nightly job learned about each person's rhythm (`users.momentProfile`). */
+  momentProfiles: MomentProfileRepository;
+  /** MUT-1233: the monthly product-news issues (operator and the send job; never a person's request). */
+  productNews: ProductNewsRepository;
+  /** MUT-1240 (epic MUT-1238, ADR-470): the support desk's threads, messages, saved replies and settings. */
+  support: SupportRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
@@ -3739,6 +3822,18 @@ export interface LedgerStore {
   bills: BillRepository;
   /** MUT-791: bank and card statements read into transactions; the person's own (sessionOnly), the read job unguarded. */
   bankStatementReads: BankStatementReadRepository;
+  /**
+   * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox, copies of invoices a business issued elsewhere waiting to become
+   * income. Reads `{ read: 'payments' }`, writes `{ write: 'payments' }`; the read job and the cleanup sweep, operator.
+   */
+  incomeInvoices: IncomeInvoiceRepository;
+  /** MUT-507 slice 5: approving inbox items into income, one transaction each. Writes `{ write: 'payments' }`. */
+  incomeInvoiceApprovals: IncomeInvoiceApprovalRepository;
+  /**
+   * MUT-1297 (ADR-458): a Business profile's address for invoice copies and the emails it received. The settings routes
+   * read and write the profile's own address (payments domain); the intake, its holds and its upkeep are a job (operator).
+   */
+  invoiceCopies: InvoiceCopyRepository;
 }
 
 // ---- MUT-314 (ADR-248): period downloads ---------------------------------------
@@ -4201,6 +4296,11 @@ export interface ProvisionCustomerInput {
   at: Date;
   /** MUT-580 (D-1): the customer's referral to this accountant, when he is a partner; written in the same transaction. */
   referral?: ReferralDraft | null;
+  /**
+   * MUT-1352 (ADR-469, plan T4): the trial the accountant gives, a grant on the new person written in the same
+   * transaction (no account without its trial, no trial without its account). `givenByUserId` is the accountant.
+   */
+  trialGrant?: { id: string; tier: BillingTierRecord; reason: string; expiresAt: Date; cohort: string | null; referredByUserId: string | null } | null;
   /** Written in the same transaction, on the new BUSINESS profile. */
   auditFor(created: { userId: string; personalOrganizationId: string; organizationId: string; grant: AccountantGrantRecord }): AuditEventInput[];
 }
@@ -4826,6 +4926,147 @@ export interface ConsentRepository {
   countAnswer(input: Omit<ConsentCountRecord, 'count'>): Promise<void>;
   /** Every counter (the operator's read). */
   counts(): Promise<ConsentCountRecord[]>;
+}
+
+// ---- MUT-1224 (ADR-441, ADR-442): the moments ledger and the operator's switches ------------------------------------
+
+/** One ledger row: something that happened to one moment for one person. No content: ids, counts, slot, entry, build. */
+export interface MomentEventRecord {
+  userId: string;
+  profileId: string | null;
+  momentId: string;
+  class: MomentClass;
+  kind: MomentEventKind;
+  channel: MomentChannel;
+  answer: string | null;
+  interrupting: boolean;
+  at: Date;
+  clientEventId: string;
+  meta: Record<string, unknown> | null;
+}
+
+export interface MomentSwitchRecord {
+  momentId: string;
+  enabled: boolean;
+  updatedBy: string;
+  updatedAt: Date;
+}
+
+export interface MomentSwitchChangeRecord {
+  momentId: string;
+  enabled: boolean;
+  changedBy: string;
+  at: Date;
+}
+
+export interface MomentsRepository {
+  /** The person's rows with `at` after `since`, oldest first (one indexed read; ≤ ~100 rows over 14 days). */
+  eventsOf(userId: string, since: Date): Promise<MomentEventRecord[]>;
+  /** Which of these client event ids the person already has (an answer is applied once). */
+  knownClientEventIds(userId: string, clientEventIds: readonly string[]): Promise<Set<string>>;
+  /** Inserts each row unless the person already has its clientEventId (ON CONFLICT DO NOTHING). Returns the ids taken in. */
+  record(events: readonly MomentEventRecord[]): Promise<{ accepted: string[]; duplicates: string[] }>;
+  /** When each moment was first eligible for the person (aging and expiry). */
+  firstEligibleOf(userId: string): Promise<Record<string, Date>>;
+  /** Stamps `at` on each moment that has no first-eligible time yet; existing ones keep theirs. */
+  markFirstEligible(userId: string, momentIds: readonly string[], at: Date): Promise<void>;
+  /** Every switch row (no row = on). */
+  switches(): Promise<MomentSwitchRecord[]>;
+  /** Sets one switch and appends its change row in one transaction; `changed` false when it already was so (no change row). */
+  setSwitch(input: { momentId: string; enabled: boolean; by: string; at: Date }): Promise<{ switch: MomentSwitchRecord; changed: boolean }>;
+  /** The newest switch changes, newest first (the audit trail). */
+  switchChanges(limit: number): Promise<MomentSwitchChangeRecord[]>;
+  /** Rows since `since`, counted per moment and kind (the operator's 30 days). */
+  countsSince(since: Date): Promise<Array<{ momentId: string; kind: MomentEventKind; count: number }>>;
+  /** Deletes rows with `at` before `before` (the daily prune, 13 months). Returns how many. */
+  prune(before: Date): Promise<number>;
+  /** MUT-1232: every person's rows of these kinds with `at` after `since`, oldest first (the goals job reads the exposure rows). */
+  rowsSince(since: Date, kinds: readonly MomentEventKind[]): Promise<MomentEventRecord[]>;
+  /**
+   * MUT-1232: the operator's numbers in one GROUP BY: rows and distinct people per moment, kind, answer and tag over the
+   * last 30 and 90 days (`tag`: a `goal` row's group, a `suppressed` row's reason, else empty).
+   */
+  aggregatesSince(since30: Date, since90: Date): Promise<MomentAggregateRecord[]>;
+  /** MUT-1230: these people's rows with `at` after `since`, oldest first (the learning job reads one batch of people at a time). */
+  rowsOfUsers(userIds: readonly string[], since: Date): Promise<MomentEventRecord[]>;
+}
+
+/** MUT-1230 (ADR-445): the learned profile as stored, plus the batch cursor of the nightly job. */
+export interface MomentProfileRepository {
+  /** The person's stored profile JSON (`users.momentProfile`) and when it was computed; nulls when never computed or an unknown person. */
+  of(userId: string): Promise<{ profile: unknown; computedAt: Date | null }>;
+  /**
+   * The next people to learn about: active accounts signed in since `activeSince` (or already holding a profile) whose profile
+   * was never computed or was computed before `staleBefore`, never-computed first, then oldest, at most `limit`.
+   */
+  dueForLearning(input: { staleBefore: Date; activeSince: Date; limit: number }): Promise<string[]>;
+  /** Stores each profile with its `computedAt`. Unknown people are skipped. Returns how many were written. */
+  save(entries: ReadonlyArray<{ userId: string; profile: Record<string, unknown>; computedAt: Date }>): Promise<number>;
+}
+
+/** MUT-1233 (epic MUT-1222): one issue of the monthly product-news email. */
+export type ProductNewsStatus = 'DRAFT' | 'APPROVED' | 'SENT';
+export interface ProductNewsIssueRecord {
+  id: string;
+  /** "YYYY-MM", unique. */
+  month: string;
+  status: ProductNewsStatus;
+  /** Plain text per locale; a locale left empty is not sent (Hebrew falls back to English). */
+  subject: Record<UserLocale, string>;
+  /** Markdown (the safe subset of `email/product-news.ts`) per locale. */
+  body: Record<UserLocale, string>;
+  /** Feature-ladder ids (`scan`, `bankTexts`, `portal`) the issue covers: their discovery tips wait `newsHoldDays` after `sentAt`. */
+  features: string[];
+  approvedBy: string | null;
+  approvedAt: Date | null;
+  sentAt: Date | null;
+  recipients: number | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** One person the product-news run looks at: an ACTIVE account, with whether they turned the category off. */
+export interface ProductNewsRecipient {
+  userId: string;
+  email: string;
+  locale: UserLocale;
+  optedOut: boolean;
+}
+
+/** MUT-1233: the monthly product-news issues, and who they go to. */
+export interface ProductNewsRepository {
+  /** Every issue, newest month first. */
+  list(): Promise<ProductNewsIssueRecord[]>;
+  get(month: string): Promise<ProductNewsIssueRecord | null>;
+  /**
+   * Creates the month's DRAFT, or replaces the text of a DRAFT or APPROVED one (an edited APPROVED issue goes back to DRAFT and
+   * its approval is cleared: what is sent is what was approved). A SENT issue is never changed: `saved` false.
+   */
+  saveDraft(input: { month: string; subject: Record<UserLocale, string>; body: Record<UserLocale, string>; features: readonly string[]; at: Date }): Promise<{ issue: ProductNewsIssueRecord; saved: boolean }>;
+  /** DRAFT → APPROVED with who and when; `changed` false when it already was (or is SENT). Null for an unknown month. */
+  approve(month: string, by: string, at: Date): Promise<{ issue: ProductNewsIssueRecord; changed: boolean } | null>;
+  /** APPROVED → SENT, once: stamps `sentAt` and the recipient count; `changed` false when it was not APPROVED. Null for an unknown month. */
+  markSent(month: string, at: Date, recipients: number): Promise<{ issue: ProductNewsIssueRecord; changed: boolean } | null>;
+  /** SENT issues with `sentAt` after `since`, newest first (the discovery hold reads these). */
+  sentSince(since: Date): Promise<ProductNewsIssueRecord[]>;
+  /** ACTIVE accounts not closing, keyset by user id (after `after`), at most `limit`: every registered person, never-opened ones too. */
+  recipientsPage(input: { after: string | null; limit: number }): Promise<ProductNewsRecipient[]>;
+}
+
+export interface MomentAggregateRecord {
+  momentId: string;
+  kind: MomentEventKind;
+  answer: string | null;
+  tag: string;
+  events30: number;
+  people30: number;
+  events90: number;
+  people90: number;
+}
+
+/** MUT-1232 (ADR-444): when each of these people did the thing, inside [from, to], from the product's own tables. */
+export interface GoalFactsRepository {
+  times(fact: GoalFact, userIds: readonly string[], from: Date, to: Date): Promise<Array<{ userId: string; at: Date }>>;
 }
 
 /** MUT-581: one currency's revenue, net of tax and of refunds' net share, in minor units. */
@@ -5727,9 +5968,9 @@ export interface ExpenseCategoryRepository {
 export type ReceiptFilingStatus = 'TO_REVIEW' | 'FILED';
 
 /** Firm-books brief §6.1: one field a device's reader suggests, with where it came from and how sure it is. */
-/** MUT-1009: `ai`, a field the AI fallback read (Claude on Vertex AI, for an opted-in person). */
+/** MUT-1009: `ai`, a field the AI fallback read (Claude, for an opted-in person; ADR-464). */
 /** MUT-1078: `fingerprint` is a field filled from the profile's last approved receipt of the same sender and layout. */
-export type SuggestionSource = 'qr' | 'pdf-text' | 'ocr' | 'vendor' | 'ai' | 'fingerprint';
+export type SuggestionSource = 'qr' | 'pdf-text' | 'ocr' | 'vendor' | 'ai' | 'fingerprint' | 'rules';
 export interface SuggestedField<T> {
   value: T;
   source: SuggestionSource;
@@ -5907,7 +6148,15 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
   createdAt: Date;
   completedAt: Date | null;
   deletedAt: Date | null;
+  /** MUT-1332 (ADR-462): the WebP thumbnail beside the original, set only when READY. Optional, as older fields. */
+  thumbnailKey?: string | null;
+  /** MUT-1332: null = not tried yet; every other value is final. */
+  thumbnailStatus?: ReceiptThumbnailStatus | null;
+  thumbnailAt?: Date | null;
 }
+
+/** MUT-1332 (ADR-462): how a receipt's thumbnail ended. Closed in code (a VARCHAR column). */
+export type ReceiptThumbnailStatus = 'READY' | 'FAILED' | 'UNSUPPORTED' | 'TOO_LARGE';
 
 export interface CreateExpenseReceiptInput {
   organizationId: string;
@@ -5933,12 +6182,29 @@ export interface ReceiptLibraryFilter {
   /** Inclusive, on `receivedOn`. */
   from?: string;
   to?: string;
+  /** MUT-1335: inclusive, on the invoice date; receipts with none are left out. */
+  invoiceFrom?: string;
+  invoiceTo?: string;
+  /** MUT-1335: only receipts with no invoice date yet (never with an invoice range). */
+  invoiceNone?: boolean;
+  /** MUT-1336: only these receipts (the selection zip's ids); an empty list matches none. */
+  ids?: readonly string[];
 }
 
-/** Newest first: `(createdAt desc, id desc)`. */
+/**
+ * MUT-1335: the library's orders. Absent = newest upload first, `(createdAt desc, id desc)`. The invoice-date orders
+ * put receipts with no invoice date last, ties by `(createdAt, id)` in the same direction.
+ */
+export type ReceiptSort = 'invoice_desc' | 'invoice_asc';
+
+/** Keyset cursor of the library: the last row's sort key. A cursor from another order is refused (MUT-1335). */
 export interface ReceiptCursor {
   createdAt: Date;
   id: string;
+  /** MUT-1335: absent for the upload order. */
+  sort?: ReceiptSort;
+  /** MUT-1335: the last row's invoice date under an invoice order (null: it had none). */
+  invoiceOn?: string | null;
 }
 
 /** MUT-258: what a library row shows of the expense a FILED receipt sits on. */
@@ -5955,11 +6221,13 @@ export interface LinkedExpenseSummary {
  * MUT-258: a library row: the receipt, and for a FILED one its live expense's summary (null To review, and null when
  * that expense is soft-deleted).
  */
-export type ReceiptLibraryItem = ExpenseReceiptRecord & { expense: LinkedExpenseSummary | null };
+export type ReceiptLibraryItem = ExpenseReceiptRecord & { expense: LinkedExpenseSummary | null; /** MUT-1335 (ADR-463). */ invoiceOn: string | null };
 
 export interface ReceiptPage {
   items: ReceiptLibraryItem[];
   nextCursor: ReceiptCursor | null;
+  /** MUT-1335: how many receipts match the filter, on the first page only (no cursor). */
+  matchingCount?: number;
 }
 
 /** Per field, among approved receipts whose suggestion carried that field: how many there were, and how many the person changed. */
@@ -5997,6 +6265,25 @@ export type FileReceiptResult =
   | { kind: 'not_ready' }
   | { kind: 'already_filed' };
 
+/**
+ * MUT-1219 (AC10): approve a receipt and file the other documents of its payment (an open R2 finding) onto the new
+ * expense, in the same transaction, and mark that finding APPLIED with the steps that unfile them again.
+ */
+export interface FileWithPair {
+  /** The other To-review receipts of the pair, filed onto the new expense after the approved one. */
+  receiptIds: readonly string[];
+  /** The OPEN R2 finding that names them; APPLIED in the same transaction. */
+  findingId: string;
+  maxReceipts: number;
+}
+
+/** `fileAsExpense` with `fileWith`: the pair's own refusals. Nothing was written. */
+export type FileWithPairResult =
+  | (Extract<FileReceiptResult, { kind: 'filed' }> & { others: ExpenseReceiptRecord[] })
+  | Exclude<FileReceiptResult, { kind: 'filed' }>
+  | { kind: 'pair_refused'; receiptId: string; reason: 'not_found' | 'not_ready' | 'already_filed' | 'too_many_receipts' }
+  | { kind: 'finding_stale' };
+
 /** MUT-503: moving a To-review receipt to another profile; the same refusals as filing it. */
 export type MoveReceiptResult =
   | { kind: 'moved'; receipt: ExpenseReceiptRecord; previousStorageKey: string }
@@ -6006,6 +6293,17 @@ export type MoveReceiptResult =
 
 /** MUT-389: `fileAsExpense`'s refusals, plus the existing expense's own. */
 export type FileOntoExpenseResult = FileReceiptResult | { kind: 'expense_not_found' } | { kind: 'too_many_receipts' };
+
+/**
+ * MUT-1328 (ADR-461): moving a receipt onto another expense of its profile, or back to To review. `refiled` with the
+ * expense it sat on before (null: it was To review); the same place again is `refiled` with nothing written.
+ */
+export type RefileReceiptResult =
+  | { kind: 'refiled'; receipt: ExpenseReceiptRecord; fromExpenseId: string | null; changed: boolean }
+  | { kind: 'not_found' }
+  | { kind: 'not_ready' }
+  | { kind: 'expense_not_found' }
+  | { kind: 'too_many_receipts' };
 
 /** MUT-397: the outcome of completing a MUT-44 receipt on its expense under the expense lock. */
 export type CompleteOnExpenseResult =
@@ -6129,8 +6427,18 @@ export interface ExpenseReceiptRepository {
    * oldest upload first (createdAt, then id). Metadata only: the bytes are the storage's.
    */
   listReadyByExpenseIds(organizationId: string, expenseIds: readonly string[]): Promise<PeriodReceiptRecord[]>;
-  /** MUT-255: READY, live receipts of the profile's library, newest upload first. */
-  list(organizationId: string, filter: ReceiptLibraryFilter, page: { limit: number; cursor: ReceiptCursor | null }): Promise<ReceiptPage>;
+  /**
+   * MUT-255: READY, live receipts of the profile's library, newest upload first, or by invoice date (MUT-1335). The
+   * first page (no cursor) also says how many match. The cursor must come from the same `sort`.
+   */
+  list(organizationId: string, filter: ReceiptLibraryFilter, page: { limit: number; cursor: ReceiptCursor | null; sort?: ReceiptSort }): Promise<ReceiptPage>;
+  /**
+   * MUT-1332 (ADR-462): record how a receipt's thumbnail ended, once: only while it is live and has no thumbnail status
+   * yet. `key` with READY only. False when it wrote nothing (deleted, or already settled).
+   */
+  setThumbnail(id: string, outcome: { status: ReceiptThumbnailStatus; key: string | null }, at: Date): Promise<boolean>;
+  /** MUT-1332: READY, live receipts scanned CLEAN with no thumbnail status yet, scanned longest ago first (the backfill). */
+  listThumbnailBacklog(limit: number): Promise<ExpenseReceiptRecord[]>;
   /** MUT-255: READY, live receipts per filing status (one grouped count). */
   countByFilingStatus(organizationId: string, scope?: UploadedRows): Promise<{ toReview: number; filed: number }>;
   /** MUT-255: live PENDING_UPLOAD receipts created at or after `since` (the per-profile upload cap). */
@@ -6148,6 +6456,12 @@ export interface ExpenseReceiptRepository {
    * approval and MUT-312's closed-month check plug in between the lock and the insert.
    */
   fileAsExpense(params: { organizationId: string; receiptId: string; userId: string; expense: CreateExpenseInput; approved: ApprovedReceiptFields; suggested?: ReceiptSuggestion }, at: Date): Promise<FileReceiptResult>;
+  /**
+   * MUT-1219 (AC10): the same, plus `fileWith`'s receipts filed onto the new expense and its finding APPLIED (inverse:
+   * unfile each of them), all in one transaction. Every receipt is locked in id order before anything is written; any
+   * refusal, or a finding no longer OPEN, writes nothing.
+   */
+  fileAsExpenseWithPair(params: { organizationId: string; receiptId: string; userId: string; expense: CreateExpenseInput; approved: ApprovedReceiptFields; suggested?: ReceiptSuggestion; fileWith: FileWithPair }, at: Date): Promise<FileWithPairResult>;
   /**
    * MUT-389, one transaction: the same receipt lock and refusals as `fileAsExpense`; then lock the expense (live, on
    * this profile) and refuse it once it holds `maxReceipts` READY receipts; then move the receipt to FILED on it. No
@@ -6170,6 +6484,14 @@ export interface ExpenseReceiptRepository {
    * MUT-44 completion goes through here so it and `fileOntoExpense` serialise on the expense and can't overfill it.
    * Lock order for receipts that sit on an expense: expense first, then receipt (as `expenses.softDelete`).
    */
+  /**
+   * MUT-1328 (ADR-461), one transaction: a READY live receipt (filed or To review) onto `expenseId` (live, this
+   * profile), or back to To review for null. Lock order as `expenses.softDelete`: the organization row (the month
+   * close: PeriodClosed when the receipt's current expense or the target is in a closed month), the expenses in id
+   * order, then the receipt; refuses once the target holds `maxReceipts` READY receipts. The receipt keeps its id,
+   * file, suggestion and approval; `version` bumps when it moves.
+   */
+  refile(params: { organizationId: string; receiptId: string; expenseId: string | null; maxReceipts: number }): Promise<RefileReceiptResult>;
   /** MUT-735: with `usage`, a `completed` flip records the SCAN (EXPENSE) in the same transaction. */
   completeOnExpense(params: { organizationId: string; expenseId: string; receiptId: string; maxReceipts: number; usage?: UsageStamp | null; generation?: string | null }, at: Date): Promise<CompleteOnExpenseResult>;
   /** MUT-255 operator figure, across every profile: receipts approved in `[from, to)`. Counts only. */
@@ -6550,6 +6872,26 @@ export interface TaxAuthorityConnectionRecord {
   version: number;
 }
 
+/** MUT-1321: one send of a period's unified-structure files to the Tax Authority. Metadata only: no file bytes, no signed link, no token. */
+export interface UniformFileTransmissionRecord {
+  id: string;
+  organizationId: string;
+  rangeFrom: string;
+  rangeTo: string;
+  /** The Tax Authority's id for the batch. */
+  uniqueId: string;
+  iniFileUniqueId: string;
+  bkmFileUniqueId: string;
+  /** Uploaded | Approved | Rejected; null while the Tax Authority has not answered. */
+  iniStatus: string | null;
+  bkmStatus: string | null;
+  /** The reason a file was rejected, from the Tax Authority. */
+  description: string | null;
+  createdByUserId: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 /** MUT-647: the entry an invoice issued elsewhere belongs to: an Owed (receivable) or a Received (payment). */
 export type ExternalEntryKind = 'OWED' | 'RECEIVED';
 
@@ -6564,6 +6906,13 @@ export interface ExternalInvoiceFileInput {
   requestId: string | null;
 }
 
+/**
+ * MUT-507 (ADR-448): what an external invoice is. Null on rows from before (and MUT-647's attach): read by entry kind,
+ * OWED a tax invoice and RECEIVED an invoice-receipt.
+ */
+export const EXTERNAL_INVOICE_DOC_TYPES = ['TAX_INVOICE', 'INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'DAILY_SUMMARY'] as const;
+export type ExternalInvoiceDocType = (typeof EXTERNAL_INVOICE_DOC_TYPES)[number];
+
 export interface ExternalInvoiceRecord {
   id: string;
   organizationId: string;
@@ -6575,7 +6924,13 @@ export interface ExternalInvoiceRecord {
   createdByUserId: string;
   createdAt: Date;
   removedAt: Date | null;
+  /** MUT-507: one of several originals behind one entry (a daily total); one live whole row per entry, any number of parts. */
+  part: boolean;
+  docType: ExternalInvoiceDocType | null;
 }
+
+/** MUT-647's attach input; MUT-507 adds `part` and `docType` (absent: a whole invoice, typed by its entry kind). */
+export type AttachExternalInvoiceInput = Omit<ExternalInvoiceRecord, 'id' | 'removedAt' | 'part' | 'docType'> & { part?: boolean; docType?: ExternalInvoiceDocType | null };
 
 export interface IssuedDocumentCounterRecord {
   organizationId: string;
@@ -6857,6 +7212,11 @@ export interface IssuingRepository {
    * returns the tokens to store, or null to leave it. Concurrent callers wait their turn and see the stored result.
    */
   withTaxConnectionLock<T>(organizationId: string, fn: (current: TaxAuthorityConnectionRecord | null) => Promise<{ update: Omit<TaxAuthorityConnectionRecord, 'version'> | null; result: T }>): Promise<T>;
+  /** MUT-1321: sends of the unified files, newest first. */
+  addUniformFileTransmission(record: UniformFileTransmissionRecord): Promise<UniformFileTransmissionRecord>;
+  listUniformFileTransmissions(organizationId: string, limit: number): Promise<UniformFileTransmissionRecord[]>;
+  getUniformFileTransmission(organizationId: string, id: string): Promise<UniformFileTransmissionRecord | null>;
+  updateUniformFileTransmission(organizationId: string, id: string, patch: Pick<UniformFileTransmissionRecord, 'iniStatus' | 'bkmStatus' | 'description' | 'updatedAt'>): Promise<UniformFileTransmissionRecord | null>;
   counters(organizationId: string): Promise<IssuedDocumentCounterRecord[]>;
   /** D3: sets a type's first number; `has_documents` once one of that type exists. */
   setStartingNumber(organizationId: string, docType: IssuedDocType, start: number): Promise<{ kind: 'set'; counter: IssuedDocumentCounterRecord } | { kind: 'has_documents' }>;
@@ -6895,12 +7255,20 @@ export interface IssuingRepository {
    */
   keepOriginalPdf(organizationId: string, documentId: string, pdf: Pick<IssuedOriginalPdfRecord, 'bytes' | 'sha256' | 'copyIndex'>, at: Date): Promise<IssuedOriginalPdfRecord | null>;
   gaps(organizationId: string): Promise<IssuedNumberGap[]>;
-  /** MUT-647: attaches an invoice issued elsewhere; `exists` when the entry already has a live one. */
-  attachExternal(input: Omit<ExternalInvoiceRecord, 'id' | 'removedAt'>, file: ExternalInvoiceFileInput): Promise<{ kind: 'attached'; record: ExternalInvoiceRecord } | { kind: 'exists'; record: ExternalInvoiceRecord }>;
-  /** The live external invoices of these entries (one per entry at most). */
+  /**
+   * MUT-647: attaches an invoice issued elsewhere; `exists` when the entry already has a live one. MUT-507: a `part`
+   * row is refused (`exists`) only by a live whole row, so a day's originals sit side by side; a whole row is refused by
+   * any live row. `file` null links to the profile's live attachment `attachmentId` already stored (an invoice-receipt's
+   * second link, OWED and RECEIVED on one file); ForeignKeyViolation when there is none.
+   */
+  attachExternal(input: AttachExternalInvoiceInput, file: ExternalInvoiceFileInput | null): Promise<{ kind: 'attached'; record: ExternalInvoiceRecord } | { kind: 'exists'; record: ExternalInvoiceRecord }>;
+  /** The live external invoices of these entries (one whole row per entry at most, MUT-507: or a daily total's parts). */
   liveExternal(organizationId: string, entryKind: ExternalEntryKind, entryIds: readonly string[]): Promise<ExternalInvoiceRecord[]>;
   getExternal(organizationId: string, id: string): Promise<ExternalInvoiceRecord | null>;
-  /** Marks it removed and its file's attachment deleted (both rows stay); null when there is no live one with that id. */
+  /**
+   * Marks it removed and its file's attachment deleted (both rows stay); null when there is no live one with that id.
+   * MUT-507: the attachment is deleted only when no other live external invoice points at it (a paid Owed's two links).
+   */
   removeExternal(organizationId: string, id: string, at: Date): Promise<ExternalInvoiceRecord | null>;
   /**
    * MUT-660: the rows `documentsDue` reads, in a few indexed reads: Owed entries that aren't deleted or document-made,
@@ -7309,6 +7677,24 @@ export interface ReminderPeriodCounts {
   withReceipt: number;
 }
 
+/**
+ * MUT-1229: what a person has already done, as counts, for the feature ladder (`moments/ladder.ts`). Never an amount, a
+ * name or a vendor. `phoneEntries`: their own money entries (expenses and captured income) from a phone capture surface
+ * (app, share, widget, quick action, Siri); `widgetEntries`: the widget, quick action and Siri part of them.
+ */
+export interface LadderUsage {
+  phoneEntries: number;
+  widgetEntries: number;
+  /** Receipts filed (READY) on their profiles by them: they have scanned or uploaded one. */
+  scanReceipts: number;
+  /** Browser (cookie) sessions ever opened by them: they have used the portal. */
+  portalSessions: number;
+  /** Accountant invites or grants on their profiles, any status. */
+  accountantGrants: number;
+  /** Profiles with a closed month, plus VAT periods the client marked done or the accountant confirmed. */
+  periodsClosed: number;
+}
+
 export interface ReminderRepository {
   /** The person's stored prompts JSON (`users.prompts`); null for an unknown person. */
   userPromptsOf(userId: string): Promise<unknown>;
@@ -7332,6 +7718,8 @@ export interface ReminderRepository {
    * The store has no payment method, so a card payment cannot be told from cash: this is the closest honest signal for the bank-texts tip.
    */
   expenseEntryCounts(userId: string, organizationIds: readonly string[], since: Date): Promise<{ byHand: number; shared: number }>;
+  /** MUT-1229: what the person has already used, over the profiles they own, for the feature ladder. */
+  ladderUsage(userId: string, organizationIds: readonly string[]): Promise<LadderUsage>;
   /** The person's own unsorted captures (MUT-66 inbox). */
   unsortedCount(userId: string): Promise<number>;
   /** Customers with an open receivable past its due date (`today` in the profile's zone), not deleted. */
@@ -8008,6 +8396,20 @@ export interface BooksCheckFixAllRecord {
   findingIds: string[];
 }
 
+/**
+ * MUT-1219: what the books-check views draw of a receipt a finding names (`books-check/subjects.ts` makes the wire shape).
+ * Only these columns are read: no notes, no hashes, no storage key.
+ */
+export type BooksCheckReceiptSubjectRow = Pick<ExpenseReceiptRecord, 'id' | 'filename' | 'mimeType' | 'status' | 'scanStatus' | 'filingStatus' | 'expenseId' | 'suggested' | 'approved'>;
+
+/** MUT-1219: what the views draw of an expense a finding names; `readyReceipts` = its live READY receipts. */
+export type BooksCheckExpenseSubjectRow = Pick<ExpenseRecord, 'id' | 'vendor' | 'amountMinor' | 'currency' | 'occurredOn' | 'categoryId'> & {
+  occurredTime: string | null;
+  billId: string | null;
+  billPaymentId: string | null;
+  readyReceipts: number;
+};
+
 /** MUT-1094: a guarded write's outcome: done, the version moved (`stale`), or the row is gone or not in that state. */
 export type CheckWrite<T = { version: number }> = ({ kind: 'done' } & T) | { kind: 'stale' } | { kind: 'not_found' };
 
@@ -8068,10 +8470,14 @@ export interface BooksCheckRepository {
   versionsOf(organizationId: string, receiptIds: readonly string[], expenseIds: readonly string[]): Promise<Array<{ id: string; version: number }>>;
   /** OPEN → APPLIED with its undo steps (and its Fix all); false when it was no longer OPEN. */
   markApplied(id: string, change: { at: Date; userId: string; inverse: BooksCheckUndoStep[]; fixAllId?: string | null }): Promise<boolean>;
-  /** Sets a status: OPEN → STALE or DISMISSED, APPLIED → UNDONE. False when the finding was not in `from`. */
-  setFindingStatus(id: string, from: 'OPEN' | 'APPLIED', to: 'STALE' | 'DISMISSED' | 'UNDONE'): Promise<boolean>;
+  /** Sets a status: OPEN → STALE or DISMISSED, APPLIED → UNDONE, DISMISSED → OPEN (MUT-1062). False when the finding was not in `from`. */
+  setFindingStatus(id: string, from: 'OPEN' | 'APPLIED' | 'DISMISSED', to: 'STALE' | 'DISMISSED' | 'UNDONE' | 'OPEN'): Promise<boolean>;
   /** Upsert the profile's dismissal of a subject at this fingerprint. */
   dismiss(organizationId: string, subjectKey: string, dataFingerprint: string, userId: string, at: Date): Promise<void>;
+  /** MUT-1062: drops the profile's dismissal of a subject (Restore); nothing when there is none. */
+  undismiss(organizationId: string, subjectKey: string): Promise<void>;
+  /** MUT-1062: the findings behind the profile's dismissals that still hold (same fingerprint): DISMISSED, newest run first per subject, by rule then subjectKey. */
+  dismissedFindings(organizationId: string): Promise<BooksCheckFindingRecord[]>;
   /** The undo steps an applied finding stored (null before an apply). */
   inverseOf(id: string): Promise<BooksCheckUndoStep[] | null>;
   createFixAll(input: { runId: string; organizationId: string; userId: string; at: Date; findingIds: string[] }): Promise<BooksCheckFixAllRecord>;
@@ -8091,6 +8497,12 @@ export interface BooksCheckRepository {
   deleteExpense(organizationId: string, expenseId: string, expectedVersion: number, at: Date): Promise<CheckWrite<{ version: number; receipts: Array<{ id: string; version: number }> }> | { kind: 'posted' }>;
   /** Undo of that: the expense comes back (version + 1) and the receipts it lost file onto it again while unchanged. */
   restoreExpense(organizationId: string, expenseId: string, expectedVersion: number, receipts: ReadonlyArray<{ id: string; version: number }>, at: Date): Promise<CheckWrite>;
+  /**
+   * MUT-1219: the live receipts and expenses of this profile among these ids, for the report's `subjects`; deleted or
+   * another profile's are absent. One read per table. `expensesWithReceipt` (an accountant's view, store-guard.ts) keeps
+   * only expenses with a READY receipt.
+   */
+  subjects(organizationId: string, receiptIds: readonly string[], expenseIds: readonly string[], options?: { expensesWithReceipt?: boolean }): Promise<{ receipts: BooksCheckReceiptSubjectRow[]; expenses: BooksCheckExpenseSubjectRow[] }>;
   /** The daily prune: receipts whose kept file may go now. */
   receiptsDuePurge(now: Date, limit: number): Promise<Array<{ id: string; storageKey: string }>>;
   /** After the file went: `purgeAfter` cleared, so the receipt can no longer be restored. */
@@ -8121,6 +8533,8 @@ export interface InboundEmailRecord {
   rawStorageKey: string | null;
   heldUntil: Date | null;
   filedAt: Date | null;
+  shop?: string | null;
+  orderRefHash?: string | null;
   receivedAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -8136,7 +8550,10 @@ export interface NewInboundEmail {
   /** False for a DUPLICATE row (no dedupeKey). */
   dedupe: boolean;
   subjectKey: string;
-  outcome: 'RECEIVED' | 'DUPLICATE' | 'NO_RECEIPT';
+  outcome: 'RECEIVED' | 'DUPLICATE' | 'NO_RECEIPT' | 'NOT_A_PURCHASE';
+  /** MUT-1074: the known shop and a hash of its order reference (the same order files once per profile). */
+  shop?: string | null;
+  orderRefHash?: string | null;
   mode: InboundEmailMode;
   subject: string | null;
   originalDate: Date | null;
@@ -8199,6 +8616,10 @@ export interface InboundEmailRepository {
   /** Insert, or answer the row this profile already holds for that Message-ID (a DUPLICATE row always inserts). */
   start(input: NewInboundEmail, at: Date): Promise<StartInboundEmailResult>;
   getById(id: string): Promise<InboundEmailRecord | null>;
+  /** MUT-1143: the kept original's storage key of this profile's email (null: not this profile's, or no .eml kept any more). A person's read. */
+  keptOriginal(organizationId: string, id: string): Promise<{ id: string; rawStorageKey: string } | null>;
+  /** MUT-1074: whether this profile already holds an email of this shop and order reference that filed (or is filing) receipts, other than `exceptId`. */
+  orderSeen(organizationId: string, shop: string, orderRefHash: string, exceptId: string): Promise<boolean>;
   /**
    * One transaction: lock the row; refuse unless its outcome is in `from`; insert the receipts READY and To review with
    * source EMAIL; record one EMAIL_RECEIPT each under `cap` (UsageCapReached rolls all back: `cap_reached`); the row
@@ -8517,6 +8938,11 @@ export interface AccountantMessageRepository {
   unreadCount(recipientUserId: string): Promise<number>;
   listMutes(recipientUserId: string): Promise<AccountantMessageMuteRecord[]>;
   setMute(input: { recipientUserId: string; accountantUserId: string; muted: boolean; source: AccountantMessageMuteSource; at: Date }): Promise<void>;
+  /**
+   * MUT-1247: when this reader's PENDING push deliveries are due, up to `to` (an overdue one counts as `from`), oldest
+   * first. Only deliveries with a `notBefore` (held for quiet hours or scheduled); never the body or the sender.
+   */
+  pendingPushTimes(recipientUserId: string, window: { from: Date; to: Date }): Promise<Date[]>;
   /** Of these readers, the ones who muted this accountant. */
   mutedAmong(accountantUserId: string, recipientUserIds: readonly string[]): Promise<Set<string>>;
   /** Sends created before `before`, and deliveries last changed before it (13 months, the daily usage prune). */
@@ -8737,4 +9163,618 @@ export interface EmployeeUploadLinkRecord {
   createdAt: Date;
   uploadsCount: number;
   lastUsedAt: Date | null;
+}
+
+// ---- MUT-507 (epic MUT-1294, ADR-448): the invoice inbox ---------------------------
+
+export const INCOME_INVOICE_STATUSES = ['PENDING_UPLOAD', 'TO_REVIEW', 'APPROVED', 'DISCARDED', 'MOVED'] as const;
+export type IncomeInvoiceStatus = (typeof INCOME_INVOICE_STATUSES)[number];
+export const INCOME_INVOICE_READ_STATUSES = ['NONE', 'PENDING', 'DONE', 'FAILED'] as const;
+export type IncomeInvoiceReadStatus = (typeof INCOME_INVOICE_READ_STATUSES)[number];
+export const INCOME_INVOICE_DOC_TYPES = [...EXTERNAL_INVOICE_DOC_TYPES, 'UNKNOWN'] as const;
+export type IncomeInvoiceDocType = (typeof INCOME_INVOICE_DOC_TYPES)[number];
+/** EMAIL comes with MUT-1297. */
+export type IncomeInvoiceSource = 'UPLOAD' | 'EMAIL';
+
+/** What an approval did, stored on the item (a retry answers it as `approved`). `moved` is move-to-receipts's. */
+export type IncomeInvoiceOutcomeAction = 'attach' | 'settle' | 'add' | 'daily' | 'credit' | 'moved';
+export interface IncomeInvoiceOutcome {
+  action: IncomeInvoiceOutcomeAction;
+  receivableId?: string;
+  paymentId?: string;
+  creditId?: string;
+  customerId?: string;
+  receiptId?: string;
+}
+
+/** The matcher's suggested action (`match.ts`). */
+export type IncomeInvoiceSuggestedAction = 'attach' | 'settle' | 'add' | 'daily' | 'credit' | 'duplicate' | 'move_to_receipts';
+/** Computed once when a read finishes and stored, so the list needs no query per row: the action and up to 5 candidates. */
+export interface IncomeInvoiceSuggestion {
+  action: IncomeInvoiceSuggestedAction;
+  candidates: Array<{ entryKind: ExternalEntryKind; entryId: string }>;
+}
+
+export interface IncomeInvoiceRecord {
+  id: string;
+  organizationId: string;
+  /** Minted at upload; the `attachments` row with this id is created only at approval. */
+  attachmentId: string;
+  /** '' once the cleanup removed the file (a DISCARDED or MOVED item past `purgeAfter`). */
+  storageKey: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentSha256: string;
+  uploadBatchId: string | null;
+  source: IncomeInvoiceSource;
+  status: IncomeInvoiceStatus;
+  /** Null once that person deleted their account. */
+  uploadedByUserId: string | null;
+  createdAt: Date;
+  scanStatus: ScanStatus;
+  objectGeneration: string | null;
+  scanAttempts: number;
+  scanLeaseUntil: Date | null;
+  scanQueuedAt: Date | null;
+  scannedAt: Date | null;
+  scanEngine: string | null;
+  readStatus: IncomeInvoiceReadStatus;
+  readAttempts: number;
+  readLeaseUntil: Date | null;
+  readRequestedAt: Date | null;
+  /** The first claim: the give-up clock runs from it. */
+  readFirstClaimedAt: Date | null;
+  /** A code only, never document text. */
+  readFailReason: string | null;
+  readerVersion: string | null;
+  /** What the reader found, per field `{ value, source, confidence }` (income-invoices/reading). Only the reader writes it. */
+  read: JsonObject | null;
+  /** Slice 6 (ADR-371): the AI fallback's read, after the OCR one; SKIPPED when the gate or the item said no. */
+  aiReadStatus: IncomeInvoiceAiReadStatus;
+  aiReadAttempts: number;
+  aiReadLeaseUntil: Date | null;
+  aiReadRequestedAt: Date | null;
+  aiReadFailReason: string | null;
+  /** Null until read. */
+  docType: IncomeInvoiceDocType | null;
+  billToYou: boolean;
+  /** A person's corrections; the effective value is `edited ?? read`, computed on the server only. */
+  edited: JsonObject | null;
+  suggestion: IncomeInvoiceSuggestion | null;
+  outcome: IncomeInvoiceOutcome | null;
+  approvedAt: Date | null;
+  approvedByUserId: string | null;
+  /**
+   * MUT-507 review: the document number the item was approved with. A credit note writes no link, so a second approval
+   * of the same credit note number is found by this (with the outcome's action).
+   */
+  approvedNumber: string | null;
+  discardedAt: Date | null;
+  purgeAfter: Date | null;
+  /** Moves with a person's write (`edited`, discard, approval); a read never moves it. */
+  version: number;
+  /**
+   * MUT-509: the profile's oldest other live (To review or Approved) item with the same bytes when this one was
+   * completed, stored then (`complete`'s `duplicateOf`); null when none, before completion, and on items older than it.
+   * MUT-1297: also the earlier item an emailed copy duplicates by number (`discardReason` DUPLICATE).
+   */
+  duplicateOf: string | null;
+  /** MUT-1297: the email it came in (source EMAIL); null for uploads, and once that email's row is deleted (30 days). */
+  copyEmailId: string | null;
+  /** MUT-1297 (ADR-458 decision 6): the read's document number, normalised (`normalizeNumber`); null until read. */
+  readNumber: string | null;
+  /** MUT-1297: DUPLICATE when the read job closed an emailed copy as a duplicate; null for a person's discard. */
+  discardReason: string | null;
+}
+
+/** One file of an upload: the caller mints both ids and derives `storageKey` from the attachment id. */
+export interface IncomeInvoiceUploadFile {
+  id: string;
+  attachmentId: string;
+  storageKey: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentSha256: string;
+}
+
+export interface StartIncomeInvoiceUploadsInput {
+  organizationId: string;
+  uploadedByUserId: string;
+  uploadBatchId: string | null;
+  source?: IncomeInvoiceSource;
+  files: readonly IncomeInvoiceUploadFile[];
+  at: Date;
+}
+
+export interface CompleteIncomeInvoiceInput {
+  organizationId: string;
+  id: string;
+  at: Date;
+  /** The verified object's version; the scan and every download are pinned to it. */
+  generation: string | null;
+  /** SCAN / INVOICE, entity `income-invoice:${id}`, under the plan's scan cap; null records nothing. */
+  usage: UsageStamp | null;
+}
+
+export type CompleteIncomeInvoiceResult =
+  /** PENDING_UPLOAD → TO_REVIEW with its read PENDING. `duplicateOf`: the profile's oldest other TO_REVIEW or APPROVED item with the same bytes. */
+  | { kind: 'ready'; record: IncomeInvoiceRecord; duplicateOf: string | null }
+  /** Past PENDING_UPLOAD already (a retry): nothing written, nothing counted. */
+  | { kind: 'already'; record: IncomeInvoiceRecord }
+  /** The scan cap is reached: nothing written; the item stays PENDING_UPLOAD and is cleaned up. */
+  | { kind: 'plan_limit'; used: number; cap: number }
+  /** No such item on the profile. */
+  | { kind: 'not_found' };
+
+export interface IncomeInvoiceCursor {
+  createdAt: Date;
+  id: string;
+}
+
+export interface IncomeInvoicePage {
+  items: IncomeInvoiceRecord[];
+  nextCursor: IncomeInvoiceCursor | null;
+}
+
+/** `toReview`: TO_REVIEW items; `reading`: those of them still being read (OCR or AI read PENDING). */
+export interface IncomeInvoiceCounts {
+  toReview: number;
+  reading: number;
+}
+
+/** A write a person makes on a TO_REVIEW item. `not_reviewable`: it is not To review (any more). */
+export type IncomeInvoiceWriteResult =
+  | { kind: 'updated'; record: IncomeInvoiceRecord }
+  | { kind: 'stale'; record: IncomeInvoiceRecord }
+  | { kind: 'not_reviewable'; record: IncomeInvoiceRecord }
+  | { kind: 'not_found' };
+
+export type ClaimIncomeInvoiceReadResult = { kind: 'claimed'; record: IncomeInvoiceRecord } | { kind: 'busy' } | { kind: 'none' };
+
+/** How a read ended. DONE writes `read` and the classification; FAILED a code. */
+export type FinishIncomeInvoiceReadOutcome =
+  | { status: 'DONE'; read: JsonObject; docType: IncomeInvoiceDocType; billToYou: boolean; readerVersion: string }
+  | { status: 'FAILED'; failReason: string };
+
+export type FinishIncomeInvoiceReadResult =
+  | { kind: 'saved'; record: IncomeInvoiceRecord }
+  /** The item left To review meanwhile (approved, discarded, moved): the read is ended and nothing it found is written. */
+  | { kind: 'skipped'; record: IncomeInvoiceRecord }
+  | { kind: 'not_pending' }
+  | { kind: 'not_found' };
+
+/** The cleanup sweep's bounds: DISCARDED and MOVED files past `purgeAfter`, PENDING_UPLOAD rows created before `pendingUploadBefore`. */
+export interface IncomeInvoiceCleanupBounds {
+  now: Date;
+  pendingUploadBefore: Date;
+}
+
+export interface ClaimIncomeInvoiceForApprovalInput {
+  organizationId: string;
+  id: string;
+  userId: string;
+  at: Date;
+  outcome: IncomeInvoiceOutcome;
+  /** The number it is approved with (`approvedNumber`). */
+  number?: string;
+  /** MUT-507 review: what the approval was worked out from; a To-review item that no longer matches answers `stale`. */
+  expected?: InboxApprovalExpected;
+}
+
+export type ClaimIncomeInvoiceForApprovalResult =
+  | { kind: 'claimed'; record: IncomeInvoiceRecord }
+  /** Still To review, but changed since the approval read it (a person's edit, or a read that ended). */
+  | { kind: 'stale'; record: IncomeInvoiceRecord }
+  /** Approved before (another tab, or a retry after a 5xx): the stored outcome, answered as approved. */
+  | { kind: 'already_approved'; record: IncomeInvoiceRecord; outcome: IncomeInvoiceOutcome | null }
+  /** Not To review (pending upload, discarded, moved). */
+  | { kind: 'not_reviewable'; record: IncomeInvoiceRecord }
+  | { kind: 'not_found' };
+
+// ---- MUT-507 slice 6 (ADR-371): the inbox's AI fallback read, the receipts' AI reader's port for an inbox item ----
+
+export type IncomeInvoiceAiReadStatus = IncomeInvoiceReadStatus | 'SKIPPED';
+
+/** How an AI read ended. DONE writes `read` when given (the AI's fields merged, fill-absent); FAILED and SKIPPED a code. */
+export type FinishIncomeInvoiceAiReadOutcome = { status: 'DONE'; read?: JsonObject } | { status: 'FAILED'; failReason: string } | { status: 'SKIPPED'; failReason?: string | null };
+
+export interface IncomeInvoiceAiReadRepository {
+  /**
+   * Ask for the AI read of one item, in one guarded UPDATE: To review, its OCR read DONE, never asked for an AI read
+   * before (aiReadStatus NONE). It becomes AI-PENDING requested `at`. Never moves `version`. Null when nothing was written.
+   */
+  markAiPending(id: string, at: Date): Promise<IncomeInvoiceRecord | null>;
+  /** `claimRead` for the AI read: its own lease (`aiReadLeaseUntil`) and attempts. Any profile. */
+  claimAiRead(id: string, now: Date, leaseMs: number): Promise<ClaimIncomeInvoiceReadResult>;
+  /** Gives an AI-PENDING item's lease back after a failure worth retrying. */
+  releaseAiRead(id: string): Promise<void>;
+  /**
+   * Ends the AI read of an AI-PENDING item and frees its lease. While To review, DONE writes `read` when given (never
+   * `edited`, never `version`); otherwise the AI read becomes SKIPPED and nothing is written (`skipped`).
+   */
+  finishAiRead(id: string, outcome: FinishIncomeInvoiceAiReadOutcome): Promise<FinishIncomeInvoiceReadResult>;
+  /** AI-PENDING items whose lease is free, oldest request first: the AI sweep's work. Any profile. */
+  listAiPendingForSweep(now: Date, limit: number): Promise<IncomeInvoiceRecord[]>;
+}
+
+export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
+  /** MUT-1297: which of `hashes` the profile holds on a live (To review, Approved or Moved) item created since `since`. */
+  existingContentHashes(organizationId: string, hashes: readonly string[], since: Date): Promise<Set<string>>;
+  /**
+   * MUT-1297 (ADR-458 decision 6): the profile's live (To review or Approved) items of `docType` read with `readNumber`,
+   * oldest first, `excludeId` left out (index organizationId, readNumber).
+   */
+  sameNumber(organizationId: string, query: { docType: IncomeInvoiceDocType; readNumber: string; excludeId: string }): Promise<IncomeInvoiceRecord[]>;
+  /**
+   * MUT-1297: the read job closes an emailed copy whose number an older live item already has. Only while it is To
+   * review, `source` EMAIL, untouched by a person (version 1, `edited` null): DISCARDED with `discardReason` DUPLICATE
+   * and `duplicateOf`. False when nothing was written. The scan stays counted.
+   */
+  closeAsDuplicate(id: string, duplicateOf: string | null, at: Date, purgeAfter: Date): Promise<boolean>;
+  /** Creates one PENDING_UPLOAD item per file, in one write. */
+  startUploads(input: StartIncomeInvoiceUploadsInput): Promise<IncomeInvoiceRecord[]>;
+  /**
+   * PENDING_UPLOAD → TO_REVIEW, its read PENDING (requested `at`), and the SCAN (INVOICE) usage under the scan cap, in one
+   * transaction: at the cap nothing is written (`plan_limit`). The usage key is the item's, so a retry never counts twice.
+   */
+  complete(input: CompleteIncomeInvoiceInput): Promise<CompleteIncomeInvoiceResult>;
+  /** The profile's item in any status; another profile's is null. */
+  getById(organizationId: string, id: string): Promise<IncomeInvoiceRecord | null>;
+  /**
+   * The profile's items in one status (absent: To review), or in any of a set of them (MUT-509's "All"), newest first,
+   * keyset-paged. Never PENDING_UPLOAD unless asked.
+   */
+  list(organizationId: string, filter: { status?: IncomeInvoiceStatus | readonly IncomeInvoiceStatus[] }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage>;
+  counts(organizationId: string): Promise<IncomeInvoiceCounts>;
+  /** A person's corrections replace `edited`, only at `expectedVersion` and while TO_REVIEW; the version moves. */
+  saveEdited(organizationId: string, id: string, expectedVersion: number, edited: JsonObject, at: Date): Promise<IncomeInvoiceWriteResult>;
+  /** TO_REVIEW → DISCARDED; its file goes after `purgeAfter`. The scan stays counted. A second discard answers `updated` again. */
+  discard(organizationId: string, id: string, at: Date, purgeAfter: Date): Promise<IncomeInvoiceWriteResult>;
+  /** A billToYou item moved to receipts: TO_REVIEW → MOVED with outcome `moved` and the receipt; its file goes after `purgeAfter`. */
+  markMoved(organizationId: string, id: string, receiptId: string, at: Date, purgeAfter: Date): Promise<IncomeInvoiceWriteResult>;
+  /**
+   * The read job's claim (any profile): a read-PENDING item whose lease is free gets one more attempt and a lease until
+   * `now + leaseMs`; the first claim starts the give-up clock. Never moves `version`.
+   */
+  claimRead(id: string, now: Date, leaseMs: number): Promise<ClaimIncomeInvoiceReadResult>;
+  /** Gives a read-PENDING item's lease back after a failure worth retrying. */
+  releaseRead(id: string): Promise<void>;
+  /**
+   * Ends the read of a read-PENDING item and frees its lease. DONE writes `read`, `docType`, `billToYou` and the
+   * reader's version (never `edited`, never `version`) while the item is To review; otherwise `skipped`.
+   */
+  finishRead(id: string, outcome: FinishIncomeInvoiceReadOutcome, at: Date): Promise<FinishIncomeInvoiceReadResult>;
+  /** Read-PENDING items whose lease is free, oldest request first: the sweep's work. Any profile. */
+  listPendingForSweep(now: Date, limit: number): Promise<IncomeInvoiceRecord[]>;
+  /** The matcher's answer, stored while the item is To review (false otherwise). Never moves `version`. */
+  saveSuggestion(id: string, suggestion: IncomeInvoiceSuggestion | null): Promise<boolean>;
+  /** What the cleanup sweep removes, oldest first: DISCARDED/MOVED items with a file past `purgeAfter`, stale PENDING_UPLOAD rows. */
+  listForCleanup(bounds: IncomeInvoiceCleanupBounds, limit: number): Promise<IncomeInvoiceRecord[]>;
+  /**
+   * The cleanup of one item, only while it still qualifies: a stale PENDING_UPLOAD row is deleted; a DISCARDED or MOVED
+   * item keeps its row with no file (`storageKey` '', `purgeAfter` null). Returns the key whose file the caller removes.
+   */
+  removeForCleanup(id: string, bounds: IncomeInvoiceCleanupBounds): Promise<{ storageKey: string } | null>;
+  /**
+   * Approval's first step, conditional in one transaction: TO_REVIEW → APPROVED with `outcome`, the person and the time
+   * (the version moves). Two tabs can't both claim; an APPROVED item answers its stored outcome.
+   */
+  claimForApproval(input: ClaimIncomeInvoiceForApprovalInput): Promise<ClaimIncomeInvoiceForApprovalResult>;
+  /**
+   * MUT-507 slice 4: what the matcher (income-invoices/suggest.ts) needs besides its candidate lists, in one call of a
+   * few indexed reads, never a scan: the duplicate check, which candidates MTB3A documented, and their clients' names.
+   */
+  matchFacts(organizationId: string, query: IncomeInvoiceMatchFactsQuery): Promise<IncomeInvoiceMatchFacts>;
+  /**
+   * MUT-509: the clients approval's client lookup (`find_or_create`) would read, for a whole page of items in at most
+   * two queries: the profile's ACTIVE clients with any of `taxIds` (normalized, as stored), and, with `byName`, its
+   * oldest ACTIVE clients (at most CLIENT_NAME_SCAN_MAX), both oldest first. Empty asks read nothing.
+   */
+  approvalClients(organizationId: string, query: { taxIds: readonly string[]; byName: boolean }): Promise<IncomeInvoiceApprovalClients>;
+}
+
+/** MUT-509: `approvalClients`' answer. */
+export interface IncomeInvoiceApprovalClients {
+  withTaxId: Array<Pick<CustomerRecord, 'id' | 'name' | 'taxId'>>;
+  active: Array<Pick<CustomerRecord, 'id' | 'name' | 'taxId'>>;
+}
+
+/** MUT-507 slice 4: `matchFacts`'s question. Empty lists and a null number ask nothing of the database. */
+export interface IncomeInvoiceMatchFactsQuery {
+  /** The item's document number: is it already on a live external invoice of the profile? */
+  number: string | null;
+  receivableIds: readonly string[];
+  paymentIds: readonly string[];
+  customerIds: readonly string[];
+}
+
+export interface IncomeInvoiceMatchFacts {
+  /** The profile's oldest live external invoice with that number, or null. */
+  sameNumber: ExternalInvoiceRecord | null;
+  /** Of the receivables asked, those MTB3A issued an invoice for (`invoiceDocumentOn`'s rule). */
+  documentedReceivableIds: string[];
+  /** Of the payments asked, those with an MTB3A receipt or invoice-receipt, for any share (`moneyDocumentOn`'s rule). */
+  documentedPaymentIds: string[];
+  /** The customers asked for (archived ones too), with their names and registration numbers. */
+  customers: Array<Pick<CustomerRecord, 'id' | 'name' | 'taxId'>>;
+}
+
+// ---- MUT-507 slice 5 (epic MUT-1294, ADR-448): approving inbox items into income ---------------------------------
+
+/** Who an approved Owed is for: a client of the profile, a new one (created in the approval), or the walk-in client. */
+export type InboxApprovalCustomer =
+  | { kind: 'existing'; customerId: string }
+  | { kind: 'new'; customer: Omit<CreateCustomerInput, 'organizationId'> }
+  /** The profile's walk-in client (`walk_in_customers`), found or created under the organization's lock; `name` only when created. */
+  | { kind: 'walk_in'; name: string }
+  /**
+   * MUT-507 review: resolved in the approval's transaction, under the organization's lock: the oldest active client with
+   * `taxId`; else the one active client whose folded name is `name` (`clientByName`); else a new client with both. No
+   * name and no client with the number: CUSTOMER_REQUIRED_FOR_OWED.
+   */
+  | { kind: 'find_or_create'; taxId: string | null; name: string };
+
+/** The Owed an approval records, its client aside (resolved by `InboxApprovalCustomer`). */
+export type InboxReceivableFields = Omit<CreateAdjustmentReceivableInput, 'organizationId' | 'customerId'>;
+/** The Received an approval records; its client is the Owed's (or the settled Owed's), and it pays that Owed in full. */
+export type InboxPaymentFields = Pick<CreatePaymentInput, 'currency' | 'amountMinor' | 'receivedOn' | 'method' | 'notes' | 'requestId' | 'createdByUserId' | 'captureSource' | 'clientRequestKey'>;
+
+/**
+ * MUT-507 review (ADR-448 decision 18): what an approval was worked out from. The claim matches all three, so a person's
+ * edit (the version moves) or a read that ended (its status moves; a read never moves the version) between the
+ * approval's read and its claim refuses it STALE instead of being ignored. Read statuses only move forward
+ * (NONE → PENDING → DONE | FAILED | SKIPPED), so a match means nothing landed.
+ */
+export interface InboxApprovalExpected {
+  version: number;
+  readStatus: IncomeInvoiceReadStatus;
+  aiReadStatus: IncomeInvoiceAiReadStatus;
+}
+
+/** One inbox item an approval takes: the number, date and type its link and its attachment carry. */
+export interface InboxApprovalItem {
+  invoiceId: string;
+  number: string;
+  documentDate: IsoDate;
+  docType: ExternalInvoiceDocType | null;
+  /** The person's corrections the approval was made with, stored as the item's `edited`; absent: `edited` stays. */
+  edited?: JsonObject;
+  /** The item as the approval read it (the API always sends it); absent: not pinned. */
+  expected?: InboxApprovalExpected;
+}
+
+/**
+ * What one approval writes (each its own transaction). `attach`: a MUT-647 link on an existing entry. `settle`: a
+ * Received paying that open Owed (a receipt for an earlier tax invoice). `add`: an Owed, paid in full in the same
+ * write when `payment` is set (an invoice-receipt or a receipt: decision 6). `credit`: MUT-453's credit on that Owed.
+ * `daily`: the day's walk-in sales as one paid Owed under the walk-in client, one `part` link per original on each.
+ */
+export type InboxApprovalWrite =
+  | { action: 'attach'; entryKind: ExternalEntryKind; entryId: string; currency: string }
+  | { action: 'settle'; receivableId: string; payment: InboxPaymentFields }
+  | { action: 'add'; customer: InboxApprovalCustomer; receivable: InboxReceivableFields; payment: InboxPaymentFields | null }
+  | { action: 'credit'; receivableId: string; currency: string; credit: CreditInput }
+  | { action: 'daily'; customer: Extract<InboxApprovalCustomer, { kind: 'walk_in' }>; receivable: InboxReceivableFields; payment: InboxPaymentFields };
+
+/** What an approval made, for its audit (written in the same transaction) and the answer. */
+export interface InboxApprovalMade {
+  outcome: IncomeInvoiceOutcome;
+  /** The client this approval created (a new client, or the walk-in client's first use); null when none. */
+  createdCustomerId: string | null;
+  externalInvoiceIds: string[];
+}
+
+export interface ApproveIncomeInvoicesInput {
+  organizationId: string;
+  userId: string;
+  at: Date;
+  requestId: string | null;
+  /** One item, or a daily total's originals (claimed together: all of them or none). */
+  items: readonly InboxApprovalItem[];
+  write: InboxApprovalWrite;
+  /** The file must have been scanned CLEAN (where files are scanned); otherwise `NOT_SCANNED`. */
+  requireClean: boolean;
+  /**
+   * MUT-507 review: unless set, each item's number is checked again under the organization's lock: a live link with it,
+   * or (for a credit note) an approved credit note with it, refuses DOCUMENT_NUMBER_EXISTS with that entry.
+   */
+  allowDuplicate?: boolean;
+  audit: (made: InboxApprovalMade) => AuditEventInput[];
+}
+
+/** Why the store refused an approval it re-checked inside its transaction (nothing is written then). */
+export type InboxApprovalRefusal =
+  | 'NOT_FOUND'
+  | 'NOT_REVIEWABLE'
+  | 'NOT_SCANNED'
+  | 'ENTRY_NOT_FOUND'
+  | 'ENTRY_NOT_OPEN'
+  | 'CURRENCY_MISMATCH'
+  | 'EXTERNAL_INVOICE_EXISTS'
+  | 'ISSUED_HERE'
+  | 'HAS_DOCUMENT'
+  | 'EXCEEDS_OUTSTANDING'
+  | 'CUSTOMER_NOT_FOUND'
+  // MUT-507 review: re-checked under the organization's lock and the item's own.
+  | 'STALE'
+  | 'DOCUMENT_NUMBER_EXISTS'
+  | 'CUSTOMER_REQUIRED_FOR_OWED';
+
+export type ApproveIncomeInvoicesResult =
+  | { kind: 'approved'; made: InboxApprovalMade; records: IncomeInvoiceRecord[] }
+  /** Approved before (another tab, or a retry after a 5xx): its stored outcome, answered as approved. */
+  | { kind: 'already_approved'; outcome: IncomeInvoiceOutcome | null }
+  /** `entry`: for DOCUMENT_NUMBER_EXISTS, the entry the number is on. */
+  | { kind: 'refused'; reason: InboxApprovalRefusal; details?: JsonObject; entry?: { kind: ExternalEntryKind; id: string } };
+
+/**
+ * MUT-507 slice 5: approval, one transaction per item (or per daily total). It starts with the conditional
+ * TO_REVIEW → APPROVED claim of every item it takes, re-checks the chosen entry under its row lock (live, POSTED or not
+ * voided, same currency, no live link, no MTB3A document), writes the entries, creates each item's INVOICE attachment
+ * under its `attachmentId` with the item's scan state (no second scan), the links, the outcome and the audit.
+ */
+export interface IncomeInvoiceApprovalRepository {
+  approve(input: ApproveIncomeInvoicesInput): Promise<ApproveIncomeInvoicesResult>;
+  /** The profile's walk-in client, or null before its first daily total. */
+  walkInCustomerOf(organizationId: string): Promise<string | null>;
+}
+
+// ---- MUT-1297 (epic MUT-1294, ADR-458): invoice copies by email ------------------------------------------------
+
+/** ON and OFF are the live row (one per profile); REPLACED rows stay so their local part is refused for good. */
+export const INVOICE_COPY_ADDRESS_STATUSES = ['ON', 'OFF', 'REPLACED'] as const;
+export type InvoiceCopyAddressStatus = (typeof INVOICE_COPY_ADDRESS_STATUSES)[number];
+
+export interface InvoiceCopyAddressRecord {
+  id: string;
+  organizationId: string;
+  /** `inv-` + 12 characters; the address is `<localPart>@<receipts domain>`. */
+  localPart: string;
+  status: InvoiceCopyAddressStatus;
+  /** Who created, last turned on or replaced it: whose grant opens the door and who the items are uploaded by. */
+  ownerUserId: string | null;
+  replacedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * What happened to one email to a copies address that got past the door:
+ *   RECEIVED       being filed (a task in flight; the upkeep refiles one stuck 15 minutes)
+ *   FILED          its attachments are To review (shown as "To review", or "Duplicate" once all were closed as duplicates)
+ *   DUPLICATE      the same Message-ID again, or every attachment's bytes already on the profile
+ *   NO_ATTACHMENT  nothing to read: its body became one unreadable To-review item, or nothing at all
+ *   OVER_CAP       held up to 31 days with its .eml, filed when the scan allowance has room
+ *   EXPIRED        held past 31 days; its .eml deleted
+ *   NOT_ACCEPTED   the sender check refused it (its time only; no subject)
+ */
+export const INVOICE_COPY_EMAIL_OUTCOMES = ['RECEIVED', 'FILED', 'DUPLICATE', 'NO_ATTACHMENT', 'OVER_CAP', 'EXPIRED', 'NOT_ACCEPTED'] as const;
+export type InvoiceCopyEmailOutcome = (typeof INVOICE_COPY_EMAIL_OUTCOMES)[number];
+
+export interface InvoiceCopyEmailRecord {
+  /** The quarantine id the webhook gave the mail. */
+  id: string;
+  organizationId: string;
+  addressId: string;
+  /** SHA-256 of the Message-ID; never the Message-ID itself. */
+  messageIdHash: string;
+  /** = messageIdHash on rows that file (one per message per address); null on DUPLICATE and NOT_ACCEPTED rows. */
+  dedupeKey: string | null;
+  /** The payer's usage subject when it arrived: what a release scopes by. */
+  subjectKey: string;
+  outcome: InvoiceCopyEmailOutcome;
+  /** One line, at most 80 characters; null for NOT_ACCEPTED. Never logged. */
+  subject: string | null;
+  itemCount: number;
+  ignoredCount: number;
+  /** The kept original while RECEIVED or OVER_CAP; null otherwise. */
+  rawStorageKey: string | null;
+  heldUntil: Date | null;
+  receivedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface StartInvoiceCopyEmailInput {
+  id: string;
+  organizationId: string;
+  addressId: string;
+  messageIdHash: string;
+  /** True: the row takes `dedupeKey` = messageIdHash (a second one with the same key answers `exists`). */
+  dedupe: boolean;
+  subjectKey: string;
+  outcome: InvoiceCopyEmailOutcome;
+  subject: string | null;
+  ignoredCount: number;
+  rawStorageKey: string | null;
+  receivedAt: Date;
+}
+
+export type StartInvoiceCopyEmailResult = { kind: 'started'; email: InvoiceCopyEmailRecord } | { kind: 'exists'; email: InvoiceCopyEmailRecord };
+
+/** One file an email files: the caller wrote its bytes under `storageKey` (storageKey(org, attachmentId)) first. */
+export interface InvoiceCopyFile {
+  id: string;
+  attachmentId: string;
+  storageKey: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentSha256: string;
+  /** The written object's version; the scan and every download are pinned to it. */
+  generation: string | null;
+}
+
+export interface FileInvoiceCopyInput {
+  emailId: string;
+  organizationId: string;
+  /** The address's owner: the items' uploader (ADR-448 decision 16's AI fallback reads their choice). */
+  uploadedByUserId: string | null;
+  files: readonly InvoiceCopyFile[];
+  /** SCAN / INVOICE per item under the scan cap, keyed `income-invoice:<id>`; null counts nothing. */
+  usage: UsageStamp | null;
+  /** The row must be in one of these to file. */
+  from: readonly InvoiceCopyEmailOutcome[];
+}
+
+export type FileInvoiceCopyResult =
+  | { kind: 'filed'; email: InvoiceCopyEmailRecord; items: IncomeInvoiceRecord[] }
+  /** The scan cap would be passed: nothing written. */
+  | { kind: 'plan_limit'; used: number; cap: number }
+  /** The row is not in `from` (another task filed it): nothing written. */
+  | { kind: 'not_open'; email: InvoiceCopyEmailRecord | null };
+
+export interface SettleInvoiceCopyEmailInput {
+  outcome: InvoiceCopyEmailOutcome;
+  from: readonly InvoiceCopyEmailOutcome[];
+  /** Absent: unchanged. */
+  rawStorageKey?: string | null;
+  heldUntil?: Date | null;
+}
+
+/** Recent emails: a row with the items it filed (any status). */
+export interface InvoiceCopyRecentEmail {
+  email: InvoiceCopyEmailRecord;
+  items: IncomeInvoiceRecord[];
+}
+
+export interface InvoiceCopyRepository {
+  /** The profile's live (ON or OFF) address, or null. */
+  liveAddress(organizationId: string): Promise<InvoiceCopyAddressRecord | null>;
+  /** Inserts an ON address when the profile has no live one; returns the live one either way (`created`: this call made it). */
+  ensureAddress(organizationId: string, ownerUserId: string, localPart: string, at: Date): Promise<{ address: InvoiceCopyAddressRecord; created: boolean }>;
+  /** ON ↔ OFF; turning on makes the actor the owner. Null without a live address. */
+  setEnabled(organizationId: string, enabled: boolean, actorUserId: string, at: Date): Promise<{ address: InvoiceCopyAddressRecord; changed: boolean } | null>;
+  /** One transaction: the live address → REPLACED, a new one ON owned by the actor. Null without a live address. */
+  replace(organizationId: string, newLocalPart: string, actorUserId: string, at: Date): Promise<{ from: InvoiceCopyAddressRecord; to: InvoiceCopyAddressRecord } | null>;
+  /** How many addresses of the profile were replaced since `since` (Replace's daily limit). */
+  replacedSince(organizationId: string, since: Date): Promise<number>;
+  /** Any status: the webhook and the job. */
+  addressByLocalPart(localPart: string): Promise<InvoiceCopyAddressRecord | null>;
+  startEmail(input: StartInvoiceCopyEmailInput, at: Date): Promise<StartInvoiceCopyEmailResult>;
+  getEmail(id: string): Promise<InvoiceCopyEmailRecord | null>;
+  /**
+   * One transaction: the To-review items (source EMAIL, read PENDING requested `at`, scan PENDING at the generation,
+   * `copyEmailId`), SCAN/INVOICE usage per item under the scan cap, and the row from `from` → FILED with `itemCount`.
+   * All or nothing: at the cap nothing is written.
+   */
+  file(input: FileInvoiceCopyInput, at: Date): Promise<FileInvoiceCopyResult>;
+  /** The no-attachment item: one To-review item, read FAILED `no_attachment`, no usage; the row → NO_ATTACHMENT. */
+  fileUnread(input: Omit<FileInvoiceCopyInput, 'usage' | 'files'> & { file: InvoiceCopyFile }, at: Date): Promise<FileInvoiceCopyResult>;
+  /** A conditional outcome move; false when the row is not in `from`. */
+  settle(id: string, input: SettleInvoiceCopyEmailInput, at: Date): Promise<boolean>;
+  /** The profile's rows received since `since`, newest first, with their items. */
+  recent(organizationId: string, since: Date, limit: number): Promise<InvoiceCopyRecentEmail[]>;
+  /** Rows of the address received since `since`, any outcome (the flood guard). */
+  countSince(addressId: string, since: Date): Promise<number>;
+  /** OVER_CAP rows not yet expired, oldest first (optionally one payer's). */
+  listHeld(scope: { subjectKey?: string }, now: Date, limit: number): Promise<InvoiceCopyEmailRecord[]>;
+  /** OVER_CAP rows past `heldUntil`. */
+  listHeldExpired(now: Date, limit: number): Promise<InvoiceCopyEmailRecord[]>;
+  /** RECEIVED rows received before `before`, oldest first. */
+  listStuck(before: Date, limit: number): Promise<InvoiceCopyEmailRecord[]>;
+  /** Rows received before `before` that hold nothing (not RECEIVED or OVER_CAP); their items keep `copyEmailId` null. */
+  deleteRowsBefore(before: Date): Promise<number>;
 }

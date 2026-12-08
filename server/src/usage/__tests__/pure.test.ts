@@ -100,6 +100,13 @@ describe('caps', () => {
     expect([capOf('firm', 'DOCUMENTS'), capOf('firm', 'SCANS')]).toEqual([1000, 2000]);
   });
 
+  it('Basel 2026-12-06: Malafat counts as Business for emailed receipts only; its other meters stay uncapped', () => {
+    expect(capOf('malafat', 'EMAIL_RECEIPTS')).toBe(capOf('business', 'EMAIL_RECEIPTS'));
+    expect(hardCapOf('malafat', 'EMAIL_RECEIPTS')).toBe(capOf('business', 'EMAIL_RECEIPTS'));
+    for (const meter of ['DOCUMENTS', 'SCANS', 'AI_READS', 'ACCT_MESSAGES'] as const) expect(capOf('malafat', meter), meter).toBeNull();
+    for (const plan of ['none', 'freelancer'] as const) expect(capOf(plan, 'EMAIL_RECEIPTS'), plan).toBeNull();
+  });
+
   it('has no cap for Malafat, no plan or legacy Freelancer', () => {
     for (const plan of ['malafat', 'none', 'freelancer'] as const) expect(capOf(plan, 'DOCUMENTS')).toBeNull();
   });

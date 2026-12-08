@@ -22,6 +22,8 @@ import { useProfile, useWriteGate } from '../../session/me';
 import { maySeeExpenseGroups } from '../../data/roleAccess';
 import { useIsLocalMode } from '../../session/mode';
 import { billsVisible } from '../../data/billRules';
+import { useBooksCheckCount, useBooksCheckEnabled } from '../../data/booksCheckQueries';
+import { BooksCheckIcon } from '../../../components/icons/generated';
 import { PageHeader } from './shared';
 
 /**
@@ -48,6 +50,9 @@ export function useExpensesTabs() {
   // MUT-307 (ux §3.2): To approve, with its count, while approval is on or rows still wait.
   const pending = usePendingExpenses(profile.id, mayApproveExpenses(profile) && !local).data?.length ?? 0;
   const showApproval = !local && approvalTabVisible(profile, pending);
+  // MUT-1062: Books check after Receipts, where the server has it on for this role; its count is what needs the person.
+  const booksCheck = useBooksCheckEnabled(profile);
+  const booksCheckCount = useBooksCheckCount(profile.id, booksCheck) ?? 0;
   return {
     label: t('hosted.groups.sectionsLabel'),
     tabs: [
@@ -57,6 +62,7 @@ export function useExpensesTabs() {
       ...(receipts.availability === 'on'
         ? [{ to: `/p/${profile.id}/expenses/receipts`, label: receipts.toReview ? t('hosted.groups.tabReceiptsCount', { count: receipts.toReview }) : t('hosted.groups.tabReceipts') }]
         : []),
+      ...(booksCheck ? [{ to: `/p/${profile.id}/check`, label: booksCheckCount > 0 ? t('hosted.booksCheck.tabCount', { n: booksCheckCount }) : t('hosted.booksCheck.tab'), icon: <BooksCheckIcon size={16} /> }] : []),
       ...(statements.availability === 'on'
         ? [
             { to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.tab') },

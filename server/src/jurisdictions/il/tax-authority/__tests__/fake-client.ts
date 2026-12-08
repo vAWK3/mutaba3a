@@ -1,4 +1,4 @@
-import type { ApprovalAnswer, ApprovalRequest, DecisionChoice, TaxAuthorityClient, TaxAuthorityTokens } from '../client.js';
+import type { ApprovalAnswer, ApprovalRequest, DecisionChoice, FileStatusAnswer, TaxAuthorityClient, TaxAuthorityTokens, UploadAnswer, UploadLink, UploadLinksAnswer, UploadLinksRequest } from '../client.js';
 
 /**
  * MUT-571/572: a Tax Authority that answers from a script. Each token it hands out is unique and recorded, so a test can
@@ -43,6 +43,37 @@ export class FakeTaxAuthority implements TaxAuthorityClient {
   async decide(_token: string, choice: DecisionChoice, request: { invoiceId: string }) {
     this.decisions.push({ choice, invoiceId: request.invoiceId });
     return { ok: true, message: null };
+  }
+
+  /** MUT-1321: what the next calls answer, in order; the defaults are a happy path. */
+  readonly linkRequests: { token: string; request: UploadLinksRequest }[] = [];
+  readonly uploads: { link: UploadLink; size: number }[] = [];
+  readonly statusRequests: string[][] = [];
+  linkAnswers: UploadLinksAnswer[] = [];
+  uploadAnswers: UploadAnswer[] = [];
+  statusAnswers: FileStatusAnswer[] = [];
+  /** The largest file the fake's signed links accept (the sandbox's 1 MB). */
+  maxBytes = 1_048_576;
+
+  async uploadLinks(token: string, request: UploadLinksRequest): Promise<UploadLinksAnswer> {
+    this.linkRequests.push({ token, request });
+    return (
+      this.linkAnswers.shift() ?? {
+        kind: 'links',
+        uniqueId: `unique-${this.linkRequests.length}`,
+        files: ['INI', 'BKM'].map((name) => ({ fileName: `${name}_${request.caseNumber}.txt`, signUrl: `https://storage.example.test/${name}?sig=SECRET-SIGNED-LINK`, fileUniqueId: `${name.toLowerCase()}-${this.linkRequests.length}`, headers: { 'x-goog-content-length-range': `0,${this.maxBytes}`, 'x-goog-resumable': 'start' } })),
+      }
+    );
+  }
+
+  async uploadFile(link: UploadLink, bytes: Uint8Array): Promise<UploadAnswer> {
+    this.uploads.push({ link, size: bytes.length });
+    return this.uploadAnswers.shift() ?? (bytes.length > this.maxBytes ? { kind: 'too_large' } : { kind: 'done' });
+  }
+
+  async fileStatus(_token: string, ids: readonly string[]): Promise<FileStatusAnswer> {
+    this.statusRequests.push([...ids]);
+    return this.statusAnswers.shift() ?? { kind: 'statuses', items: ids.map((fileUniqueId) => ({ fileUniqueId, status: 'Uploaded' as const, description: null, errorCode: null, errorMessage: null })) };
   }
 
   private tokens(): TaxAuthorityTokens {

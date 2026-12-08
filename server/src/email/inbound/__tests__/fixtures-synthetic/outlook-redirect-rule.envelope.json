@@ -1,5 +1,5 @@
 {
-  "to": "receipts@mtb3a.com",
+  "to": "receipts@mtb3a.cloud",
   "from": "bounces+SRS=k2Lx3=FU=shop.example=orders@outlook.com",
   "expect": "DROP",
   "note": "v1: no forwarder identity we can trust"

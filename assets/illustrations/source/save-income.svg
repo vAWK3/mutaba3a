@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <circle id="nuqta" cx="80" cy="38" r="11" fill="#E89960"/>
+  <g id="jar"><path d="M50 76v44a16 16 0 0 0 16 16h28a16 16 0 0 0 16-16V76" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="42" y="64" width="76" height="12" rx="6" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M62 92v20" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="sparks"><path d="M52 46v8M48 50h8" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="106" cy="50" r="3" fill="#E89960"/><circle cx="116" cy="34" r="3" fill="none" stroke="#795DBA" stroke-width="2"/><circle cx="44" cy="30" r="2.5" fill="#795DBA"/></g>
+</svg>

@@ -3,6 +3,7 @@ import { useLanguage } from '../../../../lib/i18n/core';
 import type { MessageContent, MessageLocale, MessageRecipients } from '../../../api/client';
 import { Button } from '../../../../components/ui/Button';
 import { useMessagePreview } from '../../../data/accountantMessageQueries';
+import { HoldNote } from './HoldNote';
 import { channelCounts } from './messageRules';
 import type { SendAction } from './sendRules';
 
@@ -55,6 +56,7 @@ export function CheckStep({ data, content, sendAnyway, changed, dispatch }: { da
       <p className="hp-msg-count" data-testid="check-count">
         {t('hosted.msg.who.count', { n: listed.length })}
       </p>
+      <HoldNote holdUntil={data.holdUntil} />
       <RecipientPreview recipients={listed} content={content} />
       {missing.length > 0 && (
         <section aria-label={t('hosted.msg.check.missing')}>

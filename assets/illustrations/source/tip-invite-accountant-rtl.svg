@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56">
+<g id="tip-invite-accountant">
+<path id="reader" d="M47 19a6 6 0 1 1-12 0a6 6 0 1 1 12 0M52 42a11 11 0 0 0-22 0" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2.5 4"/>
+<path id="book" d="M17 24q7-4 15-2v20q-8-2-15 2zM17 24q-7-4-15-2v20q8-2 15 2z" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="book-lines" d="M13 29H6M13 34H8" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle id="nuqta" cx="25" cy="32" r="3.5" fill="#E89960"/>
+</g>
+</svg>

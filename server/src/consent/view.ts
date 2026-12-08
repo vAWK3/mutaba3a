@@ -26,6 +26,16 @@ export function consentStatesOf(answers: readonly ConsentAnswerRecord[], catalog
   });
 }
 
+/**
+ * MUT-1253: the person said yes to consent `consentId` under its current version. An agreement (`receipt_ai`) is
+ * checked this way: a yes under an older version is not enough once its wording changes, and a no is no agreement.
+ */
+export function acceptedCurrent(answers: readonly ConsentAnswerRecord[], consentId: string, catalog: ConsentCatalog = CONSENT_CATALOG): boolean {
+  const entry = consentEntry(consentId, catalog);
+  const answer = answers.find((a) => a.consentId === consentId);
+  return entry !== null && answer !== undefined && answer.choice === 'yes' && answer.version === entry.version;
+}
+
 export async function consentStatesFor(store: Pick<LedgerStore, 'consents'>, userId: string): Promise<ConsentState[]> {
   return consentStatesOf(await store.consents.answersOf(userId));
 }

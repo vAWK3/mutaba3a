@@ -63,7 +63,10 @@ describe('generateSceneComponent: size', () => {
 
 describe('sceneFromSvg', () => {
   it('maps exactly the three art colours to the brand tokens', () => {
-    expect(Object.keys(SCENE_PALETTE).sort()).toEqual(['#795dba', '#baebd4', '#e0d7ff', '#e89960', '#f4f2fb', '#fed4b9']);
+    expect(Object.keys(SCENE_PALETTE).sort()).toEqual(['#51b48d', '#795dba', '#baebd4', '#e0d7ff', '#e89960', '#f4f2fb', '#f6e8b3', '#fed4b9']);
+    // MUT-1058: the books-check stack's edge and clip.
+    expect(SCENE_PALETTE['#51b48d']).toBe('var(--m-mint-strong)');
+    expect(SCENE_PALETTE['#f6e8b3']).toBe('var(--m-butter)');
     expect(SCENE_PALETTE['#f4f2fb']).toBe('var(--m-field-bg)');
     expect(SCENE_PALETTE['#795dba']).toBe('var(--m-primary)');
     expect(SCENE_PALETTE['#e89960']).toBe('var(--m-peach-strong)');
@@ -152,7 +155,9 @@ describe('the generated set', () => {
   const outDir = join(process.cwd(), 'src/components/illustrations/generated');
 
   it('matches the sources with no hand edits (rerun npm run illustrations:generate)', () => {
-    const sources = readdirSync(sourceDir).filter((name) => name.endsWith('.svg')).sort();
+    const sources = readdirSync(sourceDir)
+      .filter((name) => name.endsWith('.svg') && !name.startsWith('books-check-hero')) // landing and store art (MUT-1058)
+      .sort();
     for (const file of sources) {
       const name = sceneComponentName(file);
       const fresh = generateSceneComponent(name, sceneFromSvg(readFileSync(join(sourceDir, file), 'utf8'), file), file);

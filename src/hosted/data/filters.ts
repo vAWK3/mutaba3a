@@ -4,6 +4,7 @@ import { PERIODS, type Period } from './reports';
 import { BILL_FILTERS, type BillFilter } from './billRules';
 import { backOf } from '../shell/youRoutes';
 import { GUIDE_ID_SHAPE } from '../../content/guides/guideSchema';
+import { orderedRange, RECEIPT_DATE_PRESETS, type ReceiptDatePreset } from '../lib/receiptDatePresets';
 
 /**
  * One filters object per list view, kept in the URL's search params and updated
@@ -210,15 +211,64 @@ export const parseGroupDetail = (raw: Raw): GroupDetailSearch =>
 export const RECEIPT_STATUSES = ['to_review', 'filed', 'all'] as const;
 export type ReceiptStatusFilter = (typeof RECEIPT_STATUSES)[number];
 export const DEFAULT_RECEIPT_STATUS: ReceiptStatusFilter = 'to_review';
+export const RECEIPT_SORTS = ['invoice_desc', 'invoice_asc'] as const;
+export type ReceiptSort = (typeof RECEIPT_SORTS)[number];
 export interface ReceiptsPageSearch {
   status?: Exclude<ReceiptStatusFilter, 'to_review'>;
   /** MUT-503: the receipt whose Move drawer is open. */
   move?: string;
   /** MUT-589: the expense (a filed receipt's) whose Move drawer is open. */
   moveExpense?: string;
+  /** MUT-1334: Invoice date: a preset, `none` (No date yet), or a custom `invFrom`/`invTo`. */
+  inv?: ReceiptDatePreset | 'none';
+  invFrom?: string;
+  invTo?: string;
+  /** MUT-1334: Added (the upload date): a preset or a custom `addedFrom`/`addedTo`. */
+  added?: ReceiptDatePreset;
+  addedFrom?: string;
+  addedTo?: string;
+  /** MUT-1334: by invoice date only; absent = newest added first. */
+  sort?: ReceiptSort;
 }
-export const parseReceiptsPage = (raw: Raw): ReceiptsPageSearch =>
-  compact({ status: raw.status === 'filed' || raw.status === 'all' ? raw.status : undefined, move: id(raw.move), moveExpense: id(raw.moveExpense) });
+/** A custom range with its ends the right way round; a preset (or `none`) wins over any dates beside it. */
+function customRange(raw: Raw, fromKey: string, toKey: string): { from?: string; to?: string } {
+  const { from, to } = orderedRange(day(raw[fromKey]), day(raw[toKey]));
+  return { ...(from ? { from } : {}), ...(to ? { to } : {}) };
+}
+export const parseReceiptsPage = (raw: Raw): ReceiptsPageSearch => {
+  const inv = raw.inv === 'none' ? 'none' : oneOf(raw.inv, RECEIPT_DATE_PRESETS);
+  const added = oneOf(raw.added, RECEIPT_DATE_PRESETS);
+  const invoiceDates = inv ? {} : customRange(raw, 'invFrom', 'invTo');
+  const addedDates = added ? {} : customRange(raw, 'addedFrom', 'addedTo');
+  return compact({
+    status: raw.status === 'filed' || raw.status === 'all' ? raw.status : undefined,
+    move: id(raw.move),
+    moveExpense: id(raw.moveExpense),
+    inv,
+    invFrom: invoiceDates.from,
+    invTo: invoiceDates.to,
+    added,
+    addedFrom: addedDates.from,
+    addedTo: addedDates.to,
+    sort: oneOf(raw.sort, RECEIPT_SORTS),
+  });
+};
+
+/** MUT-509: Income › Invoices: the view (To review by default), the sheet's filter, and the invoice whose drawer is open. */
+export interface InvoicesPageSearch {
+  view?: 'registered' | 'all';
+  filter?: 'attention' | 'matched' | 'new' | 'duplicates';
+  invoice?: string;
+  /** MUT-1297: the copies address's drawer is open (`?copies=1`). */
+  copies?: 1;
+}
+export const parseInvoicesPage = (raw: Raw): InvoicesPageSearch =>
+  compact({
+    view: oneOf(raw.view, ['registered', 'all'] as const),
+    filter: oneOf(raw.filter, ['attention', 'matched', 'new', 'duplicates'] as const),
+    invoice: id(raw.invoice),
+    copies: raw.copies === true || raw.copies === 1 || raw.copies === '1' || raw.copies === 'true' ? (1 as const) : undefined,
+  });
 
 /** MUT-503: a receipt's review page; `move` opens its Move drawer. MUT-309 (D1): `as=bill` files it as a bill (firm only). */
 export interface ReceiptReviewSearch {
@@ -359,6 +409,8 @@ export function isStaleAnchor(error: unknown): boolean {
  * boundary with `omitShellOverlay` (the MUT-44 e0ed4fd lesson, shell-wide).
  */
 export interface ProfileDrawerSearch {
+  /** MUT-1389: the profile chip's sheet (`?profiles=1`); what the old You › Profiles address redirects to. */
+  profiles?: true | 1;
   newProfile?: true;
   manageProfiles?: true;
   editProfile?: string;
@@ -401,6 +453,8 @@ export interface ProfileDrawerSearch {
   step?: 'subscribe' | 'welcome' | 'switch' | 'cancel' | 'change';
   /** MUT-705 / MUT-734: the plan an Upgrade asked for: the Subscribe step or the Change plan pane opens on it. */
   billingPlan?: 'starter' | 'solo' | 'business' | 'firm';
+  /** MUT-365: the billing period chosen on the website or the /signup picker: the Subscribe step opens on it. */
+  billingInterval?: 'month' | 'year';
   /** MUT-362: how the person came back from Stripe Checkout (its success_url / cancel_url). */
   checkout?: 'success' | 'cancelled';
   /**
@@ -409,7 +463,7 @@ export interface ProfileDrawerSearch {
    */
   portal?: 'returned' | 'card';
 }
-export const SHELL_OVERLAY_KEYS = ['newProfile', 'manageProfiles', 'editProfile', 'schedule', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'checkout', 'portal'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal'] as const;
 
 /** MUT-674: a guide id is a lower-case slug (a guide file's name). Whether a guide with that id exists is the drawer's to say. */
 const guideId = (value: unknown): string | undefined => (typeof value === 'string' && GUIDE_ID_SHAPE.test(value) ? value : undefined);
@@ -465,6 +519,7 @@ const categoriesPane = (value: unknown): string | undefined => (value === true |
 
 export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
   compact({
+    profiles: flag(raw.profiles),
     newProfile: flag(raw.newProfile),
     manageProfiles: flag(raw.manageProfiles),
     editProfile: id(raw.editProfile),
@@ -485,6 +540,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     guide: guideId(raw.guide),
     step: raw.step === 'subscribe' || raw.step === 'welcome' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,
     billingPlan: raw.billingPlan === 'starter' || raw.billingPlan === 'solo' || raw.billingPlan === 'business' || raw.billingPlan === 'firm' ? raw.billingPlan : undefined,
+    billingInterval: raw.billingInterval === 'month' || raw.billingInterval === 'year' ? raw.billingInterval : undefined,
     checkout: raw.checkout === 'success' || raw.checkout === 'cancelled' ? raw.checkout : undefined,
     portal: raw.portal === 'returned' || raw.portal === 'card' ? raw.portal : undefined,
   });

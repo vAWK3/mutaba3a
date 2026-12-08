@@ -236,7 +236,7 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
         UPDATE "accountant_message_sends" SET "status" = 'SENDING', "claimedAt" = ${now}
         WHERE "id" IN (
           SELECT "id" FROM "accountant_message_sends"
-          WHERE ("status" = 'SCHEDULED' AND "scheduledFor" <= ${now}) OR ("status" = 'SENDING' AND "claimedAt" < ${staleBefore})
+          WHERE ("status" = 'SCHEDULED' AND "scheduledFor" <= ${now}) OR ("status" = 'SENDING' AND "materializedAt" IS NULL AND "claimedAt" < ${staleBefore})
           ORDER BY "scheduledFor", "id" LIMIT ${limit} FOR UPDATE SKIP LOCKED)
         RETURNING "id", "accountantUserId", "templateId", "templateVersion", "bodies", "filter", "status", "failedReason", "scheduledFor", "whatsapp",
           "recipientProfileIds"::text[] AS "recipientProfileIds", "recipientCount", "claimedAt", "materializedAt", "createdAt", "sentAt", "cancelledAt"`;
@@ -360,6 +360,15 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
         return;
       }
       await translate(() => client().accountantMessageMute.createMany({ data: [{ recipientUserId, accountantUserId, source, createdAt: at }], skipDuplicates: true }));
+    },
+
+    pendingPushTimes: async (recipientUserId, { from, to }) => {
+      const rows = await client().accountantMessageDelivery.findMany({
+        where: { channel: 'PUSH', status: 'PENDING', notBefore: { not: null, lte: to }, message: { recipientUserId } },
+        select: { notBefore: true },
+        orderBy: { notBefore: 'asc' },
+      });
+      return rows.map((r) => new Date(Math.max(r.notBefore!.getTime(), from.getTime())));
     },
 
     mutedAmong: async (accountantUserId, recipientUserIds) => {

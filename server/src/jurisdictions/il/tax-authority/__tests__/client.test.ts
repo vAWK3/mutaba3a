@@ -8,7 +8,7 @@ function client(answer: (url: string, init: RequestInit) => Response) {
     calls.push({ url, init });
     return answer(url, init);
   }) as unknown as typeof fetch;
-  const c = new HttpTaxAuthorityClient({ environment: 'sandbox', baseUrl: 'https://openapi.taxes.gov.il/shaam/tsandbox', clientId: 'cid', clientSecret: 'csecret', redirectUri: 'http://localhost:8787/v1/issuing/tax-authority/callback', scope: 'invoices_scope', timeoutMs: 1000, fetch: fetcher });
+  const c = new HttpTaxAuthorityClient({ environment: 'sandbox', baseUrl: 'https://openapi.taxes.gov.il/shaam/tsandbox', filesBaseUrl: 'https://ita-api.taxes.gov.il/shaam/tsandbox', clientId: 'cid', clientSecret: 'csecret', redirectUri: 'http://localhost:8787/v1/issuing/tax-authority/callback', scope: 'invoices_scope', timeoutMs: 1000, fetch: fetcher });
   return { c, calls };
 }
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

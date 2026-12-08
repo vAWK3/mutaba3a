@@ -2,14 +2,14 @@ app: portal
 area: payroll
 title: "Payroll files: employees, documents, upload links and payslips (epic MUT-989)"
 tier: secondary
-# MUT-995 (epic MUT-989, Basel's pick A, 2026-12-03): the owner's Employees, from You › Profiles, behind the server's
+# MUT-995 (epic MUT-989, Basel's pick A, 2026-12-03): the owner's Employees, from the profile chip's sheet, behind the server's
 # PAYROLL flag. In-memory API (qa/support/payrollApi.ts; for the accountant's desk it answers through ClientBooksApi's
 # `extend`). MUT-996 adds the accountant's Payroll and desk column; the employee's upload page (MUT-998) follows.
 paths:
   - src/hosted/pages/employees/**
   - src/hosted/data/payrollQueries.ts
   - src/hosted/components/EmployeesEntryRow.tsx
-  - src/hosted/pages/you/YouProfiles.tsx
+  - src/hosted/shell/ProfileSheet.tsx
   - src/hosted/api/client.ts
   - src/hosted/router.tsx
   - server/src/payroll/**
@@ -25,7 +25,7 @@ features:
     tier: secondary
     tickets: [MUT-995]
     steps:
-      - Open You › Profiles › Employees on a business profile with nobody added
+      - Open the profile chip's sheet › Employees on a business profile with nobody added
       - Press Add employee, press Save, then fill first name, last name and start date and press Save
       - Open Details, set an end date and press Save, then open Documents
       - Open the list in Arabic at 375 px

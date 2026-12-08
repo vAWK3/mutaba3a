@@ -1,6 +1,7 @@
 import { defineConfig, type HtmlTagDescriptor, type Plugin, type PluginOption, type UserConfig } from "vite";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { SENTRY_INGEST_ORIGIN } from "./server/src/observability/sentry-ingest";
+import { POSTHOG_HOST } from "./src/lib/analytics/posthogHost";
 import react from "@vitejs/plugin-react";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -491,6 +492,41 @@ function netlifyForms(): Plugin {
 }
 
 /**
+ * MUT-545 (web release standard WX-4): the website's Content-Security-Policy. The pages run only their own bundle
+ * (PostHog loads nothing external, `disable_external_dependency_loading`) and call only the portal's public reads
+ * (signupDoor.ts, partnerTermsStatus.ts), PostHog EU and the Sentry EU ingest. Style attributes stay allowed: the
+ * prerendered HTML carries React's inline styles. The other basic headers are static, in netlify.toml.
+ */
+export function websiteCsp(portalOrigin: string): string {
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    `connect-src 'self' ${portalOrigin} ${POSTHOG_HOST} ${SENTRY_INGEST_ORIGIN}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+  ].join("; ");
+}
+
+/** Netlify `_headers` (merged with netlify.toml's): the CSP on every page, built here because it names the portal host. */
+export function websiteHeaders(portalOrigin: string): string {
+  return `/*\n  Content-Security-Policy: ${websiteCsp(portalOrigin)}\n`;
+}
+
+function websiteSecurityHeaders(): Plugin {
+  return {
+    name: "mutaba3a:website-headers",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "_headers", source: websiteHeaders(portalUrl(process.env.MUTABA3A_PORTAL_URL)) });
+    },
+  };
+}
+
+/**
  * The landing pages a visitor on the old Netlify host is sent on to the apex at stage
  * "redirect" (config/hosts.json; MUT-326, ADR-155 D5). Never the service worker: the
  * old host's /sw.js is what removes the retired free web app from browsers (MUT-445).
@@ -772,7 +808,7 @@ export default defineConfig(({ mode, command }) => {
       // The landing's error reports (MUT-150)
       ...sentry.define,
     },
-    plugins: [react(), socialMeta(), netlifyForms(), legalTermsManifest(), seoFiles(), domainMoveRedirects(), hostedOfferDevRoute(), ...sentry.plugins],
+    plugins: [react(), socialMeta(), netlifyForms(), legalTermsManifest(), seoFiles(), domainMoveRedirects(), websiteSecurityHeaders(), hostedOfferDevRoute(), ...sentry.plugins],
     // Dev server only (MUT-150): pre-bundle the landing's SDK up front, or its first lazy load reloads the page
     ...(sentry.define.__LANDING_SENTRY_ENABLED__ === "true" ? { optimizeDeps: { include: ["@sentry/browser"] } } : {}),
     clearScreen: false,

@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moments Engine Wireframes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens: MColors / MColorsDark (lib/presentation/theme/mutaba3a_theme.dart), same values as mut-1110 wireframes */
+:root{--canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--fieldBg:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--primary:#795DBA;--onPrimary:#FDF8F0;--focus:#866EC5;--lavender:#E0D7FF;--lavenderInk:#4D387E;--mint:#BAEBD4;--mintInk:#00513E;--rose:#FFCED5;--roseInk:#742B35;--peach:#FED4B9;--peachInk:#723300;--butter:#F6E8B3;--butterInk:#67450A;--scrim:rgba(34,27,45,.42);--page:#EFE9F5;--chrome:#2b2438;--chromeInk:#f4eee4}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--fieldBg:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--onPrimary:#2B1F3F;--focus:#B39EF2;--lavender:#453A64;--lavenderInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--butter:#57451E;--butterInk:#F0DE99;--scrim:rgba(0,0,0,.55);--page:#16111e;--chrome:#0e0b13}}
+:root[data-theme=dark]{--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--fieldBg:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--onPrimary:#2B1F3F;--focus:#B39EF2;--lavender:#453A64;--lavenderInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--butter:#57451E;--butterInk:#F0DE99;--scrim:rgba(0,0,0,.55);--page:#16111e;--chrome:#0e0b13}
+*{box-sizing:border-box}
+html,body{margin:0;overflow-x:hidden}
+body{background:var(--page);color:var(--ink);font:15px/1.5 "IBM Plex Sans Arabic","IBM Plex Sans","IBM Plex Sans Hebrew",system-ui,sans-serif}
+body.l-en{font-family:"IBM Plex Sans",system-ui,sans-serif}
+body.l-he{font-family:"IBM Plex Sans Hebrew",system-ui,sans-serif}
+body.l-he .ttl{font-family:"Frank Ruhl Libre",serif}
+header.ctl{position:sticky;top:0;z-index:50;background:var(--chrome);color:var(--chromeInk);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;direction:ltr;font-family:"IBM Plex Sans",system-ui,sans-serif}
+header.ctl h1{font-size:15px;margin:0 6px 0 0;font-weight:700}
+.grp{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.grp>span{font-size:11px;opacity:.7;margin-inline-end:4px;text-transform:uppercase;letter-spacing:.04em}
+.grp button{font:inherit;font-size:13px;border:1px solid #5a5070;background:transparent;color:var(--chromeInk);border-radius:8px;padding:4px 10px;cursor:pointer;min-height:30px}
+.grp button[aria-pressed=true]{background:#BCA9F7;color:#221B2D;border-color:#BCA9F7}
+main.wrap{padding:18px 16px 60px;max-width:1560px;margin:0 auto}
+.doc{direction:ltr;font-family:"IBM Plex Sans",system-ui,sans-serif}
+section.surface{margin-bottom:40px}
+section.surface>h2{font-size:19px;margin:0 0 4px}
+.lead{margin:0 0 10px;color:var(--ink2);font-size:14px;max-width:980px}
+.alts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 18px}
+@media (max-width:900px){.alts{grid-template-columns:1fr}}
+.alt{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:13px;cursor:pointer;text-align:left;color:var(--ink);font-family:inherit}
+.alt[aria-pressed=true]{outline:2px solid var(--primary)}
+.alt b{display:block;font-size:14px;margin-bottom:2px}
+.rec{display:inline-block;background:var(--mint);color:var(--mintInk);border-radius:6px;padding:0 6px;font-size:11px;margin-left:6px}
+.alt dl{margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}
+.alt dt{color:var(--ink2);font-weight:500}.alt dd{margin:0}
+.note{font-size:13px;background:var(--butter);color:var(--butterInk);border-radius:10px;padding:8px 12px;margin:0 0 12px;max-width:1100px}
+.frames{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.fcap{font-size:12px;color:var(--ink2);margin:0 0 6px;direction:ltr;font-family:"IBM Plex Sans",system-ui,sans-serif}
+.scrollx{max-width:100%;overflow-x:auto;padding-bottom:6px}
+/* Placeholder art */
+.ph{border:1.5px dashed var(--primary);border-radius:16px;display:grid;place-items:center;text-align:center;color:var(--lavenderInk);background:color-mix(in srgb,var(--lavender) 45%,transparent);font:500 11px/1.3 "IBM Plex Mono",monospace;padding:4px;direction:ltr}
+/* Phone (iPhone 16, 393x852 pt) */
+.phone{position:relative;width:413px;height:872px;border-radius:50px;border:10px solid #120e18;background:var(--canvas);overflow:hidden;color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.18);flex:none}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column}
+.sb{height:50px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 30px 6px;font:500 15px "IBM Plex Mono",monospace;flex:none;direction:ltr}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:6px 16px}
+.chip{background:var(--fieldBg);border-radius:999px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.amt{text-align:center;padding:22px 0 10px}
+.amt small{display:block;color:var(--ink2);font-size:13px}
+.fig,.num{font-family:"IBM Plex Mono",monospace;direction:ltr;unicode-bidi:isolate}
+.amt .fig{font-size:46px;font-weight:500;letter-spacing:-.8px}
+.cats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 16px 12px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 16px;margin-top:auto;direction:ltr}
+.keys div{height:58px;border-radius:14px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;font:500 24px "IBM Plex Mono",monospace}
+.savebar{padding:12px 16px 30px}
+.btnP{height:52px;border-radius:14px;background:var(--primary);color:var(--onPrimary);display:grid;place-items:center;font-weight:700;border:0;width:100%;font:inherit;font-weight:700;cursor:pointer}
+.list{padding:4px 16px;overflow:auto;flex:1}
+.h3{font-size:26px;margin:6px 0 10px;font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.row .sub{display:block;font-size:12px;color:var(--ink2)}
+.cardsum{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:10px}
+.cardsum .big{font:500 28px "IBM Plex Mono",monospace;direction:ltr;unicode-bidi:isolate}
+.tag{font-size:12px;border-radius:6px;padding:1px 8px;background:var(--peach);color:var(--peachInk);white-space:nowrap}
+.tag.m{background:var(--mint);color:var(--mintInk)}
+.tog{width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;flex:none;border:0;cursor:pointer;padding:0}
+.tog::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:inset-inline-start 160ms}
+.tog.on{background:var(--mintInk)}.tog.on::after{inset-inline-start:21px}
+.grpH{font-size:13px;font-weight:700;color:var(--primary);margin:14px 4px 6px}
+/* Save moment (MUT-627) */
+.save{position:absolute;inset:0;background:color-mix(in srgb,var(--lavender) 70%,var(--canvas));display:flex;flex-direction:column}
+.save .body{flex:1;overflow:auto;padding:8px 22px 8px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.save .line{font-size:17px;font-weight:500}
+.save .done{font-size:30px;font-weight:700}
+.save .foot{padding:10px 22px 30px}
+/* Moment containers */
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px;text-align:start;display:flex;flex-direction:column;gap:8px;width:100%;animation:fade 260ms}
+.mcard .hd{display:flex;gap:12px;align-items:center}
+.mcard .hd .ph{width:56px;height:56px;flex:none;font-size:9px}
+.ttl{font-weight:700;font-size:19px;line-height:1.3;margin:0}
+.bd{color:var(--ink2);font-size:14px;margin:0}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.b1,.b2,.lnk{font:inherit;cursor:pointer;border-radius:12px;min-height:44px;padding:8px 14px;font-weight:700;transition:transform 120ms}
+.b1{background:var(--primary);color:var(--onPrimary);border:0}
+.b2{background:transparent;color:var(--lavenderInk);border:1.5px solid var(--line)}
+:root[data-theme=dark] .b2{color:var(--primary)}
+.lnk{background:none;border:0;color:var(--ink2);font-weight:500;padding:8px 4px;text-decoration:underline;text-underline-offset:3px}
+.b1:active,.b2:active,.lnk:active{transform:scale(.96)}
+button:focus-visible,.alt:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.banner{background:var(--lavender);color:var(--lavenderInk);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;margin-bottom:10px;animation:fade 260ms}
+.banner .ttl{font-size:16px;color:var(--lavenderInk)}
+.banner .b2{border-color:color-mix(in srgb,var(--lavenderInk) 30%,transparent)}
+.foryou{display:flex;justify-content:space-between;align-items:center;width:100%;background:transparent;border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px;font:inherit;color:var(--ink);cursor:pointer;min-height:44px}
+.scrim{position:absolute;inset:0;background:var(--scrim);animation:fade 200ms}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:28px 28px 0 0;padding:10px 20px 30px;display:flex;flex-direction:column;gap:10px;max-height:80%;overflow:auto;animation:up 380ms cubic-bezier(.32,.72,0,1)}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);align-self:center}
+.sheet .top{display:flex;justify-content:space-between;align-items:center}
+.icon{width:44px;height:44px;border-radius:50%;border:0;background:var(--fieldBg);color:var(--ink);font:700 18px/1 "IBM Plex Sans",sans-serif;cursor:pointer;display:grid;place-items:center;flex:none}
+.menu{position:absolute;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.2);min-width:220px;padding:4px;z-index:5;animation:fade 160ms}
+.menu button{display:flex;justify-content:space-between;width:100%;background:none;border:0;font:inherit;color:var(--ink);padding:11px 12px;border-radius:10px;cursor:pointer;text-align:start;min-height:44px}
+.menu button:hover{background:var(--fieldBg)}
+.toast{position:absolute;inset-inline:16px;bottom:34px;background:var(--ink);color:var(--canvas);border-radius:14px;padding:8px 8px 8px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:6;animation:up 260ms}
+.toast button{background:none;border:0;color:var(--lavender);font:inherit;font-weight:700;min-height:40px;padding:0 10px;cursor:pointer}
+.pill{display:inline-block;font:500 11px "IBM Plex Mono",monospace;background:var(--chrome);color:var(--chromeInk);border-radius:6px;padding:2px 8px;direction:ltr}
+.ctx{position:absolute;top:56px;inset-inline:0;display:flex;justify-content:center;z-index:4;pointer-events:none}
+/* Segmented control (A) */
+.seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--fieldBg);border-radius:12px;padding:3px;gap:2px;margin-top:8px}
+.seg button{font:inherit;font-size:14px;border:0;background:transparent;color:var(--ink);border-radius:9px;min-height:36px;cursor:pointer}
+.seg button[aria-checked=true]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:700}
+.radio{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--surface);border:0;border-bottom:1px solid var(--line);padding:13px 14px;font:inherit;color:var(--ink);cursor:pointer;text-align:start;min-height:48px}
+.radio:last-child{border-bottom:0}
+.radio .ck{color:var(--primary);font-weight:700}
+.rgroup{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:10px}
+.rgroup .row{border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0}
+.rgroup .row:last-child{border-bottom:0}
+.pick{font:inherit;background:none;border:0;color:var(--ink2);cursor:pointer;min-height:44px;padding:0 4px}
+/* Portal (desktop width) */
+.portal{position:relative;width:1200px;height:760px;border-radius:14px;border:1px solid var(--line);background:var(--canvas);overflow:hidden;color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.12);display:grid;grid-template-columns:224px 1fr;flex:none}
+.side{background:var(--surface);border-inline-end:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:2px}
+.side .brand{font-weight:700;font-size:18px;padding:0 10px 14px}
+.side a{display:block;padding:9px 10px;border-radius:10px;color:var(--ink);text-decoration:none;font-size:14px}
+.side a.on{background:var(--lavender);color:var(--lavenderInk);font-weight:700}
+.pmain{position:relative;overflow:auto;padding:22px 28px}
+.pmain .h1{font-size:24px;font-weight:700;margin:0 0 14px}
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.lanes.three{grid-template-columns:1fr 1fr 300px}
+.lane{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.lane h4{margin:0 0 8px;font-size:14px;color:var(--ink2)}
+.lrow{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;gap:8px}
+.lrow:last-child{border-bottom:0}
+.pnotice{background:var(--lavender);color:var(--lavenderInk);border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:14px;margin-bottom:14px;animation:fade 260ms}
+.pnotice .ph{width:48px;height:48px;flex:none;font-size:8px}
+.pnotice .grow{flex:1}
+.ptoast{position:absolute;bottom:20px;inset-inline-start:24px;width:380px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.18);overflow:hidden;animation:up 300ms}
+.ptoast .saved{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--mint);color:var(--mintInk);font-weight:500;font-size:14px}
+.ptoast .saved button{background:none;border:0;color:inherit;font:inherit;font-weight:700;cursor:pointer;min-height:36px}
+.ptoast .in{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.pcorner{position:absolute;bottom:20px;inset-inline-end:24px;width:360px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.18);padding:14px;display:flex;flex-direction:column;gap:8px;animation:up 300ms}
+.pdrawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:420px;background:var(--surface);border-inline-start:1px solid var(--line);box-shadow:0 0 40px rgba(0,0,0,.12);padding:22px;display:flex;flex-direction:column;gap:12px;animation:fade 260ms;overflow:auto}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
+.tabs span{padding:8px 12px;font-size:14px;color:var(--ink2)}
+.tabs span.on{color:var(--primary);border-bottom:2px solid var(--primary);font-weight:700}
+.pgroup{background:var(--surface);border:1px solid var(--line);border-radius:14px;max-width:720px;margin-bottom:16px}
+.pgroup h5{margin:0;padding:12px 16px 4px;font-size:14px}
+.prow{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 16px;border-top:1px solid var(--line);font-size:14px}
+.prow:first-of-type{border-top:0}
+.prow .sub{display:block;font-size:12px;color:var(--ink2)}
+.pseg{display:inline-grid;grid-template-columns:repeat(4,auto);background:var(--fieldBg);border-radius:10px;padding:3px;gap:2px}
+.pseg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--ink);border-radius:8px;padding:6px 14px;cursor:pointer;min-height:32px}
+.pseg button[aria-checked=true]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:700}
+select.psel{font:inherit;font-size:14px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-height:36px}
+table.op{width:100%;border-collapse:collapse;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+table.op th,table.op td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+table.op th{color:var(--ink2);font-weight:500;background:var(--fieldBg)}
+table.op tr.off td{opacity:.5}
+.bar{display:inline-block;height:8px;border-radius:4px;background:var(--primary);vertical-align:middle;margin-inline-end:6px}
+.bar.h{background:var(--line)}
+.up{color:var(--mintInk);font-weight:700}.dn{color:var(--roseInk);font-weight:700}
+.budget{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.budget div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px}
+.budget b{font:500 18px "IBM Plex Mono",monospace;display:block;direction:ltr;text-align:start}
+@keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<style>
+/* A refinement additions */
+.chosen{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:13px;max-width:1100px;margin:10px 0}
+.chosen b{font-size:15px}
+.chosen dl{margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+.chosen dt{color:var(--ink2);font-weight:500}.chosen dd{margin:0}
+.notpicked{font-size:12px;color:var(--ink2);margin:4px 0 12px;max-width:1100px}
+.phone.pse{width:395px;height:687px;border-radius:30px}
+.pse .sb{height:24px;font-size:12px;align-items:center;padding-bottom:0}
+.lg .ttl{font-size:26px}.lg .bd{font-size:21px}.lg .b1,.lg .b2,.lg .lnk{font-size:21px;min-height:56px;width:100%}.lg .save .done{font-size:34px}.lg .save .line{font-size:22px}.lg .btnP{font-size:22px;height:60px}
+.save.settled .body{justify-content:flex-start}
+.chead{display:flex;align-items:center;gap:12px;width:100%;text-align:start;animation:settle 350ms cubic-bezier(.2,.8,.2,1)}
+.chead .ph{width:64px;height:64px;flex:none;font-size:8px}
+.chead .done{font-size:22px}
+.chead .line{font-size:14px;color:var(--ink2)}
+.mcard{animation:rise 350ms cubic-bezier(.2,.8,.2,1)}
+.mcard .acts .b2{flex:1}
+.save .grabber{width:40px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--ink) 25%,transparent);align-self:center;margin-top:4px}
+.save{touch-action:none;will-change:transform}
+.vo-on [data-vo]{position:relative}
+.vo-on [data-vo]::before{content:attr(data-vo);position:absolute;top:-8px;inset-inline-start:-8px;z-index:9;background:#d6336c;color:#fff;border-radius:50%;width:20px;height:20px;font:700 11px/20px "IBM Plex Mono",monospace;text-align:center;direction:ltr}
+.guide{position:absolute;inset-inline:0;bottom:0;height:62%;background:var(--surface);border-radius:28px 28px 0 0;padding:14px 20px;display:flex;flex-direction:column;gap:10px;animation:up 380ms cubic-bezier(.32,.72,0,1)}
+.ptoast .x{width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:var(--ink2);font:700 16px/1 "IBM Plex Sans",sans-serif;cursor:pointer;flex:none}
+.ptoast .in .acts .b2{flex:1}
+.lg .seg{grid-template-columns:repeat(2,1fr)}
+@keyframes settle{from{transform:translateY(120px) scale(1.6);opacity:.6}to{transform:none;opacity:1}}
+@keyframes rise{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.rm *{animation-duration:200ms!important;animation-name:fade!important;transition:none!important}
+</style>
+</head>
+<body class="l-ar">
+<header class="ctl" id="ctl"></header>
+<main class="wrap">
+  <div class="doc">
+    <section class="surface">
+      <h2>MUT-1222 Moments engine · A · Inside the pause (picked 2026-12-04, refined)</h2>
+      <p class="lead">The chosen design after the apple-design pass. Pick a scene, Tips level, language, theme, Reduce Motion and the VoiceOver order overlay in the bar. In the frames: Replay runs Done → settle → card; Done, swipe down (drag the save layer), Not now, Fewer like this, Undo, Show me how, the portal ✕ and Esc all work.</p>
+      <div class="chosen"><b>A · Inside the pause</b><dl>
+        <dt>Thesis</dt><dd>The tip rides a pause already on screen: inside the save moment’s Done on the phone, the save confirmation on the portal; today’s banner spots when idle. Tips = four-part segmented control in the same row.</dd>
+        <dt>Refined</dt><dd>Done keeps its ≤ 1 s; the entry is confirmed before the card appears; the card rises as Done settles; no timer; Done is the only filled button; any answer ends the save moment; swipe down closes; portal card never takes focus, Esc from inside, ✕ added.</dd>
+        <dt>Learns from</dt><dd>Research §1 post-save pause; Duolingo end-of-lesson offer; Braze one-slot prioritisation.</dd></dl></div>
+      <p class="notpicked">Not picked: B · A quiet place (For you collection) and C · A sheet at the next pause. Removed from this page.</p>
+      <p class="note" id="sceneNote"></p>
+    </section>
+  </div>
+
+  <section class="surface">
+    <h2 class="doc">1 · Where a moment appears</h2>
+    <div class="frames">
+      <div><p class="fcap" id="capPhone"></p><div class="phone" id="phone"></div></div>
+      <div class="scrollx"><p class="fcap" id="capPortal"></p><div class="portal" id="portal"></div></div>
+    </div>
+  </section>
+
+  <section class="surface">
+    <h2 class="doc">2 · Tips control and 3 · Product news row</h2>
+    <p class="lead doc">Settings › Notifications on the phone, You › Notifications on the portal. The Tips level drives the scenes above (Off hides tip cards; the accountant, periods and consent still show). The Email group shows the new Product news row in the existing row pattern.</p>
+    <div class="frames">
+      <div><p class="fcap">Phone · Settings › Notifications · Tips segmented control (replaces the switch)</p><div class="phone" id="set1"></div></div>
+      <div><p class="fcap">Phone · same screen scrolled · Email group, Product news is the 4th row</p><div class="phone" id="set2"></div></div>
+      <div class="scrollx"><p class="fcap">Portal · You › Notifications · segmented Tips control · Email group with Product news</p><div class="portal" id="setP"></div></div>
+    </div>
+  </section>
+
+  <section class="surface">
+    <h2 class="doc">4 · Operator view (internal)</h2>
+    <p class="lead doc">/operator/moments: budget (Basel’s Q1 values), per-moment off switch, goal rate against the 10% holdout. Ids from plan.md §1.1. Operator console is ar + en; Hebrew falls back to English.</p>
+    <div class="scrollx"><div class="portal" id="oper"></div></div>
+  </section>
+</main>
+
+<script>
+(function(){
+'use strict';
+var S={lang:'ar',theme:'light',scene:'save',tips:'normal',rm:'off',vo:'off',phase:'settled',after:null,news:true,opOff:{},pAfter:null,strip:true};
+var timers=[];
+function clearTimers(){timers.forEach(function(t){clearTimeout(t);});timers=[];}
+
+var T={
+ar:{dir:'rtl',brand:'متابعة',prof:'مقهى الياسمين',exp:'مصروف',cats:['وقود','قهوة','مكتب','موقف'],save:'حفظ',
+line:'⁦₪ 86.50⁩ لـ«مقهى الياسمين» كمصروف',done:'تم',
+tip:{id:'tip.scan',t:'احفظ الإيصال مع المصروف',b:'المسح يقرأ المبلغ والتاريخ من الصورة'},
+inv:{id:'ask.invite_accountant',t:'دع محاسبك يرى أيلول–تشرين الأول',b:'اطّلاع فقط'},
+show:'أرني كيف',not:'ليس الآن',
+mile:{t:'10 دفعات مستلمة',b:'كل دفعة تُحسب. واصل تسجيلها لحظة وصولها.'},
+fewer:'أقل من هذا النوع',fewerDone:'أقل من هذا النوع من الآن',undo:'تراجع',close:'إغلاق',
+recentT:'المصروف في كانون الأول',recentRows:[['محطة الصفا · وقود','86.50','اليوم'],['مطبعة الناصرة','380.00','2 كانون الأول'],['قهوة الحارة','14.00','1 كانون الأول'],['أدوات مكتبية','212.40','28 تشرين الثاني']],total:'2,148.90',
+acc:{t:'سامي يطلب 3 إيصالات لأيلول–تشرين الأول',b:'«ينقص إيصال الإيجار وإيصالا الوقود»',a:'أضف الإيصالات'},
+period:{t:'تشرين الثاني–كانون الأول',b:'تنتهي بعد 27 يومًا · 6 للترتيب',a:'رتّب ما بقي'},
+settings:'الإشعارات',phoneGrp:'تذكيرات الهاتف',kinds:['موعد المحاسب','إيصالات للمراجعة','رسائل البنك','أيام بلا تسجيل','عملاء متأخرون'],tips:'نصائح',lv:{more:'أكثر',normal:'عادي',fewer:'أقل',off:'إيقاف'},
+best:'أفضل وقت',bestV:'دع متابعة تتعلّم',days:'أيام بلا تذكير',daysV:'الجمعة، السبت',
+email:'البريد',mail:[['الملخّص الشهري بالبريد','في أول كل شهر: ما وصلك وما زال مستحقًا لك'],['إشعارات المحاسب',''],['الفترات','']],news:'أخبار المنتج',newsSub:'مرة في الشهر',unsub:'أُلغي من البريد',
+nav:['الرئيسية','الدفعات','المصروفات','العملاء','التقارير','أنت'],hi:'صباح الخير، رانية',owed:'مستحق لك',issue:'للإصدار',newExp:'مصروف جديد',
+owedRows:[['سامي خوري','1,200','2 كانون الأول'],['مطبعة الناصرة','380','29 تشرين الثاني'],['لينا حداد','2,770','24 تشرين الثاني']],issueRows:[['مخبز نور','640'],['كراج أبو سالم','1,150']],
+saved:'حُفظ ⁦₪ 86.50⁩ · وقود',youTabs:['الحساب','الملفات','الإشعارات','الأمان','التطبيق'],
+client:'سامي خوري',clientSub:'عميل · 3 دفعات مفتوحة',
+op:{title:'اللحظات',tabs:['التسجيلات','الحسابات','المكاتب','الاستخدام','اللحظات','الشركاء','إعداداتك'],budget:'الميزانية',inapp:'داخل التطبيق',push:'إشعارات',perDay:'في اليوم',tipsLv:'النصائح: أكثر · عادي · أقل · إيقاف',consent:'موافقة',comm:'عروض',spacing:'تباعد النصائح',offline:'بلا اتصال',per7:'خلال 7 أيام متتالية',edit:'تعديل',hold:'المجموعة الضابطة',cols:['اللحظة','الفئة','المجموعة','الواجهات','مفعّلة','عُرضت (28 يومًا)','أُجيبت','الهدف','المجموعة الضابطة','الفرق'],under5:'أقل من 5',offSince:'متوقفة منذ 4 كانون الأول',locked:'مقفلة'}},
+en:{dir:'ltr',brand:'MTB3A',prof:'Yasmine Café',exp:'Expense',cats:['Fuel','Coffee','Office','Parking'],save:'Save',
+line:'₪ 86.50 for Yasmine Café as Expense',done:'Done',
+tip:{id:'tip.scan',t:'Keep the receipt with the expense',b:'Scan reads the amount and date from a photo'},
+inv:{id:'ask.invite_accountant',t:'Let your accountant see Sept–Oct',b:'View only'},
+show:'Show me how',not:'Not now',
+mile:{t:'10 payments received',b:'Every one counts. Keep logging them as they land.'},
+fewer:'Fewer like this',fewerDone:'Fewer like this from now on',undo:'Undo',close:'Close',
+recentT:'Spent in December',recentRows:[['Al-Safa station · Fuel','86.50','Today'],['Nazareth Print House','380.00','2 Dec'],['Hara Coffee','14.00','1 Dec'],['Office supplies','212.40','28 Nov']],total:'2,148.90',
+acc:{t:'Sami asks for 3 receipts for Sept–Oct',b:'“The rent receipt and two fuel receipts are missing”',a:'Add the receipts'},
+period:{t:'Nov–Dec',b:'Ends in 27 days · 6 to file',a:'File what’s left'},
+settings:'Notifications',phoneGrp:'Phone reminders',kinds:['Accountant’s date','Receipts to check','Bank texts','Quiet days','Clients past due'],tips:'Tips',lv:{more:'More',normal:'Normal',fewer:'Fewer',off:'Off'},
+best:'Best time',bestV:'Let MTB3A learn',days:'Days off',daysV:'Fri, Sat',
+email:'Email',mail:[['Monthly summary email','On the 1st: what came in and what’s owed'],['Accountant notices',''],['Periods','']],news:'Product news',newsSub:'Once a month',unsub:'Unsubscribed',
+nav:['Home','Payments','Expenses','Clients','Reports','You'],hi:'Good morning, Rania',owed:'Owed to you',issue:'To issue',newExp:'New expense',
+owedRows:[['Sami Khoury','1,200','2 Dec'],['Nazareth Print House','380','29 Nov'],['Lina Haddad','2,770','24 Nov']],issueRows:[['Nour Bakery','640'],['Abu Salem Garage','1,150']],
+saved:'Saved ₪ 86.50 · Fuel',youTabs:['Account','Profiles','Notifications','Security','App'],
+client:'Sami Khoury',clientSub:'Client · 3 open payments',
+op:{title:'Moments',tabs:['Signups','Accounts','Firms','Usage','Moments','Partners','Your settings'],budget:'Budget',inapp:'In-app',push:'Push',perDay:'a day',tipsLv:'Tips: More · Normal · Fewer · Off',consent:'Consent',comm:'Offers',spacing:'Tip spacing',offline:'Offline',per7:'rolling 7 days',edit:'Edit',hold:'Holdout',cols:['Moment','Class','Group','Surfaces','On','Shown (28 d)','Answered','Goal','Holdout','Difference'],under5:'Under 5',offSince:'Off since 4 Dec',locked:'Locked'}},
+he:{dir:'rtl',brand:'MTB3A',prof:'קפה יסמין',exp:'הוצאה',cats:['דלק','קפה','משרד','חניה'],save:'שמירה',
+line:'⁦₪ 86.50⁩ עבור קפה יסמין כהוצאה',done:'סיום',
+tip:{id:'tip.scan',t:'שמירת הקבלה יחד עם ההוצאה',b:'הסריקה קוראת את הסכום והתאריך מהתמונה'},
+inv:{id:'ask.invite_accountant',t:'שיתוף ספטמבר–אוקטובר עם רואה החשבון',b:'צפייה בלבד'},
+show:'איך עושים את זה',not:'לא עכשיו',
+mile:{t:'התקבלו 10 תשלומים',b:'כל תשלום נספר. המשיכו לרשום אותם כשהם מתקבלים.'},
+fewer:'פחות מסוג זה',fewerDone:'מעכשיו פחות מסוג זה',undo:'ביטול',close:'סגירה',
+recentT:'הוצאות בדצמבר',recentRows:[['תחנת אל-צפא · דלק','86.50','היום'],['דפוס נצרת','380.00','2 בדצמ׳'],['קפה אל-חארה','14.00','1 בדצמ׳'],['ציוד משרדי','212.40','28 בנוב׳']],total:'2,148.90',
+acc:{t:'סאמי מבקש 3 קבלות לספטמבר–אוקטובר',b:'״חסרות קבלת השכירות ושתי קבלות דלק״',a:'הוספת הקבלות'},
+period:{t:'נובמבר–דצמבר',b:'מסתיימת בעוד 27 ימים · 6 לסידור',a:'סידור מה שנשאר'},
+settings:'התראות',phoneGrp:'תזכורות בטלפון',kinds:['המועד של רואה החשבון','קבלות לבדיקה','הודעות בנק','ימים ללא רישום','לקוחות באיחור'],tips:'טיפים',lv:{more:'יותר',normal:'רגיל',fewer:'פחות',off:'כבוי'},
+best:'הזמן המתאים',bestV:'MTB3A תלמד',days:'ימים ללא תזכורת',daysV:'שישי, שבת',
+email:'דוא״ל',mail:[['סיכום חודשי בדוא״ל','ב-1 בחודש: מה התקבל ומה עדיין חייבים לך'],['הודעות מרואה החשבון',''],['תקופות','']],news:'חדשות המוצר',newsSub:'פעם בחודש',unsub:'הוסר מהרשימה',
+nav:['בית','תשלומים','הוצאות','לקוחות','דוחות','אני'],hi:'בוקר טוב, ראניה',owed:'חייבים לך',issue:'להפקה',newExp:'הוצאה חדשה',
+owedRows:[["סאמי ח'ורי",'1,200','2 בדצמ׳'],['דפוס נצרת','380','29 בנוב׳'],['לינא חדאד','2,770','24 בנוב׳']],issueRows:[['מאפיית נור','640'],['מוסך אבו סאלם','1,150']],
+saved:'נשמר ⁦₪ 86.50⁩ · דלק',youTabs:['חשבון','תיקים','התראות','אבטחה','אפליקציה'],
+client:"סאמי ח'ורי",clientSub:'לקוח · 3 תשלומים פתוחים',op:null}};
+T.he.op=T.en.op;
+
+var SCENES={none:'Save · nothing due',save:'Save · tip',invite:'Save · invite offer',celebrate:'Save · celebration',consent:'Save · consent due',idle:'Idle · tip',accountant:'Accountant ask',widget:'Widget / deep link',holdout:'Holdout',offline:'Offline, allowance spent',large:'Large text · SE'};
+var NOTES={none:'No moment due: Done plays and closes exactly as today (≤ 1 s).',save:'tip.scan due: Done plays its normal beat, then the header settles up and the card rises beneath. The entry is already confirmed. No timer. Done, swipe down, back or leaving the app closes both (ledger: ignored, if the card was on screen ≥ 1 s).',invite:'ask.invite_accountant (discovery, group accountant) in the same container.',celebrate:'Celebration inside Done: free (Q3), wins Done over a tip; no Fewer like this.',consent:'Consent outranks the tip: Done closes as today, then the MUT-1110 sheet/drawer rises with its own content. No card that session.',idle:'No moment after a save this session: after 1.5 s idle, today’s banner spot (Recent / Home) shows the card, pushing the list down.',accountant:'Accountant messages spend the budget but are never blocked, and ignore the Tips level (even Off) (Q2).',widget:'Phone opened from a widget/quick action/share/Siri: no moment that session. Portal deep-linked page: no moment on that visit, even after a save.',holdout:'10% holdout: no tip cards ever; Done always closes as today. The Tips row still saves.',offline:'Offline and the allowance (1 per 24 h) is spent: Done closes as today; queued events post on reconnect.',large:'iPhone SE at an accessibility size: compact header without art from the start, card scrolls, buttons stack, Done pinned.'};
+
+function L(){return T[S.lang];}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function g(lab,key,opts){var h='<div class="grp" role="group" aria-label="'+lab+'"><span>'+lab+'</span>';for(var k in opts){h+='<button type="button" aria-pressed="'+(S[key]===k)+'" data-k="'+key+'" data-v="'+k+'">'+opts[k]+'</button>';}return h+'</div>';}
+function ctl(){document.getElementById('ctl').innerHTML='<h1>MUT-1222 · A</h1>'+g('Scene','scene',SCENES)+g('Tips','tips',{more:'More',normal:'Normal',fewer:'Fewer',off:'Off'})+g('Lang','lang',{ar:'عربي',en:'EN',he:'עב'})+g('Theme','theme',{light:'Light',dark:'Dark'})+g('Reduce motion','rm',{off:'Off',on:'On'})+g('VO order','vo',{off:'Off',on:'On'})+'<div class="grp"><button type="button" data-act="replay">▶ Replay save</button></div>';}
+
+function eff(){var s=S.scene;if(S.tips==='off'&&(s==='save'||s==='invite'||s==='idle'||s==='large'))return 'off';return s;}
+function tipFor(e){return e==='invite'?L().inv:L().tip;}
+function hasTip(e){return e==='save'||e==='invite'||e==='idle'||e==='large';}
+
+function sb(){return '<div class="sb"><span>9:41</span><span>●●● 100</span></div>';}
+function pill(t){return t?'<div class="ctx"><span class="pill">'+esc(t)+'</span></div>':'';}
+function toastHtml(){var l=L();return '<div class="toast" role="status"><span>'+esc(l.fewerDone)+'</span><button type="button" data-act="undo">'+esc(l.undo)+'</button></div>';}
+function capture(){var l=L();return '<div class="topbar"><span class="chip">'+esc(l.prof)+' ▾</span><span class="chip">☰</span></div><div class="amt"><small>'+esc(l.exp)+'</small><span class="fig">₪ 0</span></div><div class="cats">'+l.cats.map(function(c){return '<span class="chip">'+esc(c)+'</span>';}).join('')+'</div><div class="keys">'+['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(function(k){return '<div>'+k+'</div>';}).join('')+'</div><div class="savebar"><div class="btnP">'+esc(l.save)+'</div></div>';}
+function recent(top){var l=L();return '<div class="topbar"><span class="chip">'+esc(l.prof)+' ▾</span><span class="chip">⚙</span></div><div class="list">'+(top||'')+'<div class="cardsum"><div style="color:var(--ink2);font-size:13px">'+esc(l.recentT)+'</div><div class="big">₪ '+l.total+'</div></div>'+l.recentRows.map(function(r){return '<div class="row"><span>'+esc(r[0])+'<span class="sub">'+esc(r[2])+'</span></span><span class="num">₪ '+r[1]+'</span></div>';}).join('')+'</div>';}
+function accCard(){var l=L();return '<div class="cardsum" style="border-color:var(--peach)"><div style="display:flex;gap:10px;align-items:flex-start"><span class="tag">MUT-977</span><b style="flex:1">'+esc(l.acc.t)+'</b></div><p class="bd" style="margin:6px 0 8px">'+esc(l.acc.b)+'</p><div class="btnP" style="height:44px">'+esc(l.acc.a)+'</div></div>';}
+function periodCard(){var l=L();return '<div class="cardsum"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(l.period.t)+'</b><span class="tag">mut-601</span></div><p class="bd" style="margin:4px 0 8px">'+esc(l.period.b)+'</p><button type="button" class="b2" style="width:100%">'+esc(l.period.a)+'</button></div>';}
+function consentSheet(){return '<div class="scrim"></div><div class="sheet" role="dialog" aria-label="consent"><div class="grab"></div><div class="ph" style="height:120px">[MUT-1110 consent sheet: illustration]</div><div class="ph" style="height:220px">[MUT-1110 consent sheet: its own ✓/✗ lists and two equal buttons]</div></div>';}
+
+/* the tip card; vo numbers start after the header (1) */
+function tipCard(t,large){var l=L();return '<div class="mcard" role="group" aria-label="'+esc(t.t)+'"><div class="hd">'+(large?'':'<div class="ph">[D? still: tip art · '+t.id+']</div>')+'<div><p class="ttl" data-vo="2">'+esc(t.t)+'</p><p class="bd" data-vo="3">'+esc(t.b)+'</p></div></div><div class="acts"'+(large?' style="flex-direction:column"':'')+'><button type="button" class="b2" data-act="show" data-vo="4">'+esc(l.show)+'</button><button type="button" class="b2" data-act="not" data-vo="5">'+esc(l.not)+'</button></div><button type="button" class="lnk" data-act="fewer" data-vo="6" style="align-self:flex-start">'+esc(l.fewer)+'</button></div>';}
+
+function saveLayer(mode,t,large){var l=L();var body,cls='save';
+if(mode==='celebrate'){body='<div class="ph" style="width:200px;height:150px;flex:none">[D? motion: milestone inside Done · existing asset]</div><div class="done" data-vo="1">'+esc(l.mile.t)+'</div><p class="bd">'+esc(l.mile.b)+'</p>';}
+else if(mode==='settled'||large){cls+=' settled';body='<div class="chead">'+(large?'':'<div class="ph">[D? motion: Done settle → compact header]</div>')+'<div><div class="done" data-vo="1">'+esc(l.done)+' ✓</div><div class="line">'+esc(l.line)+'</div></div></div>'+(t?tipCard(t,large):'');}
+else{body='<div class="ph" style="width:220px;height:170px;flex:none">[D? motion: save-expense Done · MUT-626 asset]</div><div class="done" data-vo="1">'+esc(l.done)+' ✓</div><div class="line">'+esc(l.line)+'</div>';}
+return '<div class="'+cls+'" id="saveLayer" role="dialog" aria-label="'+esc(l.done)+'">'+sb()+(t&&(mode==='settled'||large)?'<div class="grabber" aria-hidden="true"></div>':'')+'<div class="body">'+body+'</div><div class="foot"><button type="button" class="btnP" data-act="done" data-vo="'+(t&&(mode==='settled'||large)?7:2)+'">'+esc(l.done)+'</button></div></div>';}
+
+function phoneScene(){var e=eff(),l=L(),inner='',p='';
+if(S.after){ /* the save moment (or banner) has been closed */
+  if(e==='idle'){inner=sb()+recent('');}else inner=sb()+capture();
+  if(S.after==='fewer')inner+=toastHtml();
+  if(S.after==='show')inner+='<div class="scrim"></div><div class="guide"><div class="grab"></div><div class="ph" style="flex:1">[MUT-677 guide sheet: '+tipFor(e).id+']</div></div>';
+  if(S.after==='ignored'||S.after==='done')p='closed · ledger: '+(S.after==='ignored'?'ignored':'answered');
+  return '<div class="scr">'+inner+'</div>'+pill(p);}
+switch(e){
+ case 'none':case 'holdout':case 'offline':inner=saveLayer('done',null);p=e==='holdout'?'holdout · no tips':e==='offline'?'offline · allowance spent':'closes in ≤ 1 s';break;
+ case 'celebrate':inner=saveLayer('celebrate',null);break;
+ case 'consent':inner=sb()+capture()+consentSheet();p='Done closed → consent';break;
+ case 'accountant':inner=sb()+recent(accCard());break;
+ case 'widget':inner=sb()+capture();p='opened from the widget · no moment';break;
+ case 'off':inner=S.scene==='idle'?sb()+recent(periodCard()):saveLayer('done',null);p='Tips: Off · no tip card';break;
+ case 'idle':inner=sb()+recent(bannerHtml(l.tip));break;
+ case 'save':case 'invite':case 'large':inner=saveLayer(S.phase==='done'&&e!=='large'?'done':'settled',tipFor(e),e==='large');if(S.phase==='done'&&e!=='large')p='Done beat (≤ 1 s)';break;
+}
+return '<div class="scr">'+inner+'</div>'+pill(p);}
+function bannerHtml(t){var l=L();return '<div class="banner"><div style="display:flex;gap:10px;align-items:center"><div class="ph" style="width:44px;height:44px;flex:none;font-size:7px">[D? still: tip art · '+t.id+']</div><p class="ttl">'+esc(t.t)+'</p></div><p class="bd" style="color:inherit;opacity:.85">'+esc(t.b)+'</p><div class="acts"><button type="button" class="b2" data-act="show">'+esc(l.show)+'</button><button type="button" class="b2" data-act="not">'+esc(l.not)+'</button><button type="button" class="lnk" data-act="fewer" style="color:inherit">'+esc(l.fewer)+'</button></div></div>';}
+
+/* ---------- portal ---------- */
+function side(active){var l=L();return '<nav class="side"><div class="brand">'+esc(l.brand)+'</div>'+l.nav.map(function(n,i){return '<a href="#" class="'+(i===active?'on':'')+'" data-noop="1">'+esc(n)+'</a>';}).join('')+'</nav>';}
+function lanes(){var l=L();return '<div class="lanes"><div class="lane"><h4>'+esc(l.owed)+'</h4>'+l.owedRows.map(function(r){return '<div class="lrow"><span>'+esc(r[0])+'</span><span><span class="num">₪ '+r[1]+'</span> · '+esc(r[2])+'</span></div>';}).join('')+'</div><div class="lane"><h4>'+esc(l.issue)+'</h4>'+l.issueRows.map(function(r){return '<div class="lrow"><span>'+esc(r[0])+'</span><span class="num">₪ '+r[1]+'</span></div>';}).join('')+'</div></div>';}
+function homeHead(){var l=L();return '<div style="display:flex;justify-content:space-between;align-items:center"><div class="h1">'+esc(l.hi)+'</div><button type="button" class="b1" id="newExp" style="outline:'+(S.portalSaved?'3px solid var(--focus)':'0')+';outline-offset:2px">+ '+esc(l.newExp)+'</button></div>';}
+function pToast(t){var l=L();var strip=S.strip?'<div class="saved" role="status"><span>'+esc(l.saved)+'</span><button type="button">'+esc(l.undo)+' · 6</button></div>':'';
+if(!t)return '<div class="ptoast">'+strip+'</div>';
+return '<div class="ptoast" role="region" aria-label="'+esc(t.t)+'" id="pcard">'+strip+'<div class="in"><div style="display:flex;gap:12px;align-items:flex-start"><div class="ph" style="width:52px;height:52px;flex:none;font-size:7px">[D? still: tip art · '+t.id+']</div><div style="flex:1"><p class="ttl" style="font-size:16px">'+esc(t.t)+'</p><p class="bd">'+esc(t.b)+'</p></div><button type="button" class="x" data-act="pclose" aria-label="'+esc(l.close)+'">✕</button></div><div class="acts"><button type="button" class="b2" data-act="pshow">'+esc(l.show)+'</button><button type="button" class="b2" data-act="pnot">'+esc(l.not)+'</button></div><button type="button" class="lnk" data-act="pfewer" style="align-self:flex-start">'+esc(l.fewer)+'</button></div></div>';}
+function pNotice(t){var l=L();return '<div class="pnotice"><div class="ph">[D? still: tip art · '+t.id+']</div><div class="grow"><b>'+esc(t.t)+'</b> · <span>'+esc(t.b)+'</span></div><div class="acts"><button type="button" class="b2" data-act="pshow">'+esc(l.show)+'</button><button type="button" class="b2" data-act="pnot">'+esc(l.not)+'</button><button type="button" class="lnk" data-act="pfewer" style="color:inherit">'+esc(l.fewer)+'</button></div></div>';}
+function pPill(t){return t?'<p style="margin-top:14px"><span class="pill">'+esc(t)+'</span></p>':'';}
+function portalScene(){var e=eff(),l=L(),body='',over='',p='';
+if(e==='widget')return side(3)+'<div class="pmain"><div class="h1">'+esc(l.client)+'</div><p class="bd">'+esc(l.clientSub)+'</p><div class="lane" style="margin-top:14px"><div class="lrow"><span>'+esc(l.owedRows[0][0])+'</span><span class="num">₪ '+l.owedRows[0][1]+'</span></div></div>'+pPill('deep-linked page · saved here · no moment this visit')+'</div>'+pToast(null);
+var pa=S.pAfter;
+body=homeHead();
+if(e==='accountant')body+='<div class="pnotice" style="background:var(--peach);color:var(--peachInk)"><span class="tag" style="background:var(--surface)">MUT-977</span><div class="grow"><b>'+esc(l.acc.t)+'</b> · '+esc(l.acc.b)+'</div><button type="button" class="b1">'+esc(l.acc.a)+'</button></div>';
+if(e==='off')body+='<div class="pnotice" style="background:var(--surface);color:var(--ink);border:1px solid var(--line)"><span class="tag">mut-601</span><div class="grow"><b>'+esc(l.period.t)+'</b> · '+esc(l.period.b)+'</div><button type="button" class="b2">'+esc(l.period.a)+'</button></div>';
+if(e==='idle'&&!pa)body+=pNotice(l.tip);
+body+=lanes();
+if(e==='celebrate')over='<div class="ptoast"><div class="saved"><span>'+esc(l.saved)+'</span><button type="button">'+esc(l.undo)+' · 6</button></div><div class="in"><div class="ph" style="height:90px">[D? motion: milestone inside Done · existing asset]</div><b>'+esc(l.mile.t)+'</b></div></div>';
+else if(e==='consent')over='<div class="pdrawer" role="complementary"><div class="ph" style="height:130px">[MUT-1110 consent drawer: illustration]</div><div class="ph" style="height:260px">[MUT-1110 consent drawer: its own ✓/✗ lists and two equal buttons]</div></div>';
+else if((e==='save'||e==='invite'||e==='large')&&!pa)over=pToast(S.phase==='done'?null:tipFor(e));
+else if(e==='none'||e==='holdout'||e==='offline'||e==='off')over=pToast(null);
+if(pa==='fewer')over='<div class="toast" style="inset-inline:auto;inset-inline-start:260px;width:360px" role="status"><span>'+esc(l.fewerDone)+'</span><button type="button" data-act="undo">'+esc(l.undo)+'</button></div>';
+if(pa==='show')over='<div class="pdrawer"><div class="ph" style="flex:1">[MUT-674 guide drawer: '+tipFor(e).id+']</div></div>';
+if(pa==='ignored')p='card closed (✕ / Esc) · ledger: ignored · focus back on “'+l.newExp+'”';
+if(e==='holdout')p='holdout · no tips';if(e==='offline')p='portal is online-only; the allowance is a phone rule';if(e==='off')p='Tips: Off';
+return side(0)+'<div class="pmain">'+body+pPill(p)+'</div>'+over;}
+
+/* ---------- settings ---------- */
+function seg(cls){var l=L();return '<div class="'+cls+'" role="radiogroup" aria-label="'+esc(l.tips)+'">'+['more','normal','fewer','off'].map(function(v){return '<button type="button" role="radio" aria-checked="'+(S.tips===v)+'" data-tips="'+v+'">'+esc(l.lv[v])+'</button>';}).join('')+'</div>';}
+function mailRowsPhone(){var l=L();return '<div class="grpH">'+esc(l.email)+'</div>'+l.mail.map(function(m){return '<div class="row"><span>✉ '+esc(m[0])+(m[1]?'<span class="sub">'+esc(m[1])+'</span>':'')+'</span><span class="tog on"></span></div>';}).join('')+'<div class="row" style="outline:2px dashed var(--primary);outline-offset:2px"><span>✉ '+esc(l.news)+'<span class="sub">'+esc(S.news?l.newsSub:l.unsub)+'</span></span><button type="button" class="tog'+(S.news?' on':'')+'" data-act="news" role="switch" aria-checked="'+S.news+'" aria-label="'+esc(l.news)+'"></button></div>';}
+function settingsPhone(){var l=L();return '<div class="scr">'+sb()+'<div class="topbar"><span class="chip">‹</span><b>'+esc(l.settings)+'</b><span style="width:40px"></span></div><div class="list"><div class="grpH">'+esc(l.phoneGrp)+'</div>'+l.kinds.map(function(k){return '<div class="row"><span>'+esc(k)+'</span><span class="tog on"></span></div>';}).join('')+'<div class="row" style="flex-direction:column;align-items:stretch;outline:2px dashed var(--primary);outline-offset:2px"><span>'+esc(l.tips)+'</span>'+seg('seg')+'</div><div class="row"><span>'+esc(l.best)+'</span><span style="color:var(--ink2)">'+esc(l.bestV)+'</span></div><div class="row"><span>'+esc(l.days)+'</span><span style="color:var(--ink2)">'+esc(l.daysV)+'</span></div></div></div>';}
+function settingsMail(){var l=L();return '<div class="scr">'+sb()+'<div class="topbar"><span class="chip">‹</span><b>'+esc(l.settings)+'</b><span style="width:40px"></span></div><div class="list">'+mailRowsPhone()+'</div></div>';}
+function settingsPortal(){var l=L();return side(5)+'<div class="pmain"><div class="h1">'+esc(l.nav[5])+'</div><div class="tabs">'+l.youTabs.map(function(t,i){return '<span class="'+(i===2?'on':'')+'">'+esc(t)+'</span>';}).join('')+'</div><div class="pgroup"><h5>'+esc(l.phoneGrp)+'</h5>'+l.kinds.slice(0,3).map(function(k){return '<div class="prow"><span>'+esc(k)+'</span><span class="tog on"></span></div>';}).join('')+'<div class="prow" style="outline:2px dashed var(--primary);outline-offset:-4px;border-radius:10px"><span>'+esc(l.tips)+'</span>'+seg('pseg')+'</div></div><div class="pgroup"><h5>'+esc(l.email)+'</h5>'+l.mail.map(function(m){return '<div class="prow"><span>'+esc(m[0])+(m[1]?'<span class="sub">'+esc(m[1])+'</span>':'')+'</span><span class="tog on"></span></div>';}).join('')+'<div class="prow" style="outline:2px dashed var(--primary);outline-offset:-4px;border-radius:10px"><span>'+esc(l.news)+'<span class="sub">'+esc(S.news?l.newsSub:l.unsub)+'</span></span><button type="button" class="tog'+(S.news?' on':'')+'" data-act="news" role="switch" aria-checked="'+S.news+'" aria-label="'+esc(l.news)+'"></button></div></div></div>';}
+
+/* ---------- operator ---------- */
+var OPS=[
+{id:'gate.update_forced',c:'required',gr:'—',s:'📱',sh:3,an:'u5',g:'u5',h:'—',d:'',lock:1},
+{id:'consent.usage_analytics',c:'consent',gr:'—',s:'📱 🖥',sh:41,an:'100%',g:'63%',h:'—',d:'',lock:1},
+{id:'ask.notifications',c:'consent',gr:'—',s:'📱',sh:22,an:'95%',g:'55%',h:'—',d:'',lock:1},
+{id:'ask.rhythm',c:'service',gr:'—',s:'📱 🖥',sh:18,an:'83%',g:'72%',h:'—',d:''},
+{id:'service.daily_checkin',c:'service',gr:'—',s:'📱 🖥',sh:15,an:'60%',g:'40%',h:'—',d:''},
+{id:'accountant.message',c:'accountant',gr:'—',s:'📱 🖥 ✉',sh:9,an:'89%',g:'78%',h:'—',d:''},
+{id:'tip.scan',c:'discovery',gr:'capture',s:'📱 🖥',sh:26,an:'58%',g:'31%',h:'18%',d:'+13'},
+{id:'ask.invite_accountant',c:'discovery',gr:'accountant',s:'📱 🖥',sh:14,an:'64%',g:'21%',h:'9%',d:'+12'}];
+function operator(){var l=L(),o=l.op;var tabs='<div class="tabs">'+o.tabs.map(function(t,i){return '<span class="'+(i===4?'on':'')+'">'+esc(t)+'</span>';}).join('')+'</div>';
+var chip=function(lab,val){return '<div>'+esc(lab)+'<b>'+val+'</b></div>';};
+var bud='<div class="budget">'+chip(o.inapp,'2 / 7d')+chip(o.push,'3 / 7d')+chip(o.inapp+' · '+o.perDay,'1')+chip(o.push+' · '+o.perDay,'1')+chip(o.tipsLv,'2 · 1 · ½ · 0 /wk')+chip(o.spacing,'≥ 3d')+chip(o.consent,'1 / 7d')+chip(o.comm,'1 / 14d')+chip(o.offline,'1 / 24h')+chip(o.hold,'10%')+'<button type="button" class="b2">'+esc(o.edit)+'</button></div>';
+var rows=OPS.map(function(r){var off=!!S.opOff[r.id];var u=function(v){return v==='u5'?'<span style="color:var(--ink2)">'+esc(o.under5)+'</span>':esc(v);};
+var gbar=r.g.indexOf('%')>0?'<span class="bar" style="width:'+parseInt(r.g,10)*1.2+'px"></span>':'';var hbar=r.h.indexOf('%')>0?'<span class="bar h" style="width:'+parseInt(r.h,10)*1.2+'px"></span>':'';
+var d=r.d?'<span class="'+(r.d.charAt(0)==='+'?'up':'dn')+'">'+esc(r.d)+'</span>':'';
+var sw=r.lock?'<span class="tog on" style="opacity:.4;display:inline-block" title="'+esc(o.locked)+'" aria-label="'+esc(o.locked)+'"></span>':'<button type="button" class="tog'+(off?'':' on')+'" role="switch" aria-checked="'+(!off)+'" aria-label="'+esc(r.id)+'" data-op="'+r.id+'"></button>';
+return '<tr class="'+(off?'off':'')+'"><td class="num" style="font-size:12px">'+esc(r.id)+(off?'<div style="font-size:11px;color:var(--ink2)">'+esc(o.offSince)+'</div>':'')+'</td><td>'+esc(r.c)+'</td><td class="num" style="font-size:12px">'+esc(r.gr)+'</td><td>'+r.s+'</td><td>'+sw+'</td><td class="num">'+r.sh+'</td><td>'+u(r.an)+'</td><td>'+gbar+u(r.g)+'</td><td>'+hbar+u(r.h)+'</td><td>'+d+'</td></tr>';}).join('');
+return side(5)+'<div class="pmain"><div class="h1">'+esc(o.title)+'</div>'+tabs+'<b style="font-size:13px">'+esc(o.budget)+'</b> <span style="font-size:12px;color:var(--ink2)">('+esc(o.per7)+')</span>'+bud+'<table class="op"><thead><tr>'+o.cols.map(function(c){return '<th>'+esc(c)+'</th>';}).join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';}
+
+/* ---------- render ---------- */
+function render(){var l=L();var root=document.documentElement;root.setAttribute('data-theme',S.theme);root.lang=S.lang;
+document.body.className='l-'+S.lang+(S.rm==='on'?' rm':'')+(S.vo==='on'?' vo-on':'');
+['phone','portal','set1','set2','setP'].forEach(function(id){document.getElementById(id).setAttribute('dir',l.dir);});
+document.getElementById('oper').setAttribute('dir',S.lang==='ar'?'rtl':'ltr');
+ctl();
+var ph=document.getElementById('phone');var large=S.scene==='large';
+ph.className='phone'+(large?' pse lg':'');
+document.getElementById('sceneNote').textContent='Scene: '+SCENES[S.scene]+(eff()==='off'?' (Tips is Off: no tip card; required, consent, service, accountant still show)':'')+' · '+NOTES[S.scene];
+ph.innerHTML=phoneScene();
+document.getElementById('portal').innerHTML=portalScene();
+document.getElementById('capPhone').textContent=(large?'Phone · iPhone SE (375×667) at an accessibility text size':'Phone · iPhone 16 (393×852)')+' · '+(S.phase==='done'&&hasTip(S.scene)&&!large?'Done beat, then the card rises':'drag the save layer down to close');
+document.getElementById('capPortal').textContent='Portal · 1200 px · save confirmation grows into the card at the bottom inline-start; focus stays on “'+l.newExp+'”; Esc inside the card or ✕ closes it';
+document.getElementById('set1').innerHTML=settingsPhone();
+document.getElementById('set2').innerHTML=settingsMail();
+document.getElementById('setP').innerHTML=settingsPortal();
+document.getElementById('oper').innerHTML=operator();
+bindSwipe();}
+
+function reset(){clearTimers();S.after=null;S.pAfter=null;S.phase='settled';S.strip=true;}
+function replay(){reset();S.phase='done';render();
+ timers.push(setTimeout(function(){S.phase='settled';render();},S.rm==='on'?1000:1000));
+ timers.push(setTimeout(function(){S.strip=false;render();},6000));}
+
+/* swipe down on the save layer: 1:1, rubber-band upward, velocity decides */
+function bindSwipe(){var el=document.getElementById('saveLayer');if(!el||!el.addEventListener)return;
+ var y0=null,t0=0,last=0,lastT=0;
+ el.addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.closest('button'))return;y0=e.clientY;t0=lastT=Date.now();last=y0;try{el.setPointerCapture(e.pointerId);}catch(_){}});
+ el.addEventListener('pointermove',function(e){if(y0===null)return;var dy=e.clientY-y0;var off=dy>=0?dy:-(Math.abs(dy)*0.55*100)/(100+0.55*Math.abs(dy));el.style.transform='translateY('+off+'px)';last=e.clientY;lastT=Date.now();});
+ el.addEventListener('pointerup',function(e){if(y0===null)return;var dy=e.clientY-y0;var v=(e.clientY-last)/Math.max(1,Date.now()-lastT)*1000;y0=null;
+  var projected=dy+(v/1000)*0.998/(1-0.998);
+  if(projected>180){S.after=hasTip(eff())?'ignored':'done';render();}else{el.style.transition='transform 300ms cubic-bezier(.2,.8,.2,1)';el.style.transform='';}});}
+
+document.addEventListener('click',function(ev){var t=ev.target;if(!t||!t.closest)return;
+if(t.closest('a[data-noop]')){ev.preventDefault();return;}
+var b=t.closest('[data-k]');if(b){S[b.getAttribute('data-k')]=b.getAttribute('data-v');reset();render();return;}
+var tp=t.closest('[data-tips]');if(tp){S.tips=tp.getAttribute('data-tips');reset();render();return;}
+var op=t.closest('[data-op]');if(op){var id=op.getAttribute('data-op');S.opOff[id]=!S.opOff[id];render();return;}
+var a=t.closest('[data-act]');if(!a)return;var act=a.getAttribute('data-act');
+if(act==='replay'){replay();return;}
+if(act==='done'){S.after=hasTip(eff())&&S.phase==='settled'?'ignored':'done';}
+else if(act==='not'){S.after='done';}
+else if(act==='show'){S.after='show';}
+else if(act==='fewer'){S.after='fewer';}
+else if(act==='undo'){S.after=null;S.pAfter=null;}
+else if(act==='pnot'){S.pAfter='done';}
+else if(act==='pshow'){S.pAfter='show';}
+else if(act==='pfewer'){S.pAfter='fewer';}
+else if(act==='pclose'){S.pAfter='ignored';S.portalSaved=true;}
+else if(act==='news'){S.news=!S.news;}
+render();
+if(act==='pclose'){var nb=document.getElementById('newExp');if(nb&&nb.focus)nb.focus();}});
+document.addEventListener('keydown',function(ev){if(ev.key!=='Escape')return;var a=document.activeElement;if(a&&a.closest&&a.closest('#pcard')){S.pAfter='ignored';S.portalSaved=true;render();var nb=document.getElementById('newExp');if(nb&&nb.focus)nb.focus();}});
+render();
+})();
+</script>
+</body>
+</html>

@@ -46,12 +46,31 @@ test('guide schema: Hebrew is all or nothing', () => {
   assert.equal(full.ok, true);
 });
 
-test('the shipped guides parse, and the three web guides are how-to pages (registry: only web guides)', () => {
+const WEB_GUIDES = [
+  'accountant-access',
+  'add-a-co-owner',
+  'books-check-after-upload',
+  'connect-claude',
+  'convert-between-currencies',
+  'create-your-account-on-the-phone',
+  'invoices-issued-elsewhere',
+  'issue-first-invoice',
+  'owed-and-payments',
+  'receipts-by-email',
+  'record-income-and-expenses',
+  'scan-a-receipt',
+  'see-what-you-kept',
+  'see-where-your-money-went',
+  'share-a-bank-text',
+  'tax-authority',
+];
+
+test('the shipped guides parse, and the web guides (the three first ones and the thirteen promoted in MUT-672) are how-to pages (registry: only web guides)', () => {
   for (const { name, json } of guideFiles) assert.equal(parseGuide(json, name.replace(/\.json$/, '')).ok, true, name);
-  assert.deepEqual(webGuides.map(({ json }) => json.id).sort(), ['accountant-access', 'issue-first-invoice', 'tax-authority']);
+  assert.deepEqual(webGuides.map(({ json }) => json.id).sort(), WEB_GUIDES);
   const catalog = helpCatalog({ files: [], guides: guideFiles, reviews: [] });
   assert.deepEqual(catalog.problems, {});
-  assert.deepEqual(catalog.pages.map((p) => p.slug).sort(), ['accountant-access', 'issue-first-invoice', 'tax-authority']);
+  assert.deepEqual(catalog.pages.map((p) => p.slug).sort(), WEB_GUIDES);
   assert.ok(catalog.pages.every((p) => p.type === 'howto' && p.status === 'published' && p.blocks.length === 0));
 });
 
@@ -103,4 +122,5 @@ test('the prerender reads the guides: /help/tax-authority in ar, en and he, the 
   const invoice = pages.find((p) => p.path === '/help/issue-first-invoice');
   assert.deepEqual(invoice.noindexLanguages, ['he']);
   assert.ok(pages.some((p) => p.path === '/help'), 'the index exists once a how-to is published');
+  for (const id of WEB_GUIDES) assert.ok(pages.some((p) => p.path === `/help/${id}`), `${id} has its prerendered page`);
 });

@@ -35,6 +35,17 @@ export function formatInstant(value: string | null | undefined, language: Langua
   return new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'medium' }).format(date);
 }
 
+/** Always 24-hour (Basel, 2026-11-28): never an am/pm period, in any language. Spread into every Intl time format. */
+export const CLOCK_24H = { hourCycle: 'h23' } as const;
+
+/** MUT-1297: an instant as its day and time ("6 Dec 2026, 21:40"), in the viewer's local zone (Recent emails). */
+export function formatInstantTime(value: string | null | undefined, language: Language): string {
+  if (!value) return MISSING;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return MISSING;
+  return new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'medium', timeStyle: 'short', ...CLOCK_24H }).format(date);
+}
+
 /** MUT-753: an instant as "27 January 2027" (Levantine month names in Arabic, ADR-253), in the viewer's local zone. */
 export function formatLongDay(value: string | null | undefined, language: Language): string {
   if (!value) return MISSING;
@@ -97,3 +108,28 @@ export function todayInZone(timeZone: string, now: Date = new Date()): string {
     return todayLocalISO(now);
   }
 }
+
+/**
+ * MUT-1353 (ADR-469, plan T15): the trial's last covered day for the live preview in Add client and Change length.
+ * Days are Asia/Jerusalem calendar days and day 1 is `startDay` (today, for a new trial), as on the server
+ * (`trialLastDayOf`); the server's own `lastDay` wins once it answers.
+ */
+export const TRIAL_TIMEZONE = 'Asia/Jerusalem';
+
+export function trialTodayOf(now: Date = new Date()): string {
+  return todayInZone(TRIAL_TIMEZONE, now);
+}
+
+export function trialLastDayOf(startDay: string, days: number): string {
+  return shiftDays(startDay, days - 1);
+}
+
+/** Whole days from `today` to `lastDay`: 0 on the last day itself, negative once it passed. */
+export function daysUntil(today: string, lastDay: string): number {
+  const at = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return Date.UTC(y!, m! - 1, d!);
+  };
+  return Math.round((at(lastDay) - at(today)) / 86_400_000);
+}
+

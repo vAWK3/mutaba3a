@@ -1,5 +1,8 @@
+import fs from 'node:fs';
+import JSZip from 'jszip';
+import type { Download, Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { OFFICE_A, OFFICE_B, office } from '../../support/portal';
+import { OFFICE_A, OFFICE_B, office, GRID_VIEWPORT } from '../../support/portal';
 import { openYou } from '../../support/you';
 import { FakeApi, STORAGE, category, expense, libraryReceipt } from '../../support/portalApi';
 
@@ -36,7 +39,42 @@ function world() {
   });
 }
 
+test('A receipt with a server-made thumbnail shows it on its card, a PDF too (MUT-1332)', { tag: '@portal.receipts.pdf-thumbnail' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    categories: [groceries],
+    receipts: [
+      libraryReceipt(1, { filename: 'invoice-1182.pdf', mimeType: 'application/pdf', hasThumbnail: true }),
+      libraryReceipt(2, { filename: 'shufersal.jpg', mimeType: 'image/jpeg', hasThumbnail: true }),
+      libraryReceipt(3, { filename: 'spinneys.png', mimeType: 'image/png' }),
+    ],
+  });
+  const grid = page.getByRole('list', { name: 'Receipts' });
+
+  await step('Open Expenses › Receipts', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await expect(grid.getByRole('listitem')).toHaveCount(3);
+  });
+
+  await step('The PDF card shows its first page, not the PDF tile', async () => {
+    const pdfCard = grid.getByRole('link', { name: 'Open invoice-1182.pdf' });
+    const img = pdfCard.locator('img');
+    await expect(img).toHaveAttribute('src', /thumb=1/);
+    await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(1);
+    await expect(pdfCard).not.toContainText('PDF');
+  });
+
+  await step('An image card with a thumbnail loads it; one without loads its original', async () => {
+    await expect(grid.getByRole('link', { name: 'Open shufersal.jpg' }).locator('img')).toHaveAttribute('src', /thumb=1/);
+    await expect(grid.getByRole('link', { name: 'Open spinneys.png' }).locator('img')).toHaveAttribute('src', /mime=image%2Fpng&disposition=attachment/);
+    const thumbs = api.calls('GET', /^\/v1\/receipts\/[^/]+\/download$/).filter((c) => c.query.get('variant') === 'thumbnail');
+    expect(thumbs).toHaveLength(2);
+  });
+});
+
 test('Expenses › Receipts lists the receipts, To review by default with counts, and opens originals large', { tag: '@portal.receipts.gallery' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = world();
   const tabs = page.getByRole('navigation', { name: 'Expenses pages' });
   const grid = page.getByRole('list', { name: 'Receipts' });
@@ -87,6 +125,7 @@ test('Expenses › Receipts lists the receipts, To review by default with counts
 });
 
 test('Upload a receipt with no expense: it lands in To review', { tag: '@portal.receipts.upload' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = world();
   const grid = page.getByRole('list', { name: 'Receipts' });
 
@@ -118,7 +157,7 @@ test('Upload a receipt with no expense: it lands in To review', { tag: '@portal.
   });
 });
 
-test('The first emailed receipt a person approves says so, the second just says Filed', { tag: '@portal.receipts.first-email-approval' }, async ({ page, step }) => {
+test('An emailed receipt is marked by a small email icon whose words show only on hover; approving it just says Filed, the first time too', { tag: '@portal.receipts.first-email-approval' }, async ({ page, step }) => {
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
     categories: [groceries],
@@ -128,19 +167,27 @@ test('The first emailed receipt a person approves says so, the second just says 
     ],
   });
   const toast = page.getByTestId('toast-live');
+  const mark = page.locator('.hp-receipt-from').getByRole('button');
 
-  await step('Approve the first emailed receipt: the toast says it came from the email', async () => {
+  await step('Open an emailed receipt: only the email icon shows, no sentence', async () => {
     await api.open(page, `${BASE}/receipts/${libraryReceipt(1).id}`);
+    await expect(mark).toBeVisible();
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+  });
+
+  await step('Hover the email icon: its words appear, and go when the pointer leaves', async () => {
+    await mark.hover();
+    await expect(page.getByRole('tooltip')).toContainText('email');
+    await page.mouse.move(0, 0);
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+  });
+
+  await step('Approve the first emailed receipt: the toast just says Filed, with no icon', async () => {
     await page.getByLabel('Category').selectOption(groceries.id);
     await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect(page).toHaveURL(new RegExp(`/receipts/${libraryReceipt(2).id}$`));
-    await expect(toast).toHaveText('Forwarded from your email');
-  });
-
-  await step('Approve the second: the toast just says Filed', async () => {
-    await page.getByLabel('Category').selectOption(groceries.id);
-    await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect(toast).toHaveText('Filed');
+    await expect(toast.getByRole('button')).toHaveCount(0);
   });
 });
 
@@ -251,6 +298,7 @@ function moveWorld(opts: { othersLapsed?: boolean; ownsHere?: boolean } = {}) {
 const OFFICE_C = '33333333-3333-4333-8333-333333333333';
 
 test('Move a To-review receipt to another profile from its card', { tag: '@portal.receipts.move' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = moveWorld();
   const grid = page.getByRole('list', { name: 'Receipts' });
   const dialog = page.getByRole('dialog', { name: 'Move receipt' });
@@ -333,6 +381,7 @@ test('A read-only profile is offered but can\'t be chosen; with every other prof
 });
 
 test('A Filed receipt never moves alone, on its card or its page', { tag: '@portal.receipts.filed-no-move' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = moveWorld();
 
   await step("A Filed card's ⋯ offers its expense's move, not its own", async () => {
@@ -360,6 +409,7 @@ test('A Filed receipt never moves alone, on its card or its page', { tag: '@port
 });
 
 test('Move a Filed receipt with its expense from its card', { tag: '@portal.receipts.move-filed' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = moveWorld();
   const grid = page.getByRole('list', { name: 'Receipts' });
   const dialog = page.getByRole('dialog', { name: 'Move expense' });
@@ -571,7 +621,7 @@ const aiRead = {
   categoryId: { value: groceries.id, source: 'ai', confidence: 0.8 },
 };
 
-function aiWorld(receiptAi: { on?: boolean; offer?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap' } } = {}) {
+function aiWorld(receiptAi: { on?: boolean; offer?: boolean; agreed?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap' } } = {}) {
   const personal = { ...office('99999999-9999-4999-8999-99999999999a', 'Personal'), isPersonalDefault: true };
   return new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio'), personal],
@@ -583,7 +633,8 @@ function aiWorld(receiptAi: { on?: boolean; offer?: boolean; cap?: { used: numbe
 }
 
 test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, with a category, and Approve files them', { tag: '@portal.receipts.ai-opt-in-fills' }, async ({ page, step }) => {
-  const api = aiWorld();
+  // MUT-1253: agreed already (the agreement itself is ai-agreement's flow).
+  const api = aiWorld({ agreed: true });
   const first = libraryReceipt(1).id;
   const offer = page.getByRole('group', { name: 'Fill the gaps with AI' });
 
@@ -594,9 +645,8 @@ test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, 
     await expect(page.getByLabel('Vendor')).toHaveValue('');
   });
 
-  await step('The review offers "Fill the gaps with AI" and names where the receipt goes', async () => {
+  await step('The review offers "Fill the gaps with AI"', async () => {
     await expect(offer).toBeVisible();
-    await expect(offer).toContainText('Google Cloud Vertex AI (EU)');
   });
 
   await step('Press Read', async () => {
@@ -621,7 +671,7 @@ test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, 
 });
 
 test('AI reading: Not now hides the offer, and You › App has the switch with the month\'s count', { tag: '@portal.receipts.ai-switch' }, async ({ page, step }) => {
-  const api = aiWorld({ cap: { used: 3, limit: 100 } });
+  const api = aiWorld({ agreed: true, cap: { used: 3, limit: 100 } });
   const offer = page.getByRole('group', { name: 'Fill the gaps with AI' });
 
   await step('Open the half-empty receipt and press Not now', async () => {
@@ -643,5 +693,564 @@ test('AI reading: Not now hides the offer, and You › App has the switch with t
     await expect(page.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'true');
     expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true });
     await expect(page.getByText('3 of 100 this month')).toBeVisible();
+  });
+});
+
+/** MUT-1253: the AI reading agreement (consent engine, `receipt_ai`) comes before AI reading turns on. */
+const AGREEMENT = 'Read receipts with AI?';
+const AGREEMENT_POINTS = [
+  "Receipts and invoices our reader can't finish go to Anthropic's AI, in whatever region Anthropic uses.",
+  'AI can make mistakes. Check each receipt before you approve it.',
+  "We're responsible for MTB3A and your data on our servers, not for what the AI reads.",
+];
+
+test('AI reading: turning it on asks the agreement first; Agree and turn on records it, then turns it on', { tag: '@portal.receipts.ai-agreement' }, async ({ page, step }) => {
+  const api = aiWorld({ cap: { used: 0, limit: 100 } });
+  const toggle = page.getByRole('switch', { name: /Read receipts with AI/ });
+  const sheet = page.getByRole('complementary', { name: AGREEMENT });
+
+  await step('Under You › App, turn on "Read receipts with AI"', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await openYou(page, 'app');
+    await toggle.click();
+  });
+
+  await step('The agreement opens with its three points; nothing is turned on yet', async () => {
+    await expect(sheet).toBeVisible();
+    for (const point of AGREEMENT_POINTS) await expect(sheet).toContainText(point);
+    expect(api.calls('PUT', /^\/v1\/me\/receipt-ai$/)).toHaveLength(0);
+  });
+
+  await step('Press Agree and turn on', async () => {
+    await sheet.getByRole('button', { name: 'Agree and turn on' }).click();
+    await expect(sheet).toBeHidden();
+  });
+
+  await step('The yes is recorded with the account, then AI reading is on', async () => {
+    expect(api.last('PUT', /^\/v1\/me\/consents\/receipt_ai$/)?.body).toEqual({ version: 2, choice: 'yes', source: 'settings', surface: 'portal' });
+    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true });
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  });
+});
+
+test('AI reading: Not now on the agreement leaves it off and sends nothing', { tag: '@portal.receipts.ai-agreement-not-now' }, async ({ page, step }) => {
+  const api = aiWorld();
+  const offer = page.getByRole('group', { name: 'Fill the gaps with AI' });
+  const sheet = page.getByRole('complementary', { name: AGREEMENT });
+
+  await step('Open the half-empty receipt and press Read', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await page.getByRole('link', { name: 'Open cafe.jpg' }).click();
+    await offer.getByRole('button', { name: 'Read' }).click();
+    await expect(sheet).toBeVisible();
+  });
+
+  await step('Press Not now', async () => {
+    await sheet.getByRole('button', { name: 'Not now' }).click();
+    await expect(sheet).toBeHidden();
+  });
+
+  await step('Nothing was sent, the offer is still there and the vendor stays empty', async () => {
+    expect(api.calls('PUT', /^\/v1\/me\/consents\/receipt_ai$/)).toHaveLength(0);
+    expect(api.calls('PUT', /^\/v1\/me\/receipt-ai$/)).toHaveLength(0);
+    expect(api.calls('POST', /^\/v1\/me\/receipt-ai\/offer-dismissed$/)).toHaveLength(0);
+    await expect(offer).toBeVisible();
+    await expect(page.getByLabel('Vendor')).toHaveValue('');
+  });
+});
+
+test('AI reading: turning it off never asks and saves at once', { tag: '@portal.receipts.ai-turn-off' }, async ({ page, step }) => {
+  const api = aiWorld({ on: true, cap: { used: 3, limit: 100 } });
+  const toggle = page.getByRole('switch', { name: /Read receipts with AI/ });
+
+  await step('Under You › App, "Read receipts with AI" is on', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await openYou(page, 'app');
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  });
+
+  await step('Turn it off', async () => {
+    await toggle.click();
+  });
+
+  await step('It is off at once: no agreement, one save with on:false', async () => {
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByRole('complementary', { name: AGREEMENT })).toHaveCount(0);
+    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: false });
+    expect(api.calls('PUT', /^\/v1\/me\/consents\/receipt_ai$/)).toHaveLength(0);
+  });
+});
+
+/** MUT-1329: every point near both ends of each item lands on that item, so nothing of the menu is clipped or covered. */
+async function expectMenuWhole(page: import('@playwright/test').Page) {
+  const whole = await page.getByRole('menu').evaluate((menu) => {
+    const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    return items.every((item) => {
+      const box = item.getBoundingClientRect();
+      const y = box.top + box.height / 2;
+      return [box.left + 3, box.right - 3].every((x) => x >= 0 && x <= window.innerWidth && item.contains(document.elementFromPoint(x, y)));
+    });
+  });
+  expect(whole).toBe(true);
+}
+
+test("A card's ⋯ menu opens whole, past the card's edge, in English and in Arabic on a 375 px phone", { tag: '@portal.receipts.menu-whole' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
+  const api = moveWorld();
+  const grid = page.getByRole('list', { name: 'Receipts' });
+
+  await step("Open Receipts and taxi.pdf's ⋯ menu", async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await grid.getByRole('button', { name: 'More actions for taxi.pdf' }).click();
+  });
+
+  await step('Both items show whole, and the thumbnail keeps its rounded corners', async () => {
+    await expect(page.getByRole('menuitem', { name: 'Move to profile…' })).toBeVisible();
+    await expectMenuWhole(page);
+    const radius = await grid.locator('.hp-receipt-thumb').first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+    expect(parseFloat(radius)).toBeGreaterThan(0);
+    await page.keyboard.press('Escape');
+  });
+
+  await step('In Arabic on a 375 px screen, the first card’s menu shows whole and stays on screen', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await api.open(page, `${BASE}/receipts`, 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.getByRole('button', { name: /^إجراءات أخرى لـ/ }).first().click();
+    await expect(page.getByRole('menuitem', { name: 'نقل إلى ملف آخر…' })).toBeVisible();
+    await expectMenuWhole(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+});
+
+test("Download on a receipt's page saves the original under its own name", { tag: '@portal.receipts.download' }, async ({ page, step }) => {
+  const api = world();
+
+  await step('Open the PDF receipt invoice-1182.pdf', async () => {
+    await api.open(page, `${BASE}/receipts/${libraryReceipt(2).id}`);
+    await expect(page.getByTitle('Receipt invoice-1182.pdf (PDF)')).toBeVisible();
+  });
+
+  await step('Press Download: the file is saved as invoice-1182.pdf, and the page stays', async () => {
+    const saved = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download' }).click();
+    expect((await saved).suggestedFilename()).toBe('invoice-1182.pdf');
+    await expect(page).toHaveURL(new RegExp(`/expenses/receipts/${libraryReceipt(2).id}$`));
+    await expect(page.getByRole('button', { name: 'Download' })).toBeEnabled();
+  });
+});
+
+/**
+ * MUT-1334 (epic MUT-1331): the date filters and sort over the receipts. Today is fixed at 2026-12-06 (the profile's
+ * presets resolve against it); the in-memory API applies MUT-1335's filters the way the server does.
+ */
+const FILTER_DAY = new Date('2026-12-06T10:00:00Z');
+const PHONE = { width: 390, height: 844 };
+const read = (day: string | null) => (day ? { readerVersion: 'phone-1.4', date: { value: day, source: 'qr', confidence: 0.98 } } : null);
+
+function datedWorld() {
+  return new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    categories: [groceries],
+    receipts: [
+      libraryReceipt(1, { filename: 'sep-cafe.jpg', suggested: read('2026-09-14'), receivedOn: '2026-11-03' }),
+      libraryReceipt(2, { filename: 'oct-taxi.jpg', suggested: read('2026-10-20'), receivedOn: '2026-10-21' }),
+      libraryReceipt(3, { filename: 'nov-bezeq.jpg', suggested: read('2026-11-12'), receivedOn: '2026-11-13' }),
+      libraryReceipt(4, { filename: 'undated-scan.jpg', suggested: null, receivedOn: '2026-12-02' }),
+    ],
+  });
+}
+
+/** A filter chip (the wide list's Invoice date header is a button of the same name, outside this group). */
+const chip = (page: Page, name: string) => page.getByRole('group', { name: 'Filters' }).getByRole('button', { name, exact: true });
+const rowNames = (page: Page) => page.locator('tbody tr').evaluateAll((rows) => rows.map((r) => r.querySelector('a')?.getAttribute('aria-label')?.replace('Open ', '') ?? ''));
+
+test('Invoice date > Last month narrows the receipts to that month and the count follows', { tag: '@portal.receipts.filter-invoice-date' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+
+  await step('AC1: the Receipts page lists all four as a table, with a count', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await expect(page.locator('tbody tr')).toHaveCount(4);
+    await expect(page.getByRole('status').filter({ hasText: 'receipts' })).toHaveText('4 receipts');
+  });
+
+  await step('AC1: the Invoice date chip offers presets with their real ranges, never a bare "Date"', async () => {
+    await chip(page, 'Invoice date').click();
+    const menu = page.getByRole('menu', { name: 'Invoice date' });
+    await expect(menu.getByRole('menuitemradio', { name: /Last month\s*November 2026/ })).toBeVisible();
+    await expect(menu.getByRole('menuitemradio', { name: 'No date yet' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Date', exact: true })).toHaveCount(0);
+  });
+
+  await step('AC1, AC6: Last month shows only November, the chip says so, and the count updates', async () => {
+    await page.getByRole('menuitemradio', { name: /Last month/ }).click();
+    await expect(page.getByRole('button', { name: 'Invoice date: November 2026' })).toBeVisible();
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    await expect(page.getByRole('status').filter({ hasText: 'receipt' })).toHaveText('1 receipt');
+    const asked = api.last('GET', /^\/v1\/receipts$/)?.query;
+    expect(asked?.get('invoiceFrom')).toBe('2026-11-01');
+    expect(asked?.get('invoiceTo')).toBe('2026-11-30');
+    expect(await rowNames(page)).toEqual(['nov-bezeq.jpg']);
+  });
+});
+
+test('Invoice date and Added apply together', { tag: '@portal.receipts.filter-two-dates' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, `${BASE}/receipts`);
+
+  await step('AC1: a custom Invoice date from September to October', async () => {
+    await chip(page, 'Invoice date').click();
+    await page.getByLabel('From').fill('2026-09-01');
+    await page.getByLabel('To').fill('2026-10-31');
+    await expect(page.locator('tbody tr')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+  });
+
+  await step('AC1: Added > Last month (November) leaves the one receipt matching both', async () => {
+    await chip(page, 'Added').click();
+    await page.getByRole('menuitemradio', { name: /Last month/ }).click();
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    expect(await rowNames(page)).toEqual(['sep-cafe.jpg']);
+    const asked = api.last('GET', /^\/v1\/receipts$/)?.query;
+    expect([asked?.get('invoiceFrom'), asked?.get('invoiceTo'), asked?.get('uploadedFrom'), asked?.get('uploadedTo')]).toEqual(['2026-09-01', '2026-10-31', '2026-11-01', '2026-11-30']);
+    await expect(page.getByRole('button', { name: /^Invoice date: / })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Added: November 2026' })).toBeVisible();
+  });
+});
+
+test('No date yet lists the undated receipts; an invoice range leaves them out', { tag: '@portal.receipts.filter-no-date' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, `${BASE}/receipts`);
+
+  await step('AC2: under an invoice range the undated receipt is not listed', async () => {
+    await chip(page, 'Invoice date').click();
+    await page.getByRole('menuitemradio', { name: /This year/ }).click();
+    await expect(page.locator('tbody tr')).toHaveCount(3);
+    expect(await rowNames(page)).not.toContain('undated-scan.jpg');
+  });
+
+  await step('AC2: No date yet asks with invoice=none and lists only the undated one', async () => {
+    await page.getByRole('button', { name: /^Invoice date: / }).click();
+    await page.getByRole('menuitemradio', { name: 'No date yet' }).click();
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    expect(await rowNames(page)).toEqual(['undated-scan.jpg']);
+    const asked = api.last('GET', /^\/v1\/receipts$/)?.query;
+    expect(asked?.get('invoice')).toBe('none');
+    expect(asked?.has('invoiceFrom')).toBe(false);
+  });
+});
+
+test('Sort by invoice date, newest or oldest, from the list header', { tag: '@portal.receipts.sort-invoice' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, `${BASE}/receipts`);
+  const header = page.getByRole('columnheader', { name: /Invoice date/ });
+
+  await step('AC3: the header sorts newest first, undated last', async () => {
+    await header.getByRole('button').click();
+    await expect(header).toHaveAttribute('aria-sort', 'descending');
+    expect(api.last('GET', /^\/v1\/receipts$/)?.query.get('sort')).toBe('invoice_desc');
+    await expect.poll(() => rowNames(page)).toEqual(['nov-bezeq.jpg', 'oct-taxi.jpg', 'sep-cafe.jpg', 'undated-scan.jpg']);
+  });
+
+  await step('AC3: pressed again it flips to oldest first, undated still last', async () => {
+    await header.getByRole('button').click();
+    await expect(header).toHaveAttribute('aria-sort', 'ascending');
+    expect(api.last('GET', /^\/v1\/receipts$/)?.query.get('sort')).toBe('invoice_asc');
+    await expect.poll(() => rowNames(page)).toEqual(['sep-cafe.jpg', 'oct-taxi.jpg', 'nov-bezeq.jpg', 'undated-scan.jpg']);
+  });
+});
+
+test('Desktop width shows the list, tablet width the grid, and there is no toggle', { tag: '@portal.receipts.layout-by-width' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+
+  await step('AC4: at 1280 px the receipts are a table with its columns, the added time on a 24-hour clock', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await expect(page.getByRole('table', { name: 'Receipts' })).toBeVisible();
+    for (const name of ['Invoice date', 'Added', 'Vendor', 'Amount', 'Status']) await expect(page.getByRole('columnheader', { name: new RegExp(name) })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Receipts' })).toHaveCount(0);
+    await expect(page.locator('tbody tr').first()).not.toContainText(/\b(AM|PM)\b/);
+  });
+
+  await step('AC4: at 768 px the same receipts are cards, and filters stay', async () => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(page.getByRole('list', { name: 'Receipts' }).getByRole('listitem')).toHaveCount(4);
+    await expect(page.getByRole('table')).toHaveCount(0);
+  });
+
+  await step('AC4: neither width has a grid or list control', async () => {
+    await expect(page.getByRole('button', { name: /^(grid|list)$/i })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: /^(grid|list)$/i })).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(page.getByRole('button', { name: /^(grid|list)$/i })).toHaveCount(0);
+  });
+});
+
+test('Filters live in the URL: a link opens filtered, Back keeps them, Clear filters removes them', { tag: '@portal.receipts.filters-url' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+
+  await step('AC5: a link with ?inv=lastMonth&sort=invoice_asc opens filtered and sorted', async () => {
+    await api.open(page, `${BASE}/receipts?inv=lastMonth&sort=invoice_asc`);
+    await expect(page.getByRole('button', { name: 'Invoice date: November 2026' })).toBeVisible();
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    expect(api.last('GET', /^\/v1\/receipts$/)?.query.get('sort')).toBe('invoice_asc');
+  });
+
+  await step('AC5: opening a receipt and going Back keeps the filters', async () => {
+    await page.getByRole('link', { name: 'Open nov-bezeq.jpg' }).click();
+    await expect(page).toHaveURL(/receipts\/[0-9a-f-]+/);
+    await page.goBack();
+    await expect(page).toHaveURL(/inv=lastMonth/);
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+  });
+
+  await step('AC6: Clear filters removes every filter key and lists all receipts', async () => {
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page).not.toHaveURL(/inv=|sort=/);
+    await expect(page.locator('tbody tr')).toHaveCount(4);
+    await expect(page.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
+  });
+});
+
+test('In Arabic at phone width the chips scroll in their row and the sheet picks a range', { tag: '@portal.receipts.filters-arabic-phone' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+  await page.setViewportSize(PHONE);
+
+  await step('AC8: the page opens in Arabic with its chips and no sideways scroll', async () => {
+    await api.open(page, `${BASE}/receipts`, 'ar');
+    await expect(page.getByRole('button', { name: 'تاريخ الفاتورة', exact: true })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'الإيصالات' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  await step('AC1: the chip opens a sheet from the bottom; Last month then Done filters with a Levantine month name', async () => {
+    await page.getByRole('button', { name: 'تاريخ الفاتورة', exact: true }).click();
+    const sheet = page.getByRole('group', { name: 'تاريخ الفاتورة', exact: true });
+    await expect(sheet).toBeVisible();
+    const box = await sheet.boundingBox();
+    expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(PHONE.height);
+    await sheet.getByRole('menuitemradio', { name: /الشهر الماضي/ }).click();
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'تم' }).click();
+    await expect(page.getByRole('button', { name: 'تاريخ الفاتورة: تشرين الثاني 2026' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'الإيصالات' }).getByRole('listitem')).toHaveCount(1);
+  });
+});
+
+/**
+ * MUT-1333 (epic MUT-1331): select receipts, or all that match the date filters, and save one zip. The in-memory API
+ * answers MUT-1336's ticket and stream with a real zip (qa/support/storeZip.ts); the spec saves the download and
+ * unzips it. The server's own writer is covered by the server's tests.
+ */
+const zipOf = async (download: Download) => {
+  const zip = await JSZip.loadAsync(fs.readFileSync((await download.path())!));
+  return { names: Object.keys(zip.files), index: await zip.file('index.csv')!.async('string') };
+};
+
+/** `count` receipts invoiced in Sep–Oct, then three more outside it. */
+function bulkWorld(count: number, options: { readOnly?: boolean } = {}) {
+  const lapsed = { state: 'READ_ONLY' as const, source: 'TRIAL' as const, tier: 'SOLO' as const, until: null };
+  const inRange = Array.from({ length: count }, (_, i) => libraryReceipt(i + 1, { filename: `r${String(i + 1).padStart(3, '0')}.jpg`, suggested: read(i % 2 === 0 ? '2026-09-14' : '2026-10-20'), receivedOn: '2026-11-03' }));
+  const outside = [libraryReceipt(900, { filename: 'aug.jpg', suggested: read('2026-08-01'), receivedOn: '2026-11-03' }), libraryReceipt(901, { filename: 'nov.jpg', suggested: read('2026-11-12'), receivedOn: '2026-11-13' }), libraryReceipt(902, { filename: 'undated.jpg', suggested: null, receivedOn: '2026-12-02' })];
+  return new FakeApi({
+    profiles: [{ ...office(OFFICE_A, 'Nour Studio'), ...(options.readOnly ? { billing: lapsed } : {}) }],
+    ...(options.readOnly ? { billingStanding: 'open' as const } : {}),
+    categories: [groceries],
+    receipts: [...inRange, ...outside],
+  });
+}
+const SEP_OCT = `${BASE}/receipts?invFrom=2026-09-01&invTo=2026-10-31`;
+const checkbox = (page: Page, name: string) => page.getByRole('checkbox', { name: `Select ${name}` });
+const bar = (page: Page) => page.getByRole('region', { name: 'Selected receipts' });
+
+test('Select three receipts and download them as one zip', { tag: '@portal.receipts.select-zip' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, `${BASE}/receipts`);
+
+  await step('AC1: the list has a checkbox column; the bar is not there yet', async () => {
+    await expect(checkbox(page, 'sep-cafe.jpg')).toBeVisible();
+    await expect(bar(page)).toBeHidden();
+  });
+
+  await step('AC3: pick three; the bar rises with "3 selected", Clear and Download zip', async () => {
+    for (const name of ['sep-cafe.jpg', 'oct-taxi.jpg', 'nov-bezeq.jpg']) await checkbox(page, name).click();
+    await expect(bar(page)).toBeVisible();
+    await expect(bar(page).getByRole('status')).toHaveText('3 selected');
+    await expect(bar(page).getByRole('button', { name: 'Clear' })).toBeVisible();
+  });
+
+  await step('AC5: Download zip saves one zip with the three files and index.csv, and shows no toast', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), bar(page).getByRole('button', { name: 'Download zip' }).click()]);
+    const { names, index } = await zipOf(download);
+    expect(names.filter((n) => n.startsWith('receipts/'))).toHaveLength(3);
+    expect(names.at(-1)).toBe('index.csv');
+    expect(index).toContain('sep-cafe.jpg');
+    expect(index).not.toContain('undated-scan.jpg');
+    const asked = api.last('POST', /^\/v1\/receipts\/zip-ticket$/)?.body as { ids?: string[] };
+    expect(asked.ids).toHaveLength(3);
+    await expect(page.getByTestId('toast-live')).toHaveText('');
+    await expect(bar(page).getByRole('status')).toHaveText('3 selected');
+  });
+
+  await step('AC3: Esc clears the selection and the bar goes back down', async () => {
+    await page.keyboard.press('Escape');
+    await expect(bar(page)).toBeHidden();
+    await expect(checkbox(page, 'sep-cafe.jpg')).not.toBeChecked();
+  });
+});
+
+test('Click one receipt, Shift-click a later one: the range is selected', { tag: '@portal.receipts.select-range' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, `${BASE}/receipts`);
+  const first = (await rowNames(page))[0]!;
+  const third = (await rowNames(page))[2]!;
+
+  await step('AC1: the first receipt, then Shift on the third', async () => {
+    await checkbox(page, first).click();
+    await checkbox(page, third).click({ modifiers: ['Shift'] });
+    await expect(bar(page).getByRole('status')).toHaveText('3 selected');
+    for (const name of await rowNames(page).then((all) => all.slice(0, 3))) await expect(checkbox(page, name)).toBeChecked();
+    await expect(checkbox(page, (await rowNames(page))[3]!)).not.toBeChecked();
+  });
+
+  await step('AC1: in selection mode a click on a row picks it instead of opening it', async () => {
+    const fourth = (await rowNames(page))[3]!;
+    await page.getByRole('link', { name: `Open ${fourth}` }).click();
+    await expect(page).toHaveURL(/expenses\/receipts(\?|$)/);
+    await expect(checkbox(page, fourth)).toBeChecked();
+    await expect(bar(page).getByRole('status')).toHaveText('4 selected');
+  });
+});
+
+test('Select the loaded receipts, then all that match the filters, and download them', { tag: '@portal.receipts.select-all-matching' }, async ({ page, step }) => {
+  const api = bulkWorld(30);
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, SEP_OCT);
+
+  await step('AC2: the header checkbox picks the loaded receipts; the bar offers Select all 30', async () => {
+    await expect(page.getByRole('status').filter({ hasText: 'receipts' })).toHaveText('30 receipts');
+    await page.getByRole('checkbox', { name: 'Select the receipts shown' }).click();
+    await expect(bar(page).getByRole('status')).toHaveText('24 selected');
+    await expect(bar(page).getByRole('button', { name: 'Select all 30' })).toBeVisible();
+  });
+
+  await step('AC2: Select all 30 says "All 30 selected"; Download zip asks for the filter, and the zip holds 30', async () => {
+    await bar(page).getByRole('button', { name: 'Select all 30' }).click();
+    await expect(bar(page).getByRole('status')).toHaveText('All 30 selected');
+    const [download] = await Promise.all([page.waitForEvent('download'), bar(page).getByRole('button', { name: 'Download zip' }).click()]);
+    const { names } = await zipOf(download);
+    expect(names.filter((n) => n.startsWith('receipts/'))).toHaveLength(30);
+    const asked = api.last('POST', /^\/v1\/receipts\/zip-ticket$/)?.body as { filter?: Record<string, string> };
+    expect(asked.filter).toMatchObject({ invoiceFrom: '2026-09-01', invoiceTo: '2026-10-31', filingStatus: 'TO_REVIEW' });
+  });
+
+  await step('AC3: unpicking one falls back to the loaded receipts without it', async () => {
+    await checkbox(page, 'r001.jpg').click();
+    await expect(bar(page).getByRole('status')).toHaveText('23 selected');
+  });
+});
+
+test('With a date filter and nothing selected, Download these N saves all matching', { tag: '@portal.receipts.download-these' }, async ({ page, step }) => {
+  const api = bulkWorld(30);
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, SEP_OCT);
+
+  await step('AC4: the count line carries Download these 30, and the bar is not there', async () => {
+    await expect(page.getByRole('button', { name: 'Download these 30' })).toBeVisible();
+    await expect(bar(page)).toBeHidden();
+  });
+
+  await step('AC4, AC5: pressing it saves a zip of the 30', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download these 30' }).click()]);
+    expect((await zipOf(download)).names.filter((n) => n.startsWith('receipts/'))).toHaveLength(30);
+    expect((api.last('POST', /^\/v1\/receipts\/zip-ticket$/)?.body as { filter?: object }).filter).toBeTruthy();
+  });
+
+  await step('AC4: with nothing filtered there is no such button', async () => {
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page.getByRole('button', { name: /Download these/ })).toHaveCount(0);
+  });
+});
+
+test('More than 200 matching: Select all leaves Download off and says the limit, before anything is asked', { tag: '@portal.receipts.zip-over-cap' }, async ({ page, step }) => {
+  const api = bulkWorld(201);
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, SEP_OCT);
+
+  await step('AC6: the count line says the limit instead of offering Download these 201', async () => {
+    await expect(page.getByRole('status').filter({ hasText: 'receipts' })).toHaveText('201 receipts');
+    await expect(page.getByRole('button', { name: /Download these/ })).toHaveCount(0);
+    await expect(page.getByText('Up to 200 per zip')).toBeVisible();
+  });
+
+  await step('AC6: select the loaded receipts, then all 201: Download zip is off and the bar says so', async () => {
+    await page.getByRole('checkbox', { name: 'Select the receipts shown' }).click();
+    await bar(page).getByRole('button', { name: 'Select all 201' }).click();
+    await expect(bar(page).getByRole('status').first()).toHaveText('All 201 selected');
+    await expect(bar(page).getByRole('button', { name: 'Download zip' })).toBeDisabled();
+    await expect(bar(page).getByText('Up to 200 per zip')).toBeVisible();
+    expect(api.calls('POST', /^\/v1\/receipts\/zip-ticket$/)).toHaveLength(0);
+  });
+
+  await step('AC6: unpicking back under the cap turns Download on again', async () => {
+    await page.getByRole('checkbox', { name: 'Select the receipts shown' }).click();
+    await page.getByRole('checkbox', { name: 'Select the receipts shown' }).click();
+    await expect(bar(page).getByRole('status').first()).toHaveText('24 selected');
+    await expect(bar(page).getByRole('button', { name: 'Download zip' })).toBeEnabled();
+  });
+});
+
+test('A read-only viewer selects and downloads, with no write action', { tag: '@portal.receipts.select-read-only' }, async ({ page, step }) => {
+  const api = bulkWorld(5, { readOnly: true });
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, `${BASE}/receipts`);
+
+  await step('AC7: there is no Upload and no ⋯ menu, but the checkboxes are there', async () => {
+    await expect(page.getByRole('button', { name: 'Upload receipt' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /More actions/ })).toHaveCount(0);
+    await expect(checkbox(page, 'r001.jpg')).toBeVisible();
+  });
+
+  await step('AC7: pick two and download: the zip holds them', async () => {
+    await checkbox(page, 'r001.jpg').click();
+    await checkbox(page, 'r002.jpg').click();
+    const [download] = await Promise.all([page.waitForEvent('download'), bar(page).getByRole('button', { name: 'Download zip' }).click()]);
+    expect((await zipOf(download)).names.filter((n) => n.startsWith('receipts/'))).toHaveLength(2);
+  });
+});
+
+test('In Arabic at phone width, Select enters selection and the bar downloads', { tag: '@portal.receipts.select-arabic-phone' }, async ({ page, step }) => {
+  const api = bulkWorld(5);
+  await page.clock.setFixedTime(FILTER_DAY);
+  await page.setViewportSize(PHONE);
+
+  await step('AC1: on touch the Select button is the way in; cards then show their checkboxes', async () => {
+    await api.open(page, `${BASE}/receipts`, 'ar');
+    await page.getByRole('button', { name: 'تحديد', exact: true }).click();
+    await expect(page.getByRole('checkbox', { name: 'حدّد r001.jpg' })).toBeVisible();
+  });
+
+  await step('AC1, AC3: a tap on a card picks it (it does not open); the bar says how many in Arabic, and fits the screen', async () => {
+    await page.getByRole('link', { name: /r001\.jpg/ }).click();
+    await page.getByRole('link', { name: /r002\.jpg/ }).click();
+    await expect(page).toHaveURL(/expenses\/receipts(\?|$)/);
+    const arBar = page.getByRole('region', { name: 'الإيصالات المحدّدة' });
+    await expect(arBar.getByRole('status')).toHaveText('إيصالان محدّدان');
+    const box = await arBar.boundingBox();
+    expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= PHONE.width).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  await step('AC5: تحميل (zip) saves the zip', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'تحميل (zip)' }).click()]);
+    expect((await zipOf(download)).names.filter((n) => n.startsWith('receipts/'))).toHaveLength(2);
   });
 });

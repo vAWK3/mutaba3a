@@ -194,6 +194,51 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-1112 (ADR-386): a person's own consent answers (no organization, so sessionOnly: never an API key); the
   // anonymous counters are read by the operator only, on the unguarded store behind operatorGate.
   consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator' },
+  // MUT-1224 (ADR-441): a person's own ledger rows and aging stamps (no organization, so sessionOnly: never an API key);
+  // the switches are read by the arbiter on every call, set and counted by the operator only (unguarded store behind
+  // operatorGate); the prune is the daily job's.
+  moments: {
+    eventsOf: 'sessionOnly',
+    knownClientEventIds: 'sessionOnly',
+    record: 'sessionOnly',
+    firstEligibleOf: 'sessionOnly',
+    markFirstEligible: 'sessionOnly',
+    switches: 'sessionOnly',
+    setSwitch: 'operator',
+    switchChanges: 'operator',
+    countsSince: 'operator',
+    prune: 'operator',
+    rowsSince: 'operator',
+    aggregatesSince: 'operator',
+    rowsOfUsers: 'operator',
+  },
+  // MUT-1232 (ADR-444): the goals job reads when people did things, across people: the job's, on the unguarded store.
+  goalFacts: { times: 'operator' },
+  // MUT-1230 (ADR-445): the arbiter reads the person's own learned profile; the nightly job picks people and writes profiles
+  // across people (the job's, on the unguarded store).
+  momentProfiles: { of: 'sessionOnly', dueForLearning: 'operator', save: 'operator' },
+  // MUT-1233: the product-news issues are the operator's and the send job's (unguarded store); the arbiter reads the sent ones
+  // for the discovery hold on a person's own request, so `sentSince` is open to a session (it names no one).
+  // MUT-1240 (ADR-470): a person's own threads are `sessionOnly` (the routes check the thread is theirs: 404 otherwise);
+  // the queue, audited reads, settings writes, saved replies and support names are the operator's (unguarded base store).
+  support: {
+    createThread: 'sessionOnly',
+    getThread: 'sessionOnly',
+    listMine: 'sessionOnly',
+    queue: 'operator',
+    messages: 'sessionOnly',
+    appendMessage: 'sessionOnly',
+    updateThread: 'sessionOnly',
+    claimView: 'operator',
+    settings: 'sessionOnly',
+    saveSettings: 'operator',
+    savedReplies: 'operator',
+    createSavedReply: 'operator',
+    deleteSavedReply: 'operator',
+    staffNames: 'sessionOnly',
+    setSupportName: 'operator',
+  },
+  productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
   // own alerts; incidents are the operator's.
   security: {
@@ -278,7 +323,8 @@ export const STORE_ACCESS: StoreAccess = {
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
   userIdempotency: { claim: 'sessionOnly', get: 'sessionOnly', complete: 'sessionOnly', fail: 'sessionOnly' },
-  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' } },
+  // MUT-507: findByTaxId is the invoice inbox's client lookup, a read like getById.
+  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read' },
   projects: {
     create: { write: 'projects' },
     getById: 'read',
@@ -430,8 +476,12 @@ export const STORE_ACCESS: StoreAccess = {
     countPendingSince: { read: 'expenses' },
     setSuggested: { write: 'expenses' },
     fileAsExpense: { write: 'expenses' },
+    // MUT-1219: approve with the other documents of its payment (an open R2 finding) filed onto the new expense.
+    fileAsExpenseWithPair: { write: 'expenses' },
     // MUT-389: onto an expense that already exists.
     fileOntoExpense: { write: 'expenses' },
+    // MUT-1328: onto another expense of the profile, or back to To review.
+    refile: { write: 'expenses' },
     // MUT-397: the MUT-44 completion under the expense lock.
     completeOnExpense: { write: 'expenses' },
     // MUT-503: to another of the person's profiles (the route checks they may write it).
@@ -444,6 +494,9 @@ export const STORE_ACCESS: StoreAccess = {
     releaseRead: 'operator',
     // MUT-1092: the read job stores the content hash; the backfill script lists what still lacks one, across profiles.
     setContentHash: 'operator',
+    // MUT-1332: the thumbnail job and its backfill act for no principal.
+    setThumbnail: 'operator',
+    listThumbnailBacklog: 'operator',
     listUnhashed: 'operator',
     getForJob: 'operator',
     // MUT-1073: the email intake's duplicate check, on the store beneath the guard (a job, not a person).
@@ -522,6 +575,11 @@ export const STORE_ACCESS: StoreAccess = {
     withTaxConnectionLock: { write: 'issuing' },
     // MUT-571 AC3: across profiles, for the reminder job only (the unguarded store).
     taxConnectionsEndingBetween: 'operator',
+    // MUT-1321: sends of the unified files (an issuing write; the list and status read are issuing reads).
+    addUniformFileTransmission: { write: 'issuing' },
+    listUniformFileTransmissions: { read: 'issuing' },
+    getUniformFileTransmission: { read: 'issuing' },
+    updateUniformFileTransmission: { write: 'issuing' },
     counters: { read: 'issuing' },
     setStartingNumber: { write: 'issuing' },
     issue: { write: 'issuing' },
@@ -587,6 +645,9 @@ export const STORE_ACCESS: StoreAccess = {
     hasLivePilot: 'sessionOnly',
     markPilotWelcomeSeen: 'sessionOnly',
     // MUT-777: the tester's own yes (the route passes the session's user); the operator's grant records it on their behalf.
+    // MUT-1215: the person's own first sight of the grace's end (the route passes the session's user).
+    pilotDroppedSeenOf: 'sessionOnly',
+    markPilotDroppedSeen: 'sessionOnly',
     pilotWatchConsentOf: 'sessionOnly',
     markPilotWatchConsent: 'sessionOnly',
     // MUT-362: Settings › Billing reads the person's own account; the route passes the session's user, never a parameter.
@@ -603,6 +664,7 @@ export const STORE_ACCESS: StoreAccess = {
     setTrialStart: 'operator',
     // MUT-419: the daily trial-mail run (the job and the operator), on the unguarded store.
     trialMailCandidates: 'operator',
+    accountantTrialCandidates: 'operator',
     offerRenewalCandidates: 'operator',
     // MUT-533: the hourly failed-card mail run.
     pastDueCandidates: 'operator',
@@ -621,6 +683,9 @@ export const STORE_ACCESS: StoreAccess = {
     revokeGrant: 'operator',
     getGrant: 'operator',
     listGrants: 'operator',
+    // MUT-1352: an accountant's Change length and desk read; replaceGrant replaces only a trial the same accountant gave.
+    replaceGrant: 'provision',
+    grantsOfUsers: 'provision',
     linkAccount: 'operator',
     getAccount: 'operator',
     getSubscription: 'operator',
@@ -785,6 +850,7 @@ export const STORE_ACCESS: StoreAccess = {
     listMutes: 'sessionOnly',
     setMute: 'sessionOnly',
     mutedAmong: 'sessionOnly',
+    pendingPushTimes: 'sessionOnly',
     prune: 'operator',
   },
   // MUT-992 (epic MUT-989, ADR-395, ADR-396): a business's employees and their files. Session only, whoever's door: the
@@ -830,6 +896,9 @@ export const STORE_ACCESS: StoreAccess = {
   inboundEmails: {
     start: 'operator',
     getById: 'operator',
+    // MUT-1143: the original email behind a receipt: any reader of the profile (the route checks the receipt came by email).
+    keptOriginal: 'read',
+    orderSeen: 'operator',
     file: 'operator',
     settle: 'operator',
     listForUser: 'sessionOnly',
@@ -874,6 +943,9 @@ export const STORE_ACCESS: StoreAccess = {
     markApplied: { write: 'expenses' },
     setFindingStatus: { write: 'expenses' },
     dismiss: { write: 'expenses' },
+    // MUT-1062: Restore drops a dismissal; the dismissed list reads.
+    undismiss: { write: 'expenses' },
+    dismissedFindings: { read: 'expenses' },
     inverseOf: { read: 'expenses' },
     createFixAll: { write: 'expenses' },
     getFixAll: { read: 'expenses' },
@@ -883,6 +955,8 @@ export const STORE_ACCESS: StoreAccess = {
     unfileReceipt: { write: 'expenses' },
     deleteExpense: { write: 'expenses' },
     restoreExpense: { write: 'expenses' },
+    // MUT-1219: what the views draw of the records a finding names (an accountant's narrowed by accountantExpenseView).
+    subjects: { read: 'expenses' },
     receiptsDuePurge: 'operator',
     markReceiptPurged: 'operator',
   },
@@ -980,6 +1054,7 @@ export const STORE_ACCESS: StoreAccess = {
     updatePrefsRaw: 'sessionOnly',
     periodCounts: 'sessionOnly',
     expenseEntryCounts: 'sessionOnly',
+    ladderUsage: 'sessionOnly',
     unsortedCount: 'sessionOnly',
     overdueCustomerCount: 'sessionOnly',
     latestDeviceSessionId: 'sessionOnly',
@@ -1012,6 +1087,66 @@ export const STORE_ACCESS: StoreAccess = {
     listPendingForSweep: 'operator',
     listExpired: 'operator',
   },
+  // MUT-507 (epic MUT-1294, ADR-448): the invoice inbox is income, so the payments domain. Only the owner's door reaches
+  // it (the routes check it); the read job, its stored suggestion and the cleanup sweep act for no principal.
+  incomeInvoices: {
+    startUploads: { write: 'payments' },
+    complete: { write: 'payments' },
+    getById: { read: 'payments' },
+    list: { read: 'payments' },
+    counts: { read: 'payments' },
+    saveEdited: { write: 'payments' },
+    discard: { write: 'payments' },
+    markMoved: { write: 'payments' },
+    claimForApproval: { write: 'payments' },
+    // Slice 4: the matcher's reads (GET /{id} recomputes the suggestion; the read job asks on the unguarded store).
+    matchFacts: { read: 'payments' },
+    // MUT-509: the client approval would use, for a page of items (the inbox's list and item reads).
+    approvalClients: { read: 'payments' },
+    claimRead: 'operator',
+    releaseRead: 'operator',
+    finishRead: 'operator',
+    listPendingForSweep: 'operator',
+    saveSuggestion: 'operator',
+    listForCleanup: 'operator',
+    removeForCleanup: 'operator',
+    // Slice 6 (ADR-371): the AI fallback's read, the same job's second phase.
+    markAiPending: 'operator',
+    claimAiRead: 'operator',
+    releaseAiRead: 'operator',
+    finishAiRead: 'operator',
+    listAiPendingForSweep: 'operator',
+    // MUT-1297: the copies intake's dedupe and the read job's duplicate close act for no principal.
+    existingContentHashes: 'operator',
+    sameNumber: 'operator',
+    closeAsDuplicate: 'operator',
+  },
+  // MUT-1297 (ADR-458): the profile's copies address is the inbox's (payments domain): its owner reads and changes it
+  // through the settings routes; the intake, its holds and its upkeep run beneath the guard (a job, no principal).
+  invoiceCopies: {
+    liveAddress: { read: 'payments' },
+    ensureAddress: { write: 'payments' },
+    setEnabled: { write: 'payments' },
+    replace: { write: 'payments' },
+    replacedSince: { read: 'payments' },
+    recent: { read: 'payments' },
+    addressByLocalPart: 'operator',
+    startEmail: 'operator',
+    getEmail: 'operator',
+    file: 'operator',
+    fileUnread: 'operator',
+    settle: 'operator',
+    countSince: 'operator',
+    listHeld: 'operator',
+    listHeldExpired: 'operator',
+    listStuck: 'operator',
+    deleteRowsBefore: 'operator',
+  },
+  // MUT-507 slice 5: approving inbox items writes income (Owed, Received, credits, links): the payments domain.
+  incomeInvoiceApprovals: {
+    approve: { write: 'payments' },
+    walkInCustomerOf: { read: 'payments' },
+  },
 };
 
 export interface StoreGuard {
@@ -1041,6 +1176,8 @@ export function accountantExpenseView(repo: string, method: string, args: readon
       return withArg(1, { expensesWithReceipt: true });
     case 'periodPack.estimate':
       return withArg(1, { expensesWithReceipt: true });
+    case 'booksCheck.subjects':
+      return [args[0], args[1], args[2], { ...(args[3] as object | undefined), expensesWithReceipt: true }];
     default:
       return [...args];
   }

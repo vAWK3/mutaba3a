@@ -2,7 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { countsOf, runBooksCheck } from '../engine.js';
 import { batchSnapshot, BATCH_CONVERTED, BATCH_PAIR, BATCH_SLIP, BATCH_UNMATCHED, BATCH_USD } from '../__fixtures__/batch-2026-12-02.js';
 import { expense, receipt, sha, snapshot } from '../__fixtures__/build.js';
-import { BILL_POSTED, BLANK_VENDOR, DISMISSED, FX_ONLY, ONE_PERCENT, TWO_CANDIDATES, TWO_SAME_DAY } from '../__fixtures__/hostile.js';
+import { BLANK_READ_VENDOR, DAY_BEFORE, EXPENSE_WITHOUT_VENDOR, NEXT_DAY, STATEMENT } from '../__fixtures__/exact-unknown-vendor.js';
+import {
+  BILL_POSTED,
+  BLANK_VENDOR,
+  BLANK_VENDOR_NOTES,
+  BLANK_VENDOR_SLIP_TOO,
+  BLANK_VENDOR_TWIN,
+  BLANK_VENDOR_TWO,
+  BLANK_VENDOR_UNDATED,
+  DISMISSED,
+  FX_ONLY,
+  ONE_PERCENT,
+  OTHER_VENDOR,
+  TWO_CANDIDATES,
+  TWO_SAME_DAY,
+} from '../__fixtures__/hostile.js';
 import type { Finding, Snapshot } from '../types.js';
 
 const by = (findings: Finding[], rule: Finding['rule']) => findings.filter((f) => f.rule === rule);
@@ -106,13 +121,103 @@ describe('MUT-1060 hostile set: never confidently wrong (AC2)', () => {
     expect(edited.suppressed).toBe(0);
   });
 
+  it('MUT-1306: an unknown vendor is never sure two days apart, with two same-amount candidates, a filed twin, a notes or slip match, no printed date, or a vendor that differs', () => {
+    for (const s of [
+      snapshot({ receipts: [BLANK_VENDOR_TWO.receipt], expenses: [BLANK_VENDOR_TWO.first, BLANK_VENDOR_TWO.second] }),
+      snapshot({ receipts: [BLANK_VENDOR_TWIN.receipt], expenses: [BLANK_VENDOR_TWIN.open, BLANK_VENDOR_TWIN.filed] }),
+      snapshot({ receipts: [BLANK_VENDOR_NOTES.receipt], expenses: [BLANK_VENDOR_NOTES.expense] }),
+      snapshot({ receipts: [BLANK_VENDOR_SLIP_TOO.receipt], expenses: [BLANK_VENDOR_SLIP_TOO.exact, BLANK_VENDOR_SLIP_TOO.slip] }),
+      snapshot({ receipts: [BLANK_VENDOR_UNDATED.receipt], expenses: [BLANK_VENDOR_UNDATED.expense] }),
+      snapshot({ receipts: [OTHER_VENDOR.receipt], expenses: [OTHER_VENDOR.expense] }),
+    ]) {
+      const r5 = by(runBooksCheck(s).findings, 'R5');
+      expect(r5).toHaveLength(1);
+      expect(r5[0]).toMatchObject({ confidence: 'SUGGESTED' });
+    }
+  });
+
   it('the whole hostile set together has no EXACT finding', () => {
     const all = snapshot({
-      receipts: [TWO_SAME_DAY.a, TWO_SAME_DAY.b, ONE_PERCENT.receipt, FX_ONLY.receipt, BLANK_VENDOR.receipt, BILL_POSTED.receipt, TWO_CANDIDATES.receipt],
-      expenses: [TWO_SAME_DAY.expense, ONE_PERCENT.expense, FX_ONLY.expense, BLANK_VENDOR.expense, BILL_POSTED.expense, TWO_CANDIDATES.first, TWO_CANDIDATES.second],
+      receipts: [
+        TWO_SAME_DAY.a,
+        TWO_SAME_DAY.b,
+        ONE_PERCENT.receipt,
+        FX_ONLY.receipt,
+        BLANK_VENDOR.receipt,
+        BILL_POSTED.receipt,
+        TWO_CANDIDATES.receipt,
+        BLANK_VENDOR_TWO.receipt,
+        BLANK_VENDOR_TWIN.receipt,
+        BLANK_VENDOR_NOTES.receipt,
+        BLANK_VENDOR_SLIP_TOO.receipt,
+        BLANK_VENDOR_UNDATED.receipt,
+        OTHER_VENDOR.receipt,
+      ],
+      expenses: [
+        TWO_SAME_DAY.expense,
+        ONE_PERCENT.expense,
+        FX_ONLY.expense,
+        BLANK_VENDOR.expense,
+        BILL_POSTED.expense,
+        TWO_CANDIDATES.first,
+        TWO_CANDIDATES.second,
+        BLANK_VENDOR_TWO.first,
+        BLANK_VENDOR_TWO.second,
+        BLANK_VENDOR_TWIN.open,
+        BLANK_VENDOR_TWIN.filed,
+        BLANK_VENDOR_NOTES.expense,
+        BLANK_VENDOR_SLIP_TOO.exact,
+        BLANK_VENDOR_SLIP_TOO.slip,
+        BLANK_VENDOR_UNDATED.expense,
+        OTHER_VENDOR.expense,
+      ],
       fxRates: FX_ONLY.rates,
     });
     expect(exact(all)).toEqual([]);
+  });
+});
+
+describe('MUT-1306 sure without a vendor (ADR-432 Amendment 2)', () => {
+  it('one open expense, the same amount and currency, the same or an adjacent day: EXACT, whichever side has no vendor', () => {
+    for (const x of [BLANK_READ_VENDOR, EXPENSE_WITHOUT_VENDOR, NEXT_DAY, DAY_BEFORE]) {
+      const [r5] = by(runBooksCheck(snapshot({ receipts: [x.receipt], expenses: [x.expense] })).findings, 'R5');
+      expect(r5).toMatchObject({ confidence: 'EXACT', action: 'FILE_ONTO', actionArgs: { receiptId: x.receipt.id, expenseId: x.expense.id } });
+    }
+  });
+
+  it('all four together stay EXACT (no receipt wants another’s expense)', () => {
+    const xs = [BLANK_READ_VENDOR, EXPENSE_WITHOUT_VENDOR, NEXT_DAY, DAY_BEFORE];
+    const { findings } = runBooksCheck(snapshot({ receipts: xs.map((x) => x.receipt), expenses: xs.map((x) => x.expense) }));
+    expect(by(findings, 'R5').map((f) => f.confidence)).toEqual(['EXACT', 'EXACT', 'EXACT', 'EXACT']);
+  });
+
+  it('a second receipt wanting the same expense still makes neither sure', () => {
+    const second = receipt({ ...BLANK_READ_VENDOR.receipt, id: 'x-blank-r2', createdAt: '2026-12-02T11:00:00.000Z' });
+    const { findings } = runBooksCheck(snapshot({ receipts: [BLANK_READ_VENDOR.receipt, second], expenses: [BLANK_READ_VENDOR.expense] }));
+    expect(findings.filter((f) => f.confidence === 'EXACT')).toEqual([]);
+  });
+});
+
+describe('MUT-1306 R1: one document filed onto several payments is not a copy', () => {
+  it('one file filed onto three different expenses: no R1 finding', () => {
+    expect(by(runBooksCheck(snapshot({ receipts: STATEMENT })).findings, 'R1')).toEqual([]);
+  });
+
+  it('the same file twice on one expense is still a copy (suggested: both are filed)', () => {
+    const twice = [STATEMENT[0]!, receipt({ ...STATEMENT[1]!, expenseId: STATEMENT[0]!.expenseId })];
+    const [r1] = by(runBooksCheck(snapshot({ receipts: twice })).findings, 'R1');
+    expect(r1).toMatchObject({ confidence: 'SUGGESTED', action: 'DELETE_COPY', actionArgs: { keepReceiptId: STATEMENT[0]!.id, deleteReceiptIds: [STATEMENT[1]!.id] } });
+  });
+
+  it('a copy still To review is still a copy, and only it is deleted: the filed ones each keep their proof', () => {
+    const pending = receipt({ id: 'x-stmt-pending', contentSha256: STATEMENT[0]!.contentSha256, createdAt: '2026-11-07T10:00:00.000Z' });
+    const [r1] = by(runBooksCheck(snapshot({ receipts: [...STATEMENT, pending] })).findings, 'R1');
+    expect(r1).toMatchObject({ confidence: 'EXACT', action: 'DELETE_COPY', actionArgs: { keepReceiptId: STATEMENT[0]!.id, deleteReceiptIds: [pending.id] } });
+  });
+
+  it('a file on a bill and the same file on an expense are two payments’ proof, not a copy', () => {
+    const onBill = receipt({ ...STATEMENT[1]!, expenseId: null, billId: 'x-bill-1' });
+    expect(by(runBooksCheck(snapshot({ receipts: [STATEMENT[0]!, onBill] })).findings, 'R1')).toEqual([]);
   });
 });
 
@@ -122,8 +227,10 @@ describe('MUT-1060 rules one by one', () => {
     const older = receipt({ id: 'b', contentSha256: sha('x'), createdAt: '2026-11-01T00:00:00.000Z' });
     const [r1] = by(runBooksCheck(snapshot({ receipts: [older, filed] })).findings, 'R1');
     expect(r1).toMatchObject({ confidence: 'EXACT', actionArgs: { keepReceiptId: 'a', deleteReceiptIds: ['b'] } });
-    const twoFiled = by(runBooksCheck(snapshot({ receipts: [filed, { ...older, filingStatus: 'FILED', expenseId: 'e2' }] })).findings, 'R1');
-    expect(twoFiled[0]).toMatchObject({ confidence: 'SUGGESTED' });
+    const twoOnOne = by(runBooksCheck(snapshot({ receipts: [filed, { ...older, filingStatus: 'FILED', expenseId: 'e1' }] })).findings, 'R1');
+    expect(twoOnOne[0]).toMatchObject({ confidence: 'SUGGESTED' });
+    // MUT-1306: filed onto two different expenses, it proves two payments; not a copy.
+    expect(by(runBooksCheck(snapshot({ receipts: [filed, { ...older, filingStatus: 'FILED', expenseId: 'e2' }] })).findings, 'R1')).toEqual([]);
   });
 
   it('R2: an invoice and its receipt with different numbers (same vendor, total, day) are one suggested payment', () => {

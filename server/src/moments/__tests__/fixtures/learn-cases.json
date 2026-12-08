@@ -1,0 +1,765 @@
+{
+ "now": "2026-12-05T10:00:00.000Z",
+ "cases": [
+  {
+   "name": "no data: unclear, multiplier 1, no push hour",
+   "entries": [],
+   "ledger": [],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 1,
+    "pushHour": null,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 3
+   }
+  },
+  {
+   "name": "three entries are too few to call a rhythm",
+   "entries": [
+    "2026-11-10T09:00:00.000Z",
+    "2026-11-11T09:00:00.000Z",
+    "2026-11-12T09:00:00.000Z"
+   ],
+   "ledger": [],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 0.9,
+    "pushHour": null,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 3
+   }
+  },
+  {
+   "name": "daily logger: entries on 20 of the last 28 days; 5 active days a week adds 0.1",
+   "entries": [
+    "2026-11-10T09:00:00.000Z",
+    "2026-11-11T09:00:00.000Z",
+    "2026-11-12T09:00:00.000Z",
+    "2026-11-13T09:00:00.000Z",
+    "2026-11-14T09:00:00.000Z",
+    "2026-11-15T09:00:00.000Z",
+    "2026-11-16T09:00:00.000Z",
+    "2026-11-17T09:00:00.000Z",
+    "2026-11-18T09:00:00.000Z",
+    "2026-11-19T09:00:00.000Z",
+    "2026-11-20T09:00:00.000Z",
+    "2026-11-21T09:00:00.000Z",
+    "2026-11-22T09:00:00.000Z",
+    "2026-11-23T09:00:00.000Z",
+    "2026-11-24T09:00:00.000Z",
+    "2026-11-25T09:00:00.000Z",
+    "2026-11-26T09:00:00.000Z",
+    "2026-11-27T09:00:00.000Z",
+    "2026-11-28T09:00:00.000Z",
+    "2026-11-29T09:00:00.000Z"
+   ],
+   "ledger": [],
+   "expect": {
+    "rhythm": "daily",
+    "multiplier": 1.1,
+    "pushHour": null,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 3
+   }
+  },
+  {
+   "name": "month-end batcher: entries only in the last 5 days of two months, 1.25 active days a week changes nothing",
+   "entries": [
+    "2026-10-27T09:00:00.000Z",
+    "2026-10-28T09:00:00.000Z",
+    "2026-10-29T09:00:00.000Z",
+    "2026-10-30T09:00:00.000Z",
+    "2026-10-31T09:00:00.000Z",
+    "2026-11-26T09:00:00.000Z",
+    "2026-11-27T09:00:00.000Z",
+    "2026-11-28T09:00:00.000Z",
+    "2026-11-29T09:00:00.000Z",
+    "2026-11-30T09:00:00.000Z"
+   ],
+   "ledger": [],
+   "expect": {
+    "rhythm": "batcher",
+    "multiplier": 1,
+    "pushHour": null,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 3
+   }
+  },
+  {
+   "name": "seven entries on seven ordinary days: unclear; 1.75 active days a week changes nothing",
+   "entries": [
+    "2026-11-08T09:00:00.000Z",
+    "2026-11-09T09:00:00.000Z",
+    "2026-11-10T09:00:00.000Z",
+    "2026-11-11T09:00:00.000Z",
+    "2026-11-12T09:00:00.000Z",
+    "2026-11-13T09:00:00.000Z",
+    "2026-11-14T09:00:00.000Z"
+   ],
+   "ledger": [],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 1,
+    "pushHour": null,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 3
+   }
+  },
+  {
+   "name": "three fast dismissals (later within 3 s) shrink by 0.3",
+   "entries": [],
+   "ledger": [
+    {
+     "momentId": "ask.rhythm",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-03T10:00:00.000Z"
+    },
+    {
+     "momentId": "ask.rhythm",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "later",
+     "at": "2026-12-03T10:00:01.500Z"
+    },
+    {
+     "momentId": "notice.plan_limit",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-02T10:00:00.000Z"
+    },
+    {
+     "momentId": "notice.plan_limit",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "stop",
+     "at": "2026-12-02T10:00:00.800Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-01T10:00:00.000Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "later",
+     "at": "2026-12-01T10:00:03.000Z"
+    }
+   ],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 0.7,
+    "pushHour": null,
+    "inAppPerWeek": 1,
+    "pushPerWeek": 2
+   }
+  },
+  {
+   "name": "ignored answers shrink whatever the time",
+   "entries": [],
+   "ledger": [
+    {
+     "momentId": "tip.portal",
+     "kind": "answered",
+     "channel": "portal",
+     "answer": "ignored",
+     "at": "2026-12-03T10:00:00.000Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "answered",
+     "channel": "portal",
+     "answer": "ignored",
+     "at": "2026-11-30T10:00:00.000Z"
+    }
+   ],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 0.8,
+    "pushHour": null,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 2
+   }
+  },
+  {
+   "name": "a dismissal after 4 s is a slow one: no shrink",
+   "entries": [],
+   "ledger": [
+    {
+     "momentId": "ask.rhythm",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-03T10:00:00.000Z"
+    },
+    {
+     "momentId": "ask.rhythm",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "later",
+     "at": "2026-12-03T10:00:04.000Z"
+    }
+   ],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 1,
+    "pushHour": null,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 3
+   }
+  },
+  {
+   "name": "an accept within 1 s is not a dismissal",
+   "entries": [],
+   "ledger": [
+    {
+     "momentId": "ask.rhythm",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-03T10:00:00.000Z"
+    },
+    {
+     "momentId": "ask.rhythm",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "accept",
+     "at": "2026-12-03T10:00:01.000Z"
+    }
+   ],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 1,
+    "pushHour": null,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 3
+   }
+  },
+  {
+   "name": "legacy rows (shown and answered written at one instant) are not fast dismissals",
+   "entries": [],
+   "ledger": [
+    {
+     "momentId": "ask.rhythm",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-03T10:00:00.000Z",
+     "meta": {
+      "via": "legacy"
+     }
+    },
+    {
+     "momentId": "ask.rhythm",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "later",
+     "at": "2026-12-03T10:00:00.000Z",
+     "meta": {
+      "via": "legacy"
+     }
+    }
+   ],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 1,
+    "pushHour": null,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 3
+   }
+  },
+  {
+   "name": "goal events and push opens grow it: 2 goals + 4 opens = +0.5; the push hour is the most common local hour",
+   "entries": [],
+   "ledger": [
+    {
+     "momentId": "tip.scan",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-12-02T10:00:00.000Z",
+     "meta": {
+      "group": "shown",
+      "goal": "x"
+     }
+    },
+    {
+     "momentId": "tip.portal",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-11-29T10:00:00.000Z",
+     "meta": {
+      "group": "shown",
+      "goal": "x"
+     }
+    },
+    {
+     "momentId": "push.daily_checkin",
+     "kind": "opened",
+     "channel": "push_server",
+     "at": "2026-11-30T06:00:00.000Z"
+    },
+    {
+     "momentId": "push.daily_checkin",
+     "kind": "opened",
+     "channel": "push_server",
+     "at": "2026-12-01T06:00:00.000Z"
+    },
+    {
+     "momentId": "push.daily_checkin",
+     "kind": "opened",
+     "channel": "push_server",
+     "at": "2026-12-02T06:00:00.000Z"
+    },
+    {
+     "momentId": "push.daily_checkin",
+     "kind": "opened",
+     "channel": "push_server",
+     "at": "2026-12-03T18:00:00.000Z"
+    }
+   ],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 1.5,
+    "pushHour": 8,
+    "inAppPerWeek": 3,
+    "pushPerWeek": 4
+   }
+  },
+  {
+   "name": "a holdout goal does not grow it (they were never shown the moment)",
+   "entries": [],
+   "ledger": [
+    {
+     "momentId": "tip.scan",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-12-02T10:00:00.000Z",
+     "meta": {
+      "group": "holdout",
+      "goal": "x"
+     }
+    }
+   ],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 1,
+    "pushHour": null,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 3
+   }
+  },
+  {
+   "name": "growth stops at +0.5 and the multiplier at 1.5, even for a daily logger",
+   "entries": [
+    "2026-11-10T09:00:00.000Z",
+    "2026-11-11T09:00:00.000Z",
+    "2026-11-12T09:00:00.000Z",
+    "2026-11-13T09:00:00.000Z",
+    "2026-11-14T09:00:00.000Z",
+    "2026-11-15T09:00:00.000Z",
+    "2026-11-16T09:00:00.000Z",
+    "2026-11-17T09:00:00.000Z",
+    "2026-11-18T09:00:00.000Z",
+    "2026-11-19T09:00:00.000Z",
+    "2026-11-20T09:00:00.000Z",
+    "2026-11-21T09:00:00.000Z",
+    "2026-11-22T09:00:00.000Z",
+    "2026-11-23T09:00:00.000Z",
+    "2026-11-24T09:00:00.000Z",
+    "2026-11-25T09:00:00.000Z",
+    "2026-11-26T09:00:00.000Z",
+    "2026-11-27T09:00:00.000Z",
+    "2026-11-28T09:00:00.000Z",
+    "2026-11-29T09:00:00.000Z"
+   ],
+   "ledger": [
+    {
+     "momentId": "tip.scan",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-12-04T10:00:00.000Z",
+     "meta": {
+      "group": "shown",
+      "goal": "x"
+     }
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-12-03T10:00:00.000Z",
+     "meta": {
+      "group": "shown",
+      "goal": "x"
+     }
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-12-02T10:00:00.000Z",
+     "meta": {
+      "group": "shown",
+      "goal": "x"
+     }
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-12-01T10:00:00.000Z",
+     "meta": {
+      "group": "shown",
+      "goal": "x"
+     }
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-11-30T10:00:00.000Z",
+     "meta": {
+      "group": "shown",
+      "goal": "x"
+     }
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-11-29T10:00:00.000Z",
+     "meta": {
+      "group": "shown",
+      "goal": "x"
+     }
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-11-28T10:00:00.000Z",
+     "meta": {
+      "group": "shown",
+      "goal": "x"
+     }
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-11-27T10:00:00.000Z",
+     "meta": {
+      "group": "shown",
+      "goal": "x"
+     }
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-11-26T10:00:00.000Z",
+     "meta": {
+      "group": "shown",
+      "goal": "x"
+     }
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-11-25T10:00:00.000Z",
+     "meta": {
+      "group": "shown",
+      "goal": "x"
+     }
+    }
+   ],
+   "expect": {
+    "rhythm": "daily",
+    "multiplier": 1.5,
+    "pushHour": null,
+    "inAppPerWeek": 3,
+    "pushPerWeek": 4
+   }
+  },
+  {
+   "name": "shrink stops at -0.5; the floors keep 1 in-app and 1 push",
+   "entries": [
+    "2026-11-20T09:00:00.000Z"
+   ],
+   "ledger": [
+    {
+     "momentId": "tip.scan",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-04T10:00:00.000Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "later",
+     "at": "2026-12-04T10:00:00.500Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-03T10:00:00.000Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "later",
+     "at": "2026-12-03T10:00:00.500Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-02T10:00:00.000Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "later",
+     "at": "2026-12-02T10:00:00.500Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-01T10:00:00.000Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "later",
+     "at": "2026-12-01T10:00:00.500Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-11-30T10:00:00.000Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "later",
+     "at": "2026-11-30T10:00:00.500Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-11-29T10:00:00.000Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "later",
+     "at": "2026-11-29T10:00:00.500Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-11-28T10:00:00.000Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "later",
+     "at": "2026-11-28T10:00:00.500Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-11-27T10:00:00.000Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "later",
+     "at": "2026-11-27T10:00:00.500Z"
+    }
+   ],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 0.5,
+    "pushHour": null,
+    "inAppPerWeek": 1,
+    "pushPerWeek": 2
+   }
+  },
+  {
+   "name": "two push opens are too few for a push hour; an open older than the window and goals older than 28 days are not counted",
+   "entries": [],
+   "ledger": [
+    {
+     "momentId": "push.daily_checkin",
+     "kind": "opened",
+     "channel": "push_server",
+     "at": "2026-12-01T06:00:00.000Z"
+    },
+    {
+     "momentId": "push.daily_checkin",
+     "kind": "opened",
+     "channel": "push_server",
+     "at": "2026-12-02T06:00:00.000Z"
+    },
+    {
+     "momentId": "push.daily_checkin",
+     "kind": "opened",
+     "channel": "push_server",
+     "at": "2026-09-26T10:00:00.000Z"
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "goal",
+     "channel": "portal",
+     "at": "2026-10-26T10:00:00.000Z",
+     "meta": {
+      "group": "shown",
+      "goal": "x"
+     }
+    }
+   ],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 1.1,
+    "pushHour": null,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 3
+   }
+  },
+  {
+   "name": "push hour tie: the earlier hour wins",
+   "entries": [],
+   "ledger": [
+    {
+     "momentId": "push.daily_checkin",
+     "kind": "opened",
+     "channel": "push_server",
+     "at": "2026-12-01T06:00:00.000Z"
+    },
+    {
+     "momentId": "push.daily_checkin",
+     "kind": "opened",
+     "channel": "push_server",
+     "at": "2026-12-02T06:00:00.000Z"
+    },
+    {
+     "momentId": "push.daily_checkin",
+     "kind": "opened",
+     "channel": "push_server",
+     "at": "2026-12-03T16:00:00.000Z"
+    },
+    {
+     "momentId": "push.daily_checkin",
+     "kind": "opened",
+     "channel": "push_server",
+     "at": "2026-12-04T16:00:00.000Z"
+    }
+   ],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 1.2,
+    "pushHour": 8,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 4
+   }
+  },
+  {
+   "name": "quick entry points (widget, quick action, share) in most of the ledger add 0.1",
+   "entries": [],
+   "ledger": [
+    {
+     "momentId": "tip.scan",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-04T10:00:00.000Z",
+     "meta": {
+      "entry": "widget"
+     }
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-03T10:00:00.000Z",
+     "meta": {
+      "entry": "widget"
+     }
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-02T10:00:00.000Z",
+     "meta": {
+      "entry": "widget"
+     }
+    },
+    {
+     "momentId": "tip.scan",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-12-01T10:00:00.000Z",
+     "meta": {
+      "entry": "widget"
+     }
+    }
+   ],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 1.1,
+    "pushHour": null,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 3
+   }
+  },
+  {
+   "name": "entries and ledger older than the window are ignored",
+   "entries": [
+    "2026-09-06T10:00:00.000Z",
+    "2026-09-05T10:00:00.000Z",
+    "2026-09-04T10:00:00.000Z",
+    "2026-09-03T10:00:00.000Z",
+    "2026-09-02T10:00:00.000Z",
+    "2026-09-01T10:00:00.000Z"
+   ],
+   "ledger": [
+    {
+     "momentId": "ask.rhythm",
+     "kind": "shown",
+     "channel": "phone",
+     "at": "2026-09-26T10:00:00.000Z"
+    },
+    {
+     "momentId": "ask.rhythm",
+     "kind": "answered",
+     "channel": "phone",
+     "answer": "later",
+     "at": "2026-09-26T10:00:00.500Z"
+    }
+   ],
+   "expect": {
+    "rhythm": "unclear",
+    "multiplier": 1,
+    "pushHour": null,
+    "inAppPerWeek": 2,
+    "pushPerWeek": 3
+   }
+  }
+ ]
+}

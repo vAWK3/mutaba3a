@@ -16,6 +16,8 @@ import { formatDay } from '../../format/dates';
 import { useProfile } from '../../session/me';
 import { DeeperLinks } from '../../components/DeeperLinks';
 import { PageHeader, StatusBadge } from './shared';
+import { SectionTabs } from '../../components/SectionTabs';
+import { useIncomeTabs } from './incomeTabs';
 
 /**
  * Overview (hosted-portal.md §7.3, M8 IA adapted): per currency, the strip
@@ -60,11 +62,14 @@ export function OverviewPage({ filters, setFilters }: OverviewPageProps) {
   // We owe waits for its read but never blanks the page: a failed payables read leaves Owed to us as it was.
   const ready = summary.data && directory.data && (!showBills || payables.data || payables.isError);
   const data = ready ? { summary: summary.data!, names: directory.data!, payables: showBills ? payables.data : undefined } : undefined;
+  // MUT-509: Owed · Invoices where the profile has the invoice inbox.
+  const tabs = useIncomeTabs();
 
   return (
     <>
       {/* MUT-424: today's Overview is the Owed destination; MUT-657 moved it to /owed and its notices to home */}
       <PageHeader title={t('hosted.destinations.income')} />
+      {tabs && <SectionTabs {...tabs} />}
       <QueryView
         queries={[summary, directory]}
         data={data}

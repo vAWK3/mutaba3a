@@ -20,7 +20,7 @@ async function pickClient(page: Page, label: string | RegExp, name: string) {
   await expect(field).toHaveValue(name);
 }
 
-test('a successful income save shows the animated save-feedback icon in its toast', { tag: '@portal.income.save-feedback-animation' }, async ({ page, step }) => {
+test('an income save opens the save confirmation with the income art, then the entry is recorded', { tag: '@portal.income.save-feedback-animation' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2 });
   const drawer = page.getByRole('dialog', { name: 'New income' });
 
@@ -33,12 +33,18 @@ test('a successful income save shows the animated save-feedback icon in its toas
   await step('Save a received income entry', async () => {
     await drawer.getByLabel('Amount').fill('500');
     await drawer.getByRole('button', { name: 'Save income' }).click();
-    await expect(drawer).toHaveCount(0);
   });
 
-  const toast = page.getByTestId('toast-live');
-  await expect(toast).toContainText('Saved');
-  await expect(toast.locator('[data-part]').first()).toBeVisible();
+  const moment = page.getByTestId('save-moment');
+  await expect(moment).toBeVisible();
+  await expect(moment.locator('[data-scene="save-income"]')).toBeVisible();
+  expect(api.calls('POST', /^\/v1\/income$/)).toHaveLength(0);
+
+  await step('Confirm the save', async () => {
+    await page.getByTestId('save-moment-confirm').click();
+    await expect(drawer).toHaveCount(0);
+  });
+  expect(api.calls('POST', /^\/v1\/income$/)).toHaveLength(1);
 });
 
 test('Add income, Received: amount, client and method go to the server, and the payment is listed', { tag: '@portal.income.add-received' }, async ({ page, step }) => {
@@ -268,7 +274,7 @@ test('Record payment on an open Owed entry: the drawer says what the amount leav
 
   await step('The entry is partly paid with 300 outstanding, and still offers Record payment', async () => {
     const row = table.getByRole('row', { name: /Client 1/ });
-    await expect(row).toContainText('Partly paid');
+    await expect(row).toContainText('Partly received');
     await expect(row.getByRole('button', { name: /^Record payment for Client 1, remaining: .*300\.00/ })).toBeVisible();
   });
 });
@@ -385,7 +391,7 @@ test('A settled entry lists its payment; changing that payment’s date shows on
   await step('Open the settled entry: it lists its payment, received today', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables?status=SETTLED`);
     await page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
-    await expect(entry.getByText('Payments on this entry')).toBeVisible();
+    await expect(entry.getByText('Received on this entry')).toBeVisible();
     await expect(entry.getByRole('button', { name: /500\.00/ })).toBeVisible();
   });
 

@@ -1,7 +1,7 @@
 {
   "name": "mutaba3a",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.12.1",
   "type": "module",
   "scripts": {
     "dev": "SENTRY_ENABLED=${SENTRY_ENABLED:-false} POSTHOG_ENABLED=${POSTHOG_ENABLED:-false} vite",
@@ -35,7 +35,8 @@
     "release:oauth-client": "tsx scripts/check-oauth-client.ts",
     "icons:generate": "tsx scripts/generate-icons.ts",
     "icons:check": "tsx scripts/validate-icon-set.ts",
-    "illustrations:generate": "tsx scripts/generate-illustrations.ts"
+    "illustrations:generate": "tsx scripts/generate-illustrations.ts",
+    "guides:phone": "tsx scripts/build-phone-guides.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.2.7",
@@ -68,6 +69,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
     "@vitest/coverage-v8": "^4.1.11",
+    "dom-accessibility-api": "^0.5.16",
     "eslint": "^9.39.2",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
@@ -83,5 +85,8 @@
     "typescript-eslint": "^8.46.4",
     "vite": "^7.3.6",
     "vitest": "^4.1.11"
+  },
+  "overrides": {
+    "dompurify": "3.5.0"
   }
 }

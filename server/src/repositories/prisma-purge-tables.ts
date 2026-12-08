@@ -35,6 +35,8 @@ export const PURGE_PROFILE_TABLES = [
   'external_references',
   // MUT-665: a client's statement links go with the profile (before the customers they name; also ON DELETE CASCADE).
   'statement_links',
+  // MUT-507: the profile's walk-in-customers marker names a customer, so it goes first (also ON DELETE CASCADE).
+  'walk_in_customers',
   'customers',
   'vat_rates',
   'receivables',
@@ -96,6 +98,14 @@ export const PURGE_PROFILE_TABLES = [
   'books_check_dismissals',
   // MUT-981: the accountant messages the deleted profile's owners received (their deliveries go with them; also ON DELETE CASCADE).
   'accountant_messages',
+  // MUT-507: invoice-inbox items; nothing points at them (their file goes with the profile's prefix).
+  'income_invoices',
+  // MUT-1297: the copies emails (after income_invoices, which point at them) and the addresses (after their emails);
+  // also ON DELETE CASCADE; kept originals are under the profile's prefix.
+  'invoice_copy_emails',
+  'invoice_copy_addresses',
+  // MUT-1240: support threads asked from inside the deleted profile (their messages cascade; also ON DELETE CASCADE).
+  'support_threads',
 ] as const;
 
 /** Tables with an "organizationId" column the profile delete deliberately leaves to the database or keeps. */
@@ -150,6 +160,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'entitlement_grants.userId': 'delete',
   // MUT-752: a pilot grant the person referred stays on its tester, with no referrer named (SET NULL).
   'entitlement_grants.referredByUserId': 'anonymize',
+  // MUT-1352 (ADR-469): a trial the person gave as an accountant stays on its customer, with no giver named (SET NULL).
+  'entitlement_grants.givenByUserId': 'anonymize',
   // MUT-532: the person's pauses, stay offer, cancels and switches (also ON DELETE CASCADE).
   'billing_retention_events.userId': 'delete',
   // MUT-734: the person's plan changes (also ON DELETE CASCADE).
@@ -180,6 +192,14 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'books_check_fix_alls.appliedByUserId': 'anonymize',
   // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
   'consent_answers.userId': 'delete',
+  // MUT-1240: the person's support threads go with them (their messages cascade; also ON DELETE CASCADE). Threads an
+  // operator owned, and the replies they wrote, stay without their id (SET NULL).
+  'support_threads.userId': 'delete',
+  'support_threads.ownerId': 'anonymize',
+  'support_messages.authorUserId': 'anonymize',
+  'support_thread_views.operatorUserId': 'delete',
+  // MUT-1224 (ADR-441): the person's moments ledger (also ON DELETE CASCADE).
+  'moment_events.userId': 'delete',
   // MUT-1002: the daily check-in send log.
   'daily_checkin_sends.userId': 'delete',
   // MUT-1073: the emails the person's senders forwarded (also ON DELETE CASCADE).
@@ -237,6 +257,11 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'expense_groups.createdByUserId': 'anonymize',
   'expense_receipts.approvedByUserId': 'anonymize',
   'expense_receipts.uploadedByUserId': 'anonymize',
+  // MUT-507: an inbox item on a profile that survives keeps its money and outcome, without the person (SET NULL).
+  'income_invoices.uploadedByUserId': 'anonymize',
+  'income_invoices.approvedByUserId': 'anonymize',
+  // MUT-1297: a copies address on a profile that survives stays; the person no longer owns it (SET NULL).
+  'invoice_copy_addresses.ownerUserId': 'anonymize',
   'expenses.createdByUserId': 'anonymize',
   'organizations.firmRequestedByUserId': 'anonymize',
   'payments.createdByUserId': 'anonymize',

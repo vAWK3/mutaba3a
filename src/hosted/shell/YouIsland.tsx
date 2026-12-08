@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { Link, useLocation, useSearch } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
@@ -34,17 +33,14 @@ export function ringColorOf(profileId: string): RingColor {
   return RING_COLORS[(hash >>> 0) % RING_COLORS.length];
 }
 
-function ringStyle(profile: HostedProfile | null): CSSProperties | undefined {
-  return profile ? ({ '--hp-ring': ringColorOf(profile.id) } as CSSProperties) : undefined;
-}
-
 /**
- * The You island (MUT-426, epic MUT-423 round 4 variation 3): the open profile's name and your avatar, ringed in the
- * profile's colour. Off the You page it opens You › Profiles, carrying the section (`?from=`, MUT-425 D3/D8) and the
- * exact page (`?back=`, D7). On it, it is lit, and a second press goes back there: never history Back (MUT-425 D4).
- * A phone shows the ringed avatar only (D5); the name is always in the label. Always a link, never a button.
+ * The You island (MUT-426, MUT-1389 "two handles"): the person only, an avatar. The open profile is the chip's now; the
+ * ring colour moved with it. Off the You page it opens You › Account, carrying the section (`?from=`, MUT-425 D3/D8) and
+ * the exact page (`?back=`, D7). On it, it is lit, and a second press goes back there: never history Back (MUT-425 D4).
+ * `attention` is the reply dot (MUT-1384 fills it: a staff reply the person has not read); nothing sets it yet.
+ * Always a link, never a button.
  */
-export function YouIsland({ profile }: { profile: HostedProfile | null }) {
+export function YouIsland({ profile, attention = false }: { profile: HostedProfile | null; attention?: boolean }) {
   const t = useT();
   const me = useMe();
   // Only the pathname and the You search: the shell re-renders on neither a filter change nor a drawer key (MUT-425)
@@ -56,24 +52,19 @@ export function YouIsland({ profile }: { profile: HostedProfile | null }) {
   // Only a page deeper than its section needs `back`: the section's own page is where the island returns anyway
   const page = profileId ? parseYouSearch({ back: pathname }).back : undefined;
   const back = profileId && page !== sectionPath(profileId, from) ? page : undefined;
-  const label = profile ? t('hosted.shell.island', { name: profile.name }) : t('hosted.you.title');
 
   return (
     <Link
-      to={onYou ? islandTarget(profileId, kept) : youPath(profileId, 'profiles')}
+      to={onYou ? islandTarget(profileId, kept) : youPath(profileId, 'account')}
       search={onYou ? undefined : { ...(from ? { from } : {}), ...(back ? { back } : {}) }}
-      className={`hp-island hp-glass press${profile ? ' hp-island-named' : ''}${onYou ? ' hp-island-on' : ''}`}
-      aria-label={label}
+      className={`hp-island hp-glass press${onYou ? ' hp-island-on' : ''}`}
+      aria-label={t('hosted.you.title')}
       aria-current={onYou ? 'page' : undefined}
     >
-      {profile && (
-        <span className="hp-island-name" dir="auto">
-          {profile.name}
-        </span>
-      )}
-      <span className="hp-avatar hp-island-avatar" style={ringStyle(profile)} aria-hidden="true">
+      <span className="hp-avatar hp-island-avatar" aria-hidden="true">
         {initialsOf(me.user.displayName)}
       </span>
+      {attention && <span className="hp-island-dot" role="img" aria-label={t('hosted.shell.attention')} />}
     </Link>
   );
 }

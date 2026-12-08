@@ -1,0 +1,146 @@
+{
+  "version": 2,
+  "doc": "MUT-1224 (ADR-442): shared budget vectors. Each event: momentId (catalog), kind, channel, hoursAgo, optional meta/answer. `refusals` maps a momentId to the class rule's refusal (null = allowed). Defaults: Basel 2026-12-04 (2 in-app + 3 push a rolling 7 days, 1 each a day; Tips More 2/7d, Normal 1/7d, Fewer 1/14d, Off 0; discovery 3 d apart, commercial 14 d). The phone copies this file for its offline allowance (MUT-1225).",
+  "cases": [
+    {
+      "name": "nothing spent: everything allowed",
+      "tipsLevel": "normal",
+      "events": [],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "tip.scan": null, "ask.rhythm": null, "consent.usage_analytics": null, "ask.invite_accountant": null } }
+    },
+    {
+      "name": "a portal show yesterday counts on the phone: one left this week, none today blocks only by day",
+      "tipsLevel": "normal",
+      "events": [{ "momentId": "ask.rhythm", "kind": "shown", "channel": "portal", "hoursAgo": 30 }],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "tip.scan": null } }
+    },
+    {
+      "name": "two shows this week: week spent; discovery refused, service still allowed past the week, required always",
+      "tipsLevel": "more",
+      "events": [
+        { "momentId": "ask.rhythm", "kind": "shown", "channel": "portal", "hoursAgo": 30 },
+        { "momentId": "ask.daily_checkin", "kind": "shown", "channel": "phone", "hoursAgo": 100 }
+      ],
+      "expect": { "inAppLeft": 0, "pushLeft": 1, "allowanceInApp": 0, "refusals": { "tip.scan": "budget", "ask.notifications": null, "gate.update_forced": null, "accountant.message": null, "ask.invite_accountant": "budget" } }
+    },
+    {
+      "name": "a show in the last 24 h: service waits for tomorrow (day cap), consent does not",
+      "tipsLevel": "normal",
+      "events": [{ "momentId": "tip.scan", "kind": "shown", "channel": "phone", "hoursAgo": 2 }],
+      "expect": { "inAppLeft": 0, "pushLeft": 1, "allowanceInApp": 0, "refusals": { "ask.rhythm": "day_cap", "consent.usage_analytics": null, "gate.terms": null } }
+    },
+    {
+      "name": "a show 8 days ago has rolled out of the window",
+      "tipsLevel": "normal",
+      "events": [{ "momentId": "tip.scan", "kind": "shown", "channel": "phone", "hoursAgo": 192 }],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "tip.bank_texts": null } }
+    },
+    {
+      "name": "required moments spend nothing",
+      "tipsLevel": "normal",
+      "events": [
+        { "momentId": "gate.update_forced", "kind": "shown", "channel": "phone", "hoursAgo": 1 },
+        { "momentId": "gate.terms", "kind": "shown", "channel": "portal", "hoursAgo": 2 }
+      ],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "tip.scan": null } }
+    },
+    {
+      "name": "a celebration inside the save confirmation spends nothing; a second celebration the same day waits",
+      "tipsLevel": "normal",
+      "events": [{ "momentId": "celebration.milestone", "kind": "shown", "channel": "phone", "hoursAgo": 1, "meta": { "placement": "save_confirmation" } }],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "celebration.streak": "celebration_day", "tip.scan": null } }
+    },
+    {
+      "name": "a celebration in its own sheet spends",
+      "tipsLevel": "normal",
+      "events": [{ "momentId": "celebration.milestone", "kind": "shown", "channel": "phone", "hoursAgo": 30 }],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": {} },
+      "spentInApp": 1
+    },
+    {
+      "name": "not_seen spends nothing (only shown spends)",
+      "tipsLevel": "normal",
+      "events": [{ "momentId": "tip.scan", "kind": "suppressed", "channel": "phone", "hoursAgo": 1, "meta": { "reason": "not_seen" } }],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "tip.scan": null } }
+    },
+    {
+      "name": "accountant messages spend (MOMENTS_ACCOUNTANT_SPENDS on) but are never refused",
+      "tipsLevel": "normal",
+      "events": [{ "momentId": "accountant.message", "kind": "shown", "channel": "portal", "hoursAgo": 40 }, { "momentId": "accountant.message", "kind": "shown", "channel": "phone", "hoursAgo": 70 }],
+      "expect": { "inAppLeft": 0, "pushLeft": 1, "allowanceInApp": 0, "refusals": { "accountant.message": null, "tip.scan": "budget" } }
+    },
+    {
+      "name": "pushes: three in a week spend the week",
+      "tipsLevel": "normal",
+      "events": [
+        { "momentId": "push.reminder", "kind": "sent", "channel": "push_local", "hoursAgo": 30 },
+        { "momentId": "push.reminder", "kind": "sent", "channel": "push_local", "hoursAgo": 60 },
+        { "momentId": "push.daily_checkin", "kind": "sent", "channel": "push_server", "hoursAgo": 90 }
+      ],
+      "expect": { "inAppLeft": 1, "pushLeft": 0, "allowanceInApp": 1, "refusals": {} }
+    },
+    {
+      "name": "a push today spends the day",
+      "tipsLevel": "normal",
+      "events": [{ "momentId": "push.reminder", "kind": "sent", "channel": "push_local", "hoursAgo": 3 }],
+      "expect": { "inAppLeft": 1, "pushLeft": 0, "allowanceInApp": 1, "refusals": {} }
+    },
+    {
+      "name": "Tips Normal: one tip this week is the quota",
+      "tipsLevel": "normal",
+      "events": [{ "momentId": "tip.scan", "kind": "shown", "channel": "phone", "hoursAgo": 100 }],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "tip.bank_texts": "tips_quota", "ask.rhythm": null } }
+    },
+    {
+      "name": "Tips More: a second tip, once 3 days have passed",
+      "tipsLevel": "more",
+      "events": [{ "momentId": "tip.scan", "kind": "shown", "channel": "phone", "hoursAgo": 100 }],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "tip.bank_texts": null } }
+    },
+    {
+      "name": "Tips More: not within 3 days of the last tip",
+      "tipsLevel": "more",
+      "events": [{ "momentId": "tip.scan", "kind": "shown", "channel": "phone", "hoursAgo": 48 }],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "tip.bank_texts": "discovery_gap" } }
+    },
+    {
+      "name": "Tips Fewer: a tip 10 days ago still holds the 14-day quota",
+      "tipsLevel": "fewer",
+      "events": [{ "momentId": "tip.scan", "kind": "shown", "channel": "phone", "hoursAgo": 240 }],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "tip.bank_texts": "tips_quota" } }
+    },
+    {
+      "name": "Tips Off: no discovery, no commercial; service and consent unchanged",
+      "tipsLevel": "off",
+      "events": [],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "tip.scan": "tips_off", "ask.invite_accountant": "tips_off", "ask.rhythm": null, "consent.usage_analytics": null } }
+    },
+    {
+      "name": "commercial: at most one a 14 days",
+      "tipsLevel": "more",
+      "events": [{ "momentId": "notice.trial", "kind": "shown", "channel": "portal", "hoursAgo": 240 }],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "notice.trial": "commercial_gap", "tip.scan": null } }
+    },
+    {
+      "name": "consent: at most one consent moment a 7 days",
+      "tipsLevel": "normal",
+      "events": [{ "momentId": "consent.usage_analytics", "kind": "shown", "channel": "phone", "hoursAgo": 50 }],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "ask.notifications": "consent_week" } }
+    },
+    {
+      "name": "Fewer like this skips the group 30 days",
+      "tipsLevel": "more",
+      "events": [{ "momentId": "ask.app_lock", "kind": "answered", "channel": "phone", "hoursAgo": 300, "answer": "fewer_like_this" }],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "ask.passkey": "fewer_like_this", "tip.scan": null } }
+    },
+    {
+      "name": "Undo within 10 seconds takes Fewer like this back",
+      "tipsLevel": "more",
+      "events": [
+        { "momentId": "ask.app_lock", "kind": "answered", "channel": "phone", "hoursAgo": 300, "answer": "fewer_like_this" },
+        { "momentId": "ask.app_lock", "kind": "answered", "channel": "phone", "hoursAgo": 299.998, "answer": "undo" }
+      ],
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "ask.passkey": null } }
+    }
+  ]
+}

@@ -43,6 +43,8 @@ function receipt(id: string, over: Partial<ReceiptListItem> = {}): ReceiptListIt
     uploadBatchId: null,
     reading: null,
     expense: null,
+    invoiceOn: null,
+    hasThumbnail: false,
     ...over,
   };
 }
@@ -68,7 +70,7 @@ function portal(path: string, world: { receipts?: ReceiptListItem[]; counts?: Ha
       return ok({ items: status ? items.filter((r) => r.filingStatus === status) : items, nextCursor: null });
     },
     ...Object.fromEntries(items.map((r) => [`GET /v1/receipts/${r.id}`, () => ok(plain(r))])),
-    ...Object.fromEntries(items.map((r) => [`GET /v1/receipts/${r.id}/download`, ({ url }: { url: URL }) => ok({ url: `${STORAGE}/${r.id}?d=${url.searchParams.get('disposition') ?? 'attachment'}`, expiresAt: '2099-01-01T00:00:00Z', filename: r.filename, mimeType: r.mimeType })])),
+    ...Object.fromEntries(items.map((r) => [`GET /v1/receipts/${r.id}/download`, ({ url }: { url: URL }) => url.searchParams.get('variant') === 'thumbnail' ? ok({ url: `${STORAGE}/${r.id}.thumb.webp`, expiresAt: '2099-01-01T00:00:00Z', filename: 'thumb.webp', mimeType: 'image/webp' }) : ok({ url: `${STORAGE}/${r.id}?d=${url.searchParams.get('disposition') ?? 'attachment'}`, expiresAt: '2099-01-01T00:00:00Z', filename: r.filename, mimeType: r.mimeType })])),
     ...world.routes,
   };
   const api = stubApi(routes);
@@ -114,6 +116,15 @@ describe('the gallery (AC1)', () => {
     expect(within(pdfCard).getByText('PDF')).toBeInTheDocument();
     await waitFor(() => expect(document.querySelector(`[data-receipt-id="${R1}"] img`)).toHaveAttribute('src', `${STORAGE}/${R1}?d=attachment`));
     expect(api.count(`GET /v1/receipts/${R2}/download`)).toBe(0);
+  });
+
+  it('MUT-1332: with a server thumbnail, a PDF card and an image card load the thumbnail, never the original', async () => {
+    const { api } = portal(BASE, { receipts: [receipt(R1, { hasThumbnail: true }), receipt(R2, { mimeType: 'application/pdf', filename: 'inv.pdf', hasThumbnail: true })] });
+    await waitFor(() => expect(document.querySelector(`[data-receipt-id="${R2}"] img`)).toHaveAttribute('src', `${STORAGE}/${R2}.thumb.webp`));
+    await waitFor(() => expect(document.querySelector(`[data-receipt-id="${R1}"] img`)).toHaveAttribute('src', `${STORAGE}/${R1}.thumb.webp`));
+    expect(document.querySelector(`[data-receipt-id="${R2}"] .hp-receipt-thumb-pdf`)).toBeNull();
+    const asks = api.calls.filter((c) => c.url.pathname.endsWith('/download'));
+    expect(asks.every((c) => c.url.searchParams.get('variant') === 'thumbnail')).toBe(true);
   });
 
   it('Filed shows the expense on each card; All sends no filter; the filter lives in the URL', async () => {
@@ -241,6 +252,39 @@ describe('the review page (AC3, D7, D8)', () => {
     expect(await screen.findByTitle('Receipt inv.pdf (PDF)')).toHaveAttribute('src', `${STORAGE}/${R1}?d=inline`);
   });
 
+  it('MUT-1330: Download asks for an attachment URL when pressed and saves the original under its name', async () => {
+    const { downloadNavigator } = await import('../../data/download');
+    const original = downloadNavigator.open;
+    const open = vi.fn(async () => undefined);
+    downloadNavigator.open = open;
+    try {
+      const { user, api } = portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { mimeType: 'application/pdf', filename: 'inv.pdf' })] });
+      await screen.findByTitle('Receipt inv.pdf (PDF)');
+      const attachmentAsks = () => api.calls.filter((c) => c.url.pathname === `/v1/receipts/${R1}/download` && !c.url.searchParams.has('disposition')).length;
+      expect(attachmentAsks()).toBe(0);
+      await user.click(screen.getByRole('button', { name: 'Download' }));
+      await waitFor(() => expect(open).toHaveBeenCalledWith(`${STORAGE}/${R1}?d=attachment`, 'inv.pdf'));
+      expect(attachmentAsks()).toBe(1);
+      expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled();
+    } finally {
+      downloadNavigator.open = original;
+    }
+  });
+
+  it('MUT-1330: a Download that fails says so and can be pressed again', async () => {
+    const { user } = portal(`${BASE}/${R1}`, {
+      receipts: [receipt(R1, { mimeType: 'application/pdf', filename: 'inv.pdf' })],
+      routes: {
+        [`GET /v1/receipts/${R1}/download`]: ({ url }) =>
+          url.searchParams.get('disposition') === 'inline' ? ok({ url: `${STORAGE}/${R1}?d=inline`, expiresAt: '2099-01-01T00:00:00Z', filename: 'inv.pdf', mimeType: 'application/pdf' }) : fail(500, 'INTERNAL'),
+      },
+    });
+    await screen.findByTitle('Receipt inv.pdf (PDF)');
+    await user.click(screen.getByRole('button', { name: 'Download' }));
+    expect(await screen.findByText("Couldn't prepare the download. Try again.")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled();
+  });
+
   it('Approve files it without the suggestion (A1), keyed, then opens the next receipt', async () => {
     let approved: { body: unknown; key: string | null } | null = null;
     const { user, router } = portal(`${BASE}/${R1}`, {
@@ -271,16 +315,20 @@ describe('the review page (AC3, D7, D8)', () => {
     await user.selectOptions(screen.getByLabelText(/Category/), GROCERIES);
     await user.click(screen.getByRole('button', { name: 'Approve and file' }));
     await waitFor(() => expect(locationOf(router)).toBe(BASE));
+    return { user };
   }
 
-  it('MUT-1142: the first approved emailed receipt says so (the server flags it once)', async () => {
+  it('MUT-1142, MUT-1080: the first approved emailed receipt just says Filed (the server flags it once; the icon on the receipt carries the words)', async () => {
     await approveWith(true);
-    await waitFor(() => expect(screen.getByTestId('toast-live')).toHaveTextContent(/^Forwarded from your email$/));
+    const toast = await screen.findByTestId('toast-live');
+    await waitFor(() => expect(toast).toHaveTextContent(/^Filed$/));
+    expect(within(toast).queryByRole('button')).toBeNull();
   });
 
-  it('MUT-1142: an ordinary approval says Filed', async () => {
+  it('MUT-1142: an ordinary approval says Filed, with no email icon', async () => {
     await approveWith(false);
     await waitFor(() => expect(screen.getByTestId('toast-live')).toHaveTextContent(/^Filed$/));
+    expect(within(screen.getByTestId('toast-live')).queryByRole('button')).toBeNull();
   });
 
   it('the last receipt goes back to the gallery', async () => {
@@ -789,8 +837,12 @@ describe('AI reading in the review (MUT-1011)', () => {
   const ai = <T,>(value: T, confidence = 0.9) => ({ value, source: 'ai' as const, confidence });
   const ocr = <T,>(value: T, confidence = 0.95) => ({ value, source: 'ocr' as const, confidence });
   const aiState = (over: Record<string, unknown> = {}) => ({ on: false, available: true, offer: true, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2027-01-01' }, ...over });
-  const aiMe = (receiptAi: unknown) => () =>
-    ok({ ...me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: false })]), ...(receiptAi ? { receiptAi } : {}) });
+  /** MUT-1253: the `receipt_ai` agreement, said yes to unless a test says otherwise. */
+  const AGREED = { id: 'receipt_ai', version: 2, answer: { version: 2, choice: 'yes', answeredAt: '2026-12-04T09:00:00.000Z' }, ask: false };
+  const aiMe =
+    (receiptAi: unknown, agreed = true) =>
+    () =>
+      ok({ ...me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: false })]), consents: agreed ? [AGREED] : [{ ...AGREED, answer: null, ask: true }], ...(receiptAi ? { receiptAi } : {}) });
   /** OCR found a total and a date but no vendor. */
   const gap = { readerVersion: 'server-ocr-1', date: ocr('2026-10-24'), totalMinor: ocr('8420'), currency: ocr('ILS') };
 
@@ -812,12 +864,52 @@ describe('AI reading in the review (MUT-1011)', () => {
       },
     });
     const offer = await screen.findByRole('group', { name: OFFER });
-    expect(within(offer).getByText('Receipts with missing fields go to Google Cloud Vertex AI (EU).')).toBeInTheDocument();
     fireEvent.click(within(offer).getByRole('button', { name: 'Read' }));
     await waitFor(() => expect(body).toEqual({ on: true, readFirst: R1 }));
     await waitFor(() => expect(screen.queryByRole('group', { name: OFFER })).toBeNull());
     expect(await screen.findByText('Reading the receipt…')).toBeInTheDocument();
     expect(api.count('PUT /v1/me/receipt-ai')).toBe(1);
+  });
+
+  it('MUT-1253: never agreed, Read opens the agreement; Agree and turn on records it from the prompt, then reads', async () => {
+    const sent: unknown[] = [];
+    const { api } = portal(`${BASE}/${R1}`, {
+      receipts: [receipt(R1, { suggested: gap })],
+      routes: {
+        'GET /v1/me': aiMe(aiState(), false),
+        'PUT /v1/me/consents/receipt_ai': ({ body: answer }) => {
+          sent.push(['agreement', answer]);
+          return ok(AGREED);
+        },
+        'PUT /v1/me/receipt-ai': ({ body: on }) => {
+          sent.push(['ai', on]);
+          return ok(aiState({ on: true, offer: false }));
+        },
+      },
+    });
+    fireEvent.click(within(await screen.findByRole('group', { name: OFFER })).getByRole('button', { name: 'Read' }));
+    const sheet = await screen.findByRole('complementary', { name: 'Read receipts with AI?' });
+    expect(api.count('PUT /v1/me/receipt-ai')).toBe(0);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Agree and turn on' }));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ['agreement', { version: 2, choice: 'yes', source: 'prompt', surface: 'portal' }],
+        ['ai', { on: true, readFirst: R1 }],
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Read receipts with AI?' })).toBeNull());
+  });
+
+  it('MUT-1253: Not now on the agreement sends nothing and keeps the offer', async () => {
+    const { api } = portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { suggested: gap })], routes: { 'GET /v1/me': aiMe(aiState(), false) } });
+    fireEvent.click(within(await screen.findByRole('group', { name: OFFER })).getByRole('button', { name: 'Read' }));
+    const sheet = await screen.findByRole('complementary', { name: 'Read receipts with AI?' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Read receipts with AI?' })).toBeNull());
+    expect(screen.getByRole('group', { name: OFFER })).toBeInTheDocument();
+    expect(api.count('PUT /v1/me/consents/receipt_ai')).toBe(0);
+    expect(api.count('PUT /v1/me/receipt-ai')).toBe(0);
+    expect(api.count('POST /v1/me/receipt-ai/offer-dismissed')).toBe(0);
   });
 
   it('Not now answers once and hides the offer', async () => {

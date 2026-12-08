@@ -6,11 +6,12 @@ import { ApiError } from '../errors.js';
 import type { PlanLimitDetails } from '../billing/plan-limit.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { documentsDue, olderThan, type DocumentsDueInput, type DueItem } from '../issuing/documents-due.js';
-import { issuerPackOf } from '../issuing/issuer-pack.js';
+import { olderThan, type DocumentsDueInput, type DueItem } from '../issuing/documents-due.js';
+import { documentsDueOf, issuerPackOf } from '../issuing/issuer-pack.js';
 import { DEFAULT_LINE_DESCRIPTION, DOCUMENT_LANGUAGES, type DocumentLanguage } from '../issuing/labels.js';
 import { formatMoney, type Currency } from '../money.js';
 import { parseAmount, todayFor, validationError } from '../agreements/compose.js';
+import type { IssuingAccess } from './issuing.js';
 import { pastMoneyDate } from '../income/compose.js';
 import { outstandingMinor, serializeAllocation, serializeIssuedDocument, serializePayment, serializeReceivable } from '../serializers.js';
 import type { IssuedDocumentRecord, JsonObject, LedgerStore, NotForInvoiceItem, Organization, ReceivableRecord } from '../repositories/ports.js';
@@ -55,7 +56,7 @@ const PaymentParamSchema = z.object({ paymentId: z.string().uuid() });
 
 export interface DocumentsDueDeps {
   store: LedgerStore;
-  issuingProfile: (c: Context<AppEnv>, write: boolean) => Promise<Organization>;
+  issuingProfile: (c: Context<AppEnv>, access: IssuingAccess) => Promise<Organization>;
   issueOne: (c: Context<AppEnv>, organization: Organization, body: IssueRequest, requestKey: string) => Promise<{ document: IssuedDocumentRecord; created: boolean }>;
   audit: (c: Context<AppEnv>, action: string, entityType: string, entityId: string, metadata?: JsonObject) => Promise<unknown>;
 }
@@ -155,10 +156,9 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       responses: { 200: json('The documents due', DocumentsDueSchema), ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, false);
+      const organization = await issuingProfile(c, 'read');
       const q = c.req.valid('query');
-      const inputs = await store.issuing.dueInputs(organization.id);
-      const all: ViewItem[] = q.view === 'not-for-invoice' ? notForInvoiceItems(inputs) : documentsDue(inputs, await issuerPackOf(store, organization.id));
+      const all: ViewItem[] = q.view === 'not-for-invoice' ? notForInvoiceItems(await store.issuing.dueInputs(organization.id)) : await documentsDueOf(store, organization);
       const items = olderThan(all, q.olderThanMonths, todayFor(organization, c.get('now')()));
       return c.json({ view: q.view, groups: grouped(items), counts: countsOf(items) }, 200);
     },
@@ -176,8 +176,8 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       responses: { 200: json('The count', DocumentsDueCountSchema), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, false);
-      return c.json({ total: documentsDue(await store.issuing.dueInputs(organization.id), await issuerPackOf(store, organization.id)).length }, 200);
+      const organization = await issuingProfile(c, 'read');
+      return c.json({ total: (await documentsDueOf(store, organization)).length }, 200);
     },
   );
 
@@ -194,11 +194,11 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       responses: { 200: json('What happened to each item', IssueDueResultSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, true);
+      const organization = await issuingProfile(c, 'issue');
       const body = c.req.valid('json');
       const batchKey = c.req.valid('header')['idempotency-key'];
       const today = todayFor(organization, c.get('now')());
-      const due = documentsDue(await store.issuing.dueInputs(organization.id), await issuerPackOf(store, organization.id));
+      const due = (await documentsDueOf(store, organization));
       const results = [];
       // MUT-731 (ADR-284, eng review #15): the plan's monthly documents ran out partway; the rest are refused, not tried.
       let limit: PlanLimitDetails | null = null;
@@ -287,7 +287,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       responses: { 201: json('Recorded, and issued where it could be', SettleAndIssueResponseSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, true);
+      const organization = await issuingProfile(c, 'issue');
       const { issue, ...settleBody } = c.req.valid('json');
       const key = c.req.valid('header')['idempotency-key'];
       const receivable = await store.receivables.getById(organization.id, c.req.valid('param').receivableId);
@@ -305,7 +305,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
         const document = await store.issuing.getById(organization.id, existing.id);
         if (document) return done('issued', null, document);
       }
-      const item = documentsDue(await store.issuing.dueInputs(organization.id), await issuerPackOf(store, organization.id)).find((d) => d.entry.kind === 'payment' && d.entry.id === paymentId);
+      const item = (await documentsDueOf(store, organization)).find((d) => d.entry.kind === 'payment' && d.entry.id === paymentId);
       if (!item) return done('not_due', 'NOT_DUE', null);
       if (!item.issuable) return done('failed', item.reason ?? 'NOT_ISSUABLE', null);
       try {
@@ -329,7 +329,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
   async function issuingFor(c: Context<AppEnv>): Promise<{ organization: Organization } | { refused: string } | null> {
     const auth = c.get('auth');
     try {
-      const organization = await issuingProfile(c, true);
+      const organization = await issuingProfile(c, 'issue');
       if (auth.kind !== 'apiKey' && !hasScope(auth.scopes, 'issuing:write')) return { refused: 'INSUFFICIENT_SCOPE' };
       return { organization };
     } catch (err) {
@@ -348,7 +348,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
    */
   async function issueShares(c: Context<AppEnv>, organization: Organization, paymentId: string, receivableIds: readonly string[], key: string, whole: boolean) {
     const today = todayFor(organization, c.get('now')());
-    const due = documentsDue(await store.issuing.dueInputs(organization.id), await issuerPackOf(store, organization.id)).filter((d) => d.entry.kind === 'payment' && d.entry.id === paymentId);
+    const due = (await documentsDueOf(store, organization)).filter((d) => d.entry.kind === 'payment' && d.entry.id === paymentId);
     const results: Array<{ receivableId: string; status: 'issued' | 'not_due' | 'held' | 'failed'; reason: string | null; document: ReturnType<typeof serializeIssuedDocument> | null }> = [];
     let limited = false;
     for (const receivableId of receivableIds) {
@@ -478,7 +478,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       responses: { 200: json('Done', NotForInvoiceResultSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, true);
+      const organization = await issuingProfile(c, 'issue');
       const body = c.req.valid('json');
       const result = await mark(c, organization, body.items.map((i: { kind: EntryKind; id: string }) => ({ kind: storeKind(i.kind), id: i.id })), body.value);
       if (result.changed > 0) await audit(c, body.value ? 'documents_due.marked_not_for_invoice' : 'documents_due.unmarked_not_for_invoice', 'organization', organization.id, { count: result.changed });
@@ -501,7 +501,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
         responses: { 200: json('Set', NotForInvoiceEntrySchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
       }),
       async (c) => {
-        const organization = await issuingProfile(c, true);
+        const organization = await issuingProfile(c, 'issue');
         const params = c.req.valid('param') as { receivableId?: string; paymentId?: string };
         const id = (params.receivableId ?? params.paymentId)!;
         const result = await mark(c, organization, [{ kind: storeKind(kind), id, expectedVersion: c.get('expectedVersion') }], c.req.valid('json').value);

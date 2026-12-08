@@ -14,7 +14,15 @@
 
 _prod_env_root="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 
-export GCP_PROJECT_ID=mtb3a-production GCP_REGION=europe-west1
+# MUT-1212: the project that serves production, from config/gcp.json: `project` once the cutover is done; while a move
+# is pending (the me-west1 move's C0 to C3), the project it leaves (the "previous" entry, else MUT-487's forwarder).
+read -r GCP_PROJECT_ID GCP_REGION < <(node -e '
+  const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).production || {};
+  const legacy = Array.isArray(c.legacy) ? c.legacy : [];
+  const source = legacy.find((e) => e.role === "previous") || legacy.find((e) => e.role === "forwarder");
+  const p = c.cutover === "pending" && source ? source : c;
+  process.stdout.write(`${p.project} ${p.region}`);' "${_prod_env_root}/config/gcp.json")
+export GCP_PROJECT_ID GCP_REGION
 export CLOUDSDK_CORE_ACCOUNT="$(sed -n 's/^GCP_ACCOUNT=//p' "${_prod_env_root}/deploy.env")"
 
 # _prod_secret VAR secret-id: export VAR from Secret Manager, or say why not.

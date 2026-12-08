@@ -10,7 +10,7 @@ import { useEmployees } from '../../data/payrollQueries';
 import { useAccountants } from '../../data/sharingQueries';
 import { useMe, useWritableFor } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
-import { youPath } from '../../shell/youRoutes';
+import { profileSheetPath } from '../../shell/youRoutes';
 import { PageHeader } from '../views/shared';
 import { EmployeeDrawer } from './EmployeeDrawer';
 import { EMPLOYEE_DRAWER_KEYS, employeesOpen, fullName, progressOf, sortEmployees, type EmployeesSearch } from './employeeRules';
@@ -24,7 +24,7 @@ import { EMPLOYEE_DRAWER_KEYS, employeesOpen, fullName, progressOf, sortEmployee
 export function EmployeesPage({ profile, search }: { profile: HostedProfile; search: EmployeesSearch }) {
   const me = useMe();
   const local = useIsLocalMode();
-  if (!employeesOpen(me, profile, local)) return <Navigate to={youPath(profile.id, 'profiles')} replace />;
+  if (!employeesOpen(me, profile, local)) return <Navigate to={`/p/${profile.id}`} replace />;
   return <EmployeesBody profile={profile} search={search} />;
 }
 
@@ -88,7 +88,7 @@ function EmployeesBody({ profile, search }: { profile: HostedProfile; search: Em
 
   return (
     <>
-      <PageHeader title={t('hosted.employees.title')} back={{ to: youPath(profile.id, 'profiles'), label: t('hosted.employees.back') }}>
+      <PageHeader title={t('hosted.employees.title')} back={{ ...profileSheetPath(profile.id), label: t('hosted.employees.back') }}>
         {addButton}
       </PageHeader>
       <QueryView queries={[employees]} data={employees.data} isEmpty={(data) => data.items.length === 0} empty={<Empty title={t('hosted.employees.empty')} action={addButton} />}>

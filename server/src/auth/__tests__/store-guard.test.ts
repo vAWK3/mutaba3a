@@ -70,7 +70,7 @@ describe('STORE_ACCESS', () => {
     const expenseRepos = ['expenses', 'expenseCategories', 'expenseReceipts'];
     // MUT-255: the operator's cross-profile edit-rate figure is an exception, kept to /admin; so are MUT-441's read-job
     // methods, which only /jobs and the operator's grant reach, on the unguarded store.
-    const crossProfile = new Set(['expenseReceipts.editRates', 'expenseReceipts.claimRead', 'expenseReceipts.releaseRead', 'expenseReceipts.releaseMovedRead', 'expenseReceipts.setContentHash', 'expenseReceipts.listUnhashed', 'expenseReceipts.getForJob', 'expenseReceipts.existingContentHashes', 'expenseReceipts.setFingerprint', 'expenseReceipts.findApprovedByFingerprint', 'expenseReceipts.finishRead', 'expenseReceipts.listPendingForSweep', 'expenseReceipts.markBacklogPending', 'expenseReceipts.listServerReadToReview', 'expenseReceipts.resetForReread', 'expenseReceipts.getUploadedBy', 'expenseReceipts.listAiBackfillCandidates', 'expenseReceipts.markAiPending', 'expenseReceipts.claimAiRead', 'expenseReceipts.releaseAiRead', 'expenseReceipts.finishAiRead', 'expenseReceipts.listAiPendingForSweep']);
+    const crossProfile = new Set(['expenseReceipts.editRates', 'expenseReceipts.claimRead', 'expenseReceipts.releaseRead', 'expenseReceipts.releaseMovedRead', 'expenseReceipts.setContentHash', 'expenseReceipts.setThumbnail', 'expenseReceipts.listThumbnailBacklog', 'expenseReceipts.listUnhashed', 'expenseReceipts.getForJob', 'expenseReceipts.existingContentHashes', 'expenseReceipts.setFingerprint', 'expenseReceipts.findApprovedByFingerprint', 'expenseReceipts.finishRead', 'expenseReceipts.listPendingForSweep', 'expenseReceipts.markBacklogPending', 'expenseReceipts.listServerReadToReview', 'expenseReceipts.resetForReread', 'expenseReceipts.getUploadedBy', 'expenseReceipts.listAiBackfillCandidates', 'expenseReceipts.markAiPending', 'expenseReceipts.claimAiRead', 'expenseReceipts.releaseAiRead', 'expenseReceipts.finishAiRead', 'expenseReceipts.listAiPendingForSweep']);
     const methods = entries.filter(([repo, method]) => expenseRepos.includes(repo) && !crossProfile.has(`${repo}.${method}`));
     expect(new Set(methods.map(([repo]) => repo))).toEqual(new Set(expenseRepos));
     for (const [repo, method, access] of methods) {
@@ -78,6 +78,16 @@ describe('STORE_ACCESS', () => {
       // MUT-717: Malafat's key reads a connected firm's expenses (the routes decide which); every write stays refused.
       expect(outcome(principalStoreGuard('apiKey', null), repo, method), `${repo}.${method}`).toBe(typeof access === 'object' && 'read' in access ? 'allowed' : 'PRINCIPAL_NOT_ACCEPTED:null');
       expect(outcome(principalStoreGuard('session', 'MALAFAT'), repo, method), `${repo}.${method}`).toBe('allowed');
+    }
+  });
+
+  it('MUT-507: the invoice inbox is the payments domain for people; its jobs are the operator\'s', () => {
+    const jobs = new Set(['claimRead', 'releaseRead', 'finishRead', 'listPendingForSweep', 'saveSuggestion', 'listForCleanup', 'removeForCleanup', 'markAiPending', 'claimAiRead', 'releaseAiRead', 'finishAiRead', 'listAiPendingForSweep', 'closeAsDuplicate', 'existingContentHashes', 'sameNumber']);
+    const methods = entries.filter(([repo]) => repo === 'incomeInvoices');
+    expect(methods.length).toBeGreaterThan(jobs.size);
+    for (const [, method, access] of methods) {
+      if (jobs.has(method)) expect(access, method).toBe('operator');
+      else expect(access, method).toEqual(['getById', 'list', 'counts', 'matchFacts', 'approvalClients'].includes(method) ? { read: 'payments' } : { write: 'payments' });
     }
   });
 
@@ -120,6 +130,8 @@ describe('STORE_ACCESS', () => {
       'bankStatementReads.saveWindow',
       // MUT-358: grants, links, trial starts and Stripe's mirror are the operator's (and, from MUT-360, the webhook's).
       // MUT-360: the Stripe webhook's event bookkeeping, also on the unguarded store.
+      // MUT-1355: the daily accountant-trial end notices (a job, on the unguarded store).
+      'billing.accountantTrialCandidates',
       'billing.beginStripeEvent',
       'billing.comebackCandidates',
       'billing.createGrant',
@@ -191,6 +203,7 @@ describe('STORE_ACCESS', () => {
       'expenseReceipts.listPendingForSweep',
       // MUT-514: the operator's re-read command.
       'expenseReceipts.listServerReadToReview',
+      'expenseReceipts.listThumbnailBacklog',
       'expenseReceipts.listUnhashed',
       'expenseReceipts.markAiPending',
       'expenseReceipts.markBacklogPending',
@@ -200,6 +213,7 @@ describe('STORE_ACCESS', () => {
       'expenseReceipts.resetForReread',
       'expenseReceipts.setContentHash',
       'expenseReceipts.setFingerprint',
+      'expenseReceipts.setThumbnail',
       // MUT-594/595: a seat's claim and lookup run in Sign in with Malafat, unguarded.
       'externalIdentities.claim',
       'externalIdentities.findBySubject',
@@ -214,6 +228,8 @@ describe('STORE_ACCESS', () => {
       // MUT-1093: ECB rates by day, read and cached by the books check's server code only.
       'fxDaily.get',
       'fxDaily.put',
+      // MUT-1232: the goals job's lookups of when people did things.
+      'goalFacts.times',
       // MUT-593: the operator's per-firm Malafat switch.
       'inboundEmails.deleteExpiredGmailConfirmations',
       'inboundEmails.deleteOutcomeRowsBefore',
@@ -222,10 +238,40 @@ describe('STORE_ACCESS', () => {
       'inboundEmails.listHeld',
       'inboundEmails.listHeldExpired',
       'inboundEmails.listStuck',
+      'inboundEmails.orderSeen',
       'inboundEmails.saveGmailConfirmation',
       'inboundEmails.settle',
       'inboundEmails.start',
+      // MUT-507: the invoice inbox's read job (and its AI phase, slice 6), its stored suggestion and the cleanup sweep, across every profile.
+      'incomeInvoices.claimAiRead',
+      'incomeInvoices.claimRead',
+      // MUT-1297: the read job's duplicate-number close and the copies intake's bytes check, on the unguarded store.
+      'incomeInvoices.closeAsDuplicate',
+      'incomeInvoices.existingContentHashes',
+      'incomeInvoices.finishAiRead',
+      'incomeInvoices.finishRead',
+      'incomeInvoices.listAiPendingForSweep',
+      'incomeInvoices.listForCleanup',
+      'incomeInvoices.listPendingForSweep',
+      'incomeInvoices.markAiPending',
+      'incomeInvoices.releaseAiRead',
+      'incomeInvoices.releaseRead',
+      'incomeInvoices.removeForCleanup',
+      'incomeInvoices.sameNumber',
+      'incomeInvoices.saveSuggestion',
       'integrations.setDelegation',
+      // MUT-1297: the copies intake (the webhook, the job) and its upkeep in the invoice sweep, across every profile.
+      'invoiceCopies.addressByLocalPart',
+      'invoiceCopies.countSince',
+      'invoiceCopies.deleteRowsBefore',
+      'invoiceCopies.file',
+      'invoiceCopies.fileUnread',
+      'invoiceCopies.getEmail',
+      'invoiceCopies.listHeld',
+      'invoiceCopies.listHeldExpired',
+      'invoiceCopies.listStuck',
+      'invoiceCopies.settle',
+      'invoiceCopies.startEmail',
       // MUT-571 AC3: the re-consent reminder job reads every profile's connection end, on the unguarded store.
       'issuing.taxConnectionsEndingBetween',
       // MUT-644: closed profiles' issued documents: the hourly purge job and /admin only.
@@ -250,6 +296,17 @@ describe('STORE_ACCESS', () => {
       // MUT-834: the operator's immediate handover (/admin/v1/organizations/{id}/handover).
       'memberships.handOver',
       'memberships.revoke',
+      // MUT-1230: the nightly learning job picks people and writes their profiles, on the unguarded store.
+      'momentProfiles.dueForLearning',
+      'momentProfiles.save',
+      // MUT-1224: the operator's moment switches and counts, and the daily prune of the ledger.
+      'moments.aggregatesSince',
+      'moments.countsSince',
+      'moments.prune',
+      'moments.rowsOfUsers',
+      'moments.rowsSince',
+      'moments.setSwitch',
+      'moments.switchChanges',
       // MUT-434: the OAuth protocol endpoints and agent authentication run unguarded, like sign-in; no credential calls these.
       'oauth.claimAssertion',
       'oauth.cleanup',
@@ -304,6 +361,13 @@ describe('STORE_ACCESS', () => {
       'planLimits.apply',
       // MUT-763: the operator's approval of an accountant, the origin of a provisioned account and its setup link (create and approvalOf are class `provision`).
       // MUT-764: the operator's list of unclaimed accounts.
+      // MUT-1233: the monthly product-news issues are the operator console's, run by its job route.
+      'productNews.approve',
+      'productNews.get',
+      'productNews.list',
+      'productNews.markSent',
+      'productNews.recipientsPage',
+      'productNews.saveDraft',
       'provision.claimOf',
       'provision.expireUnclaimed',
       'provision.failClaimCode',
@@ -366,6 +430,15 @@ describe('STORE_ACCESS', () => {
       // MUT-665: the public statement page reads a link by digest and counts opens beneath any guard.
       'statementLinks.findByTokenDigest',
       'statementLinks.recordOpen',
+      // MUT-1240 (ADR-470): the support queue, audited reads, saved replies, settings writes and support names: the
+      // operator console's desk on the base store.
+      'support.claimView',
+      'support.createSavedReply',
+      'support.deleteSavedReply',
+      'support.queue',
+      'support.saveSettings',
+      'support.savedReplies',
+      'support.setSupportName',
       // MUT-1151: the operator's list of issuers still without two-step sign-in.
       'twoFactor.issuingOwnersWithoutTwoFactor',
       // MUT-710: expired two-step challenges, pruned by the server's timer.

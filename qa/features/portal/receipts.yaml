@@ -6,6 +6,14 @@ paths:
   - src/hosted/pages/views/ReceiptsGallery.tsx
   - src/hosted/pages/views/ReceiptReview.tsx
   - src/hosted/components/ReceiptCard.tsx
+  - src/hosted/components/ReceiptDateChip.tsx
+  - src/hosted/components/ReceiptFilterBar.tsx
+  - src/hosted/components/ReceiptsTable.tsx
+  - src/hosted/components/ReceiptSelectionBar.tsx
+  - src/hosted/data/receiptSelection.ts
+  - src/hosted/data/receiptZip.ts
+  - src/hosted/data/receiptFilters.ts
+  - src/hosted/lib/receiptDatePresets.ts
   - src/hosted/components/ReceiptPreview.tsx
   - src/hosted/data/receiptQueries.ts
   - src/hosted/data/receiptFileRules.ts
@@ -13,6 +21,7 @@ paths:
   - src/hosted/lib/receiptSuggestion.ts
   - src/hosted/components/expenseForm/useHostedExpenseForm.ts
   - src/hosted/components/expenseForm/HostedExpenseFields.tsx
+  - server/src/receipts/thumbnails/**
 features:
   - id: gallery
     title: Expenses › Receipts lists the profile's receipts, To review by default with counts, and a card opens its original large (MUT-260 AC1)
@@ -27,6 +36,21 @@ features:
       - The tab reads "Receipts · 2 to review"; the gallery lists the two To-review cards, GET /v1/receipts asked with filingStatus=TO_REVIEW
       - The filter shows To review 2 and Filed 1; Filed shows the filed card with its expense's vendor and amount; All sends no filter
       - The image shows inline, and Open full size opens its inline URL; the PDF is in an iframe whose download was asked with disposition=inline
+  - id: pdf-thumbnail
+    title: A receipt with a server-made thumbnail shows it on its card, a PDF's first page instead of the PDF tile (MUT-1332)
+    tier: secondary
+    tickets: [MUT-1332, MUT-840]
+    paths:
+      - src/hosted/components/ReceiptCard.tsx
+      - src/hosted/data/receiptQueries.ts
+      - server/src/receipts/thumbnails/**
+    steps:
+      - Open Expenses › Receipts on a profile with a PDF receipt and an image receipt that both have thumbnails, and one image without
+      - Look at the cards
+    expect:
+      - The PDF card shows an image (its first page), not the PDF tile, loaded from the thumbnail URL
+      - The image card with a thumbnail loads the thumbnail, never its original; the image without one still loads its original
+      - Every thumbnail was asked for with variant=thumbnail
   - id: upload
     title: Upload a receipt with no expense; it lands in To review (MUT-260 AC2)
     tier: secondary
@@ -55,17 +79,20 @@ features:
       - POST /v1/receipts/{id}/approve gets the expense with an Idempotency-Key and no suggested field
       - The toast says "Filed" and the next To-review receipt opens; the last one returns to the gallery
   - id: first-email-approval
-    title: The first receipt a person approves that came by email says "Forwarded from your email", once (MUT-1142)
+    title: An emailed receipt carries a small email icon whose words show only on hover or tap; approving it, the first time too, just says Filed (MUT-1142, MUT-1080)
     tier: secondary
-    tickets: [MUT-1142]
+    tickets: [MUT-1142, MUT-1080]
     paths:
       - src/hosted/pages/views/ReceiptReview.tsx
+      - src/hosted/components/EmailSourceMark.tsx
+      - src/hosted/lib/approvalFacts.ts
     steps:
-      - Open a To-review receipt that came by email and approve it
-      - Open the next emailed receipt and approve that one too
+      - Open a To-review receipt that came by email
+      - Hover the email icon beside the From line
+      - Approve it
     expect:
-      - The first approval's toast says "Forwarded from your email" (the server's firstEmailApproval flag)
-      - The second approval's toast says "Filed"
+      - The receipt shows the email icon and no sentence; its words show only while the icon is hovered, focused or tapped
+      - The toast says "Filed" with no icon and no extra sentence, for the first emailed approval as for any other
   - id: filed
     title: A filed receipt opens read-only with its expense, also from a direct link (MUT-260 D10)
     tier: secondary
@@ -101,6 +128,28 @@ features:
       - The drawer lists the person's other profiles; Move is off until one is picked, then names it
       - The card leaves this profile's To review and the count drops; POST …/move carries the profile and an Idempotency-Key
       - The toast says "Moved to <name>"; Open shows the receipt on that profile
+  - id: menu-whole
+    title: A receipt card's ⋯ menu opens whole past the card's edge, in English and in Arabic on a 375 px phone (MUT-1329)
+    tier: secondary
+    tickets: [MUT-1329]
+    paths:
+      - src/hosted/hosted.css
+      - src/hosted/components/MoreActionsMenu.tsx
+    steps:
+      - On Receipts, open a card's ⋯ menu
+      - Switch to Arabic on a 375 px wide screen and open the first card's ⋯ menu
+    expect:
+      - Every menu item shows whole (nothing cut off by the card); the thumbnail keeps its rounded corners
+      - In Arabic at 375 px the menu shows whole, on screen, and the page doesn't scroll sideways
+  - id: download
+    title: Download on a receipt's page saves the original under its own name (MUT-1330)
+    tier: secondary
+    tickets: [MUT-1330]
+    steps:
+      - Open a PDF receipt's page
+      - Press Download
+    expect:
+      - The file is saved as the receipt's filename (invoice-1182.pdf); the page stays where it is and Download is ready again
   - id: move-review
     title: Move from a receipt's review page, then go on to the next receipt (MUT-503 DR1)
     tier: secondary
@@ -241,3 +290,176 @@ features:
     expect:
       - POST /v1/me/receipt-ai/offer-dismissed is sent once; no read is made
       - The switch turns on (PUT /v1/me/receipt-ai {on:true}) and the row says "3 of 100 this month"
+  - id: ai-agreement
+    title: Turning AI reading on asks the agreement first (v2 names Anthropic and its regions); Agree and turn on records it with the account, then turns it on (MUT-1253, MUT-1319)
+    tier: secondary
+    tickets: [MUT-1253, MUT-1319]
+    paths:
+      - src/hosted/consent/useReceiptAiAgreement.tsx
+      - src/hosted/consent/ConsentAsk.tsx
+      - src/hosted/consent/catalog.ts
+      - src/hosted/components/ReceiptAiSwitchRow.tsx
+    steps:
+      - As a person on Solo who never agreed, open You › App and turn on "Read receipts with AI"
+      - Read the agreement's three points
+      - Press Agree and turn on
+    expect:
+      - The agreement shows the title "Read receipts with AI?" and its three points, the first naming Anthropic's AI in whatever region Anthropic uses; nothing is turned on before the answer
+      - PUT /v1/me/consents/receipt_ai carries version 2, yes, source settings, surface portal; then PUT /v1/me/receipt-ai {on:true}
+      - The switch is on
+  - id: ai-agreement-not-now
+    title: Not now on the AI reading agreement leaves it off and sends nothing (MUT-1253)
+    tier: secondary
+    tickets: [MUT-1253]
+    paths:
+      - src/hosted/consent/useReceiptAiAgreement.tsx
+      - src/hosted/components/ReceiptAiOffer.tsx
+    steps:
+      - Open a half-empty receipt as a person on Solo who never agreed and press Read
+      - Press Not now on the agreement
+    expect:
+      - No consent answer, no switch change and no offer dismissal is sent
+      - The offer is still there and the receipt's fields are unchanged
+  - id: ai-turn-off
+    title: Turning AI reading off never asks and saves at once (MUT-1253)
+    tier: secondary
+    tickets: [MUT-1253]
+    paths:
+      - src/hosted/components/ReceiptAiSwitchRow.tsx
+    steps:
+      - Open You › App with "Read receipts with AI" on
+      - Turn it off
+    expect:
+      - No agreement shows; PUT /v1/me/receipt-ai {on:false} is sent once and the switch is off
+  - id: filter-invoice-date
+    title: Invoice date > Last month narrows the receipts to that month and the count follows (MUT-1334 AC1, AC6)
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - Open Expenses › Receipts on a profile with receipts dated in September, October and November
+      - Press the Invoice date chip and look at the presets
+      - Choose Last month
+    expect:
+      - The presets show their real ranges, never a bare "Date"
+      - "The chip reads \"Invoice date: November 2026\", GET /v1/receipts asks with invoiceFrom=2026-11-01 and invoiceTo=2026-11-30, only November receipts show and the count line says how many"
+  - id: filter-two-dates
+    title: Invoice date and Added apply together (MUT-1334 AC1)
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - Choose a custom Invoice date from September to October
+      - Choose Added > This month
+    expect:
+      - Both chips show their ranges, one request carries invoiceFrom, invoiceTo, uploadedFrom and uploadedTo, and only receipts matching both are listed
+  - id: filter-no-date
+    title: No date yet lists the receipts the reader could not date, and an invoice range leaves them out (MUT-1334 AC2)
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - Choose a custom Invoice date, then look for the undated receipt
+      - Open the Invoice date chip and choose No date yet
+    expect:
+      - Under the range the undated receipt is not listed
+      - No date yet asks with invoice=none and lists only undated receipts
+  - id: sort-invoice
+    title: Sort by invoice date, newest or oldest (MUT-1334 AC3)
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - On the desktop list press the Invoice date header
+      - Press it again
+    expect:
+      - The header says descending, then ascending (aria-sort), the requests carry sort=invoice_desc then invoice_asc and the order flips; receipts with no date stay last
+  - id: layout-by-width
+    title: Desktop width shows the list, tablet width the grid, and there is no toggle (MUT-1334 AC4)
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - Open Expenses › Receipts at 1280 px, then at 768 px
+    expect:
+      - At 1280 px the receipts are a table with Invoice date, Added with a 24-hour time, vendor, amount and status; at 768 px they are cards; no grid or list control exists at either width
+  - id: filters-url
+    title: "Filters live in the URL: a shared link opens filtered, Back keeps them, Clear filters removes them (MUT-1334 AC5, AC6)"
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - Open the page with ?inv=lastMonth&sort=invoice_asc in the address
+      - Open a receipt, then go Back
+      - Press Clear filters
+    expect:
+      - The page opens filtered and sorted; Back returns to the same filters; Clear filters removes every filter key from the address and lists all receipts
+  - id: filters-arabic-phone
+    title: In Arabic right to left at phone width the chips scroll in their row and the sheet picks a range (MUT-1334 AC1, AC8)
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - Open Expenses › Receipts in Arabic at 390 px
+      - Press the Invoice date chip
+      - Choose Last month, then press Done
+    expect:
+      - "The page has no horizontal scroll, the options open as a sheet from the bottom, the chip reads «تاريخ الفاتورة: …» with the Levantine month name, and the list is filtered"
+  - id: select-zip
+    title: "Select receipts and download them as one zip (MUT-1333 AC1, AC3, AC5)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Open Expenses › Receipts on desktop and pick three receipts with their checkboxes
+      - Press Download zip in the bar
+      - Press Esc
+    expect:
+      - The bar rises with "3 selected", Clear and Download zip; the zip holds those three files and index.csv; no toast; Esc clears the selection and the bar goes back down
+  - id: select-range
+    title: "Click one receipt and Shift-click a later one to select the range (MUT-1333 AC1)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Pick the first receipt, then Shift-click the third
+      - Click a row link while receipts are selected
+    expect:
+      - The first three are selected ("3 selected"); with receipts selected a click on a row picks it instead of opening it
+  - id: select-all-matching
+    title: "Select the loaded receipts, then all that match the filters, and download them (MUT-1333 AC2, AC3, AC5)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Open the page filtered to Invoice date Sep–Oct (30 receipts)
+      - Press the header checkbox, then Select all 30, then Download zip
+      - Unpick one receipt
+    expect:
+      - The header picks the 24 loaded and the bar offers Select all 30; it then says "All 30 selected" and the zip is asked for by the filter and holds 30; unpicking one falls back to the loaded receipts without it
+  - id: download-these
+    title: "With a date filter and nothing selected, Download these N saves all matching (MUT-1333 AC4)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Open the page filtered to Sep–Oct and press Download these 30 in the count line
+      - Press Clear filters
+    expect:
+      - The zip holds 30 receipts, asked for by the filter; without a date filter there is no such button
+  - id: zip-over-cap
+    title: "More than 200 matching: Download is off and the limit is said before anything is asked (MUT-1333 AC6)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Open the page filtered to a range of 201 receipts
+      - Select the loaded receipts, then Select all 201
+    expect:
+      - The count line says "Up to 200 per zip" instead of Download these; the bar says "All 201 selected" with Download zip off and the limit shown; no ticket is requested; unpicking under the cap turns Download on
+  - id: select-read-only
+    title: "A read-only viewer selects and downloads, with no write action (MUT-1333 AC7)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Open Receipts on a read-only profile
+      - Pick two receipts and Download zip
+    expect:
+      - No Upload and no ⋯ menu; the checkboxes and the bar are there and the zip holds the two
+  - id: select-arabic-phone
+    title: "In Arabic at phone width, Select enters selection and the bar downloads (MUT-1333 AC1, AC8)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Open Receipts in Arabic at 390 px and press تحديد
+      - Tap two cards, then تحميل (zip)
+    expect:
+      - Cards show checkboxes and a tap picks without opening; the bar reads «إيصالان محدّدان» inside the screen with no sideways scroll; the zip holds the two

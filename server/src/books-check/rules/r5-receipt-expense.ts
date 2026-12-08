@@ -1,4 +1,4 @@
-import { EXACT_AMOUNT_MATCHES, VENDOR_EQUAL_SCORE, type ExpenseIndex, type Probe, type ScoredCandidate } from '../match.js';
+import { EXACT_AMOUNT_MATCHES, UNKNOWN_VENDOR_MAX_DAYS, VENDOR_EQUAL_SCORE, type ExpenseIndex, type Probe, type ScoredCandidate } from '../match.js';
 import type { SnapReceipt } from '../types.js';
 import type { DraftFinding } from './draft.js';
 
@@ -14,7 +14,7 @@ export interface ProbeInput {
 export interface ProbeResult {
   input: ProbeInput;
   candidates: ScoredCandidate[];
-  /** Plan D3: one candidate, amount equal (or a recorded conversion leg), the same vendor, a printed date, and no other receipt wants that expense. */
+  /** Plan D3 as amended (ADR-432 Amendment 2): see `isExact`. */
   exact: boolean;
 }
 
@@ -33,22 +33,30 @@ export function probeOf(receipts: readonly SnapReceipt[]): Probe | null {
   };
 }
 
+/**
+ * Plan D3, ADR-432 Amendment 2 (MUT-1306). Always: one candidate in the window, a printed date, and no other receipt
+ * wants that expense. Then either the same vendor, with the amount equal (or a recorded conversion leg, or the notes'
+ * original amount); or no vendor to compare on one side or both, with the amount equal in the same currency, the same or
+ * an adjacent day, and no expense that already has its receipt carrying that amount in the window. A vendor that is
+ * read on both sides and differs is never sure; slips and FX matches never are.
+ */
+function isExact(probe: Probe, candidates: readonly ScoredCandidate[], wantedBy: number, index: ExpenseIndex): boolean {
+  if (candidates.length !== 1 || probe.date === null || wantedBy !== 1) return false;
+  const only = candidates[0]!;
+  if (only.vendorScore !== null) return only.vendorScore >= VENDOR_EQUAL_SCORE && EXACT_AMOUNT_MATCHES.has(only.amountMatch);
+  return only.amountMatch === 'exact' && Math.abs(only.daysApart) <= UNKNOWN_VENDOR_MAX_DAYS && !index.hasFiledTwin(probe);
+}
+
 export function matchProbes(inputs: readonly ProbeInput[], index: ExpenseIndex): ProbeResult[] {
   const all = inputs.map((input) => ({ input, candidates: index.candidates(input.probe) }));
   // Two receipts wanting one expense (two same-vendor same-day receipts): neither is sure.
   const wanted = new Map<string, number>();
   for (const { candidates } of all) for (const c of candidates) wanted.set(c.expenseId, (wanted.get(c.expenseId) ?? 0) + 1);
-  return all.map(({ input, candidates }) => {
-    const only = candidates.length === 1 ? candidates[0]! : null;
-    const exact =
-      only !== null &&
-      EXACT_AMOUNT_MATCHES.has(only.amountMatch) &&
-      only.vendorScore !== null &&
-      only.vendorScore >= VENDOR_EQUAL_SCORE &&
-      input.probe.date !== null &&
-      wanted.get(only.expenseId) === 1;
-    return { input, candidates, exact };
-  });
+  return all.map(({ input, candidates }) => ({
+    input,
+    candidates,
+    exact: isExact(input.probe, candidates, candidates.length === 1 ? wanted.get(candidates[0]!.expenseId)! : 0, index),
+  }));
 }
 
 /** What a finding stores of its candidates: the top three, without the search's own fields. */

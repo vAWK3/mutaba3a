@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { removeThumbnail } from '../receipts/thumbnails/keys.js';
 import { todayFor, validationError } from '../agreements/compose.js';
 import { checkFile, movedReceiptStorageKey, receiptStorageKey } from '../attachments/rules.js';
 import { agentWriteGate } from '../auth/billing-gate.js';
@@ -70,7 +71,25 @@ async function assertScanRoom(deps: ReceiptDeps, actor: ReceiptActor): Promise<v
 }
 
 function scanLimit(stamp: UsageStamp, actor: ReceiptActor, used: number, cap: number): ApiError {
-  return planLimitError({ limit: 'scans', plan: stamp.plan, nextPlan: nextPlanFor(stamp.plan), canUpgrade: actor.canUpgrade ?? false, used, cap, resetsOn: resetsOn(usageMonthOf(actor.now)), ...giftDetail(stamp) });
+  return scanLimitError(stamp, { now: actor.now, canUpgrade: actor.canUpgrade ?? false }, used, cap);
+}
+
+/** MUT-731/733: the 409 PLAN_LIMIT of the monthly scans, with the gift when it can still be taken. */
+export function scanLimitError(stamp: UsageStamp, context: { now: Date; canUpgrade: boolean }, used: number, cap: number): ApiError {
+  return planLimitError({ limit: 'scans', plan: stamp.plan, nextPlan: nextPlanFor(stamp.plan), canUpgrade: context.canUpgrade, used, cap, resetsOn: resetsOn(usageMonthOf(context.now)), ...giftDetail(stamp) });
+}
+
+/**
+ * MUT-507: room for `n` scans at once on the payer's monthly meter (an upload of several files), refused before any is
+ * started: 409 PLAN_LIMIT, with the gift detail, when `used + n` would pass a hard cap. Like `assertScanRoom`, an
+ * unlocked pre-check; each file's complete is the real door. Returns the cap (null: no hard cap).
+ */
+export async function assertScanRoomFor(store: Pick<LedgerStore, 'usage'>, stamp: UsageStamp, n: number, context: { now: Date; canUpgrade: boolean }): Promise<number | null> {
+  const cap = hardCapOf(stamp.plan, 'SCANS', stamp.caps, stamp.limits);
+  if (cap === null) return null;
+  const used = (await store.usage.countersFor(stamp.subjectKey, [usageMonthOf(context.now)])).find((c) => c.meter === 'SCANS')?.count ?? 0;
+  if (used + n > cap) throw scanLimitError(stamp, context, used, cap);
+  return cap;
 }
 
 /** The complete's door: the store throws UsageCapReached at the cap (nothing flipped); the person gets PLAN_LIMIT. */
@@ -223,6 +242,8 @@ export async function moveLibraryReceipt(deps: ReceiptDeps, actor: ReceiptActor,
   await settle(() => receiptAudit(deps.store, { organizationId: target.id, userId: actor.userId, requestId: actor.requestId })('expense_receipt.moved_in', 'expense_receipt', receipt.id, { fromProfileId: organization.id }));
   // The old key was this receipt's alone and the row no longer names it (TD-190: the bucket keeps it 14 days).
   await settle(() => storage.remove(result.previousStorageKey));
+  // MUT-1332: the moved receipt gets its own thumbnail once its copy scans CLEAN; the old one goes with the old key.
+  await settle(() => removeThumbnail(storage, receipt));
   return { receipt: result.receipt, fromProfileId: organization.id };
 }
 

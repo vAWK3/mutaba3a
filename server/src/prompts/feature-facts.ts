@@ -1,10 +1,11 @@
-import { todayIn, type IsoDate } from '../dates.js';
+import { daysBetween, todayIn, type IsoDate } from '../dates.js';
+import type { Ladder, LadderFacts, UsedFeature } from '../moments/ladder.js';
 import { ownedProfilesOf } from '../personal-profile.js';
-import { currentPeriod } from '../reminders/periods.js';
+import { currentPeriod, recordsDueDate } from '../reminders/periods.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { effectiveKind } from '../routes/vat-periods.js';
 import { vatPackFor } from '../vat-periods/pack.js';
-import { BANK_TEXTS_WINDOW_DAYS } from './feature-catalog.js';
+import { BANK_TEXTS_WINDOW_DAYS, type FeatureLadder } from './feature-catalog.js';
 
 const DAY_MS = 86_400_000;
 
@@ -43,4 +44,47 @@ export async function featureCountsOf(store: LedgerStore, userId: string, now: D
     ),
   ]);
   return { missingReceipts: missing.reduce((a, b) => a + b, 0), handEntered: entries.byHand, sharedIn: entries.shared };
+}
+
+/** Days to the nearest records-due date of the current VAT period over the owned business profiles; null with none. */
+async function vatPeriodDueInDays(store: Pick<LedgerStore, 'vatPeriods'>, owned: readonly Organization[], now: Date): Promise<number | null> {
+  const business = owned.filter((o) => o.profileType !== 'PERSONAL');
+  if (business.length === 0) return null;
+  const views = await store.vatPeriods.viewsOf(business.map((o) => o.id));
+  let nearest: number | null = null;
+  for (const organization of business) {
+    const view = views.get(organization.id);
+    const kind = view ? effectiveKind(view) : 'NONE';
+    if (!view || kind === 'NONE') continue;
+    const today = todayIn(organization.timezone, now);
+    const period = currentPeriod(kind, today, vatPackFor(view.country).vat.periods.latestEnded);
+    const due = period ? recordsDueDate(period, view.recordsDueDay) : null;
+    if (due === null) continue;
+    const days = daysBetween(today, due);
+    if (days >= 0 && (nearest === null || days < nearest)) nearest = days;
+  }
+  return nearest;
+}
+
+/**
+ * MUT-1229: the ladder's facts and what the person already uses (`moments/ladder.ts`), counts only, over the profiles they
+ * own. `periodReviewedOnPhone` (the phone's own report) counts as one closed period: it is the phone's word for the same step.
+ */
+export async function ladderOf(store: LedgerStore, userId: string, now: Date, input: { rungs: Ladder; periodReviewedOnPhone: boolean }): Promise<FeatureLadder> {
+  const owned = await ownedProfilesOf(store, userId);
+  const ids = owned.map((o) => o.id);
+  const [entries, usage, dueInDays] = await Promise.all([store.reminders.expenseEntryCounts(userId, ids, new Date(0)), store.reminders.ladderUsage(userId, ids), vatPeriodDueInDays(store, owned, now)]);
+  const facts: LadderFacts = {
+    entries: entries.byHand,
+    phoneEntries: usage.phoneEntries,
+    periodsClosed: Math.max(usage.periodsClosed, input.periodReviewedOnPhone ? 1 : 0),
+    vatPeriodDueInDays: dueInDays,
+  };
+  const used = new Set<UsedFeature>();
+  if (usage.scanReceipts > 0) used.add('scan');
+  if (entries.shared > 0) used.add('bankTexts');
+  if (usage.portalSessions > 0) used.add('portal');
+  if (usage.accountantGrants > 0) used.add('accountantAccess');
+  if (usage.widgetEntries > 0) used.add('widgets');
+  return { rungs: input.rungs, facts, used };
 }

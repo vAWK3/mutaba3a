@@ -1,0 +1,279 @@
+import type { BooksCheckExpenseSubject, BooksCheckFinding, BooksCheckLatest, BooksCheckReceiptSubject, BooksCheckRule, BooksCheckSubjects } from '../api/client';
+import { currencyExponent } from '../../lib/utils';
+
+/**
+ * The books check's report as the portal draws it (MUT-1062, ux.md §4 layout A). Pure, so every rule is a unit test:
+ * the server finds and fixes, this file only groups what it sent and says which button a row has. Views never match.
+ */
+
+export const KINDS = ['copy', 'match', 'unfiled', 'noreceipt', 'detail'] as const;
+export type Kind = (typeof KINDS)[number];
+
+/** Severity order of the groups: doubles overstate costs and VAT, then matches, then the rest (ux §5 decision 3). */
+export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail' };
+
+/** Fix all takes only the sure copies, pairs and matches (the server's FIX_ALL_RULES, plan D3). */
+const FIX_ALL_RULES: ReadonlySet<BooksCheckRule> = new Set(['R1', 'R2', 'R5']);
+
+/** Exact rows fold after this many, behind «{n} more» (ux §5 decision 7). */
+export const EXACT_SHOWN = 3;
+
+const NO_SUBJECTS: BooksCheckSubjects = { receipts: {}, expenses: {} };
+
+export function isFixAllRow(finding: Pick<BooksCheckFinding, 'rule' | 'confidence'>): boolean {
+  return finding.confidence === 'EXACT' && FIX_ALL_RULES.has(finding.rule);
+}
+
+/** What one side of a pair shows: the vendor, the amount in its own currency, the day. Amounts stay minor-unit strings. */
+export type SideRole = 'receipt' | 'expense' | 'copy' | 'original' | 'invoice';
+export interface Side {
+  role: SideRole;
+  /** `receipt` sides open their original; `expense` sides are the books' own row. */
+  of: 'receipt' | 'expense';
+  id: string;
+  vendor: string | null;
+  amountMinor: string | null;
+  currency: string | null;
+  date: string | null;
+  /** The receipt's file can be shown now. */
+  hasPreview?: boolean;
+}
+
+/** The cause label (a label, not a sentence; ux §1) with its variables. */
+export interface Cause {
+  key: 'R1' | 'R2' | 'R5x' | 'R5s' | 'R6' | 'R7a' | 'R7c' | 'R7v' | 'R7vat' | 'R3' | 'R4' | 'same' | 'close';
+  vars?: Record<string, string>;
+}
+
+export type RowAction =
+  /** One tap: the server applies it (`POST …/apply`). `labelKey` is the deck's `act.*` key. */
+  | { type: 'apply'; labelKey: string; vars?: Record<string, string> }
+  /** Opens the receipt's review page (Approve). */
+  | { type: 'review'; labelKey: string; receiptId: string }
+  /** Opens the expense's drawer (choose a category or a vendor). */
+  | { type: 'expense'; labelKey: string; expenseId: string }
+  /** Files a picked file onto the expense. */
+  | { type: 'addReceipt'; labelKey: string; expenseId: string }
+  | { type: 'none' };
+
+export interface Candidate {
+  expenseId: string;
+  amountMatch: 'exact' | 'conversion' | 'notes' | 'slip' | 'fx';
+  side: Side;
+}
+
+export interface Row {
+  id: string;
+  finding: BooksCheckFinding;
+  kind: Kind;
+  /** The chip: EXACT shows «exact», anything else «possible». */
+  exact: boolean;
+  /** Fix all takes it. */
+  fixAll: boolean;
+  /** The row's headline: the first side. */
+  headline: Side | null;
+  sides: Side[];
+  cause: Cause | null;
+  action: RowAction;
+  /** A SUGGESTED match with several expenses to choose from (best first); empty otherwise. */
+  candidates: Candidate[];
+  /** Locked to a bill (MUT-308): no button, only Dismiss. */
+  postedByBill: boolean;
+}
+
+const receiptSide = (subject: BooksCheckReceiptSubject | undefined, id: string, role: SideRole): Side => ({
+  role,
+  of: 'receipt',
+  id,
+  vendor: subject?.vendorName ?? null,
+  amountMinor: subject?.totalMinor ?? null,
+  currency: subject?.currency ?? null,
+  date: subject?.date ?? null,
+  hasPreview: subject?.hasPreview,
+});
+
+const expenseSide = (subject: BooksCheckExpenseSubject | undefined, id: string): Side => ({
+  role: 'expense',
+  of: 'expense',
+  id,
+  vendor: subject?.vendorName ?? null,
+  amountMinor: subject?.amountMinor ?? null,
+  currency: subject?.currency ?? null,
+  date: subject?.occurredOn ?? null,
+});
+
+const str = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+
+/** Minor units as a canonical decimal string with the currency's digits, by string arithmetic only (never a float). */
+export function minorStringToDecimal(minor: string, currency: string): string {
+  const exponent = currencyExponent(currency as Parameters<typeof currencyExponent>[0]);
+  const negative = minor.startsWith('-');
+  const digits = (negative ? minor.slice(1) : minor).replace(/^0+(?=\d)/, '').padStart(exponent + 1, '0');
+  const body = exponent === 0 ? digits : `${digits.slice(0, -exponent)}.${digits.slice(-exponent)}`;
+  return negative ? `-${body}` : body;
+}
+
+const CAUSE_OF_MATCH: Record<Candidate['amountMatch'], Cause['key']> = { exact: 'same', conversion: 'R5x', notes: 'R5x', slip: 'close', fx: 'R5s' };
+
+function candidatesOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects): Candidate[] {
+  if (finding.rule !== 'R5') return [];
+  return finding.candidates.map((c) => ({ expenseId: c.expenseId, amountMatch: c.amountMatch, side: expenseSide(subjects.expenses[c.expenseId], c.expenseId) }));
+}
+
+/** One row of the report from a finding and the records the server named for it. Nothing is computed from the books. */
+export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects = NO_SUBJECTS): Row {
+  const args = finding.actionArgs;
+  const receipt = (id: string, role: SideRole = 'receipt') => receiptSide(subjects.receipts[id], id, role);
+  const expense = (id: string) => expenseSide(subjects.expenses[id], id);
+  const base = { id: finding.id, finding, kind: KIND_OF_RULE[finding.rule], exact: finding.confidence === 'EXACT', fixAll: isFixAllRow(finding), candidates: candidatesOf(finding, subjects) };
+  const lockedExpenseIds = [...finding.expenseIds, ...base.candidates.map((c) => c.expenseId)];
+  const postedByBill = lockedExpenseIds.some((id) => subjects.expenses[id]?.postedByBill === true);
+  const done = (headline: Side | null, sides: Side[], cause: Cause | null, action: RowAction): Row => ({ ...base, headline, sides, cause, action: postedByBill && action.type !== 'review' ? { type: 'none' } : action, postedByBill });
+
+  switch (finding.rule) {
+    case 'R1': {
+      const keep = str(args.keepReceiptId) ?? finding.receiptIds[0] ?? '';
+      const copies = strings(args.deleteReceiptIds);
+      const first = copies[0] ?? finding.receiptIds[1] ?? '';
+      const sides = [receipt(first, 'copy'), receipt(keep, 'original')];
+      return done(sides[0]!, sides, { key: 'R1' }, { type: 'apply', labelKey: 'act.R1' });
+    }
+    case 'R2': {
+      const ids = strings(args.receiptIds).length > 0 ? strings(args.receiptIds) : finding.receiptIds;
+      const sides = ids.map((id) => {
+        const kind = subjects.receipts[id]?.kind;
+        return receipt(id, kind === 'invoice' ? 'invoice' : 'receipt');
+      });
+      const target = str(args.expenseId);
+      if (target) sides.push(expense(target));
+      const numbers = new Set(ids.map((id) => subjects.receipts[id]?.documentNumber).filter((n): n is string => !!n));
+      const number = numbers.size === 1 ? [...numbers][0]! : null;
+      const cause: Cause | null = number ? { key: 'R2', vars: { no: number } } : null;
+      // With an expense to file onto the server applies it; without one the pair is recorded as one expense from review.
+      const unfiled = ids.find((id) => subjects.receipts[id]?.filingStatus !== 'FILED') ?? ids[0] ?? '';
+      const action: RowAction = target ? { type: 'apply', labelKey: 'act.R5' } : { type: 'review', labelKey: 'act.R2', receiptId: unfiled };
+      return done(sides[0] ?? null, sides, cause, action);
+    }
+    case 'R3': {
+      const id = str(args.receiptId) ?? finding.receiptIds[0] ?? '';
+      const side = receipt(id);
+      return done(side, [side], { key: 'R3' }, { type: 'review', labelKey: 'act.R3', receiptId: id });
+    }
+    case 'R4': {
+      const id = str(args.expenseId) ?? finding.expenseIds[0] ?? '';
+      const side = expense(id);
+      return done(side, [side], { key: 'R4' }, { type: 'addReceipt', labelKey: 'act.R4', expenseId: id });
+    }
+    case 'R5': {
+      const receiptId = str(args.receiptId) ?? finding.receiptIds[0] ?? '';
+      const top = base.candidates[0];
+      const expenseId = str(args.expenseId) ?? top?.expenseId ?? '';
+      const sides = [receipt(receiptId), expense(expenseId)];
+      const match = base.candidates.find((c) => c.expenseId === expenseId)?.amountMatch ?? top?.amountMatch;
+      return done(sides[0]!, sides, match ? { key: CAUSE_OF_MATCH[match] } : null, { type: 'apply', labelKey: 'act.R5' });
+    }
+    case 'R6': {
+      const keep = str(args.keepExpenseId) ?? finding.expenseIds[0] ?? '';
+      const extra = str(args.deleteExpenseId) ?? finding.expenseIds[1] ?? '';
+      const sides = [expense(extra), expense(keep)];
+      return done(sides[0]!, sides, { key: 'R6' }, { type: 'apply', labelKey: 'act.R6' });
+    }
+    default: {
+      // R7: details of one expense
+      const id = str(args.expenseId) ?? finding.expenseIds[0] ?? '';
+      const side = expense(id);
+      const field = str(args.field);
+      const filed = finding.receiptIds[0] ? [receipt(finding.receiptIds[0])] : [];
+      if (field === 'amountMinor') {
+        const to = str(args.value) ?? '';
+        const currency = side.currency ?? '';
+        const dec = (m: string | null) => (m && currency ? minorStringToDecimal(m, currency) : '');
+        return done(side, [side, ...filed], { key: 'R7a', vars: { a: dec(side.amountMinor), b: dec(to) } }, { type: 'apply', labelKey: 'act.R7a', vars: { b: dec(to) } });
+      }
+      if (field === 'vat') return done(side, [side, ...filed], { key: 'R7vat' }, { type: 'apply', labelKey: 'act.R7vat' });
+      if (field === 'vendor') return done(side, [side, ...filed], { key: 'R7v' }, { type: 'expense', labelKey: 'act.R7v', expenseId: id });
+      return done(side, [side], { key: 'R7c' }, { type: 'expense', labelKey: 'act.R7c', expenseId: id });
+    }
+  }
+}
+
+export interface Group {
+  kind: Kind;
+  /** Needs-you rows first, then the exact ones. */
+  rows: Row[];
+  /** The exact rows before the fold. */
+  shown: Row[];
+  /** How many exact rows sit behind «{n} more». */
+  hidden: number;
+}
+
+/** The open findings as groups in severity order; needs-you rows first, exact rows folded after three. */
+export function groupsOf(findings: readonly BooksCheckFinding[], subjects: BooksCheckSubjects | undefined, expanded: ReadonlySet<Kind> = new Set()): Group[] {
+  const rows = findings.map((f) => rowOf(f, subjects ?? NO_SUBJECTS));
+  return KINDS.flatMap((kind) => {
+    const inKind = rows.filter((r) => r.kind === kind);
+    if (inKind.length === 0) return [];
+    const needs = inKind.filter((r) => !r.exact);
+    const exact = inKind.filter((r) => r.exact);
+    const fold = !expanded.has(kind) && exact.length > EXACT_SHOWN;
+    const shownExact = fold ? exact.slice(0, EXACT_SHOWN) : exact;
+    return [{ kind, rows: [...needs, ...exact], shown: [...needs, ...shownExact], hidden: fold ? exact.length - EXACT_SHOWN : 0 }];
+  });
+}
+
+export interface Summary {
+  /** What Fix all would apply. */
+  fixAll: number;
+  /** Everything else that is open: the number on the nav, on Home and in the strip. */
+  need: number;
+}
+
+export function summaryOf(findings: readonly BooksCheckFinding[]): Summary {
+  const fixAll = findings.filter(isFixAllRow).length;
+  return { fixAll, need: findings.length - fixAll };
+}
+
+/** The open findings per kind, from the counts a free or trial plan gets (R1+R6, R2+R5, R3, R4, R7). */
+export function kindCountsOf(byRule: Record<BooksCheckRule, number>): Record<Kind, number> {
+  const counts: Record<Kind, number> = { copy: 0, match: 0, unfiled: 0, noreceipt: 0, detail: 0 };
+  for (const rule of Object.keys(byRule) as BooksCheckRule[]) counts[KIND_OF_RULE[rule]] += byRule[rule];
+  return counts;
+}
+
+export function totalOf(byRule: Record<BooksCheckRule, number>): number {
+  return Object.values(byRule).reduce((sum, n) => sum + n, 0);
+}
+
+/** What the page shows. `counts` is the free and trial teaser. */
+export type PageState = 'first' | 'running' | 'report' | 'empty' | 'counts';
+
+export function pageStateOf(latest: Pick<BooksCheckLatest, 'access' | 'run' | 'running' | 'findings'>): PageState {
+  if (latest.run === null) return latest.running ? 'running' : 'first';
+  if (latest.access === 'counts') return 'counts';
+  return (latest.findings ?? []).length === 0 ? 'empty' : 'report';
+}
+
+/** `{ruleLower}` for the contract's enum: r1…r7. */
+export function ruleEvent(rule: BooksCheckRule): 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7' {
+  return rule.toLowerCase() as 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7';
+}
+
+/** The contract's bucket for a Fix all's size. */
+export function countBucket(count: number): 'one' | 'two_to_five' | 'six_to_twenty' | 'over_twenty' {
+  if (count <= 1) return 'one';
+  if (count <= 5) return 'two_to_five';
+  return count <= 20 ? 'six_to_twenty' : 'over_twenty';
+}
+
+/** The contract's bucket for days since the report was last opened. */
+export function daysBucket(days: number): 'within_7_days' | 'within_30_days' | 'over_30_days' {
+  if (days <= 7) return 'within_7_days';
+  return days <= 30 ? 'within_30_days' : 'over_30_days';
+}
+
+/** Whether the banner has anything to say: a batch that matched nothing and needs nobody stays silent (calm). */
+export function batchBannerOf(batch: { state: 'reading' | 'done' | 'none'; matched: number; needYou: number } | undefined): { matched: number; needYou: number } | null {
+  if (!batch || batch.state !== 'done') return null;
+  return batch.matched + batch.needYou === 0 ? null : { matched: batch.matched, needYou: batch.needYou };
+}

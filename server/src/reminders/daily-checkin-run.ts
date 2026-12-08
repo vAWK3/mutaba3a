@@ -89,7 +89,7 @@ async function sweepOne(options: DailyCheckinSweepOptions, person: DailyCheckinC
   for (const channel of claimed) {
     let result: DailyCheckinResult;
     if (logged) result = 'LOGGED_TODAY';
-    else if (channel === 'PUSH') result = await viaPush(options, person.userId, variant);
+    else if (channel === 'PUSH') result = await viaPush(options, person.userId, variant, day);
     else if (!mailWanted((await store.users.getById(person.userId))?.mailPrefs, 'dailyCheckin')) result = 'MAIL_UNAVAILABLE';
     else {
       const outcome = await options.mail.send({ userId: person.userId, email: person.email, locale: person.locale, localDate: day, variant });
@@ -104,11 +104,12 @@ async function sweepOne(options: DailyCheckinSweepOptions, person: DailyCheckinC
   }
 }
 
-async function viaPush(options: DailyCheckinSweepOptions, userId: string, variant: 1 | 2 | 3): Promise<DailyCheckinResult> {
+async function viaPush(options: DailyCheckinSweepOptions, userId: string, variant: 1 | 2 | 3, day: string): Promise<DailyCheckinResult> {
   if (!options.push.enabled) return 'NO_DEVICE';
+  // MUT-1247: the service writes the moments-ledger row (once per person and local day) when a phone got it.
   // The service pushes every live phone and drops the tokens FCM says are gone; nothing sent and nothing failed means
   // there was no live phone (or only dead tokens, now removed).
-  const pushed = await options.push.notifyUser(userId, { kind: 'daily_checkin', vars: { variant }, data: {} }, options.now);
+  const pushed = await options.push.notifyUser(userId, { kind: 'daily_checkin', vars: { variant }, data: {}, momentId: 'push.daily_checkin', eventKey: day }, options.now);
   if (pushed.sent > 0) return 'SENT';
   return pushed.failed === 0 ? 'NO_DEVICE' : 'FAILED';
 }

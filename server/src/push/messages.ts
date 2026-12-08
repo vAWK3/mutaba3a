@@ -31,6 +31,22 @@ function heCustomers(n: number): string {
   return `${n} לקוחות עדיין לא קיבלו את החשבון שלהם`;
 }
 
+/** MUT-1215: `days` is the days left (the Jerusalem calendar); 1 or less says "tomorrow". Dates and counts only, no amount. */
+function pilotEndCopy(locale: UserLocale, days: number): PushCopy {
+  const n = Math.max(1, Math.trunc(days));
+  if (locale === 'ar') return { title: AR_TITLE, body: n === 1 ? 'تنتهي تجربتك غدًا' : n === 2 ? 'تنتهي تجربتك بعد يومين' : `تنتهي تجربتك بعد ${n} أيام` };
+  if (locale === 'he') return { title: HE_TITLE, body: n === 1 ? 'הפיילוט שלך מסתיים מחר' : n === 2 ? 'הפיילוט שלך מסתיים בעוד יומיים' : `הפיילוט שלך מסתיים בעוד ${n} ימים` };
+  return { title: EN_TITLE, body: n === 1 ? 'Your pilot ends tomorrow' : `Your pilot ends in ${n} days` };
+}
+
+/** MUT-1355 (ADR-469): the accountant's after-pilot trial: days before its last day, or 0 once it ended (now on Starter). */
+function accountantTrialCopy(locale: UserLocale, days: number): PushCopy {
+  const n = Math.max(0, Math.trunc(days));
+  if (locale === 'ar') return { title: AR_TITLE, body: n === 0 ? 'انتهت تجربتك المجانية · أنت على برنامج البداية' : n === 1 ? 'تنتهي تجربتك المجانية غدًا' : n === 2 ? 'تنتهي تجربتك المجانية بعد يومين' : `تنتهي تجربتك المجانية بعد ${n} أيام` };
+  if (locale === 'he') return { title: HE_TITLE, body: n === 0 ? 'הניסיון החינמי הסתיים · החשבון במסלול התחלה' : n === 1 ? 'הניסיון החינמי מסתיים מחר' : n === 2 ? 'הניסיון החינמי מסתיים בעוד יומיים' : `הניסיון החינמי מסתיים בעוד ${n} ימים` };
+  return { title: EN_TITLE, body: n === 0 ? "Your free trial ended · You're on Starter" : n === 1 ? 'Your free trial ends tomorrow' : `Your free trial ends in ${n} days` };
+}
+
 const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
   daily_checkin: { ar: (v) => checkinCopy('ar')(v), en: (v) => checkinCopy('en')(v), he: (v) => checkinCopy('he')(v) },
   // MUT-981 (epic MUT-977, copy deck MUT-979): a lock screen shows only that a message came; never its text or a name.
@@ -38,6 +54,14 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
     ar: () => ({ title: AR_TITLE, body: 'رسالة جديدة من محاسبك' }),
     en: () => ({ title: EN_TITLE, body: 'New message from your accountant' }),
     he: () => ({ title: HE_TITLE, body: 'הודעה חדשה מרואה החשבון' }),
+  },
+  pilot_end: { ar: (v) => pilotEndCopy('ar', v.days ?? 1), en: (v) => pilotEndCopy('en', v.days ?? 1), he: (v) => pilotEndCopy('he', v.days ?? 1) },
+  accountant_trial: { ar: (v) => accountantTrialCopy('ar', v.days ?? 0), en: (v) => accountantTrialCopy('en', v.days ?? 0), he: (v) => accountantTrialCopy('he', v.days ?? 0) },
+  // MUT-1251: the operator's test push (`push:test`), the same line on every phone.
+  test: {
+    ar: () => ({ title: AR_TITLE, body: 'إشعار تجريبي' }),
+    en: () => ({ title: EN_TITLE, body: 'Test notification' }),
+    he: () => ({ title: HE_TITLE, body: 'התראת בדיקה' }),
   },
   unclaimed_digest: {
     en: ({ waiting = 0, removingSoon = 0 }) => ({

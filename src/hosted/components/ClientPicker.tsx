@@ -33,16 +33,24 @@ export interface ClientPickerProps {
   flashSignal?: number;
   /** Told when an Add «name» starts and ends, so the drawer holds Save meanwhile (MUT-318, usePendingPicks). */
   onCreatingChange?: (creating: boolean) => void;
+  /**
+   * MUT-509: "Add client «name»" creates nothing here; the name is handed back, and the caller creates the client with
+   * its own save (the invoice approval). Implies `canCreate`.
+   */
+  onCreateDeferred?: (name: string) => void;
+  /** MUT-509: the text the box starts with while no client is picked (the name read from an invoice). */
+  initialText?: string;
 }
 
 const NEW_OPTION_ID = 'new';
 
-export function ClientPicker({ profileId, value, onChange, placeholder, disabled, id, canCreate = false, flashSignal, onCreatingChange }: ClientPickerProps) {
+export function ClientPicker({ profileId, value, onChange, placeholder, disabled, id, canCreate: canCreateProp = false, flashSignal, onCreatingChange, onCreateDeferred, initialText = '' }: ClientPickerProps) {
+  const canCreate = canCreateProp || onCreateDeferred !== undefined;
   const t = useT();
   const toast = useToast();
   const { data: customers } = useCustomerDirectory(profileId);
   const createCustomer = useCreateCustomer(profileId);
-  const [inputValue, setInputValue] = useState('');
+  const [inputValue, setInputValue] = useState(initialText);
   const prevValue = useRef(value);
 
   // Sync the displayed text with the value prop (selection, prefill, reset) —
@@ -75,6 +83,12 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
     if (!option.isNew) {
       setInputValue(option.label);
       onChange(option.id);
+      return true;
+    }
+    if (onCreateDeferred) {
+      setInputValue(option.label);
+      onChange('');
+      onCreateDeferred(option.label);
       return true;
     }
     onCreatingChange?.(true);

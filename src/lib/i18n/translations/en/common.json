@@ -1,5 +1,6 @@
 {
   "common": {
+    "clearSearch": "Clear search",
     "search": "Search...",
     "client": "Client",
     "pageTitle": "MTB3A — {page}",

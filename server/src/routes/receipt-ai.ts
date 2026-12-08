@@ -10,7 +10,7 @@ import { PERSON } from './security.js';
 /**
  * MUT-1013 (epic MUT-1006): the person's AI receipt reading switch and the review offer's "Not now".
  *
- *   PUT  /v1/me/receipt-ai                  on (consent recorded) or off; from the offer with `readFirst`
+ *   PUT  /v1/me/receipt-ai                  on (consent recorded; needs the `receipt_ai` agreement, MUT-1253) or off; from the offer with `readFirst`
  *   POST /v1/me/receipt-ai/offer-dismissed  "Not now" under the current consent version
  *
  * Person-level, the person's own session or phone token only: never Malafat's delegated token, an API key or an MCP
@@ -46,7 +46,8 @@ export function receiptAiRoutes(options: ReceiptAiRouteOptions): OpenAPIHono<App
       summary: 'Turn AI receipt reading on or off (MUT-1013)',
       description:
         'On records your consent with its time and the current consent version, in every profile’s audit log (`user.receipt_ai_changed`); off clears it. ' +
-        'Needs Solo, Business or Firm on one of your profiles (403 PLAN_REQUIRED; turning off always works). The first time it is on, your To-review receipts ' +
+        'Needs Solo, Business or Firm on one of your profiles (403 PLAN_REQUIRED; turning off always works), and since 1.299.0-mut1253 your yes to the current ' +
+        '`receipt_ai` agreement (PUT /v1/me/consents/receipt_ai; 409 AI_AGREEMENT_REQUIRED without it, nothing changed, nothing read). The first time it is on, your To-review receipts ' +
         'from the last 30 days that still miss date, total or vendor are read once, up to the remaining AI reads of each profile’s plan. From the review’s offer, ' +
         '`readFirst` names your own To-review receipt to read first (404 otherwise). Idempotent, so no Idempotency-Key. 404 where AI reading is off on this server. ' +
         'Additive since 1.232.0-mut1013.',
@@ -57,6 +58,7 @@ export function receiptAiRoutes(options: ReceiptAiRouteOptions): OpenAPIHono<App
         401: errorResponse('No valid session'),
         403: errorResponse('PLAN_REQUIRED, PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST'),
         404: errorResponse('NOT_FOUND: AI reading is off here, or `readFirst` is not your To-review receipt'),
+        409: errorResponse('AI_AGREEMENT_REQUIRED: no yes to the current `receipt_ai` agreement (MUT-1253)'),
         422: errorResponse('VALIDATION_FAILED'),
       },
     }),

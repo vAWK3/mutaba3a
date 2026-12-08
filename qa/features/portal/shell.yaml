@@ -57,21 +57,23 @@ features:
       - In Arabic, a deep link to the Owed list lights المستحق and its back link reads المستحق
       - A screenshot of the Owed list in Arabic is attached
   - id: switch-profile
-    title: You › Profiles lists each profile with its kind, switching lands on that profile's home (MUT-657), and a profile not on the account says so
+    title: The profile chip's sheet lists each profile with its mark, switching keeps the section (MUT-1389), and a profile not on the account says so
     tier: secondary
-    tickets: [MUT-657]
+    tickets: [MUT-657, MUT-1389]
     paths:
-      - src/hosted/pages/you/YouProfiles.tsx
+      - src/hosted/shell/ProfileSheet.tsx
+      - src/hosted/shell/ProfileChip.tsx
+      - src/hosted/shell/profileSwitch.ts
       - src/hosted/shell/YouIsland.tsx
       - src/hosted/shell/youRoutes.ts
       - src/hosted/data/profileRules.ts
     steps:
-      - Open Payments on one office and open You › Profiles from the island
+      - Open Payments on one office and open the profile chip's sheet
       - Switch to the second office
       - Open a profile id that is not on the account, then Go to the first profile
     expect:
-      - Each profile shows Hosted and its kind (Business, Income recorded by Malafat), with the local-profiles footer
-      - Switching lands on the other profile's home, whose figures are fetched with its own header
+      - The URL gains ?profiles=1; each profile shows one mark (Yours, Member), the open one ticked
+      - Switching from Received lands on the other profile's Received, whose figures are fetched with its own header
       - An unknown profile reads "This profile isn't available" and its button opens the first profile's home
   - id: client-detail
     title: A client opens to its ledger card (newest first, running balance, Client in credit), then its documents and its details
@@ -199,12 +201,12 @@ features:
       - No aside and no header outside the page; Reports is top start, the pill top centre and the island top end, 16 px from the edges
       - Scrolled, the list runs under the glass and axe finds nothing new, in light and in dark
       - In Arabic, Reports and the island swap sides
-      - On the phone the pill and the island circle are at the bottom (the name only in the island's label) and Reports is top end; the bar hides while the search has focus and returns after (D9; a real iPhone keyboard is a manual check)
+      - On the phone the pill and the island circle are at the bottom (the profile chip at the bar's start and the island's label saying You) and Reports is top end; the bar hides while the search has focus and returns after (D9; a real iPhone keyboard is a manual check)
       - In Arabic on the phone, Reports is top start and the island sits left of the pill
       - At 320 px nothing scrolls sideways and no tab label is cut, in either language
-      - At 768 px the island keeps the long name (cut with an ellipsis) and never covers the pill, in either language
+      - At 768 px the chip keeps the long name (cut with an ellipsis) and never covers the pill, Reports or the island, in either language
   - id: island
-    title: The You island names the profile with its ring, opens You › Profiles lit, a second press returns to the exact page, any tab leaves, and switching from Reports keeps Reports (MUT-426 D2, D7, D8)
+    title: The You island is the person only (an avatar), opens You › Account lit, a second press returns to the exact page, any tab leaves, and switching from Reports keeps Reports (MUT-426 D7, MUT-1389)
     tier: secondary
     paths:
       - src/hosted/shell/YouIsland.tsx
@@ -215,13 +217,13 @@ features:
       - Press the island
       - Press it again
       - Press it, then Received in the pill
-      - Open Reports from its corner icon, then switch profile from You › Profiles
+      - Open Reports from its corner icon, then switch profile from the profile chip's sheet
     expect:
-      - The island shows Nour Studio and the avatar ringed in the profile's colour, not current
-      - You › Profiles opens with from=clients and back= in the URL, and the island is aria-current
+      - The island is the avatar labelled You, not current; the profile's name is the chip's
+      - You › Account opens with from=clients and back= in the URL, the island is aria-current and the chip is gone
       - The second press lands back on that client, not the Clients list
       - Received leaves You and the island is no longer current
-      - Reports is aria-current on its icon, and switching profile lands on the other profile's home (MUT-657 E-3)
+      - The chip reads All profiles on the Glance; Reports is aria-current on its icon, and switching profile lands on the other profile's Reports
   - id: page-motion
     title: Going deeper slides forward, back slides the other way, mirrored in Arabic; the You page grows from the island; tabs cross-fade; drawers start no transition; reduced motion only cross-fades (MUT-426 D6)
     tier: secondary
@@ -256,15 +258,56 @@ features:
       - By default the pill's backdrop is blurred and its background see-through
       - With reduced transparency its backdrop-filter is none and its background opaque
   - id: keyboard
-    title: From the top of a page, Tab reaches Reports, Home, Income, Received, Spent, Clients, then the island, each with a visible focus ring; aria-current marks the lit tab, and the island on You (MUT-426)
+    title: From the top of a page, Tab reaches Reports, the profile chip, Home, Income, Received, Spent, Clients, then the island, each with a visible focus ring; aria-current marks the lit tab, and the island on You (MUT-426)
     tier: secondary
     paths:
       - src/hosted/shell/HostedShell.tsx
       - src/hosted/shell/YouIsland.tsx
       - src/hosted/hosted.css
     steps:
-      - Open Received and press Tab seven times
+      - Open Received and press Tab eight times
       - Press Enter on the island
     expect:
-      - Focus goes Reports, Owed, Paid, Spent, Clients, You · Nour Studio, each with a focus ring; only Paid is aria-current
+      - Focus goes Reports, the profile chip, Home, Income, Received, Spent, Clients, You, each with a focus ring; only Paid is aria-current
       - You opens and the island is aria-current
+  - id: profile-chip
+    title: The profile chip names the open profile and opens its sheet in one tap; the arrow keys walk the profiles, Escape returns focus to the chip, and switching keeps Spent (MUT-1389)
+    tier: secondary
+    tickets: [MUT-1389]
+    paths:
+      - src/hosted/shell/ProfileChip.tsx
+      - src/hosted/shell/ProfileSheet.tsx
+      - src/hosted/shell/profileSwitch.ts
+      - src/hosted/shell/ProfileDrawers.tsx
+      - src/hosted/shell/HostedShell.tsx
+      - src/hosted/data/profileRules.ts
+      - src/hosted/data/filters.ts
+      - src/hosted/hosted.css
+    steps:
+      - Open Spent on Nour Studio
+      - Press the profile chip
+      - Press the down arrow, then Tab past the last row
+      - Press Escape
+      - Open the chip and choose Nour Accounting
+      - On a 375px phone, open the chip
+    expect:
+      - The chip shows Nour Studio, aria-haspopup dialog, aria-expanded false
+      - The sheet opens in one tap; each profile carries one mark (a firm you are a member of says Member), and This profile, New profile and Manage profiles show
+      - The down arrow moves to the next profile and Tab stays in the sheet
+      - Escape closes the sheet and focus is on the chip
+      - Spent stays Spent on Nour Accounting
+      - The chip is at the start of the bottom bar, the sheet rises from the bottom and nothing scrolls sideways
+  - id: profiles-redirect
+    title: The old You › Profiles address opens the profile with the chip's sheet; the drawer keys still open their drawers (MUT-1389)
+    tier: secondary
+    tickets: [MUT-1389]
+    paths:
+      - src/hosted/router.tsx
+      - src/hosted/shell/youRoutes.ts
+      - src/hosted/shell/ProfileSheet.tsx
+    steps:
+      - Open /p/<id>/you/profiles
+      - Open ?newProfile and ?manageProfiles
+    expect:
+      - The address becomes /p/<id>?profiles=1 and the sheet is open
+      - New profile and Profiles open as drawers

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { HostedProfile } from '../../../api/client';
@@ -13,7 +14,7 @@ const uniformFile = vi.fn();
 const saveBlobAs = vi.fn();
 vi.mock('../../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../api/client')>();
-  return { ...real, api: { ...real.api, uniformFile: (...args: unknown[]) => uniformFile(...args) } };
+  return { ...real, api: { ...real.api, uniformFile: (...args: unknown[]) => uniformFile(...args), taxAuthorityStatus: async () => ({ state: 'none' }) } };
 });
 vi.mock('../../../data/download', async (importOriginal) => ({ ...(await importOriginal<object>()), saveBlobAs: (...args: unknown[]) => saveBlobAs(...args) }));
 
@@ -22,11 +23,13 @@ const PROFILE = { id: 'p1', name: 'Barmajiyat', timezone: 'Asia/Jerusalem', owne
 function show(language: 'en' | 'ar' = 'en', profile = PROFILE) {
   localStorage.setItem(PORTAL_LANGUAGE_KEY, language);
   render(
-    <HostedLanguageProvider>
-      <ToastProvider>
-        <UniformFileExport profile={profile} />
-      </ToastProvider>
-    </HostedLanguageProvider>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <HostedLanguageProvider>
+        <ToastProvider>
+          <UniformFileExport profile={profile} />
+        </ToastProvider>
+      </HostedLanguageProvider>
+    </QueryClientProvider>,
   );
 }
 

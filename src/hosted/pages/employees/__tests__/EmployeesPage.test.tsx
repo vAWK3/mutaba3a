@@ -77,15 +77,15 @@ describe('who gets Employees', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Employees' })).toBeInTheDocument();
   });
 
-  it('is gone where PAYROLL is off: no row, and the page goes back to Profiles', async () => {
+  it('is gone where PAYROLL is off: no row, and the page goes back to the profile', async () => {
     const { router } = portal({ features: [] });
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/you`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));
     expect(screen.queryByRole('link', { name: 'Employees' })).not.toBeInTheDocument();
   });
 
   it('is gone for a firm bookkeeper', async () => {
     const { router } = portal({ profileOver: { role: 'BOOKKEEPER', firm: true } });
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/you`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));
   });
 });
 

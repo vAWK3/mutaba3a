@@ -44,6 +44,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'offer-renewing-soon': { renewsOn: { year: 2027, month: 11, day: 12 }, listAmount: 29000, currency: 'ILS', manageLink: 'https://portal.example.test/?billing=true' },
   'card-failed': { updateLink: 'https://portal.example.test/?billing=true' },
   'card-failed-reminder': { daysLeft: 6, readOnlyAfter: true, updateLink: 'https://portal.example.test/?billing=true' },
+  'product-news': { month: { year: 2026, month: 12 }, subject: 'Receipts now read themselves', headline: 'This month', paragraphs: [['Scan a receipt and the amount, date and shop fill in.'], ['\u2022 Plans: ', { ltr: 'https://example.test/news' }]], offLink: 'https://portal.example.test/mail-off?mail=product-news#tok_ABC123def' },
   'comeback-offer': { stage: 'day-90', firstMonth: 900, listMonth: 2900, firstYear: 27000, listYear: 29000, currency: 'ILS', subscribeLink: 'https://portal.example.test/?billing=true&step=subscribe', offLink: 'https://portal.example.test/mail-off?mail=offers#tok_ABC123def' },
   'tax-authority-reconnect': { stage: 'soon', daysLeft: 6, profileName: 'Sader Studio', link: 'https://portal.example.test/p/sample-profile/you/invoicing' },
   'plan-change-scheduled': { plan: 'solo', changesOn: { year: 2026, month: 12, day: 15 }, manageLink: 'https://portal.example.test/?billing=true' },
@@ -69,9 +70,15 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'pilot-end-d1': PILOT_END_SAMPLE,
   'pilot-end-end': PILOT_END_SAMPLE,
   'pilot-end-grace-over': PILOT_END_SAMPLE,
+  'accountant-trial-ending': { plan: 'business', lastDay: { year: 2027, month: 3, day: 4 }, accountantName: 'Nasser & Co', link: 'https://portal.example.test/?billing=true&step=subscribe' },
+  'accountant-trial-ended': { plan: 'business', lastDay: { year: 2027, month: 3, day: 4 }, accountantName: 'Nasser & Co', link: 'https://portal.example.test/?billing=true&step=subscribe' },
+  'move-notice': { day: { year: 2026, month: 12, day: 12 }, from: '23:00', to: '00:15' },
   'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: 'https://portal.example.test/plans' },
   'receipt-email-no-plan': { plansLink: 'https://portal.example.test/plans' },
+  'invoice-copies-held': { held: 3, until: { year: 2027, month: 1, day: 1 }, plansLink: 'https://portal.example.test/plans' },
+  'paid-trial-welcome': { address: 'receipts@mtb3a.cloud' },
+  'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: 'https://portal.example.test/expenses/receipts' },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['Hello Samer,', 'Please send this period’s receipts.'], link: 'https://portal.example.test/messages/abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-messages#tok_ABC123def' },
   // MUT-618: a sign-in code, typed, never a link.
@@ -101,6 +108,11 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
 const OFFER = { percentOff: 50, endsOn: { year: 2027, month: 2, day: 1 } };
 /** Numbers a template may print, from its own count vars; anything else numeric is a defect. */
 const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
+  // MUT-1144: the receipts address is the one product address with a digit (the product's own name, not an amount).
+  'paid-trial-welcome': ['receipts@mtb3a.cloud'],
+  // MUT-1355: the trial's last day, named in the mail three days before it.
+  'accountant-trial-ending': [pilotDay({ year: 2027, month: 3, day: 4 }, 'en'), pilotDay({ year: 2027, month: 3, day: 4 }, 'ar')],
+  'upgrade-confirmed': ['receipts@mtb3a.cloud'],
   // MUT-1104 (ADR-388 override log): the pilot's last day, the day the tier stays to and the day Starter starts, the recap's counts and the offer's percent.
   ...Object.fromEntries(
     ['d30', 'd14', 'd7', 'd1', 'end', 'grace-over'].map((stage) => [
@@ -122,7 +134,11 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   'plan-change-scheduled': [mailDay({ year: 2026, month: 12, day: 15 }, 'en'), mailDay({ year: 2026, month: 12, day: 15 }, 'ar')],
   // MUT-534 (ADR-243, overriding ADR-159 §5): the come-back prices, longest first so none hides inside another.
   // '18' and the contact address (mtb3a) are in the sender's details (s.30A).
+  // MUT-1233: the issue's month and year, in the subject and the sender line.
+  'product-news': ['2026', '18', 'info@mtb3a.com'],
   'comeback-offer': ['₪290', '₪270', '₪29', '₪9', '18', 'info@mtb3a.com'],
+  // MUT-1212 (ADR-433): the move's day and its window (times, never a money date).
+  'move-notice': [mailDay({ year: 2026, month: 12, day: 12 }, 'en'), mailDay({ year: 2026, month: 12, day: 12 }, 'ar'), '23:00', '00:15'],
   // MUT-333 (ADR-188): the deletion day is the one date a mail may carry, in the mail's own language.
   'account-closing': [mailDay({ year: 2026, month: 11, day: 23 }, 'en'), mailDay({ year: 2026, month: 11, day: 23 }, 'ar')],
   // MUT-525 (ADR-237, overriding ADR-159 §5): a renewal notice must state its price and day.
@@ -146,6 +162,7 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   'receipt-sender-verify': ['72'],
   // MUT-1073: the month's count and cap (plan-limit data, never literals in copy), and the day held mail files.
   'receipt-email-cap-reached': ['50', mailDay({ year: 2027, month: 1, day: 1 }, 'en'), mailDay({ year: 2027, month: 1, day: 1 }, 'ar'), '2026'],
+  'invoice-copies-held': ['3', mailDay({ year: 2027, month: 1, day: 1 }, 'en'), mailDay({ year: 2027, month: 1, day: 1 }, 'ar')],
   // MUT-618 (ADR-256 D8): the code itself and its ten minutes; a code, never an amount or a date.
   'sign-in-code': ['482913', '10'],
   // MUT-710 (ADR-274 D5): the same as the sign-in code.
@@ -369,6 +386,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'offer-renewing-soon': { en: 'Your MTB3A first year ends on November 12, 2027', ar: 'تنتهي سنتك الأولى في متابعة يوم 12 تشرين الثاني 2027' },
   'card-failed': { en: "Your card didn't go through", ar: 'لم تنجح عملية الدفع ببطاقتك' },
   'card-failed-reminder': { en: 'Your card still isn’t going through', ar: 'ما زالت عملية الدفع ببطاقتك لا تنجح' },
+  'product-news': { en: 'פרסומת: Receipts now read themselves · December 2026', ar: 'פרסומת: Receipts now read themselves · كانون الأول 2026' },
   'comeback-offer': { en: 'פרסומת: Come back to MTB3A for ₪9 your first month', ar: 'פרסומת: عُد إلى متابعة بـ \u2068₪9\u2069 لشهرك الأول' },
   'accountant-invite': { en: 'Basel Sader shared “Sader Studio” with you on MTB3A', ar: 'Basel Sader يشاركك ملف «Sader Studio» في متابعة' },
   'firm-invite': { en: 'Rana Saleh invited you to “Saleh & Co” on MTB3A', ar: 'Rana Saleh يدعوك إلى «Saleh & Co» في متابعة' },
@@ -399,9 +417,15 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'pilot-end-d1': { en: 'Your pilot ends tomorrow', ar: 'تنتهي تجربتك غدًا' },
   'pilot-end-end': { en: 'Your pilot ends today', ar: 'تنتهي تجربتك اليوم' },
   'pilot-end-grace-over': { en: "You're now on Starter", ar: 'أنت الآن على برنامج البداية' },
+  'accountant-trial-ending': { en: 'Your free Business trial ends Thursday, March 4, 2027', ar: 'تجربتك المجانية لبرنامج تجاري تنتهي يوم الخميس، 4 آذار 2027' },
+  'accountant-trial-ended': { en: 'Your free trial ended', ar: 'انتهت تجربتك المجانية' },
+  'move-notice': { en: 'MTB3A will be unavailable on December 12, 2026, 23:00–00:15', ar: 'متابعة غير متاحة يوم 12 كانون الأول 2026 من 23:00 حتى 00:15' },
   'daily-checkin': { en: 'Paid for anything for work today?', ar: 'دفعت شيئًا للعمل اليوم؟' },
   'receipt-email-cap-reached': { en: "Receipts by email: December 2026's limit is reached", ar: 'اكتمل حدّ الإيصالات بالبريد لشهر كانون الأول 2026' },
   'receipt-email-no-plan': { en: 'Receipts by email is on paid plans', ar: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة' },
+  'invoice-copies-held': { en: 'Invoice copies waiting', ar: 'نسخ فواتير تنتظر' },
+  'paid-trial-welcome': { en: 'Welcome to MTB3A', ar: 'أهلًا بك في متابعة' },
+  'upgrade-confirmed': { en: 'Your plan is active', ar: 'خطتك فعّالة' },
   'receipt-email-gmail-confirm': { en: 'Gmail asks to confirm forwarding from office@studio.example', ar: 'يطلب Gmail تأكيد إعادة التوجيه من office@studio.example' },
   'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من Hadi Khatib' },
 };
@@ -617,7 +641,7 @@ describe('monthly-summary (MUT-535, ADR-259)', () => {
 
   it('shows each profile’s month per currency, never summed or converted, with its overview link', () => {
     expect(en.text).toContain('Sader Studio');
-    expect(en.text).toContain('Came in during November: ₪12,400 · $900');
+    expect(en.text).toContain('Received in November: ₪12,400 · $900');
     expect(en.text).toContain('Still owed: ₪3,200 · $450.50');
     expect(en.text).toContain('Overdue: ₪1,100 · $200 (3 entries)');
     expect(en.text).toContain('Open Sader Studio: https://portal.example.test/p/0b7d4f2e-6a1c-4c8e-9f3a-2d5b7e9c1a40');
@@ -636,7 +660,7 @@ describe('monthly-summary (MUT-535, ADR-259)', () => {
 
   it('names what is empty rather than leaving a row blank', () => {
     const empty = renderMail('monthly-summary', 'en', { ...vars, profiles: [{ ...vars.profiles[0]!, cameIn: [], overdue: [], overdueCount: 0 }] }, FRAME);
-    expect(empty.text).toContain('Came in during November: Nothing recorded');
+    expect(empty.text).toContain('Received in November: Nothing recorded');
     expect(empty.text).toContain('Overdue: Nothing overdue');
     const arEmpty = renderMail('monthly-summary', 'ar', { ...vars, profiles: [{ ...vars.profiles[0]!, owed: [], overdue: [], overdueCount: 0 }] }, FRAME);
     expect(arEmpty.text).toContain('المتأخر: لا شيء متأخر');
@@ -684,7 +708,7 @@ describe('the come-back offer is an advertisement (Communications Law s.30A)', (
   }
 
   it('no other mail carries a sender block or the advertisement label', () => {
-    for (const id of CUSTOMER_IDS.filter((t) => t !== 'comeback-offer')) {
+    for (const id of CUSTOMER_IDS.filter((t) => t !== 'comeback-offer' && t !== 'product-news')) {
       const mail = renderMail(id, 'en', SAMPLE[id] as never, FRAME);
       expect(mail.subject).not.toContain('פרסומת');
       expect(mail.html).not.toContain('data-sender');

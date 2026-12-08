@@ -122,7 +122,7 @@ describe('MUT-535: the monthly summary run', () => {
     expect(summary).toMatchObject({ month: '2026-11', sent: 1, incomplete: false });
     const [mail] = h.mailsTo(p.email);
     expect(mail!.subject).toBe('Your November in MTB3A');
-    expect(mail!.text).toContain('Came in during November: ₪12,400 · $900');
+    expect(mail!.text).toContain('Received in November: ₪12,400 · $900');
     expect(mail!.text).toContain('Still owed: ₪3,200');
     expect(mail!.text).toContain('Overdue: ₪3,200 (1 entry)');
     // MUT-657: the profile's home, opened on In & out (this month's money), not Owed

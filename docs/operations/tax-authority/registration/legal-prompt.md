@@ -19,7 +19,11 @@ Hebrew, ready to sign. Mark anything you can't settle from the facts given with 
   - It issues חשבונית עסקה (code 300), חשבונית מס (305), חשבונית מס/קבלה (320), חשבונית מס/זיכוי (330) and קבלה (400).
   - It requests allocation numbers, signs issued PDFs electronically and sends them by email or link.
   - It keeps double-entry books (being built) and exports the uniform file 1.31.
-  - It runs on Google Cloud. Backups are encrypted and stored outside Israel; an Israeli data region (me-west1) is planned.
+  - It runs on Google Cloud, region me-west1 (Tel Aviv, Israel): application servers, database, stored files and daily
+    backups (ADR-433, from the move MUT-1212). A weekly encrypted copy goes to Amazon Web Services, region il-central-1
+    (Tel Aviv, Israel), a different company and a different data centre; the encryption key is held by MTB3A only.
+  - Optional AI reading of a receipt (off until the business turns it on, paid plans): the image is processed by Google's
+    Vertex AI service in the EU, which keeps nothing. The books themselves stay in Israel.
 - **Customers:** businesses in Israel subscribe; Israeli customers contract with Narabnd. There is a free plan (3 documents
   a month, no Tax Authority connection).
 - **Simulator:** the uniform-file simulator run on 2026-12-03 (receipt 031220261230) passes every check except A000 field
@@ -47,8 +51,10 @@ Hebrew, ready to sign. Mark anything you can't settle from the facts given with 
    Appendix E (c)(2)? Can we register a stable "issuing core" version (1.0.0) and change the rest freely?
 4. **"תוכנה מגויירת."** The software was written by a UK company (Barmajiyat) for the Israeli rules and is licensed to
    Narabnd. Is that "an overseas manufacturer's software converted to Israeli law" (Form 511 section ז), or "no"?
-5. **Backups abroad.** Instruction 25(f) says records are kept "in Israel or the Area". Are encrypted backups outside
-   Israel acceptable? If not, what must move to me-west1?
+5. **Backups in Israel.** Instruction 25(a) says records are kept at the business's address or at another place in Israel
+   or the Area that it notified its assessing officer of in writing. Do the two Israeli places above (Google Cloud
+   me-west1, and a weekly copy at AWS il-central-1) meet it? Is a second cloud provider in Tel Aviv a "different place"?
+   Draft the notice letter a business sends its assessing officer (template: `notice-letter-he.md`).
 6. **Electronic documents (Instruction 18B).** For PDFs sent by email or link and signed with Narabnd's certificate:
    does the duty to give prior notice and to sign sit with the issuing business or with the software? What must the
    terms of service say?
@@ -56,5 +62,9 @@ Hebrew, ready to sign. Mark anything you can't settle from the facts given with 
    electronic register acceptable?
 8. **The company stamp.** The SHAAM security appendix's signature block asks for "חותמת + חתימה". Is a stamp legally
    required, or is it enough for an authorised signatory to sign with the company's name?
+
+9. **Receipt reading in the EU (MUT-732 lawyer Q9, MUT-1213).** For a business that turns on AI reading, one receipt image
+   is processed by Google's Vertex AI service in the EU, nothing stored there. The books stay in Israel. Is that
+   acceptable under Instruction 25 and the transfer regulations, or must AI reading stay off for Israeli businesses?
 
 Give the documents first, then the answers. For each answer, give a recommendation and the source it rests on.

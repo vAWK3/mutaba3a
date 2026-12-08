@@ -11,3 +11,10 @@ Real anonymised samples (spike-1068.md §7) go to `server/test/fixtures/inbound/
 MUT-1088 added `gmail-confirmation-he` (an RFC 2047 Subject and a base64 body), `gmail-confirmation-qp` (quoted-printable,
 a soft break inside the link) and `gmail-confirmation-foreign-link` (Google-signed, link on another host) with
 `.claude/designs/mut-1067/spike-1068/gen-mut1088.mjs`, signed under their own google.com selector `mut1088` (in dns.json).
+
+MUT-1257 regenerated the whole set (new keys, new `dns.json`) for the address `receipts@inbox.mtb3a.com`, and again for
+`receipts@mtb3a.cloud` once Cloudflare could not route the subdomain (the apex `mtb3a.com`'s mail is Microsoft 365's), with `run.mjs --write-fixtures <dir>` then `gen-mut1088.mjs <spikeDir> <dir>`.
+The UTF-8 fix above is now in the generator itself (`fixtures.mjs` builds every message as its UTF-8 bytes, `run.mjs`
+writes them as bytes). Two fixtures prove mail naming only the old `receipts@mtb3a.com` is not ours:
+`manual-gmail-old-address` (signed To names the old address: NOT_ADDRESSED) and `gmail-filter-forward-old-address`
+(`+caf_=receipts=mtb3a.com`: REFUSED, `caf_target_mismatch`).

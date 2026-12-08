@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { splitMessage, verifyDkim, makeResolver, signEnvelope, checkEnvelope } from './mail.mjs';
 import { attribute } from './attribute.mjs';
-import { buildFixtures, bigMessage, dnsStub } from './fixtures.mjs';
+import { buildFixtures, bigMessage, dnsStub, RCPT } from './fixtures.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 let failures = 0;
@@ -43,20 +43,20 @@ for (const f of fixtures) {
   const got = r.outcome === 'FILE' ? `FILE ${r.mode} ${r.sender}` : r.outcome === 'GMAIL_CONFIRMATION' ? `GMAIL_CONFIRMATION ${r.sender}` : r.outcome;
   check(f.name, got, f.expect, r.reason || f.note || '');
   if (outDir) {
-    fs.writeFileSync(path.join(outDir, `${f.name}.eml`), f.raw);
+    fs.writeFileSync(path.join(outDir, `${f.name}.eml`), Buffer.from(f.raw, 'binary'));
     fs.writeFileSync(path.join(outDir, `${f.name}.envelope.json`), JSON.stringify({ ...f.envelope, expect: f.expect, note: f.note }, null, 2) + '\n');
   }
 }
-const conf = await attribute(fixtures.find((f) => f.name === 'gmail-confirmation-en').raw, { from: 'x@google.com', to: 'receipts@mtb3a.com' }, ctx);
+const conf = await attribute(fixtures.find((f) => f.name === 'gmail-confirmation-en').raw, { from: 'x@google.com', to: RCPT }, ctx);
 check('confirmation code parsed', conf.code, '123456789');
 check('confirmation link parsed', String(conf.url).startsWith('https://mail-settings.google.com/mail/vf-'), true);
 
 // 3. Worker → API envelope signature
 console.log('\n# Worker envelope signature');
-const env = { ts: String(Date.now()), from: 'alice+caf_=receipts=mtb3a.com@gmail.com', to: 'receipts@mtb3a.com', size: '1234', messageIdHash: 'abc' };
+const env = { ts: String(Date.now()), from: `alice+caf_=${RCPT.replace('@', '=')}@gmail.com`, to: RCPT, size: '1234', messageIdHash: 'abc' };
 const sig = signEnvelope('s3cret', env);
 check('envelope ok', checkEnvelope('s3cret', env, sig, Date.now(), 1234), 'ok');
-check('envelope from swapped', checkEnvelope('s3cret', { ...env, from: 'mallory+caf_=receipts=mtb3a.com@gmail.com' }, sig), 'bad-signature');
+check('envelope from swapped', checkEnvelope('s3cret', { ...env, from: `mallory+caf_=${RCPT.replace('@', '=')}@gmail.com` }, sig), 'bad-signature');
 check('envelope replayed after 6 min', checkEnvelope('s3cret', env, sig, Date.now() + 6 * 60_000), 'stale');
 check('body swapped (size differs)', checkEnvelope('s3cret', env, sig, Date.now(), 999), 'size-mismatch');
 
@@ -67,7 +67,7 @@ for (const mb of [1, 10, 18.5]) {
   global.gc?.();
   const m0 = process.memoryUsage().rss;
   const t0 = performance.now();
-  const r = await attribute(raw, { from: 'alice@gmail.com', to: 'receipts@mtb3a.com' }, ctx);
+  const r = await attribute(raw, { from: 'alice@gmail.com', to: RCPT }, ctx);
   const ms = performance.now() - t0;
   console.log(`${(Buffer.byteLength(raw) / 1048576).toFixed(1).padStart(5)} MiB raw: ${r.outcome} ${r.mode ?? ''} in ${ms.toFixed(0)} ms, rss +${((process.memoryUsage().rss - m0) / 1048576).toFixed(0)} MiB`);
 }

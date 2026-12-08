@@ -4,7 +4,7 @@ import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, customerSummary, payment, receivable, type DueSeed } from '../../support/portalApi';
-import { openYou } from '../../support/you';
+import { openProfileSheet } from '../../support/you';
 
 /**
  * MUT-646: the invoicing setup (round 3, variant 2): the letterhead is the map of the five steps, each saved on its
@@ -28,9 +28,9 @@ test('set up issuing: three cards, then each step saved on its own until the let
   const paper = page.getByTestId('letterhead');
   const region = (n: number) => paper.getByRole('button', { name: new RegExp(`^Step ${n}:`) });
 
-  await step('Open You › Profiles on Nour Studio and choose Invoicing', async () => {
+  await step('Open the profile chip’s sheet on Nour Studio and choose Invoicing', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await openYou(page, 'profiles');
+    await openProfileSheet(page);
     const entry = page.getByRole('link', { name: /^Invoicing/ });
     await expect(entry).toContainText('Set up issuing tax invoices and receipts');
     await entry.click();
@@ -122,18 +122,18 @@ test('set up issuing: three cards, then each step saved on its own until the let
 });
 
 test('only a business profile whose owner issues documents has the way in', { tag: '@portal.invoicing.setup-hidden' }, async ({ page, step }) => {
-  await step('Open You › Profiles on a server where issuing is off for the person', async () => {
+  await step('Open the profile chip’s sheet on a server where issuing is off for the person', async () => {
     const off = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
     await off.open(page, `/p/${OFFICE_A}/payments`);
-    await openYou(page, 'profiles');
+    await openProfileSheet(page);
     await expect(page.getByRole('link', { name: /Manage profiles/ }).or(page.getByRole('button', { name: /Manage profiles/ }))).toBeVisible();
     await expect(page.getByRole('link', { name: /^Invoicing/ })).toHaveCount(0);
   });
 
-  await step("Open the invoicing page's address directly: back to You › Profiles", async () => {
+  await step("Open the invoicing page's address directly: back to the profile", async () => {
     const off = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
     await off.open(page, setupPath);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
   });
 });
 
@@ -299,7 +299,7 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     await page.getByTestId('issue-submit').click();
     await page.getByRole('link', { name: 'Issued documents' }).click();
     await page.getByRole('link', { name: /Payment request PR-0001/ }).click();
-    await expect(page.getByTestId('issued-status')).toHaveText('Paid in full');
+    await expect(page.getByTestId('issued-status')).toHaveText('Settled');
     await expect(page.getByTestId('payment-request-pay')).toHaveCount(0);
   });
 
@@ -389,14 +389,14 @@ test('attach an invoice issued elsewhere to an Owed and, by dropping it on its r
     await expect(page.getByTestId('external-attach')).toBeEnabled();
   });
 
-  await step('AC1 Attach: the entry shows "Issued elsewhere"; it opens with its number and date, and its file opens', async () => {
+  await step('AC1 Attach: the entry shows "Invoice 3382"; it opens with its number and date, and its file opens', async () => {
     await page.getByTestId('external-attach').click();
     const post = api.last('POST', /^\/v1\/issuing\/external-invoices$/);
     expect(Object.fromEntries(post!.query)).toEqual({ entryKind: 'OWED', entryId: owed.id, number: '3382', documentDate: '2026-10-12', filename: 'external-invoice.pdf' });
     expect(post!.raw?.subarray(0, 5).toString()).toBe('%PDF-');
     await expect(drawer).toHaveCount(0);
     const badge = page.getByTestId(`external-badge-${owed.id}`);
-    await expect(badge).toHaveText('Issued elsewhere');
+    await expect(badge).toHaveText('Invoice 3382');
     await badge.click();
     await expect(attached.getByRole('heading', { name: 'Invoice 3382' })).toBeVisible();
     await expect(attached).toContainText('Oct 12, 2026');
@@ -430,14 +430,14 @@ test('attach an invoice issued elsewhere to an Owed and, by dropping it on its r
     await expect(page.getByTestId(`external-badge-${paid.id}`)).toBeVisible();
   });
 
-  await step('Remove it: the Received offers Attach again; in Arabic the Owed reads "صادرة من جهة أخرى"', async () => {
+  await step('Remove it: the Received offers Attach again; in Arabic the Owed reads "الفاتورة 3382"', async () => {
     await page.getByTestId(`external-badge-${paid.id}`).click();
     await attached.getByTestId('external-remove').click();
     await expect(page.getByTestId(`external-attach-${paid.id}`)).toBeVisible();
     expect(api.last('DELETE', /^\/v1\/issuing\/external-invoices\//)).toBeTruthy();
     await api.open(page, `/p/${OFFICE_A}/receivables`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByTestId(`external-badge-${owed.id}`)).toHaveText('صادرة من جهة أخرى');
+    await expect(page.getByTestId(`external-badge-${owed.id}`)).toHaveText('الفاتورة 3382');
     await expectNoHorizontalOverflow(page);
   });
 });
@@ -593,6 +593,53 @@ test('a range with no documents still downloads a valid file, and the card says 
     await expect(card.getByRole('status')).toContainText('No documents in these dates.');
     expect(api.last('GET', /^\/v1\/issuing\/uniform-file$/)?.query.get('to')).toMatch(/-12-31$/);
   });
+});
+
+test('MUT-1321: a connected profile sends the period to the Tax Authority and reads its answer; unconnected profiles see no Send', { tag: '@portal.invoicing.uniform-file-send' }, async ({ page, step }) => {
+  const card = page.getByRole('region', { name: 'Uniform file (מבנה אחיד)' });
+  const send = card.getByRole('button', { name: 'Send to the Tax Authority' });
+
+  await step('Not connected: the card has Download and no Send', async () => {
+    const plain = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, invoicing: 'ready', taxAuthority: { plan: 'solo' } });
+    await plain.open(page, setupPath);
+    await expect(card.getByRole('button', { name: 'Download the file' })).toBeVisible();
+    await expect(send).toHaveCount(0);
+    expect(plain.last('POST', /uniform-file\/transmissions/)).toBeFalsy();
+  });
+
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, invoicing: 'ready', taxAuthority: { plan: 'solo', connected: true } });
+  await step('Connected: Send sits beside Download; one tap sends last year and lists it as Uploaded', async () => {
+    await api.open(page, setupPath);
+    await expect(send).toBeVisible();
+    await send.click();
+    const call = api.last('POST', /^\/v1\/issuing\/uniform-file\/transmissions$/);
+    expect(call?.body).toMatchObject({ from: expect.stringMatching(/-01-01$/), to: expect.stringMatching(/-12-31$/) });
+    await expect(card.getByText('Uploaded')).toBeVisible();
+    expect(await page.content()).not.toMatch(/signUrl|access_token|Bearer /);
+  });
+
+  await step('After the Tax Authority approves, the list reads Approved', async () => {
+    api.approveSends(OFFICE_A);
+    await api.open(page, setupPath);
+    await expect(card.getByText('Approved')).toBeVisible();
+  });
+});
+
+test('MUT-1321: a send the Tax Authority refuses shows its own reason in place', { tag: '@portal.invoicing.uniform-file-send-refused' }, async ({ page, step }) => {
+  const card = page.getByRole('region', { name: 'Uniform file (מבנה אחיד)' });
+  const cases = [
+    ['UNIFORM_FILE_TOO_LARGE', 'The file is too large to send.'],
+    ['UNIFORM_FILE_NO_PERMISSION', 'No permission for this business.'],
+    ['UNIFORM_FILE_NO_REQUIREMENT', 'No file is required for this business.'],
+  ] as const;
+  for (const [reason, message] of cases) {
+    await step(`${reason}: the card says "${message}"`, async () => {
+      const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, invoicing: 'ready', taxAuthority: { plan: 'solo', connected: true, sendRefusal: reason } });
+      await api.open(page, setupPath);
+      await card.getByRole('button', { name: 'Send to the Tax Authority' }).click();
+      await expect(card.getByRole('status')).toContainText(message);
+    });
+  }
 });
 
 // ---- MUT-660: documents due (To issue), Issue all, not for invoice, a client's documents preference ----
@@ -883,7 +930,7 @@ test('a number requested by hand is entered before issuing; the invoice number i
     await api.open(page, `/p/${OFFICE_A}/documents/issued`, 'ar');
     await page.getByTestId('issue-open').click();
     const ar = page.getByRole('dialog', { name: 'إصدار مستند' });
-    await ar.getByLabel('العميل').fill('Client 1');
+    await ar.getByLabel('الزبون').fill('Client 1');
     await page.getByRole('option', { name: /Client 1/ }).click();
     await ar.getByLabel('الوصف').fill('Annual retainer');
     await ar.getByRole('textbox', { name: 'السعر', exact: true }).fill('6000');
@@ -1075,7 +1122,7 @@ test('the first Owed for a client asks how documents are issued, once; a payment
 const issueSixThousand = async (page: import('@playwright/test').Page, language: 'en' | 'ar' = 'en') => {
   const drawer = page.getByRole('dialog', { name: language === 'ar' ? 'إصدار مستند' : 'Issue a document' });
   await page.getByTestId('issue-open').click();
-  await drawer.getByLabel(language === 'ar' ? 'العميل' : 'Client').fill('Client 1');
+  await drawer.getByLabel(language === 'ar' ? 'الزبون' : 'Client').fill('Client 1');
   await page.getByRole('option', { name: /Client 1/ }).click();
   await drawer.getByLabel(language === 'ar' ? 'الوصف' : 'Description').fill('Annual retainer');
   await drawer.getByRole('textbox', { name: language === 'ar' ? 'السعر' : 'Price', exact: true }).fill('6000');
@@ -1187,5 +1234,109 @@ test('on Solo the profile connects and a 6,000 invoice gets its allocation numbe
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice 1');
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).not.toHaveProperty('manualAllocation');
     await expect(page.getByText('100000001')).toBeVisible();
+  });
+});
+
+/**
+ * MUT-1296 (ADR-457): «We issue invoices in another system». Two Owed due a tax invoice on a ready profile; the switch
+ * on the setup page hides every Issue offer and To issue, keeps Attach, and turning it off brings them back.
+ */
+const ELSEWHERE_TOGGLE = 'We issue invoices in another system';
+const owedOne = receivable(21, { customerId: C1, gross: '1180.00' });
+const owedTwo = receivable(22, { customerId: C2, gross: '2360.00' });
+const elsewhereWorld = (on: boolean) =>
+  new FakeApi({
+    profiles: [{ ...office(OFFICE_A, 'Nour Studio'), issuesInvoicesElsewhere: on }],
+    clients: 2,
+    clientPreference: 'TAX_INVOICE_FIRST',
+    invoicing: 'ready',
+    receivables: [owedOne, owedTwo],
+    documentsDue: [owedOne, owedTwo].map((r, i) => ({ kind: 'TAX_INVOICE' as const, entry: { kind: 'owed' as const, id: r.id, number: `CHG-2026-00${21 + i}` }, customerId: r.customerId, amount: r.gross, date: daysAgo(5) })),
+  });
+
+test('turning on «We issue invoices in another system» hides To issue and every Issue offer; Attach stays', { tag: '@portal.invoicing.issues-elsewhere-on' }, async ({ page, step }) => {
+  const api = elsewhereWorld(false);
+
+  await step('Open the profile chip’s sheet › Invoicing and turn on «We issue invoices in another system»', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await openProfileSheet(page);
+    await page.getByRole('link', { name: /^Invoicing/ }).click();
+    await expect(page).toHaveURL(new RegExp(`${setupPath}$`));
+    const toggle = page.getByRole('switch', { name: ELSEWHERE_TOGGLE });
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(toggle).not.toHaveAttribute('aria-busy', 'true');
+    const patch = api.last('PATCH', new RegExp(`^/v1/profiles/${OFFICE_A}$`));
+    expect(patch?.body).toEqual({ issuesInvoicesElsewhere: true });
+    expect(patch?.headers['if-match']).toBe('1');
+  });
+
+  await step('Open Home: no To issue group', async () => {
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home' }).click();
+    await expect(page.getByRole('region', { name: 'Add' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'To issue' })).toHaveCount(0);
+  });
+
+  await step('Open Owed: no Issue tax invoice and no Not for invoice on its rows; Attach invoice stays', async () => {
+    await api.open(page, `/p/${OFFICE_A}/receivables`);
+    for (const r of [owedOne, owedTwo]) {
+      await expect(page.getByTestId(`external-attach-${r.id}`)).toBeVisible();
+      await expect(page.getByTestId(`issue-from-${r.id}`)).toHaveCount(0);
+      await expect(page.getByTestId(`nfi-mark-${r.id}`)).toHaveCount(0);
+    }
+  });
+
+  await step('Open Documents: no To issue tab', async () => {
+    await api.open(page, `/p/${OFFICE_A}/documents/issued`);
+    const tabs = page.getByRole('navigation', { name: 'Documents' });
+    await expect(tabs.getByRole('link', { name: 'Issued' })).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.getByRole('link', { name: 'To issue' })).toHaveCount(0);
+  });
+});
+
+test('saving income while «We issue invoices in another system» is on offers no Issue and no setup hint', { tag: '@portal.invoicing.issues-elsewhere-no-offer' }, async ({ page, step }) => {
+  const api = elsewhereWorld(true);
+  const income = page.getByRole('dialog', { name: 'New income' });
+  const toast = page.getByTestId('toast-live');
+
+  await step('With the switch on, add an Owed of 1,000 for Client 1 and save', async () => {
+    await api.open(page, `/p/${OFFICE_A}/receivables`);
+    await page.locator('[data-income-add]').click();
+    await income.getByLabel('Amount').fill('1000');
+    await income.getByLabel('Client').fill('Client 1');
+    await income.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
+    await income.getByRole('button', { name: 'Save income' }).click();
+    await expect(income).toHaveCount(0);
+  });
+
+  await step('The save toast has no Issue action and no Finish setting up invoicing', async () => {
+    await expect(toast).toContainText('Saved');
+    await expect(toast.getByRole('button', { name: 'Issue a tax invoice' })).toHaveCount(0);
+    await expect(toast.getByText('Finish setting up invoicing', { exact: false })).toHaveCount(0);
+  });
+});
+
+test('turning «We issue invoices in another system» off brings To issue and Issue tax invoice back', { tag: '@portal.invoicing.issues-elsewhere-off' }, async ({ page, step }) => {
+  const api = elsewhereWorld(true);
+
+  await step('Open the invoicing setup and turn the switch off', async () => {
+    await api.open(page, setupPath);
+    const toggle = page.getByRole('switch', { name: ELSEWHERE_TOGGLE });
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(toggle).not.toHaveAttribute('aria-busy', 'true');
+    expect(api.last('PATCH', new RegExp(`^/v1/profiles/${OFFICE_A}$`))?.body).toEqual({ issuesInvoicesElsewhere: false });
+  });
+
+  await step('Open Home: To issue · 2 is back', async () => {
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home' }).click();
+    await expect(page.getByRole('region', { name: 'To issue' })).toContainText('2 documents to issue');
+  });
+
+  await step('Open Owed: Issue tax invoice is back on both rows', async () => {
+    await api.open(page, `/p/${OFFICE_A}/receivables`);
+    for (const r of [owedOne, owedTwo]) await expect(page.getByTestId(`issue-from-${r.id}`)).toBeVisible();
   });
 });

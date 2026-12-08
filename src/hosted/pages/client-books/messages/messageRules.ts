@@ -59,6 +59,11 @@ const JERUSALEM_OFFSET = (instant: Date): number => {
   return (local.getTime() - utc.getTime()) / 60_000;
 };
 
+/** An instant's Jerusalem clock as `HH:mm` (24-hour). */
+export function jerusalemClock(iso: string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+}
+
 /** `2026-12-04` + `09:00` read as Jerusalem time, as an ISO instant. */
 export function jerusalemInstant(day: string, time: string): string {
   const [year, month, date] = day.split('-').map(Number);

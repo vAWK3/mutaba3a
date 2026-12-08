@@ -13,10 +13,17 @@ import type { LedgerStore } from './repositories/ports.js';
  *   profile's owner, so co-owners and accountants under a grant see what the owner's flag allows.
  * `partner_program`: the person is an approved partner (MUT-580, epic MUT-579): they have a /join link and the people
  *   who create an account through it are their referrals, while PARTNER_PROGRAM is on.
- * `email_receipts`: the person forwards receipts to receipts@mtb3a.com (MUT-1072, epic MUT-1067, launch stage 2), while
+ * `email_receipts`: the person forwards receipts to receipts@mtb3a.cloud (MUT-1072, epic MUT-1067, launch stage 2), while
  *   EMAIL_RECEIPTS is on. EMAIL_RECEIPTS_ALL_PAID opens it to everyone without the grant (stage 3).
+ * `invoice_inbox`: the invoice inbox (MUT-1294, ADR-448 decision 29) opens for the person, while INVOICE_INBOX is on.
+ *   INVOICE_INBOX_FOR_ALL opens it to everyone without the grant. Still only on profiles the inbox's gate opens.
+ * `invoice_inbox_off` (MUT-1339, override on ADR-448 decision 29): a DENY, not a grant. While the person holds it, the
+ *   invoice inbox and its copies address stay closed to them even with INVOICE_INBOX_FOR_ALL on (and the grant). Never
+ *   named in /v1/me's features. Existing items stay stored; removing the flag opens everything again.
+ * `trial_cap_90` (MUT-1352/MUT-1354, ADR-469): on a desk customer, the trial their accountant gives may run up to 90
+ *   days instead of 60, during the pilot window only. Read on the customer; never named in /v1/me's features.
  */
-export const FEATURES = ['agent_access', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts'] as const;
+export const FEATURES = ['agent_access', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export function isFeature(name: string): name is Feature {

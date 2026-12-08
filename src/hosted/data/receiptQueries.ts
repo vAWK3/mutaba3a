@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
 import { ApiError, api, apiErrorReason, type ApproveReceiptRequest, type ExpenseDetail, type ExpenseReceipt, type ReceiptDisposition, type ReceiptListItem } from '../api/client';
 import { profileKey } from '../session/me';
 import { useCursorList } from './queries';
 import { expenseKey, invalidateExpenses } from './expenseQueries';
 import { uploadExpenseReceipt, uploadLibraryReceipt } from './receiptUpload';
 import { BILLING_KEY } from './billingQueries';
+import { useSignedFile } from './signedFile';
 import type { ReceiptStatusFilter } from './filters';
+import type { ReceiptListFilters } from './receiptFilters';
+import { batchIdFor } from './booksCheckBatch';
 
 /**
  * The receipts library in the portal (MUT-260 over MUT-255's /v1/receipts): the gallery's pages, the counts that
@@ -17,8 +20,6 @@ import type { ReceiptStatusFilter } from './filters';
 export const RECEIPT_PAGE_LIMIT = 24;
 const COUNTS_STALE_MS = 60_000;
 const RECEIPT_STALE_MS = 30_000;
-/** A signed URL is used until a minute before it expires (D5). */
-const URL_MARGIN_MS = 60_000;
 
 export const receiptsKey = (profileId: string, ...rest: unknown[]) => profileKey(profileId, 'receipts', ...rest);
 export const receiptKey = (profileId: string, receiptId: string) => receiptsKey(profileId, 'one', receiptId);
@@ -39,6 +40,22 @@ export function useReceipts(profileId: string, status: ReceiptStatusFilter, limi
   return useCursorList<ReceiptListItem>(receiptsKey(profileId, 'list', status, limit), (cursor) =>
     api.listReceipts(profileId, { limit, ...(filingStatus ? { filingStatus } : {}), ...(cursor ? { cursor } : {}) }),
   );
+}
+
+/**
+ * MUT-1334: the gallery's pages under the date filters and sort (MUT-1335), with how many receipts match (`matchingCount`,
+ * on the first page). Each filter set caches on its own key, so changing a filter starts a fresh list.
+ */
+export function useReceiptsPage(profileId: string, status: ReceiptStatusFilter, filters: ReceiptListFilters) {
+  const filingStatus = filingStatusOf(status);
+  return useInfiniteQuery({
+    queryKey: receiptsKey(profileId, 'list', status, RECEIPT_PAGE_LIMIT, filters),
+    queryFn: ({ pageParam }) => api.listReceipts(profileId, { limit: RECEIPT_PAGE_LIMIT, ...(filingStatus ? { filingStatus } : {}), ...filters, ...(pageParam ? { cursor: pageParam } : {}) }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    select: (data) => ({ items: data.pages.flatMap((page) => page.items), matchingCount: data.pages[0]?.matchingCount ?? null }),
+    staleTime: 30_000,
+  });
 }
 
 /** A11: 404 (the library off, or signed out) and 503 (no bucket) both mean "not here", and are never retried. */
@@ -139,16 +156,17 @@ export function cachedListItem(queryClient: QueryClient, profileId: string, rece
  * minute before it expires; the disposition is part of the key, since an inline URL and an attachment URL differ.
  */
 export function useReceiptDownload(profileId: string, receiptId: string, disposition: ReceiptDisposition, enabled = true) {
-  return useQuery({
-    queryKey: receiptsKey(profileId, 'download', receiptId, disposition),
-    queryFn: () => api.libraryReceiptDownload(profileId, receiptId, disposition),
-    enabled,
-    staleTime: (query) => {
-      const expiresAt = query.state.data?.expiresAt;
-      return expiresAt ? Math.max(0, new Date(expiresAt).getTime() - Date.now() - URL_MARGIN_MS) : 0;
-    },
-    gcTime: RECEIPT_STALE_MS,
-  });
+  return useSignedFile(receiptsKey(profileId, 'download', receiptId, disposition), () => api.libraryReceiptDownload(profileId, receiptId, disposition), enabled);
+}
+
+/** MUT-1332: a receipt's server-made thumbnail (signed, inline), fetched only once its card is in view. */
+export function useReceiptThumbnail(profileId: string, receiptId: string, enabled = true) {
+  return useSignedFile(receiptsKey(profileId, 'download', receiptId, 'thumbnail'), () => api.libraryReceiptDownload(profileId, receiptId, 'inline', 'thumbnail'), enabled);
+}
+
+/** MUT-1143: the signed PDF of the email a receipt came from, fetched only while the viewer is open. */
+export function useReceiptOriginalEmail(profileId: string, receiptId: string, enabled = true) {
+  return useSignedFile(receiptsKey(profileId, 'original-email', receiptId), () => api.libraryReceiptOriginalEmail(profileId, receiptId), enabled);
 }
 
 /** The lists, the counts and single receipts; never the signed URLs, which stay valid (re-signing would reload every thumbnail). */
@@ -185,6 +203,22 @@ export function useDeleteReceipt(profileId: string, expenseId: string) {
   });
 }
 
+/**
+ * MUT-1328: a receipt on `expenseId` onto another expense of the profile, or back to To review (`to: null`). Both
+ * expenses, the expense list (its receipt marks) and the library refresh.
+ */
+export function useRefileReceipt(profileId: string, expenseId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ receiptId, to }: { receiptId: string; to: string | null }) => api.refileReceipt(profileId, receiptId, to),
+    onSuccess: (_receipt, { to }) => {
+      refreshExpenseReceipts(queryClient, profileId, expenseId);
+      if (to) void queryClient.invalidateQueries({ queryKey: expenseKey(profileId, to) });
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expenses') });
+    },
+  });
+}
+
 function refreshExpenseReceipts(queryClient: QueryClient, profileId: string, expenseId: string) {
   void queryClient.invalidateQueries({ queryKey: expenseKey(profileId, expenseId) });
   invalidateReceipts(queryClient, profileId);
@@ -200,6 +234,12 @@ export interface UploadOutcome {
   error: unknown | null;
 }
 
+export interface UploadResult {
+  outcomes: UploadOutcome[];
+  /** MUT-1062: the batch id the files carried, when the drop was a batch (three or more). */
+  batchId: string | undefined;
+}
+
 /**
  * Files upload one at a time (D9), each shown as an "Uploading…" card until it lands. Resolves with each file's
  * outcome; the list and counts refresh after every success, so a receipt appears under To review as soon as it is in.
@@ -208,7 +248,8 @@ export function useUploadReceipts(profileId: string) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<PendingUpload[]>([]);
 
-  const upload = async (files: File[]): Promise<UploadOutcome[]> => {
+  const upload = async (files: File[]): Promise<UploadResult> => {
+    const batchId = batchIdFor(files.length);
     const queued = files.map((file) => ({ file, key: crypto.randomUUID() }));
     setPending((current) => [...current, ...queued.map(({ file, key }) => ({ key, name: file.name }))]);
     const outcomes: UploadOutcome[] = [];
@@ -221,7 +262,7 @@ export function useUploadReceipts(profileId: string) {
         continue;
       }
       try {
-        await uploadLibraryReceipt(profileId, file, key);
+        await uploadLibraryReceipt(profileId, file, key, batchId);
         outcomes.push({ file, error: null });
         invalidateReceipts(queryClient, profileId);
         // MUT-731: a finished scan moves Starter's meter (Home's notice and Billing read it).
@@ -237,7 +278,7 @@ export function useUploadReceipts(profileId: string) {
         setPending((current) => current.filter((p) => p.key !== key));
       }
     }
-    return outcomes;
+    return { outcomes, batchId };
   };
 
   return { upload, pending, uploading: pending.length > 0 };

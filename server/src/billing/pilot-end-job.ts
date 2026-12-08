@@ -4,10 +4,13 @@ import { normalizeEmail } from '../auth/users.js';
 import { mailOffToken } from '../email/mail-off-token.js';
 import type { CalendarDay, MailOffer, Mailer, PilotEndMailVars, SendResult } from '../email/ports.js';
 import { unsubscribeHeaders, mailWanted } from '../email/unsubscribe.js';
+import { isQuietHours } from '../reminders/quiet-hours.js';
+import type { PushService } from '../push/service.js';
+import { daysBetween, todayIn } from '../dates.js';
 import type { Logger } from '../logger.js';
 import { ownedProfilesOf } from '../personal-profile.js';
-import type { EntitlementGrantRecord, LedgerStore, PilotEndCandidate, PilotEndNoticeInput, PilotEndNoticeOutcome, PilotEndNoticeStage, UserLocale } from '../repositories/ports.js';
-import { PILOT_GRACE_DAYS, PILOT_GRACE_OVER_SHOWN_DAYS, pilotGraceEndsAtOf, pilotLastDayOf, pilotStageOf, type PilotStage } from './pilot-end.js';
+import type { MailPrefs, EntitlementGrantRecord, LedgerStore, PilotEndCandidate, PilotEndNoticeInput, PilotEndNoticeOutcome, PilotEndNoticeStage, UserLocale } from '../repositories/ports.js';
+import { PILOT_TIMEZONE, PILOT_GRACE_DAYS, PILOT_GRACE_OVER_SHOWN_DAYS, pilotGraceEndsAtOf, pilotLastDayOf, pilotStageOf, type PilotStage } from './pilot-end.js';
 import { pilotRecipientsOf, type PilotRecipient } from './pilot-recipients.js';
 import { payingNow } from './pilot.js';
 import { pilotRecapFor } from './recap-read.js';
@@ -40,6 +43,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const WINDOW_AHEAD_MS = 32 * DAY_MS;
 const WINDOW_BEHIND_MS = (PILOT_GRACE_DAYS + PILOT_GRACE_OVER_SHOWN_DAYS + 2) * DAY_MS;
 const OFFER_STAGES: ReadonlySet<PilotEndNoticeStage> = new Set(['d7', 'd1', 'end']);
+/** MUT-1215 (ADR-440): the stages that also push, most urgent first. */
+export const PILOT_END_PUSH_PRIORITY: readonly PilotEndNoticeStage[] = ['d1', 'd7'];
 
 export type PilotEndSkip =
   | 'flag-off'
@@ -69,6 +74,19 @@ export interface PilotEndMailRow {
   outcome: SendResult['status'] | null;
 }
 
+export type PilotEndPushSkip = 'already-sent' | 'one-per-day' | 'topic-off' | 'quiet-hours';
+
+/** MUT-1215: the pilot_end push beside the mail (stages d7 and d1). Counts only. */
+export interface PilotEndPushSummary {
+  /** Pushed, or in a dry run would be. */
+  due: number;
+  sent: number;
+  /** Due, but no live phone (or only dead tokens): recorded `skipped/no-device`, tried again by the next run. */
+  noDevice: number;
+  failed: number;
+  skipped: Record<PilotEndPushSkip, number>;
+}
+
 export interface PilotEndMailSummary {
   dryRun: boolean;
   /** Creators looked at (a pilot ending in the window). */
@@ -81,6 +99,8 @@ export interface PilotEndMailSummary {
   skipped: Record<PilotEndSkip, number>;
   /** The time budget ran out; the next run continues. */
   incomplete: boolean;
+  /** MUT-1215: present when the run had a push service. */
+  push?: PilotEndPushSummary;
 }
 
 export interface PilotEndMailRunOptions {
@@ -100,6 +120,8 @@ export interface PilotEndMailRunOptions {
   budget: number;
   headroom: number;
   dryRun: boolean;
+  /** MUT-1215: the phone push for d7 and d1; absent or disabled = no push, the mail run is unchanged. */
+  push?: PushService;
   /** MUT-1105: the per-tester offer as a mail names it (percent and last day), or null; read from the coupon by the route. */
   offerFor?: (plan: 'solo' | 'business' | 'firm', pilotEndsAt: Date) => Promise<MailOffer | null>;
   elapsedMs?: () => number;
@@ -110,6 +132,13 @@ export interface PilotEndMailRunOptions {
 export function seriesGrantOf(grants: readonly EntitlementGrantRecord[]): EntitlementGrantRecord | null {
   const live = grants.filter((g) => g.revokedAt === null && g.expiresAt !== null);
   return [...live].sort((a, b) => b.expiresAt!.getTime() - a.expiresAt!.getTime() || b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null;
+}
+
+interface PushItem {
+  recipient: PilotRecipient;
+  grant: EntitlementGrantRecord;
+  stage: PilotEndNoticeStage;
+  mailPrefs: MailPrefs | undefined;
 }
 
 interface Item {
@@ -136,13 +165,14 @@ export async function runPilotEnd(options: PilotEndMailRunOptions): Promise<{ su
 
   // 1. Who gets what: one item per (recipient, creator's series), with the stop rules applied.
   const items: Item[] = [];
+  const pushItems: PushItem[] = [];
   const pending = new Map<string, Item[]>();
   for (const creator of candidates) {
     if (elapsed() > timeBudget) {
       incomplete = true;
       break;
     }
-    const decided = await planSeries(options, creator, rows);
+    const decided = await planSeries(options, creator, rows, pushItems);
     for (const item of decided) {
       const list = pending.get(item.recipient.userId) ?? [];
       list.push(item);
@@ -190,11 +220,12 @@ export async function runPilotEnd(options: PilotEndMailRunOptions): Promise<{ su
       await record(options, item, 'failed', 'error').catch(() => undefined);
     }
   }
-  return finish(options, rows, candidates.length, incomplete);
+  const push = options.push?.enabled ? await runPushes(options, options.push, pushItems) : undefined;
+  return finish(options, rows, candidates.length, incomplete, push);
 }
 
 /** One creator's series: the rows for everyone it tells, with the stop rules; the items still due are returned. */
-async function planSeries(options: PilotEndMailRunOptions, creator: PilotEndCandidate, rows: PilotEndMailRow[]): Promise<Item[]> {
+async function planSeries(options: PilotEndMailRunOptions, creator: PilotEndCandidate, rows: PilotEndMailRow[], pushItems: PushItem[]): Promise<Item[]> {
   const { store, now } = options;
   const grant = seriesGrantOf(creator.grants);
   const base = { creatorUserId: creator.userId, email: creator.email, locale: creator.locale, action: 'skip' as const, outcome: null };
@@ -216,6 +247,7 @@ async function planSeries(options: PilotEndMailRunOptions, creator: PilotEndCand
     const user = (await store.users.getById(recipient.userId))!;
     const row: PilotEndMailRow = { userId: recipient.userId, creatorUserId: creator.userId, email: user.email, locale: user.locale, role: recipient.role, grantId: grant.id, stage: mailStage, action: 'send', skip: null, outcome: null };
     rows.push(row);
+    if (PILOT_END_PUSH_PRIORITY.includes(mailStage)) pushItems.push({ recipient, grant, stage: mailStage, mailPrefs: user.mailPrefs });
     const mine = notices.filter((n) => n.userId === recipient.userId && n.grantId === grant.id && n.channel === 'MAIL');
     if (mine.some((n) => n.stage === mailStage && n.outcome === 'sent')) {
       skip(row, 'already-sent');
@@ -340,7 +372,57 @@ async function recordRaw(options: PilotEndMailRunOptions, userId: string, grantI
   await options.store.billing.recordPilotEndNotice(input);
 }
 
-function finish(options: PilotEndMailRunOptions, rows: PilotEndMailRow[], checked: number, incomplete: boolean): { summary: PilotEndMailSummary; rows: PilotEndMailRow[] } {
+/**
+ * MUT-1215 (ADR-440): the phone push for d7 and d1, to the creator and every co-owner, from the same plan as the mail
+ * (same stop rules: paid, revoked, covered). One push per person per day (d1 over d7), each stage once per person and
+ * grant (`pilot_end_notices`, channel PUSH, `sent` final). The series' own switch (`pilot-end`) also stops its push;
+ * a person with no live phone is not pushed (`skipped/no-device`, retried the next day while the stage lasts); never
+ * in 21:00-08:30 Jerusalem. Counts and the days left only; the app opens Billing on a tap.
+ */
+async function runPushes(options: PilotEndMailRunOptions, push: PushService, items: readonly PushItem[]): Promise<PilotEndPushSummary> {
+  const summary: PilotEndPushSummary = { due: 0, sent: 0, noDevice: 0, failed: 0, skipped: { 'already-sent': 0, 'one-per-day': 0, 'topic-off': 0, 'quiet-hours': 0 } };
+  const byUser = new Map<string, PushItem[]>();
+  for (const item of items) byUser.set(item.recipient.userId, [...(byUser.get(item.recipient.userId) ?? []), item]);
+  const notices = await options.store.billing.pilotEndNoticesOf([...byUser.keys()]);
+  for (const list of byUser.values()) {
+    const ranked = [...list].sort((a, b) => PILOT_END_PUSH_PRIORITY.indexOf(a.stage) - PILOT_END_PUSH_PRIORITY.indexOf(b.stage) || a.grant.id.localeCompare(b.grant.id));
+    const item = ranked[0]!;
+    summary.skipped['one-per-day'] += ranked.length - 1;
+    const userId = item.recipient.userId;
+    if (notices.some((n) => n.userId === userId && n.grantId === item.grant.id && n.channel === 'PUSH' && n.stage === item.stage && n.outcome === 'sent')) {
+      summary.skipped['already-sent']++;
+      continue;
+    }
+    if (!mailWanted(item.mailPrefs, 'pilotEnd')) {
+      summary.skipped['topic-off']++;
+      continue;
+    }
+    if (isQuietHours(PILOT_TIMEZONE, options.now)) {
+      summary.skipped['quiet-hours']++;
+      continue;
+    }
+    summary.due++;
+    if (options.dryRun) continue;
+    try {
+      const days = daysBetween(todayIn(PILOT_TIMEZONE, options.now), pilotLastDayOf(item.grant.expiresAt!));
+      const pushed = await push.notifyUser(userId, { kind: 'pilot_end', vars: { days }, data: { stage: item.stage } }, options.now);
+      const outcome: PilotEndNoticeOutcome = pushed.sent > 0 ? 'sent' : pushed.failed > 0 ? 'failed' : 'skipped';
+      if (outcome === 'sent') summary.sent++;
+      else if (outcome === 'failed') summary.failed++;
+      else summary.noDevice++;
+      await options.store.billing.recordPilotEndNotice({
+        id: randomUUID(), userId, grantId: item.grant.id, stage: item.stage, channel: 'PUSH', outcome, reason: outcome === 'skipped' ? 'no-device' : outcome === 'failed' ? 'push-failed' : null, at: options.now,
+      });
+    } catch (err) {
+      // One person's failure costs only their push; tomorrow's run tries again.
+      summary.failed++;
+      options.logger.error({ err, stage: item.stage }, 'pilot-end push failed for one person; the next run tries again');
+    }
+  }
+  return summary;
+}
+
+function finish(options: PilotEndMailRunOptions, rows: PilotEndMailRow[], checked: number, incomplete: boolean, push?: PilotEndPushSummary): { summary: PilotEndMailSummary; rows: PilotEndMailRow[] } {
   const reasons: PilotEndSkip[] = ['flag-off', 'paid', 'revoked', 'covered', 'not-in-stage', 'already-sent', 'one-per-day', 'topic-off', 'suppressed', 'budget', 'headroom'];
   const skipped = Object.fromEntries(reasons.map((r) => [r, rows.filter((row) => row.skip === r).length])) as Record<PilotEndSkip, number>;
   if (!options.store.billing.pilotEnd) skipped['flag-off'] = 1;
@@ -353,6 +435,7 @@ function finish(options: PilotEndMailRunOptions, rows: PilotEndMailRow[], checke
     notSent: rows.filter((r) => r.outcome !== null && r.outcome !== 'sent' && r.outcome !== 'duplicate').length,
     skipped,
     incomplete,
+    ...(push ? { push } : {}),
   };
   options.logger.info({ pilotEndMail: summary }, options.dryRun ? 'pilot-end mail dry run' : 'pilot-end mail run');
   return { summary, rows };

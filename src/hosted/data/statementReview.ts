@@ -1,4 +1,3 @@
-import { currencyExponent } from '../../lib/utils';
 import type { StatementChoicesRequest, StatementRead, StatementTransaction, StatementUndecidedRow } from '../api/client';
 
 /**
@@ -211,13 +210,4 @@ export type FailureKey = 'unreadable' | 'too_large' | 'too_many_rows' | 'generic
 export function failureKeyOf(failReason: string | null): FailureKey {
   if (failReason === 'unreadable' || failReason === 'too_large' || failReason === 'too_many_rows') return failReason;
   return 'generic';
-}
-
-/** A minor-unit string (as the API sends it) as a canonical decimal string; string arithmetic only (hosted-portal.md §7.3). */
-export function minorStringToDecimal(minor: string, currency: StatementTransaction['currency'], negative = false): string {
-  const exponent = currencyExponent(currency);
-  const digits = minor.replace(/^-/, '').replace(/^0+(?=\d)/, '').padStart(exponent + 1, '0');
-  const zero = /^0+$/.test(digits);
-  const sign = negative && !zero ? '-' : '';
-  return exponent === 0 ? `${sign}${digits}` : `${sign}${digits.slice(0, -exponent)}.${digits.slice(-exponent)}`;
 }

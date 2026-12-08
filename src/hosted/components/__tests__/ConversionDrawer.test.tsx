@@ -7,6 +7,7 @@ import { HostedLanguageProvider } from '../../i18n/HostedLanguageProvider';
 import { ToastProvider } from '../Toast';
 import { ConversionDrawer } from '../ConversionDrawer';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
+import { unnamedControls } from '../../__tests__/a11yNames';
 
 // The portal opens in Arabic until a person chooses (MUT-209); these cases speak English, so choose it as a person would
 beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
@@ -43,6 +44,13 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ConversionDrawer (hosted)', () => {
+  it('MUT-895: names every field, so both amounts are found by their labels', async () => {
+    renderDrawer();
+    await screen.findByText('Log exchange');
+    await screen.findAllByPlaceholderText('0.00');
+    expect(unnamedControls()).toEqual([]);
+  });
+
   it('renders the create form with both amount inputs in decimal-text mode', async () => {
     renderDrawer();
     await screen.findByText('Log exchange');

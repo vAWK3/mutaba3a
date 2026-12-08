@@ -1,0 +1,109 @@
+import type { JsonObject, UserLocale } from '../repositories/ports.js';
+import type { SupportPriorityLevel } from './clock.js';
+import type { SupportCategory } from './priority.js';
+import type { SupportSettingsRecord } from './settings.js';
+
+/** MUT-1240 (epic MUT-1238, ADR-470): the support desk's records and its repository port (memory and Postgres). */
+export type SupportStatus = 'open' | 'waiting_on_person' | 'closed';
+export type SupportOutcome = 'product_fix' | 'guide' | 'answer';
+export type SupportChannel = 'web' | 'ios' | 'android' | 'email';
+export type SupportAuthorKind = 'person' | 'staff' | 'system';
+export type SupportMessageKind = 'message' | 'reply' | 'note';
+
+export const SUPPORT_STATUSES = ['open', 'waiting_on_person', 'closed'] as const satisfies readonly SupportStatus[];
+export const SUPPORT_OUTCOMES = ['product_fix', 'guide', 'answer'] as const satisfies readonly SupportOutcome[];
+export const SUPPORT_CHANNELS = ['web', 'ios', 'android', 'email'] as const satisfies readonly SupportChannel[];
+
+export interface SupportThreadRecord {
+  id: string;
+  userId: string | null;
+  organizationId: string | null;
+  requesterEmail: string | null;
+  locale: UserLocale;
+  category: SupportCategory;
+  priority: SupportPriorityLevel;
+  status: SupportStatus;
+  outcome: SupportOutcome | null;
+  ownerId: string | null;
+  channel: SupportChannel;
+  context: JsonObject | null;
+  replyBy: Date;
+  firstReplyAt: Date | null;
+  lastMessageAt: Date;
+  personSeenAt: Date | null;
+  nudgedAt: Date | null;
+  lateNudgedAt: Date | null;
+  incidentLink: string | null;
+  closedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface SupportMessageRecord {
+  id: string;
+  threadId: string;
+  authorKind: SupportAuthorKind;
+  authorUserId: string | null;
+  kind: SupportMessageKind;
+  body: string;
+  draftUsed: boolean;
+  createdAt: Date;
+}
+
+export type NewSupportThread = Omit<SupportThreadRecord, 'id' | 'updatedAt' | 'firstReplyAt' | 'personSeenAt' | 'nudgedAt' | 'lateNudgedAt' | 'closedAt' | 'outcome' | 'ownerId' | 'status'>;
+export type NewSupportMessage = Omit<SupportMessageRecord, 'id' | 'threadId'>;
+
+/** The thread fields a write may change (absent = unchanged; null = cleared). */
+export type SupportThreadPatch = Partial<Pick<SupportThreadRecord, 'status' | 'outcome' | 'ownerId' | 'priority' | 'replyBy' | 'firstReplyAt' | 'lastMessageAt' | 'personSeenAt' | 'nudgedAt' | 'lateNudgedAt' | 'closedAt'>>;
+
+export interface SupportQueueFilter {
+  /** Only threads this operator owns. */
+  ownerId?: string;
+  unassigned?: boolean;
+  priority?: SupportPriorityLevel;
+  statuses: readonly SupportStatus[];
+  limit: number;
+  /** Keyset: the last row of the previous page (reply-by ascending, then id). */
+  after: { replyBy: Date; id: string } | null;
+}
+
+export interface SupportSavedReplyRecord {
+  id: string;
+  title: string;
+  body: Partial<Record<UserLocale, string>>;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface SupportStaffName {
+  userId: string;
+  supportName: string | null;
+  displayName: string;
+  email: string;
+}
+
+export type SupportSettingsInput = Omit<SupportSettingsRecord, 'updatedAt'>;
+
+export interface SupportRepository {
+  createThread(input: { thread: NewSupportThread; message: NewSupportMessage }): Promise<{ thread: SupportThreadRecord; message: SupportMessageRecord }>;
+  getThread(id: string): Promise<SupportThreadRecord | null>;
+  /** A person's own threads, latest message first; keyset after (lastMessageAt, id). */
+  listMine(input: { userId: string; limit: number; after: { lastMessageAt: Date; id: string } | null }): Promise<SupportThreadRecord[]>;
+  /** The staff queue: reply-by ascending, then id. */
+  queue(filter: SupportQueueFilter): Promise<SupportThreadRecord[]>;
+  /** Oldest first. Without `includeNotes`, staff notes are left out (the person's view). */
+  messages(threadId: string, options: { includeNotes: boolean }): Promise<SupportMessageRecord[]>;
+  /** One transaction: the message and the thread's patch, together. Null when the thread is gone. */
+  appendMessage(input: { threadId: string; message: NewSupportMessage; patch: SupportThreadPatch }): Promise<{ thread: SupportThreadRecord; message: SupportMessageRecord } | null>;
+  updateThread(id: string, patch: SupportThreadPatch, at: Date): Promise<SupportThreadRecord | null>;
+  /** Claims the hour's audited read (plan D4): true when this operator had no claimed read of the thread since `since`. */
+  claimView(input: { threadId: string; operatorUserId: string; at: Date; since: Date }): Promise<boolean>;
+  settings(): Promise<SupportSettingsRecord>;
+  saveSettings(input: SupportSettingsInput, at: Date): Promise<SupportSettingsRecord>;
+  savedReplies(): Promise<SupportSavedReplyRecord[]>;
+  createSavedReply(input: { title: string; body: Partial<Record<UserLocale, string>>; at: Date }): Promise<SupportSavedReplyRecord>;
+  deleteSavedReply(id: string): Promise<boolean>;
+  /** The names staff replies show (plan D2). Unknown ids are left out. */
+  staffNames(userIds: readonly string[]): Promise<SupportStaffName[]>;
+  setSupportName(userId: string, name: string | null): Promise<void>;
+}
