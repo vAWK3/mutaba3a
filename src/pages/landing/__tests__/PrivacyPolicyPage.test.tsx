@@ -597,8 +597,8 @@ describe('PrivacyPolicyPage writing to support (MUT-1238)', () => {
     expect(headings[headings.indexOf('How we time tips and notices') + 1]).toBe('Writing to support');
     const support = sectionOf('Writing to support');
     expect(support).toContain('24 months after its last message');
-    expect(support).toContain('a screenshot for 12 months');
-    expect(support).toContain('When your account is deleted, your threads and screenshots are deleted with it');
+    expect(support).not.toMatch(/screenshot/i);
+    expect(support).toContain('When your account is deleted, your threads are deleted with it');
     expect(support).toContain('holds no amount, name or document');
     expect(support).toContain("Anthropic's AI model");
     expect(support).toContain('your documents are never sent');
@@ -608,7 +608,7 @@ describe('PrivacyPolicyPage writing to support (MUT-1238)', () => {
     renderPage('ar');
     const support = sectionOf('عند مراسلة الدعم');
     expect(support).toContain('24 شهرًا');
-    expect(support).toContain('12 شهرًا');
+    expect(support).not.toContain('لقطة');
     expect(support).toContain('عند حذف حسابك');
     expect(support).toContain('Anthropic');
   });
