@@ -39,6 +39,7 @@
 - **Firm:** a row in the chip sheet's This profile (`hosted.shell.chip.firm`).
 - **Tests:** `destinations`, `roleAccess`, `specialItems`, `incomeTabsFor`, `SpecialCorner`, `ProfileSheet` (Firm row), `HostedShell`, `IncomeInvoices`, vocabulary; release-qa `portal.shell.special-menu` and the pill, tab and Groups steps of the specs that used the old pill.
 - **Left:** the Customers page's heading is still «Clients» in English; Accounting file row waits for MUT-1162; the Flutter icon mirror of `special.svg` is the phone repo's.
+
 ## 2026-12-08 — Projects (server), partial and dark behind PROJECTS_V2 (MUT-1456, epic MUT-1404, ADR-475), API 1.329.0-mut1456
 **Partial (Basel, 2026-12-08: postpone projects behind a flag, merge what is built).** Off (the default), projects act exactly as before. On main: migration `20261208120000_mut1456_project_fields` (additive only: `projects.startOn/endOn/notes`, empty `mut1456_group_project_map`, `projects_active_list_idx`). Not on main (branch `feature/mut-1456-projects-full`): the nullable customer/currency and groups → projects data migration, the no-customer name index, `projects:migrate-groups`, the local groups step. The list below is the full build; the schema-dependent parts wait for that branch.
 **Why:** Basel's model A: one Project holds income, payments and expenses with or without a customer; expense groups and matters merge into it.
