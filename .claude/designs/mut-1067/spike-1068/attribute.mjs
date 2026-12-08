@@ -1,7 +1,7 @@
 // MUT-1068 spike: the D3 "who sent it" rules, as proposed in spike-1068.md §4.
 import { splitMessage, unfold, firstHeader, allHeaders, verifyDkim, verifyArc, dmarc, cloudflareVerdict, fromAddress, orgDomain } from './mail.mjs';
 
-export const RECEIPTS_ADDRESS = 'receipts@inbox.mtb3a.com'; // MUT-1257
+export const RECEIPTS_ADDRESS = 'receipts@mtb3a.cloud'; // MUT-1257
 const GMAIL_DOMAINS = new Set(['gmail.com', 'googlemail.com']);
 
 export function normaliseAddress(addr) {

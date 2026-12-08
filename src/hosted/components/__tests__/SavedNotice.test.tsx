@@ -72,6 +72,20 @@ describe('SavedNotice', () => {
     expect(screen.queryByText('Expense saved')).not.toBeInTheDocument();
   });
 
+  it('a save that went through the save confirmation adds no "Saved" strip for a row in sight, but still offers Show (MUT-628)', () => {
+    notice();
+    act(() => {
+      const store = useSavedFlashStore.getState();
+      store.registerList('list');
+      store.markSaved(flash({ confirmed: true }));
+      store.reportSettled('list', ['e-9'], true);
+    });
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(useSavedFlashStore.getState().flashIds).toEqual(['e-9']); // the row still tints
+    unclaimed(flash({ ids: ['e-10'], confirmed: true }));
+    expect(screen.getByRole('status')).toHaveTextContent('Expense saved');
+  });
+
   it('hides the claimed flash after FLASH_MS', () => {
     vi.useFakeTimers();
     notice();

@@ -28,7 +28,10 @@ import configFn, {
   withPageMeta,
   isProductionBuild,
   telemetryGate,
+  websiteCsp,
+  websiteHeaders,
 } from '../../vite.config';
+import { POSTHOG_HOST } from '../../src/lib/analytics/posthogHost';
 import { readFileSync } from 'node:fs';
 import {
   HONEYPOT_FIELD,
@@ -162,6 +165,34 @@ describe('vite.config', () => {
       const override = JSON.stringify({ portal: 'http://127.0.0.1:5183', portalOrigin: 'http://127.0.0.1:5188' });
       expect(() => carryOverBuild(hosts({}), override, { release: true })).toThrow(/MUTABA3A_CARRY_OVER/);
       expect(carryOverBuild(hosts({}), JSON.stringify({ portal: 'https://old.example', portalOrigin: 'https://app.example' }), { release: true }).portalOrigin).toBe('https://app.example');
+    });
+  });
+
+  describe('website CSP (MUT-545, WX-4)', () => {
+    const csp = websiteCsp('https://app.placeholder.example');
+    const directive = (name: string) => csp.split('; ').find((d) => d.startsWith(`${name} `));
+
+    it('runs only its own scripts and is never framed', () => {
+      expect(directive('default-src')).toBe("default-src 'self'");
+      expect(directive('script-src')).toBe("script-src 'self'");
+      expect(directive('object-src')).toBe("object-src 'none'");
+      expect(directive('base-uri')).toBe("base-uri 'self'");
+      expect(directive('frame-ancestors')).toBe("frame-ancestors 'none'");
+      expect(directive('form-action')).toBe("form-action 'self'");
+    });
+
+    it('connects only to itself, the portal (self-service, partner terms), PostHog EU and the Sentry EU ingest', () => {
+      expect(directive('connect-src')).toBe(`connect-src 'self' https://app.placeholder.example ${POSTHOG_HOST} ${SENTRY_INGEST_ORIGIN}`);
+    });
+
+    it('allows the prerendered pages\' style attributes', () => {
+      expect(directive('style-src')).toBe("style-src 'self' 'unsafe-inline'");
+    });
+
+    it('is emitted as Netlify _headers for every page of the web build only, from the configured portal', () => {
+      expect(websiteHeaders('https://app.placeholder.example')).toBe(`/*\n  Content-Security-Policy: ${csp}\n`);
+      expect(pluginNames(resolve('web').plugins)).toContain('mutaba3a:website-headers');
+      expect(pluginNames(resolve('hosted').plugins)).not.toContain('mutaba3a:website-headers');
     });
   });
 

@@ -91,8 +91,10 @@ export function describeLedgerStoreSecurityContract(name: string, makeStore: () 
       const on = await person(store);
       const plain = await person(store);
       for (const user of [off, on]) {
-        const [m] = await store.memberships.listByUser(user.id);
-        await store.issuing.putTaxConnection({ organizationId: m!.organizationId, environment: 'sandbox', accessTokenSealed: 'x', accessExpiresAt: at(1), refreshTokenSealed: null, refreshExpiresAt: at(1), connectedByUserId: user.id, connectedAt: at(1) });
+        // Both of the person's profiles issue: their two memberships share one timestamp, so which one lists first is not fixed.
+        for (const m of await store.memberships.listByUser(user.id)) {
+          await store.issuing.putTaxConnection({ organizationId: m.organizationId, environment: 'sandbox', accessTokenSealed: 'x', accessExpiresAt: at(1), refreshTokenSealed: null, refreshExpiresAt: at(1), connectedByUserId: user.id, connectedAt: at(1) });
+        }
       }
       await store.twoFactor.enable({ userId: on.id, method: 'email', totpSecretSealed: null, lastUsedStep: null, recoveryDigests: [], at: at(2), keepSessionId: null, audit: [] });
       const people = await store.twoFactor.issuingOwnersWithoutTwoFactor();

@@ -236,6 +236,14 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       expect((await store.usage.countersFor(`user:${acc.id}`, ['2026-12'])).find((c) => c.meter === 'ACCT_MESSAGES')?.count).toBe(2);
     });
 
+    it('MUT-1405: a send already written (only held rows left) is not taken again by the stale rule', async () => {
+      const store = await makeStore();
+      const acc = await person(store, 'Hadi');
+      const a = await person(store);
+      const { send } = await materialized(store, acc.id, [a]);
+      expect(own(await store.accountantMessages.claimDue({ now: plus(11 * MIN), staleBefore: plus(MIN), limit: ALL }), [send.id])).toEqual([]);
+    });
+
     it('two dispatchers never hold the same delivery; a finished send is SENT', async () => {
       const store = await makeStore();
       const acc = await person(store, 'Hadi');
@@ -278,6 +286,29 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       expect(first.map((d) => [d.channel, d.attempts])).toEqual([['EMAIL', 1]]);
       const second = own(await store.accountantMessages.claimDeliveries({ now: plus(10 * 3_600_000 + 6 * MIN), leaseUntil: plus(11 * 3_600_000), limit: ALL }), [m.id]);
       expect(second.map((d) => [d.channel, d.attempts])).toEqual([['EMAIL', 2]]);
+    });
+
+    it('pendingPushTimes: only this reader\'s held PUSH rows, oldest first, an overdue one at `from`, nothing beyond `to`', async () => {
+      const store = await makeStore();
+      const acc = await person(store, 'Hadi');
+      const a = await person(store);
+      const b = await person(store);
+      const send = await created(store, acc.id, [a.bookId, b.bookId]);
+      await store.accountantMessages.claimDue({ now: T0, staleBefore: plus(-10 * MIN), limit: ALL });
+      const held = (notBefore: Date | null, channel: 'PUSH' | 'EMAIL' = 'PUSH', status: 'PENDING' | 'SENT' = 'PENDING') => ({ channel, status, reason: null, notBefore });
+      const late = plus(5 * 3_600_000);
+      const soon = plus(2 * 3_600_000);
+      // One delivery per channel per message (the table's key): a sent push is the `sent` message below, a held one is `late`.
+      const mine = message(a.bookId, a.id, 'x', [held(late), held(soon, 'EMAIL')]);
+      const sent = message(a.bookId, a.id, 'z', [held(plus(-MIN), 'PUSH', 'SENT')]);
+      const other = message(b.bookId, b.id, 'w', [held(soon)]);
+      await store.accountantMessages.materialize({ sendId: send.id, messages: [mine, sent, other], usage: { stamp: stamp(acc.id), cap: null, organizationIds: [a.bookId, b.bookId] }, at: T0 });
+      const window = { from: plus(MIN), to: plus(24 * 3_600_000) };
+      expect(await store.accountantMessages.pendingPushTimes(a.id, window)).toEqual([late]);
+      expect(await store.accountantMessages.pendingPushTimes(b.id, window)).toEqual([soon]);
+      // Overdue (its time passed, not yet sent) counts at `from`; beyond `to` it is not planned yet.
+      expect(await store.accountantMessages.pendingPushTimes(a.id, { from: plus(6 * 3_600_000), to: plus(7 * 3_600_000) })).toEqual([plus(6 * 3_600_000)]);
+      expect(await store.accountantMessages.pendingPushTimes(a.id, { from: plus(MIN), to: plus(3_600_000) })).toEqual([]);
     });
 
     it('retry: only that client\'s FAILED rows, never a suppressed one; others untouched', async () => {

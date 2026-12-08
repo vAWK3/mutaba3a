@@ -111,3 +111,27 @@ export async function recordConsentAnswer(
 export async function recordServerPush(store: Pick<LedgerStore, 'moments'>, input: { userId: string; entry: MomentEntry; at: Date; clientEventId: string }, logger: Reporter | null = null): Promise<void> {
   await recordQuietly(store, [ledgerRow({ userId: input.userId, entry: input.entry, kind: 'sent', channel: 'push_server', at: input.at, clientEventId: input.clientEventId })], logger);
 }
+
+/**
+ * MUT-1233: the monthly product-news email went to these people. One `sent` row, channel `email`, per person and month, for the
+ * record only: the moments budget counts shown in-app moments and sent pushes, never email, so nothing is spent. The moment id
+ * `news.product` is not a catalog entry (nothing chooses it); the class is the nearest one, `commercial`, and the id is
+ * idempotent (`news:<month>:<user>`), so a re-run writes nothing new.
+ */
+export const PRODUCT_NEWS_MOMENT_ID = 'news.product';
+export async function recordProductNewsSent(store: Pick<LedgerStore, 'moments'>, sends: ReadonlyArray<{ userId: string; month: string; at: Date }>, logger: Reporter | null = null): Promise<void> {
+  const rows: MomentEventRecord[] = sends.map((s) => ({
+    userId: s.userId,
+    profileId: null,
+    momentId: PRODUCT_NEWS_MOMENT_ID,
+    class: 'commercial',
+    kind: 'sent',
+    channel: 'email',
+    answer: null,
+    interrupting: false,
+    at: s.at,
+    clientEventId: `news:${s.month}:${s.userId}`,
+    meta: { month: s.month },
+  }));
+  await recordQuietly(store, rows, logger);
+}

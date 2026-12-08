@@ -8,6 +8,8 @@
  * token), and the services' OpenAPI specs (invoices_v2.json, invoicedecisionapi_v1.json).
  */
 
+import { chunkPlan, maxBytesOf } from './upload-plan.js';
+
 export interface TaxAuthorityTokens {
   accessToken: string;
   /** Seconds the access token lives (about 10 minutes). */
@@ -63,6 +65,47 @@ export type ApprovalAnswer =
 
 export type DecisionChoice = 'CANCEL' | 'CONTINUE' | 'FURTHER_OBJECTION';
 
+/** MUT-1321: the unified-structure file services (guide "שידור קובץ במבנה אחיד"). */
+export interface UploadLinksRequest {
+  /** מספר תיק העוסק (the business's file number). */
+  caseNumber: number;
+  startPeriod: string;
+  endPeriod: string;
+  /** Only when an accountant acts for the business. */
+  representatorCompanyId?: number;
+}
+
+/** One file the Tax Authority will take. The signed link is a bearer secret: it never leaves the server and is never logged. */
+export interface UploadLink {
+  fileName: string;
+  signUrl: string;
+  fileUniqueId: string;
+  headers: Record<string, string>;
+}
+
+export type UploadLinksAnswer =
+  | { kind: 'links'; uniqueId: string; files: UploadLink[] }
+  | { kind: 'no_requirement' }
+  | { kind: 'no_permission' }
+  | { kind: 'unauthorized' }
+  | { kind: 'refused'; message: string | null }
+  | { kind: 'unavailable' };
+
+export type UploadAnswer = { kind: 'done' } | { kind: 'too_large' } | { kind: 'failed'; status: number | null };
+
+export type FileState = 'Uploaded' | 'Approved' | 'Rejected';
+
+/** One file's turn in a status answer. The API answers 200 even when an item failed, so each carries its own error. */
+export interface FileStatusItem {
+  fileUniqueId: string;
+  status: FileState | null;
+  description: string | null;
+  errorCode: number | null;
+  errorMessage: string | null;
+}
+
+export type FileStatusAnswer = { kind: 'statuses'; items: FileStatusItem[] } | { kind: 'unauthorized' } | { kind: 'unavailable' };
+
 export interface TaxAuthorityClient {
   readonly environment: string;
   authorizeUrl(state: string): string;
@@ -70,6 +113,12 @@ export interface TaxAuthorityClient {
   refresh(refreshToken: string): Promise<TaxAuthorityTokens>;
   approve(accessToken: string, request: ApprovalRequest): Promise<ApprovalAnswer>;
   decide(accessToken: string, choice: DecisionChoice, request: { invoiceId: string; vatNumber: number; accountingSoftwareNumber: number }): Promise<{ ok: boolean; message: string | null }>;
+  /** MUT-1321: the links to upload a period's INI and BKM files. */
+  uploadLinks(accessToken: string, request: UploadLinksRequest): Promise<UploadLinksAnswer>;
+  /** MUT-1321: start the resumable upload for one link and send the bytes in the guide's chunks. */
+  uploadFile(link: UploadLink, bytes: Uint8Array): Promise<UploadAnswer>;
+  /** MUT-1321: where each uploaded file stands. */
+  fileStatus(accessToken: string, fileUniqueIds: readonly string[]): Promise<FileStatusAnswer>;
 }
 
 export class TaxAuthorityError extends Error {
@@ -87,6 +136,8 @@ export interface TaxAuthorityClientOptions {
   environment: string;
   /** e.g. https://openapi.taxes.gov.il/shaam/tsandbox */
   baseUrl: string;
+  /** MUT-1321: the file services live on another host, e.g. https://ita-api.taxes.gov.il/shaam/tsandbox */
+  filesBaseUrl: string;
   clientId: string;
   clientSecret: string;
   redirectUri: string;
@@ -164,6 +215,66 @@ export class HttpTaxAuthorityClient implements TaxAuthorityClient {
     return { ok: response.ok, message: typeof answer?.message === 'string' ? answer.message : null };
   }
 
+  async uploadLinks(accessToken: string, request: UploadLinksRequest): Promise<UploadLinksAnswer> {
+    let response: Response;
+    try {
+      response = await this.send(`${this.options.filesBaseUrl}/UniStructFileUploadLinksApi/v1/UploadingFile/GetUrlsForUplodingFiles`, accessToken, request);
+    } catch {
+      return { kind: 'unavailable' };
+    }
+    if (response.status === 401 || response.status === 403) return { kind: 'unauthorized' };
+    if (response.status === 406) return { kind: 'no_permission' };
+    if (response.status >= 500) return { kind: 'unavailable' };
+    const answer = (await response.json().catch(() => null)) as { success?: unknown; data?: { uniqueId?: unknown; files?: unknown } | null; error?: { errorCode?: unknown; message?: unknown } | null } | null;
+    if (response.ok && answer?.success === true && typeof answer.data?.uniqueId === 'string' && Array.isArray(answer.data.files)) {
+      return { kind: 'links', uniqueId: answer.data.uniqueId, files: answer.data.files.flatMap(uploadLinkOf) };
+    }
+    const message = typeof answer?.error?.message === 'string' ? answer.error.message : null;
+    if (answer?.error?.errorCode === 502 || response.status === 502) return { kind: 'unavailable' };
+    if (message && /no requirement/i.test(message)) return { kind: 'no_requirement' };
+    return { kind: 'refused', message };
+  }
+
+  async uploadFile(link: UploadLink, bytes: Uint8Array): Promise<UploadAnswer> {
+    const max = maxBytesOf(link.headers);
+    if (max !== null && bytes.length > max) return { kind: 'too_large' };
+    // The signed link and its answers are never logged or returned: only the kind and the status number leave this method.
+    const patient = Math.max(this.options.timeoutMs, 60_000);
+    try {
+      const start = await this.fetcher(link.signUrl, { method: 'POST', headers: link.headers, signal: AbortSignal.timeout(this.options.timeoutMs) });
+      const location = start.headers.get('location');
+      if (start.status !== 201 || !location) return { kind: 'failed', status: start.status };
+      const plan = chunkPlan(bytes.length);
+      for (const [index, chunk] of plan.entries()) {
+        const last = index === plan.length - 1;
+        const put = await this.fetcher(location, {
+          method: 'PUT',
+          headers: { 'Content-Range': `bytes ${chunk.start}-${chunk.end}/${bytes.length}` },
+          body: bytes.slice(chunk.start, chunk.end + 1),
+          signal: AbortSignal.timeout(patient),
+        });
+        // A finished chunk answers 308 (send the next); the last one answers 200 or 201.
+        if (last ? put.status !== 200 && put.status !== 201 : put.status !== 308) return { kind: 'failed', status: put.status };
+      }
+      return { kind: 'done' };
+    } catch {
+      return { kind: 'failed', status: null };
+    }
+  }
+
+  async fileStatus(accessToken: string, fileUniqueIds: readonly string[]): Promise<FileStatusAnswer> {
+    let response: Response;
+    try {
+      response = await this.send(`${this.options.filesBaseUrl}/FilesStatusApi/v1/Files/get-file-status`, accessToken, fileUniqueIds.map((FileName) => ({ FileName })));
+    } catch {
+      return { kind: 'unavailable' };
+    }
+    if (response.status === 401 || response.status === 403) return { kind: 'unauthorized' };
+    const answer = (await response.json().catch(() => null)) as unknown;
+    if (!response.ok || !Array.isArray(answer)) return { kind: 'unavailable' };
+    return { kind: 'statuses', items: answer.map(fileStatusOf) };
+  }
+
   private async send(url: string, accessToken: string, body: unknown): Promise<Response> {
     return this.fetcher(url, {
       method: 'POST',
@@ -200,6 +311,27 @@ export class HttpTaxAuthorityClient implements TaxAuthorityClient {
       consentedOn: consented && !Number.isNaN(consented.getTime()) ? consented : null,
     };
   }
+}
+
+function uploadLinkOf(raw: unknown): UploadLink[] {
+  const f = raw as { fileName?: unknown; signUrl?: unknown; fileUniqueId?: unknown; headers?: unknown } | null;
+  if (typeof f?.fileName !== 'string' || typeof f.signUrl !== 'string' || typeof f.fileUniqueId !== 'string') return [];
+  const headers: Record<string, string> = {};
+  for (const [key, value] of Object.entries((f.headers ?? {}) as Record<string, unknown>)) if (typeof value === 'string') headers[key] = value;
+  return [{ fileName: f.fileName, signUrl: f.signUrl, fileUniqueId: f.fileUniqueId, headers }];
+}
+
+const FILE_STATES: ReadonlySet<string> = new Set<FileState>(['Uploaded', 'Approved', 'Rejected']);
+
+function fileStatusOf(raw: unknown): FileStatusItem {
+  const i = raw as { fileName?: unknown; status?: unknown; description?: unknown; errorCode?: unknown; errorMessage?: unknown } | null;
+  return {
+    fileUniqueId: typeof i?.fileName === 'string' ? i.fileName : '',
+    status: typeof i?.status === 'string' && FILE_STATES.has(i.status) ? (i.status as FileState) : null,
+    description: typeof i?.description === 'string' && i.description !== '' ? i.description : null,
+    errorCode: typeof i?.errorCode === 'number' ? i.errorCode : null,
+    errorMessage: typeof i?.errorMessage === 'string' ? i.errorMessage : null,
+  };
 }
 
 function errorsOf(message: unknown): { code: number | null; message: string | null; param: string | null }[] {

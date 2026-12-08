@@ -61,9 +61,9 @@ export function arcSeal(raw, k, amsKey, i, aar, cv) {
 }
 
 const cfAR = (s) => `Authentication-Results: mx.cloudflare.net; ${s}\r\n`;
-// MUT-1257: the address moved to the inbox subdomain (the apex mtb3a.com's mail is Microsoft 365's); OLD_RCPT is only
+// MUT-1257 (amended): the address is on its own domain mtb3a.cloud (the apex mtb3a.com's mail is Microsoft 365's); OLD_RCPT is only
 // for the fixtures that prove mail naming the old address is not ours.
-export const RCPT = 'receipts@inbox.mtb3a.com';
+export const RCPT = 'receipts@mtb3a.cloud';
 const OLD_RCPT = 'receipts@mtb3a.com';
 // Every message is its UTF-8 bytes held as a binary (latin1) string, so a signature covers the bytes written to disk
 // (run.mjs writes them with Buffer.from(raw, 'binary')), Hebrew and Arabic headers included.

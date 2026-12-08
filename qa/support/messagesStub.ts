@@ -85,6 +85,8 @@ export class MessagesStub {
   officeName: string | null = 'Khoury CPA';
   private readonly cap: { limit: number | null; used: number };
   private readonly failEmailFor: string[];
+  /** MUT-1405: set to an ISO instant to behave as a night send (push and email held until then). */
+  holdUntil: string | null = null;
   private seen = new Set<string>();
 
   constructor(options: MessagesOptions = {}) {
@@ -169,7 +171,7 @@ export class MessagesStub {
       const bodies = this.contentBodies(body?.message as never);
       const list = this.recipients(body?.filter as never, bodies, activeIds);
       const sending = list.filter((r) => r.excluded === null).length;
-      return json({ count: list.length, recipients: list, cap: { used: this.cap.used, scheduledThisMonth: 0, limit: this.cap.limit, after: this.cap.used + sending } });
+      return json({ count: list.length, recipients: list, cap: { used: this.cap.used, scheduledThisMonth: 0, limit: this.cap.limit, after: this.cap.used + sending }, holdUntil: this.holdUntil });
     }
     if (key === 'POST /v1/clients/messages') return this.send(body, headers, activeIds);
     return null;
@@ -182,7 +184,7 @@ export class MessagesStub {
   }
 
   private sendBody(s: StubSend) {
-    return { id: s.id, status: s.status, failedReason: null, templateId: null, templateVersion: null, bodies: s.bodies, filter: s.filter, scheduledFor: s.scheduledFor, whatsapp: false, recipientCount: s.recipientCount, createdAt: s.createdAt, sentAt: s.status === 'SENT' ? s.createdAt : null, cancelledAt: s.status === 'CANCELLED' ? s.createdAt : null };
+    return { id: s.id, status: s.status, failedReason: null, templateId: null, templateVersion: null, bodies: s.bodies, filter: s.filter, scheduledFor: s.scheduledFor, whatsapp: false, recipientCount: s.recipientCount, createdAt: s.createdAt, sentAt: s.status === 'SENT' ? s.createdAt : null, cancelledAt: s.status === 'CANCELLED' ? s.createdAt : null, holdUntil: this.holdUntil };
   }
 
   private send(body: Record<string, unknown> | null, headers: Record<string, string>, activeIds: string[]): Answer {
@@ -199,7 +201,7 @@ export class MessagesStub {
     const scheduled = typeof body?.scheduledFor === 'string';
     const send: StubSend = {
       id: randomUUID(),
-      status: scheduled ? 'SCHEDULED' : 'SENT',
+      status: scheduled ? 'SCHEDULED' : this.holdUntil ? 'SENDING' : 'SENT',
       bodies,
       filter: body?.filter,
       scheduledFor: scheduled ? String(body?.scheduledFor) : new Date().toISOString(),

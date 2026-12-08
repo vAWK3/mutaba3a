@@ -89,6 +89,20 @@ describe('createLocalApp + mintLocalSession', () => {
     expect(await read()).toEqual(first);
   });
 
+  it('MUT-1240 AC 14: registers no support desk route; signed out, the portal asks over the network instead', async () => {
+    const store = new MemoryLedgerStore();
+    const now = () => new Date('2026-12-07T09:00:00.000Z');
+    const { token } = await mintLocalSession(store, now, 'ar');
+    const app = createLocalApp({ store, now });
+    const auth = { Authorization: `Bearer ${token}` };
+    const me = (await (await app.fetch(new Request('http://local/v1/me', { headers: auth }))).json()) as { user: { features?: string[] } };
+    expect(me.user.features ?? []).not.toContain('support');
+    for (const path of ['/v1/support/threads', '/v1/support/public', '/v1/operator/support/threads']) {
+      const response = await app.fetch(new Request(`http://local${path}`, { headers: auth }));
+      expect(response.status, path).toBe(404);
+    }
+  });
+
   it('holds a session to the rate limit it is given (MUT-291 R1)', async () => {
     const store = new MemoryLedgerStore();
     const now = () => new Date('2026-01-01T00:00:00.000Z');

@@ -24,10 +24,52 @@ export const FX_ONLY = {
   rates: new Map([['2026-11-14|EUR|ILS', 4]]),
 };
 
-/** The receipt names no vendor. */
+/**
+ * The receipt names no vendor, and the expense is two days later. MUT-1306: a blank vendor alone no longer holds a match
+ * back (see exact-unknown-vendor.ts); two days apart still does.
+ */
 export const BLANK_VENDOR = {
   receipt: receipt({ id: 'h-blank-r', date: '2026-11-16', totalMinor: 7700n, currency: 'ILS' }),
-  expense: expense({ id: 'h-blank-e', occurredOn: '2026-11-16', amountMinor: 7700n, vendor: 'Fuel Stop' }),
+  expense: expense({ id: 'h-blank-e', occurredOn: '2026-11-18', amountMinor: 7700n, vendor: 'Fuel Stop' }),
+};
+
+/** MUT-1306: no vendor, and two expenses of the same amount in the window (one the same day, one the next). */
+export const BLANK_VENDOR_TWO = {
+  receipt: receipt({ id: 'h-blank2-r', date: '2026-11-17', totalMinor: 4200n, currency: 'ILS' }),
+  first: expense({ id: 'h-blank2-e1', occurredOn: '2026-11-17', amountMinor: 4200n }),
+  second: expense({ id: 'h-blank2-e2', occurredOn: '2026-11-18', amountMinor: 4200n }),
+};
+
+/** MUT-1306: no vendor, one open expense, but another expense of the same amount that day already has its receipt. */
+export const BLANK_VENDOR_TWIN = {
+  receipt: receipt({ id: 'h-twin-r', date: '2026-11-19', totalMinor: 3100n, currency: 'ILS' }),
+  open: expense({ id: 'h-twin-e-open', occurredOn: '2026-11-19', amountMinor: 3100n }),
+  filed: expense({ id: 'h-twin-e-filed', occurredOn: '2026-11-19', amountMinor: 3100n, receiptIds: ['h-twin-r-filed'] }),
+};
+
+/** MUT-1306: no vendor, and only the dollar amount in the expense's notes links them (another currency). */
+export const BLANK_VENDOR_NOTES = {
+  receipt: receipt({ id: 'h-notes-r', date: '2026-11-21', totalMinor: 2000n, currency: 'USD' }),
+  expense: expense({ id: 'h-notes-e', occurredOn: '2026-11-21', amountMinor: 7420n, notes: 'USD 20.00' }),
+};
+
+/** MUT-1306: no vendor, an exact amount, but a 1% slip candidate too: two candidates. */
+export const BLANK_VENDOR_SLIP_TOO = {
+  receipt: receipt({ id: 'h-slip2-r', date: '2026-11-23', totalMinor: 50000n, currency: 'ILS' }),
+  exact: expense({ id: 'h-slip2-e-exact', occurredOn: '2026-11-23', amountMinor: 50000n }),
+  slip: expense({ id: 'h-slip2-e-slip', occurredOn: '2026-11-23', amountMinor: 49800n }),
+};
+
+/** MUT-1306: no printed date on a receipt with no vendor (the window is anchored on the upload day). */
+export const BLANK_VENDOR_UNDATED = {
+  receipt: receipt({ id: 'h-undated-r', receivedOn: '2026-11-25', totalMinor: 6600n, currency: 'ILS' }),
+  expense: expense({ id: 'h-undated-e', occurredOn: '2026-11-25', amountMinor: 6600n }),
+};
+
+/** MUT-1306: the receipt's vendor is read and differs from the expense's: a known conflict, not an unknown. */
+export const OTHER_VENDOR = {
+  receipt: receipt({ id: 'h-other-r', date: '2026-11-26', totalMinor: 1800n, currency: 'ILS', vendorName: 'Green Grocer' }),
+  expense: expense({ id: 'h-other-e', occurredOn: '2026-11-26', amountMinor: 1800n, vendor: 'Parking Garage' }),
 };
 
 /** The same amount as a bill payment's expense: a receipt files to the bill, never to its expense. */

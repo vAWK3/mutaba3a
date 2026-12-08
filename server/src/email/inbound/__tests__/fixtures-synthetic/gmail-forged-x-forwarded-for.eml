@@ -1,15 +1,15 @@
 Authentication-Results: mx.cloudflare.net; dkim=pass header.d=shop.example; spf=pass smtp.mailfrom=gmail.com; dmarc=pass header.from=shop.example; arc=pass
-ARC-Seal: i=1; a=rsa-sha256; t=1764633600; cv=none; d=google.com; s=arc-20160816; b=OhZwPZWG9QPUMjeSxVEdfhvezgEW7YFHHAgUCnoCM9Xavt4ELuRJQAePMh4npFWtN6fQibmy1Hm1sq7SuC/hYb4ysJwfpF/lEXwUIJJoME1JQZUxb81Hm6Sg4lAinI8l13fy+vET3PFhjJmCr2Bye/wRW8ktVQzLaKrrVnqAboUq6u/PahmuJvcyjevk8ZQwRvrrlXDUm3TrupFF/u4KXF/pMXUK1WshRmSW/gMlmhFxjCLuL6tCtyGilk8QkyJ8881XRWPH4h4UiAgZBYhAEEGhMkFapuvNc4+0nqLln5aH1Yh88FP+biZL5812Kp8l9Cpa/m0HSGM4pcQJ1FxDjw==
-ARC-Message-Signature: i=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=arc-20160816; t=1764633600; h=from:to:subject:date:message-id; bh=iduF4IcBtGsp0zKbDVFyDfsXTPGAXSJrmXfF5eRTZLA=; b=srOD+4H0rIRz3V3eZC++A5UL7YvVr9KIIzWbg/wK2rti7N8kaeP6DsUYNqa/+SN20go8BLGI5SX4TrDOH674Z4QVRrGR8ZjH0QsGY0PBhpMAx98ECh34H5XSaRoGZkypSIGSdrni6LnlWD4WzMPyW/XszhsnfqKhPNO3Ya1tLz/FVvFQFnBqQ5V9w91trcMzBgDWokY0h0N6RyNxuDn9gIuOxxttSzg8z7O6x3wTbEXTjBf2uQgGklTvY51oTZYo5SUck5Tqkg/P8YFkyqWdA1fBaOwEZtIMq4/bT+0w61RqiAX6yPqNlWg3B/2p4rhS85kHiYUCuOu7NKAM1G8Ivw==
+ARC-Seal: i=1; a=rsa-sha256; t=1764633600; cv=none; d=google.com; s=arc-20160816; b=U/sWmVEzWSkH8DDaWp78G8ymDTbUucOJ73zrMQLUaM+2F2O2/tA5X0vGAK53wcDlU8DZw0pwdJJ6BUXjt9iHbCAGuftQhuQVKoAZCyI8ASI5jxc70UiZzHeoJYu6a+WbkawN1cAoT3/y0pf8j0Vp1utUtyXUfbJQkCwudabJi0vE7YpWFs7vrk2WsAHJKH7GnlfRMCxNB4IpnuBFevy9CyD1NndWokHkVS8yIMhFQ3iGdB2EGeR2h76gvGibRC4AFj+ZON6h8IxGRlp0u/Y9mC5/YB27iIIp38DTd/7yvUJskMyDroMYXgWSHAe4YFZPTX1dJkVmSwO9Xl5lp0MK+A==
+ARC-Message-Signature: i=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=arc-20160816; t=1764633600; h=from:to:subject:date:message-id; bh=iduF4IcBtGsp0zKbDVFyDfsXTPGAXSJrmXfF5eRTZLA=; b=Zow1J+HQITp34ZXW+H7/8SDgVpkGGCRaWLgX7YyDIS4Zf1jNVW3nlNyNE6lGIhPSCusP+9aQ1OsOIDiVvqui2wNtAvtHl/rqQSY3Jb4Xd01cYTtmN5qcCs6nnWGkH8bw1AiuLgemjsYxVbf7YmntzTCJV554U942cOAbuoxSsm15OjTVpZv5DtQrATBEkZP0bD04uEIR0eSW/Hv+X6HKkDdF8d2On1hx/SiIF8rTJJDcxcMhbdlgZqOIAR7fCuMNiIu9AkCv2qX7u4s/ZG3xgznUv6WgqbvwWMmtS6m4lz+cLJL7LYR5HCJyueDoiOkljpL2Sl6t38RA3JRnjr7w+w==
 ARC-Authentication-Results: i=1; mx.google.com; dkim=pass header.i=@shop.example; spf=pass smtp.mailfrom=shop.example; dmarc=pass header.from=shop.example
-X-Forwarded-To: receipts@inbox.mtb3a.com
-X-Forwarded-For: alice@gmail.com receipts@inbox.mtb3a.com
-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=shop.example; s=s1; t=1764633600; h=from:to:subject:date:message-id; bh=iduF4IcBtGsp0zKbDVFyDfsXTPGAXSJrmXfF5eRTZLA=; b=eB43MiU/Wx6ss9O41hmnMscSI7IzWN62l+kYFsoJe8sXLKC78L1+MSSPxAeaFMGJbgBebkuRqJtvv0h06aGGzygOjirkg0uXP8J67q299QcBoSY9hfzvYPsi03jw3LVQHVf1Xc/P4ziEZ85OBzyL6CIDJ0VJCMH1y+8O0IboKWTi4bliuQ9TQY/iY3rGb2SOeK8AbXgl+L/vEbkaBMEGS/jhryfHiwcVnUFU1+ffMxIBfLXqdSnknlCLtnDJn3H6gZBD+4U0+PZhjdoA45MB0SML+upm2do5W5rCEYlpLlOTF5IxhDf+Hots+8AL9wXov4ccRlvmWr8Oc3r9VTWlaQ==
+X-Forwarded-To: receipts@mtb3a.cloud
+X-Forwarded-For: alice@gmail.com receipts@mtb3a.cloud
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=shop.example; s=s1; t=1764633600; h=from:to:subject:date:message-id; bh=iduF4IcBtGsp0zKbDVFyDfsXTPGAXSJrmXfF5eRTZLA=; b=K/cGasIZTUyf8jxYffIcCRTt7S1cVpM5QDq2A5M/qhCMPi140fpP9mOswyHC+tsxCKHoGIvdVrg4n2FSRdQmq8PqtF2a6DLiHaTkLfnxi1wm0H84/aprMpWpCji50VFWY8WDFG+3QMja/yBrgeiJiP9gJH/+rXmTzAZTvAX1a0tzhBrU9Q+KEYubmSocviwRYQ62kCwRzAUv0C49yC59c74CKmVJw9bPsm9qm4eh/NLHQy3fI2UvmCrdLJb+M4K5VCf2h8yDs9kCYh43L+yLvgnLVpfMBCTLZcEiIGAYtwufE3Siuz+6K4v8i7Asf9LGhyExkLsZSYnN+hZ0wd0oBw==
 From: Shop <orders@shop.example>
 To: alice@gmail.com
 Subject: Your order #A1234 is confirmed
 Date: Tue, 1 Dec 2026 09:00:00 +0200
-Message-ID: <a11c1efb-0ffe-4442-a73c-240dca37d1fe@x>
+Message-ID: <17bd7b5a-f8bc-49ff-8a53-20ad7b819063@x>
 MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 

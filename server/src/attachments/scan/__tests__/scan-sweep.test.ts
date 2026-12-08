@@ -193,6 +193,55 @@ describe('the scan sweep (MUT-56)', () => {
     await w.attachment();
     expect((await w.store.scans.report()).attachments.PENDING + (await w.store.scans.report()).expenseReceipts.PENDING).toBe(2);
     expect(await w.sweep()).toMatchObject({ clean: 2 });
-    expect(await w.store.scans.report()).toEqual({ attachments: { PENDING: 0, CLEAN: 1, INFECTED: 0, FAILED: 0 }, expenseReceipts: { PENDING: 0, CLEAN: 1, INFECTED: 0, FAILED: 0 } });
+    expect(await w.store.scans.report()).toEqual({ attachments: { PENDING: 0, CLEAN: 1, INFECTED: 0, FAILED: 0 }, expenseReceipts: { PENDING: 0, CLEAN: 1, INFECTED: 0, FAILED: 0 }, incomeInvoices: { PENDING: 0, CLEAN: 0, INFECTED: 0, FAILED: 0 } });
+  });
+
+  /** MUT-507: an invoice-inbox item completed onto To review, its object in storage. */
+  async function incomeInvoice(w: ReturnType<typeof world>, text = 'invoice') {
+    const id = crypto.randomUUID();
+    const attachmentId = crypto.randomUUID();
+    const key = `org/${ORG}/${attachmentId}`;
+    await w.store.incomeInvoices.startUploads({ organizationId: ORG, uploadedByUserId: ORG, uploadBatchId: null, at: T0, files: [{ id, attachmentId, storageKey: key, filename: 'inv.pdf', mimeType: 'application/pdf', sizeBytes: text.length, contentSha256: 'a'.repeat(64) }] });
+    w.storage.put(key, { sizeBytes: text.length, contentType: 'application/pdf' }, bytesOf(text));
+    const generation = (await w.storage.head(key))!.generation!;
+    await w.store.incomeInvoices.complete({ organizationId: ORG, id, at: T0, generation, usage: null });
+    return { id, key, generation };
+  }
+
+  it('MUT-507: invoice-inbox items are the third kind: claimed while To review, audited as theirs, never written as receipts', async () => {
+    const w = world();
+    const item = await incomeInvoice(w);
+    const infected = await incomeInvoice(w, EICAR);
+    expect((await w.store.scans.report()).incomeInvoices.PENDING).toBe(2);
+    expect(await w.sweep()).toMatchObject({ clean: 1, infected: 1 });
+    expect(await w.store.incomeInvoices.getById(ORG, item.id)).toMatchObject({ scanStatus: 'CLEAN', objectGeneration: item.generation, scanEngine: 'fake' });
+    expect(await w.store.incomeInvoices.getById(ORG, infected.id)).toMatchObject({ scanStatus: 'INFECTED' });
+    expect(w.storage.quarantined.has(infected.key)).toBe(true);
+    expect((await w.store.audit.list(ORG, { action: 'income_invoice.scanned' }, { limit: 10, cursor: null })).items).toEqual([expect.objectContaining({ entityType: 'income_invoice', entityId: item.id })]);
+    expect((await w.store.audit.list(ORG, { action: 'income_invoice.quarantined' }, { limit: 10, cursor: null })).items).toHaveLength(1);
+    expect(await w.store.scans.report()).toEqual({
+      attachments: { PENDING: 0, CLEAN: 0, INFECTED: 0, FAILED: 0 },
+      expenseReceipts: { PENDING: 0, CLEAN: 0, INFECTED: 0, FAILED: 0 },
+      incomeInvoices: { PENDING: 0, CLEAN: 1, INFECTED: 1, FAILED: 0 },
+    });
+  });
+
+  it('MUT-507: an item still uploading or discarded is not scanned; an approved one still is; a failed one is rescanned', async () => {
+    const w = world();
+    const [uploading] = await w.store.incomeInvoices.startUploads({ organizationId: ORG, uploadedByUserId: ORG, uploadBatchId: null, at: T0, files: [{ id: crypto.randomUUID(), attachmentId: crypto.randomUUID(), storageKey: `org/${ORG}/x`, filename: 'x.pdf', mimeType: 'application/pdf', sizeBytes: 1, contentSha256: 'b'.repeat(64) }] });
+    const discarded = await incomeInvoice(w);
+    await w.store.incomeInvoices.discard(ORG, discarded.id, T0, new Date(T0.getTime() + 30 * 86_400_000));
+    const approved = await incomeInvoice(w);
+    await w.store.incomeInvoices.claimForApproval({ organizationId: ORG, id: approved.id, userId: ORG, at: T0, outcome: { action: 'attach', paymentId: ORG } });
+    expect(await w.sweep()).toMatchObject({ clean: 1 });
+    expect((await w.store.incomeInvoices.getById(ORG, approved.id))?.scanStatus).toBe('CLEAN');
+    expect((await w.store.incomeInvoices.getById(ORG, uploading!.id))?.scanStatus).toBe('PENDING');
+    expect((await w.store.incomeInvoices.getById(ORG, discarded.id))?.scanStatus).toBe('PENDING');
+    const missing = await incomeInvoice(w);
+    w.storage.objects.delete(missing.key);
+    expect(await w.sweep()).toMatchObject({ failed: 1 });
+    expect((await w.store.incomeInvoices.getById(ORG, missing.id))?.scanStatus).toBe('FAILED');
+    expect(await w.store.scans.rescan('income_invoice', missing.id, T0)).toBe(true);
+    expect((await w.store.incomeInvoices.getById(ORG, missing.id))?.scanStatus).toBe('PENDING');
   });
 });

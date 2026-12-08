@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
 import { OFFICE_A, OFFICE_B, malafatFirm, office, openSignedInPortal } from '../../support/portal';
-import { openYou, youRow } from '../../support/you';
+import { openYou, youRow, openProfileSheet } from '../../support/you';
 
 /**
  * Malafat suggestions in the hosted portal (MUT-191, epic MUT-189). The portal
@@ -56,16 +56,16 @@ test('Clients suggests Malafat to someone with two business profiles, never whil
   });
 
   await step('Search the list: the suggestion steps aside', async () => {
-    await page.getByPlaceholder('Search clients').fill('Client 1');
+    await page.getByLabel('Search clients').fill('Client 1');
     await expect(card).toHaveCount(0);
-    await page.getByPlaceholder('Search clients').fill('');
+    await page.getByLabel('Search clients').fill('');
     await expect(card).toBeVisible();
   });
 
   await step("Choose Don't show this again: the card goes and the choice is saved for the account", async () => {
     await card.getByRole('button', { name: EN.dismiss }).click();
     await expect(card).toHaveCount(0);
-    await expect(page.getByPlaceholder('Search clients')).toBeFocused();
+    await expect(page.getByLabel('Search clients')).toBeFocused();
     expect(stub.malafatChanges).toEqual([{ dismiss: ['business-profile', 'second-business'] }]);
   });
 
@@ -108,8 +108,8 @@ test('See Malafat on the Clients card opens malafat.app in a new tab and retires
 test('a new business profile opens with a one-line Malafat note', { tag: '@portal.malafat.created' }, async ({ page, step }) => {
   await openSignedInPortal(page, { profiles: [office(OFFICE_A, 'Nour Studio')], path: `/p/${OFFICE_A}` });
 
-  await step('Create a Business profile from You › Profiles', async () => {
-    await openYou(page, 'profiles');
+  await step('Create a Business profile from the profile chip’s sheet', async () => {
+    await openProfileSheet(page);
     await youRow(page, '+ New profile').click();
     const drawer = page.getByRole('dialog', { name: 'New profile' });
     await drawer.getByLabel('Name').fill('Nour Legal');
@@ -126,7 +126,7 @@ test('a new business profile opens with a one-line Malafat note', { tag: '@porta
 
   await step('Go to Clients and back to the overview: the note is not shown again, and Clients adds no second suggestion', async () => {
     await page.getByRole('link', { name: 'Clients' }).first().click();
-    await expect(page.getByPlaceholder('Search clients')).toBeVisible();
+    await expect(page.getByLabel('Search clients')).toBeVisible();
     await expect(page.getByRole('group', { name: EN.label })).toHaveCount(0);
     await page.goBack();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

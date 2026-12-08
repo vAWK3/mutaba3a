@@ -113,6 +113,8 @@ describe('partners own the Malafat firm (decision 7, AC: owner gates)', () => {
     const { h, firm, partner, associate } = await partnerAndAssociate();
     const refused: Array<[string, RequestInit]> = [
       [`/v1/profiles/${firm.organizationId}`, json({ name: 'Renamed' }, { ...partner.cookie, 'if-match': '1' }, 'PATCH')],
+      // MUT-1296 (T15): the issues-elsewhere switch is a profile setting too.
+      [`/v1/profiles/${firm.organizationId}`, json({ issuesInvoicesElsewhere: true }, { ...partner.cookie, 'if-match': '1' }, 'PATCH')],
       [`/v1/profiles/${firm.organizationId}/type-change?to=PERSONAL`, { headers: partner.cookie }],
       [`/v1/profiles/${firm.organizationId}/firm-request`, json({}, { ...partner.cookie, 'idempotency-key': 'firm-req-000001' })],
       [`/v1/profiles/${firm.organizationId}/owners/${partner.userId}`, { method: 'DELETE', headers: { ...partner.cookie, 'idempotency-key': 'leave-0000000001' } }],

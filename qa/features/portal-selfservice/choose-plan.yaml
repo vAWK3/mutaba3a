@@ -1,0 +1,38 @@
+app: portal-selfservice
+area: choose-plan
+title: Choose a plan from the website (/choose-plan, the /signup picker's choice carried through setup to Billing › Subscribe)
+tier: secondary
+# MUT-365 (ADR-467, mut-365-site-prices.md scenarios 5-6): the website's "Choose <plan>" opens /choose-plan. Signed out it
+# opens /signup with the plan and period picked, and the choice rides the sign-up link (wantedPlan) to the end of setup;
+# signed in it opens Billing › Subscribe at once. The live API is the real one (its own sign-up and link check); only
+# GET /v1/plans and GET /v1/billing's plan rows are answered by the spec, because this env has no Stripe catalog.
+paths:
+  - src/hosted/pages/auth/ChoosePlanPage.tsx
+  - src/hosted/pages/auth/choosePlan.ts
+  - src/hosted/pages/auth/SignupPlans.tsx
+  - src/hosted/pages/auth/signupPick.ts
+tickets: [MUT-365]
+features:
+  - id: signup
+    title: 'Choose Business, Yearly signed out: /signup opens with them picked; after signing up, the mail link and setup, Billing › Subscribe is open on Business, yearly'
+    paths:
+      - src/hosted/pages/auth/SignupPage.tsx
+      - src/hosted/pages/auth/SetupPage.tsx
+      - src/hosted/router.tsx
+      - server/src/routes/self-service.ts
+      - server/src/routes/account-setup.ts
+    steps:
+      - Open /choose-plan?plan=business&period=year signed out
+      - Type a new business address and press "Continue with Business"
+      - Open the link in the mail, choose For a business, set a password, accept the terms, press Not now on the passkey step, fill the business screen
+    expect:
+      - /signup opens with Business and Yearly picked, and the button says "Continue with Business"
+      - After the business screen, the Subscribe drawer is open on Business with Yearly picked
+  - id: signed-in
+    title: 'Choose Business, Yearly signed in: Billing › Subscribe opens on Business, yearly'
+    paths:
+      - src/hosted/router.tsx
+    steps:
+      - Sign in, then open /choose-plan?plan=business&period=year
+    expect:
+      - The Subscribe drawer is open on Business with Yearly picked

@@ -8,9 +8,16 @@ import { ToastProvider } from '../Toast';
 import { ExpenseDrawer } from '../ExpenseDrawer';
 import en from '../../i18n/en.json';
 import ar from '../../i18n/ar.json';
+import { unnamedControls } from '../../__tests__/a11yNames';
 
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
 vi.mock('../../analytics/portalAnalytics', () => ({ trackPortal }));
+
+// MUT-628: these cases are about the form and its request; the save confirmation (its own tests, and
+// SaveMomentDrawers.test.tsx) is stepped over, so the create goes out at once as it did before.
+vi.mock('../SaveMoment/useHeldCreate', () => ({
+  useHeldCreate: () => async (request: { send: (options: { keepalive: boolean }) => Promise<unknown> }) => ({ outcome: 'saved', value: await request.send({ keepalive: false }) }),
+}));
 
 // The portal opens in Arabic until a person chooses (MUT-209); these cases speak English, so choose it as a person would
 beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
@@ -102,6 +109,14 @@ describe('ExpenseDrawer vendor field (MUT-254)', () => {
 });
 
 describe('ExpenseDrawer (hosted)', () => {
+  it('MUT-895: names every field by its label, so each one is found by getByLabelText', async () => {
+    renderDrawer();
+    await screen.findByText('Record expense');
+    await screen.findByLabelText(/^Category/);
+    expect(unnamedControls()).toEqual([]);
+    for (const name of [/^Amount/, /^Currency/, /^Date/, /^Title/, 'Vendor', 'Client', 'Matter', /^Category/, /^Notes/]) expect(screen.getByLabelText(name)).toBeInTheDocument();
+  });
+
   it('renders the create form once categories load, with the amount input in decimal-text mode', async () => {
     renderDrawer();
     await screen.findByText('Record expense');

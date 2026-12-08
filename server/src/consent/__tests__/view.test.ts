@@ -10,7 +10,7 @@ describe('consentStatesOf', () => {
   it('lists every person-scope consent, asking when never answered', () => {
     expect(consentStatesOf([])).toEqual([
       { id: 'usage_analytics', version: 2, answer: null, ask: true },
-      { id: 'receipt_ai', version: 1, answer: null, ask: true },
+      { id: 'receipt_ai', version: 2, answer: null, ask: true },
     ]);
   });
 
@@ -55,6 +55,9 @@ describe('operatorConsentRows', () => {
       'notifications_desk v1 android',
       'notifications_reminders v1 ios',
       'notifications_reminders v1 android',
+      'receipt_ai v2 ios',
+      'receipt_ai v2 android',
+      'receipt_ai v2 portal',
       'receipt_ai v1 ios',
       'receipt_ai v1 android',
       'receipt_ai v1 portal',
@@ -81,18 +84,20 @@ describe('operatorConsentRows', () => {
 describe('acceptedCurrent (MUT-1253)', () => {
   const at = new Date('2026-12-04T10:00:00Z');
   const yes = (version: number) => ({ userId: 'u', consentId: 'receipt_ai', version, choice: 'yes' as const, source: 'settings' as const, surface: 'portal' as const, answeredAt: at });
-  const bumped = { ...CONSENT_CATALOG, consents: CONSENT_CATALOG.consents.map((c) => (c.id === 'receipt_ai' ? { ...c, version: 2, history: [1] } : c)) };
+  const bumped = { ...CONSENT_CATALOG, consents: CONSENT_CATALOG.consents.map((c) => (c.id === 'receipt_ai' ? { ...c, version: 3, history: [2, 1] } : c)) };
 
   it('is a yes under the consent’s current version, nothing else', () => {
     expect(acceptedCurrent([], 'receipt_ai')).toBe(false);
-    expect(acceptedCurrent([yes(1)], 'receipt_ai')).toBe(true);
-    expect(acceptedCurrent([{ ...yes(1), choice: 'no' }], 'receipt_ai')).toBe(false);
-    expect(acceptedCurrent([{ ...yes(1), consentId: 'usage_analytics' }], 'receipt_ai')).toBe(false);
-    expect(acceptedCurrent([yes(1)], 'nope')).toBe(false);
+    expect(acceptedCurrent([yes(2)], 'receipt_ai')).toBe(true);
+    expect(acceptedCurrent([{ ...yes(2), choice: 'no' }], 'receipt_ai')).toBe(false);
+    expect(acceptedCurrent([{ ...yes(2), consentId: 'usage_analytics' }], 'receipt_ai')).toBe(false);
+    expect(acceptedCurrent([yes(2)], 'nope')).toBe(false);
   });
 
   it('a yes under an older version is not enough once the agreement changes', () => {
-    expect(acceptedCurrent([yes(1)], 'receipt_ai', bumped)).toBe(false);
-    expect(acceptedCurrent([yes(2)], 'receipt_ai', bumped)).toBe(true);
+    // MUT-1319 (ADR-464): a yes to v1 (Google Cloud's AI in the EU) doesn't count for v2 (Anthropic, its regions).
+    expect(acceptedCurrent([yes(1)], 'receipt_ai')).toBe(false);
+    expect(acceptedCurrent([yes(2)], 'receipt_ai', bumped)).toBe(false);
+    expect(acceptedCurrent([yes(3)], 'receipt_ai', bumped)).toBe(true);
   });
 });

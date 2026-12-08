@@ -29,7 +29,7 @@ describe('GET /v1/me/consents and PUT /v1/me/consents/{consentId} (MUT-1112)', (
     expect(res.status).toBe(200);
     const never = [
       { id: 'usage_analytics', version: 2, answer: null, ask: true },
-      { id: 'receipt_ai', version: 1, answer: null, ask: true },
+      { id: 'receipt_ai', version: 2, answer: null, ask: true },
     ];
     expect(await read(res)).toEqual({ consents: never });
     expect((await read(await get(h, '/v1/me', p.token))).consents).toEqual(never);
@@ -143,10 +143,10 @@ describe('GET /v1/me/consents and PUT /v1/me/consents/{consentId} (MUT-1112)', (
   it('MUT-1253: the AI reading agreement is kept with the account under its version, surface and time', async () => {
     const h = harness();
     const p = await signedIn(h);
-    const res = await put(h, '/v1/me/consents/receipt_ai', p.token, { version: 1, choice: 'yes', source: 'settings', surface: 'portal' });
+    const res = await put(h, '/v1/me/consents/receipt_ai', p.token, { version: 2, choice: 'yes', source: 'settings', surface: 'portal' });
     expect(res.status).toBe(200);
-    expect(await read(res)).toEqual({ id: 'receipt_ai', version: 1, answer: { version: 1, choice: 'yes', answeredAt: h.clock.now.toISOString() }, ask: false });
-    expect(await h.store.consents.answersOf(p.id)).toEqual([expect.objectContaining({ consentId: 'receipt_ai', version: 1, choice: 'yes', source: 'settings', surface: 'portal', answeredAt: h.clock.now })]);
+    expect(await read(res)).toEqual({ id: 'receipt_ai', version: 2, answer: { version: 2, choice: 'yes', answeredAt: h.clock.now.toISOString() }, ask: false });
+    expect(await h.store.consents.answersOf(p.id)).toEqual([expect.objectContaining({ consentId: 'receipt_ai', version: 2, choice: 'yes', source: 'settings', surface: 'portal', answeredAt: h.clock.now })]);
   });
 
   it('401s without a session', async () => {
@@ -175,7 +175,8 @@ describe('GET /v1/operator/consents (MUT-1112)', () => {
     expect(body.minShown).toBe(5);
     expect(body.rows.find((r: Loose) => r.consentId === 'usage_analytics' && r.version === 2 && r.surface === 'ios')).toEqual({ consentId: 'usage_analytics', version: 2, current: true, surface: 'ios', yes: 6, no: 9, yesRate: 0.4 });
     expect(body.rows.find((r: Loose) => r.consentId === 'usage_analytics' && r.version === 1 && r.surface === 'ios')).toMatchObject({ current: false, yes: null, no: null, yesRate: null });
-    // usage v2 and v1 on 3 surfaces, notifications_desk and notifications_reminders (MUT-1237) on 2 each, receipt_ai (MUT-1253) on 3.
-    expect(body.rows).toHaveLength(13);
+    // usage v2 and v1 on 3 surfaces, notifications_desk and notifications_reminders (MUT-1237) on 2 each, receipt_ai v2
+    // and v1 (MUT-1253, MUT-1319) on 3.
+    expect(body.rows).toHaveLength(16);
   });
 });

@@ -15,11 +15,23 @@ const CASES_PATH = 'server/src/moments/__tests__/fixtures/budget-cases.json';
 const PINNED_VERSIONS: Record<string, string> = {
   // MUT-1224: 28 moments, classes required > consent > service > accountant > celebration > discovery > commercial.
   '1.0.0': '24b70716477c50c1b95ef9c4d83ffd3314c2ac168dc6b5158a8cb4ce060f799f',
+  // MUT-1247: 29 moments, + push.accountant_message (the accountant message's push, source detector accountant_message_push).
+  '1.1.0': 'ddaa9cc9d085cb29bbb019d18e6768651f4e4b5aa61c8c77ccfe6fb8d2774463',
+  // MUT-1229: the feature ladder: a `ladder` (after, usedWhen) on tip.scan, tip.bank_texts and tip.portal. The phone's copy must be re-synced.
+  '1.2.0': 'aa786ea9397c0b3bb8ad74018e12536fe755f17bf56a053cf33be9a692c02546',
+  // MUT-1232: every moment names a goal (+ moment_accepted, moment_opened, entry_logged, checkin_on, passkey_added) and a goalWindowDays. The phone's copy must be re-synced.
+  '1.3.0': 'f26856f076660398db6174a44675f59d6bffafd7196ca38d6f539b5d7903448d',
+  // MUT-1233: `newsHoldDays: 5` on tip.scan, tip.bank_texts and tip.portal (a feature tip waits after the product news that covers it). The phone's copy must be re-synced.
+  '1.4.0': '629b6b0f31f6cabd539e42136f0f414a9aea73ebad4ac9f113572891f4bfb65b',
+  // MUT-609: ask.invite_accountant is a discovery moment the server decides (inviteAccountantEligible), no longer a client-named commercial one. The phone's copy must be re-synced (MUT-1249).
+  '1.5.0': 'a945e502d2d20b8b77c6285af822f95c99a7919e77ce31c10cc7ee0fc8416af1',
 };
 
 /** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */
 const PINNED_CASES: Record<number, string> = {
   1: '41fa3a38b04db7c621a49935b4cd19fef1433a425597a8293038684a5c8cf05a',
+  // MUT-609: the commercial-gap case names notice.trial (ask.invite_accountant is a discovery moment now). The phone's copy must be re-synced.
+  2: '051ce6a135d20f5166c2b0c7893bdf6bffc21f65f3e76f2eba5b1652a570a689',
 };
 
 const sha256 = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -35,5 +47,34 @@ describe('moments catalog contract', () => {
     const table = JSON.parse(readFileSync(CASES_PATH, 'utf8')) as { version: number };
     expect(Object.keys(PINNED_CASES).map(Number)).toContain(table.version);
     expect(sha256(CASES_PATH), 'budget-cases.json changed without a new version').toBe(PINNED_CASES[table.version]);
+  });
+});
+
+describe('moments telemetry contract (MUT-1226)', () => {
+  const contract = JSON.parse(readFileSync('docs/analytics/events.json', 'utf8')) as { events: Record<string, { emitters: string[]; properties: Record<string, { values?: string[] }> }> };
+  const catalog = JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as { moments: Array<{ id: string }> };
+
+  it('lists every catalog id (dots as underscores) in moment_shown and moment_answered, so a new moment bumps the contract', () => {
+    const ids = catalog.moments.map((m) => m.id.replace(/\./g, '_'));
+    expect(contract.events.moment_shown.properties.moment.values).toEqual(ids);
+    expect(contract.events.moment_answered.properties.moment.values).toEqual(ids);
+  });
+
+  it('is emitted by the portal and both apps, with the ledger answers', () => {
+    expect(contract.events.moment_shown.emitters).toEqual(['portal', 'ios', 'android']);
+    expect(contract.events.moment_answered.emitters).toEqual(['portal', 'ios', 'android']);
+    expect(contract.events.moment_answered.properties.answer.values).toEqual(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'fewer_like_this', 'undo']);
+  });
+});
+
+describe('tips level telemetry contract (MUT-1248)', () => {
+  const contract = JSON.parse(readFileSync('docs/analytics/events.json', 'utf8')) as { events: Record<string, { emitters: string[]; properties: Record<string, { values?: string[] }> }> };
+
+  it('tips_level_changed carries from, to and source, from the portal and both apps', () => {
+    const event = contract.events.tips_level_changed;
+    expect(event.emitters).toEqual(['portal', 'ios', 'android']);
+    expect(Object.keys(event.properties)).toEqual(['from', 'to', 'source']);
+    expect(event.properties.from.values).toEqual(['more', 'normal', 'fewer', 'off']);
+    expect(event.properties.to.values).toEqual(['more', 'normal', 'fewer', 'off']);
   });
 });

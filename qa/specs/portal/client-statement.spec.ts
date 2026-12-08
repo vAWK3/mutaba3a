@@ -81,9 +81,9 @@ test('A client’s statement for the chosen period downloads as one CSV with its
     expect(text).toContain('Statement,Client 1\r\n');
     expect(text).toContain('Currency,ILS\r\n');
     expect(text).toContain('Opening balance,,,,,,,0.00\r\n');
-    expect(text).toContain(`${ago(20)},Owed,,Logo redesign,Logo design,1200.00,,1200.00\r\n`);
-    expect(text).toContain(`${ago(10)},Payment,PAY-0001,,Bank transfer,,500.00,`);
-    expect(text).toContain(`${ago(5)},Owed,,,Business cards,300.00,,1000.00\r\n`);
+    expect(text).toContain(`${ago(20)},Accounts receivable,,Logo redesign,Logo design,1200.00,,1200.00\r\n`);
+    expect(text).toContain(`${ago(10)},Cash receipts,PAY-0001,,Bank transfer,,500.00,`);
+    expect(text).toContain(`${ago(5)},Accounts receivable,,,Business cards,300.00,,1000.00\r\n`);
     expect(text).toContain('Total,,,,,1500.00,500.00,1000.00\r\n');
   });
 
@@ -156,7 +156,7 @@ test('A period with no movements still downloads a valid file with zero rows and
     expect(hasBom(bytes)).toBe(true);
     expect(text).toContain('Opening balance,,,,,,,1200.00\r\n');
     expect(text).toContain('Total,,,,,0.00,0.00,1200.00\r\n');
-    expect(text).not.toMatch(/\d{4}-\d{2}-\d{2},(Owed|Payment)/);
+    expect(text).not.toMatch(/\d{4}-\d{2}-\d{2},(Accounts receivable|Cash receipts)/);
   });
 
   await step('No error is shown', async () => {
@@ -190,9 +190,9 @@ test('An Arabic client and matter survive in the file, with Arabic headers and c
     const { bytes, text } = await readDownload(download);
     expect(hasBom(bytes)).toBe(true);
     expect(text).toContain('كشف حساب,نور الدين\r\n');
-    expect(text).toContain('التاريخ,النوع,الرقم,الملف,التفاصيل,المطلوب,المستلم,الرصيد\r\n');
+    expect(text).toContain('التاريخ,النوع,الرقم,الملف,التفاصيل,المبلغ المفوتَر,المقبوضات,الرصيد\r\n');
     // the matter's comma, quote and line break stay inside one quoted cell; the amounts and the date stay ASCII
-    expect(text).toContain(`${ago(12)},مستحق,,"شعار, ""الشركة""\nالجديد","تصميم, ""الهوية""",800.00,,800.00\r\n`);
+    expect(text).toContain(`${ago(12)},الذمم المدينة,,"شعار, ""الشركة""\nالجديد","تصميم, ""الهوية""",800.00,,800.00\r\n`);
     expect(text).not.toMatch(/[٠-٩]/);
   });
 });
@@ -220,7 +220,7 @@ test('Signed out, on this device, the same download works and nothing is sent to
     await pay.getByLabel('Amount (ILS)').fill('400');
     await pay.getByRole('button', { name: 'Record payment' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(row).toContainText('Partly paid');
+    await expect(row).toContainText('Partly received');
   });
 
   await step('Open the client and press Statement: signed out, only the spreadsheet', async () => {
@@ -239,8 +239,8 @@ test('Signed out, on this device, the same download works and nothing is sent to
     const { bytes, text } = await readDownload(download);
     expect(hasBom(bytes)).toBe(true);
     expect(text).toContain('Statement,Ramallah Bakery\r\n');
-    expect(text).toContain('Owed');
-    expect(text).toContain('Payment');
+    expect(text).toContain('Accounts receivable');
+    expect(text).toContain('Cash receipts');
     expect(text).toContain('Total,,,,,900.00,400.00,500.00\r\n');
   });
 

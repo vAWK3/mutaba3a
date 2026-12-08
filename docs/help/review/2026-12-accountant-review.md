@@ -906,13 +906,13 @@ Type: explainer · Status: draft · States a rule: no
 
 **كيف أُعيد توجيه الإيصالات إلى «متابعة» بالبريد؟**
 
-*أعِد توجيه رسالة الإيصال إلى receipts@inbox.mtb3a.com فتصل إلى «للمراجعة» في ملفك. إضافة عنوان، وإعادة التوجيه التلقائية من Gmail، وما يظهر في «آخر الرسائل».*
+*أعِد توجيه رسالة الإيصال إلى receipts@mtb3a.cloud فتصل إلى «للمراجعة» في ملفك. إضافة عنوان، وإعادة التوجيه التلقائية من Gmail، وما يظهر في «آخر الرسائل».*
 
-أعِد توجيه رسالة الإيصال إلى receipts@inbox.mtb3a.com، فتصل إلى «للمراجعة» في ملفك.
+أعِد توجيه رسالة الإيصال إلى receipts@mtb3a.cloud، فتصل إلى «للمراجعة» في ملفك.
 
 **إعادة توجيه رسالة**
 
-1. افتح الرسالة التي فيها الإيصال وأعِد توجيهها إلى receipts@inbox.mtb3a.com من بريد حسابك أو من عنوان أضفتَه.
+1. افتح الرسالة التي فيها الإيصال وأعِد توجيهها إلى receipts@mtb3a.cloud من بريد حسابك أو من عنوان أضفتَه.
 2. يصبح كل مرفق PDF أو JPEG أو PNG إيصالًا في «للمراجعة». والرسالة بلا مرفق تُحفظ إيصالًا واحدًا من نصها.
 3. افتح الإيصال وراجع المبلغ والتاريخ ثم اعتمده.
 
@@ -922,7 +922,7 @@ Type: explainer · Status: draft · States a rule: no
 
 **إعادة توجيه تلقائية من Gmail**
 
-يمكن لقاعدة في Gmail أن تعيد توجيه إيصالات متجر ما إلى receipts@inbox.mtb3a.com. يطلب Gmail أولًا تأكيد عنوان إعادة التوجيه: تعرض «متابعة» الطلب على الشريط مع «أكِّد في Gmail». ما يصل بهذه الطريقة يحمل وسم «تلقائي». في Outlook أعِد توجيه كل رسالة يدويًا.
+يمكن لقاعدة في Gmail أن تعيد توجيه إيصالات متجر ما إلى receipts@mtb3a.cloud. يطلب Gmail أولًا تأكيد عنوان إعادة التوجيه: تعرض «متابعة» الطلب على الشريط مع «أكِّد في Gmail». ما يصل بهذه الطريقة يحمل وسم «تلقائي». في Outlook أعِد توجيه كل رسالة يدويًا.
 
 **أين تصل الإيصالات**
 
@@ -940,13 +940,13 @@ Type: explainer · Status: draft · States a rule: no
 
 **How do I forward receipts to MTB3A by email?**
 
-*Forward a receipt email to receipts@inbox.mtb3a.com and it lands in To review in your profile. Adding an address, automatic forwarding from Gmail, and what Recent emails shows.*
+*Forward a receipt email to receipts@mtb3a.cloud and it lands in To review in your profile. Adding an address, automatic forwarding from Gmail, and what Recent emails shows.*
 
-Forward a receipt email to receipts@inbox.mtb3a.com and it lands in To review in your profile.
+Forward a receipt email to receipts@mtb3a.cloud and it lands in To review in your profile.
 
 **Forward an email**
 
-1. Open the email with the receipt and forward it to receipts@inbox.mtb3a.com from your account email or an address you added.
+1. Open the email with the receipt and forward it to receipts@mtb3a.cloud from your account email or an address you added.
 2. Each PDF, JPEG or PNG attachment becomes one receipt in To review. An email with no attachment is saved as one receipt from its text.
 3. Open the receipt, check the amount and date, and approve it.
 
@@ -956,7 +956,7 @@ Only mail from an address you confirmed is accepted. Your account email is confi
 
 **Forward automatically from Gmail**
 
-A rule in Gmail can forward a shop's receipts to receipts@inbox.mtb3a.com. Gmail first asks you to confirm the forwarding address: MTB3A shows the request on the strip with Confirm in Gmail. What arrives this way is tagged Automatic. In Outlook, forward each email by hand.
+A rule in Gmail can forward a shop's receipts to receipts@mtb3a.cloud. Gmail first asks you to confirm the forwarding address: MTB3A shows the request on the strip with Confirm in Gmail. What arrives this way is tagged Automatic. In Outlook, forward each email by hand.
 
 **What lands where**
 
@@ -974,13 +974,13 @@ Emailed receipts have a monthly limit that depends on your account, shown on the
 
 **איך מעבירים קבלות ל-MTB3A במייל?**
 
-*מעבירים מייל עם קבלה אל receipts@inbox.mtb3a.com והיא מגיעה אל «לבדיקה» בפרופיל. הוספת כתובת, העברה אוטומטית מ-Gmail, ומה מוצג ב«מיילים אחרונים».*
+*מעבירים מייל עם קבלה אל receipts@mtb3a.cloud והיא מגיעה אל «לבדיקה» בפרופיל. הוספת כתובת, העברה אוטומטית מ-Gmail, ומה מוצג ב«מיילים אחרונים».*
 
-מעבירים מייל עם קבלה אל receipts@inbox.mtb3a.com, והיא מגיעה אל «לבדיקה» בפרופיל.
+מעבירים מייל עם קבלה אל receipts@mtb3a.cloud, והיא מגיעה אל «לבדיקה» בפרופיל.
 
 **מעבירים מייל**
 
-1. פותחים את המייל עם הקבלה ומעבירים אותו אל receipts@inbox.mtb3a.com ממייל החשבון או מכתובת שהוספתם.
+1. פותחים את המייל עם הקבלה ומעבירים אותו אל receipts@mtb3a.cloud ממייל החשבון או מכתובת שהוספתם.
 2. כל קובץ PDF, JPEG או PNG מצורף הופך לקבלה אחת ב«לבדיקה». מייל בלי קובץ מצורף נשמר כקבלה אחת מהטקסט שלו.
 3. פותחים את הקבלה, בודקים את הסכום והתאריך ומאשרים.
 
@@ -990,7 +990,7 @@ Emailed receipts have a monthly limit that depends on your account, shown on the
 
 **העברה אוטומטית מ-Gmail**
 
-כלל ב-Gmail יכול להעביר קבלות של חנות אל receipts@inbox.mtb3a.com. Gmail מבקש קודם לאשר את כתובת ההעברה: MTB3A מציגה את הבקשה ברצועה עם «אישור ב-Gmail». מה שמגיע כך מסומן «אוטומטי». ב-Outlook מעבירים כל מייל ידנית.
+כלל ב-Gmail יכול להעביר קבלות של חנות אל receipts@mtb3a.cloud. Gmail מבקש קודם לאשר את כתובת ההעברה: MTB3A מציגה את הבקשה ברצועה עם «אישור ב-Gmail». מה שמגיע כך מסומן «אוטומטי». ב-Outlook מעבירים כל מייל ידנית.
 
 **מה מגיע לאן**
 

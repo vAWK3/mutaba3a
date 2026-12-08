@@ -42,7 +42,7 @@ features:
     tier: secondary
     legacy: [MUT-191]
     steps:
-      - Create a Business profile from You › Profiles
+      - Create a Business profile from the profile chip's sheet
     expect:
       - The new profile's page shows the note, linking with utm_content=business-profile
   - id: none

@@ -14,6 +14,20 @@ export const GUIDE_CLUSTERS: Readonly<Record<string, HelpCluster>> = {
   'tax-authority': 'allocation',
   'issue-first-invoice': 'documents',
   'accountant-access': 'receipts',
+  // MUT-672: the guides promoted from the drafts. The three topics are the help centre's only ones; each guide sits with the closest.
+  'record-income-and-expenses': 'receipts',
+  'scan-a-receipt': 'receipts',
+  'share-a-bank-text': 'receipts',
+  'receipts-by-email': 'receipts',
+  'books-check-after-upload': 'receipts',
+  'see-where-your-money-went': 'receipts',
+  'add-a-co-owner': 'receipts',
+  'create-your-account-on-the-phone': 'receipts',
+  'owed-and-payments': 'documents',
+  'convert-between-currencies': 'documents',
+  'see-what-you-kept': 'documents',
+  'invoices-issued-elsewhere': 'documents',
+  'connect-claude': 'documents',
 };
 
 export type GuidePageResult = { ok: true; page: HelpPage | null } | { ok: false; problems: string[] };

@@ -49,7 +49,7 @@ function useArt(light: string, lightRtl: string, dark: string, darkRtl: string):
   return resolvedTheme === 'dark' ? (rtl ? darkRtl : dark) : rtl ? lightRtl : light;
 }
 
-export function AttachExternalInvoiceDrawer({ profile, entry, existing, initialFile, onClose }: { profile: HostedProfile; entry: ExternalEntry; existing: ExternalInvoice | null; initialFile?: File | null; onClose: () => void }) {
+export function AttachExternalInvoiceDrawer({ profile, entry, existing, initialFile, onClose }: { profile: HostedProfile; entry: ExternalEntry; existing: readonly ExternalInvoice[]; initialFile?: File | null; onClose: () => void }) {
   const { t, language } = useLanguage();
   const formId = useId();
   const picker = useRef<HTMLInputElement>(null);
@@ -115,16 +115,17 @@ export function AttachExternalInvoiceDrawer({ profile, entry, existing, initialF
     }
   };
   const refusal = attach.error instanceof ApiError ? (apiErrorReason(attach.error) === 'EXTERNAL_INVOICE_EXISTS' ? t('hosted.external.exists') : apiErrorReason(attach.error) === 'ISSUED_HERE' ? t('hosted.external.issuedHere') : t('hosted.external.failed')) : attach.error ? t('hosted.external.failed') : null;
+  const linked = existing.length > 0;
   const kindLabel = t(entry.kind === 'OWED' ? 'hosted.external.owed' : 'hosted.external.received');
   const entryLine = `${kindLabel} · ${entry.client} · ${formatDecimal(entry.amount, entry.currency, language)}`;
 
   return (
     <Drawer
-      title={existing ? t('hosted.external.attachedTitle') : t('hosted.external.title')}
+      title={linked ? t('hosted.external.attachedTitle') : t('hosted.external.title')}
       onClose={onClose}
       closeLabel={t('common.close')}
       footer={
-        !existing && file && !reading ? (
+        !linked && file && !reading ? (
           <div className="drawer-footer-right">
             <Button type="button" variant="secondary" onClick={onClose}>
               {t('common.cancel')}
@@ -139,25 +140,27 @@ export function AttachExternalInvoiceDrawer({ profile, entry, existing, initialF
       <p className="hp-muted" data-testid="external-entry">
         <bdi>{entryLine}</bdi>
       </p>
-      {existing ? (
-        <section className="hp-external-card" data-testid="external-attached">
-          <p className="hp-external-badge">{t('hosted.external.badge')}</p>
-          <h3>{t('hosted.external.invoiceNumber', { number: existing.number })}</h3>
-          <p className="hp-muted">{formatDay(existing.documentDate, language)}</p>
-          <div className="hp-setup-actions">
-            <Button onClick={() => void openFile(existing.id)} data-testid="external-open">
-              {t('hosted.external.open')}
-            </Button>
-            <Button variant="ghost" onClick={() => remove.mutate(existing.id, { onSuccess: onClose })} disabled={remove.isPending} data-testid="external-remove">
-              {t('hosted.external.remove')}
-            </Button>
-          </div>
-          {(openFailed || remove.isError) && (
-            <p className="input-error-message" role="alert">
-              {t(openFailed ? 'hosted.external.openFailed' : 'hosted.external.removeFailed')}
-            </p>
-          )}
-        </section>
+      {linked && (openFailed || remove.isError) && (
+        <p className="input-error-message" role="alert">
+          {t(openFailed ? 'hosted.external.openFailed' : 'hosted.external.removeFailed')}
+        </p>
+      )}
+      {linked ? (
+        existing.map((invoice) => (
+          <section key={invoice.id} className="hp-external-card" data-testid="external-attached">
+            <p className="hp-external-badge">{invoice.docType ? t(`hosted.invoices.docType.${invoice.docType}`) : t('hosted.external.badge')}</p>
+            <h3>{t('hosted.external.invoiceNumber', { number: invoice.number })}</h3>
+            <p className="hp-muted">{formatDay(invoice.documentDate, language)}</p>
+            <div className="hp-setup-actions">
+              <Button onClick={() => void openFile(invoice.id)} data-testid="external-open">
+                {t('hosted.external.open')}
+              </Button>
+              <Button variant="ghost" onClick={() => remove.mutate(invoice.id, { onSuccess: existing.length === 1 ? onClose : undefined })} disabled={remove.isPending} data-testid="external-remove">
+                {t('hosted.external.remove')}
+              </Button>
+            </div>
+          </section>
+        ))
       ) : !file ? (
         <div
           className="hp-external-drop"

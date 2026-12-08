@@ -20,6 +20,20 @@ const EXPECTED: Record<string, [string, string, string]> = {
   'hosted.status.item.PAID': ['Settled', 'مسدّد', 'מסולק'],
   'hosted.settle.paidOn': ['Received on', 'تاريخ الاستلام', 'תאריך הקבלה'],
   'hosted.settle.paidInFull': ['Received in full', 'مستلَم بالكامل', 'התקבל במלואו'],
+  // MUT-1204: the leftovers MUT-1202 missed
+  'hosted.status.project.PAID_IN_FULL': ['Settled', 'مسدّد', 'מסולק'],
+  'hosted.status.project.PARTIALLY_PAID': ['Partly received', 'مستلَم جزئيًا', 'התקבל חלקית'],
+  'hosted.status.item.PARTIALLY_PAID': ['Partly received', 'مستلَم جزئيًا', 'התקבל חלקית'],
+  'hosted.client.documentsTab.settlement.PAID': ['Settled', 'مسدّدة', 'מסולק'],
+  'hosted.issue.paymentRequest.status.PAID': ['Settled', 'مسدّد', 'מסולקת'],
+  'hosted.redate.payments': ['Received on this entry', 'المستلَم على هذا القيد', 'התקבל ברשומה הזו'],
+  'hosted.carryOver.receive.counts.payments': ['Money in', 'الداخل', 'כסף נכנס'],
+  'hosted.carryOver.changed.paid-before-entry-moved': [
+    "Amounts received dated before their entry were moved to the entry's date",
+    'نُقلت المبالغ المستلَمة المؤرَّخة قبل قيدها إلى تاريخ القيد',
+    'סכומים שהתקבלו בתאריך שקודם לרישום הועברו לתאריך הרישום',
+  ],
+  'hosted.booksCheck.cause.R5x': ['By recorded exchange', 'بالصرف المسجّل', 'לפי החלפת המטבע שנרשמה'],
 };
 
 describe('the business-seat vocabulary (ADR-426)', () => {

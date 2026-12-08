@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 96" width="120" height="96">
+<rect x="70" y="16" width="44" height="64" rx="8" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 5"/>
+<path d="M 107,25 L 107,25 M 100,25 L 100,25 M 93,25 L 93,25" fill="none" stroke="#795DBA" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 60,8 L 60,88" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="46" cy="50" r="2.5" fill="#795DBA" stroke="none"/>
+<path d="M 38,50 L 12,50" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="46" cy="64" r="2.5" fill="#795DBA" stroke="none"/>
+<path d="M 38,64 L 18,64" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<circle cx="46" cy="78" r="2.5" fill="#795DBA" stroke="none"/>
+<path d="M 38,78 L 14,78" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<path d="M 79.22,23.58 L 51.38,20.66 A 3,3 6 0,0 48.08,23.33 L 44.11,61.12 A 3,3 6 0,0 46.78,64.42 L 74.62,67.34 A 3,3 6 0,0 77.92,64.67 L 81.89,26.88 A 3,3 6 0,0 79.22,23.58 Z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 75.4,31.23 L 63.37,29.96" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 74.67,38.19 L 67.01,37.38" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 73.94,45.15 L 64.09,44.11" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="60" cy="66" r="5" id="nuqta" fill="#E89960" stroke="none"/>
+</svg>

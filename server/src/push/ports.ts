@@ -6,9 +6,11 @@ import type { PushPlatform } from '../repositories/ports.js';
  */
 /**
  * MUT-981: `accountant_message` = a new message from the person's accountant (the deck line only, never its text or a name).
+ * MUT-1215 (ADR-440): `pilot_end` = the pilot ends in N days (7 or 1 day stage); `data.stage` says which; a tap opens Billing.
  * MUT-1251: `test` = the operator's test push (`push:test`), one fixed line.
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'test';
+/** MUT-1355: `accountant_trial`, the end of an after-pilot trial an accountant gave (vars.days: 1–3 before, 0 = it ended). */
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'pilot_end' | 'accountant_trial' | 'test';
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
 export interface PushRequest {
@@ -17,6 +19,17 @@ export interface PushRequest {
   vars: Readonly<Record<string, number>>;
   /** Handed to the app on a tap. Strings only (FCM data). `kind` is added by the service. */
   data: Readonly<Record<string, string>>;
+  /**
+   * MUT-1247 (ADR-441): the catalog moment this push is (`push.daily_checkin`, `push.accountant_message`). Given, a push
+   * that reached a phone is one `sent` row (channel `push_server`) in the moments ledger and spends the push budget.
+   * Left out, the push is not a moment (a billing notice, the unclaimed digest, the operator's test) and writes no row.
+   */
+  momentId?: string;
+  /**
+   * What makes this send unique for the person: the local day of a daily push, a message id. Hashed with the moment and
+   * the person into the row's `clientEventId`, so a re-run of the same send lands once. Default: today (UTC).
+   */
+  eventKey?: string;
 }
 
 export interface PushDelivery {

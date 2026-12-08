@@ -10,8 +10,8 @@ import { allHeaders, bodyText, firstHeader, headerText, htmlToText, parseMime, t
  *   1. Gmail's forwarding confirmation (MUT-1088 stores it): From forwarding-noreply@google.com, DKIM d=google.com over
  *      From and Subject, DMARC pass, the requester a live sender, and a link on a Google host.
  *   2. Manual forward: one From, aligned DMARC pass, the From's key is a live sender, AND the aligned signature covers
- *      To or Cc naming receipts@inbox.mtb3a.com (stops a re-sent old signed mail; a Bcc-only forward does not file).
- *   3. Gmail automatic forward: the envelope `<user>+caf_=receipts=inbox.mtb3a.com@<domain>`, Cloudflare's SPF pass for that
+ *      To or Cc naming receipts@mtb3a.cloud (stops a re-sent old signed mail; a Bcc-only forward does not file).
+ *   3. Gmail automatic forward: the envelope `<user>+caf_=receipts=mtb3a.cloud@<domain>`, Cloudflare's SPF pass for that
  *      domain, a valid ARC chain whose latest seal is google.com, and `<user>@<domain>` a live sender. Identity from
  *      the envelope only, never X-Forwarded-For.
  *   4. Outlook Redirect and other unsigned forwarders: dropped (AUTO_UNATTRIBUTABLE).
@@ -40,7 +40,8 @@ export interface AttributionChecks {
 export interface AttributionContext<S> {
   resolveTxt: ResolveTxt;
   /** liveSenderFor(store, key, now, …): the sender if it may file now, else null. */
-  liveSender: (emailKey: string) => Promise<S | null>;
+  /** `address` (the From, the confirmation's requester, the forwarder) lets the intake fall back to the account email (MUT-1304). */
+  liveSender: (emailKey: string, address?: string) => Promise<S | null>;
   /** MUT-1088: Gmail automatic forwards (EMAIL_RECEIPTS_AUTO_FORWARD, default on); off, they are AUTO_UNATTRIBUTABLE. */
   autoForward: boolean;
 }
@@ -119,14 +120,14 @@ export async function attribute<S>(msg: Message, envelope: Envelope, ctx: Attrib
     if (!googleSigned || !dmarcPass) return { outcome: 'SPOOFED', reason: 'confirmation_not_google_signed', checks };
     const conf = parseGmailConfirmation(msg);
     if (!conf) return { outcome: 'UNKNOWN_SENDER', reason: 'confirmation_unreadable', checks };
-    const sender = await ctx.liveSender(senderEmailKey(conf.requester));
+    const sender = await ctx.liveSender(senderEmailKey(conf.requester), conf.requester);
     if (!sender) return { outcome: 'UNKNOWN_SENDER', reason: 'confirmation_unknown_requester', checks };
     return { outcome: 'GMAIL_CONFIRMATION', sender, requester: conf.requester, code: conf.code, url: conf.url, checks };
   }
 
   // 2. Manual forward (an Outlook rule set to "Forward to" sends a new message From the person, so it lands here too).
   if (dmarcPass && from.error === undefined) {
-    const sender = await ctx.liveSender(senderEmailKey(from.address));
+    const sender = await ctx.liveSender(senderEmailKey(from.address), from.address);
     if (sender) {
       const signedToUs =
         dkim.some((d) => d.result === 'pass' && orgDomain(d.d) === orgDomain(from.domain) && (d.h.includes('to') || d.h.includes('cc'))) &&
@@ -143,7 +144,7 @@ export async function attribute<S>(msg: Message, envelope: Envelope, ctx: Attrib
     if (fwd.forwardedTo !== RECEIPTS_ADDRESS) return { outcome: 'REFUSED', reason: 'caf_target_mismatch', checks };
     if (cf.spf?.result !== 'pass' || cf.spf.domain !== fwd.domain) return { outcome: 'SPOOFED', reason: 'caf_spf', checks };
     if (arc.result !== 'pass' || arc.latestSealer !== 'google.com') return { outcome: 'SPOOFED', reason: 'caf_arc', checks };
-    const sender = await ctx.liveSender(senderEmailKey(fwd.user));
+    const sender = await ctx.liveSender(senderEmailKey(fwd.user), fwd.user);
     if (!sender) return { outcome: 'UNKNOWN_SENDER', reason: 'caf_unknown', checks };
     return { outcome: 'FILE', mode: 'AUTO', sender, checks };
   }

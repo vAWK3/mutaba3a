@@ -1,14 +1,16 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
-import { choosePortalUsage, syncPortalUsage } from '../analytics/portalAnalytics';
-import { USAGE_CONSENT, USAGE_CONSENT_ID } from '../consent/catalog';
-import { ConsentAsk } from '../consent/ConsentAsk';
-import { useUsageAsk } from '../consent/useUsageAsk';
+import { syncPortalUsage } from '../analytics/portalAnalytics';
+import { USAGE_CONSENT_ID } from '../consent/catalog';
+import { useUsageAskShown } from '../consent/useUsageAsk';
+import { MomentsProvider } from '../moments/MomentsProvider';
+import { UsageAskMoment } from '../moments/UsageAskMoment';
 import { setReporterUser } from '../observability/errorReporting';
 import type { HostedProfile } from '../api/client';
 import { ChartIcon } from '../components/Icons';
 import { ClientBooksIcon, HomeIcon } from '../../components/icons/generated';
+import { useInboxWhileElsewhere } from '../data/incomeInvoiceQueries';
 import { billingGateOf } from '../data/trialPrompt';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
 import { useMe } from '../session/me';
@@ -19,9 +21,13 @@ import { destinationsFor } from '../data/roleAccess';
 import { ProfileDrawers } from './ProfileDrawers';
 import { TrialWelcomeOpener } from './TrialWelcomeOpener';
 import { PilotWelcomeOpener } from './PilotWelcomeOpener';
+import { SaveMomentHost } from '../components/SaveMoment/SaveMoment';
+import { TipSaveCardHost } from '../moments/TipCard';
 import { PilotMilestones } from './PilotMilestones';
+import { ProfileChip } from './ProfileChip';
+import { ProfileSheet } from './ProfileSheet';
 import { YouIsland } from './YouIsland';
-import { backOf, sectionOf } from './youRoutes';
+import { backOf, isYouPath, sectionOf } from './youRoutes';
 
 /**
  * `HostedShell` (hosted-portal.md §7.1, MUT-426): no sidebar and no header bar. Three glass objects float over the
@@ -43,7 +49,16 @@ const CLIENT_BOOKS_PATH = '/client-books';
  * `pill` (MUT-562): a page outside any profile can bring its own pill (the desk's "Client books | My books"); a
  * profile's four destinations show otherwise.
  */
-export function HostedShell({ profile, children, pill }: { profile: HostedProfile | null; children: ReactNode; pill?: ReactNode }) {
+export function HostedShell(props: { profile: HostedProfile | null; children: ReactNode; pill?: ReactNode }) {
+  // MUT-1226: the moments arbiter's client wraps the whole shell, so the asks inside it (and the pages' own) can ask it.
+  return (
+    <MomentsProvider hasProfile={props.profile !== null}>
+      <ShellFrame {...props} />
+    </MomentsProvider>
+  );
+}
+
+function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null; children: ReactNode; pill?: ReactNode }) {
   const t = useT();
   const me = useMe();
   const userId = me.user.id;
@@ -52,6 +67,8 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
   // MUT-448: the Reports icon opens the Glance with the page it was pressed on, and a second press returns there
   const backParam = useLocation({ select: (location) => (location.search as Record<string, unknown>).back });
   const onGlance = pathname === GLANCE_PATH;
+  // MUT-1389: the profile chip is on a profile's pages and the Glance; never on the You pages (the person's) or the operator console
+  const chip = profile !== null && !isYouPath(pathname) && !pathname.startsWith('/operator');
   // MUT-424 (E6): one map lights the destination, so /receivables lights Owed without being nested under it
   const lit = destinationOf(pathname);
   // MUT-361: a LOCKED profile has one page (ProfileLayout's LockedScreen), so no sections to move between.
@@ -60,13 +77,15 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
   const onDesk = pathname === CLIENT_BOOKS_PATH || pathname.startsWith(`${CLIENT_BOOKS_PATH}/`);
   // The corner is the accountant role's, with or without a client yet (the phone's tab does the same); a grant alone does not open the desk.
   const clientBooks = !local && isAccountantRole(me);
+  // MUT-1296: Income opens on Invoices while the profile issues its invoices elsewhere and the inbox serves it.
+  const incomeFirst = useInboxWhileElsewhere(profile).availability === 'on';
   // MUT-155: another account's choice is reset; a stored "on" starts counting this visit. Never signed out (brief §10).
   // MUT-1115: the server's copy of the person's answer decides, and whether to ask; one read of `/v1/me`, nothing extra.
   const usageConsent = me.consents?.find((consent) => consent.id === USAGE_CONSENT_ID) ?? null;
   useEffect(() => {
     if (!local) void syncPortalUsage(userId, usageConsent);
   }, [userId, local, usageConsent]);
-  const askUsage = useUsageAsk();
+  const askUsage = useUsageAskShown();
   // MUT-149: crash reports carry the internal user id, nothing else about the person (AC3, eng D5)
   useEffect(() => {
     if (!local) setReporterUser(userId);
@@ -105,42 +124,52 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
         )}
         <div className="hp-chrome-bar">
           {pill}
-          {!pill && sections && (
-            <nav className="hp-pill hp-glass" aria-label={t('hosted.shell.sections')}>
-              {/* MUT-305 (DR2): a firm submitter's nav is Expenses only */}
-              {destinationsFor(profile).map((destination) => (
-                <Link
-                  key={destination.key}
-                  to={destinationPath(profile.id, destination.key)}
-                  // TanStack adds aria-current to any active link; exact keeps that to the destination's own page,
-                  // where `lit` agrees, so home's bare /p/:id isn't lit on every page under it.
-                  activeOptions={{ exact: true, includeSearch: false }}
-                  className={[destination.key === 'home' ? 'hp-tab-home' : '', lit === destination.key ? 'hp-tab-on' : ''].filter(Boolean).join(' ') || undefined}
-                  aria-current={lit === destination.key ? 'page' : undefined}
-                  // MUT-657 (E-2): on a phone home is its icon only, so the label names it there
-                  aria-label={destination.key === 'home' ? t('hosted.destinations.home') : undefined}
-                >
-                  {destination.key === 'home' && (
-                    <span className="hp-tab-icon" aria-hidden="true">
-                      <HomeIcon size={18} />
-                    </span>
-                  )}
-                  <span className="hp-tab-label">{t(`hosted.destinations.${destination.key}`)}</span>
-                </Link>
-              ))}
-            </nav>
+          {!pill && (chip || sections) && (
+            <div className={sections ? "hp-pillrow" : "hp-pillrow hp-pillrow--solo"}>
+              {/* MUT-1389: the profile chip at the pill's start; its sheet is under the drawers below. A locked profile has
+                  no sections, and the chip is then the way to the person's other profiles. */}
+              {chip && <ProfileChip profile={profile} glance={onGlance} />}
+              {sections && (
+                <nav className="hp-pill hp-glass" aria-label={t('hosted.shell.sections')}>
+                  {/* MUT-305 (DR2): a firm submitter's nav is Expenses only */}
+                  {destinationsFor(profile).map((destination) => (
+                    <Link
+                      key={destination.key}
+                      to={destinationPath(profile.id, destination.key, { incomeFirst })}
+                      // TanStack adds aria-current to any active link; exact keeps that to the destination's own page,
+                      // where `lit` agrees, so home's bare /p/:id isn't lit on every page under it.
+                      activeOptions={{ exact: true, includeSearch: false }}
+                      className={[destination.key === 'home' ? 'hp-tab-home' : '', lit === destination.key ? 'hp-tab-on' : ''].filter(Boolean).join(' ') || undefined}
+                      aria-current={lit === destination.key ? 'page' : undefined}
+                      // MUT-657 (E-2): on a phone home is its icon only, so the label names it there
+                      aria-label={destination.key === 'home' ? t('hosted.destinations.home') : undefined}
+                    >
+                      {destination.key === 'home' && (
+                        <span className="hp-tab-icon" aria-hidden="true">
+                          <HomeIcon size={18} />
+                        </span>
+                      )}
+                      <span className="hp-tab-label">{t(`hosted.destinations.${destination.key}`)}</span>
+                    </Link>
+                  ))}
+                </nav>
+              )}
+            </div>
           )}
-          {/* MUT-425: the You page holds everything the profile switcher and the account menu did */}
+          {/* MUT-1389: the You island is the person only (Account, Notifications, App, Help); the profile is the chip's */}
           <YouIsland profile={profile} />
         </div>
       </nav>
       <main className="hp-page">
         {children}
       </main>
-      {/* MUT-1115: the usage ask (MUT-155's banner, replaced), a drawer on Home until answered. */}
-      {askUsage && <ConsentAsk entry={USAGE_CONSENT} onAnswer={(accepted) => void choosePortalUsage(accepted ? 'on' : 'off', 'first_run')} />}
-      {/* MUT-183: New profile / Manage profiles, opened by URL from You › Profiles or the empty state. */}
+      {/* MUT-1115: the usage ask (MUT-155's banner, replaced), a drawer on Home until answered. MUT-1226: the moments arbiter
+          chooses when (consent.usage_analytics); with it off, the ask shows as it always did. */}
+      {askUsage && <UsageAskMoment />}
+      {/* MUT-183: New profile / Manage profiles, opened by URL from the chip's sheet or the empty state. */}
       <ProfileDrawers active={profile} />
+      {/* MUT-1389: the profile chip's sheet (`?profiles=1`). */}
+      {chip && <ProfileSheet active={onGlance ? null : profile} />}
       {/* MUT-237: Change password and the other account drawers, opened by URL from You › Account. */}
       <AccountDrawers />
       {/* MUT-418: the first-run trial step for a first sign-in that didn't come through /setup. */}
@@ -149,6 +178,10 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
       {profile && !local && <PilotWelcomeOpener />}
       {/* Pilot milestones: the first scan and the first invoice. */}
       {!local && <PilotMilestones />}
+      {/* MUT-628: the save confirmation over the expense and income drawers (signed in or on this device). */}
+      <SaveMomentHost />
+      {/* MUT-1248: the tip card after a save (after main, so landmark navigation reaches it); nothing unless the arbiter chose a tip for after_save. */}
+      <TipSaveCardHost />
     </div>
   );
 }

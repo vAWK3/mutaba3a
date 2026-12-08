@@ -5,7 +5,8 @@
 #
 # MUT-487 (ADR-232): config/gcp.json names the one project production releases go to (guard_project_release).
 # The old project (the legacy forwarder, a rollback of the move, the teardown) needs LEGACY_STACK=1, which also
-# reads legacy.tfvars instead of production.tfvars. Each project keeps its own terraform dir state
+# reads legacy.tfvars instead of production.tfvars; MUT-1119: the previous project (the ADR-433 move's source and
+# rollback target) needs PREVIOUS_STACK=1 and previous.tfvars. Each project keeps its own terraform dir state
 # (TF_DATA_DIR=.terraform-<project>), so switching between the two never re-inits one onto the other's bucket.
 # MUT-523: the two projects are in different regions; GCP_REGION comes from config/gcp.json for GCP_PROJECT_ID
 # (europe-west1 for mtb3a-production, me-west1 for malafat-production), and guard_region_release refuses a
@@ -53,14 +54,17 @@ PROXY_PORT="${PROXY_PORT:-5440}"
 SERVER_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 REPO_ROOT="$(cd "${SERVER_DIR}/.." && pwd)"
 TF_DIR="${DEPLOY_TF_DIR:-${SERVER_DIR}/infrastructure/terraform}"   # DEPLOY_TF_DIR: tests only
-# MUT-487 (ADR-232): until the cutover (config/gcp.json `"cutover": "pending"`) a release acts on the old project on
-# its own, as LEGACY_STACK=1; an explicit LEGACY_STACK=0 or 1 wins.
+# MUT-487 (ADR-232): until the cutover (config/gcp.json `"cutover": "pending"`) a release acts on the move's source on
+# its own: LEGACY_STACK=1 (the forwarder project, MUT-487's move) or, MUT-1119, PREVIOUS_STACK=1 (the previous project,
+# the ADR-433 move). An explicit LEGACY_STACK or PREVIOUS_STACK, 0 or 1, wins (lib/legacy-stack.sh resolve_stack_flags).
 # shellcheck source=lib/legacy-stack.sh
 source "${SERVER_DIR}/scripts/lib/legacy-stack.sh"
 GCP_CONFIG_FILE="${GCP_CONFIG:-${REPO_ROOT}/config/gcp.json}"   # GCP_CONFIG overrides it (tests), as in lib/release-guard.sh
-LEGACY_STACK="${LEGACY_STACK:-$(default_legacy_stack "${GCP_CONFIG_FILE}" "${ENVIRONMENT}")}"
+resolve_stack_flags "${GCP_CONFIG_FILE}" "${ENVIRONMENT}"
+export LEGACY_STACK PREVIOUS_STACK
 TFVARS_FILE="${TFVARS_FILE:-${ENVIRONMENT}.tfvars}"
 [[ "${LEGACY_STACK}" == "1" && "${TFVARS_FILE}" == "${ENVIRONMENT}.tfvars" ]] && TFVARS_FILE="legacy.tfvars"
+[[ "${PREVIOUS_STACK}" == "1" && "${TFVARS_FILE}" == "${ENVIRONMENT}.tfvars" ]] && TFVARS_FILE="previous.tfvars"
 # MUT-523: each project's own region (config/gcp.json); an explicit GCP_REGION must agree (guard_region_release).
 GCP_REGION="${GCP_REGION:-$(gcp_region_of "${GCP_CONFIG_FILE}" "${ENVIRONMENT}" "${GCP_PROJECT_ID}")}"
 # MUT-487 (AM8): one terraform data dir per project, so the old and the new stack never share an init.
@@ -151,15 +155,19 @@ smoke_release() {
   popd >/dev/null
 }
 
-# MUT-487 (ADR-232): only config/gcp.json's project, or the old one with LEGACY_STACK=1. Before anything else.
+# MUT-487 (ADR-232): only config/gcp.json's project, or an old one with its flag (MUT-1119). Before anything else.
 guard_project_release "${GCP_PROJECT_ID}"
-# Until the cutover the old stack's legacy.tfvars is made from production.tfvars the first time (lib/legacy-stack.sh).
+# Until the cutover the old stack's legacy.tfvars (or previous.tfvars) is made from production.tfvars the first time
+# (lib/legacy-stack.sh).
 if [[ "${LEGACY_STACK}" == "1" && "${TFVARS_FILE}" == "legacy.tfvars" ]]; then
-  ensure_legacy_tfvars "${TF_DIR}" "${ENVIRONMENT}" "${GCP_CONFIG_FILE}"
+  ensure_stack_tfvars "${TF_DIR}" "${ENVIRONMENT}" "${GCP_CONFIG_FILE}" forwarder
+fi
+if [[ "${PREVIOUS_STACK}" == "1" && "${TFVARS_FILE}" == "previous.tfvars" ]]; then
+  ensure_stack_tfvars "${TF_DIR}" "${ENVIRONMENT}" "${GCP_CONFIG_FILE}" previous
 fi
 # MUT-523: that project's region, in GCP_REGION and in the tfvars, before a rollback or any terraform.
 guard_region_release "${GCP_PROJECT_ID}" "${GCP_REGION}" "${TF_DIR}/${TFVARS_FILE}"
-info "stack: project=${GCP_PROJECT_ID} region=${GCP_REGION} bucket=${TF_STATE_BUCKET} LEGACY_STACK=${LEGACY_STACK} tfvars=${TFVARS_FILE} TF_DATA_DIR=${TF_DATA_DIR}"
+info "stack: project=${GCP_PROJECT_ID} region=${GCP_REGION} bucket=${TF_STATE_BUCKET} LEGACY_STACK=${LEGACY_STACK} PREVIOUS_STACK=${PREVIOUS_STACK} tfvars=${TFVARS_FILE} TF_DATA_DIR=${TF_DATA_DIR}"
 info "identity: $(gcp_identity_summary)"
 
 # MUT-347: a rollback builds nothing and migrates nothing; lib/rollback.sh runs it end to end.

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useMalafatPortalMoments } from '../session/malafatMoments';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -23,12 +23,14 @@ import { mapProfileError, type ProfileBanner as Banner } from './profileApiError
 import { createProfileSchema, type CreateProfileFormValues } from './profileFormSchema';
 import { TimezoneChoice } from './TimezoneChoice';
 import { useToast } from './Toast';
+import { RowGroup, RowSwitch } from './YouRows';
 
 /**
  * New profile (MUT-183 plan §2.3): name, type, currency and time zone, in a
  * drawer, never a page. The zone is a fact row from the browser until the user
  * asks to change it (design review Issue 10). On success the new profile is
  * written into `me` and opened at once (eng review R2).
+ * MUT-1296: a Business profile also asks «We issue invoices in another system», as signup does; sent only when on.
  */
 
 const FORM_ID = 'hosted-profile-create-form';
@@ -53,6 +55,7 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
   const [serverLimit, setServerLimit] = useState<PlanLimit | null>(null);
   const starter = useStarterUsage();
   const [zoneOpen, setZoneOpen] = useState(false);
+  const [issuesElsewhere, setIssuesElsewhere] = useState(false);
   const zoneRef = useRef<HTMLSelectElement | null>(null);
   // Synchronous: two quick clicks both pass validation before the mutation reports pending (CR9).
   const submitting = useRef(false);
@@ -72,6 +75,7 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
     },
   });
   const { control, handleSubmit, setError, formState, register } = form;
+  const business = useWatch({ control, name: 'type' }) === 'BUSINESS';
 
   const revealZone = () => {
     setZoneOpen(true);
@@ -90,7 +94,7 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
   const onSubmit = async (values: CreateProfileFormValues) => {
     if (submitting.current || atCap) return;
     submitting.current = true;
-    const body = { ...values, name: values.name.trim() } as CreateProfileRequest;
+    const body = { ...values, name: values.name.trim(), ...(values.type === 'BUSINESS' && issuesElsewhere ? { issuesInvoicesElsewhere: true } : {}) } as CreateProfileRequest;
     setBanner(null);
     try {
       const profile = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
@@ -175,6 +179,12 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
           />
           {fieldError('type')}
         </div>
+
+        {business && (
+          <RowGroup>
+            <RowSwitch label={t('hosted.invoicing.elsewhere.toggle')} on={issuesElsewhere} inert={create.isPending} onToggle={() => setIssuesElsewhere((on) => !on)} />
+          </RowGroup>
+        )}
 
         <div className="form-group">
           <label className="form-label" htmlFor={`${FORM_ID}-currency`}>

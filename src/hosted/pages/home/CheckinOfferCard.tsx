@@ -4,6 +4,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { api } from '../../api/client';
 import { attemptOf, useAnswerCheckinPrompt, useCheckinPrompt, useDailyCheckin, useUpdateDailyCheckin } from '../../data/dailyCheckinQueries';
+import { useMomentGate, useMomentRendered } from '../../moments/momentGate';
 import { useIsLocalMode } from '../../session/mode';
 
 /**
@@ -11,6 +12,7 @@ import { useIsLocalMode } from '../../session/mode';
  * (`offerDue`: after the 3rd day with an expense, 14 days between shows, at most 3, and never once either channel is on), so
  * the phone and the portal follow the same rules. Turn on puts the email on at the default time and days (changed in You ›
  * Notifications); Not now hides it. No totals, no explainer; never on this device's local portal.
+ * MUT-1226: with the moments arbiter on, it draws only when the arbiter chose `ask.daily_checkin` (the rules above still apply).
  */
 export function CheckinOfferCard() {
   const { t } = useLanguage();
@@ -23,7 +25,9 @@ export function CheckinOfferCard() {
   const answer = useAnswerCheckinPrompt();
   const attempt = attemptOf(prompt.data?.timesShown);
   const shown = useRef(false);
-  const ready = due && prompt.isSuccess;
+  const chosen = useMomentGate('ask.daily_checkin');
+  const ready = due && prompt.isSuccess && chosen;
+  useMomentRendered('ask.daily_checkin', ready);
   useEffect(() => {
     if (ready && !shown.current) {
       shown.current = true;

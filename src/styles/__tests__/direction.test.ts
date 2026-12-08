@@ -33,6 +33,8 @@ type Kind = 'ltr' | 'rtl' | 'auto';
  */
 const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // B: text that reads left to right in any language
+  'src/hosted/components/ReceiptRefileMenu.tsx': { auto: 1 }, // MUT-1328: the expense filter, text the person types (D)
+  'src/hosted/components/ReceiptsTable.tsx': { auto: 1 }, // MUT-1334: the vendor or file name in a row, text the person typed (D)
   'src/hosted/pages/client-books/messages/CheckStep.tsx': { auto: 3 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
   'src/hosted/pages/client-books/messages/LangTextarea.tsx': { ltr: 1, rtl: 1 }, // MUT-982/983/984: names and message text the accountant typed (D); LangTextarea: the language tab's direction
   'src/hosted/pages/client-books/messages/MessagePreview.tsx': { auto: 1 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
@@ -44,9 +46,12 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/members/VatSummaryPage.tsx': { auto: 2 }, // MUT-313: a client's or vendor's name on a row (D)
   'src/hosted/pages/you/YouAccount.tsx': { ltr: 1 }, // MUT-762: the person's own phone on the Phone row (B)
   'src/hosted/pages/you/YouPage.tsx': { ltr: 1, auto: 1 }, // MUT-425: the account's email; the person's name (D)
-  'src/hosted/shell/YouIsland.tsx': { auto: 1 },
   'src/hosted/pages/home/HomeInOut.tsx': { auto: 1 }, // MUT-657: a category's name (D)
   'src/hosted/pages/home/OverdueGroup.tsx': { auto: 1 }, // MUT-657: a client's name (D)
+  'src/hosted/pages/check/BooksCheck.tsx': { auto: 1 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
+  'src/hosted/pages/check/BooksCheckPage.tsx': { auto: 1 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
+  'src/hosted/pages/check/BooksCheckParts.tsx': { auto: 2 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
+  'src/hosted/pages/check/ReviewMatch.tsx': { auto: 1 }, // MUT-1054: the vendor's name on the kept file's expense
   // MUT-562: the Client books desk, the accept-invite page and a share link's page (names, emails, months, PINs)
   'src/hosted/components/EntriesTable.tsx': { auto: 2 }, // an entry's title and category (D)
   'src/hosted/components/PinBoxes.tsx': { ltr: 1 }, // a PIN's digits run left to right in both languages (B)
@@ -54,6 +59,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-768 (accountant channel): the customer's and business's names (D), the email address (B).
   'src/hosted/pages/client-books/AddCustomerDrawer.tsx': { auto: 3, ltr: 1 }, // the two name inputs and "Link sent to <email>" (D); the email input (B)
   'src/hosted/pages/client-books/CustomerDrawer.tsx': { auto: 3, ltr: 2 }, // business, owner and "Link sent to <email>" (D); the email shown and the new-email input (B)
+  'src/hosted/pages/client-books/DeskTrial.tsx': { ltr: 2 }, // MUT-1353: the two Days inputs (Add client, Change length): digits typed left to right (B)
   'src/hosted/pages/client-books/TakeCardPane.tsx': { auto: 1, ltr: 1 }, // the street and city, one shared input (D); the postal code (B)
   'src/hosted/pages/client-books/ClientBookPage.tsx': { auto: 3, ltr: 2 }, // owner and profile names; the month inputs (D, B)
   'src/hosted/pages/client-books/ClientBooksPage.tsx': { auto: 3, ltr: 3 }, // owner and profile names (D); MUT-762: the contact column's email and phones (B)
@@ -62,7 +68,9 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/DeskList.tsx': { auto: 2 }, // MUT-762: the client's name on the phone row and its link (D)
   'src/hosted/pages/client-books/ClientReceiptPane.tsx': { auto: 1 }, // the expense's title (D)
   'src/hosted/pages/share-link/ShareLinkView.tsx': { auto: 4 }, // owner, profile and entry names (D)
-  'src/hosted/pages/you/YouProfiles.tsx': { auto: 2 }, // MUT-425: each profile's name (D); MUT-1130: an invited firm's name
+  'src/hosted/shell/ProfileSheet.tsx': { auto: 2 }, // MUT-425: each profile's name (D); MUT-1130: an invited firm's name (moved from You › Profiles by MUT-1389)
+  'src/hosted/shell/ProfileChip.tsx': { auto: 1 }, // MUT-1389: the open profile's name (D)
+  'src/hosted/pages/you/YouHelp.tsx': { auto: 1 }, // MUT-1389: a guide's title, in the page's or the guide's own script (D)
   'src/hosted/components/ReceiptEmailDrawer.tsx': { ltr: 2 }, // MUT-1075: the receipts address and the added email (always left to right)
   'src/hosted/components/ProfilesManageDrawer.tsx': { ltr: 1, auto: 1 }, // currency code; the profile name (D)
   'src/hosted/components/MoveToProfileDrawer.tsx': { auto: 1 }, // MUT-503/589: each profile's name in the Move drawer (D)
@@ -75,6 +83,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/invoicing/Letterhead.tsx': { ltr: 1, rtl: 1 },
   // MUT-569: the file names (OPENFRMT…zip, INI.TXT, BKMVDATA.zip, report.html) read left to right.
   'src/hosted/pages/invoicing/UniformFileExport.tsx': { ltr: 1 },
+  'src/hosted/pages/invoicing/UniformFileSend.tsx': { ltr: 1 }, // MUT-1321: the sent range's dates
+
   // MUT-570: the issue drawer. Numbers, dates and the reference (B); line descriptions and notes in any script (D)
   // MUT-643: + the refund reference.
   'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 5, auto: 2 },
@@ -83,6 +93,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/statement-link/StatementLinkPage.tsx': { rtl: 1, ltr: 1 }, // MUT-665: the live statement reads in the link's language, whatever the portal's
   'src/hosted/pages/client-books/PartnerLinkBar.tsx': { ltr: 1 }, // MUT-583: the partner link reads left to right in any language
   'src/hosted/pages/client-books/PartnerTab.tsx': { auto: 1 }, // MUT-583: client names typed in any script
+  'src/hosted/pages/operator/OperatorMomentsPage.tsx': { auto: 1 }, // MUT-1230: the search field takes an email or a name, in any script (D)
+  'src/hosted/pages/operator/OperatorProductNews.tsx': { ltr: 1, rtl: 1 }, // MUT-1233: InLocale, a language's own text (preview, subject and body fields): English left to right, Arabic and Hebrew right to left
   'src/hosted/pages/operator/OperatorPartnerDrawer.tsx': { ltr: 3 }, // MUT-1020: codes, links and amounts read left to right
   'src/hosted/pages/operator/OperatorPartnersPage.tsx': { ltr: 4 }, // MUT-1020: codes, links and amounts read left to right
   'src/hosted/pages/owner-invite/OwnerInvitePage.tsx': { auto: 1, ltr: 2 }, // MUT-1099: the inviter's name; the email and code
@@ -115,6 +127,9 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/home/StatementGroups.tsx': { auto: 1 }, // MUT-794: a statement's name
   'src/hosted/pages/statements/NeedsReceiptPage.tsx': { auto: 2 }, // MUT-794: a vendor and a description
   'src/hosted/pages/statements/StatementPage.tsx': { auto: 3 }, // MUT-793: a row's description, vendor and file name
+  'src/hosted/components/invoices/InvoiceSheet.tsx': { ltr: 1 }, // MUT-509: an invoice number, as issued (B)
+  'src/hosted/components/invoices/InvoiceCell.tsx': { ltr: 1 }, // MUT-509: the invoice number's input (B)
+  'src/hosted/components/invoices/InvoiceCopiesRow.tsx': { ltr: 1 }, // MUT-1297: the copies address (B)
   'src/hosted/pages/home/ToIssueGroup.tsx': { auto: 1 }, // MUT-660: a client's name
   'src/hosted/pages/home/VatPeriodGroup.tsx': { auto: 1 }, // MUT-783: a client's name
   'src/hosted/pages/client-books/VatPeriodDrawer.tsx': { auto: 3 }, // MUT-783: the owner's note, and a client's name; MUT-614: the accountant's own note typed in the Ask pane and its preview
@@ -150,6 +165,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/twoFactor/TwoFactorDrawer.tsx': { ltr: 4 }, // MUT-710: the password, the app's key, the code fields, the recovery codes
   'src/hosted/twoFactor/TwoFactorFields.tsx': { ltr: 2 }, // MUT-710: the code and the recovery code
   'src/hosted/components/CloseAccountDrawer.tsx': { ltr: 2 }, // the password, and the address being closed inside the sentence (MUT-333)
+  'src/pages/landing/components/ForwardSection.tsx': { ltr: 1 }, // the receipts address
   'src/pages/landing/components/HostedRequestForm.tsx': { ltr: 2 }, // email, phone
   // A′: Expenses' "coming up" amounts, left to right before MUT-109 and kept so (brief D2)
   // C: amount inputs and their currency groups

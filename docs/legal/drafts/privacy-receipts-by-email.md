@@ -4,8 +4,8 @@
 > text below is exactly what was live; put it back with the feature: `git show 3f89bce2d -- src | git apply` (the
 > `receiptsByEmail` key in `PrivacyPolicyPage.tsx` and both `landing.json` files). Before it returns, change the address
 > and the provider to the intake route chosen for the next release (the apex `mtb3a.com` is Microsoft 365's; MUT-1080).
-> **MUT-1257 (2026-12-04):** the route is chosen: `receipts@inbox.mtb3a.com`, still Cloudflare Email Routing (on the
-> `inbox` subdomain), so the provider sentence stands. The paragraphs below carry the new address (only the address
+> **MUT-1257 (2026-12-04):** the route is chosen: `receipts@mtb3a.cloud`, still Cloudflare Email Routing (on its own
+> domain, mtb3a.cloud), so the provider sentence stands. The paragraphs below carry the new address (only the address
 > changed); the restored commit still says `receipts@mtb3a.com`, so replace it in both `landing.json` files after the
 > `git apply`. Basel approves the address change with the policy's return.
 
@@ -15,15 +15,15 @@ Where it goes: the policy's section on what we collect and keep, after the parag
 
 ## EN
 
-**Receipts by email.** If you use receipts by email, we receive the emails that you, or an address you have confirmed, forward to receipts@inbox.mtb3a.com. We keep the email and its files for as long as a receipt made from it exists, and delete them with that receipt; an email that added no receipt is kept for 30 days at most, and an email held because the monthly limit was reached is kept until it is added or for 31 days. Mail from an address you have not confirmed is not kept: we do not store it, and our logs hold no address or content. Inbound mail passes through Cloudflare, our service provider for receiving email, which does not store it. If you have turned on AI reading, the text of an email with no attachment may be read by it, as an uploaded receipt is, and only then.
+**Receipts by email.** If you use receipts by email, we receive the emails that you, or an address you have confirmed, forward to receipts@mtb3a.cloud. We keep the email and its files for as long as a receipt made from it exists, and delete them with that receipt; an email that added no receipt is kept for 30 days at most, and an email held because the monthly limit was reached is kept until it is added or for 31 days. Mail from an address you have not confirmed is not kept: we do not store it, and our logs hold no address or content. Inbound mail passes through Cloudflare, our service provider for receiving email, which does not store it. If you have turned on AI reading, the text of an email with no attachment may be read by it, as an uploaded receipt is, and only then.
 
 ## AR
 
-**الإيصالات بالبريد.** إذا استخدمتَ الإيصالات بالبريد، فإننا نستلم الرسائل التي تعيد توجيهها أنت أو عنوان وثّقتَه إلى receipts@inbox.mtb3a.com. نحتفظ بالرسالة وملفاتها ما دام الإيصال المأخوذ منها قائمًا، ونحذفها معه. أما الرسالة التي لم تُضِف إيصالًا فنحتفظ بها 30 يومًا كحدّ أقصى، والرسالة التي بقيت بالانتظار لاكتمال الحدّ الشهري نحتفظ بها إلى أن تُضاف أو 31 يومًا. الرسائل الواردة من عنوان لم توثّقه لا نحتفظ بها: لا نخزّنها، ولا تحتوي سجلاتنا على عنوان أو محتوى. تمرّ الرسائل الواردة عبر Cloudflare، مزوّد الخدمة لدينا لاستقبال البريد، ولا يخزّنها. وإذا فعّلتَ القراءة بالذكاء الاصطناعي، فقد يُقرأ بها نص الرسالة التي لا مرفق فيها، كما يُقرأ الإيصال المرفوع، ولا يحدث ذلك إلا حينئذٍ.
+**الإيصالات بالبريد.** إذا استخدمتَ الإيصالات بالبريد، فإننا نستلم الرسائل التي تعيد توجيهها أنت أو عنوان وثّقتَه إلى receipts@mtb3a.cloud. نحتفظ بالرسالة وملفاتها ما دام الإيصال المأخوذ منها قائمًا، ونحذفها معه. أما الرسالة التي لم تُضِف إيصالًا فنحتفظ بها 30 يومًا كحدّ أقصى، والرسالة التي بقيت بالانتظار لاكتمال الحدّ الشهري نحتفظ بها إلى أن تُضاف أو 31 يومًا. الرسائل الواردة من عنوان لم توثّقه لا نحتفظ بها: لا نخزّنها، ولا تحتوي سجلاتنا على عنوان أو محتوى. تمرّ الرسائل الواردة عبر Cloudflare، مزوّد الخدمة لدينا لاستقبال البريد، ولا يخزّنها. وإذا فعّلتَ القراءة بالذكاء الاصطناعي، فقد يُقرأ بها نص الرسالة التي لا مرفق فيها، كما يُقرأ الإيصال المرفوع، ولا يحدث ذلك إلا حينئذٍ.
 
 ## HE
 
-**קבלות במייל.** אם אתם משתמשים בקבלות במייל, אנו מקבלים את המיילים שאתם, או כתובת שאישרתם, מעבירים אל receipts@inbox.mtb3a.com. אנו שומרים את המייל ואת קבציו כל עוד קיימת קבלה שנוצרה ממנו, ומוחקים אותם יחד איתה. מייל שלא הוסיף קבלה נשמר עד 30 ימים לכל היותר, ומייל שממתין כי המכסה החודשית התמלאה נשמר עד שיתווסף או עד 31 ימים. מייל מכתובת שלא אישרתם אינו נשמר: איננו מאחסנים אותו, ובשגרות הרישום שלנו אין כתובת או תוכן. מיילים נכנסים עוברים דרך Cloudflare, ספק השירות שלנו לקבלת דואר, שאינו מאחסן אותם. אם הפעלתם קריאה בבינה מלאכותית, ייתכן שהטקסט של מייל בלי קובץ מצורף ייקרא בה, כמו קבלה שהועלתה, ורק אז.
+**קבלות במייל.** אם אתם משתמשים בקבלות במייל, אנו מקבלים את המיילים שאתם, או כתובת שאישרתם, מעבירים אל receipts@mtb3a.cloud. אנו שומרים את המייל ואת קבציו כל עוד קיימת קבלה שנוצרה ממנו, ומוחקים אותם יחד איתה. מייל שלא הוסיף קבלה נשמר עד 30 ימים לכל היותר, ומייל שממתין כי המכסה החודשית התמלאה נשמר עד שיתווסף או עד 31 ימים. מייל מכתובת שלא אישרתם אינו נשמר: איננו מאחסנים אותו, ובשגרות הרישום שלנו אין כתובת או תוכן. מיילים נכנסים עוברים דרך Cloudflare, ספק השירות שלנו לקבלת דואר, שאינו מאחסן אותם. אם הפעלתם קריאה בבינה מלאכותית, ייתכן שהטקסט של מייל בלי קובץ מצורף ייקרא בה, כמו קבלה שהועלתה, ורק אז.
 
 ## Facts the text rests on (for the reviewer)
 

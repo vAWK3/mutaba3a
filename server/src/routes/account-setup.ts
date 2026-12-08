@@ -122,7 +122,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       const state = stateOf(found, now);
       if (state === 'valid' && found.kind === 'signup') {
         const { link } = found;
-        return c.json({ state, email: link.email, locale: link.locale, purpose: link.purpose, expiresAt: link.expiresAt.toISOString(), termsVersion: terms.version }, 200);
+        return c.json({ state, email: link.email, locale: link.locale, purpose: link.purpose, expiresAt: link.expiresAt.toISOString(), termsVersion: terms.version, wantedPlan: link.wantedPlan }, 200);
       }
       if (state === 'valid' && found.kind === 'person' && found.link && found.person) {
         const { link, person } = found;

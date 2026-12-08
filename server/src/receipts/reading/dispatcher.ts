@@ -11,11 +11,12 @@ export interface ReadDispatcher {
 
 /** MUT-1009: the read job's two phases. The OCR read is the default; the AI read is asked for by name. */
 /** MUT-1092: `hash` is the hash-only job (the content hash of a receipt no OCR read is coming for). */
-export type ReadPhase = 'ocr' | 'ai' | 'hash';
+/** MUT-1332: `thumb` makes the receipt's thumbnail (ADR-462). */
+export type ReadPhase = 'ocr' | 'ai' | 'hash' | 'thumb';
 
 /** MUT-1009: the task name of one attempt of one phase (Cloud Tasks drops a second ask by the same name). */
 export function readTaskName(receiptId: string, attempt: number, phase: ReadPhase = 'ocr'): string {
-  return phase === 'ai' ? `${receiptId}-ai-${attempt}` : phase === 'hash' ? `${receiptId}-hash-${attempt}` : `${receiptId}-${attempt}`;
+  return phase === 'ocr' ? `${receiptId}-${attempt}` : `${receiptId}-${phase}-${attempt}`;
 }
 
 /**

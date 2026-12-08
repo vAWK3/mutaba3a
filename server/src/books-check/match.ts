@@ -25,6 +25,8 @@ export const SLIP_RATIO_PERCENT = 1n;
 export const FX_TOLERANCE = 0.02;
 /** `scoreVendorName` at or above this is the same vendor (a prefix of a name, both ways); below is only similar. */
 export const VENDOR_EQUAL_SCORE = 0.9;
+/** MUT-1306 (ADR-432 Amendment 2): with no vendor to compare, an exact match is sure only this many days apart, or fewer. */
+export const UNKNOWN_VENDOR_MAX_DAYS = 1;
 
 const EXPONENT: Readonly<Record<string, number>> = { ILS: 2, USD: 2, EUR: 2, GBP: 2, JOD: 3 };
 const exponentOf = (currency: string): number => EXPONENT[currency] ?? 2;
@@ -131,12 +133,15 @@ export class ExpenseIndex {
   readonly #byNotes = new Map<string, SnapExpense[]>();
   readonly #conversionsByLeg = new Map<string, Array<{ conversion: SnapConversion; other: { currency: string; minor: bigint } }>>();
   readonly #currencies: string[];
+  /** MUT-1306: expenses that already have their receipt (never candidates), by (currency, amount), for `hasFiledTwin`. */
+  readonly #filedByAmount = new Map<string, SnapExpense[]>();
 
   constructor(
     expenses: readonly SnapExpense[],
     conversions: readonly SnapConversion[],
     private readonly vendors: ReadonlyMap<string, SnapVendor>,
     private readonly fxRates: ReadonlyMap<string, number>,
+    filed: readonly SnapExpense[] = [],
   ) {
     const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
       const list = map.get(key);
@@ -154,6 +159,15 @@ export class ExpenseIndex {
       push(this.#conversionsByLeg, `${c.toCurrency}|${c.toAmountMinor}`, { conversion: c, other: { currency: c.currency, minor: c.amountMinor } });
     }
     this.#currencies = [...this.#byCurrency.keys()].sort();
+    for (const e of filed) push(this.#filedByAmount, `${e.currency}|${e.amountMinor}`, e);
+  }
+
+  /**
+   * MUT-1306: an expense that already has its receipt carries the probe's exact amount and currency inside its window.
+   * Then the probe may be a second photo of that receipt, not the open expense's: with no vendor to tell, never sure.
+   */
+  hasFiledTwin(probe: Probe): boolean {
+    return (this.#filedByAmount.get(`${probe.currency}|${probe.totalMinor}`) ?? []).some((e) => this.#inWindow(probe, e) !== null);
   }
 
   /** The (date, from, to) FX pairs a probe would need: one per other currency the profile's expenses are in. */

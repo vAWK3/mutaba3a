@@ -23,6 +23,7 @@ import { AddCustomerDrawer } from './AddCustomerDrawer';
 import { CustomerDrawer } from './CustomerDrawer';
 import { DeskActivating } from './DeskActivating';
 import { DeskBadge, ViaLinkBadge } from './DeskBadge';
+import { TrialBadge } from './DeskTrial';
 import { PartnerTab } from './PartnerTab';
 import { MessagesTab } from './messages/MessagesTab';
 import { TemplateEditor } from './messages/TemplateEditor';
@@ -393,6 +394,11 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
             {(row.customer || row.state === 'ended') && (
               <div>
                 <DeskBadge state={row.state} />
+              </div>
+            )}
+            {row.customer?.trial && row.state !== 'ended' && (
+              <div>
+                <TrialBadge trial={row.customer.trial} />
               </div>
             )}
             {row.client?.viaPartnerLink && row.state !== 'ended' && (

@@ -35,7 +35,7 @@ if (!url) {
       const asOf = h.now().toISOString();
       const wb = await workbookOf(await download(h, p, p.personalId, { asOf }));
       expect(rowsOf(wb.getWorksheet('Expenses')!).slice(1).map((r) => [r[0], r[2], r[3], r[15]])).toEqual([['E0001', 'קפה', 'A', 'E0001-1.png']]);
-      expect(wb.getWorksheet('Income')!.getCell('F2')).toMatchObject({ value: 1.5, numFmt: '0.000' });
+      expect(wb.getWorksheet('Revenue')!.getCell('F2')).toMatchObject({ value: 1.5, numFmt: '0.000' });
       const files = await zipOf(await download(h, p, p.personalId, { type: 'receipts', asOf }));
       expect(indexOf(files).slice(1)).toEqual([['receipts/E0001-1.png', 'E0001', '2026-10-03', 'קפה', 'ILS', '12.00', 'ok', a.id]]);
     });

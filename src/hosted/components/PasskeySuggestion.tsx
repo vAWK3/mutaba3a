@@ -6,6 +6,8 @@ import { passkeySuggestionShows } from '../data/passkeyPrompt';
 import { useAnswerPasskeyPrompt } from '../data/passkeyPromptQueries';
 import { addPasskeyFlow, passkeysChanged } from '../passkeys/addPasskey';
 import { passkeySupport } from '../passkeys/webauthn';
+import { useMomentGate, useMomentRendered } from '../moments/momentGate';
+import { answerMoment } from '../moments/momentLedger';
 import { useMe } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { useAccountDrawers } from '../shell/AccountDrawers';
@@ -20,11 +22,13 @@ import { useToast } from './Toast';
  * Add a passkey runs MUT-115's ceremony (`addPasskeyFlow`) with no password: right after a sign-in none is needed. An
  * older sign-in gets `stepUp`, and the card hands over to You › Account › Passkeys, where the password step lives (D6).
  * Not now hides it for 30 days on every device (D2).
+ * MUT-1226: with the moments arbiter on, it draws only when the arbiter chose `ask.passkey` (its own rules above still apply).
  */
 export function PasskeySuggestion() {
   const me = useMe();
   const local = useIsLocalMode();
-  return passkeySuggestionShows(me, { supported: passkeySupport(), local, now: new Date() }) ? <SuggestionCard /> : null;
+  const chosen = useMomentGate('ask.passkey');
+  return chosen && passkeySuggestionShows(me, { supported: passkeySupport(), local, now: new Date() }) ? <SuggestionCard /> : null;
 }
 
 type Problem = 'failed' | 'unreachable';
@@ -37,6 +41,7 @@ function SuggestionCard() {
   const queryClient = useQueryClient();
   const drawers = useAccountDrawers();
   const answer = useAnswerPasskeyPrompt();
+  useMomentRendered('ask.passkey');
   const [adding, setAdding] = useState(false);
   // Code review: once added, the card is done, even before /v1/me says so (no second ceremony on a slow refetch)
   const [added, setAdded] = useState(false);
@@ -52,6 +57,7 @@ function SuggestionCard() {
     switch (outcome.kind) {
       case 'added':
         setAdded(true);
+        void answerMoment('ask.passkey', 'accept');
         showToast(t('hosted.account.passkeys.added'), { tone: 'info' });
         await passkeysChanged(queryClient);
         return;
@@ -88,7 +94,10 @@ function SuggestionCard() {
           <Button size="sm" onClick={() => void add()} isLoading={adding} keepLabelWhileLoading aria-busy={adding} disabled={answer.isPending}>
             {t('hosted.passkeys.suggest.add')}
           </Button>
-          <button type="button" className="hp-link-button" onClick={() => answer.mutate('not-now')} disabled={busy}>
+          <button type="button" className="hp-link-button" onClick={() => {
+              void answerMoment('ask.passkey', 'later');
+              answer.mutate('not-now');
+            }} disabled={busy}>
             {t('hosted.passkeys.suggest.notNow')}
           </button>
         </div>

@@ -1,0 +1,31 @@
+# MUT-1119 (ADR-433): the PREVIOUS project, mtb3a-production in europe-west1, once the me-west1 move (MUT-1212) is under
+# way. Only ever used with PREVIOUS_STACK=1 (deploy.sh, make, project-move.sh, restore-drill.sh): releases while the
+# move is pending (make and deploy.sh pick it on their own then), the move's rollback, and the clean-up (MUT-1214).
+# Its state stays where it always was: gs://mtb3a-production-terraform-state, prefix mutaba3a-api/production.
+#
+# Usually made for you: while config/gcp.json says "cutover": "pending" and names mtb3a-production as the "previous"
+# legacy entry, the first server command copies production.tfvars (still naming mtb3a-production) to previous.tfvars
+# (server/scripts/lib/legacy-stack.sh). Otherwise copy your production.tfvars as it was before the move, every line.
+project_id          = "mtb3a-production"
+# config/gcp.json's region for the previous entry.
+region              = "europe-west1"
+environment         = "production"
+db_tier             = "db-f1-micro"
+db_availability     = "ZONAL"
+db_backup_enabled   = true
+deletion_protection = true
+min_instances       = 0
+db_pool_size        = 5
+db_max_connections  = 25
+billing_account_id  = "01E433-999491-75ECBD"
+budget_amount       = 25
+budget_currency     = "GBP"
+# MUT-1212: the project a move left. A full stack (its database, buckets and keys are the rollback for 14 days), which
+# may become a forwarder: adds the forwarder's own service account, nothing else.
+previous_stack      = true
+# From C3's forward step on (DEPLOYMENT.md §6i C3): this service forwards to the Tel Aviv one.
+# legacy_forwarder    = true
+# forward_to          = "https://mutaba3a-api-<hash>-zf.a.run.app"
+# min_instances       = 0
+# enable_uptime_check = false
+# Keep issuing_signing_key and issuing_signing_cert_chain as production.tfvars had them: the rollback's certificate.

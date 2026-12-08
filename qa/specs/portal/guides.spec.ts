@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { attachScreenshot } from '../../support/brand';
@@ -252,4 +255,43 @@ test('Home offers the scan tip once: one line and Not now, gone for good after i
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
     await expect(banner('Keep the receipt with the expense')).toHaveCount(0);
   });
+});
+
+/**
+ * MUT-672: the ten guides promoted from the drafts that have `portal` among their surfaces open by `?guide=<id>` over
+ * Home, like the first three. One check for all of them, read from their files, so a guide added later joins it.
+ */
+const GUIDES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src/content/guides');
+const guideFile = (id: string) => JSON.parse(fs.readFileSync(path.join(GUIDES, `${id}.json`), 'utf8'));
+const LIVE_BEFORE = ['tax-authority', 'issue-first-invoice', 'accountant-access'];
+const NEUTRAL = ['guide-signup-hero', 'guide-signup-1', 'guide-owed-2', 'guide-elsewhere-2', 'guide-reports-2'];
+
+test('Every promoted guide opens in its drawer by its link, reads in Arabic then English, and Done closes it', { tag: '@portal.guides.promoted-guides-open' }, async ({ page, step }) => {
+  const ids = fs
+    .readdirSync(GUIDES)
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => name.replace(/\.json$/, ''))
+    .filter((id) => !LIVE_BEFORE.includes(id) && guideFile(id).surfaces.includes('portal'));
+  expect(ids).toHaveLength(10);
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
+
+  for (const id of ids) {
+    const guide = guideFile(id);
+    await step(`Open ${id} in Arabic, then in English, and press Done`, async () => {
+      await api.open(page, `/p/${OFFICE_A}?guide=${id}`, 'ar');
+      const ar = page.getByRole('dialog', { name: guide.title.ar });
+      await expect(ar).toBeVisible();
+      await expect(ar.getByRole('listitem')).toHaveCount(guide.steps.length);
+      const first = guide.steps[0].scene as string;
+      await expect(ar.locator(`[data-scene="${first}"]`)).toHaveAttribute('data-scene-art', NEUTRAL.includes(first) ? first : `${first}-rtl`);
+      await attachScreenshot(page, `ar-portal-guide-${id}`);
+      await api.open(page, `/p/${OFFICE_A}?guide=${id}`, 'en');
+      const en = page.getByRole('dialog', { name: guide.title.en });
+      await expect(en).toBeVisible();
+      await expect(en.getByRole('listitem')).toHaveCount(guide.steps.length);
+      await en.getByRole('button', { name: 'Done' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect(new URL(page.url()).searchParams.get('guide')).toBeNull();
+    });
+  }
 });

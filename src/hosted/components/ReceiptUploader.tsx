@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { useLanguage } from '../../lib/i18n/core';
 import { Button } from '../../components/ui/Button';
 import { useAddReceipt, useDeleteReceipt } from '../data/receiptQueries';
@@ -10,6 +10,7 @@ import { useStarterUsage } from '../data/useStarterUsage';
 import { scanNote } from '../lib/scanState';
 import { PlanLimitNotice } from './PlanLimitNotice';
 import { MAX_RECEIPTS_PER_EXPENSE, ReceiptPickButton } from './ReceiptPickButton';
+import { ReceiptRefileMenu } from './ReceiptRefileMenu';
 
 /**
  * Receipt attachment on an existing expense (MUT-44 §3/§4): start → PUT the
@@ -41,10 +42,13 @@ export interface ReceiptUploaderProps {
   incoming?: File[];
   /** Called once, when every `incoming` file has landed or failed, with the names of those that failed. */
   onIncomingSettled?: (failed: string[]) => void;
+  /** MUT-1328: each receipt offers Move (another expense, or back to To review); only where the receipts library is on. */
+  canRefile?: boolean;
 }
 
-export function ReceiptUploader({ profileId, expenseId, receipts, readOnly = false, incoming, onIncomingSettled }: ReceiptUploaderProps) {
+export function ReceiptUploader({ profileId, expenseId, receipts, readOnly = false, incoming, onIncomingSettled, canRefile = false }: ReceiptUploaderProps) {
   const { t } = useLanguage();
+  const titleId = useId();
   const showToast = useToast();
   const [preparing, setPreparing] = useState<string | null>(null);
 
@@ -86,8 +90,11 @@ export function ReceiptUploader({ profileId, expenseId, receipts, readOnly = fal
   const shown = uploads.rows.filter((row) => !landedAfterAll(row, ready));
 
   return (
-    <div className="form-group">
-      <label className="form-label">{t('hosted.expenses.drawer.receipts.title')}</label>
+    // MUT-895: a group named by its heading; the label had no control to name.
+    <div className="form-group" role="group" aria-labelledby={titleId}>
+      <span className="form-label" id={titleId}>
+        {t('hosted.expenses.drawer.receipts.title')}
+      </span>
       {(ready.length > 0 || shown.length > 0) && (
         <ul className="hp-receipt-list">
           {ready.map((receipt) => (
@@ -109,6 +116,7 @@ export function ReceiptUploader({ profileId, expenseId, receipts, readOnly = fal
                   {t(preparing === receipt.id ? 'hosted.expenses.drawer.receipts.preparing' : 'hosted.expenses.drawer.receipts.download')}
                 </Button>
               )}
+              {!readOnly && canRefile && <ReceiptRefileMenu profileId={profileId} expenseId={expenseId} receiptId={receipt.id} filename={receipt.filename} />}
               {!readOnly && (
                 <Button
                   type="button"

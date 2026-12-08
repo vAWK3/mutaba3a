@@ -766,6 +766,118 @@ test('While the free Starter plan is on, the landing says it is free and the FAQ
   });
 });
 
+/**
+ * MUT-1080 (epic MUT-1067, D4 art, D5 motion): "Just forward." shows only once the portal's doors say receipts by email
+ * is open to every paid account (launch stage 3); until then the page says nothing about it.
+ */
+test('"Just forward." with its address and art shows only while receipts by email is open to every paid account (MUT-1080)', { tag: '@web.landing.just-forward' }, async ({ page, step, signupDoor }) => {
+  const block = page.locator('[data-part="chapter-forward"]');
+
+  await step('With receipts by email not open, open the landing page: nothing names it', async () => {
+    signupDoor!.set('open');
+    await openLanding(page, 'en');
+    await expect(heroCta(page)).toContainText(en.landing.hero.ctaCreate);
+    await expect(block).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText(/receipts@|Just forward/);
+  });
+
+  await step('With it open, the block sits right after receipts, in English: the line, the address and the art', async () => {
+    signupDoor!.set('receipts');
+    await openLanding(page, 'en');
+    await expect(block).toBeVisible();
+    await expect(page.locator('main > [data-part]:nth-child(4)')).toHaveAttribute('data-part', 'chapter-receipts');
+    await expect(page.locator('main > [data-part]:nth-child(5)')).toHaveAttribute('data-part', 'chapter-forward');
+    await expect(block.getByRole('heading', { level: 2 })).toHaveText(en.landing.chapters.forward.title);
+    await expect(block.locator('.landing-forward-address')).toHaveText('receipts@mtb3a.cloud');
+    await block.scrollIntoViewIfNeeded();
+    await expect(block.locator('svg[data-dir="ltr"]')).toBeVisible();
+    await attachScreenshot(page, 'just-forward-en');
+  });
+
+  await step('In Arabic the art is composed right to left and the address stays left to right', async () => {
+    await openLanding(page, 'ar');
+    await expect(block.getByRole('heading', { level: 2 })).toHaveText(ar.landing.chapters.forward.title);
+    await block.scrollIntoViewIfNeeded();
+    await expect(block.locator('svg[data-dir="rtl"]')).toBeVisible();
+    await expect(block.locator('.landing-forward-address')).toHaveAttribute('dir', 'ltr');
+    await attachScreenshot(page, 'just-forward-ar');
+  });
+
+  await step('At phone width the square art shows and nothing scrolls sideways', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openLanding(page, 'ar');
+    await block.scrollIntoViewIfNeeded();
+    await expect(block.locator('svg')).toHaveAttribute('viewBox', '0 0 800 800');
+    await expectNoHorizontalOverflow(page);
+    await attachScreenshot(page, 'just-forward-ar-375');
+  });
+
+  await step('With reduced motion the art holds its still: no animation runs', async () => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openLanding(page, 'en');
+    await block.scrollIntoViewIfNeeded();
+    const running = await block.locator('svg').evaluate((svg) => svg.getAnimations({ subtree: true }).length);
+    expect(running).toBe(0);
+  });
+});
+
+/**
+ * MUT-1064 (epic MUT-1055): the Books check block shows only once the portal's doors say the books check is published
+ * (BOOKS_CHECK with BOOKS_CHECK_PUBLIC); until then the page says nothing about it.
+ */
+test('The Books check block with its promise line and art shows only while the books check is published (MUT-1064)', { tag: '@web.landing.books-check' }, async ({ page, step, signupDoor }) => {
+  const block = page.locator('[data-part="chapter-books-check"]');
+
+  await step('With the books check not published, open the landing page: nothing names it', async () => {
+    signupDoor!.set('open');
+    await openLanding(page, 'en');
+    await expect(heroCta(page)).toContainText(en.landing.hero.ctaCreate);
+    await expect(block).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText(/Books check|Accountant-ready/);
+  });
+
+  await step('With it published, the block shows in English: the headline, the promise line, the four finds and the plan chip', async () => {
+    signupDoor!.set('books');
+    await openLanding(page, 'en');
+    await expect(block).toBeVisible();
+    await expect(block.getByRole('heading', { level: 2 })).toHaveText(en.landing.chapters.booksCheck.title);
+    await expect(block).toContainText(en.landing.chapters.booksCheck.line);
+    await expect(block.locator('li')).toHaveText(Object.values(en.landing.chapters.booksCheck.finds));
+    await expect(block).toContainText(en.landing.chapters.booksCheck.chip);
+    await block.scrollIntoViewIfNeeded();
+    await expect(block.locator('img.landing-books-check-art-light')).toBeVisible();
+    await attachScreenshot(page, 'books-check-en');
+  });
+
+  await step('In Arabic the copy and the art read right to left', async () => {
+    await openLanding(page, 'ar');
+    await expect(block.getByRole('heading', { level: 2 })).toHaveText(ar.landing.chapters.booksCheck.title);
+    await expect(block).toContainText(ar.landing.chapters.booksCheck.line);
+    await block.scrollIntoViewIfNeeded();
+    await expect(block.locator('img.landing-books-check-art-light')).toHaveAttribute('src', /books-check-hero-rtl/);
+    await attachScreenshot(page, 'books-check-ar');
+  });
+
+  await step('In dark mode the dark art shows and the light one is hidden', async () => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openLanding(page, 'en');
+    await block.scrollIntoViewIfNeeded();
+    await expect(block.locator('img.landing-books-check-art-dark')).toBeVisible();
+    await expect(block.locator('img.landing-books-check-art-light')).toBeHidden();
+    await attachScreenshot(page, 'books-check-en-dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+  });
+
+  await step('At phone width nothing scrolls sideways', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openLanding(page, 'ar');
+    await block.scrollIntoViewIfNeeded();
+    await expect(block).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await attachScreenshot(page, 'books-check-ar-375');
+  });
+});
+
 test('The FAQ asks in the page order and answers receipts read, the accountant and protecting the account (landing refresh, November 2026)', { tag: '@web.landing.faq-month' }, async ({ page, step }) => {
   const faq = page.locator('[data-part="faq"]');
   const open = async (question: string) => {
@@ -853,3 +965,132 @@ for (const language of ['en', 'ar'] as const) {
     },
   );
 }
+
+/**
+ * MUT-365: the plans and their prices, from GET /v1/plans (answered by the `signupDoor` fixture with the catalog's
+ * amounts). Every amount is checked against the served body; the page never adds VAT and names it once.
+ */
+const pricing = (page: Page) => page.locator('[data-part="pricing"]');
+const planCard = (page: Page, name: string) => pricing(page).locator('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
+
+async function inZone(page: Page, timeZone: string) {
+  await page.addInitScript((zone) => {
+    const original = Intl.DateTimeFormat.prototype.resolvedOptions;
+    Intl.DateTimeFormat.prototype.resolvedOptions = function resolvedOptions() {
+      return { ...original.call(this), timeZone: zone };
+    };
+  }, timeZone);
+}
+
+test('The plans and their prices show from the catalog, Yearly first, with the launch offer while it runs (MUT-365)', { tag: '@web.landing.pricing' }, async ({ page, step, signupDoor }) => {
+  signupDoor!.set('starter');
+  signupDoor!.setPlans('offer');
+  await inZone(page, 'Asia/Jerusalem');
+
+  await step('Open the landing page in Arabic: the plans show with the offer band, Yearly picked, Solo recommended', async () => {
+    await openLanding(page, 'ar');
+    await pricing(page).scrollIntoViewIfNeeded();
+    await expect(pricing(page).getByRole('heading', { level: 2 })).toHaveText(ar.landing.pricing.title);
+    await expect(pricing(page)).toContainText('50');
+    await expect(pricing(page)).toContainText('شباط');
+    await expect(pricing(page).getByRole('radio', { name: new RegExp(ar.landing.pricing.year) })).toBeChecked();
+    await expect(planCard(page, ar.landing.pricing.plans.solo)).toContainText(ar.landing.pricing.recommended);
+    await expect(planCard(page, ar.landing.pricing.plans.starter)).toContainText(ar.landing.pricing.free);
+    await expect(pricing(page)).toContainText(ar.landing.pricing.vat);
+    await attachScreenshot(page, 'pricing-offer-ar');
+  });
+
+  await step('Solo shows ₪468 struck through, the ₪195 first year, the 58% saving and ₪390 a year after', async () => {
+    const solo = planCard(page, ar.landing.pricing.plans.solo);
+    await expect(solo.locator('s')).toContainText('468');
+    await expect(solo).toContainText('195');
+    await expect(solo).toContainText('58');
+    await expect(solo).toContainText('390');
+    await expect(page.locator('main')).not.toContainText(/[٠-٩]/);
+  });
+
+  await step('Switch to Monthly: the monthly prices, no saving, no offer band; back to Yearly', async () => {
+    await pricing(page).getByRole('radio', { name: ar.landing.pricing.month, exact: true }).check();
+    const solo = planCard(page, ar.landing.pricing.plans.solo);
+    await expect(solo).toContainText('39');
+    await expect(solo.locator('s')).toHaveCount(0);
+    await expect(pricing(page)).not.toContainText('شباط');
+    await attachScreenshot(page, 'pricing-monthly-ar');
+    await pricing(page).getByRole('radio', { name: new RegExp(ar.landing.pricing.year) }).check();
+  });
+
+  await step('Switch the currency to $: Solo’s first year is $60', async () => {
+    await pricing(page).getByRole('radio', { name: '$', exact: true }).check();
+    await expect(planCard(page, ar.landing.pricing.plans.solo)).toContainText('60');
+  });
+
+  await step('With the offer ended, in English: Save 16% and ₪390 a year; VAT named once', async () => {
+    signupDoor!.setPlans('priced');
+    await openLanding(page, 'en');
+    await pricing(page).scrollIntoViewIfNeeded();
+    const solo = planCard(page, en.landing.pricing.plans.solo);
+    await expect(solo.locator('s')).toHaveText('₪468');
+    await expect(solo).toContainText('Save 16%');
+    await expect(solo).toContainText('₪390');
+    await expect(pricing(page)).not.toContainText('first year');
+    // The invoices chapter's sample document says VAT too: the one-line rule is the pricing section's own.
+    expect(((await pricing(page).textContent()) ?? '').match(/VAT/g)).toHaveLength(1);
+    await attachScreenshot(page, 'pricing-en');
+  });
+
+  await step('At 375 px in Arabic the cards stack and nothing scrolls sideways', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openLanding(page, 'ar');
+    await pricing(page).scrollIntoViewIfNeeded();
+    await expectNoHorizontalOverflow(page);
+    await attachScreenshot(page, 'pricing-ar-375');
+  });
+});
+
+test('The prices open in shekels in Israel’s time zone and in dollars elsewhere (MUT-365)', { tag: '@web.landing.pricing-currency' }, async ({ page, step, signupDoor }) => {
+  signupDoor!.set('open');
+  signupDoor!.setPlans('priced');
+  // Each zone script is added after the last, so the newest one is what the page reads.
+  for (const [zone, solo] of [['Asia/Jerusalem', '₪390'], ['Asia/Hebron', '$120']] as const) {
+    await step(`In ${zone} the prices open with Solo at ${solo} a year`, async () => {
+      await inZone(page, zone);
+      await openLanding(page, 'en');
+      await pricing(page).scrollIntoViewIfNeeded();
+      await expect(planCard(page, en.landing.pricing.plans.solo)).toContainText(solo);
+      await attachScreenshot(page, `pricing-${zone.replace('/', '-')}`);
+    });
+  }
+});
+
+test('Without prices from the portal there is no pricing section and no price on the page (MUT-365)', { tag: '@web.landing.pricing-hidden' }, async ({ page, step, signupDoor }) => {
+  await step('With GET /v1/plans carrying no prices, open the landing page: no plans, no price', async () => {
+    signupDoor!.set('starter');
+    signupDoor!.setPlans('none');
+    await openLanding(page, 'en');
+    await expect(heroCta(page)).toContainText(en.landing.hero.ctaStarter);
+    await expect(pricing(page)).toHaveCount(0);
+    await page.getByRole('button', { name: en.landing.faq.free.q }).click();
+    await expect(page.getByText(en.landing.faq.free.aStarter)).toBeVisible();
+  });
+});
+
+test('Choose a plan opens the portal’s /choose-plan with the plan, period and language; Start free opens sign-up (MUT-365)', { tag: '@web.landing.pricing-choose' }, async ({ page, step, signupDoor }) => {
+  signupDoor!.set('starter');
+  signupDoor!.setPlans('priced');
+
+  await step('Press Choose Solo with Yearly on: /choose-plan?plan=solo&period=year&lang=en opens in a new tab', async () => {
+    await openLanding(page, 'en');
+    const choose = planCard(page, en.landing.pricing.plans.solo).getByRole('link', { name: 'Choose Solo' });
+    await choose.scrollIntoViewIfNeeded();
+    const [popup] = await Promise.all([page.waitForEvent('popup'), choose.click()]);
+    await expect(popup).toHaveURL(/\/choose-plan\?plan=solo&period=year&lang=en$/);
+    await popup.close();
+  });
+
+  await step('Press Start free on Starter: /signup?lang=en opens', async () => {
+    const start = planCard(page, en.landing.pricing.plans.starter).getByRole('link', { name: en.landing.pricing.startFree });
+    const [popup] = await Promise.all([page.waitForEvent('popup'), start.click()]);
+    await expect(popup).toHaveURL(SIGNUP_LINK('en'));
+    await popup.close();
+  });
+});

@@ -4,6 +4,7 @@ import raw from '../../config/hosts.json';
 import noDomain from '../../config/fixtures/hosts.no-domain.json';
 import placeholder from '../../config/fixtures/hosts.placeholder.json';
 import crossRegion from '../../config/fixtures/hosts.cross-region.json';
+import meWest1 from '../../config/fixtures/hosts.me-west1.json';
 import { HOSTS, parseHostsConfig, resolveHosts } from '../../config/hosts';
 
 const LEGACY = { landing: 'https://landing.netlify.example', portal: 'https://portal-abc-zf.run.example' };
@@ -45,6 +46,18 @@ describe('config/hosts (MUT-326)', () => {
       }
       // Only the Terraform front door reads portalUpstream (frontdoor.tftest.hcl, the same fixture); the old host stays allowed.
       expect(resolveHosts(parseHostsConfig(crossRegion)).allOrigins).toContain('https://api-t5bzsudmja-zf.a.run.app');
+    });
+
+    // MUT-1119 (ADR-433): after the me-west1 move the old forwarder and the new service are both '-zf' hosts, apart
+    // only by their hash. Nothing may assume one me-west1 host: the portal keeps the old one, the Worker the new one.
+    it('keeps two me-west1 (-zf) run.app hosts apart: the old forwarder as portal, the new service as upstream', () => {
+      const legacy = parseHostsConfig(meWest1).production?.legacy;
+      expect(legacy?.portal).toMatch(/-zf\.a\.run\.app$/);
+      expect(legacy?.portalUpstream).toMatch(/-zf\.a\.run\.app$/);
+      expect(legacy?.portal).not.toBe(legacy?.portalUpstream);
+      const hosts = resolveHosts(parseHostsConfig(meWest1));
+      expect(hosts.allOrigins).toContain('https://api-t5bzsudmja-zf.a.run.app');
+      expect(hosts.allOrigins).not.toContain('https://api-r8wn3qx6tb-zf.a.run.app');
     });
 
     it('ignores $-prefixed keys such as $comment', () => {

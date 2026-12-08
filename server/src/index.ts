@@ -1,4 +1,5 @@
 import { momentsSettingsFrom } from './moments/settings.js';
+import { trialPilotEndsAtOf } from './billing/accountant-trial.js';
 import { RouteMeter } from './usage/route-meter.js';
 import { IdNumberVault } from './payroll/id-number.js';
 import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
@@ -11,9 +12,11 @@ import { createPushService, DISABLED_PUSH } from './push/service.js';
 import { HttpOcrClient } from './receipts/ocr-client.js';
 import { CloudTasksDispatcher } from './receipts/reading/cloud-tasks.js';
 import { InlineDispatcher } from './receipts/reading/dispatcher.js';
-import { FakeReceiptAiModel } from './receipts/ai/fake-model.js';
-import { VertexClaudeModel } from './receipts/ai/vertex-claude.js';
+import { createRenderSandbox } from './receipts/thumbnails/sandbox.js';
+import { claudeMessagesClientFrom, receiptAiModelFrom } from './receipts/ai/provider.js';
+import { ClaudeSupportDraftModel } from './support/ai/draft.js';
 import { STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
+import { INCOME_INVOICE_READ_JOB_PATH } from './routes/income-invoices.js';
 import { BOOKS_CHECK_JOB_PATH } from './books-check/batch.js';
 import { INBOUND_JOB_PATH, InlineInboundDispatcher, type InboundDispatcher } from './routes/receipt-email-inbound.js';
 import { googleIdTokenHeaders } from './receipts/reading/id-token.js';
@@ -141,6 +144,8 @@ const selfService = {
   openSignup: config.OPEN_SIGNUP,
   // MUT-1072: the doors say receipts by email is open to every paid account (stage 3).
   emailReceipts: config.EMAIL_RECEIPTS && config.EMAIL_RECEIPTS_ALL_PAID,
+  // MUT-1064: the website's Books check block shows only while the books check is on and published (BOOKS_CHECK_PUBLIC).
+  booksCheck: config.BOOKS_CHECK && config.BOOKS_CHECK_PUBLIC,
   // MUT-1044 (ADR-378): the phone's Create an account; its per-day limiters are built here so the timer below prunes them.
   deviceSignup: config.DEVICE_SIGNUP,
   // MUT-1045 (ADR-378 §9): the create ask's Turnstile check; config refuses it without DEVICE_SIGNUP and a secret.
@@ -192,6 +197,8 @@ const taxAuthority = config.TAX_AUTHORITY_ENV
       client: new HttpTaxAuthorityClient({
         environment: config.TAX_AUTHORITY_ENV,
         baseUrl: config.TAX_AUTHORITY_BASE_URL ?? 'https://openapi.taxes.gov.il/shaam/tsandbox',
+        // MUT-1321: the guide's sandbox host for the file services; production has no default (config refuses it unset).
+        filesBaseUrl: config.TAX_AUTHORITY_FILES_BASE_URL ?? 'https://ita-api.taxes.gov.il/shaam/tsandbox',
         clientId: config.TAX_AUTHORITY_CLIENT_ID!,
         clientSecret: config.TAX_AUTHORITY_CLIENT_SECRET!,
         redirectUri: config.TAX_AUTHORITY_REDIRECT_URI!,
@@ -239,6 +246,17 @@ const receiptReading =
             : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
       }
     : null;
+// MUT-1332: receipt thumbnails, phase `thumb` of the read job, on the same queue; their own dispatcher, so they run
+// with SERVER_OCR off too. Made only from CLEAN files (ATTACHMENT_SCAN on).
+const receiptThumbnails = config.RECEIPT_THUMBNAILS
+  ? {
+      dispatcher:
+        config.READ_QUEUE && config.API_ORIGIN && config.READ_INVOKER_SA && readAudience
+          ? new CloudTasksDispatcher({ queue: config.READ_QUEUE, apiOrigin: config.API_ORIGIN, invokerServiceAccount: config.READ_INVOKER_SA, audience: readAudience })
+          : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
+      render: createRenderSandbox(),
+    }
+  : null;
 // MUT-791: statements read on the same OCR service and queue, on their own job route.
 const bankStatements =
   config.BANK_STATEMENTS && receiptReading
@@ -249,12 +267,19 @@ const bankStatements =
             : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
       }
     : null;
-// MUT-1009: Claude on Vertex AI in the EU, or QA's fake (RECEIPT_AI_FAKE, refused on production and staging).
-const receiptAiModel = !config.RECEIPT_AI
-  ? null
-  : config.RECEIPT_AI_FAKE
-    ? new FakeReceiptAiModel()
-    : new VertexClaudeModel({ projectId: config.VERTEX_PROJECT!, region: config.VERTEX_LOCATION, models: { primary: config.RECEIPT_AI_MODEL, escalation: config.RECEIPT_AI_ESCALATION_MODEL } });
+// MUT-507: the invoice inbox, read on the same OCR service and queue, on its own job route.
+const invoiceInbox =
+  config.INVOICE_INBOX && receiptReading
+    ? {
+        dispatcher:
+          config.READ_QUEUE && config.API_ORIGIN && config.READ_INVOKER_SA && readAudience
+            ? new CloudTasksDispatcher({ queue: config.READ_QUEUE, apiOrigin: config.API_ORIGIN, invokerServiceAccount: config.READ_INVOKER_SA, audience: readAudience, jobPath: INCOME_INVOICE_READ_JOB_PATH, idField: 'invoiceId' })
+            : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
+        forAll: config.INVOICE_INBOX_FOR_ALL,
+      }
+    : null;
+// MUT-1009 / MUT-1319 (ADR-464): Claude on Anthropic's own API (the default) or on Vertex AI, or QA's fake.
+const receiptAiModel = receiptAiModelFrom(config);
 const readInvokers = [config.READ_INVOKER_SA, config.SWEEP_INVOKER_SA].filter((email): email is string => Boolean(email));
 const receiptReadVerifier = readAudience && readInvokers.length > 0 ? googleOidcVerifier({ audience: readAudience, allowedEmails: readInvokers }) : null;
 
@@ -289,15 +314,20 @@ const app = createApp({
   attachmentUrlTtlSeconds: config.ATTACHMENTS_URL_TTL_SECONDS,
   receiptsLibrary: config.RECEIPTS_LIBRARY,
   receiptReading,
+  receiptThumbnails,
   receiptReadVerifier,
   // MUT-1009/1013: the receipt AI fallback, dark unless RECEIPT_AI (config refuses it without SERVER_OCR and VERTEX_PROJECT).
   receiptAi: config.RECEIPT_AI,
   receiptAiModel,
   bankStatements,
+  invoiceInbox,
+  invoiceCopies: config.INVOICE_COPIES,
   mcpInboxWrites: config.MCP_INBOX_WRITES,
   accountantAccess: config.ACCOUNTANT_ACCESS,
   ownerInvites: config.OWNER_INVITES,
   accountantProvisioning: config.ACCOUNTANT_PROVISIONING,
+  // MUT-1352 (ADR-469): the accountant's trial at set-up, dark unless ACCOUNTANT_TRIALS.
+  accountantTrials: config.ACCOUNTANT_TRIALS ? { pilotEndsAt: trialPilotEndsAtOf(config.ACCOUNTANT_TRIAL_PILOT_ENDS_AT), cohort: config.ACCOUNTANT_TRIAL_COHORT } : null,
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   accountantMessages: config.ACCOUNTANT_MESSAGES,
@@ -324,8 +354,13 @@ const app = createApp({
     dailyCheckin: config.DAILY_CHECKIN_ENABLED,
   },
   // MUT-1224 (epic MUT-1222): the moments engine (dark unless MOMENTS_ENGINE) and Basel's budget (MOMENTS_*).
-  moments: momentsSettingsFrom(config),
-  // MUT-1073: receipts@inbox.mtb3a.com's intake; the task rides the read queue, on its own job route.
+  moments: momentsSettingsFrom(config, (message) => logger.warn(message)),
+  productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
+  // MUT-1240 (ADR-470): the support desk's person-facing routes, dark unless SUPPORT_DESK_ENABLED.
+  supportDesk: config.SUPPORT_DESK_ENABLED,
+  // MUT-1244 (ADR-471): AI drafts for staff, dark unless SUPPORT_AI_DRAFTS_ENABLED.
+  ...(config.SUPPORT_AI_DRAFTS_ENABLED ? { supportDraftModel: new ClaudeSupportDraftModel(claudeMessagesClientFrom(config), config.SUPPORT_AI_MODEL) } : {}),
+  // MUT-1073: receipts@mtb3a.cloud's intake; the task rides the read queue, on its own job route.
   inboundEmail: {
     secret: config.INBOUND_HMAC_SECRET ?? null,
     dispatcher:

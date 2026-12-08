@@ -109,6 +109,13 @@ export function startLandingAnalytics(deps: StartDeps = DEFAULT_DEPS()): Promise
   return started;
 }
 
+/** MUT-365: the pricing section's events. Counted only once counting has started (after load and idle); never starts it. */
+export type LandingPricingEvent = 'pricing_viewed' | 'pricing_period_switched' | 'pricing_plan_chosen';
+
+export function captureLandingEvent(event: LandingPricingEvent, properties: Record<string, string | boolean>) {
+  void started?.then((posthog) => posthog?.capture(event, properties, { send_instantly: event === 'pricing_plan_chosen' }));
+}
+
 export function resetLandingAnalyticsForTests() {
   if (clickListener) document.removeEventListener('click', clickListener, { capture: true });
   clickListener = null;

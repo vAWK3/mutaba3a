@@ -178,3 +178,11 @@ export const signupFromInvite = (h: AccountantHarness, token: string, extra: Rec
     '/v1/accountant-invites/signup',
     json({ token, password: 'a-long-enough-password', displayName: 'Hadi Accountant', acceptedTermsVersion: CURRENT_TERMS.version, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX', ...extra }, SAME_ORIGIN),
   );
+
+/** MUT-1296: turns "We issue invoices in another system" on or off on a profile the person owns, straight in the store. */
+export async function setIssuesElsewhere(h: AccountantHarness, owner: Person, profileId: string, value: boolean): Promise<void> {
+  const org = await h.store.organizations.getById(profileId);
+  if (!org) throw new Error('no such profile');
+  const result = await h.store.organizations.updateOwned(profileId, owner.userId, org.version, { issuesInvoicesElsewhere: value }, null, h.now(), { actorId: owner.userId, requestId: null, fields: ['issuesInvoicesElsewhere'], preset: null });
+  if (result.kind !== 'updated') throw new Error(`switch failed: ${result.kind}`);
+}

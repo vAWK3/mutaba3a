@@ -1,0 +1,214 @@
+import { useRef } from 'react';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { ApiError, api, apiErrorReason, type BooksCheckBatch, type BooksCheckFinding, type BooksCheckLatest, type HostedProfile } from '../api/client';
+import { profileKey, useMeOrNull } from '../session/me';
+import { useIsLocalMode } from '../session/mode';
+import { isSubmitter } from './roleAccess';
+import { invalidateExpenses } from './expenseQueries';
+import { invalidateReceipts } from './receiptQueries';
+import { summaryOf, totalOf } from './booksCheckRules';
+
+/**
+ * The books check in the portal (MUT-1062 over MUT-1060/1061/1094/1219). One query holds the report; a fix removes its
+ * rows at once and the refetch settles the rest. Fix all and Undo are single calls, each with one Idempotency-Key per
+ * attempt. Keys are under `['p', profileId, 'books-check', …]`, so one invalidation refreshes the page, the tab's count
+ * and Home's line together.
+ */
+
+const LATEST_STALE_MS = 30_000;
+/** While a check runs the page asks again this often. */
+export const RUNNING_POLL_MS = 1_500;
+/** A batch is asked about this often while its reads are going. */
+export const BATCH_POLL_MS = 3_000;
+
+export const booksCheckKey = (profileId: string, ...rest: unknown[]) => profileKey(profileId, 'books-check', ...rest);
+
+/** The report's own refusals: the switch is off (404) or the role has none (403). Never retried, never an error line. */
+export function isBooksCheckOff(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || (error.status === 403 && error.code === 'ROLE_NOT_PERMITTED'));
+}
+
+export type BooksCheckAccess = 'full' | 'counts';
+
+/** The person-level switch and plan (`Me.booksCheck`); null = off. Per profile the report's own answer wins. */
+export function useBooksCheckAccess(): BooksCheckAccess | null {
+  return useMeOrNull()?.booksCheck?.access ?? null;
+}
+
+/** Whether this profile offers the entry points: the switch is on, the person is not a firm's submitter, and the data is on the server. */
+export function useBooksCheckEnabled(profile: Pick<HostedProfile, 'role'>): boolean {
+  const access = useBooksCheckAccess();
+  const local = useIsLocalMode();
+  return access !== null && !local && !isSubmitter(profile);
+}
+
+export function useBooksCheckLatest(profileId: string, enabled = true) {
+  return useQuery({
+    queryKey: booksCheckKey(profileId, 'latest'),
+    queryFn: ({ signal }) => api.booksCheckLatest(profileId, signal),
+    enabled,
+    staleTime: LATEST_STALE_MS,
+    // A running check shows its report as it lands.
+    refetchInterval: (query) => (query.state.data?.running ? RUNNING_POLL_MS : false),
+  });
+}
+
+/** What the tab, Home and the strip show: the open findings that need the person, or the teaser's total. Null while unknown or off. */
+export function useBooksCheckCount(profileId: string, enabled: boolean): number | null {
+  const latest = useBooksCheckLatest(profileId, enabled);
+  return needCountOf(latest.data);
+}
+
+export function needCountOf(latest: BooksCheckLatest | undefined): number | null {
+  if (!latest) return null;
+  if (latest.access === 'counts') return latest.run?.counts ? totalOf(latest.run.counts.byRule) : null;
+  return summaryOf(latest.findings ?? []).need;
+}
+
+/** One poll of a batch: asked every few seconds while it reads, then once more it is done or never was one. */
+export function useBooksCheckBatch(profileId: string, batchId: string | null) {
+  return useQuery({
+    queryKey: booksCheckKey(profileId, 'batch', batchId),
+    queryFn: ({ signal }) => api.booksCheckBatch(profileId, batchId!, signal),
+    enabled: batchId !== null,
+    retry: false,
+    refetchInterval: (query) => (query.state.data?.state === 'reading' ? BATCH_POLL_MS : false),
+  });
+}
+
+export function batchDoneOrNone(batch: BooksCheckBatch | undefined): boolean {
+  return batch?.state === 'done' || batch?.state === 'none';
+}
+
+/** What a fix changed: the library, the expenses and the report itself. */
+export function refreshAfterFix(queryClient: QueryClient, profileId: string) {
+  invalidateReceipts(queryClient, profileId);
+  invalidateExpenses(queryClient, profileId);
+  void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') });
+}
+
+/** One key per attempt of one intent; a success ends the attempt, so a retry after a lost answer replays. */
+function useAttemptKeys() {
+  const keys = useRef(new Map<string, string>());
+  return {
+    keyFor: (intent: string) => {
+      let key = keys.current.get(intent);
+      if (!key) {
+        key = crypto.randomUUID();
+        keys.current.set(intent, key);
+      }
+      return key;
+    },
+    done: (intent: string) => keys.current.delete(intent),
+  };
+}
+
+/** The refusal's reason for a row: `CHANGED` (its records moved) or `NOT_OPEN` (done already; the row leaves). */
+export type StaleReason = 'CHANGED' | 'NOT_OPEN';
+export function staleReasonOf(error: unknown): StaleReason | null {
+  if (!(error instanceof ApiError) || error.code !== 'BOOKS_CHECK_STALE') return null;
+  return apiErrorReason(error) === 'CHANGED' ? 'CHANGED' : 'NOT_OPEN';
+}
+
+function withoutFinding(latest: BooksCheckLatest | undefined, ids: ReadonlySet<string>): BooksCheckLatest | undefined {
+  if (!latest?.findings) return latest;
+  return { ...latest, findings: latest.findings.filter((f) => !ids.has(f.id)) };
+}
+
+/** Takes the rows out of the cached report at once, so the list and the counts move in the same frame. */
+export function dropFromReport(queryClient: QueryClient, profileId: string, ids: readonly string[]) {
+  queryClient.setQueryData<BooksCheckLatest>(booksCheckKey(profileId, 'latest'), (latest) => withoutFinding(latest, new Set(ids)));
+}
+
+export function useRunBooksCheck(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.booksCheckRun(profileId),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') }),
+  });
+}
+
+export interface ApplyInput {
+  finding: BooksCheckFinding;
+  /** A SUGGESTED match filed onto another of its candidates. */
+  expenseId?: string;
+}
+
+export function useApplyFinding(profileId: string) {
+  const queryClient = useQueryClient();
+  const attempts = useAttemptKeys();
+  return useMutation({
+    mutationFn: ({ finding, expenseId }: ApplyInput) => api.booksCheckApply(profileId, finding.id, attempts.keyFor(`apply:${finding.id}:${expenseId ?? ''}`), expenseId ? { expenseId } : undefined),
+    onSuccess: (_applied, { finding, expenseId }) => {
+      attempts.done(`apply:${finding.id}:${expenseId ?? ''}`);
+      dropFromReport(queryClient, profileId, [finding.id]);
+      refreshAfterFix(queryClient, profileId);
+    },
+  });
+}
+
+export function useDismissFinding(profileId: string) {
+  const queryClient = useQueryClient();
+  const attempts = useAttemptKeys();
+  return useMutation({
+    mutationFn: (finding: BooksCheckFinding) => api.booksCheckDismiss(profileId, finding.id, attempts.keyFor(`dismiss:${finding.id}`)),
+    onSuccess: (_done, finding) => {
+      attempts.done(`dismiss:${finding.id}`);
+      dropFromReport(queryClient, profileId, [finding.id]);
+      void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') });
+    },
+  });
+}
+
+export function useRestoreFinding(profileId: string) {
+  const queryClient = useQueryClient();
+  const attempts = useAttemptKeys();
+  return useMutation({
+    mutationFn: (finding: BooksCheckFinding) => api.booksCheckRestore(profileId, finding.id, attempts.keyFor(`restore:${finding.id}`)),
+    onSuccess: (_done, finding) => {
+      attempts.done(`restore:${finding.id}`);
+      void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') });
+    },
+  });
+}
+
+/**
+ * Undo of one applied fix. The server marks the finding UNDONE, so the row comes back through a new check (under 3 s):
+ * the page shows the last report with its spinner meanwhile.
+ */
+export function useUndoFinding(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (findingId: string) => {
+      const undone = await api.booksCheckUndo(profileId, findingId, crypto.randomUUID());
+      if (undone.undone) await api.booksCheckRun(profileId);
+      return undone;
+    },
+    onSettled: () => refreshAfterFix(queryClient, profileId),
+  });
+}
+
+export function useFixAll(profileId: string) {
+  const queryClient = useQueryClient();
+  const attempts = useAttemptKeys();
+  return useMutation({
+    mutationFn: (runId: string) => api.booksCheckFixAll(profileId, runId, attempts.keyFor(`fix-all:${runId}`)),
+    onSuccess: (result, runId) => {
+      attempts.done(`fix-all:${runId}`);
+      dropFromReport(queryClient, profileId, result.applied.map((a) => a.finding.id));
+      refreshAfterFix(queryClient, profileId);
+    },
+  });
+}
+
+export function useUndoFixAll(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (fixAllId: string) => {
+      const undone = await api.booksCheckFixAllUndo(profileId, fixAllId, crypto.randomUUID());
+      if (undone.undone.length > 0) await api.booksCheckRun(profileId);
+      return undone;
+    },
+    onSettled: () => refreshAfterFix(queryClient, profileId),
+  });
+}

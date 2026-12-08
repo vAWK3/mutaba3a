@@ -43,6 +43,8 @@ export interface ToastOptions {
    * only the time it had left, so the bar and the clock agree. Hidden from readers; hidden under reduced motion.
    */
   drain?: boolean;
+  /** MUT-1248: how long it stays, in ms (default 6 s). The tips' "Fewer like this" Undo is 5 s. */
+  ms?: number;
 }
 export type ShowToast = (message: string, options?: ToastOptions) => void;
 
@@ -72,6 +74,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   /** When the running timer ends, and what a held drain toast has left (MUT-665). */
   const deadline = useRef(0);
   const left = useRef(TOAST_MS);
+  const duration = useRef(TOAST_MS);
 
   const startTimer = useCallback((ms: number = TOAST_MS) => {
     clearTimeout(timer.current);
@@ -92,7 +95,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         drain: options?.drain,
         id: (current?.id ?? 0) + 1,
       }));
-      startTimer();
+      duration.current = options?.ms ?? TOAST_MS;
+      startTimer(duration.current);
     },
     [startTimer],
   );
@@ -106,7 +110,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     clearTimeout(timer.current);
     left.current = Math.max(0, deadline.current - Date.now());
   };
-  const resume = () => startTimer(toast?.drain ? left.current : TOAST_MS);
+  const resume = () => startTimer(toast?.drain ? left.current : duration.current);
   const hold = { onPointerEnter: pause, onPointerLeave: resume, onFocus: pause, onBlur: resume };
   const button = (action: ToastAction, quiet: boolean) => (
     <button

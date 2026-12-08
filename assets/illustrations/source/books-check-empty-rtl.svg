@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120">
+<g transform="matrix(-1 0 0 1 160 0)">
+<g id="stack"><rect x="118" y="63" width="13" height="5" rx="2.5" fill="#795DBA"/><rect x="36" y="52" width="88" height="50" rx="8" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="118" y="56" width="13" height="5" rx="2.5" fill="#795DBA"/><rect x="36" y="45" width="88" height="50" rx="8" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="118" y="49" width="13" height="5" rx="2.5" fill="#795DBA"/><rect x="36" y="38" width="88" height="50" rx="8" fill="#BAEBD4" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 54h46M52 66h30" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<circle id="nuqta" cx="80" cy="28.5" r="8" fill="#E89960"/>
+</g>
+</svg>

@@ -3,7 +3,8 @@
  * Bump it when the privacy policy's AI sub-processor wording changes: everyone who agreed under an older version reads
  * as off until they agree again, and the review's offer shows again (MUT-1013 AC12). At most 16 characters (the column).
  */
-export const RECEIPT_AI_CONSENT_VERSION = '2026-12';
+/** MUT-1319 (ADR-464): `2026-12-06`, Anthropic's own API in whatever region it uses, replacing Google Cloud's AI in the EU. */
+export const RECEIPT_AI_CONSENT_VERSION = '2026-12-06';
 
 /**
  * MUT-1253 (ADR-386, ADR-371): the consent-engine agreement turning AI reading on needs: "AI can make mistakes, check

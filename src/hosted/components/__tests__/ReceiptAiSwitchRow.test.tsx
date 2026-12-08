@@ -26,8 +26,8 @@ function Provided({ children }: { children: ReactNode }) {
 }
 
 /** MUT-1253: the `receipt_ai` agreement in /v1/me `consents`: a yes under v1, or never answered. */
-const AGREED = { id: 'receipt_ai', version: 1, answer: { version: 1, choice: 'yes' as const, answeredAt: '2026-12-04T09:00:00.000Z' }, ask: false };
-const NEVER = { id: 'receipt_ai', version: 1, answer: null, ask: true };
+const AGREED = { id: 'receipt_ai', version: 2, answer: { version: 2, choice: 'yes' as const, answeredAt: '2026-12-04T09:00:00.000Z' }, ask: false };
+const NEVER = { id: 'receipt_ai', version: 2, answer: null, ask: true };
 
 function wrap(receiptAi: ReceiptAi | undefined, language: 'en' | 'ar' | 'he' = 'en', agreement: typeof AGREED | typeof NEVER = AGREED) {
   localStorage.setItem(PORTAL_LANGUAGE_KEY, language);
@@ -104,13 +104,13 @@ describe('ReceiptAiSwitchRow', () => {
     const sheet = screen.getByRole('complementary', { name: 'Read receipts with AI?' });
     expect(api.set).not.toHaveBeenCalled();
     for (const point of [
-      "Receipts our reader can't finish go to Google Cloud's AI in the EU.",
+      "Receipts and invoices our reader can't finish go to Anthropic's AI, in whatever region Anthropic uses.",
       'AI can make mistakes. Check each receipt before you approve it.',
       "We're responsible for MTB3A and your data on our servers, not for what the AI reads.",
     ])
       expect(within(sheet).getByText(point)).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Agree and turn on' }));
-    expect(api.answer).toHaveBeenCalledWith('receipt_ai', { version: 1, choice: 'yes', source: 'settings', surface: 'portal' });
+    expect(api.answer).toHaveBeenCalledWith('receipt_ai', { version: 2, choice: 'yes', source: 'settings', surface: 'portal' });
     await waitFor(() => expect(api.set).toHaveBeenCalledWith({ on: true }));
     await waitFor(() => expect(screen.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'true'));
     expect(screen.queryByRole('complementary', { name: 'Read receipts with AI?' })).toBeNull();
@@ -166,7 +166,7 @@ describe('ReceiptAiSwitchRow', () => {
   it('MUT-1253: the agreement in Hebrew (behind VITE_HEBREW_UI) is the ticket\'s wording', () => {
     expect(he.hosted.consentAsk.receiptAi).toEqual({
       title: 'לקרוא קבלות עם AI?',
-      point1: 'קבלות שהקורא שלנו לא מצליח להשלים נשלחות ל-AI של Google Cloud באיחוד האירופי.',
+      point1: 'קבלות וחשבוניות שהקורא שלנו לא מצליח להשלים נשלחות ל-AI של Anthropic, בכל אזור ש-Anthropic משתמשת בו.',
       point2: 'AI עלול לטעות. כדאי לבדוק כל קבלה לפני האישור.',
       point3: 'אנחנו אחראים ל-MTB3A ולנתונים שלכם בשרתים שלנו, לא למה שה-AI קורא.',
       accept: 'אישור והפעלה',

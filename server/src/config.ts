@@ -4,6 +4,7 @@ import { dirname, isAbsolute, resolve } from 'node:path';
 import { webauthnConfigOf } from './auth/webauthn.js';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { DEFAULT_HOLDOUT_PCT, DEFAULT_HOLDOUT_SALT } from './moments/holdout-defaults.js';
 import { ARGON2_MINIMUMS } from './auth/users.js';
 import { isUnownedDomain } from './email/ports.js';
 import { isTurnstileTestSecret, TURNSTILE_TEST_SECRETS } from './auth/turnstile.js';
@@ -103,6 +104,8 @@ const envSchema = z.object({
    */
   TAX_AUTHORITY_ENV: z.enum(['sandbox', 'production']).optional(),
   TAX_AUTHORITY_BASE_URL: z.string().url().refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)').optional(),
+  /** MUT-1321: the unified-file services (upload links, file status) are on another host than the invoice services. */
+  TAX_AUTHORITY_FILES_BASE_URL: z.string().url().refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)').optional(),
   TAX_AUTHORITY_CLIENT_ID: z.string().min(1).optional(),
   TAX_AUTHORITY_CLIENT_SECRET: z.string().min(1).optional(),
   TAX_AUTHORITY_REDIRECT_URI: z.string().url().optional(),
@@ -322,10 +325,32 @@ const envSchema = z.object({
    */
   SERVER_OCR: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1332 (ADR-462): the kill switch for server-made receipt thumbnails (default on). Off: no thumbnail is asked for or
+   * made; those already made are still served. They are made only from files scanned CLEAN, so nothing happens while
+   * ATTACHMENT_SCAN is off.
+   */
+  RECEIPT_THUMBNAILS: z.enum(['on', 'off']).default('on').transform((v) => v === 'on'),
+  /**
    * MUT-791: reading bank and card statements into transactions (epic MUT-790). Reads on the receipts' OCR service and
    * queue, so it needs SERVER_OCR. Ships dark: only "true" turns it on.
    */
   BANK_STATEMENTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox, invoices a business issued in its own POS or ERP read into
+   * To-review items. Reads on the receipts' OCR service and queue, so it needs SERVER_OCR. Ships dark: only "true" turns it on.
+   */
+  INVOICE_INBOX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1294 (ADR-448 decision 29): with INVOICE_INBOX on, the inbox opens for everyone (no `invoice_inbox` grant
+   * needed). Off (the default): only for people the operator granted it to.
+   */
+  INVOICE_INBOX_FOR_ALL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1297 (ADR-458): invoice copies by email, a per-profile address whose mail becomes invoice-inbox items. Needs
+   * INVOICE_INBOX (the items are the inbox's) and the inbound intake (INBOUND_HMAC_SECRET, the Worker's). Ships dark:
+   * only "true" turns it on.
+   */
+  INVOICE_COPIES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1014 (epic MUT-1006): the deploy-level switch for the receipt AI fallback, Claude on Vertex AI filling a
    * receipt's date, total and vendor when OCR can't. It runs inside the receipt reads, so it needs SERVER_OCR, and
@@ -333,11 +358,21 @@ const envSchema = z.object({
    * may go is the API's own gate (opt-in, plan, cap; MUT-1013), never this switch alone.
    */
   RECEIPT_AI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1319 (ADR-464): who runs the model. `anthropic` (the default): Anthropic's own API, in whatever region Anthropic
+   * uses, with RECEIPT_AI_ANTHROPIC_API_KEY. `vertex`: Claude on Vertex AI in the EU (MUT-1014), with VERTEX_PROJECT.
+   */
+  RECEIPT_AI_PROVIDER: z.enum(['anthropic', 'vertex']).default('anthropic'),
+  /**
+   * MUT-1319: Anthropic's API key for RECEIPT_AI_PROVIDER=anthropic. Deployed, it comes from Secret Manager only
+   * (Terraform's secret env); never in the repo or a .env file that is committed. Refusals never quote it.
+   */
+  RECEIPT_AI_ANTHROPIC_API_KEY: z.string().regex(/^sk-ant-[A-Za-z0-9_-]+$/, 'must be an Anthropic API key (sk-ant-…)').optional(),
   /** MUT-1014: the GCP project Vertex AI calls bill to and run in (Terraform: project_id). */
   VERTEX_PROJECT: z.string().min(1).optional(),
   /** MUT-1014: the Vertex location. `eu` is the multi-region endpoint, so processing stays in the EU; production and staging refuse anything else. */
   VERTEX_LOCATION: z.string().min(1).default('eu'),
-  /** MUT-1014: model ids as Vertex's Model Garden names them. The first read, then the one for fields it left empty. */
+  /** MUT-1014: the model ids (Anthropic's, which Vertex's Model Garden shares). The first read, then the one for fields it left empty. */
   RECEIPT_AI_MODEL: z.string().min(1).default('claude-haiku-5-5'),
   RECEIPT_AI_ESCALATION_MODEL: z.string().min(1).default('claude-sonnet-5-5'),
   /** MUT-1014: QA's fake model in place of Vertex (no network). Refused on production and staging. Only "true" turns it on. */
@@ -369,6 +404,32 @@ const envSchema = z.object({
    * POST /v1/accountant/customers answers 404 for everyone (the server deploys dark). Only "true" turns it on.
    */
   ACCOUNTANT_PROVISIONING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1352 (epic MUT-1351, ADR-469): an approved accountant gives the customer a free trial at set-up. Off (the kill
+   * switch), a set-up carrying `trial` is refused (422 TRIALS_OFF) and the desk offers none: today's product exactly.
+   */
+  ACCOUNTANT_TRIALS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1240 (epic MUT-1238, ADR-470): the support desk's person-facing routes (/v1/support/*) and `support` in /v1/me
+   * features. Off (the default), those routes answer 404; the operator console's desk stays on so staff can test.
+   */
+  SUPPORT_DESK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1244 (ADR-471): AI drafts of support replies for staff (POST /v1/operator/support/threads/{id}/draft). Off (the
+   * default) = 404. On, it calls Claude through the receipt reader's provider settings (RECEIPT_AI_PROVIDER with
+   * RECEIPT_AI_ANTHROPIC_API_KEY, or VERTEX_PROJECT), independent of RECEIPT_AI itself.
+   */
+  SUPPORT_AI_DRAFTS_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1244: the model that writes support drafts. Sonnet: refusal correctness matters more than the cents. */
+  SUPPORT_AI_MODEL: z.string().min(1).default('claude-sonnet-5-5'),
+  /** MUT-1352: the pilot window's end, read as 00:00 Asia/Jerusalem. Before it a trial is Business 1–60 days; from it a chosen plan, 1–30. */
+  ACCOUNTANT_TRIAL_PILOT_ENDS_AT: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), 'a real YYYY-MM-DD date')
+    .default('2027-02-01'),
+  /** MUT-1352: the cohort a pilot-phase trial's grant carries (a lowercase slug, billing/pilot.ts), so the pilot views and mails apply. */
+  ACCOUNTANT_TRIAL_COHORT: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/).default('accountant'),
   /**
    * MUT-580 (epic MUT-579, ADR-374): the accountant partner program. Off, every partner route answers 404, GET
    * /v1/join/{code} answers {valid:false} and nothing is attributed (the server deploys dark). Only "true" turns it on.
@@ -404,6 +465,12 @@ const envSchema = z.object({
    * Ships dark: only "true" turns it on. Off: every books-check route answers 404.
    */
   BOOKS_CHECK: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1064 (epic MUT-1055): the website's Books check block. The landing reads `booksCheck` from GET /v1/self-service,
+   * which is BOOKS_CHECK with this on; so the feature can run for the testers while the website says nothing about it.
+   * Turned on only when the books check is open to everyone. Only "true" turns it on.
+   */
+  BOOKS_CHECK_PUBLIC: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-992 (epic MUT-989, ADR-395): payroll (employees, their documents). Off: every payroll route answers 404. */
   PAYROLL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -436,6 +503,34 @@ const envSchema = z.object({
   MOMENTS_TIPS_MORE_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
   MOMENTS_TIPS_NORMAL_PER_WEEK: z.coerce.number().int().min(0).max(7).default(1),
   MOMENTS_TIPS_FEWER_EVERY_DAYS: z.coerce.number().int().min(7).max(60).default(14),
+  /**
+   * MUT-1229: the feature ladder's order and prerequisites, replacing the catalog's without an app release. JSON:
+   * `{"order":["tip.portal","tip.scan"],"rungs":{"tip.scan":{"after":["entries>=8"],"usedWhen":"scan"}}}` (`moments/ladder.ts`).
+   * Bad JSON, an unknown rung or a bad prerequisite is logged and ignored: the catalog's ladder stays.
+   */
+  MOMENTS_LADDER_OVERRIDE: z.string().optional(),
+  /**
+   * MUT-1232 (ADR-444): the holdout. This share of people (0..50, default 10) is never shown a discovery moment, so the
+   * operator can compare goal rates; the bucket is a hash of the person and the salt, nothing is stored. Changing the
+   * salt re-draws everyone: set it once and leave it. 0 turns the holdout off.
+   */
+  MOMENTS_HOLDOUT_PCT: z.coerce.number().int().min(0).max(50).default(DEFAULT_HOLDOUT_PCT),
+  MOMENTS_HOLDOUT_SALT: z.string().min(8).max(128).default(DEFAULT_HOLDOUT_SALT),
+  /**
+   * MUT-1230 (epic MUT-1222, ADR-445): learn each person's rhythm and adapt their moments budget. Off (the default, until MUT-1234's
+   * privacy text is approved): the nightly job does nothing, no profile is read, the multiplier is 1. On, and only with
+   * MOMENTS_ENGINE: the budget multiplier (0.5..1.5) and the month-end rhythm apply. Signals are account activity and the ledger,
+   * never analytics.
+   */
+  MOMENTS_LEARNING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1233 (epic MUT-1222): the monthly product-news email. Off (the default, until MUT-1234's privacy text is approved): Send
+   * (Operator › Product news, or POST /jobs/v1/product-news/send) sends nothing. The Product news mail row and its unsubscribe
+   * work either way. Nothing schedules it: an operator presses Send for a month Basel approved.
+   */
+  PRODUCT_NEWS_MAIL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1233: Hebrew readers get the Hebrew issue text only while this is on (the server's copy of the portal's Hebrew flag); off, they get English. */
+  PRODUCT_NEWS_HEBREW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
@@ -800,12 +895,22 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   };
   if (config.SERVER_OCR && !config.OCR_URL) refuse('OCR_URL', 'SERVER_OCR needs the OCR service\'s URL');
   if (config.BANK_STATEMENTS && !config.SERVER_OCR) refuse('BANK_STATEMENTS', 'statements are read on the OCR service: turn SERVER_OCR on');
-  // MUT-1014: the receipt AI fallback runs inside the receipt reads and calls Vertex AI, in the EU.
+  if (config.INVOICE_INBOX && !config.SERVER_OCR) refuse('INVOICE_INBOX', 'the inbox reads invoices on the OCR service: turn SERVER_OCR on');
+  // MUT-1297: copies become inbox items.
+  if (config.INVOICE_COPIES && !config.INVOICE_INBOX) refuse('INVOICE_COPIES', 'copies become invoice-inbox items: turn INVOICE_INBOX on');
+  // MUT-1014: the receipt AI fallback runs inside the receipt reads. MUT-1319 (ADR-464): it calls Anthropic's own API
+  // with its key (the default), or Vertex AI in the EU with the project.
   const deployedEnv = config.NODE_ENV === 'production' || config.NODE_ENV === 'staging';
+  const callsModel = config.RECEIPT_AI && !config.RECEIPT_AI_FAKE;
+  const onVertex = config.RECEIPT_AI_PROVIDER === 'vertex';
   if (config.RECEIPT_AI && !config.SERVER_OCR) refuse('RECEIPT_AI', 'AI reading runs inside the receipt reads: turn SERVER_OCR on');
-  if (config.RECEIPT_AI && !config.RECEIPT_AI_FAKE && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'RECEIPT_AI needs the Vertex AI project to call');
+  if (callsModel && !onVertex && !config.RECEIPT_AI_ANTHROPIC_API_KEY) refuse('RECEIPT_AI_ANTHROPIC_API_KEY', 'RECEIPT_AI_PROVIDER=anthropic needs the Anthropic API key (Secret Manager); or set RECEIPT_AI=false');
+  if (callsModel && onVertex && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'RECEIPT_AI needs the Vertex AI project to call');
   if (config.RECEIPT_AI_FAKE && deployedEnv) refuse('RECEIPT_AI_FAKE', `the fake model is for the dev server and local QA only, never ${config.NODE_ENV}`);
-  if (deployedEnv && config.VERTEX_LOCATION !== 'eu') refuse('VERTEX_LOCATION', `receipts are processed in the EU on ${config.NODE_ENV}: eu`);
+  // MUT-1244: support drafts call the same provider with its own model.
+  if (config.SUPPORT_AI_DRAFTS_ENABLED && !onVertex && !config.RECEIPT_AI_ANTHROPIC_API_KEY) refuse('RECEIPT_AI_ANTHROPIC_API_KEY', 'SUPPORT_AI_DRAFTS_ENABLED with RECEIPT_AI_PROVIDER=anthropic needs the Anthropic API key; or set SUPPORT_AI_DRAFTS_ENABLED=false');
+  if (config.SUPPORT_AI_DRAFTS_ENABLED && onVertex && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'SUPPORT_AI_DRAFTS_ENABLED needs the Vertex AI project to call');
+  if (deployedEnv && onVertex && config.VERTEX_LOCATION !== 'eu') refuse('VERTEX_LOCATION', `receipts are processed in the EU on ${config.NODE_ENV}: eu`);
   if (config.SERVER_OCR && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.READ_QUEUE) {
     refuse('READ_QUEUE', `SERVER_OCR on ${config.NODE_ENV} reads through Cloud Tasks; in-process reads are for the dev server and local QA only`);
   }
@@ -819,7 +924,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.TAX_AUTHORITY_ENV) {
     for (const name of ['TAX_AUTHORITY_CLIENT_ID', 'TAX_AUTHORITY_CLIENT_SECRET', 'TAX_AUTHORITY_REDIRECT_URI'] as const) if (!config[name]) refuse(name, 'TAX_AUTHORITY_ENV needs it');
     if (config.TAX_AUTHORITY_ENV === 'production') {
-      for (const name of ['TAX_AUTHORITY_BASE_URL', 'TAX_AUTHORITY_SOFTWARE_NUMBER', 'TAX_AUTHORITY_TOKEN_KEY'] as const) if (!config[name]) refuse(name, 'the production Tax Authority takes no sandbox defaults: set it');
+      for (const name of ['TAX_AUTHORITY_BASE_URL', 'TAX_AUTHORITY_FILES_BASE_URL', 'TAX_AUTHORITY_SOFTWARE_NUMBER', 'TAX_AUTHORITY_TOKEN_KEY'] as const) if (!config[name]) refuse(name, 'the production Tax Authority takes no sandbox defaults: set it');
     }
     if ((config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.TAX_AUTHORITY_TOKEN_KEY) refuse('TAX_AUTHORITY_TOKEN_KEY', `stored tokens need their own key on ${config.NODE_ENV}`);
   }

@@ -65,6 +65,8 @@ const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set([
   '/v1/owner-invites/accept',
   '/v1/owner-invites/decline',
   '/v1/owner-invites/signup',
+  // MUT-1240: the signed-out Ask opens a support thread with an address; it creates no account.
+  '/v1/support/public',
   // MUT-834: a handover request names an existing co-owner; it creates no account.
   '/v1/profiles/:profileId/handover',
   '/v1/profiles/{profileId}/handover',
@@ -217,6 +219,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-665 (ADR-364): a client opens a live statement with the link's token in the body; no account, no sign-in.
       'POST /v1/statement-links/pdf',
       'POST /v1/statement-links/view',
+      // MUT-1240 (ADR-470): the signed-out Ask for help (Turnstile, ip limit); it opens a thread, never an account.
+      'POST /v1/support/public',
       // MUT-710 (D5): resends the second step's emailed code for a challenge token; mails only that challenge's person.
       'POST /v1/two-factor/email-code',
       // MUT-993 (ADR-396): an employee's upload link; the token in the body opens one employee's uploads, no account.

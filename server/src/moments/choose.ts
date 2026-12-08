@@ -1,5 +1,6 @@
 import { allowanceOf, budgetLeft, classRefusal, type BudgetEvent, type BudgetState, type ClassRefusal, type MomentsBudgetConfig, type TipsLevel } from './budget.js';
 import { CLASS_RANK, MOMENTS_CATALOG, type MomentEntry, type MomentsCatalog } from './catalog.js';
+import { rhythmAllows, type Rhythm } from './learn.js';
 
 /**
  * MUT-1224 (ADR-441, ADR-442): the arbiter, pure. Given the moments that are eligible now (`eligibility.ts` has dropped
@@ -28,6 +29,8 @@ export interface ChooseInput {
   candidates: readonly MomentCandidate[];
   /** Moment ids the operator switched off. */
   switchedOff: ReadonlySet<string>;
+  /** MUT-1226: ids the client cannot render now (`exclude` on `next`). Skipped before anything else, with no ledger row. */
+  excluded?: ReadonlySet<string>;
   events: readonly BudgetEvent[];
   config: MomentsBudgetConfig;
   tipsLevel: TipsLevel;
@@ -39,6 +42,8 @@ export interface ChooseInput {
   holdout?: boolean;
   /** MUT-1230's learned multiplier; 1 until then. */
   multiplier?: number;
+  /** MUT-1230's learned rhythm: a month-end batcher is shown discovery moments in the last 5 days of the month only. Null = not shaped. */
+  rhythm?: Rhythm | null;
   catalog?: MomentsCatalog;
 }
 
@@ -49,7 +54,7 @@ export interface ChooseResult {
   budget: BudgetState;
   allowance: { inApp: number; push: number; validUntil: string };
   /** Why each skipped candidate was skipped, for the logs and the tests. */
-  skipped: Array<{ id: string; reason: ClassRefusal | 'switched_off' | 'surface' | 'entry' | 'slot' | 'holdout' | 'expired' | 'not_interrupting' }>;
+  skipped: Array<{ id: string; reason: ClassRefusal | 'switched_off' | 'surface' | 'entry' | 'slot' | 'holdout' | 'expired' | 'not_interrupting' | 'excluded' | 'rhythm' }>;
 }
 
 const DAY_MS = 86_400_000;
@@ -73,12 +78,14 @@ export function chooseMoment(input: ChooseInput): ChooseResult {
   for (const { entry, firstEligibleAt } of sorted) {
     const required = entry.class === 'required';
     let reason: ChooseResult['skipped'][number]['reason'] | null = null;
-    if (input.switchedOff.has(entry.id)) reason = 'switched_off';
+    if (input.excluded?.has(entry.id)) reason = 'excluded';
+    else if (input.switchedOff.has(entry.id)) reason = 'switched_off';
     else if (!entry.surfaces.includes(input.surface)) reason = 'surface';
     else if (!entry.interrupting) reason = 'not_interrupting';
     else if (input.entry !== 'app' && !required) reason = 'entry';
     else if (input.slot === 'launch' && !required) reason = 'slot';
     else if (input.holdout && entry.class === 'discovery') reason = 'holdout';
+    else if (!rhythmAllows(entry, input.rhythm ?? null, input.now)) reason = 'rhythm';
     else if (entry.expiryDays !== undefined && input.now.getTime() - firstEligibleAt.getTime() > entry.expiryDays * DAY_MS) {
       reason = 'expired';
       expired.push(entry);

@@ -16,7 +16,7 @@ import { canOpenOwed, incomeAffordancesFor, isCancelledOwed, isSettleable, redat
 import { ADD_BUTTON_ATTR, IncomeDrawerHost, SETTLE_BUTTON_ATTR } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
 import { useSetupHint } from '../../components/setupHint';
-import { useIssuer, useIssuingSetup } from '../../data/issuingQueries';
+import { issuesElsewhere, useIssuer, useIssuingSetup } from '../../data/issuingQueries';
 import { useCustomerDirectory, useProjectDirectory, useReceivables } from '../../data/queries';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
@@ -116,12 +116,15 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
   );
 
   // MUT-648 (E4): where issuing is open, an Owed with no document yet offers its tax invoice.
-  const setup = useIssuingSetup(profile.id, useMe().user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS');
+  // MUT-1296: none of it (Issue, Finish setup, Not for invoice) while the profile issues its invoices in another system;
+  // Attach (MUT-647) stays.
+  const elsewhere = issuesElsewhere(profile);
+  const setup = useIssuingSetup(profile.id, useMe().user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS' && !elsewhere);
   const issuer = useIssuer(profile.id, !!setup.data?.canIssue);
-  const canIssue = writable && !!setup.data?.canIssue && issuer.data != null && issuer.data.dealerType !== 'EXEMPT';
+  const canIssue = writable && !elsewhere && !!setup.data?.canIssue && issuer.data != null && issuer.data.dealerType !== 'EXEMPT';
   // MUT-722: while the setup can't issue yet, Issue's spot says "Finish setup to issue" and opens the setup there.
   const setupHint = useSetupHint(profile);
-  const finishSetup = writable && setupHint.due;
+  const finishSetup = writable && !elsewhere && setupHint.due;
   const [issueStart, setIssueStart] = useState<IssueStart | null>(null);
   const navigate = useNavigate();
   // MUT-648 (E4): an Owed with no document yet offers its tax invoice, in the Document column beside Attach (MUT-647);

@@ -165,6 +165,8 @@ export function hostedProfileFor(
     createdAt: organization.createdAt.toISOString(),
     address: addressOf(organization),
     hasLogo,
+    // MUT-1296 (ADR-457): one fact for every member and accountant view; only ever true on a BUSINESS profile.
+    issuesInvoicesElsewhere: profileTypeOf(organization) === 'BUSINESS' && organization.issuesInvoicesElsewhere === true,
   };
 }
 
@@ -705,12 +707,14 @@ function serializeExpenseVat(e: ExpenseRecord) {
 
 /** MUT-258: a library row, with its FILED expense's summary. */
 export function serializeReceiptLibraryItem(r: ReceiptLibraryItem) {
-  const { expense, ...receipt } = r;
+  const { expense, invoiceOn, ...receipt } = r;
   return {
     ...serializeExpenseReceipt(receipt),
     expense: expense
       ? { vendor: expense.vendor, title: expense.title, amount: formatMoney({ minor: expense.amountMinor, currency: expense.currency as Currency }), currency: expense.currency as Currency, occurredOn: expense.occurredOn, categoryId: expense.categoryId }
       : null,
+    invoiceOn,
+    hasThumbnail: r.thumbnailStatus === 'READY',
   };
 }
 
@@ -880,6 +884,7 @@ export function serializeGrant(g: EntitlementGrantRecord) {
     revokedAt: g.revokedAt?.toISOString() ?? null,
     cohort: g.cohort,
     referredByUserId: g.referredByUserId,
+    givenByUserId: g.givenByUserId,
   };
 }
 

@@ -1,5 +1,5 @@
 {
-  "to": "receipts@inbox.mtb3a.com",
+  "to": "receipts@mtb3a.cloud",
   "from": "3abc@google.com",
   "expect": "GMAIL_CONFIRMATION alice@gmail.com",
   "note": "subject wording is a guess; the parser keys on (#code), the trailing address and the vf- link only"

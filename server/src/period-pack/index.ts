@@ -3,7 +3,8 @@ import type { LedgerStore, Organization, PeriodEstimate } from '../repositories/
 import type { Lang } from './columns.js';
 import { periodLabel, type PeriodRange } from './range.js';
 import { boundsOf, issuedBoundsOf } from './rows.js';
-import { mintTicket, type DownloadKind, type DownloadType, type TicketClaims } from './ticket.js';
+import { planSelection, selectionRows, receiptNotFound, type SelectionRequest, type SelectionScope } from './selection.js';
+import { mintTicket, SELECTION_MAX_FILES, SELECTION_TYPE, type DownloadKind, type DownloadType, type TicketClaims } from './ticket.js';
 
 /**
  * MUT-314 (ADR-248): download a period of one profile as an Excel report, a receipts zip or (MUT-1170) a documents zip. The module's only door
@@ -14,8 +15,9 @@ export { downloadUnavailable, recheckAccess, type RecheckContext } from './acces
 export { monthRange, resolveAsOf, PERIOD_MAX_MONTHS, type PeriodRange } from './range.js';
 export { collectIssued, collectRows, type IssuedLine, type PeriodRows } from './rows.js';
 export { buildReport, XLSX_MIME } from './report.js';
-export { documentsZip, receiptsZip, ZIP_MIME, RECEIPT_IDLE_MS, type IssuedPdfFile } from './receipts-zip.js';
-export { DOWNLOAD_TYPES, TICKET_TTL_MS, verifyTicket, type DownloadKind, type DownloadType, type TicketClaims, type VerifiedTicket } from './ticket.js';
+export { documentsZip, receiptsZip, selectionZip, ZIP_MIME, RECEIPT_IDLE_MS, type IssuedPdfFile, type SelectionFile } from './receipts-zip.js';
+export { planSelection, receiptNotFound, selectionFilename, selectionIndexCells, selectionIndexHeaders, selectionPaths, selectionRows, slugOf, type SelectionPlan, type SelectionRequest, type SelectionScope } from './selection.js';
+export { DOWNLOAD_TYPES, SELECTION_MAX_FILES, SELECTION_TYPE, TICKET_TTL_MS, verifyTicket, type SelectionFilterClaim, type DownloadKind, type DownloadType, type TicketClaims, type VerifiedTicket } from './ticket.js';
 export { type CollectOptions } from './rows.js';
 export { refusalFragment, safeReturnTo } from './return-to.js';
 
@@ -115,6 +117,60 @@ export async function mintDownload(store: LedgerStore, input: MintInput): Promis
   };
   const { ticket, expiresAt } = mintTicket(input.pepper, claims, input.now);
   return { type: input.type, ticket, expiresAt: expiresAt.toISOString(), filename: downloadFilename(input.type, input.organization.name, input.range), estimate };
+}
+
+export interface MintSelectionInput {
+  pepper: string;
+  request: SelectionRequest;
+  kind: DownloadKind;
+  organization: Organization;
+  sub: string;
+  sid: string | null;
+  gid: string | null;
+  lang: Lang;
+  now: Date;
+  /** The profile's day, the ticket's `to`. */
+  today: string;
+  scanning: boolean;
+  limits: DownloadLimits;
+  scope?: SelectionScope;
+}
+
+export interface MintedSelection {
+  ticket: string;
+  expiresAt: string;
+  /** Files the zip will hold. */
+  count: number;
+  /** Matching receipts left out: not scanned clean yet. */
+  skipped: number;
+  bytes: number;
+}
+
+/**
+ * MUT-1336: a ticket for a selection of the receipts library. The rows are read once, and the caps (files, bytes) and
+ * the ids are checked before any file is touched: an id the profile doesn't have is 404 RECEIPT_NOT_FOUND, over a cap 422
+ * SELECTION_TOO_LARGE, nothing downloadable 422 NOTHING_TO_DOWNLOAD.
+ */
+export async function mintSelection(store: LedgerStore, input: MintSelectionInput): Promise<MintedSelection> {
+  const { rows, matching } = await selectionRows(store, input.organization.id, input.request, input.scope);
+  if (input.request.ids && rows.length < input.request.ids.length) throw receiptNotFound();
+  const plan = planSelection(rows, matching, input.scanning, { maxFiles: SELECTION_MAX_FILES, maxBytes: input.limits.maxReceiptBytes });
+  const claims: TicketClaims = {
+    type: SELECTION_TYPE,
+    kind: input.kind,
+    org: input.organization.id,
+    sub: input.sub,
+    from: null,
+    to: input.today,
+    asOf: input.now.toISOString(),
+    lang: input.lang,
+    sid: input.sid,
+    gid: input.gid,
+    ...(input.request.ids ? { ids: [...input.request.ids] } : {}),
+    ...(input.request.filter ? { filter: input.request.filter } : {}),
+  };
+  const { ticket, expiresAt } = mintTicket(input.pepper, claims, input.now);
+  return { ticket, expiresAt: expiresAt.toISOString(), count: plan.files.length, skipped: plan.skipped, bytes: plan.bytes };
 }
 
 /** The profile's name as a file-name part: letters and digits of any script, the rest folded to dashes. */

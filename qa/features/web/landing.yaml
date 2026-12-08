@@ -203,6 +203,35 @@ features:
       - The hero says «برنامج البداية مجاني.», then "Starter is free." and its button says Start free
       - The invoices chapter sits right after receipts; Get it leads with "Start on Starter, free…" and a Start free option; the free-plan answer starts "Yes, Starter: one business" and the invoicing answer lists the documents
       - No price, checkout or trial appears; with the free plan off nothing names Starter or invoicing and there is no invoices chapter
+  - id: just-forward
+    title: '"Just forward." with its address and art shows right after receipts only while the portal says receipts by email is open to every paid account (MUT-1080, epic MUT-1067)'
+    tier: secondary
+    tickets: [MUT-1080]
+    paths:
+      - src/pages/landing/components/ForwardSection.tsx
+      - src/pages/landing/components/ForwardScene.tsx
+      - src/lib/receiptsAddress.ts
+    steps:
+      - With receipts by email not open, open the landing page
+      - With it open, open it in English, then in Arabic, then at 375 px, then with reduced motion
+    expect:
+      - Not open: nothing on the page names the feature or its address
+      - Open: the block sits right after receipts with the line, receipts@mtb3a.cloud (left to right in Arabic too) and the art, composed right to left in Arabic and square at phone width
+      - Nothing scrolls sideways at 375 px; with reduced motion no animation runs and the still shows
+  - id: books-check
+    title: 'The Books check block with its promise line and art shows only while the portal says the books check is published (MUT-1064, epic MUT-1055)'
+    tier: secondary
+    tickets: [MUT-1064]
+    paths:
+      - src/pages/landing/components/BooksCheckSection.tsx
+    steps:
+      - With the books check not published, open the landing page
+      - With it published, open it in English, then in Arabic, then in dark mode, then at 375 px
+    expect:
+      - Not published: nothing on the page names the Books check
+      - Published: the block sits after the receipts chapters with «Accountant-ready the first time», the promise line, the four finds and the plan chip, and no button
+      - In Arabic the copy and the art read right to left; in dark mode the dark art shows
+      - Nothing scrolls sideways at 375 px
   - id: faq-month
     title: The FAQ asks in the page order and answers receipts read, the accountant and protecting the account (landing refresh, November 2026)
     tier: secondary
@@ -246,3 +275,52 @@ features:
       - Again with the portal unreachable
     expect:
       - The hero's "Request an account" scrolls to the request form; nothing says "Create an account"
+  - id: pricing
+    title: 'The plans and their prices show from the catalog: Yearly first with the saving, the launch offer while it runs, Solo recommended, one VAT line (MUT-365)'
+    tier: secondary
+    tickets: [MUT-365]
+    paths:
+      - src/pages/landing/components/PricingSection.tsx
+      - src/pages/landing/components/PricingSection.css
+      - src/pages/landing/usePlans.ts
+      - src/lib/pricing/plans.ts
+    steps:
+      - With signup open and the launch offer running, open the landing page in Arabic and scroll to the plans
+      - Switch to Monthly, then back to Yearly; switch the currency
+      - With the launch offer ended, open it in English; then at 375 px in Arabic
+    expect:
+      - Starter is free; Solo, Business and Firm show monthly × 12 struck through, the saving and the price; with the offer, the band with its date, the first-year price and "Then … a year"
+      - Monthly shows the monthly prices and no saving; the currency switch flips ₪ and $
+      - Solo is Recommended; the only VAT wording is «هذه الأسعار لا تشمل ضريبة القيمة المضافة» / "These prices do not include VAT"
+      - Nothing scrolls sideways at 375 px
+  - id: pricing-currency
+    title: 'The prices open in shekels in Israel’s time zone and in dollars elsewhere (MUT-365)'
+    tier: secondary
+    tickets: [MUT-365]
+    paths:
+      - src/lib/pricing/plans.ts
+    steps:
+      - Open the landing page with the browser in Asia/Jerusalem, then in Asia/Hebron
+    expect:
+      - Asia/Jerusalem opens in ₪, Asia/Hebron in $
+  - id: pricing-hidden
+    title: 'Without prices from the portal there is no pricing section and the free-plan answer is today’s (MUT-365)'
+    tier: secondary
+    tickets: [MUT-365]
+    paths:
+      - src/pages/landing/LandingPage.tsx
+      - src/pages/landing/landingCopy.ts
+    steps:
+      - With GET /v1/plans carrying no prices, open the landing page
+    expect:
+      - No pricing section; nothing on the page names a price
+  - id: pricing-choose
+    title: 'Choose a plan opens the portal’s /choose-plan with the plan, period and language; Start free opens sign-up (MUT-365)'
+    tier: secondary
+    tickets: [MUT-365]
+    paths:
+      - src/pages/landing/components/PricingSection.tsx
+    steps:
+      - With signup open, press Choose Solo with Yearly on, then Start free
+    expect:
+      - A new tab opens /choose-plan?plan=solo&period=year&lang=en, then /signup?lang=en

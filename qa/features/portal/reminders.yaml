@@ -44,5 +44,5 @@ features:
       - Open You › Notifications
       - Turn off Bank texts
     expect:
-      - The Phone reminders group lists the five kinds and Tips, all on
+      - The Phone reminders group lists the five kinds as switches, all on, and Tips as a four-part level on Normal (MUT-1248)
       - Bank texts is off and the other kinds stay on

@@ -144,7 +144,33 @@ test('the privacy policy says the usage answer is kept with the account and when
   });
 });
 
-test('the privacy policy says receipts go to an AI model in the EU only for a person who turned AI reading on', { tag: '@web.legal.privacy-ai-reading' }, async ({ page, step }) => {
+test('the privacy policy says what times tips and notices, that it stays on our servers for 13 months, and the monthly product-news email and how to stop it', { tag: '@web.legal.privacy-moments' }, async ({ page, step }) => {
+  const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
+
+  await step('Open the privacy policy in English: "How we time tips and notices" and "Emails we send"', async () => {
+    await preferLanguage(page, 'en');
+    await page.goto('/privacy');
+    const moments = section(privacy.en.moments.title);
+    await expect(moments).toContainText('The record holds no receipt, amount, name or note');
+    await expect(moments).toContainText('never sell it');
+    await expect(moments).toContainText('never send it to PostHog or any other analytics tool');
+    await expect(moments).toContainText('We keep the record for 13 months');
+    const email = section(privacy.en.email.title);
+    await expect(email).toContainText('Once a month we also send every registered user a product-news email');
+    await expect(email).toContainText('Unsubscribe link that works in one click');
+    await expect(email).toContainText('Product news in You › Notifications');
+  });
+
+  await step('Open it in Arabic: the same, right to left', async () => {
+    await preferLanguage(page, 'ar');
+    await page.goto('/privacy');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(section(privacy.ar.moments.title)).toContainText('نحتفظ بالسجلّ 13 شهرًا');
+    await expect(section(privacy.ar.email.title)).toContainText('رسالة أخبار المنتج');
+  });
+});
+
+test('the privacy policy says AI reading is off by default, and receipts go to Anthropic, in whatever region it uses, only for a person who turned it on and agreed', { tag: '@web.legal.privacy-ai-reading' }, async ({ page, step }) => {
   const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
 
   await step('Open the privacy policy in English: "What you enter" and "Who else handles your data" describe AI reading', async () => {
@@ -152,11 +178,13 @@ test('the privacy policy says receipts go to an AI model in the EU only for a pe
     await page.goto('/privacy');
     const entered = section(privacy.en.whatYouEnter.title);
     await expect(entered).toContainText('By default the reading is done by software we run ourselves, and no other company sees your receipts');
-    await expect(entered).toContainText('an AI model run by Google Cloud (Vertex AI) in the EU');
+    await expect(entered).toContainText('AI reading is off by default');
+    await expect(entered).toContainText('you see that Anthropic reads your receipts, in whatever region Anthropic uses, and you agree');
     await expect(entered).not.toContainText('no AI language model reads them');
     const others = section(privacy.en.sharing.title);
-    await expect(others).toContainText("Only if you turn on AI reading in the app's privacy settings does a receipt with missing fields also go to Google Cloud's Vertex AI service in the EU");
-    await expect(others).toContainText('Claude, by Anthropic');
+    await expect(others).toContainText("Only if you turn it on in the app's privacy settings, and agree there, does a receipt or invoice with missing fields also go to Anthropic");
+    await expect(others).toContainText('Anthropic processes it in whatever region it uses');
+    await expect(others).not.toContainText('Vertex');
     await expect(others).toContainText('does not use this data to train models');
     await expect(others).toContainText('We keep only the suggested fields. Turn it off at any time and nothing more is sent');
   });
@@ -165,9 +193,35 @@ test('the privacy policy says receipts go to an AI model in the EU only for a pe
     await preferLanguage(page, 'ar');
     await page.goto('/privacy');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(section(privacy.ar.whatYouEnter.title)).toContainText('بنموذج ذكاء اصطناعي تشغّله Google Cloud (Vertex AI) في الاتحاد الأوروبي');
-    await expect(section(privacy.ar.sharing.title)).toContainText('Claude من Anthropic');
+    await expect(section(privacy.ar.whatYouEnter.title)).toContainText('القراءة بالذكاء الاصطناعي مُطفأة افتراضيًا');
+    await expect(section(privacy.ar.sharing.title)).toContainText('تعالج Anthropic ذلك في أي منطقة تستخدمها');
     await expect(section(privacy.ar.sharing.title)).toContainText('ولا نحتفظ إلا بالحقول المقترحة');
+  });
+});
+
+test('the privacy policy says what receipts by email keeps, for how long, and that mail from an unconfirmed address is not kept (MUT-1079, MUT-1080)', { tag: '@web.legal.privacy-receipts-by-email' }, async ({ page, step }) => {
+  const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
+
+  await step('Open the privacy policy in English: a "Receipts by email" section names the address on mtb3a.cloud and Cloudflare', async () => {
+    await preferLanguage(page, 'en');
+    await page.goto('/privacy');
+    const part = section(privacy.en.receiptsByEmail.title);
+    await expect(part).toContainText('receipts@mtb3a.cloud');
+    await expect(part).toContainText('an email that added no receipt is kept for 30 days at most');
+    await expect(part).toContainText('Mail from an address you have not confirmed is not kept');
+    await expect(part).toContainText('Cloudflare');
+    await expect(page.locator('main')).not.toContainText('receipts@mtb3a.com');
+    await expect(page.getByText(privacy.en.updated)).toBeVisible();
+  });
+
+  await step('Open it in Arabic: the same, right to left, the address left to right', async () => {
+    await preferLanguage(page, 'ar');
+    await page.goto('/privacy');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    const part = section(privacy.ar.receiptsByEmail.title);
+    await expect(part).toContainText('receipts@mtb3a.cloud');
+    await expect(part).toContainText('Cloudflare');
+    await expect(page.getByText(privacy.ar.updated)).toBeVisible();
   });
 });
 
@@ -218,6 +272,37 @@ test('the privacy policy says the website, our servers, the portal and the phone
   });
 });
 
+/*
+ * MUT-1213 (ADR-433): the QA web server runs with VITE_PRIVACY_HOSTING=israel (qa.config.mjs), the staged wording that the
+ * live site shows only after the web release right before the cutover. Without it the page still names europe-west1.
+ */
+test('the privacy policy names me-west1 (Israel), the weekly copy at AWS in Tel Aviv, and receipt AI on Anthropic only if turned on', { tag: '@web.legal.privacy-data-location' }, async ({ page, step }) => {
+  const records = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
+
+  await step('Open the privacy policy in English and read "Where your records live"', async () => {
+    await preferLanguage(page, 'en');
+    await page.goto('/privacy');
+    const section = records(privacy.en.hostedAccounts.title);
+    await expect(section).toBeVisible();
+    await expect(section).toContainText("Google Cloud's me-west1 region (Tel Aviv, Israel), and our daily backups stay there too");
+    await expect(section).toContainText('encrypted copy of your records with Amazon Web Services in its il-central-1 region (Tel Aviv, Israel)');
+    await expect(section).toContainText('a receipt or invoice with missing fields is processed by Anthropic, in whatever region Anthropic uses');
+    await expect(section).not.toContainText('europe-west1');
+    await expect(section).not.toContainText('Belgium');
+  });
+
+  await step('Open it in Arabic: the same, right to left', async () => {
+    await preferLanguage(page, 'ar');
+    await page.goto('/privacy');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    const section = records(privacy.ar.hostedAccounts.title);
+    await expect(section).toContainText('منطقة me-west1 (تل أبيب، إسرائيل)');
+    await expect(section).toContainText('Amazon Web Services في منطقتها il-central-1 (تل أبيب، إسرائيل)');
+    await expect(section).toContainText('تعالج Anthropic الإيصال أو الفاتورة الناقصة الحقول، في أي منطقة تستخدمها Anthropic');
+    await expect(section).not.toContainText('europe-west1');
+  });
+});
+
 test('the terms are linked from the footer and the /hosted form, and the privacy policy explains hosted accounts', { tag: '@web.legal.links' }, async ({ page, step }) => {
   await step('The privacy policy has a hosted-accounts section and its footer links the terms', async () => {
     await preferLanguage(page, 'en');
@@ -225,7 +310,7 @@ test('the terms are linked from the footer and the /hosted form, and the privacy
     const heading = page.getByRole('heading', { level: 2, name: privacy.en.hostedAccounts.title });
     await expect(heading).toBeVisible();
     const section = page.locator('section', { has: heading });
-    for (const fact of ['europe-west1', '14 days', 'the last 7 days', 'Sentry', 'PostHog', '30 days']) await expect(section).toContainText(fact);
+    for (const fact of ['me-west1', '14 days', 'the last 7 days', 'Sentry', 'PostHog', '30 days']) await expect(section).toContainText(fact);
     await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/en/terms');
   });
 
@@ -298,7 +383,7 @@ test('The privacy policy covers sharing with an accountant and share links, in E
 
 /** MUT-1065: the partner terms' text (the hashed file) and the site's status lines, read from disk like the terms above. */
 const partnerText = (language: 'en' | 'ar') =>
-  JSON.parse(readFileSync(new URL(`../../../src/content/legal/partner-terms/2026-12-02.${language}.json`, import.meta.url), 'utf8')) as { title: string; sections: Array<{ title: string }> };
+  JSON.parse(readFileSync(new URL(`../../../src/content/legal/partner-terms/2026-12-08.${language}.json`, import.meta.url), 'utf8')) as { title: string; sections: Array<{ title: string }> };
 const partnerCopy = { en: enCopy.landing.partnerTerms, ar: arCopy.landing.partnerTerms };
 
 test('/partner-terms shows the draft line until the operator makes the terms final, then "In force from <date>" (MUT-1065)', { tag: '@web.legal.partner-terms-status' }, async ({ page, step, partnerTermsStatus }) => {
@@ -308,7 +393,7 @@ test('/partner-terms shows the draft line until the operator makes the terms fin
     const text = partnerText('ar');
     await expect(page.getByRole('heading', { level: 1, name: text.title })).toBeVisible();
     for (const section of text.sections) await expect(page.getByRole('heading', { level: 2, name: section.title })).toBeVisible();
-    await expect(page.getByText(partnerCopy.ar.draft.replace('{date}', '2 كانون الأول 2026'))).toBeVisible();
+    await expect(page.getByText(partnerCopy.ar.draft.replace('{date}', '8 كانون الأول 2026'))).toBeVisible();
     expect(partnerTermsStatus!.requests()).toBeGreaterThanOrEqual(1);
   });
 
@@ -316,7 +401,7 @@ test('/partner-terms shows the draft line until the operator makes the terms fin
     partnerTermsStatus!.set({ state: 'FINAL', finalAt: '2026-12-03T09:00:00.000Z' });
     await page.reload();
     await expect(page.getByText(partnerCopy.ar.inForce.replace('{date}', '3 كانون الأول 2026'))).toBeVisible();
-    await expect(page.getByText(partnerCopy.ar.draft.replace('{date}', '2 كانون الأول 2026'))).toHaveCount(0);
+    await expect(page.getByText(partnerCopy.ar.draft.replace('{date}', '8 كانون الأول 2026'))).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
   });
 

@@ -462,7 +462,7 @@ describe('MUT-1009 the opt-in\'s requester (MUT-1013 readFirst and backfill)', (
     const older = await make({ ...TOTAL_ONLY, totalMinor: undefined, currency: undefined, date: f('2026-11-30'), vendorName: f('Cafe') });
     h.model.answers.primary = answer('primary', { date: ai('2026-11-30'), vendorName: ai('Cafe Yafa'), totalMinor: ai('990'), currency: ai('ILS') });
     // MUT-1253: the AI reading agreement comes first.
-    expect((await h.app.request('/v1/me/consents/receipt_ai', json({ version: 1, choice: 'yes', source: 'prompt', surface: 'portal' }, session, 'PUT'))).status).toBe(200);
+    expect((await h.app.request('/v1/me/consents/receipt_ai', json({ version: 2, choice: 'yes', source: 'prompt', surface: 'portal' }, session, 'PUT'))).status).toBe(200);
     const res = await h.app.request('/v1/me/receipt-ai', json({ on: true, readFirst: offered }, session, 'PUT'));
     expect(res.status).toBe(200);
     await h.dispatcher.idle();

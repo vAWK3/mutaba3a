@@ -92,7 +92,7 @@ describe('mail preferences: the categories (MUT-615)', () => {
   it('starts with every category on, and the signed-in switch round-trips', async () => {
     const h = await harness();
     const p = await h.person();
-    const on = { accountantNotices: { on: true }, periodNotices: { on: true }, dailyCheckin: { on: true }, pilotEnd: { on: true } };
+    const on = { accountantNotices: { on: true }, periodNotices: { on: true }, dailyCheckin: { on: true }, pilotEnd: { on: true }, productNews: { on: true } };
     expect(await read(await h.request(PREFS, { method: 'GET', headers: p.session }))).toEqual(on);
     expect(await read(await h.request(PREFS, { method: 'PUT', headers: p.session, body: { category: 'periodNotices', on: false } }))).toEqual({ category: 'periodNotices', on: false });
     expect(await read(await h.request(PREFS, { method: 'GET', headers: p.session }))).toEqual({ ...on, periodNotices: { on: false } });
@@ -139,6 +139,32 @@ describe('mail preferences: the categories (MUT-615)', () => {
     expect((await oneClick(`mail=daily-checkin&token=${good}`)).status).toBe(404);
     expect((await oneClick(`mail=daily-checkin&token=${mailOffToken(PEPPER, p.userId)}`)).status).toBe(404);
     expect((await h.store.users.getById(p.userId))?.mailPrefs).toEqual({ periodNotices: 'OFF' });
+  });
+});
+
+describe('Product news is a category of its own (MUT-1233)', () => {
+  it('round-trips signed in, turns off on the mail-off page and by one-click unsubscribe, and leaves the other categories alone', async () => {
+    const h = await harness();
+    const p = await h.person();
+    expect(await read(await h.request(PREFS, { method: 'PUT', headers: p.session, body: { category: 'productNews', on: false } }))).toEqual({ category: 'productNews', on: false });
+    expect((await read(await h.request(PREFS, { method: 'GET', headers: p.session }))).productNews).toEqual({ on: false });
+    expect((await h.store.users.getById(p.userId))?.mailPrefs).toEqual({ productNews: 'OFF' });
+    await h.request(PREFS, { method: 'PUT', headers: p.session, body: { category: 'productNews', on: true } });
+    expect((await h.store.users.getById(p.userId))?.mailPrefs).toEqual({});
+    const page = await h.request(CATEGORY, { headers: SAME_ORIGIN, body: { token: mailOffToken(PEPPER, p.userId), category: 'productNews', on: false } });
+    expect(await read(page)).toEqual({ category: 'productNews', on: false });
+    await h.request(CATEGORY, { headers: SAME_ORIGIN, body: { token: mailOffToken(PEPPER, p.userId), category: 'productNews', on: true } });
+    const good = unsubscribeToken(PEPPER, 'product-news', p.userId);
+    const oneClick = (query: string) => h.request(`${ONE_CLICK}?${query}`, { headers: { 'content-type': 'application/x-www-form-urlencoded' }, rawBody: 'List-Unsubscribe=One-Click' });
+    expect((await oneClick(`mail=product-news&token=${good}`)).status).toBe(200);
+    expect((await h.store.users.getById(p.userId))?.mailPrefs).toEqual({ productNews: 'OFF' });
+    // a token for another mail can't switch it
+    expect((await oneClick(`mail=product-news&token=${unsubscribeToken(PEPPER, 'daily-checkin', p.userId)}`)).status).toBe(404);
+  });
+
+  it('the headers name the mail and the opt-out page link is the one the mail carries', () => {
+    const headers = unsubscribeHeaders('https://app.example.test', 'product-news', PEPPER, '11111111-1111-4111-8111-111111111111');
+    expect(headers['List-Unsubscribe']).toMatch(/mail=product-news&token=/);
   });
 });
 

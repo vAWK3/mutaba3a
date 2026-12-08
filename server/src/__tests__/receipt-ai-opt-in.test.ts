@@ -21,7 +21,7 @@ const dismiss = (h: Harness, token: string) => h.app.request('/v1/me/receipt-ai/
 const me = async (h: Harness, token: string): Promise<Loose> => read(await get(h, '/v1/me', token));
 /** MUT-1253: the AI reading agreement (consent `receipt_ai`), answered through the consent engine. */
 const answerAgreement = (h: Harness, token: string, choice: 'yes' | 'no' = 'yes') =>
-  h.app.request('/v1/me/consents/receipt_ai', json({ version: 1, choice, source: 'settings', surface: 'portal' }, withSession(token), 'PUT'));
+  h.app.request('/v1/me/consents/receipt_ai', json({ version: 2, choice, source: 'settings', surface: 'portal' }, withSession(token), 'PUT'));
 
 async function signedIn(h: Harness, tier: 'SOLO' | 'BUSINESS' | 'FIRM' | null = 'SOLO', agreed = true) {
   const p = await person(h);

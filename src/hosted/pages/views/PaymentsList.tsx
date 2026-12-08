@@ -1,6 +1,7 @@
 import { MadeInCaption } from '../../components/MadeInCaption';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { NotForInvoiceAction } from '../../components/NotForInvoiceAction';
+import { issuesElsewhere } from '../../data/issuingQueries';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -105,7 +106,8 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
     [list.data, customers.data, language, t, profile, userId, writable],
   );
   // MUT-660: a posted Received with no document of MTB3A's can be marked not for invoice, beside Attach.
-  const canMark = incomeAffordancesFor(profile, writable).kinds.length > 0;
+  // MUT-1296: not while the profile issues its invoices in another system (the mark only steers To issue); Attach stays.
+  const canMark = incomeAffordancesFor(profile, writable).kinds.length > 0 && !issuesElsewhere(profile);
   const markAction = useCallback((r: PaymentRow) => (canMark && r.posted && !r.issuedHere ? <NotForInvoiceAction kind="received" id={r.id} version={r.version} marked={r.notForInvoice} client={r.client} /> : null), [canMark]);
   const external = useExternalInvoiceColumn('RECEIVED', rows, amountOf, takesExternal, markAction);
 

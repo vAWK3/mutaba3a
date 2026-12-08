@@ -2,7 +2,7 @@ import { BILLING_KEY } from './billingQueries';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
 import { profileKey } from '../session/me';
-import { setupKey, useIssuer, useIssuingSetup } from './issuingQueries';
+import { issuesElsewhere, setupKey, useIssuer, useIssuingSetup } from './issuingQueries';
 import { useMeOrNull } from '../session/me';
 import type { DocumentsPreference, HostedProfile } from '../api/client';
 
@@ -92,11 +92,11 @@ export function openPdf(blob: Blob, filename: string) {
 /**
  * MUT-648: whether saving income on this profile offers to issue its document. Only where the person holds the
  * `invoicing` feature (so nobody else pays for a request), on a Business profile they own, with the setup done and the
- * business's "Offer to issue after saving" on.
+ * business's "Offer to issue after saving" on. MUT-1296: never while the profile issues its invoices in another system.
  */
 export function useIssueAfterSave(profile: HostedProfile): { offer: boolean; exempt: boolean; defaultPreference: DocumentsPreference } {
   const me = useMeOrNull();
-  const eligible = !!me?.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS';
+  const eligible = !!me?.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS' && !issuesElsewhere(profile);
   const setup = useIssuingSetup(profile.id, eligible);
   const issuer = useIssuer(profile.id, eligible && !!setup.data?.canIssue);
   // An exempt dealer issues receipts only (review fix).
@@ -106,10 +106,11 @@ export function useIssueAfterSave(profile: HostedProfile): { offer: boolean; exe
 /**
  * MUT-661: what Record payment may do about a document: whether the setup can issue here (the control is hidden when it
  * can't: the payment is recorded alone), and the profile default preference for a client with none of its own.
+ * MUT-1296: hidden while the profile issues its invoices in another system.
  */
 export function useIssueWithPayment(profile: HostedProfile): { canIssue: boolean; defaultPreference: DocumentsPreference } {
   const me = useMeOrNull();
-  const eligible = !!me?.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS';
+  const eligible = !!me?.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS' && !issuesElsewhere(profile);
   const setup = useIssuingSetup(profile.id, eligible);
   const issuer = useIssuer(profile.id, eligible && !!setup.data?.canIssue);
   return { canIssue: eligible && !!setup.data?.canIssue, defaultPreference: issuer.data?.defaultDocumentsPreference ?? 'ON_PAYMENT' };

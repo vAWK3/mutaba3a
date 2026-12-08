@@ -1,0 +1,98 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../support/qa';
+import { attachScreenshot } from '../../support/brand';
+import { address, chooseLanguage, mailTo, operatorAccount, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
+import { plansBody } from '../../support/signupDoor';
+import { stubTurnstile } from '../../support/turnstile';
+
+/**
+ * MUT-365 (ADR-467): choosing a plan from the website. The API is the live one (sign-up, mail, link check, setup). The
+ * spec answers GET /v1/plans (this env has no Stripe catalog) and adds the plan rows to GET /v1/billing, so the
+ * Subscribe drawer has plans to open on; everything else is real.
+ */
+
+const PASSWORD = 'a long enough passphrase';
+const CHOOSE = '/choose-plan?plan=business&period=year';
+
+const PLAN_ROWS = (['solo', 'business', 'firm'] as const).map((plan) => {
+  const { limits, prices, launch } = plansBody('priced').plans.find((p) => p.plan === plan)!;
+  return { plan, catalog: prices, limits: { businesses: limits.businesses, partners: limits.partners, documentsPerMonth: limits.documentsPerMonth, scansPerMonth: limits.scansPerMonth }, launch };
+});
+
+/** The catalog this env lacks: /v1/plans as served, and the plan rows on the real billing overview (Starter, no offer). */
+async function serveCatalog(page: Page) {
+  await page.route((url) => url.pathname === '/v1/plans', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Cache-Control': 'no-store' }, body: JSON.stringify(plansBody('priced')) }),
+  );
+  await page.route((url) => url.pathname === '/v1/billing', async (route) => {
+    const real = (await (await route.fetch()).json()) as Record<string, unknown>;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...real, configured: true, subscription: null, trial: null, offer: null, currentPlan: 'starter', plans: PLAN_ROWS, billingAddress: { country: 'IL', line1: '1 Main', city: 'Haifa', postalCode: '12345' } }),
+    });
+  });
+}
+
+async function expectSubscribeOnBusinessYearly(page: Page) {
+  const subscribe = page.getByRole('dialog', { name: 'Subscribe' });
+  await expect(subscribe).toBeVisible();
+  await expect(subscribe.getByRole('radio', { name: /^Business/ })).toBeChecked();
+  await expect(subscribe.getByRole('radio', { name: /^Yearly/ })).toBeChecked();
+  await expect(page).toHaveURL(/billingPlan=business/);
+  await expect(page).toHaveURL(/billingInterval=year/);
+}
+
+test.beforeEach(async ({ page }) => {
+  await stubTurnstile(page, 'pass');
+  await chooseLanguage(page, 'en');
+  await serveCatalog(page);
+});
+
+test('Choosing Business, Yearly signed out opens /signup with them picked and ends setup in Subscribe', { tag: '@portal-selfservice.choose-plan.signup' }, async ({ page, step }) => {
+  const email = address('choose-plan');
+  await step('Open /choose-plan?plan=business&period=year signed out: /signup opens with Business and Yearly picked', async () => {
+    await page.goto(CHOOSE);
+    await expect(page).toHaveURL(/\/signup/);
+    await expect(page.getByRole('radio', { name: /^Business/ })).toBeChecked();
+    await expect(page.getByRole('radio', { name: /^Yearly/ })).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Continue with Business' })).toBeVisible();
+    await attachScreenshot(page, 'choose-plan-signup');
+  });
+  await step('Type a new business address and press Continue with Business: "Check your email"', async () => {
+    await page.getByLabel('Email').fill(email);
+    await page.getByRole('button', { name: 'Continue with Business' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+  });
+  await step('Open the mail’s link, choose For a business, set a password and accept the terms; Not now on the passkey step', async () => {
+    await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
+    await page.getByRole('button', { name: 'For a business' }).click();
+    await page.getByLabel('New password').fill(PASSWORD);
+    await page.getByRole('checkbox', { name: /terms of service/ }).check();
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await skipSetupPasskey(page, 'en');
+  });
+  await step('Fill the business screen and press Continue: Billing › Subscribe is open on Business, yearly', async () => {
+    await page.getByLabel('Business name').fill('QA business');
+    await page.getByLabel('Address').fill('1 Test Street');
+    await page.getByLabel('City').fill('Ramallah');
+    await page.getByLabel('Country').selectOption('PS');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expectSubscribeOnBusinessYearly(page);
+    await attachScreenshot(page, 'choose-plan-subscribe');
+  });
+});
+
+test('Choosing Business, Yearly signed in opens Billing › Subscribe on it', { tag: '@portal-selfservice.choose-plan.signed-in' }, async ({ page, step }) => {
+  const email = address('choose-plan-in');
+  await operatorAccount(email, 'en', PASSWORD);
+  await step('Sign in', async () => {
+    await signInThroughForm(page, email, PASSWORD, 'en');
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}/);
+  });
+  await step('Open /choose-plan?plan=business&period=year: Subscribe is open on Business, yearly', async () => {
+    await page.goto(CHOOSE);
+    await expectSubscribeOnBusinessYearly(page);
+    await attachScreenshot(page, 'choose-plan-signed-in');
+  });
+});

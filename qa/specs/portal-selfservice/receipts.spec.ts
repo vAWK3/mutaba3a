@@ -8,6 +8,9 @@ import { person } from '../../support/agent';
 import { chooseLanguage, grantCoverage, grantPlan, liveState } from '../../support/selfService';
 import { openYou } from '../../support/you';
 
+/** MUT-1334: Receipts is a table from 1024 px; these flows open cards, which are the grid below it. */
+const GRID_VIEWPORT = { width: 820, height: 1100 };
+
 /**
  * MUT-441 (AC8): our own server reads an uploaded receipt, against the live dev API (support/selfservice-live.mjs) and
  * the receipt-ocr sidecar it starts. The upload is a synthetic MUT-253 fixture (an English bookshop receipt photo:
@@ -25,6 +28,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('I upload a receipt photo and the server reads it; the review page fills in the amount and date', { tag: '@portal-selfservice.receipts.server-reading' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   expect(liveState().ocr, 'the env runs the receipt-ocr sidecar (Tesseract on PATH: brew install tesseract)').toBe(true);
   const me = await person(page, { agentAccess: false });
   // The live API gates writes on billing (ADR-181). MUT-659: reading needs no grant, so none is given.
@@ -64,6 +68,7 @@ const SIDEWAYS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const SIDEWAYS_NAME = 'bookshop-receipt-sideways.jpg';
 
 test('A receipt photographed on its side is turned and read; the review page fills in the amount and date', { tag: '@portal-selfservice.receipts.sideways-photo' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   expect(liveState().ocr, 'the env runs the receipt-ocr sidecar (Tesseract on PATH: brew install tesseract)').toBe(true);
   const me = await person(page, { agentAccess: false });
   await grantCoverage(me.id);
@@ -96,6 +101,7 @@ const VENDOR_PDF = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 const VENDOR_PDF_NAME = 'studio-invoice.pdf';
 
 test("I upload an invoice PDF a vendor's software made and the server reads it; the review page fills in the amount, date and vendor", { tag: '@portal-selfservice.receipts.vendor-pdf' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   expect(liveState().ocr, 'the env runs the receipt-ocr sidecar (Tesseract on PATH: brew install tesseract)').toBe(true);
   const me = await person(page, { agentAccess: false });
   await grantCoverage(me.id);
@@ -137,6 +143,7 @@ const QR_RECEIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 const QR_RECEIPT_NAME = 'pharmacy-einvoice.png';
 
 test('An e-invoice with a JoFotara QR is read from the QR: its seller, date and JOD total win over the printed text', { tag: '@portal-selfservice.receipts.qr-einvoice' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   expect(liveState().ocr, 'the env runs the receipt-ocr sidecar (Tesseract on PATH: brew install tesseract)').toBe(true);
   const me = await person(page, { agentAccess: false });
   await grantCoverage(me.id);
@@ -243,6 +250,7 @@ async function uploadAndOpen(page: Page, profileId: string, file: { name: string
 }
 
 test('With AI reading on, a receipt OCR read no vendor or date from comes back with both filled from the receipt, marked to check', { tag: '@portal-selfservice.receipts.ai-fills-missing' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   test.setTimeout(240_000);
   await chooseLanguage(page, 'en');
   const me = await soloWithAiReading(page, step);
@@ -289,6 +297,7 @@ test('With AI reading on, a receipt OCR read no vendor or date from comes back w
 });
 
 test('With AI reading on, a receipt read completely gets a category from my own list, unless its vendor already has one', { tag: '@portal-selfservice.receipts.ai-suggests-category' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   test.setTimeout(240_000);
   await chooseLanguage(page, 'en');
   const me = await soloWithAiReading(page, step);

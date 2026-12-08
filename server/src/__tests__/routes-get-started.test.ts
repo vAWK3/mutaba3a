@@ -5,7 +5,7 @@ import { FakeTaxAuthority } from '../jurisdictions/il/tax-authority/__tests__/fa
 import { TokenBox } from '../jurisdictions/il/tax-authority/token-box.js';
 import type { UsagePlan } from '../usage/kinds.js';
 import type * as PlanOf from '../usage/plan-of.js';
-import { DAY, ORIGIN, T0, businessOf, inviteAccountant, issuingHarness, json, person, read, shared, signedIn, type AccountantHarness, type Person } from './helpers/accountants.js';
+import { DAY, ORIGIN, T0, businessOf, inviteAccountant, issuingHarness, json, person, read, setIssuesElsewhere, shared, signedIn, type AccountantHarness, type Person } from './helpers/accountants.js';
 
 /**
  * MUT-675: the Get started state. The steps are derived from real facts across the profiles a person owns and
@@ -94,6 +94,19 @@ describe('GET /v1/me/get-started (MUT-675)', () => {
     expect((await stepsOf(h, who)).invoicing).toBe(false);
     expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, who.on(profileId), 'PUT'))).status).toBe(200);
     expect((await stepsOf(h, who)).invoicing).toBe(true);
+  });
+
+  it('T31 (MUT-1296): a profile that issues elsewhere asks for no invoicing or Tax Authority step; off brings them back', async () => {
+    const h = harness();
+    const who = await person(h);
+    const profileId = await businessOf(h, who);
+    expect(await idsOf(h, who)).toEqual(expect.arrayContaining(['invoicing']));
+    await setIssuesElsewhere(h, who, profileId, true);
+    const ids = await idsOf(h, who);
+    expect(ids).not.toContain('invoicing');
+    expect(ids).not.toContain('tax_authority');
+    await setIssuesElsewhere(h, who, profileId, false);
+    expect(await idsOf(h, who)).toEqual(expect.arrayContaining(['invoicing']));
   });
 
   it('the Tax Authority step follows the connection, un-completes when the consent ends, and is gone on Starter', async () => {

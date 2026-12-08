@@ -18,11 +18,11 @@ export const PARTNER_TERMS_LOCALES = ['ar', 'en', 'he'] as const;
 export type PartnerTermsLocale = (typeof PARTNER_TERMS_LOCALES)[number];
 
 export const CURRENT_PARTNER_TERMS: { version: string; sha256: Readonly<Record<PartnerTermsLocale, string>> } = {
-  version: '2026-12-02',
+  version: '2026-12-08',
   sha256: {
-    ar: '3a79779a7a90d8409f91d64f59a585696f54eeedea830290603a266d911e269f',
-    en: '13db8a3b187ca694c913f67d575a6c2f9ba775cefb8cd6547ebed6b4ac5cdbf6',
-    he: 'a1c9d4a48693856f3bac61c9e6c613e3096005fb79929857b85484db5f8033f9',
+    ar: '317c39485db3fdf1a10962bbc0c66f90ce8e2f75db992f0cd00e5e51a0439363',
+    en: 'e2cd1ed77d23c975866c0dd6fd0df20b4f4f3e6b31197f42307cfde0880a6bb3',
+    he: '98a708fda7dba1d176979530899b870c335d6da41e2cd91df0253a13ba17731f',
   },
 };
 

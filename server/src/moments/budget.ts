@@ -126,8 +126,9 @@ export function scaledTotals(config: MomentsBudgetConfig, multiplier = 1): { inA
   if (multiplier === 1) return { inAppPerWeek: config.inAppPerWeek, pushPerWeek: config.pushPerWeek };
   const m = Math.min(1.5, Math.max(0.5, multiplier));
   return {
-    inAppPerWeek: Math.min(3, Math.max(1, Math.round(config.inAppPerWeek * m))),
-    pushPerWeek: Math.min(4, Math.max(1, Math.round(config.pushPerWeek * m))),
+    // A total configured to 0 is switched off: learning never turns it back on.
+    inAppPerWeek: config.inAppPerWeek === 0 ? 0 : Math.min(3, Math.max(1, Math.round(config.inAppPerWeek * m))),
+    pushPerWeek: config.pushPerWeek === 0 ? 0 : Math.min(4, Math.max(1, Math.round(config.pushPerWeek * m))),
   };
 }
 

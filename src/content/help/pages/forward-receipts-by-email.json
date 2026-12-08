@@ -14,14 +14,14 @@
     "he": "איך מעבירים קבלות ל-MTB3A במייל?"
   },
   "description": {
-    "ar": "أعِد توجيه رسالة الإيصال إلى receipts@inbox.mtb3a.com فتصل إلى «للمراجعة» في ملفك. إضافة عنوان، وإعادة التوجيه التلقائية من Gmail، وما يظهر في «آخر الرسائل».",
-    "en": "Forward a receipt email to receipts@inbox.mtb3a.com and it lands in To review in your profile. Adding an address, automatic forwarding from Gmail, and what Recent emails shows.",
-    "he": "מעבירים מייל עם קבלה אל receipts@inbox.mtb3a.com והיא מגיעה אל «לבדיקה» בפרופיל. הוספת כתובת, העברה אוטומטית מ-Gmail, ומה מוצג ב«מיילים אחרונים»."
+    "ar": "أعِد توجيه رسالة الإيصال إلى receipts@mtb3a.cloud فتصل إلى «للمراجعة» في ملفك. إضافة عنوان، وإعادة التوجيه التلقائية من Gmail، وما يظهر في «آخر الرسائل».",
+    "en": "Forward a receipt email to receipts@mtb3a.cloud and it lands in To review in your profile. Adding an address, automatic forwarding from Gmail, and what Recent emails shows.",
+    "he": "מעבירים מייל עם קבלה אל receipts@mtb3a.cloud והיא מגיעה אל «לבדיקה» בפרופיל. הוספת כתובת, העברה אוטומטית מ-Gmail, ומה מוצג ב«מיילים אחרונים»."
   },
   "lead": {
-    "ar": "أعِد توجيه رسالة الإيصال إلى receipts@inbox.mtb3a.com، فتصل إلى «للمراجعة» في ملفك.",
-    "en": "Forward a receipt email to receipts@inbox.mtb3a.com and it lands in To review in your profile.",
-    "he": "מעבירים מייל עם קבלה אל receipts@inbox.mtb3a.com, והיא מגיעה אל «לבדיקה» בפרופיל."
+    "ar": "أعِد توجيه رسالة الإيصال إلى receipts@mtb3a.cloud، فتصل إلى «للمراجعة» في ملفك.",
+    "en": "Forward a receipt email to receipts@mtb3a.cloud and it lands in To review in your profile.",
+    "he": "מעבירים מייל עם קבלה אל receipts@mtb3a.cloud, והיא מגיעה אל «לבדיקה» בפרופיל."
   },
   "blocks": [
     {
@@ -37,9 +37,9 @@
       "ordered": true,
       "items": [
         {
-          "ar": "افتح الرسالة التي فيها الإيصال وأعِد توجيهها إلى receipts@inbox.mtb3a.com من بريد حسابك أو من عنوان أضفتَه.",
-          "en": "Open the email with the receipt and forward it to receipts@inbox.mtb3a.com from your account email or an address you added.",
-          "he": "פותחים את המייל עם הקבלה ומעבירים אותו אל receipts@inbox.mtb3a.com ממייל החשבון או מכתובת שהוספתם."
+          "ar": "افتح الرسالة التي فيها الإيصال وأعِد توجيهها إلى receipts@mtb3a.cloud من بريد حسابك أو من عنوان أضفتَه.",
+          "en": "Open the email with the receipt and forward it to receipts@mtb3a.cloud from your account email or an address you added.",
+          "he": "פותחים את המייל עם הקבלה ומעבירים אותו אל receipts@mtb3a.cloud ממייל החשבון או מכתובת שהוספתם."
         },
         {
           "ar": "يصبح كل مرفق PDF أو JPEG أو PNG إيصالًا في «للمراجعة». والرسالة بلا مرفق تُحفظ إيصالًا واحدًا من نصها.",
@@ -80,9 +80,9 @@
     {
       "kind": "p",
       "text": {
-        "ar": "يمكن لقاعدة في Gmail أن تعيد توجيه إيصالات متجر ما إلى receipts@inbox.mtb3a.com. يطلب Gmail أولًا تأكيد عنوان إعادة التوجيه: تعرض «متابعة» الطلب على الشريط مع «أكِّد في Gmail». ما يصل بهذه الطريقة يحمل وسم «تلقائي». في Outlook أعِد توجيه كل رسالة يدويًا.",
-        "en": "A rule in Gmail can forward a shop's receipts to receipts@inbox.mtb3a.com. Gmail first asks you to confirm the forwarding address: MTB3A shows the request on the strip with Confirm in Gmail. What arrives this way is tagged Automatic. In Outlook, forward each email by hand.",
-        "he": "כלל ב-Gmail יכול להעביר קבלות של חנות אל receipts@inbox.mtb3a.com. Gmail מבקש קודם לאשר את כתובת ההעברה: MTB3A מציגה את הבקשה ברצועה עם «אישור ב-Gmail». מה שמגיע כך מסומן «אוטומטי». ב-Outlook מעבירים כל מייל ידנית."
+        "ar": "يمكن لقاعدة في Gmail أن تعيد توجيه إيصالات متجر ما إلى receipts@mtb3a.cloud. يطلب Gmail أولًا تأكيد عنوان إعادة التوجيه: تعرض «متابعة» الطلب على الشريط مع «أكِّد في Gmail». ما يصل بهذه الطريقة يحمل وسم «تلقائي». في Outlook أعِد توجيه كل رسالة يدويًا.",
+        "en": "A rule in Gmail can forward a shop's receipts to receipts@mtb3a.cloud. Gmail first asks you to confirm the forwarding address: MTB3A shows the request on the strip with Confirm in Gmail. What arrives this way is tagged Automatic. In Outlook, forward each email by hand.",
+        "he": "כלל ב-Gmail יכול להעביר קבלות של חנות אל receipts@mtb3a.cloud. Gmail מבקש קודם לאשר את כתובת ההעברה: MTB3A מציגה את הבקשה ברצועה עם «אישור ב-Gmail». מה שמגיע כך מסומן «אוטומטי». ב-Outlook מעבירים כל מייל ידנית."
       }
     },
     {

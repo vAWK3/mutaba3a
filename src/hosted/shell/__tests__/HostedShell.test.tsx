@@ -50,8 +50,9 @@ describe('the floating shell (MUT-426)', () => {
     expect(screen.getByRole('navigation', { name: 'MTB3A' })).toBe(container.querySelector('.hp-chrome'));
 
     const chrome = container.querySelector('.hp-chrome') as HTMLElement;
-    const order = within(chrome).getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent);
-    expect(order).toEqual(['Reports', 'Home', 'Income', 'Received', 'Spent', 'Clients', 'You · Haddad & Partners']);
+    // MUT-1389: the profile chip (a button) sits between Reports and the pill; the island is the person's
+    const order = [...chrome.querySelectorAll('a, button')].map((el) => el.getAttribute('aria-label') ?? el.textContent);
+    expect(order).toEqual(['Reports', 'Profile: Haddad & Partners', 'Home', 'Income', 'Received', 'Spent', 'Clients', 'You']);
     expect(within(pill).getAllByRole('link')).toHaveLength(5);
   });
 
@@ -85,40 +86,49 @@ describe('the floating shell (MUT-426)', () => {
   it('keeps the profile the Glance was opened from in the shell, unless it is locked (MUT-448 D8)', async () => {
     const two = me([profile(), profile({ id: ORG_B, name: 'Side Studio' })]);
     portal(`/reports?back=${encodeURIComponent(`/p/${ORG_B}/payments`)}`, two);
-    expect(await island()).toHaveAccessibleName('You · Side Studio');
+    expect(await screen.findByRole('button', { name: 'Profile: All profiles' })).toBeInTheDocument();
+    // the shell's profile is the one the island carries to You
+    expect(hrefOf(await island())).toMatch(new RegExp(`^/p/${ORG_B}/you/account`));
   });
 
   it('skips a locked profile for the Glance’s shell, so its pill stays (MUT-448 D8)', async () => {
     const body = { ...me([profile({ billing: LOCKED }), profile({ id: ORG_B, name: 'Side Studio' })]), billingStanding: 'READ_ONLY' } as Me;
     portal(`/reports?back=${encodeURIComponent(`/p/${ORG_A}/payments`)}`, body);
-    expect(await island()).toHaveAccessibleName('You · Side Studio');
+    expect(await screen.findByRole('button', { name: 'Profile: All profiles' })).toBeInTheDocument();
+    // the shell's profile is the one the island carries to You
+    expect(hrefOf(await island())).toMatch(new RegExp(`^/p/${ORG_B}/you/account`));
     expect(screen.getByRole('navigation', { name: 'Sections' })).toBeInTheDocument();
   });
 
   describe('the You island', () => {
-    it('shows the profile name and the avatar, ringed in the profile colour, with the name in its label for a phone', async () => {
+    it('is the person only: the avatar, labelled You, with no profile name and no ring (MUT-1389)', async () => {
       portal(`/p/${ORG_A}`);
       const link = await island();
-      expect(link).toHaveAccessibleName('You · Haddad & Partners');
-      expect(link.querySelector('.hp-island-name')).toHaveTextContent('Haddad & Partners');
+      expect(link).toHaveAccessibleName('You');
+      expect(link.querySelector('.hp-island-name')).not.toBeInTheDocument();
       const avatar = link.querySelector('.hp-island-avatar') as HTMLElement;
       expect(avatar).toHaveTextContent('NH');
-      expect(avatar.style.getPropertyValue('--hp-ring')).toMatch(/^var\(--profile-ring-[1-6]\)$/);
+      expect(avatar.style.getPropertyValue('--hp-ring')).toBe('');
+    });
+
+    it('shows the reply dot only when given attention (MUT-1384 sets it)', async () => {
+      portal(`/p/${ORG_A}`);
+      expect((await island()).querySelector('.hp-island-dot')).not.toBeInTheDocument();
     });
 
     it('carries no back from a section’s own page, where the island returns anyway', async () => {
       portal(`/p/${ORG_A}/payments`);
-      expect(hrefOf(await island())).toBe(`/p/${ORG_A}/you?from=payments`);
+      expect(hrefOf(await island())).toBe(`/p/${ORG_A}/you/account?from=payments`);
     });
 
-    it('opens You › Profiles carrying the section and the exact page it was opened from', async () => {
+    it('opens You › Account carrying the section and the exact page it was opened from', async () => {
       const { user, router } = portal(`/p/${ORG_A}/clients/c-1`);
       const link = await island();
       expect(link).not.toHaveAttribute('aria-current');
       const back = encodeURIComponent(`/p/${ORG_A}/clients/c-1`);
-      expect(hrefOf(link)).toBe(`/p/${ORG_A}/you?from=clients&back=${back}`);
+      expect(hrefOf(link)).toBe(`/p/${ORG_A}/you/account?from=clients&back=${back}`);
       await user.click(link);
-      expect(router.state.location.pathname).toBe(`/p/${ORG_A}/you`);
+      expect(router.state.location.pathname).toBe(`/p/${ORG_A}/you/account`);
     });
 
     it('is lit on You, and a second press returns to the exact page (D7)', async () => {
@@ -133,18 +143,18 @@ describe('the floating shell (MUT-426)', () => {
 
     it('returns to the kept section when back points at another profile', async () => {
       const back = encodeURIComponent(`/p/${ORG_B}/clients/c-1`);
-      portal(`/p/${ORG_A}/you?from=clients&back=${back}`);
+      portal(`/p/${ORG_A}/you/account?from=clients&back=${back}`);
       expect(hrefOf(await island())).toBe(`/p/${ORG_A}/clients`);
     });
 
     it('returns to the profile home with nothing kept', async () => {
-      portal(`/p/${ORG_A}/you`);
+      portal(`/p/${ORG_A}/you/account`);
       expect(hrefOf(await island())).toBe(`/p/${ORG_A}`);
     });
 
     it('keeps from and back on every part tab of the You page', async () => {
       const back = encodeURIComponent(`/p/${ORG_A}/reports`);
-      portal(`/p/${ORG_A}/you?from=reports&back=${back}`);
+      portal(`/p/${ORG_A}/you/account?from=reports&back=${back}`);
       const parts = await screen.findByRole('navigation', { name: 'You' });
       for (const tab of within(parts).getAllByRole('link')) {
         expect(hrefOf(tab)).toContain('from=reports');
@@ -153,7 +163,7 @@ describe('the floating shell (MUT-426)', () => {
     });
 
     it('leaves You from any tab', async () => {
-      const { user, router } = portal(`/p/${ORG_A}/you`);
+      const { user, router } = portal(`/p/${ORG_A}/you/account`);
       const pill = await screen.findByRole('navigation', { name: 'Sections' });
       await user.click(within(pill).getByRole('link', { name: 'Received' }));
       expect(router.state.location.pathname).toBe(`/p/${ORG_A}/payments`);
@@ -170,13 +180,13 @@ describe('the floating shell (MUT-426)', () => {
   });
 
   describe('with no profile', () => {
-    it('shows only the island, linking to the profile-less You page with a neutral ring', async () => {
+    it('shows only the island, linking to the profile-less You page', async () => {
       portal('/', me([]));
       const link = await island();
       expect(link).toHaveAccessibleName('You');
-      expect(hrefOf(link)).toBe('/you');
+      expect(hrefOf(link)).toBe('/you/account');
       expect(link.querySelector('.hp-island-name')).not.toBeInTheDocument();
-      expect((link.querySelector('.hp-island-avatar') as HTMLElement).style.getPropertyValue('--hp-ring')).toBe('');
+      expect(screen.queryByRole('button', { name: /^Profile:/ })).not.toBeInTheDocument();
       expect(screen.queryByRole('navigation', { name: 'Sections' })).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Reports' })).not.toBeInTheDocument();
     });
@@ -189,9 +199,10 @@ describe('the floating shell (MUT-426)', () => {
     });
   });
 
-  it('names the island in Arabic', async () => {
+  it('names the island and the chip in Arabic', async () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     portal(`/p/${ORG_A}`);
-    expect(await screen.findByRole('link', { name: 'أنت · Haddad & Partners' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'أنت' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'الملف: Haddad & Partners' })).toBeInTheDocument();
   });
 });

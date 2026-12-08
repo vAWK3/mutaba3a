@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { islandTarget, isYouPath, parseYouSearch, sectionOf, switchTarget, youPath } from '../youRoutes';
+import { islandTarget, isYouPath, parseYouSearch, profileSheetPath, sectionOf, youPath } from '../youRoutes';
 
 const P = '11111111-1111-4111-8111-111111111111';
 
@@ -23,14 +23,14 @@ describe('youRoutes', () => {
   });
 
   it('builds each part with and without a profile', () => {
-    expect(youPath(P, 'profiles')).toBe(`/p/${P}/you`);
+    expect(youPath(P, 'help')).toBe(`/p/${P}/you/help`);
+    expect(youPath(null, 'help')).toBe('/you/help');
     expect(youPath(P, 'account')).toBe(`/p/${P}/you/account`);
     expect(youPath(null, 'app')).toBe('/you/app');
     // MUT-676: Get started is a part of its own, with and without a profile
     expect(youPath(P, 'get-started')).toBe(`/p/${P}/you/get-started`);
     expect(youPath(null, 'get-started')).toBe('/you/get-started');
     expect(isYouPath(`/p/${P}/you/get-started`)).toBe(true);
-    expect(youPath(null, 'profiles')).toBe('/you');
   });
 
   it.each([
@@ -53,9 +53,9 @@ describe('youRoutes', () => {
     expect(parseYouSearch({})).toEqual({});
   });
 
-  /** MUT-657 (E-3, replaces MUT-426 D8): picking a profile always lands on its home, whatever page it came from. */
-  it('switches to the profile home, always', () => {
-    expect(switchTarget('B')).toBe('/p/B');
+  /** MUT-1389: the old You › Profiles links go to the profile with the chip's sheet open. */
+  it('builds the profile home with the chip sheet open', () => {
+    expect(profileSheetPath(P)).toEqual({ to: `/p/${P}`, search: { profiles: 1 } });
   });
 
   it('knows Owed as a section (MUT-657: its overview is /owed now)', () => {

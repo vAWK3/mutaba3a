@@ -1,9 +1,11 @@
+import { EXPORT_TERMS } from '../export-terms/terms.js';
 import type { UserLocale } from '../repositories/ports.js';
 
 /**
  * MUT-314 (ADR-248): every word a period download writes, in English, Arabic and Hebrew (the downloader's language, 13235):
  * sheet names, column headers and widths, the Summary's labels, the index's columns, and the few coded values a
  * reader sees (VAT treatment, payment method, source). The one place a column list lives (red flag 8).
+ * MUT-1206 (ADR-426): the money words (Revenue, Expenses) come from the export terms map; keys, order and widths are fixed.
  */
 export type Lang = UserLocale;
 type Words = Readonly<Record<Lang, string>>;
@@ -14,11 +16,14 @@ export interface Column {
   width: number;
 }
 
+/** A term in all three languages, from the export terms map. */
+const term = (name: 'revenue' | 'expenses'): Words => ({ en: EXPORT_TERMS.en[name], ar: EXPORT_TERMS.ar[name], he: EXPORT_TERMS.he[name] });
+
 const col = (key: string, en: string, ar: string, he: string, width: number): Column => ({ key, label: { en, ar, he }, width });
 
 export const SHEET_NAMES = {
-  expenses: { en: 'Expenses', ar: 'المصروفات', he: 'הוצאות' },
-  income: { en: 'Income', ar: 'الدخل', he: 'הכנסות' },
+  expenses: term('expenses'),
+  income: term('revenue'),
   summary: { en: 'Summary', ar: 'الملخص', he: 'סיכום' },
 } as const satisfies Record<string, Words>;
 
@@ -28,7 +33,7 @@ export const EXPENSE_COLUMNS: readonly Column[] = [
   col('vendor', 'Vendor', 'المورّد', 'ספק', 24),
   col('description', 'Description', 'الوصف', 'תיאור', 30),
   col('category', 'Category', 'الفئة', 'קטגוריה', 18),
-  col('client', 'Client', 'العميل', 'לקוח', 22),
+  col('client', 'Client', 'الزبون', 'לקוח', 22),
   col('project', 'Project', 'المشروع', 'פרויקט', 22),
   col('currency', 'Currency', 'العملة', 'מטבע', 9),
   col('amount', 'Amount', 'المبلغ', 'סכום', 14),
@@ -49,7 +54,7 @@ export const EXPENSE_COLUMNS: readonly Column[] = [
 export const INCOME_COLUMNS: readonly Column[] = [
   col('ref', 'Ref', 'رقم القيد', 'מס׳ רשומה', 9),
   col('date', 'Date received', 'تاريخ الاستلام', 'תאריך התשלום', 13),
-  col('client', 'Client', 'العميل', 'לקוח', 22),
+  col('client', 'Client', 'الزبون', 'לקוח', 22),
   col('project', 'Project', 'المشروع', 'פרויקט', 22),
   col('currency', 'Currency', 'العملة', 'מטבע', 9),
   col('amount', 'Amount', 'المبلغ', 'סכום', 14),
@@ -76,12 +81,12 @@ export const SUMMARY_LABELS = {
 /** The Summary's per-currency table: never summed across currencies (ADR-004). */
 export const SUMMARY_COLUMNS: readonly Column[] = [
   col('currency', 'Currency', 'العملة', 'מטבע', 14),
-  col('expenses', 'Expenses', 'المصروفات', 'הוצאות', 11),
+  col('expenses', EXPORT_TERMS.en.expenses, EXPORT_TERMS.ar.expenses, EXPORT_TERMS.he.expenses, 11),
   col('gross', 'Expenses gross', 'إجمالي المصروفات', 'הוצאות ברוטו', 16),
   col('net', 'Expenses net', 'صافي المصروفات', 'הוצאות נטו', 16),
   col('vat', 'Expenses VAT', 'ضريبة المصروفات', 'מע״מ הוצאות', 16),
-  col('income', 'Income', 'الدخل', 'הכנסות', 11),
-  col('incomeTotal', 'Income total', 'إجمالي الدخل', 'סה״כ הכנסות', 16),
+  col('income', EXPORT_TERMS.en.revenue, EXPORT_TERMS.ar.revenue, EXPORT_TERMS.he.revenue, 11),
+  col('incomeTotal', `${EXPORT_TERMS.en.revenue} total`, `إجمالي ${EXPORT_TERMS.ar.revenue}`, `סה״כ ${EXPORT_TERMS.he.revenue}`, 16),
 ];
 
 /** The receipts zip's index.csv (D8): one line per receipt file. */
@@ -97,6 +102,34 @@ export const INDEX_COLUMNS: readonly Column[] = [
 ];
 
 /**
+ * MUT-1336: the library's selection zip's index.csv, one line per receipt file. Invoice date: the filed expense's or bill's
+ * date, else the date read, else blank. Upload date: the day it arrived. Status: To review or Filed; Source: Upload or Email;
+ * File status: `ok` or `missing`.
+ */
+export const SELECTION_INDEX_COLUMNS: readonly Column[] = [
+  col('invoiceDate', 'Invoice date', 'تاريخ الفاتورة', 'תאריך החשבונית', 0),
+  col('uploadDate', 'Upload date', 'تاريخ الرفع', 'תאריך ההעלאה', 0),
+  col('vendor', 'Vendor', 'المورّد', 'ספק', 0),
+  col('amount', 'Amount', 'المبلغ', 'סכום', 0),
+  col('currency', 'Currency', 'العملة', 'מטבע', 0),
+  col('status', 'Status', 'الحالة', 'סטטוס', 0),
+  col('source', 'Source', 'المصدر', 'מקור', 0),
+  col('originalName', 'File name', 'اسم الملف', 'שם הקובץ', 0),
+  col('file', 'File', 'الملف', 'קובץ', 0),
+  col('fileStatus', 'File status', 'حالة الملف', 'מצב הקובץ', 0),
+];
+
+export const RECEIPT_STATUS_LABELS = {
+  TO_REVIEW: { en: 'To review', ar: 'للمراجعة', he: 'לבדיקה' },
+  FILED: { en: 'Filed', ar: 'مُدرجة', he: 'נרשמה' },
+} as const satisfies Record<string, Words>;
+
+export const RECEIPT_SOURCE_LABELS = {
+  UPLOAD: { en: 'Upload', ar: 'رفع', he: 'העלאה' },
+  EMAIL: { en: 'Email', ar: 'بريد', he: 'דוא״ל' },
+} as const satisfies Record<string, Words>;
+
+/**
  * MUT-1170: the documents zip's index.csv, one line per file in `receipts/` and `issued/`. Kind is `receipt` or `issued`;
  * Party is a receipt's vendor or a document's client; Print is an issued file's `original` (the signed original as kept)
  * or `copy` (a signed copy made for the zip), blank for a receipt. Row id: the expense's, or the document's.
@@ -106,7 +139,7 @@ export const DOCUMENTS_INDEX_COLUMNS: readonly Column[] = [
   col('file', 'File', 'الملف', 'קובץ', 0),
   col('ref', 'Ref', 'رقم القيد', 'מס׳ רשומה', 0),
   col('date', 'Date', 'التاريخ', 'תאריך', 0),
-  col('party', 'Vendor or client', 'المورّد أو العميل', 'ספק או לקוח', 0),
+  col('party', 'Vendor or client', 'المورّد أو الزبون', 'ספק או לקוח', 0),
   col('currency', 'Currency', 'العملة', 'מטבע', 0),
   col('amount', 'Amount', 'المبلغ', 'סכום', 0),
   col('status', 'Status', 'الحالة', 'סטטוס', 0),

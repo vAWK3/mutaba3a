@@ -42,3 +42,16 @@ describe('destinationOf', () => {
     expect(DESTINATIONS.map((d) => destinationPath(P, d.key))).toEqual([`/p/${P}`, `/p/${P}/owed`, `/p/${P}/payments`, `/p/${P}/expenses`, `/p/${P}/clients`, `/p/${P}/firm`]);
   });
 });
+
+describe('MUT-1296 (Q8): Income opens on Invoices while the profile issues elsewhere and the inbox serves it (P12)', () => {
+  it('incomeFirst sends Income to /owed/invoices; the other destinations and Income without it are unchanged', () => {
+    expect(destinationPath(P, 'income', { incomeFirst: true })).toBe(`/p/${P}/owed/invoices`);
+    expect(destinationPath(P, 'income', { incomeFirst: false })).toBe(`/p/${P}/owed`);
+    expect(destinationPath(P, 'received', { incomeFirst: true })).toBe(`/p/${P}/payments`);
+  });
+
+  it('both Income paths light Income', () => {
+    expect(destinationOf(`/p/${P}/owed/invoices`)).toBe('income');
+    expect(destinationOf(`/p/${P}/owed`)).toBe('income');
+  });
+});

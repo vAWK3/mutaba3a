@@ -95,6 +95,24 @@ describe('GET /v1/me/moments/next (MUT-1224)', () => {
     expect((await nextOn(h, p, 'portal', '&candidates=notice.plan_limit,notice.trial')).moment?.id).toBe('notice.plan_limit');
   });
 
+  it('MUT-1226: `exclude` skips ids the client cannot render, writes no ledger row for them, and ignores unknown ids', async () => {
+    const h = harness({ moments: ENGINE });
+    const p = await signedIn(h);
+    const first = await nextOn(h, p, 'portal', '&candidates=ask.passkey');
+    expect(first.moment?.id).toBe('consent.usage_analytics');
+    const skipped = await nextOn(h, p, 'portal', '&candidates=ask.passkey&exclude=consent.usage_analytics,not.a.moment');
+    expect(skipped.moment?.id).toBe('ask.passkey');
+    expect((await ledger(h, p.id)).filter((r) => r.momentId === 'consent.usage_analytics')).toEqual([]);
+    expect((await nextOn(h, p, 'portal', '&candidates=ask.passkey&exclude=consent.usage_analytics,ask.passkey')).moment).toBeNull();
+  });
+
+  it('MUT-1226: `exclude` also holds with the engine off, and a bad id is a 422', async () => {
+    const h = harness();
+    const p = await signedIn(h);
+    expect((await nextOn(h, p, 'portal', '&exclude=tip.scan')).moment).toBeNull();
+    expect((await get(h, '/v1/me/moments/next?surface=portal&exclude=Bad%20Id', p.token)).status).toBe(422);
+  });
+
   it('AC4: entry other than app, and slot launch, give only required moments', async () => {
     const h = harness({ moments: ENGINE });
     const p = await signedIn(h);
@@ -169,6 +187,16 @@ describe('POST /v1/me/moments/events (MUT-1224)', () => {
     expect(await ledger(h, p.id)).toEqual([]);
   });
 
+  it('MUT-1226: an answer the portal writes is none on the phone, and what the portal names is what the server weighs', async () => {
+    const h = harness({ moments: ENGINE });
+    const p = await signedIn(h);
+    await h.store.consents.recordAnswer({ userId: p.id, consentId: 'usage_analytics', version: 2, choice: 'yes', source: 'prompt', surface: 'portal', answeredAt: h.clock.now });
+    expect((await nextOn(h, p, 'phone', '&candidates=ask.daily_checkin')).moment?.id).toBe('ask.daily_checkin');
+    await events(h, p, [ev(h, { momentId: 'ask.daily_checkin', kind: 'answered', answer: 'later', channel: 'portal' })], false);
+    expect((await nextOn(h, p, 'phone', '&candidates=ask.daily_checkin')).moment).toBeNull();
+    expect((await nextOn(h, p, 'portal', '&candidates=ask.daily_checkin&exclude=ask.passkey')).moment).toBeNull();
+  });
+
   it('Fewer like this skips the group; Undo within 10 seconds takes it back', async () => {
     const h = harness({ moments: ENGINE });
     const p = await signedIn(h);
@@ -177,6 +205,24 @@ describe('POST /v1/me/moments/events (MUT-1224)', () => {
     expect((await nextOn(h, p, 'phone', '&candidates=ask.passkey')).moment).toBeNull();
     await events(h, p, [ev(h, { momentId: 'ask.app_lock', kind: 'answered', answer: 'undo', at: new Date(h.clock.now.getTime() + 5_000).toISOString() })]);
     expect((await nextOn(h, p, 'phone', '&candidates=ask.passkey')).moment?.id).toBe('ask.passkey');
+  });
+});
+
+describe('push opens reported by the phone (MUT-1247)', () => {
+  it('AC5: `opened` on push_server lands in the ledger, once, for both server push moments', async () => {
+    const h = harness({ moments: ENGINE });
+    const p = await signedIn(h);
+    const opened = (momentId: string, clientEventId: string) => ev(h, { momentId, kind: 'opened', channel: 'push_server', clientEventId });
+    const list = [opened('push.daily_checkin', 'open-checkin-1'), opened('push.accountant_message', 'open-acct-1')];
+    expect(await read(await events(h, p, list))).toEqual({ accepted: 2, duplicates: 0 });
+    expect(await read(await events(h, p, list))).toEqual({ accepted: 0, duplicates: 2 });
+    const rows = await ledger(h, p.id);
+    expect(rows.map((r) => [r.momentId, r.class, r.kind, r.channel, r.interrupting]).sort()).toEqual([
+      ['push.accountant_message', 'accountant', 'opened', 'push_server', false],
+      ['push.daily_checkin', 'service', 'opened', 'push_server', false],
+    ]);
+    // An open spends nothing.
+    expect(await read(await h.app.request('/v1/me/moments/push-plan', { headers: p.bearer }))).toMatchObject({ sentThisWeek: 0, serverSentThisWeek: 0, pushLeft: 1 });
   });
 });
 

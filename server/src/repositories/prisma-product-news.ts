@@ -1,0 +1,92 @@
+import type { Prisma, PrismaClient, ProductNewsIssue } from '@prisma/client';
+import type { ProductNewsIssueRecord, ProductNewsRepository, UserLocale } from './ports.js';
+import { mailPrefsOf } from './ports.js';
+
+/**
+ * MUT-1233: the monthly product-news issues on Postgres. Every state change is one conditional statement
+ * (`updateMany` on the status it expects), so two Approves or two Sends of the same month change it once.
+ */
+function toRecord(row: ProductNewsIssue): ProductNewsIssueRecord {
+  return {
+    id: row.id,
+    month: row.month,
+    status: row.status,
+    subject: { ar: row.subjectAr, en: row.subjectEn, he: row.subjectHe },
+    body: { ar: row.bodyAr, en: row.bodyEn, he: row.bodyHe },
+    features: [...row.features],
+    approvedBy: row.approvedBy,
+    approvedAt: row.approvedAt,
+    sentAt: row.sentAt,
+    recipients: row.recipients,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export function prismaProductNews(db: () => PrismaClient): ProductNewsRepository {
+  const read = async (month: string) => {
+    const row = await db().productNewsIssue.findUnique({ where: { month } });
+    return row ? toRecord(row) : null;
+  };
+  return {
+    list: async () => (await db().productNewsIssue.findMany({ orderBy: { month: 'desc' } })).map(toRecord),
+
+    get: read,
+
+    saveDraft: async ({ month, subject, body, features, at }) => {
+      const data = {
+        status: 'DRAFT' as const,
+        subjectAr: subject.ar,
+        subjectEn: subject.en,
+        subjectHe: subject.he,
+        bodyAr: body.ar,
+        bodyEn: body.en,
+        bodyHe: body.he,
+        features: [...features],
+        approvedBy: null,
+        approvedAt: null,
+        updatedAt: at,
+      } satisfies Prisma.ProductNewsIssueUncheckedUpdateManyInput;
+      // A SENT issue is never touched; a missing month is created, a race on the unique month falls back to the update.
+      const { count } = await db().productNewsIssue.updateMany({ where: { month, status: { not: 'SENT' } }, data });
+      if (count === 0) {
+        const existing = await read(month);
+        if (existing) return { issue: existing, saved: false };
+        try {
+          const row = await db().productNewsIssue.create({ data: { month, createdAt: at, ...data } });
+          return { issue: toRecord(row), saved: true };
+        } catch (err) {
+          if ((err as { code?: string }).code !== 'P2002') throw err;
+          const again = await db().productNewsIssue.updateMany({ where: { month, status: { not: 'SENT' } }, data });
+          return { issue: (await read(month))!, saved: again.count === 1 };
+        }
+      }
+      return { issue: (await read(month))!, saved: true };
+    },
+
+    approve: async (month, by, at) => {
+      const { count } = await db().productNewsIssue.updateMany({ where: { month, status: 'DRAFT' }, data: { status: 'APPROVED', approvedBy: by, approvedAt: at, updatedAt: at } });
+      const issue = await read(month);
+      return issue ? { issue, changed: count === 1 } : null;
+    },
+
+    markSent: async (month, at, recipients) => {
+      const { count } = await db().productNewsIssue.updateMany({ where: { month, status: 'APPROVED' }, data: { status: 'SENT', sentAt: at, recipients, updatedAt: at } });
+      const issue = await read(month);
+      return issue ? { issue, changed: count === 1 } : null;
+    },
+
+    sentSince: async (since) => (await db().productNewsIssue.findMany({ where: { status: 'SENT', sentAt: { gt: since } }, orderBy: { sentAt: 'desc' } })).map(toRecord),
+
+    recipientsPage: async ({ after, limit }) => {
+      const rows = await db().user.findMany({
+        // The mail is for owners: an accountant (an accepted grant, ended or not, or an approved provisioner) has their own news.
+        where: { status: 'ACTIVE', closeRequestedAt: null, accountantGrants: { none: {} }, accountantProvisioningEnabledAt: null, ...(after ? { id: { gt: after } } : {}) },
+        select: { id: true, email: true, locale: true, mailPrefs: true },
+        orderBy: { id: 'asc' },
+        take: limit,
+      });
+      return rows.map((p) => ({ userId: p.id, email: p.email, locale: p.locale as UserLocale, optedOut: mailPrefsOf(p.mailPrefs).productNews === 'OFF' }));
+    },
+  };
+}

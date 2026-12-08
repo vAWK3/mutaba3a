@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { LanguageProvider } from '../../../lib/i18n';
 import { ThemeProvider } from '../../../lib/theme';
@@ -17,6 +17,10 @@ function renderPage(language: 'en' | 'ar', search = '') {
 
 beforeEach(() => {
   localStorage.clear();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('PrivacyPolicyPage', () => {
@@ -185,19 +189,23 @@ describe('PrivacyPolicyPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'لا إعلانات، لا تتبّع' })).toBeInTheDocument();
   });
 
-  it('says receipts are read on our own servers by default, by an AI model in the EU only if the person turns it on, and the read text is not kept (MUT-441 AC9, MUT-1008)', () => {
+  it('says receipts are read on our own servers by default, and by Anthropic, in whatever region it uses, only if the person turns AI reading on and agrees; the read text is not kept (MUT-441 AC9, MUT-1008, MUT-1319)', () => {
     renderPage('en');
     const body = (name: RegExp) => screen.getByRole('heading', { level: 2, name }).parentElement?.textContent ?? '';
     const entered = body(/What you enter/);
     expect(entered).toMatch(/Receipts you upload may be read automatically on MTB3A's own servers, to suggest the amount, date, currency and vendor/);
     expect(entered).toMatch(/By default the reading is done by software we run ourselves, and no other company sees your receipts/);
-    expect(entered).toMatch(/If you turn on AI reading \(an option on paid plans, off until you turn it on\), a receipt with missing fields is also read by an AI model run by Google Cloud \(Vertex AI\) in the EU/);
+    expect(entered).toMatch(/AI reading is off by default\. It is an option on paid plans: before it turns on, you see that Anthropic reads your receipts, in whatever region Anthropic uses, and you agree/);
+    expect(entered).toMatch(/a receipt or invoice with missing fields is also read by Anthropic's AI model/);
+    expect(entered).not.toMatch(/Google|Vertex/);
     expect(entered).not.toMatch(/no AI language model reads them/);
     expect(entered).toMatch(/We don't keep the text read from a receipt, only the suggested fields, and you review them before you save the expense/);
     const others = body(/Who else handles your data/);
     expect(others).toMatch(/our own software does it on those servers, so no other company reads it/);
-    expect(others).toMatch(/Only if you turn on AI reading in the app's privacy settings does a receipt with missing fields also go to Google Cloud's Vertex AI service in the EU/);
-    expect(others).toMatch(/Claude, by Anthropic/);
+    expect(others).toMatch(/AI reading is off by default\. Only if you turn it on in the app's privacy settings, and agree there, does a receipt or invoice with missing fields also go to Anthropic/);
+    expect(others).toMatch(/Anthropic processes it in whatever region it uses, which may be outside Israel and the EU/);
+    expect(others).toMatch(/Anthropic's AI model \(Claude\)/);
+    expect(others).not.toMatch(/Vertex/);
     expect(others).toMatch(/does not use this data to train models/);
     expect(others).toMatch(/We keep only the suggested fields\. Turn it off at any time and nothing more is sent/);
   });
@@ -208,13 +216,16 @@ describe('PrivacyPolicyPage', () => {
     const entered = body('ما الذي تُدخله');
     expect(entered).toContain('وقد تُقرأ الإيصالات التي ترفعها آليًا على خوادم متابعة الخاصة');
     expect(entered).toContain('تتم القراءة افتراضيًا ببرنامج نشغّله بأنفسنا، فلا تطّلع على إيصالاتك أي شركة أخرى');
-    expect(entered).toContain('بنموذج ذكاء اصطناعي تشغّله Google Cloud (Vertex AI) في الاتحاد الأوروبي');
+    expect(entered).toContain('القراءة بالذكاء الاصطناعي مُطفأة افتراضيًا');
+    expect(entered).toContain('ترى أن Anthropic تقرأ إيصالاتك، في أي منطقة تستخدمها Anthropic، وتوافق على ذلك');
+    expect(entered).not.toContain('Vertex');
     expect(entered).not.toContain('ولا يقرؤها أي نموذج لغوي');
     expect(entered).toContain('ولا نحتفظ بالنص المقروء من الإيصال، بل بالحقول المقترحة فقط');
     const others = body('من يتعامل مع بياناتك أيضًا');
     expect(others).toContain('يقرؤه برنامجنا الخاص على تلك الخوادم');
-    expect(others).toContain('إلى خدمة Vertex AI من Google Cloud في الاتحاد الأوروبي إلا إن شغّلتَ القراءة بالذكاء الاصطناعي');
-    expect(others).toContain('Claude من Anthropic');
+    expect(others).toContain('ولا يذهب إيصال أو فاتورة ناقصة الحقول إلى Anthropic إلا إن شغّلتَها من إعدادات الخصوصية في التطبيق ووافقتَ هناك');
+    expect(others).toContain('تعالج Anthropic ذلك في أي منطقة تستخدمها');
+    expect(others).not.toContain('Vertex');
     expect(others).toContain('ولا نحتفظ إلا بالحقول المقترحة');
   });
 
@@ -311,7 +322,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     const sharing = headings.indexOf('Who else handles your data');
     expect(headings.slice(sharing + 1, sharing + 3)).toEqual(['Sharing with your accountant', 'Share links']);
-    expect(document.querySelector('main')?.textContent).toContain('Last updated December 3, 2026');
+    expect(document.querySelector('main')?.textContent).toContain('Last updated December 6, 2026');
   });
 
   it('says what an accountant reads, for how long an invite works, that they change nothing, and who ends it', () => {
@@ -363,7 +374,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     expect(links).toContain('بعد مرور 30 يومًا على انتهاء الرابط، نحذف سجلات أجهزته');
     expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('رابط مشاركة ورمزه');
     expect(sectionOf('إحصاءات استخدام مجهولة')).toContain('صفحتا روابط المشاركة ودعوات المحاسبين');
-    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 3 كانون الأول 2026');
+    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 6 كانون الأول 2026');
   });
 });
 
@@ -496,10 +507,82 @@ describe('PrivacyPolicyPage consent answers and push tokens (MUT-1116, epic MUT-
     expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('Firebase Cloud Messaging');
   });
 
-  // Web 0.9.0 (2026-12-03): receipts by email waits for the next release, so the policy names no intake address. The
-  // approved paragraph is kept in docs/legal/drafts/privacy-receipts-by-email.md; drop this test when it comes back.
-  it.each(['en', 'ar'] as const)('names no receipts-by-email address while the feature is off (%s)', (language) => {
+  // MUT-1079 / MUT-1080: the approved receipts-by-email paragraph is back, on the intake domain mtb3a.cloud (the apex
+  // domain is Microsoft 365's and is never the receipts address).
+  it.each([
+    ['en', 'Receipts by email'],
+    ['ar', 'الإيصالات بالبريد'],
+  ] as const)('names the receipts address on mtb3a.cloud and Cloudflare (%s)', (language, title) => {
     const { container } = renderPage(language);
-    expect(container.textContent).not.toMatch(/receipts@/);
+    const section = screen.getByRole('heading', { level: 2, name: title }).parentElement?.textContent ?? '';
+    expect(section).toContain('receipts@mtb3a.cloud');
+    expect(section).toContain('Cloudflare');
+    expect(container.textContent).not.toMatch(/receipts@mtb3a\.com/);
+  });
+});
+
+/** MUT-1234 (epic MUT-1222): the moments ledger, learning from activity and the product-news email. */
+describe('PrivacyPolicyPage moments and product news (MUT-1234)', () => {
+  const sectionOf = (name: string | RegExp) => screen.getByRole('heading', { level: 2, name }).parentElement?.textContent ?? '';
+
+  it('adds "How we time tips and notices" after the error reports section and says what is kept, for how long and where it never goes', () => {
+    renderPage('en');
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings[headings.indexOf('Error reports') + 1]).toBe('How we time tips and notices');
+    const moments = sectionOf('How we time tips and notices');
+    expect(moments).toContain('holds no receipt, amount, name or note');
+    expect(moments).toContain('never send it to PostHog or any other analytics tool');
+    expect(moments).toContain('13 months');
+  });
+
+  it('names the monthly product-news email and how to stop it', () => {
+    renderPage('en');
+    const email = sectionOf('Emails we send');
+    expect(email).toContain('product-news email');
+    expect(email).toContain('Unsubscribe link that works in one click');
+    expect(email).toContain('Product news in You › Notifications');
+    expect(email).not.toContain('That offer is the only promotional email we send');
+  });
+
+  it('says the same in Arabic', () => {
+    renderPage('ar');
+    expect(sectionOf('كيف نختار وقت التلميحات والإشعارات')).toContain('13 شهرًا');
+    expect(sectionOf('الرسائل التي نرسلها')).toContain('أخبار المنتج');
+  });
+
+  describe('where the records live (MUT-1213, ADR-433): the staged Israel wording', () => {
+    const hostedOf = () => screen.getByRole('heading', { level: 2, name: /Where your records live|أين تُحفظ سجلّاتك/ }).parentElement?.textContent ?? '';
+
+    it('names europe-west1 and the live date until the switch flips', () => {
+      renderPage('en');
+      expect(hostedOf()).toContain('europe-west1 region (Belgium)');
+      expect(hostedOf()).not.toContain('me-west1');
+      expect(hostedOf()).not.toContain('il-central-1');
+      expect(document.querySelector('main')?.textContent).toContain('Last updated December 6, 2026');
+    });
+
+    it('names me-west1, the weekly AWS copy in Tel Aviv and receipt AI by Anthropic (off by default), and never europe-west1, once staged (en)', () => {
+      vi.stubEnv('VITE_PRIVACY_HOSTING', 'israel');
+      renderPage('en');
+      const hosted = hostedOf();
+      expect(hosted).toContain("Google Cloud's me-west1 region (Tel Aviv, Israel), and our daily backups stay there too");
+      expect(hosted).toContain('Once a week we also store an encrypted copy of your records with Amazon Web Services in its il-central-1 region (Tel Aviv, Israel)');
+      expect(hosted).toContain('AI reading is off by default; if you turn it on and agree, a receipt or invoice with missing fields is processed by Anthropic, in whatever region Anthropic uses');
+      expect(hosted).not.toContain("Google's AI service");
+      expect(hosted).toContain('outside the me-west1 region');
+      expect(hosted).not.toContain('europe-west1');
+      expect(hosted).toContain('14 days');
+    });
+
+    it('says the same in Arabic, right to left (ar)', () => {
+      vi.stubEnv('VITE_PRIVACY_HOSTING', 'israel');
+      renderPage('ar');
+      const hosted = hostedOf();
+      expect(hosted).toContain('منطقة me-west1 (تل أبيب، إسرائيل)');
+      expect(hosted).toContain('Amazon Web Services في منطقتها il-central-1 (تل أبيب، إسرائيل)');
+      expect(hosted).toContain('تعالج Anthropic الإيصال أو الفاتورة الناقصة الحقول، في أي منطقة تستخدمها Anthropic');
+      expect(hosted).not.toContain('europe-west1');
+      expect(document.documentElement.dir).toBe('rtl');
+    });
   });
 });

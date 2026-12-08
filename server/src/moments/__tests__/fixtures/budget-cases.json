@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "doc": "MUT-1224 (ADR-442): shared budget vectors. Each event: momentId (catalog), kind, channel, hoursAgo, optional meta/answer. `refusals` maps a momentId to the class rule's refusal (null = allowed). Defaults: Basel 2026-12-04 (2 in-app + 3 push a rolling 7 days, 1 each a day; Tips More 2/7d, Normal 1/7d, Fewer 1/14d, Off 0; discovery 3 d apart, commercial 14 d). The phone copies this file for its offline allowance (MUT-1225).",
   "cases": [
     {
@@ -119,7 +119,7 @@
       "name": "commercial: at most one a 14 days",
       "tipsLevel": "more",
       "events": [{ "momentId": "notice.trial", "kind": "shown", "channel": "portal", "hoursAgo": 240 }],
-      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "ask.invite_accountant": "commercial_gap", "tip.scan": null } }
+      "expect": { "inAppLeft": 1, "pushLeft": 1, "allowanceInApp": 1, "refusals": { "notice.trial": "commercial_gap", "tip.scan": null } }
     },
     {
       "name": "consent: at most one consent moment a 7 days",

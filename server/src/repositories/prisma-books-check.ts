@@ -1,7 +1,7 @@
 import type { BooksCheckFinding, BooksCheckFixAll, BooksCheckRun, Prisma, PrismaClient } from '@prisma/client';
 import type { Confidence, Finding, FindingAction, FindingRefs, FindingStatus, Rule, RunCounts, RunStatus, RunTrigger } from '../books-check/types.js';
 import type { IsoDate } from '../dates.js';
-import type { BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckRepository, BooksCheckRunRecord, BooksCheckUndoStep } from './ports.js';
+import type { ApprovedReceiptFields, BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckRepository, BooksCheckRunRecord, BooksCheckUndoStep, ReceiptSuggestion } from './ports.js';
 import { toExpenseReceipt } from './prisma.js';
 
 /**
@@ -209,6 +209,24 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
       });
     },
 
+    undismiss: async (organizationId, subjectKey) => {
+      await db().booksCheckDismissal.deleteMany({ where: { organizationId, subjectKey } });
+    },
+
+    dismissedFindings: async (organizationId) => {
+      const held = new Map((await db().booksCheckDismissal.findMany({ where: { organizationId }, select: { subjectKey: true, dataFingerprint: true } })).map((d) => [d.subjectKey, d.dataFingerprint]));
+      if (held.size === 0) return [];
+      const rows = await db().booksCheckFinding.findMany({
+        where: { organizationId, status: 'DISMISSED', subjectKey: { in: [...held.keys()] } },
+        orderBy: [{ run: { startedAt: 'desc' } }, { id: 'desc' }],
+      });
+      const seen = new Set<string>();
+      return rows
+        .filter((r) => held.get(r.subjectKey) === r.dataFingerprint && !seen.has(r.subjectKey) && seen.add(r.subjectKey))
+        .sort((a, b) => a.rule.localeCompare(b.rule) || a.subjectKey.localeCompare(b.subjectKey))
+        .map(toBooksCheckFinding);
+    },
+
     inverseOf: async (id) => ((await db().booksCheckFinding.findUnique({ where: { id }, select: { inverse: true } }))?.inverse ?? null) as unknown as BooksCheckUndoStep[] | null,
 
     createFixAll: (input) =>
@@ -280,6 +298,29 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
 
     markReceiptPurged: async (id) => {
       await db().expenseReceipt.updateMany({ where: { id }, data: { purgeAfter: null } });
+    },
+
+    subjects: async (organizationId, receiptIds, expenseIds, options) => {
+      const prisma = db();
+      const readyOnExpense = { where: { status: 'READY' as const, deletedAt: null } };
+      const [receipts, expenses] = await Promise.all([
+        receiptIds.length
+          ? prisma.expenseReceipt.findMany({
+              where: { organizationId, id: { in: [...new Set(receiptIds)] }, deletedAt: null },
+              select: { id: true, filename: true, mimeType: true, status: true, scanStatus: true, filingStatus: true, expenseId: true, suggested: true, approved: true },
+            })
+          : [],
+        expenseIds.length
+          ? prisma.expense.findMany({
+              where: { organizationId, id: { in: [...new Set(expenseIds)] }, deletedAt: null, ...(options?.expensesWithReceipt ? { receipts: { some: readyOnExpense.where } } : {}) },
+              select: { id: true, vendor: true, amountMinor: true, currency: true, occurredOn: true, occurredTime: true, categoryId: true, billId: true, billPaymentId: true, _count: { select: { receipts: readyOnExpense } } },
+            })
+          : [],
+      ]);
+      return {
+        receipts: receipts.map((r) => ({ ...r, suggested: r.suggested as unknown as ReceiptSuggestion | null, approved: r.approved as unknown as ApprovedReceiptFields | null })),
+        expenses: expenses.map(({ _count, ...e }) => ({ ...e, readyReceipts: _count.receipts })),
+      };
     },
 
     openFindingsForReceipts: async (organizationId, receiptIds) => {

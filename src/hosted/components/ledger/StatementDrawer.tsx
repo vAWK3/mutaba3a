@@ -131,7 +131,7 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
     total: t('hosted.ledger.statement.csv.total'),
     inCredit: t('hosted.ledger.statement.csv.inCredit'),
     installment: t('hosted.ledger.statement.csv.installment', { position: '{position}', of: '{of}' }),
-    kinds: Object.fromEntries(KINDS.map((k) => [k, t(`hosted.ledger.kinds.${k}`)])) as StatementCsvLabels['kinds'],
+    kinds: Object.fromEntries(KINDS.map((k) => [k, t(`hosted.ledger.export.kinds.${k}`)])) as StatementCsvLabels['kinds'],
     methods: Object.fromEntries(METHODS.map((m) => [m, t(`hosted.issue.methods.${m}`)])),
   });
 

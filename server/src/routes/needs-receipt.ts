@@ -51,7 +51,7 @@ const NeedsReceiptResponseSchema = z
       description: 'Newest statement month first; within one, newest date first. A month may continue on the next page.',
     }),
     needsInvoice: z.array(NeedsInvoiceItemSchema).nullable().openapi({
-      description: 'Where invoicing is off for the profile: income from a statement with no invoice attached, newest first (at most 100, first page only). Null where invoicing is on (its To issue lists them) and on later pages.',
+      description: 'Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only). Null where invoicing is on (its To issue lists them) and on later pages.',
     }),
     nextCursor: z.string().nullable(),
   })
@@ -103,7 +103,7 @@ export function needsReceiptRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       summary: 'Expenses from a statement that still need a receipt (MUT-1135)',
       description:
         'Expenses a statement’s Confirm made, with no receipt and not marked No receipt, grouped by statement month (newest first). Attaching a receipt (MUT-436 `target {kind:\'expense\'}`) or a receipt matched later takes a row off. ' +
-        'Where invoicing is off, `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.',
+        'Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       request: { query: NeedsReceiptQuerySchema },
@@ -117,7 +117,9 @@ export function needsReceiptRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const page = await store.expenses.needsReceipt(organization.id, { limit: q.limit ?? 50, cursor });
       const context = expenseContextOf(organization);
       const firstPage = cursor === null;
-      const income = firstPage && !(await invoicingOn(store, organization, c.get('invoicingForAll') ?? false)) ? await store.payments.statementIncomeWithoutInvoice(organization.id, MAX_PAGE) : null;
+      // MUT-1296 (Q9): also while the profile issues its invoices in another system: that money needs one from there.
+      const listsInvoices = organization.issuesInvoicesElsewhere === true || !(await invoicingOn(store, organization, c.get('invoicingForAll') ?? false));
+      const income = firstPage && listsInvoices ? await store.payments.statementIncomeWithoutInvoice(organization.id, MAX_PAGE) : null;
       return c.json(
         {
           groups: grouped(page.items, (item) => serializeExpense(item.expense, context)),

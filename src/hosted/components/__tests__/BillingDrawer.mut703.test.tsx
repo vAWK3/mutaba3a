@@ -110,3 +110,19 @@ describe('the come-back price on a plan', () => {
     expect(api.calls.find((c) => c.url.pathname === '/v1/billing/checkout-session')?.body).toMatchObject({ expectedOffer: COMEBACK });
   });
 });
+
+describe('MUT-365: the period chosen before (the website, the /signup picker)', () => {
+  it('opens Subscribe on Monthly when Monthly was chosen, though the launch offer would open Yearly', async () => {
+    portal(`/p/${ORG_B}?billing=true&step=subscribe&billingPlan=business&billingInterval=month`, overview());
+    const step = await screen.findByRole('dialog', { name: 'Subscribe' });
+    await waitFor(() => expect(within(step).getByRole('radio', { name: 'Monthly' })).toBeChecked());
+    expect(within(step).queryByText(/First year/)).not.toBeInTheDocument();
+  });
+
+  it('opens on Yearly with the first year when Yearly was chosen', async () => {
+    portal(`/p/${ORG_B}?billing=true&step=subscribe&billingPlan=solo&billingInterval=year`, overview());
+    const step = await screen.findByRole('dialog', { name: 'Subscribe' });
+    expect(await within(step).findByText(/First year ₪195\.00/)).toBeInTheDocument();
+    expect(within(step).getByRole('radio', { name: /^Yearly/ })).toBeChecked();
+  });
+});

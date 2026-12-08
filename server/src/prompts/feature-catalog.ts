@@ -1,4 +1,5 @@
 import type { GetStartedStep } from '../get-started/steps.js';
+import { nextOnLadder, type Ladder, type LadderFacts, type UsedFeature } from '../moments/ladder.js';
 import { promptPolicy, promptView, resolvePrompt, type PromptState } from './policy.js';
 
 /**
@@ -7,6 +8,10 @@ import { promptPolicy, promptView, resolvePrompt, type PromptState } from './pol
  * Clients render the copy from the copy deck's `tips.<id>.title`, `tips.showMe` and `tips.notNow`; the server returns
  * no copy. State is the policy's `feature.<id>` key (`policy.ts`): Not now sends `stop`, Show me how sends `accept`, so
  * each prompt shows once ever.
+ *
+ * MUT-1229: under the moments engine the feature ladder (`moments/ladder.ts`) picks among the eligible prompts instead of
+ * catalog order: the first unlocked feature the person has not used. This module is the ladder's fact source: each entry
+ * names its catalog moment (`momentId`), and `eligible` below holds the trigger each tip already had.
  *
  * Awaiting copy, so not built (the ticket lists them, the copy deck's `## tips` has none): widgets and Siri, Malafat,
  * co-owners, Tax Authority, Claude, invoicing. Adding one is a catalog row plus its deck keys.
@@ -17,6 +22,8 @@ export type PromptSurface = 'portal' | 'phone';
 
 export interface FeatureEntry {
   id: FeaturePromptId;
+  /** The catalog moment (`moments/catalog.json`) this prompt is: the ladder rung it sits on. A test checks both ends agree. */
+  momentId: string;
   /** Where it may be shown. */
   surfaces: readonly PromptSurface[];
   /**
@@ -28,9 +35,9 @@ export interface FeatureEntry {
 
 /** In priority order: the first eligible entry wins. */
 export const FEATURE_CATALOG: readonly FeatureEntry[] = [
-  { id: 'scan', surfaces: ['portal', 'phone'], guideId: null },
-  { id: 'bankTexts', surfaces: ['phone'], guideId: null },
-  { id: 'portal', surfaces: ['phone'], guideId: null },
+  { id: 'scan', momentId: 'tip.scan', surfaces: ['portal', 'phone'], guideId: null },
+  { id: 'bankTexts', momentId: 'tip.bank_texts', surfaces: ['phone'], guideId: null },
+  { id: 'portal', momentId: 'tip.portal', surfaces: ['phone'], guideId: null },
 ];
 
 /** At most one feature prompt in this many days, across every `feature.*` key. */
@@ -68,6 +75,15 @@ export interface FeaturePromptInput {
   /** The Get started steps the card is showing now; empty when the card is dismissed, finished or absent. */
   cardSteps: readonly GetStartedStep[];
   facts: FeatureFacts;
+  /** MUT-1229: the feature ladder, set only under the moments engine; absent = catalog order (the legacy rule). */
+  ladder?: FeatureLadder;
+}
+
+/** The ladder with what it reads: the person's facts and the features they already use (`prompts/feature-facts.ts` ladderOf). */
+export interface FeatureLadder {
+  rungs: Ladder;
+  facts: LadderFacts;
+  used: ReadonlySet<UsedFeature>;
 }
 
 export interface FeaturePrompt {
@@ -111,34 +127,43 @@ function eligible(id: FeaturePromptId, input: FeaturePromptInput): boolean {
   }
 }
 
-/** The prompt to offer now on `surface`, or null. First eligible in catalog order wins. */
-export function nextFeaturePrompt(input: FeaturePromptInput): FeaturePrompt | null {
-  if (!featurePromptsOpen(input)) return null;
-  for (const entry of FEATURE_CATALOG) {
-    if (!entry.surfaces.includes(input.surface)) continue;
-    const key = featureKey(entry.id);
-    const policy = promptPolicy(key);
-    if (!policy || !promptView(resolvePrompt(input.stored, key), policy, input.now).due) continue;
-    if (!eligible(entry.id, input)) continue;
-    return { id: entry.id, key, guideId: entry.guideId };
-  }
-  return null;
-}
-
-/**
- * MUT-1224 (ADR-441): every feature prompt that is due and eligible on `surface`, in catalog order, without the Tips
- * switch and the 14-day gap: under the moments engine the Tips level and the discovery spacing (`moments/budget.ts`)
- * take their place.
- */
-export function eligibleFeaturePrompts(input: Omit<FeaturePromptInput, 'tipsOn'>): FeaturePrompt[] {
+/** Every prompt that is due and whose own trigger holds on `surface`, in catalog order (no Tips switch, no gap, no ladder). */
+function dueAndTriggered(input: FeaturePromptInput): FeaturePrompt[] {
   const out: FeaturePrompt[] = [];
   for (const entry of FEATURE_CATALOG) {
     if (!entry.surfaces.includes(input.surface)) continue;
     const key = featureKey(entry.id);
     const policy = promptPolicy(key);
     if (!policy || !promptView(resolvePrompt(input.stored, key), policy, input.now).due) continue;
-    if (!eligible(entry.id, { ...input, tipsOn: true })) continue;
+    if (!eligible(entry.id, input)) continue;
     out.push({ id: entry.id, key, guideId: entry.guideId });
   }
   return out;
+}
+
+/**
+ * MUT-1229: the ladder's choice among `candidates`: the first rung that is unlocked, unused and among them. At most one,
+ * so the rest wait their turn (and their expiry clock does not start). Without a ladder, every candidate stays.
+ */
+function onLadder(candidates: FeaturePrompt[], ladder: FeatureLadder | undefined): FeaturePrompt[] {
+  if (!ladder) return candidates;
+  const momentOf = new Map(FEATURE_CATALOG.map((entry) => [entry.id, entry.momentId]));
+  const among = new Set(candidates.flatMap((c) => momentOf.get(c.id) ?? []));
+  const chosen = nextOnLadder(ladder.facts, ladder.rungs, ladder.used, among);
+  return candidates.filter((c) => momentOf.get(c.id) === chosen);
+}
+
+/** The prompt to offer now on `surface`, or null. First eligible in catalog order wins; with a ladder, the ladder's choice. */
+export function nextFeaturePrompt(input: FeaturePromptInput): FeaturePrompt | null {
+  if (!featurePromptsOpen(input)) return null;
+  return onLadder(dueAndTriggered(input), input.ladder)[0] ?? null;
+}
+
+/**
+ * MUT-1224 (ADR-441): every feature prompt that is due and eligible on `surface`, in catalog order, without the Tips
+ * switch and the 14-day gap: under the moments engine the Tips level and the discovery spacing (`moments/budget.ts`)
+ * take their place. MUT-1229: with a ladder, only its choice.
+ */
+export function eligibleFeaturePrompts(input: Omit<FeaturePromptInput, 'tipsOn'>): FeaturePrompt[] {
+  return onLadder(dueAndTriggered({ ...input, tipsOn: true }), input.ladder);
 }

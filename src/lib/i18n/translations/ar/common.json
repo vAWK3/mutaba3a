@@ -1,7 +1,8 @@
 {
   "common": {
+    "clearSearch": "مسح البحث",
     "search": "بحث...",
-    "client": "عميل",
+    "client": "زبون",
     "pageTitle": "متابعة — {page}",
     "opensInNewTab": "(يُفتح في علامة تبويب جديدة)",
     "loaderLabel": "جارٍ التحميل"

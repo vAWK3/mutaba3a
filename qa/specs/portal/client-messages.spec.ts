@@ -16,8 +16,8 @@ test('The You row opens the list and an unread message opens and is marked read'
   const unread = messages.receive('Please send receipts.\nThank you.');
   const api = new ClientBooksApi({ messages });
 
-  await step('Open You: the row shows one unread; the list shows the dot on the newest', async () => {
-    await api.open(page, `/p/${OFFICE_A}/you`);
+  await step('Open the profile chip’s sheet: the row shows one unread; the list shows the dot on the newest', async () => {
+    await api.open(page, `/p/${OFFICE_A}?profiles=1`);
     await expect(page.getByRole('link', { name: /From your accountant/ })).toContainText('Unread · 1');
     await page.getByRole('link', { name: /From your accountant/ }).click();
     await expect(page.getByTestId('unread-dot')).toHaveCount(1);

@@ -1,5 +1,3 @@
-import { SaveFeedbackIcon } from '../../../components/icons/SaveFeedbackIcon';
-import { saveFeedbackPreset } from '../../../lib/motion/saveFeedbackPreset';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -8,11 +6,14 @@ import { Button } from '../../../components/ui/Button';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useSavedFlashStore } from '../../../lib/savedFlashStore';
-import { trackPortal } from '../../analytics/portalAnalytics';
+import { trackBooksCheck, trackPortal } from '../../analytics/portalAnalytics';
+import { EmailSourceMark } from '../../components/EmailSourceMark';
+import { approvalFacts } from '../../lib/approvalFacts';
 import { ApiError, apiErrorReason, type ExpenseReceipt, type HostedProfile, type ReceiptDetail } from '../../api/client';
 import { ReadOnlyFields } from '../../components/Drawer';
 import { Empty } from '../../components/QueryView';
 import { ReceiptAiOffer } from '../../components/ReceiptAiOffer';
+import { OriginalEmailPreview } from '../../components/OriginalEmailPreview';
 import { ReceiptPreview } from '../../components/ReceiptPreview';
 import { useToast } from '../../components/Toast';
 import { AlertIcon, LockIcon } from '../../components/Icons';
@@ -26,7 +27,6 @@ import { cachedListItem, invalidateReceipts, nextReceiptId, useApproveReceipt, u
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { formatDay } from '../../format/dates';
-import { localDayOf } from '../../data/receiptEmail';
 import { LOW_CONFIDENCE, suggestionToFormValues, type SuggestedField, type SuggestionPrefill } from '../../lib/receiptSuggestion';
 import { vendorDefaultFills } from '../../lib/vendorDefaults';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
@@ -35,6 +35,8 @@ import { MoveReceiptDrawerHost } from '../../components/MoveReceiptDrawer';
 import { hasOtherProfiles, useMovedToast } from '../../components/useMovedToast';
 import type { ReceiptReviewSearch } from '../../data/filters';
 import { ReceiptsUnavailable } from './ReceiptsGallery';
+import { ReviewMatchGate, type ReviewPair } from '../check/ReviewMatch';
+import { booksCheckKey, useUndoFinding } from '../../data/booksCheckQueries';
 import { PageHeader } from './shared';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { ReceiptBillForm } from '../../components/bills/ReceiptBillForm';
@@ -83,8 +85,10 @@ export function ReceiptReviewPage({ receiptId, search = {}, setSearch = () => {}
 }
 
 function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { receiptId: string; profile: HostedProfile; back: ReactNode; search: ReceiptReviewSearch; setSearch: (next: ReceiptReviewSearch) => void }) {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const receipt = useReceipt(profile.id, receiptId);
+  // MUT-1143: the original email replaces the preview until Back.
+  const [showEmail, setShowEmail] = useState(false);
   const me = useMe();
   const navigate = useNavigate();
   const { writable } = useWriteGate();
@@ -142,11 +146,20 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
         )}
       </PageHeader>
       {/* MUT-1075: it came in by email; the day it arrived (the sender's address is not kept) */}
-      {receipt.data.source === 'email' && <p className="hp-receipt-from">{t('hosted.emailIn.fromLine', { date: formatDay(localDayOf(receipt.data.createdAt), language) })}</p>}
+      {/* MUT-1080: only the email icon; its words show on hover, focus or tap. MUT-1143: a press opens the original email. */}
+      {receipt.data.source === 'email' && (
+        <p className="hp-receipt-from">
+          <EmailSourceMark interactive label={t('hosted.emailIn.filedFrom')} onPress={() => setShowEmail((on) => !on)} testId="receipt-original-email-open" />
+        </p>
+      )}
       {search.move && canMove && <MoveReceiptDrawerHost profile={profile} receiptId={receiptId} onClose={() => setSearch({ ...search, move: undefined })} onMoved={onMoved} />}
       <div className="hp-receipt-review" data-filing-status={receipt.data.filingStatus}>
         <section className="hp-receipt-review-preview">
-          <ReceiptPreview profileId={profile.id} receipt={receipt.data} />
+          {showEmail && receipt.data.source === 'email' ? (
+            <OriginalEmailPreview profileId={profile.id} receiptId={receipt.data.id} onBack={() => setShowEmail(false)} />
+          ) : (
+            <ReceiptPreview profileId={profile.id} receipt={receipt.data} />
+          )}
         </section>
         <section className="hp-receipt-review-form">
           {filed ? (
@@ -173,7 +186,14 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
                   onChange={(choice) => setSearch({ ...search, as: choice === 'bill' ? 'bill' : undefined })}
                 />
               )}
-              {asBill ? <ReceiptBillForm key={`bill-${receipt.data.id}`} profile={profile} receipt={receipt.data} /> : <ReviewForm key={receipt.data.id} profile={profile} receipt={receipt.data} />}
+              {asBill ? (
+                <ReceiptBillForm key={`bill-${receipt.data.id}`} profile={profile} receipt={receipt.data} />
+              ) : (
+                // MUT-1053/1054: a receipt the books check matched asks its question first; No opens this form.
+                <ReviewMatchGate key={receipt.data.id} profile={profile} receipt={receipt.data}>
+                  {({ pair }) => <ReviewForm key={receipt.data.id} profile={profile} receipt={receipt.data} pair={pair} />}
+                </ReviewMatchGate>
+              )}
             </>
           )}
         </section>
@@ -182,7 +202,7 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
   );
 }
 
-function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: ReceiptDetail }) {
+function ReviewForm({ profile, receipt, pair = null }: { profile: HostedProfile; receipt: ReceiptDetail; pair?: ReviewPair | null }) {
   const { t } = useLanguage();
   const showToast = useToast();
   const navigate = useNavigate();
@@ -190,6 +210,7 @@ function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: Rec
   const { writable } = useWriteGate();
   const queue = useReceipts(profile.id, 'to_review');
   const approve = useApproveReceipt(profile.id);
+  const undoPair = useUndoFinding(profile.id);
   // A2: one attempt per mounted receipt (the form is keyed on its id).
   const attempt = useAttemptKey();
   const [banner, setBanner] = useState<string | null>(null);
@@ -261,20 +282,27 @@ function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: Rec
       return;
     }
     // A1: no `suggested` (approve would replace the stored one, and the portal reads nothing); A13: no captureSource.
-    const body = createExpenseBody(values, { firm: profile.firm });
+    const body = { ...createExpenseBody(values, { firm: profile.firm }), ...(pair && pair.fileWith.length > 0 ? { fileWith: pair.fileWith } : {}) };
     // A13: the next receipt from the list as it stands, before approving invalidates it.
     const next = nextReceiptId(queue.data, receipt.id);
     try {
       const result = await approve.mutateAsync({ receiptId: receipt.id, body, idempotencyKey: attempt.keyFor({ receiptId: receipt.id, body }) });
       attempt.succeeded();
-      // A14: the same opt-in count as the drawer's new expense, its currency and nothing else.
-      void trackPortal('expense_recorded', { currency: values.currency });
+      // A14: the same opt-in count as the drawer's new expense, its currency and nothing else. MUT-1080 (contract 2.40.0):
+      // plus how the receipt came, whether the person changed what it read and, for an email, the hours it waited.
+      void trackPortal('expense_recorded', { currency: values.currency, ...approvalFacts(receipt, { ...prefill.values, ...late?.values }, values) });
       useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [result.expense.id], profileId: profile.id });
-      // MUT-1142: the first emailed receipt the person approves gets the save-confirmation moment, once (the server flags it).
-      showToast(
-        result.firstEmailApproval ? t('hosted.emailIn.firstApproved') : t('hosted.receipts.review.filed'),
-        result.firstEmailApproval ? { tone: 'info', icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} /> } : { tone: 'info' },
-      );
+      // MUT-1142 (Basel's rule): no toast, banner or sentence for a first emailed approval; the email icon on the receipt carries the words.
+      if (pair) {
+        // MUT-1054: a pair recorded as one expense is the check's R2 fix; its Undo unfiles the other documents, the expense stays.
+        trackBooksCheck('books_check_finding_applied', { rule: 'r2', confidence: 'exact', place: 'review' });
+        void queryClient.invalidateQueries({ queryKey: booksCheckKey(profile.id, 'latest') });
+        showToast(t('hosted.booksCheck.toast.R2'), {
+          tone: 'info',
+          motion: 'undo',
+          action: { label: t('hosted.booksCheck.undo'), onAction: () => void undoPair.mutateAsync(pair.findingId).then((r) => showToast(t(r.undone ? 'hosted.booksCheck.toast.undone' : 'hosted.booksCheck.changed'), { tone: 'info' }), () => showToast(t('hosted.booksCheck.failed'))) },
+        });
+      } else showToast(t('hosted.receipts.review.filed'), { tone: 'info' });
       goNext(next);
     } catch (error) {
       // A2: the server keeps a 4xx answer as final under its key, so the next try needs a new one; a network error or a

@@ -125,7 +125,7 @@ describe('MUT-1103 PILOT_END off: today’s shape', () => {
 });
 
 describe('MUT-1103 older clients', () => {
-  it('with the flag on the only new top-level key is `pilotRecap`; every other key keeps its value', async () => {
+  it('with the flag on the only new top-level keys are `pilotRecap` and `sharedPilotRecap`; every other key keeps its value', async () => {
     const off = harness();
     const on = harness();
     on.store.setPilotEnd(true);
@@ -135,7 +135,89 @@ describe('MUT-1103 older clients', () => {
     const before = (await a.billing()) as Loose;
     const after = (await b.billing()) as Loose;
     const extra = Object.keys(after).filter((k) => !(k in before));
-    expect(extra).toEqual(['pilotRecap']);
+    expect(extra).toEqual(['pilotRecap', 'sharedPilotRecap']);
     expect(Object.keys(before).filter((k) => !(k in after))).toEqual([]);
+  });
+});
+
+describe('MUT-1215 a co-owner’s shared pilot recap', () => {
+  it('shows the creator’s pilot over the businesses the two share, and nothing of the creator’s other businesses', async () => {
+    const h = harness();
+    h.store.setPilotEnd(true);
+    const creator = await signedIn(h);
+    const partner = await signedIn(h);
+    const studio = await business(h, creator.token);
+    const other = await business(h, creator.token);
+    await coOwn(h, partner.id, studio);
+    const grant = await startPilot(h, creator.id);
+    minutes(h, 5);
+    await scanned(h, studio, creator.id);
+    await scanned(h, studio, partner.id);
+    await h.store.expenses.create(expense(studio, partner.id), h.clock.now);
+    await h.store.expenses.create(expense(other, creator.id), h.clock.now);
+    await h.store.expenses.create(expense(other, creator.id), h.clock.now);
+    minutes(h, 1);
+
+    const billing = await partner.billing();
+    const shared = billing.sharedPilotRecap as Loose;
+    expect(billing.pilotRecap).toBeNull();
+    expect(rowCounts(shared)).toMatchObject({ receipts: 2, entries: 1 });
+    expect(shared.transactions).toBe(3);
+    // 2 receipts × 150 s + 1 entry × 60 s = 360 s = 6 minutes.
+    expect(shared.minutesSaved).toBe(6);
+    expect(shared).toMatchObject({ cohort: 'dec-2026', endsAt: grant.expiresAt, stage: 'd30', starterDrops: [] });
+    expect(new Date(shared.from).getTime()).toBeLessThan(new Date(shared.to).getTime());
+
+    // The creator's own recap counts every business of theirs, and they have no shared one.
+    const own = await creator.billing();
+    expect(rowCounts(own.pilotRecap)).toMatchObject({ receipts: 2, entries: 3 });
+    expect(own.sharedPilotRecap).toBeNull();
+  });
+
+  it('is null for a person with no co-owned business or whose creator has no pilot, and for a co-owner who also holds their own pilot', async () => {
+    const h = harness();
+    h.store.setPilotEnd(true);
+    const creator = await signedIn(h);
+    const partner = await signedIn(h);
+    const nobody = await signedIn(h);
+    const studio = await business(h, creator.token);
+    await coOwn(h, partner.id, studio);
+    expect((await partner.billing()).sharedPilotRecap).toBeNull();
+    expect((await nobody.billing()).sharedPilotRecap).toBeNull();
+    await startPilot(h, creator.id);
+    await startPilot(h, partner.id);
+    const mine = await partner.billing();
+    expect(mine.pilotRecap).not.toBeNull();
+    expect(mine.sharedPilotRecap).toBeNull();
+  });
+
+  it('follows the creator through the grace and ends 30 days after the pilot', async () => {
+    const h = harness();
+    h.store.setPilotEnd(true);
+    const creator = await signedIn(h);
+    const partner = await signedIn(h);
+    const studio = await business(h, creator.token);
+    await coOwn(h, partner.id, studio);
+    await startPilot(h, creator.id, 1);
+    await h.store.expenses.create(expense(studio, partner.id), h.clock.now);
+    minutes(h, 2 * 24 * 60);
+    const graceToken = await passwordSignIn(h, partner.email, partner.password);
+    const inGrace = (await read(await get(h, '/v1/billing', graceToken))) as Loose;
+    expect(inGrace.sharedPilotRecap).toMatchObject({ stage: 'grace' });
+    expect(rowCounts(inGrace.sharedPilotRecap)).toMatchObject({ entries: 1 });
+
+    minutes(h, 32 * 24 * 60);
+    const lateToken = await passwordSignIn(h, partner.email, partner.password);
+    expect(((await read(await get(h, '/v1/billing', lateToken))) as Loose).sharedPilotRecap).toBeNull();
+  });
+
+  it('is absent with PILOT_END off', async () => {
+    const h = harness();
+    const creator = await signedIn(h);
+    const partner = await signedIn(h);
+    const studio = await business(h, creator.token);
+    await coOwn(h, partner.id, studio);
+    await startPilot(h, creator.id);
+    expect(await partner.billing()).not.toHaveProperty('sharedPilotRecap');
   });
 });

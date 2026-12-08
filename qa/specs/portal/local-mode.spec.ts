@@ -99,7 +99,7 @@ test('A first visit chooses this device on the welcome and opens the app in Arab
 
   await step('The nav has home and the same four destinations as signed in (MUT-424, MUT-657)', async () => {
     const links = page.getByRole('navigation', { name: 'الأقسام' }).getByRole('link');
-    await expect(links).toHaveText(['الرئيسية', 'الدخل', 'المستلَم', 'المصروف', 'العملاء']);
+    await expect(links).toHaveText(['الرئيسية', 'الدخل', 'المستلَم', 'المصروف', 'الزبائن']);
   });
 
   await step('You is this device\'s: Sign in, Your data and What is MTB3A?, then Language and the terms, nothing that needs an account', async () => {
@@ -168,19 +168,19 @@ test('Signed out, add a client from the picker, record money owed and part of it
     await expect(row()).toContainText('900.00');
   });
 
-  await step('Record a payment of 400.00 on it: Partly paid, 500.00 still owed', async () => {
+  await step('Record a payment of 400.00 on it: Partly received, 500.00 still owed', async () => {
     await row().getByRole('button', { name: /^Record payment for Ramallah Bakery/ }).click();
     const drawer = page.getByRole('dialog', { name: /Record payment/ });
     await drawer.getByLabel('Amount (ILS)').fill('400');
     await drawer.getByRole('button', { name: 'Record payment' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(row()).toContainText('Partly paid');
+    await expect(row()).toContainText('Partly received');
     await expect(row().getByRole('button', { name: /^Record payment for Ramallah Bakery, remaining: .*500\.00/ })).toBeVisible();
   });
 
-  await step('Reload: still Partly paid with 500.00 owed, and Clients lists Ramallah Bakery', async () => {
+  await step('Reload: still Partly received with 500.00 owed, and Clients lists Ramallah Bakery', async () => {
     await page.reload();
-    await expect(row()).toContainText('Partly paid');
+    await expect(row()).toContainText('Partly received');
     await expect(row().getByRole('button', { name: /remaining: .*500\.00/ })).toBeVisible();
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Clients' }).click();
     await expect(page.getByRole('main')).toContainText('Ramallah Bakery');
@@ -359,8 +359,8 @@ test('When a signed-in session ends, the portal offers Sign in or Continue on th
 
   await step('Continue on this device: this device\'s own app, with none of the account\'s figures', async () => {
     await page.getByRole('button', { name: 'Continue on this device' }).click();
-    // The island names this device's own profile now (MUT-426)
-    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', /^You · /);
+    // The island is the person's (MUT-1389); this device's own profile is the chip's
+    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'You');
     await expect(page.getByText('PAY-0001')).toHaveCount(0);
     await expect(page.getByText('Nour Studio')).toHaveCount(0);
   });

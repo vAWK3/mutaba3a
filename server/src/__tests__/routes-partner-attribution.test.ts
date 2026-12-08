@@ -186,7 +186,7 @@ describe('MUT-580 attribution at sign-up (AC2–AC5)', () => {
     expect(await linkForCode(h.store, PARTNER_PROGRAM_OFF, p.code)).toBeNull();
     expect((await signup(h, client(), p.code)).status).toBe(202);
     const link = (await h.store.partners.findActiveByCode(p.code))!;
-    const signupLink = { id: 'x', purpose: 'SIGNUP' as const, userId: null, email: client(), locale: 'en' as const, tokenDigest: 'd', createdAt: new Date(), expiresAt: new Date(), usedAt: null, cancelledAt: null, mailed: true, domainClass: null, domainReasons: [], partnerLinkId: link.id };
+    const signupLink = { id: 'x', purpose: 'SIGNUP' as const, userId: null, email: client(), locale: 'en' as const, tokenDigest: 'd', createdAt: new Date(), expiresAt: new Date(), usedAt: null, cancelledAt: null, mailed: true, domainClass: null, domainReasons: [], partnerLinkId: link.id, wantedPlan: null };
     expect(await draftForSignupLink(h.store, PARTNER_PROGRAM_OFF, 'pepper', signupLink, new Date())).toBeNull();
     expect(await draftForSignupLink(h.store, ON, 'pepper', signupLink, new Date())).toMatchObject({ partnerUserId: p.id, source: 'PARTNER_LINK' });
     // Served with the switch off, the operator's partner routes are dark.

@@ -18,7 +18,7 @@ describe('help page: forward-receipts-by-email', () => {
     const result = parseHelpPage(json, 'forward-receipts-by-email');
     if (!result.ok) throw new Error('invalid');
     expect(result.page.languages).toEqual(['ar', 'en', 'he']);
-    for (const language of ['ar', 'en', 'he'] as const) expect(result.page.lead[language]).toContain('receipts@inbox.mtb3a.com');
+    for (const language of ['ar', 'en', 'he'] as const) expect(result.page.lead[language]).toContain('receipts@mtb3a.cloud');
   });
 
   it('stays out of the production build while it is a draft, and shows in the QA build', () => {

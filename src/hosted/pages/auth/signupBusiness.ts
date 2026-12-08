@@ -10,9 +10,11 @@ export interface BusinessForm {
   city: string;
   postalCode: string;
   country: string;
+  /** MUT-1296: «We issue invoices in another system», off unless chosen. */
+  issuesElsewhere: boolean;
 }
 
-export const EMPTY_BUSINESS_FORM: BusinessForm = { name: '', currency: 'ILS', line1: '', city: '', postalCode: '', country: '' };
+export const EMPTY_BUSINESS_FORM: BusinessForm = { name: '', currency: 'ILS', line1: '', city: '', postalCode: '', country: '', issuesElsewhere: false };
 
 /** The fields that must be filled, in screen order. The postal code is optional. */
 export function businessFieldErrors(form: BusinessForm): BusinessFieldError[] {

@@ -1,10 +1,10 @@
 Authentication-Results: mx.cloudflare.net; dkim=pass header.d=shop.example; spf=pass smtp.mailfrom=shop.example; dmarc=fail header.from=gmail.com
-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=shop.example; s=s1; t=1764633600; h=from:to:subject:date:message-id; bh=f6+p9H3SA9xhAIQWGC8MHWLUCKgiaqbEXYVelmEVqw0=; b=JWLUrOxVxwd8hMS8jtcTxY7NfDy7VEryPjJiwDGJ5f1QwR37XsOZ+Eo/P/TXhugxE2gRwhhyVcLgjOMWaLpRNXE7br70S2gci/zwL9jMw3mfrOTXvGJqsUSQcnETSy4yQ/VP+cB92DIChuRaD8YLhEi6pNjs0LpXH1RJbnXV8gJ5YTbR91Dz8Y0Qk3GthMDRgTn1fewuokGa2zqrddGkUgcS3rX8PRXiUXhusmyisKFCpGD/QZe/YnJgpxFVbHZX0PuaNr0VGLphAm31IUcZ5TAbW0+1WimcoF5V6HHaytf2DlgyZhZ+MfgGY93vbiPIFygTJChWe5D37O0i6W1ZbA==
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=shop.example; s=s1; t=1764633600; h=from:to:subject:date:message-id; bh=f6+p9H3SA9xhAIQWGC8MHWLUCKgiaqbEXYVelmEVqw0=; b=hQHAH21A2VRZed23qDxMFVY7jgOxVx9GDoFEXGk0spM8nRIV0MvvhawaX1i9CUlHprav5g+HF1GCUaNIfT9mkiBQHjsxDnlf+sOaVsNwyiAUxzazuRQNyfRX4R+CxgxsYt1teg0rZ4osRymjnPRs6Mi+pZ93CERBWxefIb591/KkiGQnnxQprQfveEMR+vBn4O+K+JHtKGExC/EhIhxyEGGdgxW8JdAPUG4/LVpTskeZrHwhXJF9KxdFZiVUIsnLSUfJXRAlVesLd3AI7MniFTcQSdjY5LoxSXNZ1axC/Tdu1Ro2HEcnR1b3dJ0lELNTART7H5w8LdCzOR1IkeLrUg==
 From: Alice <alice@gmail.com>
-To: receipts@inbox.mtb3a.com
+To: receipts@mtb3a.cloud
 Subject: Fwd: invoice
 Date: Tue, 1 Dec 2026 09:00:00 +0200
-Message-ID: <70ca2a5f-612a-48dc-9aa6-ec6945721085@x>
+Message-ID: <cac3380c-5c0f-43b8-a754-594ab852be8f@x>
 MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 

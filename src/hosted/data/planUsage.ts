@@ -131,7 +131,15 @@ export function starterUsageOf(billing: Pick<BillingOverview, 'usage'> | null | 
 /** The details of a 409 PLAN_LIMIT, or null for any other answer. */
 export function planLimitOf(error: unknown): PlanLimit | null {
   if (!(error instanceof ApiError) || error.code !== 'PLAN_LIMIT') return null;
-  const details = (error.details ?? {}) as Partial<Omit<PlanLimit, 'gift'>> & { gift?: unknown };
+  return planLimitFromDetails(error.details);
+}
+
+/**
+ * The same refusal from its details alone, wherever they come: a 409's, or a 200 answer that refused some of its items
+ * for the plan (MUT-509: the inbox's `uploads/complete` carries `limit`).
+ */
+export function planLimitFromDetails(raw: unknown): PlanLimit | null {
+  const details = (raw ?? {}) as Partial<Omit<PlanLimit, 'gift'>> & { gift?: unknown };
   if (!details.limit) return null;
   return {
     limit: details.limit,

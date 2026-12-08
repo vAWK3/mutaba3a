@@ -11,10 +11,10 @@ import { Skeleton } from '../../components/QueryView';
 import { Scene } from '../../components/Scene';
 import { useToast } from '../../components/Toast';
 import { omitShellOverlay } from '../../data/filters';
-import { accountantsKey, refetchAfterRefusal, useAccountants, useInviteAccountant, useShareLinks } from '../../data/sharingQueries';
+import { accountantsKey, refetchAfterRefusal, useAccountants, useInviteAccountant, useInviteOfferStopped, useShareLinks } from '../../data/sharingQueries';
 import { useMe, useWritableFor } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
-import { youPath } from '../../shell/youRoutes';
+import { profileSheetPath } from '../../shell/youRoutes';
 import { AccountantsColumn } from './AccountantsColumn';
 import { DownloadPeriodRow } from './DownloadPeriodRow';
 import { InviteAccountantDrawer } from './InviteAccountantDrawer';
@@ -33,7 +33,7 @@ import { SHARING_DRAWER_KEYS, inviteErrorOf, isolate, sharingOpen, type SharingS
 export function SharingPage({ profile, search }: { profile: HostedProfile; search: SharingSearch }) {
   const me = useMe();
   const local = useIsLocalMode();
-  if (!sharingOpen(me, profile, local)) return <Navigate to={youPath(profile.id, 'profiles')} replace />;
+  if (!sharingOpen(me, profile, local)) return <Navigate to={`/p/${profile.id}`} replace />;
   return <SharingBody profile={profile} search={search} />;
 }
 
@@ -48,6 +48,9 @@ function SharingBody({ profile, search }: { profile: HostedProfile; search: Shar
   const accountants = useAccountants(profile.id);
   const links = useShareLinks(profile.id);
   const reinvite = useInviteAccountant(profile.id);
+  // MUT-609: "I don't have an accountant" was the answer to the offer, and still nobody is invited or pending.
+  const offerStopped = useInviteOfferStopped(profile.id, profile.type === 'BUSINESS').data === true;
+  const noneYet = accountants.data !== undefined && !accountants.data.items.some((grant) => grant.status === 'active' || grant.status === 'pending');
   const [flashId, setFlashId] = useState<string | null>(null);
   const [reinviting, setReinviting] = useState<string | null>(null);
 
@@ -97,13 +100,21 @@ function SharingBody({ profile, search }: { profile: HostedProfile; search: Shar
 
   return (
     <div className="hp-sharing">
-      <Link className="hp-link hp-sharing-back" to={youPath(profile.id, 'profiles')}>
+      <Link className="hp-link hp-sharing-back" {...profileSheetPath(profile.id)}>
         <span className="hp-sharing-back-arrow" aria-hidden="true">
           ‹
         </span>{' '}
         {t('hosted.sharing.back')}
       </Link>
       <h1 className="hp-sharing-title">{t('hosted.sharing.title', { profile: isolate(profile.name) })}</h1>
+      {offerStopped && noneYet && (
+        <p className="hp-sharing-have-one" data-testid="have-accountant-row">
+          <span>{t('hosted.sharing.haveOne')}</span>
+          <button type="button" className="hp-link-button press" onClick={() => setDrawer({ invite: true })}>
+            {t('hosted.tips.inviteAccountant.invite')}
+          </button>
+        </p>
+      )}
 
       {deciding ? (
         <Skeleton />

@@ -1,0 +1,13 @@
+{
+  "$comment": "MUT-1119 (ADR-433): after the me-west1 move both run.app hosts are '-zf': the old forwarder (legacy.portal, malafat-production) and the new service (legacy.portalUpstream, mtb3a-production-il) differ only by their hash. The Terraform frontdoor test and scripts/__tests__/hosts.test.ts read this fixture. Not named mutaba3a-…, so no-hardcoded-hosts doesn't treat it as one of ours.",
+  "production": {
+    "domain": "placeholder.example",
+    "portalSubdomain": "app",
+    "stage": "live",
+    "legacy": {
+      "landing": "https://landing.example.test",
+      "portal": "https://api-t5bzsudmja-zf.a.run.app",
+      "portalUpstream": "https://api-r8wn3qx6tb-zf.a.run.app"
+    }
+  }
+}

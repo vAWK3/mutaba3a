@@ -1,7 +1,7 @@
 {
   "name": "@mutaba3a/api",
   "private": true,
-  "version": "0.26.0",
+  "version": "0.29.0",
   "description": "Mutaba3a hosted financial API — organization-scoped ledger service consumed by Malafat (MUT/MAL Money v1)",
   "type": "module",
   "engines": {
@@ -25,10 +25,14 @@
     "db:migrate:status": "scripts/db.sh status",
     "db:psql": "scripts/db.sh psql",
     "db:proxy": "scripts/db.sh proxy",
+    "backup:restore-drill": "scripts/israel-backup-restore-drill.sh",
     "db:run": "scripts/db.sh run --",
     "signing:interim-cert": "tsx src/scripts/signing-interim-cert.ts",
     "openapi:generate": "tsx src/scripts/export-openapi.ts",
     "openapi:check": "tsx src/scripts/export-openapi.ts --check",
+    "guides:sync": "tsx src/scripts/support-guides.ts",
+    "guides:check": "tsx src/scripts/support-guides.ts --check",
+    "eval:support": "tsx src/support/__evals__/run.ts",
     "provision": "tsx src/scripts/provision.ts",
     "provision:user": "tsx src/scripts/users.ts create",
     "oauth:client": "tsx src/scripts/oauth-clients.ts",
@@ -39,6 +43,8 @@
     "attachments:scan-report": "tsx src/scripts/users.ts attachments-scan-report",
     "attachments:rescan": "tsx src/scripts/users.ts attachments-rescan",
     "mail:preview": "./scripts/mail-preview.sh",
+    "move:notice": "tsx src/scripts/move-notice.ts",
+    "signing:check": "tsx src/scripts/signing-check.ts",
     "email:check": "domain=\"${MAIL_DOMAIN:-$(npm --prefix .. run --silent hosts -- get mailDomain --env \"${MUTABA3A_ENVIRONMENT:-production}\")}\" && MAIL_DOMAIN=\"$domain\" tsx src/scripts/email-check.ts",
     "email-domains:update": "tsx src/scripts/email-domains-update.ts",
     "passkey-providers:update": "tsx src/scripts/passkey-providers-update.ts",
@@ -104,9 +110,10 @@
     "@digicole/pdfmake-rtl": "2.1.2",
     "@google-cloud/storage": "8.3.0",
     "@google-cloud/tasks": "7.3.0",
-    "@hono/node-server": "2.1.4",
+    "@hono/node-server": "2.1.7",
     "@hono/zod-openapi": "1.6.3",
     "@modelcontextprotocol/sdk": "1.32.1",
+    "@napi-rs/canvas": "0.1.100",
     "@node-rs/argon2": "2.2.1",
     "@pdf-lib/fontkit": "1.1.1",
     "@prisma/client": "6.19.3",
@@ -115,18 +122,20 @@
     "asn1js": "3.1.0",
     "fflate": "0.8.3",
     "google-auth-library": "11.2.0",
-    "hono": "4.13.13",
+    "hono": "4.13.18",
     "jose": "6.2.13",
     "libmime": "5.6.4",
     "mailauth": "8.2.0",
     "pdf-lib": "1.17.1",
+    "pdfjs-dist": "5.4.624",
     "pino": "10.4.0",
     "pkijs": "3.4.3",
+    "sharp": "0.34.5",
     "stripe": "23.0.0",
     "tldts": "7.4.19",
     "uqr": "0.1.3",
     "yaml": "2.9.1",
-    "zod": "4.6.5"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
@@ -135,11 +144,13 @@
     "exceljs": "^4.4.0",
     "globals": "^16.5.0",
     "patch-package": "8.0.0",
-    "pdfjs-dist": "5.4.624",
     "prisma": "6.19.3",
     "tsx": "4.23.15",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vitest": "^4.0.16"
+  },
+  "overrides": {
+    "fast-xml-parser": "5.12.1"
   }
 }

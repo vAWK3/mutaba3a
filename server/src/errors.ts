@@ -43,6 +43,12 @@ export const ERROR_CODES = {
    */
   ROLE_NOT_PERMITTED: 403,
   /**
+   * MUT-507 (ADR-448 decision 2): this kind of profile has no such feature (the invoice inbox is a Business profile's,
+   * not a Personal profile's or a firm's). `details`: { profileKind: PERSONAL | FIRM | MALAFAT_FIRM }. Nothing to fix by
+   * retrying; another profile may have it.
+   */
+  PROFILE_KIND_NOT_ALLOWED: 403,
+  /**
    * MUT-312 (firm-books §9, D2): a write dated in a firm's closed month (an expense, its approval decision, a receipt
    * approve, an inbox filing, a move; a bill create, change, delete, payment or reversal, MUT-800). `details`: { month, closedThrough } (YYYY-MM). Fixing it
    * means an owner reopening the month.
@@ -123,6 +129,10 @@ export const ERROR_CODES = {
   CLAIM_CODE_LOCKED: 403,
   /** MUT-765 (ACCT-10): a setup action on a customer who has already claimed their account; only the read grant remains. */
   CUSTOMER_CLAIMED: 403,
+  /** MUT-1352 (ADR-469): a pilot-phase trial's length can't change once the pilot window has closed (1 Feb 2027 by default). */
+  TRIAL_WINDOW_CLOSED: 403,
+  /** MUT-1352: another live grant (an operator pilot or plan) covers the customer, so the accountant's trial can't be changed. */
+  TRIAL_OTHER_GRANT: 409,
   // MUT-782 (ADR-343): the period is past this step (a confirmed period no longer moves).
   VAT_PERIOD_STATE: 409,
   /**
@@ -175,9 +185,23 @@ export const ERROR_CODES = {
   TERMS_NOT_FINAL: 409,
   /** MUT-1253: turning AI receipt reading on needs a yes to the current `receipt_ai` agreement (PUT /v1/me/consents/receipt_ai) first. */
   AI_AGREEMENT_REQUIRED: 409,
+  /** MUT-1233: the product-news month was already sent; its text can no longer be changed. */
+  PRODUCT_NEWS_SENT: 409,
+  /** MUT-1240: closing a support thread needs an outcome (product_fix, guide or answer). */
+  SUPPORT_OUTCOME_REQUIRED: 409,
+  /** MUT-1297: the profile has no copies address yet (GET /v1/invoice-copies makes it); nothing to switch or replace. */
+  NO_ADDRESS: 409,
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */
   SETUP_LINK_UNUSABLE: 410,
+  /**
+   * MUT-1297 (ADR-458 decision 5): the inbound webhook, for mail to a copies address that is unknown, turned off or
+   * replaced (or INVOICE_COPIES off). Nothing is stored; the Worker refuses the mail at SMTP (550), so the sending system
+   * tells its user.
+   */
+  ADDRESS_NOT_ACCEPTING: 410,
   VALIDATION_FAILED: 422,
+  /** MUT-1233: a product-news draft needs a subject and a body in Arabic and English before it can be approved; `details.problems` names the languages. */
+  PRODUCT_NEWS_INCOMPLETE: 422,
   /** MUT-980: a message body has a currency sign or code beside a number (no amounts in messages, ADR-159 §5). */
   AMOUNT_NOT_ALLOWED: 422,
   /** MUT-980: a template with no language body (or only blank ones). */
@@ -223,6 +247,8 @@ export const ERROR_CODES = {
   SIGNING_NOT_CONFIGURED: 503,
   /** MUT-641: the signing key or the time-stamp authority failed; nothing was sent, a retry with the same key may work. */
   SIGNING_UNAVAILABLE: 503,
+  /** MUT-1244: the AI model failed to write a support draft (timeout, quota, outage); nothing was written to the thread. */
+  SUPPORT_DRAFT_UNAVAILABLE: 502,
   /** MUT-293: the calling phone build is below the configured floor for its platform; details carry { platform, minimumBuild }. */
   APP_UPDATE_REQUIRED: 426,
   /** MUT-551 (release gate RF-2): MAINTENANCE_MODE is on; every phone request (X-App-Platform) answers this until it's off. */

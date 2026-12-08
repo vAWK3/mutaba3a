@@ -26,7 +26,35 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
-export type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent;
+export type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent;
+/** MUT-1062 (contract 2.39.0, epic MUT-1055): the books check on the portal. Never an amount, a vendor, a document number or a hash. */
+/**
+ * MUT-1334 (epic MUT-1331): the Receipts page. `receipts_filtered` (booleans per filter and the sort; never a
+ * date), and MUT-1333's `receipts_selected_downloaded` (`count`, `mode`: ids|filter) and `receipts_zip_refused` (`reason`: too_many | too_large | other).
+ */
+export type ReceiptsLibraryEvent = 'receipts_filtered' | 'receipts_selected_downloaded' | 'receipts_zip_refused';
+/** MUT-1353 (contract 2.45.0, epic MUT-1351): the accountant's trial on the desk, and the client seeing it in Billing. Never a date or a name. */
+export type AccountantTrialEvent = 'desk_trial_given' | 'desk_trial_changed' | 'billing_accountant_trial_viewed';
+export function trackReceipts(event: ReceiptsLibraryEvent, properties: Record<string, string | number | boolean> = {}): void {
+  void trackPortal(event, properties);
+}
+export type BooksCheckEvent =
+  | 'books_check_run'
+  | 'books_check_report_opened'
+  | 'books_check_finding_applied'
+  | 'books_check_fix_all'
+  | 'books_check_fix_all_undone'
+  | 'books_check_finding_dismissed'
+  | 'books_check_teaser_seen'
+  | 'books_check_upgrade_clicked'
+  | 'books_check_returned';
+export function trackBooksCheck(event: BooksCheckEvent, properties: Record<string, string> = {}): void {
+  void trackPortal(event, properties);
+}
+/** MUT-1332 (contract 2.43.0, epic MUT-1331): a receipt opened from the gallery: its kind and whether its card had a thumbnail. */
+export function trackReceiptPreviewOpened(type: 'image' | 'pdf', hasThumb: boolean): void {
+  void trackPortal('receipt_preview_opened', { type, has_thumb: hasThumb });
+}
 /**
  * MUT-731 (ADR-284): Starter's limits (MUT-735 §2.9: the funnel is the clients', never the server's). A limit reached
  * (`plan_cap_reached`, `limit`), Upgrade shown (`plan_upgrade_offered`, `limit`) and pressed (`plan_upgrade_chosen`,
@@ -71,6 +99,8 @@ export type BillingOfferEvent = 'billing_offer_shown' | 'billing_checkout_starte
 
 /** MUT-674 (contract 2.15.0): a guide's drawer opened, and Done pressed at its foot. Each carries only the guide's id. */
 export type GuideEvent = 'guide_opened' | 'guide_finished';
+/** MUT-1226 (contract 2.38.0): a moment from the arbiter fully on screen for 1 s (`moment`, `moment_class`, `channel`, `slot`), and answered (`moment`, `answer`). */
+export type MomentEvent = 'moment_shown' | 'moment_answered' | 'tips_level_changed';
 /** MUT-611 (contract 2.22.0): the one feature prompt shown (`id`), and answered (`id`, `answer`). */
 export type PromptEvent = 'prompt_shown' | 'prompt_answered';
 /** MUT-582 (contract 2.19.0): the Partner area opened, and the link taken (`method`). The consented instance, like every signed-in event. */
@@ -79,6 +109,8 @@ export type PartnerEvent = 'partner_page_viewed' | 'partner_link_copied';
 export type AccountantMessageEvent = 'acct_msg_send_started' | 'acct_msg_step_viewed' | 'acct_msg_sent' | 'acct_msg_scheduled_cancelled' | 'acct_msg_template_saved' | 'acct_msg_test_sent' | 'client_acct_msg_opened' | 'client_acct_msg_muted';
 /** MUT-1077 (contract 2.25.0): receipts by email: the drawer opened (`from`), the address copied, an address added (`verified`), the first-run card seen and dismissed. */
 export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_address_copied' | 'receipt_email_sender_added' | 'receipt_email_onboarding_seen' | 'receipt_email_onboarding_dismissed';
+/** MUT-1297 (contract 2.42.0): the invoice copies address copied (`place`: row | drawer) and turned on or off (`on`). Never the address. */
+export type InvoiceCopiesEvent = 'invoice_copies_address_copied' | 'invoice_copies_switched';
 /** MUT-793/794 (contract 2.24.0, MUT-1135): a statement's Confirm (row counts only), its Undo, and an expense marked No receipt. */
 export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived';
 
@@ -209,7 +241,11 @@ export type PublicPageEvent =
   | { event: 'sign_in_code_refused'; properties: { reason: 'wrong' | 'expired' | 'too_many_tries' | 'rate_limited' | 'under_review' } }
   // MUT-582 (contract 2.19.0): a partner's /join page, and a sign-up completed through it or not. Never the code or the partner.
   | { event: 'partner_link_opened'; properties: Record<string, never> }
-  | { event: 'partner_signup_attributed'; properties: { referred: boolean } };
+  | { event: 'partner_signup_attributed'; properties: { referred: boolean } }
+  // MUT-365 (contract 2.44.0): the /signup plan picker. Only the contract's enums; never the email.
+  | { event: 'pricing_viewed'; properties: { offer: boolean } }
+  | { event: 'pricing_period_switched'; properties: { period: 'month' | 'year' } }
+  | { event: 'pricing_plan_chosen'; properties: { plan: 'starter' | 'solo' | 'business' | 'firm'; period: 'month' | 'year'; currency: 'ILS' | 'USD'; offer: boolean } };
 
 export function countPublicPage({ event, properties }: PublicPageEvent): void {
   if (!POSTHOG_KEY) return;
@@ -523,6 +559,12 @@ export function trackPilotEvent(event: PilotEvent, properties: Record<string, st
   void trackPortal(event, properties);
 }
 
+/** MUT-628 (contract 2.37.0): how the portal's save confirmation closed. An undone entry sent nothing, so it is never also counted as recorded. */
+export type SaveMomentOutcome = 'confirmed' | 'auto_confirmed' | 'undone' | 'backgrounded';
+export function trackSaveMoment(kind: 'expense' | 'income', outcome: SaveMomentOutcome): void {
+  void trackPortal('save_moment_closed', { kind, outcome, entry_point: 'drawer' });
+}
+
 /** MUT-674: counts a guide event (anonymous, opt-in); `guide` is the guide file's id. Once per opening is the drawer's, which owns what an opening is. */
 export function trackGuide(event: GuideEvent, guide: string): void {
   // The contract's enum values are snake_case, so a guide's id goes with its dashes as underscores.
@@ -564,4 +606,29 @@ export function resetPortalUsageForTests() {
   if (listening) window.removeEventListener('storage', onStorage);
   listening = false;
   usePortalUsage.setState({ choice: null, owner: null, ask: false });
+}
+
+/** The ledger's answers (the server's MomentEventInput list), which are also the contract's `answer` values. */
+export type MomentAnswer = 'later' | 'accept' | 'stop' | 'keep' | 'fewer' | 'turn_off' | 'ignored' | 'fewer_like_this' | 'undo';
+export type MomentSlotName = 'after_save' | 'idle' | 'launch';
+
+/** MUT-1226: the contract's `moment` value is the catalog id with its dots as underscores. */
+const momentValue = (id: string): string => id.replace(/\./g, '_');
+
+/** MUT-1226 (contract 2.38.0): a moment was fully on screen for 1 s. Once per showing. */
+export function trackMomentShown(id: string, momentClass: string, slot: MomentSlotName): void {
+  void trackPortal('moment_shown', { moment: momentValue(id), moment_class: momentClass, channel: 'portal', slot });
+}
+
+/** MUT-1226 (contract 2.38.0): the person answered a moment. */
+export function trackMomentAnswered(id: string, answer: MomentAnswer): void {
+  void trackPortal('moment_answered', { moment: momentValue(id), answer });
+}
+
+export type TipsLevelName = 'more' | 'normal' | 'fewer' | 'off';
+
+/** MUT-1248 (contract 2.39.0): the person set the Tips level under You › Notifications. Only a real change is counted. */
+export function trackTipsLevelChanged(from: TipsLevelName, to: TipsLevelName): void {
+  if (from === to) return;
+  void trackPortal('tips_level_changed', { from, to, source: 'settings' });
 }

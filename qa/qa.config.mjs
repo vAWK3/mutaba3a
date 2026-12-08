@@ -74,10 +74,11 @@ export default {
       ],
       baseURL: 'http://localhost:5173',
       attachURL: 'http://localhost:5173',
+      // MUT-1213: VITE_PRIVACY_HOSTING=israel shows the privacy policy's staged me-west1 wording (src/content/legal/hostingPlace.ts); the live site shows it only after the cutover release flips the switch.
       // A dummy PostHog key (MUT-154): the landing's analytics runs, and qa/support/posthog.ts
       // answers every PostHog request locally, so nothing is ever sent.
       // MUT-150: the landing's error reports run on the same dummy DSN; every spec answers Sentry locally
-      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --port 5173 --strictPort`, env: { QA_VITE_ROLE: 'web', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_LANDING_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
+      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --port 5173 --strictPort`, env: { QA_VITE_ROLE: 'web', VITE_PRIVACY_HOSTING: 'israel', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_LANDING_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
       ready: 'http://localhost:5173',
       personas: {}, // no auth
     },
@@ -95,7 +96,7 @@ export default {
         // MUT-445: the shared UI only the portal renders now that the free web app is retired
         'src/components/{expenses,filters,icons,ui}/**', 'src/lib/{dom,forms,motion,whatsNew}/**', 'src/lib/{malafatMomentStore,savedFlashStore,useSavedFlash}.ts', 'src/lib/csv.ts' /* MUT-9: the client statement's CSV writer */,
         '!src/components/ui/{ErrorBoundary,Input}.*', '!src/hosted/**/__tests__/**', '!src/**/__tests__/**', '!src/**/*.test.{ts,tsx}',
-        '!src/hosted/pages/auth/{SignupPage,RecoverPage,EmailLinkForm,CheckEmailNotice,UnderReviewNotice,SignedOutOnly}.tsx', '!src/hosted/pages/auth/selfService.ts',
+        '!src/hosted/pages/auth/{ChoosePlanPage,SignupPlans,choosePlan,signupPick}.*', '!src/hosted/pages/auth/{SignupPage,RecoverPage,EmailLinkForm,CheckEmailNotice,UnderReviewNotice,SignedOutOnly}.tsx', '!src/hosted/pages/auth/selfService.ts',
         '!src/hosted/components/turnstile/**', '!src/hosted/session/{selfServiceDoors,firstRun}.ts',
         // MUT-468: the mail art is read through the live API's outbox: the portal-selfservice app's.
         '!src/hosted/public/mail/**',
@@ -116,7 +117,7 @@ export default {
         // MUT-434: connecting an agent needs the live API's OAuth server and /mcp: the portal-selfservice app's.
         '!src/hosted/pages/connect/**', '!src/hosted/components/{ConnectClaudeDrawer,CopyField}.tsx', '!src/hosted/data/oauthQueries.ts', '!src/hosted/session/features.ts',
         // MUT-460: the operator console needs the live API's operator gate and a real passkey step-up.
-        '!src/hosted/pages/operator/**', '!src/hosted/operator/**', '!src/hosted/data/{operatorQueries,operatorUsageQueries,signupReviews,operatorPartnerQueries,operatorPilotEndingQueries}.ts',
+        '!src/hosted/pages/operator/**', '!src/hosted/operator/**', '!src/hosted/data/{operatorQueries,operatorUsageQueries,signupReviews,operatorPartnerQueries,operatorPilotEndingQueries,operatorMomentsQueries}.ts',
         // MUT-1019: /join needs the live API's code check and sign-up: portal-selfservice's.
         '!src/hosted/pages/join/**',
         '!src/hosted/data/partnerQueries.ts',
@@ -219,6 +220,9 @@ export default {
       release: { strategy: 'tag', pattern: 'api-v*', version: 'api-v(.+)' },
       watch: [
         'src/hosted/pages/auth/SignupPage.tsx',
+        // MUT-365: the website's Choose a plan, the /signup plan picker and its state.
+        'src/hosted/pages/auth/{ChoosePlanPage,SignupPlans}.tsx',
+        'src/hosted/pages/auth/{choosePlan,signupPick}.ts',
         'src/hosted/pages/auth/RecoverPage.tsx',
         'src/hosted/pages/auth/EmailLinkForm.tsx',
         'src/hosted/pages/auth/CheckEmailNotice.tsx',
@@ -294,6 +298,7 @@ export default {
         'src/hosted/data/operatorQueries.ts',
         'src/hosted/data/operatorPartnerQueries.ts',
         'src/hosted/data/operatorPilotEndingQueries.ts',
+        'src/hosted/data/operatorMomentsQueries.ts',
         'src/hosted/pages/join/**',
         'src/hosted/data/partnerQueries.ts',
         // MUT-759: the pilot (Welcome, Pilot panel, milestones) on a real pilot grant.
@@ -340,7 +345,8 @@ export default {
       // `localhost`, not 127.0.0.1: the passkey flows (MUT-115) need it as their WebAuthn RP ID.
       baseURL: `http://localhost:${SELFSERVICE_API_PORT}`,
       attachURL: `http://localhost:${SELFSERVICE_API_PORT}`,
-      start: { cmd: `${HEAP_CAPPED} node qa/support/selfservice-live.mjs` },
+      // MUT-365: VITE_HEBREW_UI=true builds the portal with Hebrew, as production does (the /signup picker is recorded in Hebrew).
+      start: { cmd: `${HEAP_CAPPED} node qa/support/selfservice-live.mjs`, env: { VITE_HEBREW_UI: 'true' } },
       // Answers only once the API is up with signup open (not just once something listens).
       ready: `http://localhost:${SELFSERVICE_API_PORT}/v1/self-service`,
       personas: {},

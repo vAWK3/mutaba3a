@@ -1,0 +1,42 @@
+app: portal
+area: moments
+title: The moments arbiter, one ask at a time on the portal (MUT-1226, epic MUT-1222)
+tier: secondary
+# MUT-1226 (ADR-443): the portal asks GET /v1/me/moments/next for what to show and when; the asks it moved (usage consent,
+# feature tip, daily check-in offer, passkey suggestion, first-run trial step, pilot milestone) keep their own look. The
+# server's budget and ledger are route-tested (server/src/__tests__/routes-moments-mut1224.test.ts); this is the portal's
+# side on the FakeApi's arbiter in miniature (`moments: true`).
+paths:
+  - src/hosted/moments/**
+  - src/hosted/data/pilotMilestoneQueue.ts
+  - src/hosted/components/SaveMoment/afterSaveSlot.ts
+  - src/hosted/consent/useUsageAsk.ts
+  - src/hosted/shell/HostedShell.tsx
+features:
+  - id: arbiter
+    title: Two asks are due, one shows and the other waits for the next tab; an answer on the portal is none on the phone; a deep link gets nothing over it
+    tier: secondary
+    tickets: [MUT-1226]
+    paths:
+      - src/hosted/components/FeaturePromptBanner.tsx
+      - src/hosted/components/PasskeySuggestion.tsx
+      - src/hosted/shell/PilotMilestones.tsx
+      - src/hosted/shell/TrialWelcomeOpener.tsx
+      - src/hosted/data/dailyCheckinQueries.ts
+      - src/hosted/data/featurePromptQueries.ts
+      - src/hosted/pages/home/CheckinOfferCard.tsx
+      - src/hosted/consent/useUsageAsk.ts
+      - server/src/routes/moments.ts
+      - server/src/moments/choose.ts
+    steps:
+      - Open Home when the usage ask and the scan tip are both due
+      - Answer the usage ask with Don't share, and wait
+      - Open the portal in a second tab
+      - Ask the phone's API for its next moment, press Not now on the tip in the second tab, and ask the phone's API again (API step)
+      - Open a deep link to Spent when the usage ask is due, wait, then go to Home
+    expect:
+      - Only the usage ask shows (consent comes before a tip), the tip does not, and the portal asked once
+      - After the answer no tip follows in that tab, and the portal does not ask again
+      - The second tab shows the scan tip, in its own look, and the portal wrote it as shown after a second
+      - The phone's API names the tip before the answer and none after it; the answer was written once through the moments events, not the old route
+      - Nothing is over Spent and the portal asks nothing there; on Home, after leaving it, the usage ask shows

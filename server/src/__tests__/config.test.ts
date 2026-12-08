@@ -186,6 +186,14 @@ describe('loadConfig — the server reads receipts (MUT-441)', () => {
     expect(() => loadConfig({ ...base, SERVER_OCR: 'true', OCR_URL: 'http://ocr.example.test' })).toThrow(/OCR_URL/);
   });
 
+  it('INVOICE_COPIES (MUT-1297): off by default; on needs INVOICE_INBOX', () => {
+    const inbox = { ...base, SERVER_OCR: 'true', OCR_URL: 'http://localhost:8790', INVOICE_INBOX: 'true' };
+    expect(loadConfig(base).INVOICE_COPIES).toBe(false);
+    expect(() => loadConfig({ ...base, INVOICE_COPIES: 'yes' })).toThrow(/INVOICE_COPIES/);
+    expect(() => loadConfig({ ...base, INVOICE_COPIES: 'true' })).toThrow(/INVOICE_COPIES/);
+    expect(loadConfig({ ...inbox, INVOICE_COPIES: 'true' }).INVOICE_COPIES).toBe(true);
+  });
+
   it('a deployed service reads through Cloud Tasks only: READ_QUEUE, with API_ORIGIN and READ_INVOKER_SA', () => {
     expect(loadConfig(deployed).READ_QUEUE).toBe(queue);
     expect(() => loadConfig({ ...deployed, READ_QUEUE: undefined })).toThrow(/READ_QUEUE/);
@@ -879,7 +887,7 @@ describe('server/.env.example: the Switch rollout target for dev (Basel, 2026-11
 describe('loadConfig — the receipt AI fallback (MUT-1014)', () => {
   const queue = 'projects/p/locations/me-west1/queues/receipt-reads';
   const ocr = { SERVER_OCR: 'true', OCR_URL: 'http://localhost:8790' };
-  const ai = { ...base, ...ocr, RECEIPT_AI: 'true', VERTEX_PROJECT: 'mtb3a-prod' };
+  const ai = { ...base, ...ocr, RECEIPT_AI: 'true', RECEIPT_AI_PROVIDER: 'vertex', VERTEX_PROJECT: 'mtb3a-prod' };
   const deployed = { ...ai, NODE_ENV: 'production', OCR_URL: 'https://receipt-ocr.example.run.app', READ_QUEUE: queue, API_ORIGIN: 'https://api.example.test', READ_INVOKER_SA: 'reads@p.iam.gserviceaccount.com' };
 
   it('is off by default, and only "true" turns it on', () => {
@@ -924,6 +932,56 @@ describe('loadConfig — the receipt AI fallback (MUT-1014)', () => {
   });
 });
 
+describe('loadConfig — receipt AI on Anthropic\'s own API (MUT-1319, ADR-464)', () => {
+  const queue = 'projects/p/locations/me-west1/queues/receipt-reads';
+  const ocr = { SERVER_OCR: 'true', OCR_URL: 'http://localhost:8790' };
+  const key = 'sk-ant-api03-ZZSECRETKEYZZ';
+  const ai = { ...base, ...ocr, RECEIPT_AI: 'true', RECEIPT_AI_ANTHROPIC_API_KEY: key };
+  const deployed = { ...ai, NODE_ENV: 'production', OCR_URL: 'https://receipt-ocr.example.run.app', READ_QUEUE: queue, API_ORIGIN: 'https://api.example.test', READ_INVOKER_SA: 'reads@p.iam.gserviceaccount.com' };
+
+  it('the provider defaults to anthropic; only anthropic or vertex', () => {
+    expect(loadConfig(base).RECEIPT_AI_PROVIDER).toBe('anthropic');
+    expect(loadConfig({ ...base, RECEIPT_AI_PROVIDER: 'vertex' }).RECEIPT_AI_PROVIDER).toBe('vertex');
+    expect(() => loadConfig({ ...base, RECEIPT_AI_PROVIDER: 'openai' })).toThrow(/RECEIPT_AI_PROVIDER/);
+  });
+
+  it('on, with no key, it refuses to start with a clear message that never holds a value', () => {
+    expect(() => loadConfig({ ...ai, RECEIPT_AI_ANTHROPIC_API_KEY: undefined })).toThrow(/RECEIPT_AI_ANTHROPIC_API_KEY: RECEIPT_AI_PROVIDER=anthropic needs the Anthropic API key \(Secret Manager\)/);
+    expect(() => loadConfig({ ...ai, RECEIPT_AI_ANTHROPIC_API_KEY: '' })).toThrow(/RECEIPT_AI_ANTHROPIC_API_KEY/);
+  });
+
+  it('a key that is no Anthropic key is refused, and the refusal does not quote it', () => {
+    let message = '';
+    try {
+      loadConfig({ ...ai, RECEIPT_AI_ANTHROPIC_API_KEY: 'not-a-key-ZZLEAK' });
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).toMatch(/RECEIPT_AI_ANTHROPIC_API_KEY/);
+    expect(message).not.toContain('ZZLEAK');
+  });
+
+  it('with the key it starts, needs no Vertex project, and production takes no location rule', () => {
+    const config = loadConfig(ai);
+    expect(config.RECEIPT_AI_ANTHROPIC_API_KEY).toBe(key);
+    expect(config.VERTEX_PROJECT).toBeUndefined();
+    expect(loadConfig(deployed).RECEIPT_AI).toBe(true);
+    expect(loadConfig({ ...deployed, VERTEX_LOCATION: 'us-east5' }).RECEIPT_AI).toBe(true);
+  });
+
+  it('vertex still works as before: it needs the project, not the key, and the EU on production', () => {
+    const vertex = { ...ai, RECEIPT_AI_PROVIDER: 'vertex', RECEIPT_AI_ANTHROPIC_API_KEY: undefined, VERTEX_PROJECT: 'mtb3a-prod' };
+    expect(loadConfig(vertex).RECEIPT_AI_PROVIDER).toBe('vertex');
+    expect(() => loadConfig({ ...vertex, VERTEX_PROJECT: undefined })).toThrow(/VERTEX_PROJECT/);
+    expect(() => loadConfig({ ...deployed, ...vertex, NODE_ENV: 'production', VERTEX_LOCATION: 'us-east5' })).toThrow(/VERTEX_LOCATION/);
+  });
+
+  it('off, or on the QA fake, no key is needed', () => {
+    expect(loadConfig({ ...base, RECEIPT_AI_PROVIDER: 'anthropic' }).RECEIPT_AI).toBe(false);
+    expect(loadConfig({ ...base, ...ocr, RECEIPT_AI: 'true', RECEIPT_AI_FAKE: 'true' }).RECEIPT_AI_PROVIDER).toBe('anthropic');
+  });
+});
+
 describe('loadConfig — the malware scanner (MUT-56)', () => {
   const deployed = { ...base, NODE_ENV: 'production', ATTACHMENTS_BUCKET: 'proj-attachments', ATTACHMENT_SCAN: 'true' };
 
@@ -946,5 +1004,44 @@ describe('loadConfig — the malware scanner (MUT-56)', () => {
 
   it('dev needs neither: the fake scanner applies', () => {
     expect(loadConfig({ ...base, ATTACHMENTS_BUCKET: 'proj-attachments' }).SCANNER_URL).toBeUndefined();
+  });
+});
+
+describe('loadConfig — moments holdout (MUT-1232, ADR-444)', () => {
+  it('holds out 10% with a default salt', () => {
+    const config = loadConfig(base);
+    expect(config.MOMENTS_HOLDOUT_PCT).toBe(10);
+    expect(config.MOMENTS_HOLDOUT_SALT.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('takes a percentage from 0 to 50 and a salt of at least 8 characters, and refuses the rest', () => {
+    expect(loadConfig({ ...base, MOMENTS_HOLDOUT_PCT: '0', MOMENTS_HOLDOUT_SALT: 'a-long-enough-salt' })).toMatchObject({ MOMENTS_HOLDOUT_PCT: 0, MOMENTS_HOLDOUT_SALT: 'a-long-enough-salt' });
+    expect(() => loadConfig({ ...base, MOMENTS_HOLDOUT_PCT: '51' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...base, MOMENTS_HOLDOUT_PCT: '-1' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...base, MOMENTS_HOLDOUT_PCT: '2.5' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...base, MOMENTS_HOLDOUT_SALT: 'short' })).toThrow(ConfigError);
+  });
+});
+
+describe('loadConfig — moments learning (MUT-1230, ADR-445)', () => {
+  it('is off by default and takes true or false only', () => {
+    expect(loadConfig(base).MOMENTS_LEARNING).toBe(false);
+    expect(loadConfig({ ...base, MOMENTS_LEARNING: 'true' }).MOMENTS_LEARNING).toBe(true);
+    expect(() => loadConfig({ ...base, MOMENTS_LEARNING: 'yes' })).toThrow(ConfigError);
+  });
+});
+
+describe('loadConfig — support AI drafts (MUT-1244, ADR-471)', () => {
+  it('off by default, with Sonnet as the model', () => {
+    const config = loadConfig(base);
+    expect(config.SUPPORT_AI_DRAFTS_ENABLED).toBe(false);
+    expect(config.SUPPORT_AI_MODEL).toBe('claude-sonnet-5-5');
+  });
+
+  it('on needs the provider’s key or project, independent of RECEIPT_AI', () => {
+    expect(() => loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true' })).toThrow(/RECEIPT_AI_ANTHROPIC_API_KEY: SUPPORT_AI_DRAFTS_ENABLED/);
+    expect(loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_ANTHROPIC_API_KEY: 'sk-ant-api03-ZZ' }).SUPPORT_AI_DRAFTS_ENABLED).toBe(true);
+    expect(() => loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_PROVIDER: 'vertex' })).toThrow(/VERTEX_PROJECT: SUPPORT_AI_DRAFTS_ENABLED/);
+    expect(loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_PROVIDER: 'vertex', VERTEX_PROJECT: 'p' }).RECEIPT_AI).toBe(false);
   });
 });

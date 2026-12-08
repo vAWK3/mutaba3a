@@ -58,9 +58,12 @@ export const SearchInput = forwardRef<SearchInputRef, SearchInputProps>(
           value={localValue}
           onChange={(e) => handleChange(e.target.value)}
           placeholder={defaultPlaceholder}
+          aria-label={defaultPlaceholder}
         />
         {localValue && (
           <button
+            type="button"
+            aria-label={t('common.clearSearch')}
             onClick={() => {
               setLocalValue('');
               onChange('');

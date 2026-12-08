@@ -14,7 +14,10 @@ export function useExternalInvoices(profileId: string, entryKind: ExternalEntryK
     queryKey: [...scope(profileId), entryKind, ids.join(',')],
     queryFn: async ({ signal }) => {
       const page = await api.externalInvoices(profileId, entryKind, ids, signal);
-      return new Map<string, ExternalInvoice>(page.items.map((x) => [x.entryId, x]));
+      // MUT-509: a daily total keeps every original it was made from (`part`), so an entry holds a list.
+      const byEntry = new Map<string, ExternalInvoice[]>();
+      for (const x of page.items) byEntry.set(x.entryId, [...(byEntry.get(x.entryId) ?? []), x]);
+      return byEntry;
     },
     enabled: enabled && ids.length > 0,
     retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,

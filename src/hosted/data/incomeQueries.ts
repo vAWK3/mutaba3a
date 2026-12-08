@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type CreateIncomeRequest, type CreditRequest, type Currency, type Payment, type ApplyPaymentRequest, type Receivable, type SettleAndIssueRequest, type SettleBatchRequest, type SettleReceivableRequest } from '../api/client';
 import { isZeroDecimal } from '../format/DecimalAmount';
 import { profileKey } from '../session/me';
+import { everyPage } from './queries';
 
 /**
  * The portal's income hooks (MUT-133), beside expenseQueries.ts. Writes take
@@ -11,7 +12,7 @@ import { profileKey } from '../session/me';
  * Nothing is written into the cache ahead of the server.
  */
 
-function invalidateIncome(queryClient: ReturnType<typeof useQueryClient>, profileId: string) {
+export function invalidateIncome(queryClient: ReturnType<typeof useQueryClient>, profileId: string) {
   for (const key of ['receivables', 'payments', 'receivable', 'payment', 'paymentsForEntry', 'credits', 'summary'] as const) {
     void queryClient.invalidateQueries({ queryKey: profileKey(profileId, key) });
   }
@@ -113,7 +114,7 @@ export function useRedatePayment(profileId: string) {
 export function useCreateIncome(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ body, idempotencyKey }: { body: CreateIncomeRequest; idempotencyKey: string }) => api.createIncome(profileId, body, idempotencyKey),
+    mutationFn: ({ body, idempotencyKey, keepalive }: { body: CreateIncomeRequest; idempotencyKey: string; keepalive?: boolean }) => api.createIncome(profileId, body, idempotencyKey, keepalive),
     onSuccess: () => invalidateIncome(queryClient, profileId),
   });
 }
@@ -145,8 +146,8 @@ export function useSettleReceivable(profileId: string) {
   });
 }
 
-/** MUT-1025 (MUT-85 D6): how many open entries the several-entries drawer reads per currency; more says "Showing the oldest 200". */
-export const SETTLE_CLIENT_LIMIT = 200;
+/** MUT-1025 (MUT-85 D6): the page size the several-entries drawer reads with; MUT-1032 reads every page. */
+export const SETTLE_CLIENT_PAGE = 200;
 
 /**
  * MUT-1025: a client's open entries in one currency of one origin, read fresh when the drawer opens: ADJUSTMENT (the
@@ -156,10 +157,10 @@ export const SETTLE_CLIENT_LIMIT = 200;
 export function useOpenEntriesFor(profileId: string, customerId: string, currency: Currency, origin: 'ADJUSTMENT' | 'ISSUED_DOCUMENT') {
   return useQuery({
     queryKey: profileKey(profileId, 'receivables', 'settleClient', customerId, currency, origin),
-    queryFn: async (): Promise<{ items: Receivable[]; capped: boolean }> => {
-      const page = await api.receivables(profileId, { customerId, currency, status: 'OPEN', origin, limit: SETTLE_CLIENT_LIMIT });
-      return { items: page.items, capped: page.nextCursor !== null };
-    },
+    // MUT-1032: every open entry, page after page; the drawer orders them by due date.
+    queryFn: async (): Promise<{ items: Receivable[] }> => ({
+      items: await everyPage((cursor) => api.receivables(profileId, { customerId, currency, status: 'OPEN', origin, limit: SETTLE_CLIENT_PAGE, ...(cursor ? { cursor } : {}) })),
+    }),
     staleTime: 0,
   });
 }

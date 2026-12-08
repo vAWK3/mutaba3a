@@ -172,6 +172,29 @@ describe('the business path (B)', () => {
     expect(locationOf(router)).not.toContain('getStarted');
   });
 
+  it.each([true, false])('P17 (MUT-1296): the business screen has «We issue invoices in another system», off by default; turned on: %s', async (turnOn) => {
+    const business = profile({ id: ORG_B, name: 'Nour Trading', type: 'BUSINESS', defaultCurrency: 'ILS', issuesInvoicesElsewhere: turnOn });
+    const { user, api } = await openSignup({
+      [SIGN_IN]: () => ok(me([profile({ id: ORG_A, isPersonalDefault: true, type: 'PERSONAL' })])),
+      [CREATE_PROFILE]: () => ok(business),
+      'GET /v1/me': () => ok(me([profile({ id: ORG_A, isPersonalDefault: true, type: 'PERSONAL' }), business])),
+    });
+    await chooseTile(user, 'For a business');
+    await passwordStep(user);
+    await user.type(await screen.findByLabelText('Business name'), 'Nour Trading');
+    await user.type(screen.getByLabelText('Address'), '12 Omar Street');
+    await user.type(screen.getByLabelText('City'), 'Ramallah');
+    await user.selectOptions(screen.getByLabelText('Country'), 'PS');
+    const toggle = screen.getByRole('switch', { name: 'We issue invoices in another system' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    if (turnOn) await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(api.calls.filter((c) => `${c.method} ${c.url.pathname}` === CREATE_PROFILE)).toHaveLength(1));
+    const sent = api.calls.find((c) => `${c.method} ${c.url.pathname}` === CREATE_PROFILE)!.body as Record<string, unknown>;
+    if (turnOn) expect(sent).toMatchObject({ type: 'BUSINESS', issuesInvoicesElsewhere: true });
+    else expect(sent).not.toHaveProperty('issuesInvoicesElsewhere');
+  });
+
   it('B5 the currency defaults to ILS', async () => {
     const { user } = await openSignup();
     await chooseTile(user, 'For a business');
@@ -268,5 +291,50 @@ describe('a link already used or dead keeps its own copy', () => {
     renderPortal(`/setup#${TOKEN}`);
     expect(await screen.findByRole('heading', { name: 'This link has been used' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'For a business' })).toBeNull();
+  });
+});
+
+describe('MUT-365: a plan chosen with the sign-up', () => {
+  const chosen = { [CHECK]: ok200({ ...signupLink(), wantedPlan: { plan: 'business', period: 'year' } }) };
+
+  it('the business path lands on the new business with Billing › Subscribe open on that plan and period', async () => {
+    const business = profile({ id: ORG_B, name: 'Nour Trading', type: 'BUSINESS', defaultCurrency: 'ILS' });
+    const { user, router } = await openSignup({
+      ...chosen,
+      [SIGN_IN]: () => ok(me([profile({ id: ORG_A, isPersonalDefault: true, type: 'PERSONAL' })])),
+      [CREATE_PROFILE]: () => ok(business),
+      'GET /v1/me': () => ok(me([profile({ id: ORG_A, isPersonalDefault: true, type: 'PERSONAL' }), business])),
+    });
+    await chooseTile(user, 'For a business');
+    await passwordStep(user);
+    await user.type(await screen.findByLabelText('Business name'), 'Nour Trading');
+    await user.type(screen.getByLabelText('Address'), '12 Omar Street');
+    await user.type(screen.getByLabelText('City'), 'Ramallah');
+    await user.selectOptions(screen.getByLabelText('Country'), 'PS');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => {
+      const href = locationOf(router);
+      expect(href).toContain(`/p/${ORG_B}`);
+      expect(href).toContain('step=subscribe');
+      expect(href).toContain('billingPlan=business');
+      expect(href).toContain('billingInterval=year');
+    });
+  });
+
+  it('the private path’s "Scan a receipt" opens Billing › Subscribe on the first profile instead of the camera', async () => {
+    const api = stubApi(routes({ ...chosen, 'GET /v1/me': () => ok(me()) }));
+    const view = renderPortal(`/setup#${TOKEN}`);
+    await chooseTile(view.user, 'For my own expenses');
+    await passwordStep(view.user);
+    await view.user.click(await screen.findByRole('button', { name: 'Next' }));
+    await view.user.click(await screen.findByRole('button', { name: 'Next' }));
+    await view.user.click(await screen.findByRole('button', { name: 'Scan a receipt' }));
+    await waitFor(() => {
+      const href = locationOf(view.router);
+      expect(href).toMatch(/\/p\/[0-9a-f-]{36}/);
+      expect(href).toContain('billingPlan=business');
+      expect(href).not.toContain('/expenses');
+    });
+    expect(api.calls.length).toBeGreaterThan(0);
   });
 });

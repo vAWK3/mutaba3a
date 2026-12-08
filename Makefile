@@ -67,19 +67,31 @@ endif
 # which it prints, before you confirm.)
 TF_DIR       := server/infrastructure/terraform
 # MUT-487 (ADR-232): until the cutover, config/gcp.json says `"cutover": "pending"` and every server command acts
-# on the old project as LEGACY_STACK=1 would; LEGACY_STACK=0 on the command line still wins. C3 (DEPLOYMENT.md §6d)
-# sets it to "done". server/scripts/lib/legacy-stack.sh reads the same key for deploy.sh and preflight.
-GCP_CUTOVER  := $(shell sed -n 's/.*"cutover"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' config/gcp.json 2>/dev/null | head -1)
+# on the move's source as its flag would: LEGACY_STACK=1 (the forwarder project, MUT-487) or, MUT-1119, PREVIOUS_STACK=1
+# (the previous project, the me-west1 move of ADR-433). Either flag given (command line or environment) turns the
+# default off, so LEGACY_STACK=0 or PREVIOUS_STACK=0 still wins. C3 (DEPLOYMENT.md §6d, §6i) sets it to "done".
+# server/scripts/lib/legacy-stack.sh reads the same keys for deploy.sh and preflight. GCP_CONFIG_FILE: tests only.
+GCP_CONFIG_FILE ?= config/gcp.json
+GCP_CUTOVER  := $(shell sed -n 's/.*"cutover"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' $(GCP_CONFIG_FILE) 2>/dev/null | head -1)
 ifeq ($(GCP_CUTOVER),pending)
-LEGACY_STACK ?= 1
+ifeq ($(origin LEGACY_STACK)$(origin PREVIOUS_STACK),undefinedundefined)
+GCP_CUTOVER_SOURCE := $(shell bash -c 'source server/scripts/lib/legacy-stack.sh && cutover_source_role "$$1" "$$2"' _ '$(GCP_CONFIG_FILE)' '$(ENVIRONMENT)' 2>/dev/null)
+ifeq ($(GCP_CUTOVER_SOURCE),previous)
+PREVIOUS_STACK := 1
+else
+LEGACY_STACK := 1
 endif
-# MUT-487 (AM5, AM8): LEGACY_STACK=1 acts on the old project from legacy.tfvars; each project keeps its own
-# terraform data dir (.terraform-<project>, deploy.sh's TF_DATA_DIR), so the bucket is read from that one.
-# Before legacy.tfvars exists (scripts/legacy-tfvars.sh makes it from production.tfvars on the first server
-# command) the project comes from production.tfvars, and the bucket from the data dir every release used before
-# the move, .terraform.
+endif
+endif
+# MUT-487 (AM5, AM8): LEGACY_STACK=1 acts on the old project from legacy.tfvars, MUT-1119 PREVIOUS_STACK=1 on the
+# previous one from previous.tfvars; each project keeps its own terraform data dir (.terraform-<project>, deploy.sh's
+# TF_DATA_DIR), so the bucket is read from that one. Before legacy.tfvars or previous.tfvars exists
+# (scripts/legacy-tfvars.sh makes it from production.tfvars on the first server command) the project comes from
+# production.tfvars, and for the forwarder the bucket from the data dir every release used before MUT-487, .terraform.
 ifeq ($(LEGACY_STACK),1)
 TFVARS_FILE  := $(firstword $(wildcard $(TF_DIR)/legacy.tfvars) $(TF_DIR)/$(ENVIRONMENT).tfvars)
+else ifeq ($(PREVIOUS_STACK),1)
+TFVARS_FILE  := $(firstword $(wildcard $(TF_DIR)/previous.tfvars) $(TF_DIR)/$(ENVIRONMENT).tfvars)
 else
 TFVARS_FILE  := $(TF_DIR)/$(ENVIRONMENT).tfvars
 endif
@@ -94,8 +106,9 @@ TF_STATE_BUCKET ?= $(shell sed -n 's/.*"bucket"[[:space:]]*:[[:space:]]*"\([^"]*
 
 export RELEASE_BRANCH ENVIRONMENT NODE_MAJOR_REQUIRED
 # MUT-523: each project's region from config/gcp.json (europe-west1 for mtb3a-production, me-west1 for
-# malafat-production while LEGACY_STACK=1); deploy.sh and preflight refuse a GCP_REGION or tfvars region that disagrees.
-GCP_REGION ?= $(shell bash -c 'source server/scripts/lib/legacy-stack.sh && gcp_region_of config/gcp.json "$$1" "$$2"' _ '$(ENVIRONMENT)' '$(GCP_PROJECT_ID)' 2>/dev/null)
+# malafat-production while LEGACY_STACK=1; MUT-1119: each legacy entry's own); deploy.sh and preflight refuse a
+# GCP_REGION or tfvars region that disagrees.
+GCP_REGION ?= $(shell bash -c 'source server/scripts/lib/legacy-stack.sh && gcp_region_of "$$1" "$$2" "$$3"' _ '$(GCP_CONFIG_FILE)' '$(ENVIRONMENT)' '$(GCP_PROJECT_ID)' 2>/dev/null)
 # MUT-523: who server commands act as, per checkout (deploy.env), never machine-wide. Both or neither; deploy.sh,
 # project-move.sh, restore-drill.sh and preflight check them (server/scripts/lib/gcp-identity.sh). Exported here as
 # gcloud's and the client libraries' own variables too, so every recipe below (db:migrate:status, provision) agrees.
@@ -106,7 +119,7 @@ ifneq ($(strip $(GCP_ADC_FILE)),)
 export GOOGLE_APPLICATION_CREDENTIALS := $(patsubst ~/%,$(HOME)/%,$(GCP_ADC_FILE))
 endif
 
-export GCP_PROJECT_ID TF_STATE_BUCKET GCP_REGION ARTIFACT_REPO LEGACY_STACK GCP_ACCOUNT GCP_ADC_FILE
+export GCP_PROJECT_ID TF_STATE_BUCKET GCP_REGION ARTIFACT_REPO LEGACY_STACK PREVIOUS_STACK GCP_ACCOUNT GCP_ADC_FILE
 export IMAGE_TAG PROXY_PORT AUTO_APPROVE
 # MUT-155: the portal's PostHog key reaches `npm run build:hosted` inside deploy.sh
 export MUTABA3A_POSTHOG_KEY
@@ -206,6 +219,8 @@ help:
 	@printf '  SKIP_TERMS_CHECK=1     server: skip the terms-are-live check (an emergency fix that keeps the terms version)\n'
 	@printf '  LEGACY_STACK=1         server: act on the OLD project (forwarder, rollback of the move, teardown; MUT-487).\n'
 	@printf '                         On by default until the cutover (config/gcp.json "cutover": "pending"); LEGACY_STACK=0 overrides\n'
+	@printf '  PREVIOUS_STACK=1       server: act on the PREVIOUS project (the me-west1 move'"'"'s source and rollback target; MUT-1119).\n'
+	@printf '                         On by default while that move is pending; either flag given turns the default off\n'
 	@printf '  SKIP_INGRESS_GUARD=1   server: skip the closed-service release guard (a restore or project move holds it closed)\n'
 	@printf '  SKIP_STRIPE_GUARD=1    server: skip the Stripe release guard (MUT-360; on by default)\n'
 	@printf '  SKIP_PRODUCT_TIERS=1   server: skip the read-only Stripe product-tier check (MUT-565; only with Stripe off or tags checked by hand)\n'

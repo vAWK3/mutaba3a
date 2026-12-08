@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import type { ResolveTxt } from '../email/inbound/auth.js';
 import { INBOUND_HEADERS, messageIdHashOf, signEnvelope } from '../email/inbound/envelope.js';
+import { htmlToText } from '../email/inbound/mime.js';
 import { inboundQuarantineKey } from '../email/inbound/outcomes.js';
 import type { MemoryLedgerStore } from '../repositories/memory.js';
 import { InlineInboundDispatcher, INBOUND_WEBHOOK_PATH } from '../routes/receipt-email-inbound.js';
@@ -13,6 +14,7 @@ import type { EmailReceiptsConfig } from '../routes/receipt-email.js';
 import { expireHeldEmails, releaseHeldEmails, type InboundPipelineDeps } from '../email/inbound/pipeline.js';
 import { subjectKeyOf } from '../usage/subject.js';
 import pino from 'pino';
+import { provisionUser } from './helpers/provision.js';
 import { ADMIN, get, harness, json, passwordSignIn, person, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
 
 /**
@@ -37,7 +39,7 @@ const PDF = Buffer.from('%PDF-1.7\n% rendered body\n'.padEnd(4_000, 'x'));
 function setup(config: EmailReceiptsConfig = ON) {
   const storage = new MemoryAttachmentStorage();
   const dispatcher = new InlineInboundDispatcher();
-  const h = harness({ emailReceipts: config, attachments: storage, inboundEmail: { secret: SECRET, dispatcher, production: false, resolveTxt, plansLink: 'https://portal.example.test/plans', renderBody: async () => PDF } });
+  const h = harness({ receiptsLibrary: true, emailReceipts: config, attachments: storage, inboundEmail: { secret: SECRET, dispatcher, production: false, resolveTxt, plansLink: 'https://portal.example.test/plans', renderBody: async () => PDF } });
   return { h, storage, dispatcher, store: h.store as MemoryLedgerStore };
 }
 
@@ -63,7 +65,7 @@ async function verifiedSender(h: Harness, p: { token: string; organizationId: st
 }
 
 function deliver(h: Harness, raw: Buffer, envelope: { from: string; to?: string }, tamper: Partial<Record<keyof typeof INBOUND_HEADERS, string>> = {}) {
-  const env = { ts: String(h.clock.now.getTime()), from: envelope.from, to: envelope.to ?? 'receipts@inbox.mtb3a.com', size: String(raw.byteLength), messageIdHash: messageIdHashOf(`<${randomUUID()}@x>`) };
+  const env = { ts: String(h.clock.now.getTime()), from: envelope.from, to: envelope.to ?? 'receipts@mtb3a.cloud', size: String(raw.byteLength), messageIdHash: messageIdHashOf(`<${randomUUID()}@x>`) };
   const headers: Record<string, string> = {
     'content-type': 'message/rfc822',
     [INBOUND_HEADERS.ts]: env.ts,
@@ -179,6 +181,81 @@ describe('MUT-1073 filing', () => {
     const notices = h.outbox.list({ to: p.email }).slice(before);
     // The account's language (Arabic first): copy deck §9.5.
     expect(notices.map((m) => m.subject)).toEqual(['الإيصالات بالبريد في برامج الاشتراك المدفوعة']);
+  });
+});
+
+describe('Basel 2026-12-06: a Malafat-connected profile files emailed receipts like Business', () => {
+  it('a verified sender on a Malafat-connected profile: the forward files, no no-plan notice', async () => {
+    const { h, dispatcher, store } = setup();
+    const p = await signedIn(h, 'SOLO');
+    await verifiedSender(h, p, 'alice@gmail.com');
+    // The payer's plan lapses, and the profile is connected to Malafat (which bills this itself).
+    expect((await h.app.request(`/admin/v1/billing/grants/${p.grantId}`, { method: 'DELETE', headers: ADMIN })).status).toBe(200);
+    await store.integrations.connect({ organizationId: p.organizationId, provider: 'MALAFAT', externalTenantId: 't-malafat-inbound', displayName: 'Firm', connectedByApiKeyId: null, at: h.clock.now } as Loose);
+    const before = h.outbox.list({ to: p.email }).length;
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(1);
+    expect(h.outbox.list({ to: p.email }).slice(before)).toEqual([]);
+  });
+});
+
+describe('MUT-1304 the account email is a sender at intake, without opening the screen', () => {
+  /** A person whose sign-in email is `email`, a grant for the plan, the address verified, and no sender row at all. */
+  async function account(h: Harness, email: string, opts: { verified?: boolean; tier?: 'SOLO' | null } = {}) {
+    const created = await provisionUser(h.app, { email, displayName: 'Alice', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    const id = created.user.id as string;
+    if (opts.tier !== null) expect((await h.app.request('/admin/v1/billing/grants', json({ userId: id, tier: 'SOLO', reason: 'MUT-1304 test' }, ADMIN))).status).toBe(201);
+    if (opts.verified !== false) (h.store as unknown as { people: Map<string, { emailVerifiedAt: Date | null }> }).people.get(id)!.emailVerifiedAt = h.clock.now;
+    return id;
+  }
+
+  it('a forward from the sign-in email files although the person never opened Receipts by email', async () => {
+    const { h, dispatcher, store } = setup();
+    const id = await account(h, 'alice@gmail.com');
+    expect(await store.receiptEmailSenders.listForUser(id)).toEqual([]);
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(1);
+    const senders = await store.receiptEmailSenders.listForUser(id);
+    expect(senders).toHaveLength(1);
+    expect(senders[0]).toMatchObject({ isAccountEmail: true, status: 'VERIFIED' });
+  });
+
+  it('an unverified sign-in email is still unknown', async () => {
+    const { h, dispatcher, store } = setup();
+    const id = await account(h, 'alice@gmail.com', { verified: false });
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(0);
+    expect(await store.receiptEmailSenders.listForUser(id)).toEqual([]);
+  });
+
+  it('a person without the door (no email_receipts grant while stage 2) gets no sender row and nothing files', async () => {
+    const { h, dispatcher, store } = setup({ on: true, allPaid: false });
+    const id = await account(h, 'alice@gmail.com');
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(0);
+    expect(await store.receiptEmailSenders.listForUser(id)).toEqual([]);
+  });
+
+  it('an address that is not any account\'s sign-in email is still unknown', async () => {
+    const { h, dispatcher, store } = setup();
+    await account(h, 'someone-else@gmail.com');
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(0);
+  });
+
+  it('another account\'s verified sender for that address still wins', async () => {
+    const { h, dispatcher, store } = setup();
+    const owner = await signedIn(h, 'SOLO');
+    await verifiedSender(h, owner, 'alice@gmail.com');
+    await account(h, 'alice@gmail.com');
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect(await store.inboundEmails.listForUser(owner.id, 20)).toHaveLength(1);
   });
 });
 
@@ -303,5 +380,115 @@ describe('MUT-1073 the store\'s file transaction', () => {
 describe('MUT-1073 quarantine', () => {
   it('names the quarantine object by the id the task carries', () => {
     expect(inboundQuarantineKey('abc')).toBe('inbound/quarantine/abc.eml');
+  });
+});
+
+/**
+ * MUT-1074: a real Amazon / eBay order email (anonymised, `shop-mail/`) forwarded by a verified sender, through
+ * dev-inbound (From trusted, no DNS). Confirmations file with the shop's fields; an eBay shipping update files nothing.
+ */
+describe('MUT-1074 shop order emails', () => {
+  const SHOP_FIXTURES = join(here, '../email/inbound/__tests__/fixtures/shop-mail');
+  function forwarded(name: string): Buffer {
+    const meta = JSON.parse(readFileSync(join(SHOP_FIXTURES, `${name}.json`), 'utf8')) as { from: string; subject: string; date: string };
+    const text = htmlToText(readFileSync(join(SHOP_FIXTURES, `${name}.html`), 'utf8'));
+    return Buffer.from(
+      ['From: Alice <alice@gmail.com>', 'To: receipts@mtb3a.cloud', `Subject: Fwd: ${meta.subject}`, 'Date: Tue, 1 Dec 2026 09:00:00 +0200', `Message-ID: <${randomUUID()}@x>`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', '', '---------- Forwarded message ---------', `From: ${meta.from}`, `Date: ${meta.date}`, `Subject: ${meta.subject}`, 'To: Alice <alice@gmail.com>', '', text].join('\r\n'),
+    );
+  }
+  const devInbound = (h: Harness, raw: Buffer) => h.app.request('/admin/v1/dev-inbound?from=alice%40gmail.com', { method: 'POST', headers: { ...ADMIN, 'content-type': 'message/rfc822' }, body: raw });
+
+  it('an eBay order confirmation files with the charged total, eBay as vendor and its order number; the same order again files once', async () => {
+    const { h, store } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'alice@gmail.com');
+    expect((await devInbound(h, forwarded('ebay-ordered-en-1'))).status).toBe(200);
+    const [receipt] = [...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL') as Array<{ suggested?: { totalMinor?: { value: string }; vendorName?: { value: string }; documentNumber?: { value: string } } }>;
+    expect(receipt?.suggested?.totalMinor?.value).toBe('4441');
+    expect(receipt?.suggested?.vendorName?.value).toBe('eBay');
+    expect(receipt?.suggested?.documentNumber?.value).toBe('27-00001-00001');
+    await devInbound(h, forwarded('ebay-ordered-en-1'));
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(1);
+  });
+
+  it('an eBay order update (shipped) files nothing and shows as not a purchase', async () => {
+    const { h, store } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'alice@gmail.com');
+    await devInbound(h, forwarded('ebay-shipped-en-1'));
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(0);
+    expect((await arrivals(h, p.token)).map((a) => a.outcome)).toEqual(['not_a_purchase']);
+  });
+
+  it('an Amazon order confirmation files with the order total and Amazon as vendor', async () => {
+    const { h, store } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'alice@gmail.com');
+    await devInbound(h, forwarded('amazon-ordered-en-1'));
+    const [receipt] = [...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL') as Array<{ suggested?: { totalMinor?: { value: string }; vendorName?: { value: string }; currency?: { value: string } } }>;
+    expect(receipt?.suggested).toMatchObject({ totalMinor: { value: '6936' }, vendorName: { value: 'Amazon' }, currency: { value: 'USD' } });
+  });
+});
+
+const original = (h: Harness, id: string, p: { token: string; organizationId: string }) => h.app.request(`/v1/receipts/${id}/original-email`, { headers: withSession(p.token, { ...SAME_ORIGIN, 'x-mutaba3a-profile': p.organizationId }) });
+
+describe('MUT-1143 the original email behind a receipt', () => {
+  async function filedReceipt(h: Harness, dispatcher: InlineInboundDispatcher, store: MemoryLedgerStore, email = 'alice@gmail.com') {
+    const p = await signedIn(h);
+    await verifiedSender(h, p, email);
+    expect((await deliver(h, fixture('manual-gmail'), { from: email })).status).toBe(202);
+    await dispatcher.drain();
+    const [id] = [...emailReceipts(store).entries()].find(([, r]) => r.source === 'EMAIL')!;
+    return { p, id };
+  }
+
+  it('the owner gets a signed PDF URL, drawn once and kept beside the .eml', async () => {
+    const { h, dispatcher, store, storage } = setup();
+    const { p, id } = await filedReceipt(h, dispatcher, store);
+    const res = await original(h, id, p);
+    expect(res.status).toBe(200);
+    const body = await read(res);
+    expect(body).toMatchObject({ mimeType: 'application/pdf', filename: 'original-email.pdf' });
+    expect(body.url).toContain(`org/${p.organizationId}/inbound-emails/`);
+    expect(body.url).toContain('.view.pdf');
+    const viewKey = [...storage.objects.keys()].find((k) => k.endsWith('.view.pdf'))!;
+    expect(Buffer.from(storage.contents.get(viewKey)!).subarray(0, 5).toString()).toBe('%PDF-');
+    const generation = storage.objects.get(viewKey)!.generation;
+    expect((await original(h, id, p)).status).toBe(200);
+    expect(storage.objects.get(viewKey)!.generation).toBe(generation);
+  });
+
+  it('another person, or no one signed in, gets 404 or 401', async () => {
+    const { h, dispatcher, store } = setup();
+    const { id } = await filedReceipt(h, dispatcher, store);
+    const other = await signedIn(h);
+    expect((await original(h, id, other)).status).toBe(404);
+    expect((await h.app.request(`/v1/receipts/${id}/original-email`, { headers: { 'x-mutaba3a-profile': other.organizationId } })).status).toBe(401);
+  });
+
+  it('a receipt that was uploaded has no original email', async () => {
+    const { h, dispatcher, store } = setup();
+    const { p, id } = await filedReceipt(h, dispatcher, store);
+    emailReceipts(store).get(id)!.source = 'UPLOAD';
+    expect((await original(h, id, p)).status).toBe(404);
+  });
+
+  it('404 once the kept email is gone', async () => {
+    const { h, dispatcher, store, storage } = setup();
+    const { p, id } = await filedReceipt(h, dispatcher, store);
+    for (const k of [...storage.objects.keys()]) {
+      if (!k.endsWith('.eml')) continue;
+      storage.objects.delete(k);
+      storage.contents.delete(k);
+    }
+    expect((await original(h, id, p)).status).toBe(404);
+  });
+
+  it('404 while EMAIL_RECEIPTS is off', async () => {
+    const on = setup();
+    const { id } = await filedReceipt(on.h, on.dispatcher, on.store);
+    const off = setup({ on: false, allPaid: false });
+    const p = await signedIn(off.h);
+    expect((await original(off.h, id, p)).status).toBe(404);
   });
 });

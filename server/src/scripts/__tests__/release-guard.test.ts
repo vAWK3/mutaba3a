@@ -112,7 +112,7 @@ function projectGuard(project: string, env: Record<string, string | undefined> =
   const file = join(dir, 'gcp.json');
   writeFileSync(file, config ?? JSON.stringify({ production: { project: 'mtb3a-production', legacyProject: 'malafat-production' } }));
   const cmd = `die() { echo "$*" >&2; exit 1; }; warn() { echo "$*" >&2; }; source "${LIB}" && guard_project_release "${project}"`;
-  const e: NodeJS.ProcessEnv = { ...process.env, GCP_CONFIG: file, LEGACY_STACK: undefined, ENVIRONMENT: undefined, ...env };
+  const e: NodeJS.ProcessEnv = { ...process.env, GCP_CONFIG: file, LEGACY_STACK: undefined, PREVIOUS_STACK: undefined, ENVIRONMENT: undefined, ...env };
   for (const [k, v] of Object.entries(e)) if (v === undefined) delete e[k];
   const r = spawnSync('bash', ['-euo', 'pipefail', '-c', cmd], { cwd: dir, encoding: 'utf-8', env: e });
   return { status: r.status, err: r.stderr };
@@ -146,9 +146,81 @@ describe('guard_project_release (MUT-487)', { timeout: 30_000 }, () => {
     expect(projectGuard('mtb3a-production', {}, '{"production":{}}').err).toMatch(/names no project for production/);
   });
 
-  it('the repo\'s config/gcp.json names mtb3a-production, with malafat-production as the legacy project', () => {
+  it('the repo\'s config/gcp.json names mtb3a-production, with malafat-production as the forwarder project (MUT-1119 list)', () => {
     const config = JSON.parse(readFileSync(resolve(process.cwd(), '../config/gcp.json'), 'utf-8'));
-    expect(config.production).toMatchObject({ project: 'mtb3a-production', legacyProject: 'malafat-production' });
+    expect(config.production).toMatchObject({ project: 'mtb3a-production', legacy: [{ project: 'malafat-production', role: 'forwarder' }] });
+    expect(config.production).not.toHaveProperty('legacyProject');
+    expect(config.production).not.toHaveProperty('legacyRegion');
+  });
+
+  it('reads MUT-487\'s legacyProject key as the forwarder entry, so an older config still guards the same way', () => {
+    expect(projectGuard('malafat-production', { LEGACY_STACK: '1' }).status).toBe(0);
+    expect(projectGuard('malafat-production', { PREVIOUS_STACK: '1' }).err).toMatch(/use LEGACY_STACK=1 for it/);
+  });
+});
+
+/**
+ * MUT-1119 (ADR-433): config/gcp.json's `legacy` list names both old projects during the me-west1 move: the forwarder
+ * (malafat-production, LEGACY_STACK=1) and the previous project (mtb3a-production, the rollback source, PREVIOUS_STACK=1).
+ * Each flag reaches its own project only; neither reaches the live one; both together are refused.
+ */
+const TWO_LEGACY = JSON.stringify({
+  production: {
+    project: 'mtb3a-production-il',
+    region: 'me-west1',
+    cutover: 'done',
+    legacy: [
+      { project: 'malafat-production', region: 'me-west1', role: 'forwarder' },
+      { project: 'mtb3a-production', region: 'europe-west1', role: 'previous' },
+    ],
+  },
+});
+
+describe('guard_project_release with two legacy projects (MUT-1119)', { timeout: 30_000 }, () => {
+  const guard2 = (project: string, env: Record<string, string> = {}) => projectGuard(project, env, TWO_LEGACY);
+
+  it('lets the live project through with no flag, and refuses either flag aimed at it', () => {
+    expect(guard2('mtb3a-production-il').status).toBe(0);
+    expect(guard2('mtb3a-production-il', { LEGACY_STACK: '1' }).err).toMatch(/LEGACY_STACK=1 is for the old project malafat-production, but GCP_PROJECT_ID is mtb3a-production-il, the live one/);
+    expect(guard2('mtb3a-production-il', { PREVIOUS_STACK: '1' }).err).toMatch(/PREVIOUS_STACK=1 is for the previous project mtb3a-production, but GCP_PROJECT_ID is mtb3a-production-il, the live one/);
+  });
+
+  it('the forwarder project needs LEGACY_STACK=1, and PREVIOUS_STACK=1 doesn\'t reach it', () => {
+    expect(guard2('malafat-production').err).toMatch(/malafat-production is MTB3A's old project; production runs in mtb3a-production-il/);
+    const ok = guard2('malafat-production', { LEGACY_STACK: '1' });
+    expect(ok.status).toBe(0);
+    expect(ok.err).toMatch(/LEGACY_STACK=1: acting on the OLD project malafat-production/);
+    const wrong = guard2('malafat-production', { PREVIOUS_STACK: '1' });
+    expect(wrong.status).not.toBe(0);
+    expect(wrong.err).toMatch(/malafat-production is the forwarder project: use LEGACY_STACK=1/);
+  });
+
+  it('the previous project needs PREVIOUS_STACK=1, and LEGACY_STACK=1 doesn\'t reach it', () => {
+    const refused = guard2('mtb3a-production');
+    expect(refused.status).not.toBe(0);
+    expect(refused.err).toMatch(/mtb3a-production is MTB3A's previous project; production runs in mtb3a-production-il .*PREVIOUS_STACK=1 and previous.tfvars/);
+    const ok = guard2('mtb3a-production', { PREVIOUS_STACK: '1' });
+    expect(ok.status).toBe(0);
+    expect(ok.err).toMatch(/PREVIOUS_STACK=1: acting on the PREVIOUS project mtb3a-production/);
+    const wrong = guard2('mtb3a-production', { LEGACY_STACK: '1' });
+    expect(wrong.status).not.toBe(0);
+    expect(wrong.err).toMatch(/mtb3a-production is the previous project: use PREVIOUS_STACK=1/);
+  });
+
+  it('refuses both flags at once, and any project the list doesn\'t name', () => {
+    for (const p of ['mtb3a-production-il', 'malafat-production', 'mtb3a-production']) {
+      const r = guard2(p, { LEGACY_STACK: '1', PREVIOUS_STACK: '1' });
+      expect(r.status).not.toBe(0);
+      expect(r.err).toMatch(/name two stacks; set one/);
+    }
+    expect(guard2('someone-else', { PREVIOUS_STACK: '1' }).err).toMatch(/someone-else is not MTB3A's production project \(mtb3a-production-il/);
+  });
+
+  it('refuses a list with two entries of the same role rather than pick one', () => {
+    const twice = JSON.stringify({ production: { project: 'a', legacy: [{ project: 'b', role: 'previous' }, { project: 'c', role: 'previous' }] } });
+    const r = projectGuard('b', { PREVIOUS_STACK: '1' }, twice);
+    expect(r.status).not.toBe(0);
+    expect(r.err).toMatch(/could not read .*two legacy entries with role previous/);
   });
 });
 
@@ -158,7 +230,7 @@ describe('guard_project_release (MUT-487)', { timeout: 30_000 }, () => {
  * release whose GCP_REGION or tfvars `region` disagrees with it is refused before anything is built or applied.
  */
 const REGIONS = { project: 'mtb3a-production', region: 'europe-west1', legacyProject: 'malafat-production', legacyRegion: 'me-west1' };
-function regionGuard(project: string, region: string, tfvars: string | null, production: Record<string, string> = REGIONS) {
+function regionGuard(project: string, region: string, tfvars: string | null, production: Record<string, unknown> = REGIONS) {
   const file = join(dir, 'gcp.json');
   writeFileSync(file, JSON.stringify({ production }));
   const vars = join(dir, 'stack.tfvars');
@@ -204,7 +276,16 @@ describe('guard_region_release (MUT-523)', { timeout: 30_000 }, () => {
 
   it('the repo\'s config/gcp.json puts mtb3a-production in europe-west1 and malafat-production in me-west1 (Basel, 2026-10-30)', () => {
     const config = JSON.parse(readFileSync(resolve(process.cwd(), '../config/gcp.json'), 'utf-8'));
-    expect(config.production).toMatchObject(REGIONS);
+    expect(config.production).toMatchObject({ project: 'mtb3a-production', region: 'europe-west1', legacy: [{ project: 'malafat-production', region: 'me-west1', role: 'forwarder' }] });
+  });
+
+  it('MUT-1119: reads each legacy entry\'s region, so the forwarder and the previous project are each held to their own', () => {
+    const two = JSON.parse(TWO_LEGACY).production;
+    expect(regionGuard('mtb3a-production-il', 'me-west1', 'region = "me-west1"\n', two).out).toContain('PASSED');
+    expect(regionGuard('malafat-production', 'me-west1', 'region = "me-west1"\n', two).out).toContain('PASSED');
+    expect(regionGuard('mtb3a-production', 'europe-west1', 'region = "europe-west1"\n', two).out).toContain('PASSED');
+    expect(regionGuard('mtb3a-production', 'me-west1', 'region = "me-west1"\n', two).err).toMatch(/config\/gcp.json puts mtb3a-production in europe-west1/);
+    expect(regionGuard('mtb3a-production-il', 'me-west1', 'region = "europe-west1"\n', two).err).toMatch(/sets region = "europe-west1", but config\/gcp.json puts mtb3a-production-il in me-west1/);
   });
 
   it('deploy.sh checks the region right after the project, before a rollback or any terraform', () => {
@@ -247,16 +328,19 @@ describe('deploy.sh calls the guard before every step that can move or reopen an
     expect(src).not.toMatch(/cmek/i);
   });
 
-  it('LEGACY_STACK=1 reads legacy.tfvars and the new project production.tfvars, never the other way round (AM8)', () => {
+  it('LEGACY_STACK=1 reads legacy.tfvars, PREVIOUS_STACK=1 previous.tfvars and the live project production.tfvars, never the other way round (AM8, MUT-1119)', () => {
     const resolveTfvars = (env: Record<string, string>) =>
-      spawnSync('bash', ['-c', `ENVIRONMENT=production; ${/^LEGACY_STACK=.*\nTFVARS_FILE=.*\n.*legacy\.tfvars.*$/m.exec(readFileSync(DEPLOY, 'utf-8'))?.[0]}
+      spawnSync('bash', ['-c', `ENVIRONMENT=production; LEGACY_STACK="\${LEGACY_STACK:-0}"; PREVIOUS_STACK="\${PREVIOUS_STACK:-0}"
+${/^TFVARS_FILE=.*\n.*legacy\.tfvars.*\n.*previous\.tfvars.*$/m.exec(readFileSync(DEPLOY, 'utf-8'))?.[0]}
 echo "$TFVARS_FILE"`], {
         encoding: 'utf-8',
         env: { PATH: process.env.PATH, ...env },
       }).stdout.trim();
     expect(resolveTfvars({})).toBe('production.tfvars');
     expect(resolveTfvars({ LEGACY_STACK: '1' })).toBe('legacy.tfvars');
+    expect(resolveTfvars({ PREVIOUS_STACK: '1' })).toBe('previous.tfvars');
     expect(resolveTfvars({ LEGACY_STACK: '1', TFVARS_FILE: 'other.tfvars' })).toBe('other.tfvars');
+    expect(resolveTfvars({ PREVIOUS_STACK: '1', TFVARS_FILE: 'other.tfvars' })).toBe('other.tfvars');
   });
 });
 

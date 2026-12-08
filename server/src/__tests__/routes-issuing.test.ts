@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FEATURES } from '../features.js';
 import { SESSION_ONLY_ENTITY_TYPES } from '../routes/audit.js';
+import { reroleMember } from './helpers/roles.js';
 import { ADMIN, issuingHarness, businessOf, idem, json, person, read, shared, type AccountantHarness, type Person } from './helpers/accountants.js';
 
 /**
@@ -225,6 +226,33 @@ describe('issuing routes (MUT-568)', () => {
     const acc = await shared(h, w.owner, w.profileId);
     expect((await h.app.request('/v1/issued-documents', { headers: acc.on(w.profileId) })).status).toBe(200);
     expect((await issue(h, acc.on(w.profileId), invoiceBody(w.customerId))).status).toBe(403);
+  });
+
+  it('MUT-1260: a bookkeeper issues, prints the original and cancels a payment request; a submitter does none of it; settings stay the owner’s', async () => {
+    const h = issuingHarness();
+    const w = await invoicing(h);
+    const member = async (role: 'BOOKKEEPER' | 'SUBMITTER') => {
+      const p = await person(h);
+      await h.store.memberships.grant(p.userId, w.profileId, h.now());
+      await reroleMember(h.store, p.userId, w.profileId, role);
+      return p.on(w.profileId);
+    };
+    const bookkeeper = await member('BOOKKEEPER');
+    const submitter = await member('SUBMITTER');
+    const cancel = (id: string, headers: Record<string, string>) => h.app.request(`/v1/issued-documents/${id}/cancel`, json({ reason: 'sent twice' }, { ...headers, ...idem() }));
+
+    const pr = await read(await issue(h, bookkeeper, invoiceBody(w.customerId, { docType: 'PAYMENT_REQUEST' })));
+    expect(pr).toMatchObject({ docType: 'PAYMENT_REQUEST' });
+    expect((await h.app.request(`/v1/issued-documents/${pr.id}/pdf`, json({ channel: 'DOWNLOAD' }, { ...bookkeeper, ...idem() }))).status).toBe(200);
+    expect((await cancel(pr.id, submitter)).status).toBe(403);
+    expect((await issue(h, submitter, invoiceBody(w.customerId))).status).toBe(403);
+
+    const done = await cancel(pr.id, bookkeeper);
+    expect(done.status).toBe(200);
+    expect((await read(done)).paymentRequest).toMatchObject({ status: 'CANCELLED', cancellation: { displayNumber: 'CX-0001' } });
+
+    expect((await h.app.request('/v1/issuer', json(ISSUER, bookkeeper, 'PUT'))).status).toBe(403);
+    expect((await read(await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, bookkeeper, 'PUT')))).error.details.reason).toBe('NOT_OWNER');
   });
 
   it('prices that include VAT: the customer pays exactly the typed total; a line may be exempt (V1-a)', async () => {

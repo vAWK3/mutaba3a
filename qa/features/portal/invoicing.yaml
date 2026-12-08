@@ -1,6 +1,6 @@
 app: portal
 area: invoicing
-title: Issuing documents — the invoicing setup (You › Profiles › Invoicing)
+title: Issuing documents — the invoicing setup (the profile chip's sheet › Invoicing)
 tier: secondary
 # MUT-646 (epic MUT-566, round 3 variant 2): the letterhead is the map of the setup. Its five numbered regions are the
 # steps (details, logo, defaults, numbering, Tax Authority); each saves on its own; issuing waits for the details and
@@ -25,9 +25,9 @@ features:
     tier: secondary
     tickets: [MUT-646]
     paths:
-      - src/hosted/pages/you/YouProfiles.tsx
+      - src/hosted/shell/ProfileSheet.tsx
     steps:
-      - Open You › Profiles on Nour Studio and choose Invoicing
+      - Open the profile chip's sheet on Nour Studio and choose Invoicing
       - Read the three cards and choose Begin setup
       - Type the company number; the registry fills the legal name and address; choose Next
       - Choose a PNG logo, then Next
@@ -47,12 +47,12 @@ features:
     tier: secondary
     tickets: [MUT-646]
     paths:
-      - src/hosted/pages/you/YouProfiles.tsx
+      - src/hosted/shell/ProfileSheet.tsx
     steps:
-      - Open You › Profiles on a server where issuing is off for the person
+      - Open the profile chip's sheet on a server where issuing is off for the person
       - Open the invoicing page's address directly
     expect:
-      - There is no Invoicing row, and the page's address sends the person back to You › Profiles
+      - There is no Invoicing row, and the page's address sends the person back to the profile chip's sheet
   - id: issue-invoice
     title: Issue a tax invoice, then a receipt for part of it and a credit note, each final and numbered (MUT-570)
     tier: core
@@ -117,14 +117,14 @@ features:
     steps:
       - Open Owed on Nour Studio (issuing on) and choose Attach on Client 1's entry
       - Choose the invoice's PDF, correct the number to 3382 and the total to 1,450
-      - Attach, then open it from the entry's "Issued elsewhere" badge and open its file
+      - Attach, then open it from the entry's invoice-number badge and open its file
       - On Paid, drop a PDF on the Received row and attach it
       - Remove that one; open Owed in Arabic
     expect:
       - The Document column offers Attach on an entry the person recorded, and nothing on an Owed MTB3A issued the document for
       - The reader fills the number (3381), date (2026-10-12) and total (1,500.00); every field can be corrected; the drawer says MTB3A neither numbers it nor puts it in the uniform file
       - A total that differs from the entry's is said, and Attach still works
-      - The entry shows "Issued elsewhere"; it opens with "Invoice 3382" and its date, its file opens, and it says MTB3A issues no document for the entry while it is attached
+      - The entry shows "Invoice 3382"; it opens with "Invoice 3382" and its date, its file opens, and it says MTB3A issues no document for the entry while it is attached
       - A file dropped on a Received row is read and attached the same way (entryKind RECEIVED)
       - After Remove the row offers Attach again; in Arabic the badge reads صادرة من جهة أخرى, right to left, with no sideways scroll
   - id: offer-after-save
@@ -209,6 +209,33 @@ features:
       - On a profile with no documents, open You › Invoicing and Download the file for last year
     expect:
       - The file downloads, and the card says there are no documents in these dates and the file is still valid (opening and closing records only)
+  - id: uniform-file-send
+    title: Send the uniform file's INI and BKM to the Tax Authority from the uniform-file card, only when connected; its answer reads Uploaded, then Approved (MUT-1321)
+    tier: secondary
+    tickets: [MUT-1321]
+    paths:
+      - src/hosted/pages/invoicing/UniformFileSend.tsx
+      - src/hosted/pages/invoicing/UniformFileExport.tsx
+      - src/hosted/pages/invoicing/uniform-file.css
+    steps:
+      - Open You › Invoicing on a profile not connected to the Tax Authority
+      - Open it on a connected profile and tap Send to the Tax Authority
+      - Open it again after the Tax Authority approved
+    expect:
+      - Not connected: Download only, no Send and no call to the Tax Authority
+      - Connected: Send sits beside Download; one tap sends the range and lists it as Uploaded; no token or signed link appears in the page
+      - After approval the list reads Approved
+  - id: uniform-file-send-refused
+    title: A send the Tax Authority refuses (too large, no permission, no requirement) says so in place (MUT-1321)
+    tier: secondary
+    tickets: [MUT-1321]
+    paths:
+      - src/hosted/pages/invoicing/UniformFileSend.tsx
+    steps:
+      - Tap Send to the Tax Authority when the Tax Authority refuses as too large
+      - The same when it refuses for no permission, and when no file is required
+    expect:
+      - Each refusal shows its own sentence in the card and nothing is listed as sent
   - id: to-issue-issue-all
     title: Home's To issue count opens the documents due by client; Issue all issues one client's documents
     tier: secondary
@@ -354,7 +381,7 @@ features:
     paths:
       - src/hosted/pages/invoicing/InvoicingSteps.tsx
     steps:
-      - As a Starter person, open You › Profiles › Invoicing on Nour Studio and choose step 5, the Tax Authority
+      - As a Starter person, open the profile chip's sheet › Invoicing on Nour Studio and choose step 5, the Tax Authority
       - Choose Upgrade to Solo
       - As a Starter person whose connection was made on a paid plan, open step 5 again
       - Choose Disconnect
@@ -372,7 +399,7 @@ features:
     paths:
       - src/hosted/pages/invoicing/InvoicingSteps.tsx
     steps:
-      - As a Solo person, open You › Profiles › Invoicing on Nour Studio and choose step 5, the Tax Authority
+      - As a Solo person, open the profile chip's sheet › Invoicing on Nour Studio and choose step 5, the Tax Authority
       - Choose Connect to the Tax Authority and approve on its site
       - Open Issue a document, choose Client 1 and a line of 6,000, and Issue
     expect:
@@ -427,3 +454,60 @@ features:
       - Open Business details from the letterhead
     expect:
       - The Country field shows Israel, disabled, with the line that the country can't be changed after the first document
+  - id: issues-elsewhere-on
+    title: Turn on «We issue invoices in another system»; Home, Owed and Documents stop offering to issue, Attach stays (MUT-1296)
+    tier: secondary
+    tickets: [MUT-1296]
+    paths:
+      - src/hosted/pages/invoicing/IssuesElsewhereSection.tsx
+      - src/hosted/pages/invoicing/InvoicingSetupPage.tsx
+      - src/hosted/components/InvoicingEntryRow.tsx
+      - src/hosted/data/issuingQueries.ts
+      - src/hosted/pages/home/HomeTodo.tsx
+      - src/hosted/pages/views/issuedTabs.ts
+      - src/hosted/pages/views/DocumentsDuePage.tsx
+      - src/hosted/pages/views/ReceivablesList.tsx
+      - src/hosted/pages/views/PaymentsList.tsx
+      - src/hosted/components/DocumentsPreferenceField.tsx
+      - server/src/issuing/documents-due.ts
+      - server/src/routes/profiles.ts
+    steps:
+      - Nour Studio has invoicing set up and two Owed due a tax invoice
+      - Open the profile chip's sheet › Invoicing and turn on «We issue invoices in another system»
+      - Open Home
+      - Open Owed
+      - Open Documents
+    expect:
+      - The switch turns on and PATCH /v1/profiles/{id} carries issuesInvoicesElsewhere true with If-Match
+      - Home has no To issue group
+      - The Owed rows have no Issue tax invoice and no Not for invoice; Attach invoice is still on each row
+      - Documents has no To issue tab
+  - id: issues-elsewhere-no-offer
+    title: Saving income while «We issue invoices in another system» is on offers no Issue and no setup hint (MUT-1296)
+    tier: secondary
+    tickets: [MUT-1296]
+    paths:
+      - src/hosted/data/issuedQueries.ts
+      - src/hosted/components/setupHint.ts
+      - src/hosted/data/issuingQueries.ts
+    steps:
+      - With the switch on, add an Owed of 1,000 for Client 1 and save
+    expect:
+      - The save toast says Saved, with no Issue a tax invoice and no Finish setting up invoicing
+  - id: issues-elsewhere-off
+    title: Turn «We issue invoices in another system» off again; To issue and Issue tax invoice come back (MUT-1296)
+    tier: secondary
+    tickets: [MUT-1296]
+    paths:
+      - src/hosted/pages/invoicing/IssuesElsewhereSection.tsx
+      - src/hosted/pages/home/HomeTodo.tsx
+      - src/hosted/pages/views/ReceivablesList.tsx
+      - server/src/issuing/documents-due.ts
+    steps:
+      - With the switch on, open the profile chip's sheet › Invoicing and turn it off
+      - Open Home
+      - Open Owed
+    expect:
+      - The switch turns off and PATCH carries issuesInvoicesElsewhere false
+      - Home shows To issue with 2 documents
+      - Issue tax invoice is back on both Owed rows

@@ -1,5 +1,7 @@
 import type { Logger } from '../logger.js';
 import type { LedgerStore, PushDeviceRecord, PushEnvironment, PushPlatform, UserLocale } from '../repositories/ports.js';
+import { momentEntry } from '../moments/catalog.js';
+import { recordServerPush, serverEventId } from '../moments/ledger.js';
 import { renderPush } from './messages.js';
 import type { PushKind, PushRequest, PushSender, PushSendResult } from './ports.js';
 
@@ -60,6 +62,17 @@ export function createPushService(deps: { store: LedgerStore; sender: PushSender
     return { results, removed: gone.length > 0 ? await store.pushDevices.removeByIds(gone) : 0 };
   }
 
+  /** MUT-1247: one `sent` row per send that reached a phone (not per phone), idempotent by moment, person and key. Best effort. */
+  async function recordSent(userId: string, request: PushRequest, now: Date): Promise<void> {
+    const entry = momentEntry(request.momentId!);
+    if (!entry) {
+      logger.warn({ event: 'push_moment_unknown', momentId: request.momentId }, 'push moment is not in the catalog; no ledger row');
+      return;
+    }
+    const clientEventId = serverEventId('push', entry.id, userId, request.eventKey ?? now.toISOString().slice(0, 10));
+    await recordServerPush(store, { userId, entry, at: now, clientEventId }, logger);
+  }
+
   return {
     enabled: true,
     async notifyUser(userId, request, now) {
@@ -71,6 +84,7 @@ export function createPushService(deps: { store: LedgerStore; sender: PushSender
         summary.sent = results.filter((r) => r.outcome === 'sent').length;
         summary.failed = results.filter((r) => r.outcome === 'failed').length;
         summary.removed = removed;
+        if (summary.sent > 0 && request.momentId) await recordSent(userId, request, now);
       } catch (err) {
         logger.warn({ err, event: 'push_failed' }, 'push not sent');
         summary.failed += 1;

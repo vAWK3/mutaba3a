@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { I18nProvider } from '../../../lib/i18n/core';
 import { DecimalAmount, formatDecimal, isZeroDecimal } from '../DecimalAmount';
-import { formatDay, formatInstant, formatSize, MONEY_DATE_FLOOR_DAYS, moneyDateCeiling, moneyDateFloor, owedDefaultDueDate, todayInZone, todayLocalISO } from '../dates';
+import { formatDay, formatInstant, formatInstantTime, formatSize, MONEY_DATE_FLOOR_DAYS, moneyDateCeiling, moneyDateFloor, owedDefaultDueDate, todayInZone, todayLocalISO } from '../dates';
 
 describe('formatDecimal', () => {
   it.each([
@@ -59,6 +59,16 @@ describe('dates', () => {
 
   it('formats an instant in the viewer zone (Asia/Jerusalem under the test TZ), never the profile zone', () => {
     expect(formatInstant('2026-10-10T22:30:00Z', 'en')).toBe('Oct 11, 2026');
+  });
+
+  it('MUT-1297: formats an instant with its time in the viewer zone; nothing for nothing', () => {
+    expect(formatInstantTime('2026-10-10T22:30:00Z', 'en')).toMatch(/^Oct 11, 2026,? (at )?01:30$/);
+    // Always 24-hour (Basel, 2026-11-28): an evening time, no am/pm period in any language.
+    expect(formatInstantTime('2026-10-10T17:40:00Z', 'en')).toMatch(/20:40$/);
+    expect(formatInstantTime('2026-10-10T17:40:00Z', 'ar')).toMatch(/20:40/);
+    expect(formatInstantTime('2026-10-10T17:40:00Z', 'ar')).not.toMatch(/[صم]$/);
+    expect(formatInstantTime(null, 'en')).toBe('—');
+    expect(formatInstantTime('2026-10-10T22:30:00Z', 'ar')).not.toMatch(/[٠-٩]/);
   });
 
   it('prints dates in Arabic with Western digits', () => {

@@ -22,22 +22,16 @@ const supported = (c: string | null | undefined): Currency | null => (c && (SUPP
 const minor = (v: string | null | undefined): bigint | null => (v && MINOR.test(v) ? BigInt(v) : null);
 const text = (v: string | null | undefined): string | null => (v && v.trim() ? v.trim() : null);
 
-/** A receipt's fields, `approved ?? suggested`, any source; a blank or malformed field is unknown (plan D2). */
-export function snapReceipt(r: ExpenseReceiptRecord): SnapReceipt {
+export type ReceiptFields = Pick<SnapReceipt, 'date' | 'time' | 'totalMinor' | 'currency' | 'vendorName' | 'registrationNo' | 'documentNumber' | 'vatMinor' | 'vatRateBasisPoints'>;
+
+/** A receipt's fields, `approved ?? suggested`, any source; a blank or malformed field is unknown (plan D2). MUT-1219: the views read them the same way. */
+export function receiptFieldsOf(r: Pick<ExpenseReceiptRecord, 'approved' | 'suggested'>): ReceiptFields {
   const a = r.approved;
   const s = r.suggested;
   const date = a?.occurredOn ?? s?.date?.value ?? null;
   const time = s?.time?.value ?? null;
   const vat = s?.vatMinor?.value ?? null;
   return {
-    id: r.id,
-    version: r.version,
-    filingStatus: r.filingStatus === 'TO_REVIEW' ? 'TO_REVIEW' : 'FILED',
-    expenseId: r.expenseId,
-    billId: r.billId ?? null,
-    receivedOn: r.receivedOn,
-    createdAt: r.createdAt.toISOString(),
-    contentSha256: r.contentSha256 ?? null,
     date: date && isIsoDate(date) ? date : null,
     time: time && TIME.test(time) ? time : null,
     totalMinor: minor(a?.amountMinor ?? s?.totalMinor?.value),
@@ -47,6 +41,20 @@ export function snapReceipt(r: ExpenseReceiptRecord): SnapReceipt {
     documentNumber: text(s?.documentNumber?.value),
     vatMinor: minor(vat),
     vatRateBasisPoints: s?.vatRateBasisPoints?.value ?? null,
+  };
+}
+
+export function snapReceipt(r: ExpenseReceiptRecord): SnapReceipt {
+  return {
+    id: r.id,
+    version: r.version,
+    filingStatus: r.filingStatus === 'TO_REVIEW' ? 'TO_REVIEW' : 'FILED',
+    expenseId: r.expenseId,
+    billId: r.billId ?? null,
+    receivedOn: r.receivedOn,
+    createdAt: r.createdAt.toISOString(),
+    contentSha256: r.contentSha256 ?? null,
+    ...receiptFieldsOf(r),
   };
 }
 
