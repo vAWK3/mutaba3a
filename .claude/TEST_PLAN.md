@@ -97,6 +97,7 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 - `migration-mut1472.test.ts`: enum, table with no number/expiry/CVV column, both CHECKs, both partial unique indexes, five nullable RESTRICT FKs, nothing dropped or rewritten, purge order and anonymized creator.
 - `src/hosted/local/__tests__/paymentAccounts.test.ts`: signed out CRUD, default on an expense, last payment, snapshot format 31 and records file round trip, 30 → 31 migration; `format-fingerprint.test.ts` has the `paymentAccounts` row.
 - Release QA: none new (server only; MUT-1473 and MUT-1474 carry the flows).
+- MUT-1476: `routes-income-payment-account.test.ts` covers the account on settle, lump-sum settle and apply (kinds, default, null, archived, stranger, nothing written on a refusal); the store contract covers a captured payment with an account on memory and Postgres.
 
 ## How an expense was paid, make-bill, bill due days (MUT-1468, 2026-12-08)
 

@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — The phone's income routes name the bank account (MUT-1476, server part, API 1.338.0-mut1476)
+**Why:** MUT-1472 took `paymentAccountId` on `/v1/income` and `/v1/payments` only, so the phone's Record payment for a customer had no "Into ..." account.
+- `POST /v1/receivables/{id}/settle` and `POST /v1/receivables/settle` accept `paymentAccountId` and the payment answers with it and `paymentAccount`. CARD and BANK name a BANK account (ADR-482), CASH and CHEQUE take none, absent takes the BANK default, null names none; 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND, checked before anything is written. Rules are MUT-1472's `resolvePaymentAccount`, not new ones.
+- `POST /v1/payments/{id}/apply` accepts it too: absent keeps the account the money has, null clears it, an id must fit the payment's method; validated before the allocation, set after it (audit `payment.account_set`).
+- `settle-and-issue` does not take it (its tax-invoice path records the payment through the receipt): the schema omits the key, so it answers 422 instead of ignoring it.
+- No analytics events from the server. The phone's `payment_account_picked` (place `income`) is in contract 2.55.0 and ships with the phone part.
+- Local mode runs these routes unchanged; OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
+- **Tests:** `routes-income-payment-account.test.ts` (settle, lump sum, apply: round trip, defaults, refusals write nothing); the store contract gains a captured-payment-with-account case (memory and Postgres).
+**Files:** `server/src/routes/receivables.ts`, `server/src/schemas.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, the two test files above.
 ## 2026-12-08 — Get-the-app URL reads config/hosts.json (MUT-1419, fix)
 **Why:** `GET_APP_URL` hardcoded `https://mtb3a.com/get`, so `no-hardcoded-hosts.test.ts` (MUT-326, ADR-155) failed on mac-main.
 - `GET_APP_URL` is now the landing origin from `config/hosts.json` (via `resolveHosts`) plus `/get`; its test compares against the same derivation.

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.337.0-mut1472
+  version: 1.338.0-mut1476
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -11022,6 +11022,11 @@ components:
           $ref: "#/components/schemas/PaymentMethod"
         captureSource:
           $ref: "#/components/schemas/CaptureSource"
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476."
       additionalProperties: false
     AllocationPreviewResponse:
       type: object
@@ -16213,6 +16218,11 @@ components:
           $ref: "#/components/schemas/PaymentMethod"
         captureSource:
           $ref: "#/components/schemas/CaptureSource"
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476."
         issue:
           type: boolean
           description: Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue.
@@ -16250,6 +16260,11 @@ components:
           minItems: 1
           maxItems: 200
           description: The entries and how much of the payment goes to each, in the payment’s currency; together no more than what is unallocated (the rest stays unallocated). No entry twice.
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1476: the bank account the money went into. Absent keeps the one it has; null clears it; an id must fit the payment’s method (422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND), checked before anything is applied. Since 1.338.0-mut1476."
         issue:
           type: boolean
           description: Issue each entry’s document in the same step (default true, where invoicing is on and the money has no document yet).

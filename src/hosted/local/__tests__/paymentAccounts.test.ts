@@ -52,6 +52,18 @@ describe('MUT-1472 signed out (local mode)', () => {
     expect(((await (await call('/v1/payment-accounts?includeArchived=true')).json()) as { items: Array<{ archived: boolean }> }).items).toEqual([expect.objectContaining({ archived: true })]);
   });
 
+  it('L4: settling an Owed names the bank account (MUT-1476); a mismatch is 422', async () => {
+    const { call } = await signedOut();
+    const bank = (await (await call('/v1/payment-accounts', { method: 'POST', body: { kind: 'BANK', tail: '0042', bankCode: '12' } })).json()) as Account;
+    const client = (await (await call('/v1/customers', { method: 'POST', body: { name: 'Rami Haddad' } })).json()) as { id: string };
+    const owed = async () => ((await (await call('/v1/income', { method: 'POST', body: { kind: 'owed', amount: '100.00', currency: 'ILS', occurredOn: '2026-12-01', customerId: client.id } })).json()) as { id: string }).id;
+    const settled = await call(`/v1/receivables/${await owed()}/settle`, { method: 'POST', body: { method: 'CARD' } });
+    expect(settled.status).toBe(201);
+    expect(((await settled.json()) as { payment: { paymentAccountId: string; paymentAccount: { tail: string } } }).payment).toMatchObject({ paymentAccountId: bank.id, paymentAccount: { tail: '0042' } });
+    const refused = await call(`/v1/receivables/${await owed()}/settle`, { method: 'POST', body: { method: 'CASH', paymentAccountId: bank.id } });
+    expect(refused.status).toBe(422);
+  });
+
   it('L2: the accounts survive the snapshot round trip at format 31 and the records file', async () => {
     const { store, call, personal } = await signedOut();
     const card = (await (await call('/v1/payment-accounts', { method: 'POST', body: { kind: 'BANK', tail: '0042', bankCode: '12' } })).json()) as Account;
