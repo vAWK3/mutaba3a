@@ -153,9 +153,9 @@ describe('first visit: the welcome (MUT-513)', () => {
 
   it('a deep link while undecided goes to sign-in, keeping where it was headed', async () => {
     stubApi({ 'GET /v1/me': nobody });
-    const { router } = renderPortal(`/p/${ORG_A}/receivables`);
+    const { router } = renderPortal(`/p/${ORG_A}/owed`);
 
-    await waitFor(() => expect(locationOf(router)).toBe(`/sign-in?next=${encodeURIComponent(`/p/${ORG_A}/receivables`)}`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/sign-in?next=${encodeURIComponent(`/p/${ORG_A}/owed`)}`));
     expect(screen.queryByRole('heading', { level: 1, name: WELCOME })).toBeNull();
   });
 
@@ -353,7 +353,7 @@ describe('the shell signed out', () => {
     let payments = 0;
     useLocalRoutes({ 'GET /v1/payments': () => ok({ items: [], nextCursor: null }, 200, { 'x-count': String(++payments) }) });
     stubApi({});
-    renderPortal(`/p/${ORG_A}/payments`);
+    renderPortal(`/p/${ORG_A}/owed?view=received`);
     await waitFor(() => expect(remoteWriteHandler).not.toBeNull());
     await waitFor(() => expect(payments).toBeGreaterThan(0));
     const before = payments;
@@ -373,7 +373,7 @@ describe('the shell signed out', () => {
     });
     stubApi({});
 
-    renderPortal(`/p/${ORG_A}/payments`);
+    renderPortal(`/p/${ORG_A}/owed?view=received`);
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Couldn't save on this device");

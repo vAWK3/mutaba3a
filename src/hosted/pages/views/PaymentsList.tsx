@@ -21,7 +21,7 @@ import { useCustomerDirectory, usePayments, useProjectDirectory } from '../../da
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
-import { issueStartForDue } from './DocumentsDuePage';
+import { issueStartForDue } from './issueStartForDue';
 import { nextStepForReceived } from './incomeViews';
 import { NoMatch, ShowMore, StatusBadge } from './shared';
 import { CaptureSourceBadge } from '../../components/CaptureSourceBadge';

@@ -24,7 +24,7 @@ vi.mock('../../../content/guides', () => ({
 vi.mock('../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../analytics/portalAnalytics')>()), trackGuide: vi.fn() }));
 
 const GUIDE = FIXTURE_GUIDE as unknown as Guide;
-const PAGE = `/p/${ORG_B}/payments`;
+const PAGE = `/p/${ORG_B}/owed`;
 
 function stub(locale: 'en' | 'ar' = 'en') {
   const personal = profile({ id: ORG_B, name: 'Personal', isPersonalDefault: true, owned: true, type: 'PERSONAL', writerOfRecord: null });

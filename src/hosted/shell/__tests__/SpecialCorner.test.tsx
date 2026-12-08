@@ -51,10 +51,10 @@ describe('the ✦ Special corner', () => {
   });
 
   it('has no /special page: it opens as a key on the page it is on', async () => {
-    const { user, router } = portal(`/p/${ORG_A}/payments`);
+    const { user, router } = portal(`/p/${ORG_A}/owed`);
     await user.click(await corner());
     await screen.findByRole('menu');
-    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/payments`);
+    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/owed`);
   });
 
   it('opens Currency exchange from its row and closes', async () => {

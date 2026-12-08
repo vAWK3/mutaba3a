@@ -84,11 +84,11 @@ describe('the You page (MUT-425, MUT-1389: the person only)', () => {
 
   describe('the island (MUT-426 C3, MUT-1389)', () => {
     it('carries the section the person is in, and the part tabs pass it on', async () => {
-      const { user, router } = portal(`/p/${ORG_B}/payments`);
+      const { user, router } = portal(`/p/${ORG_B}/owed`);
       await user.click(await screen.findByRole('link', { name: 'You' }));
-      await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you/account?from=payments`));
+      await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you/account?from=owed`));
       await user.click(screen.getByRole('link', { name: 'Notifications' }));
-      await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you/notifications?from=payments`));
+      await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you/notifications?from=owed`));
       expect(screen.getByRole('link', { name: 'Notifications' })).toHaveAttribute('aria-current', 'page');
       expect(screen.getByRole('link', { name: 'You' })).toHaveAttribute('aria-current', 'page');
     });

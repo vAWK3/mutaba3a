@@ -88,7 +88,7 @@ describe('destination pages', () => {
   it.each([
     ['', 'Home'],
     ['/owed', 'Income'],
-    ['/payments', 'Money in'],
+    ['/owed?view=received', 'Income'],
     ['/expenses', 'Expenses'],
     ['/expenses/groups', 'Expenses'],
     ['/clients', 'Clients'],
@@ -98,16 +98,7 @@ describe('destination pages', () => {
   });
 
   it.each([
-    ['/owed', 'More in Income', 'Owed', '/receivables'],
-  ])('/p/:id%s links one level in', async (suffix, navName, row, target) => {
-    const { user, router } = portal(`/p/${ORG_A}${suffix}`);
-    const deeper = await screen.findByRole('navigation', { name: navName });
-    await user.click(within(deeper).getByRole('link', { name: new RegExp(`^${row}`) }));
-    expect(locationOf(router)).toBe(`/p/${ORG_A}${target}`);
-  });
-
-  it.each([
-    ['/payments', 'More in Income'],
+    ['/owed', 'More in Income'],
     ['/clients', 'More in Customers'],
     ['/expenses', 'More in Expenses'],
   ])('adds no one-level-in row to %s (MUT-1430: its links are Income tabs or the ✦ menu)', async (suffix, navName) => {
@@ -119,7 +110,6 @@ describe('destination pages', () => {
 
 describe('one level in, and back', () => {
   it.each([
-    ['/receivables', 'Owed', 'Income', '/owed'],
     ['/conversions', 'Currency exchange', 'Home', ''],
     ['/documents', 'Documents', 'Income', '/owed'],
   ])('%s keeps its own name and links back to its destination', async (suffix, title, back, target) => {

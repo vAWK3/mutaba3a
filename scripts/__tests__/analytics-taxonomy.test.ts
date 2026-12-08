@@ -307,6 +307,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       client_created: ['ios', 'android'],
       income_recorded: ['portal', 'ios', 'android'],
       expense_recorded: ['portal', 'ios', 'android'],
+      income_view_opened: ['portal'],
       // MUT-307: an owner or bookkeeper decided a waiting expense (portal only).
       expense_decided: ['portal'],
       // MUT-312: the month close (portal only).

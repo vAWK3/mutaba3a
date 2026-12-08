@@ -15,7 +15,7 @@ paths:
   - src/hosted/shell/specialItems.ts
 features:
   - id: navigate
-    title: Signed in, the portal opens on home for the first profile (MUT-657); Income (Owed view: owed, overdue, proposed, per currency, at /owed) and the other destinations are one click away from the pill, and عربي turns it right to left
+    title: Signed in, the portal opens on home for the first profile (MUT-657); Income (its Owed view, with owed, overdue and proposed per currency, at /owed) and the other destinations are one click away from the pill, and عربي turns it right to left
     tier: core # the portal is unusable for everyone signed in if this breaks
     paths:
       - src/hosted/pages/income/OwedStrip.tsx

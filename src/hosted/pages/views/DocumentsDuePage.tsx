@@ -8,6 +8,7 @@ import { useTp } from '../../../lib/i18n/plural';
 import { ApiError, type Currency, type DueEntryRef, type DueItem, type HostedProfile, type IssueDueResult } from '../../api/client';
 import { AttachExternalInvoiceDrawer, type ExternalEntry } from '../../components/AttachExternalInvoiceDrawer';
 import { InPlaceConfirm } from '../../components/InPlaceConfirm';
+import { issueStartForDue } from './issueStartForDue';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
@@ -33,18 +34,6 @@ export const OLDER_THAN_MONTHS = [0, 1, 3, 6, 12] as const;
 type Group = { customerId: string | null; items: DueItem[] };
 const keyOf = (e: { kind: string; id: string }) => `${e.kind}:${e.id}`;
 const refOf = (item: DueItem): DueEntryRef => ({ kind: item.entry.kind, id: item.entry.id });
-
-/** The Issue drawer's start for one due entry: its document type, the entry it takes over and one line for its amount. */
-export function issueStartForDue(item: DueItem, t: (key: string) => string): IssueStart {
-  return {
-    ...(item.customerId ? { customerId: item.customerId } : {}),
-    docType: item.kind as IssueStart['docType'],
-    fromEntry: { kind: item.entry.kind, id: item.entry.id },
-    pricesIncludeVat: true,
-    lines: [{ description: t('hosted.issue.offer.line'), kind: 'SERVICE', quantity: '1', unitPrice: item.amount, discount: '', pricesIncludeVat: true }],
-    ...(item.appliesToDocumentId ? { appliesToDocumentId: item.appliesToDocumentId } : {}),
-  };
-}
 
 /** MUT-1413: Income's To issue view; the header and the view chips are Income's. */
 export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {

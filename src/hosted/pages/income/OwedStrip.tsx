@@ -42,7 +42,9 @@ export function OwedStrip({ filters, setFilters }: OwedStripProps) {
   const payables = usePayablesSummary(profile.id, showBills);
   // We owe waits for its read but never blanks the page: a failed payables read leaves Owed to us as it was.
   const ready = summary.data && (!showBills || payables.data || payables.isError);
-  if (!ready) return summary.isError ? null : <Skeleton strip />;
+  // A failed read draws no figure, stale or not; the list below says so.
+  if (summary.isError) return null;
+  if (!ready) return <Skeleton strip />;
   return <OwedStripBody summary={summary.data!} payables={showBills ? payables.data : undefined} currency={filters.currency} onCurrency={(currency) => setFilters({ ...filters, currency })} />;
 }
 
