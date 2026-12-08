@@ -111,8 +111,8 @@ describe('MUT-42 carries MUT-39’s expense criteria', () => {
     const ops = Object.entries(doc.paths)
       .filter(([path]) => /^\/v1\/(expenses|expense-categories|vendors|summaries\/expenses)/.test(path))
       .flatMap(([path, item]) => ['get', 'post', 'patch', 'delete'].filter((m) => item[m]).map((m) => [m.toUpperCase(), path] as const));
-    // MUT-339 added GET /v1/expenses/streak, MUT-254 GET /v1/vendors, MUT-589 the move's preview and the move, MUT-307 the decision.
-    expect(ops).toHaveLength(18);
+    // MUT-339 added GET /v1/expenses/streak, MUT-254 GET /v1/vendors, MUT-589 the move's preview and the move, MUT-307 the decision; MUT-1448 Needs receipt and its No receipt mark, mounted whatever BANK_STATEMENTS says.
+    expect(ops).toHaveLength(20);
     // MUT-717: the reads Malafat's key makes on a connected firm are covered in income-routes.test.ts; this is every other operation.
     const keyReads = new Set(['GET /v1/expenses', 'GET /v1/expenses/{expenseId}', 'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download', 'GET /v1/summaries/expenses']);
     for (const [method, path] of ops.filter(([m, p]) => !keyReads.has(`${m} ${p}`))) {

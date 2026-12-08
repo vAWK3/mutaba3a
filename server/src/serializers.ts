@@ -6,7 +6,7 @@ import { firmRoleOf } from './auth/firm-roles.js';
 import { incomeCaptureRulesFor } from './income/compose.js';
 import { profileOwnersOf } from './co-owners.js';
 import { ownerCapOf, ownerInvitesOf } from './co-owner-invites.js';
-import { canCoOwn, ownsProfile, profileOwnerOf, profileTypeOf } from './personal-profile.js';
+import { canCoOwn, isBusinessProfile, ownsProfile, profileOwnerOf, profileTypeOf } from './personal-profile.js';
 import type { IsoDate } from './dates.js';
 import { formatMoney, SUPPORTED_CURRENCIES, type Currency } from './money.js';
 import { windowEnd } from './expenses/groups.js';
@@ -132,7 +132,8 @@ export function hostedProfileFor(
     // MUT-65: per-organization, not a constant — three rows' access depend on whether a Malafat writer of record feeds this profile (not on isPersonalDefault).
     // MUT-305 (ADR-099 D1): and on the caller's firm role, through the same derivation requireScope and the store guard use.
     // MUT-712: money on a Malafat firm follows the membership role.
-    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, sessionAccessFor(row.domain, writerOfRecord, role, membership?.role ?? null)])),
+    // MUT-1448 (ADR-480): bills are on business profiles only, so a Personal profile publishes `bills: none` (its routes answer 409 NOT_A_BUSINESS).
+    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, row.domain === 'bills' && !isBusinessProfile(organization) ? 'none' : sessionAccessFor(row.domain, writerOfRecord, role, membership?.role ?? null)])),
     // MUT-61: the same rules POST /v1/income enforces, so the app reads them instead of inferring them.
     // MUT-305: a role without capture (a firm SUBMITTER) records no income, so the app offers none.
     income: incomeRulesFor(writerOfRecord, role, membership?.role ?? null),

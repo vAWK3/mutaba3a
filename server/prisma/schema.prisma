@@ -153,6 +153,10 @@ enum ReceivableStatus {
 enum PaymentMethod {
   CASH
   BANK
+  /// MUT-1448 (ADR-480): a card payment; additive.
+  CARD
+  /// MUT-1448 (ADR-480): a cheque; its details (number, bank, branch, maturity) arrive with MUT-1443.
+  CHEQUE
 }
 
 enum PaymentStatus {

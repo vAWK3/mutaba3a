@@ -230,7 +230,7 @@ describe('recording payments', () => {
     expect(await bad({ receivedOn: '2016-09-29' })).toBe('DATE_INVALID');
     expect((await pay(h, f, '10.00', [], { receivedOn: '0001-01-01' })).body.error.details).toEqual({ reason: 'DATE_INVALID', field: 'receivedOn', bound: 'past' });
     expect((await pay(h, f, '10.00', [], { receivedOn: '2016-09-30' })).res.status).toBe(201);
-    expect(await bad({ method: 'CARD' })).toBeUndefined(); // schema
+    expect(await bad({ method: 'BARTER' })).toBeUndefined(); // schema (CARD and CHEQUE are methods since MUT-1448)
     expect(await bad({ replacesPaymentId: '00000000-0000-4000-8000-000000000000' })).toBe('REPLACES_NOT_REVERSED');
     const posted = await pay(h, f, '5.00', []);
     expect(await bad({ replacesPaymentId: posted.body.id })).toBe('REPLACES_NOT_REVERSED');
@@ -445,8 +445,8 @@ describe('contract', () => {
   it('publishes every M4 path, the reason vocabularies and the version', async () => {
     const h = harness();
     const doc = await read(await h.app.request('/openapi.json'));
-    expect(doc.info.version).toBe('1.329.0-mut1456');
-    expect(API_VERSION).toBe('1.329.0-mut1456');
+    expect(doc.info.version).toBe('1.330.0-mut1448');
+    expect(API_VERSION).toBe('1.330.0-mut1448');
     expect(doc.info.title).toBe('MTB3A Financial API');
     for (const path of ['/v1/allocations/preview', '/v1/payments', '/v1/payments/{paymentId}', '/v1/payments/{paymentId}/allocations', '/v1/payments/{paymentId}/reverse', '/v1/receivables/{receivableId}/credits', '/v1/operations/{idempotencyKey}']) {
       expect(doc.paths[path], path).toBeDefined();

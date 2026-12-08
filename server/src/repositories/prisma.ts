@@ -4605,25 +4605,36 @@ export class PrismaLedgerStore implements LedgerStore {
           return createExpenseRow(tx, input, at);
         }),
       ),
-    needsReceipt: async (organizationId, page) => {
+    needsReceipt: async (organizationId, page, rule) => {
+      // MUT-1448 (ADR-480): the month is the statement's for a statement's expense, else that of the expense's own date,
+      // so the order and the cursor need one computed key: ids and months come from SQL, the rows from Prisma.
+      const since = rule?.directSince ?? null;
+      const month = Prisma.sql`COALESCE(c."statementMonth", substr(e."occurredOn", 1, 7))`;
       const c = page.cursor;
-      const after: Prisma.ExpenseWhereInput = c
-        ? {
-            OR: [
-              { statementConfirm: { statementMonth: { lt: c.statementMonth } } },
-              { statementConfirm: { statementMonth: c.statementMonth }, OR: [{ occurredOn: { lt: c.occurredOn } }, { occurredOn: c.occurredOn, id: { lt: c.id } }] },
-            ],
-          }
-        : {};
-      const rows = await this.prisma.expense.findMany({
-        where: { organizationId, deletedAt: null, receiptWaived: false, statementConfirmId: { not: null }, receipts: { none: READY_RECEIPT }, AND: [after] },
-        include: { statementConfirm: { select: { statementMonth: true } } },
-        orderBy: [{ statementConfirm: { statementMonth: 'desc' } }, { occurredOn: 'desc' }, { id: 'desc' }],
-        take: page.limit + 1,
+      const after = c ? Prisma.sql`AND (${month}, e."occurredOn", e."id") < (${c.statementMonth}, ${c.occurredOn}, ${c.id}::uuid)` : Prisma.empty;
+      const direct = since ? Prisma.sql`OR e."createdAt" >= ${since}` : Prisma.empty;
+      const keys = await this.prisma.$queryRaw<Array<{ id: string; month: string }>>`
+        SELECT e."id", ${month} AS "month"
+        FROM "expenses" e
+        LEFT JOIN "bank_statement_confirms" c ON c."id" = e."statementConfirmId"
+        WHERE e."organizationId" = ${organizationId}::uuid
+          AND e."deletedAt" IS NULL
+          AND e."receiptWaived" = false
+          AND e."approval" <> 'REJECTED'
+          AND (e."statementConfirmId" IS NOT NULL OR e."billPaymentId" IS NOT NULL ${direct})
+          AND NOT EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)
+          ${after}
+        ORDER BY 2 DESC, e."occurredOn" DESC, e."id" DESC
+        LIMIT ${page.limit + 1}`;
+      const pageKeys = keys.slice(0, page.limit);
+      const rows = await this.prisma.expense.findMany({ where: { organizationId, id: { in: pageKeys.map((k) => k.id) } } });
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const items = pageKeys.flatMap((k) => {
+        const expense = byId.get(k.id);
+        return expense ? [{ expense, statementMonth: k.month }] : [];
       });
-      const items = rows.slice(0, page.limit).map(({ statementConfirm, ...expense }) => ({ expense, statementMonth: statementConfirm?.statementMonth ?? '' }));
       const last = items[items.length - 1];
-      return { items, nextCursor: rows.length > page.limit && last ? { statementMonth: last.statementMonth, occurredOn: last.expense.occurredOn, id: last.expense.id } : null };
+      return { items, nextCursor: keys.length > page.limit && last ? { statementMonth: last.statementMonth, occurredOn: last.expense.occurredOn, id: last.expense.id } : null };
     },
     setReceiptWaived: async (organizationId, id, waived, at) => {
       const { count } = await this.prisma.expense.updateMany({ where: { id, organizationId, deletedAt: null, receiptWaived: !waived }, data: { receiptWaived: waived, version: { increment: 1 }, updatedAt: at } });

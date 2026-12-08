@@ -43,6 +43,7 @@ const ALLOWED_GETS = [
   'GET /v1/expense-groups/{groupId}',
   'GET /v1/expense-groups/{groupId}/summary',
   'GET /v1/expenses',
+  'GET /v1/expenses/needs-receipt',
   'GET /v1/expenses/streak',
   'GET /v1/expenses/{expenseId}',
   'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download',

@@ -79,15 +79,11 @@ async function setup() {
 }
 
 describe('bills: who may call (B308-1, B308-2)', () => {
-  it('a profile without firm features answers 409 NOT_A_FIRM on every bills route', async () => {
+  it('MUT-1448 (ADR-480): a business profile without firm features has bills too (a Personal one: routes-bills-business)', async () => {
     const { app, plain, as, get } = await setup();
-    for (const path of ['/v1/bills', '/v1/bill-payments', '/v1/summaries/payables']) {
-      const r = await get(path, plain.id);
-      expect(r.status, path).toBe(409);
-      expect((await read(r)).error.details).toEqual({ reason: 'NOT_A_FIRM' });
-    }
+    for (const path of ['/v1/bills', '/v1/bill-payments', '/v1/summaries/payables']) expect((await get(path, plain.id)).status, path).toBe(200);
     const r = await app.request('/v1/bills', json({ vendor: 'x', currency: 'ILS', amount: '1.00', issueDate: '2026-11-01', dueDate: '2026-11-01' }, { ...as(plain.id), ...idem() }));
-    expect(r.status).toBe(409);
+    expect(r.status).toBe(201);
   });
 
   it('Malafat\'s API key reaches none of it', async () => {
