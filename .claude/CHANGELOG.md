@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Analytics contract 2.55.0: the phone sends the MUT-1402 events (MUT-1469, MUT-1470, MUT-1474)
+**Why:** Basel: analytics events are never skipped. One lineage with the portal's 2.52.0-2.54.0 (`feature/mut-1420-how-was-it-paid`); replaces `feature/mut-1469-analytics-events`.
+- **Contract:** `bill_receipt_asked`, `bill_receipt_added`, `bill_receipt_later`, `expense_paid_answered`, `bill_term_days_changed`, `payment_account_added` and `payment_account_picked` gain emitters `ios` and `android`; `bill_receipt_added.how` gains `scan`.
+- **Tests:** `scripts/__tests__/analytics-taxonomy.test.ts` pins 2.55.0.
+
 ## 2026-12-08 — Which card or bank account paid: the account line, its list, Add inline, the statement header, Into on income (MUT-1473, epic MUT-1402, ADR-482)
 **Why:** Basel's pick B and five rules: after Card or Bank transfer one quiet line names the account, added where first needed, no settings page. Built on MUT-1472's API; **this branch includes MUT-1472 (and MUT-1423, MUT-1420) and must merge after them.**
 - **The line** (`PaymentAccountLine`): "Isracard •••• 4417 · Change"; Change lists the kind's accounts (the chosen one marked, Default tag, Edit per row, + Add); Add/Edit (last 4 digits, bank code, name, default, Archive) open in place of the list inside the host form; with none, the line is "+ Add card" / "+ Add bank account". A firm submitter picks and never sees Add or Edit. Pre-chosen: the vendor's last account ("As last time"), else the kind's default, else the only one. The digits are `<bdi dir="ltr">` mono. Pure rules in `data/paymentAccountRules.ts`.

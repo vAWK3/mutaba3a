@@ -1,5 +1,5 @@
 {
-  "version": "2.54.0",
+  "version": "2.55.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -285,7 +285,7 @@
       }
     },
     "expense_paid_answered": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1420 (epic MUT-1402, contract 2.53.0): how an expense was paid was answered when it was saved: one of the four paid answers, Not paid yet (it became a bill), or none (saved with no answer). Never an amount, a vendor or a bill.",
       "properties": {
         "answer": { "type": "enum", "values": ["cash", "card", "cheque", "bank", "unpaid", "none"], "description": "The answer saved; none = the question was shown and left unanswered." },
@@ -293,14 +293,14 @@
       }
     },
     "bill_term_days_changed": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1420 (contract 2.53.0): the owner changed the profile's \"Bills due after N days\" setting.",
       "properties": {
         "days": { "type": "integer", "description": "The new number of days, 0 to 365." }
       }
     },
     "payment_account_added": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1473 (epic MUT-1402, contract 2.54.0): a card or bank account was added by its last 4 digits. Never the digits or the name.",
       "properties": {
         "kind": { "type": "enum", "values": ["card", "bank"], "description": "The kind added." },
@@ -308,7 +308,7 @@
       }
     },
     "payment_account_picked": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1473 (contract 2.54.0): the person chose an account from the line's list. Never the digits or the name.",
       "properties": {
         "kind": { "type": "enum", "values": ["card", "bank"], "description": "The kind of the account chosen." },
@@ -317,19 +317,19 @@
       }
     },
     "bill_receipt_asked": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1423 (epic MUT-1402, contract 2.52.0): recording a bill payment posted an expense that still needs its receipt. Once per such payment. Never an amount, a vendor or a file.",
       "properties": {}
     },
     "bill_receipt_added": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1423 (contract 2.52.0): the receipt chosen in Record payment was filed onto the expense the payment posted.",
       "properties": {
-        "how": { "type": "enum", "values": ["upload"], "description": "How the receipt came: a file picked in the form." }
+        "how": { "type": "enum", "values": ["scan", "upload"], "description": "How the receipt came: scan = taken with the phone's camera; upload = a file picked in the form." }
       }
     },
     "bill_receipt_later": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1423 (contract 2.52.0): a bill payment was recorded with no receipt; the posted expense waits in Needs receipt.",
       "properties": {}
     },
