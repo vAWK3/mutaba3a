@@ -3,6 +3,7 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+<<<<<<< HEAD
 ## 2026-12-08 — Arabic words: عميل for an accountant's client, زبون for a business's customer (MUT-1433, epic MUT-1404)
 **Why:** Basel's rule from the accountant meeting (2026-12-07): accountants have clients, our users have customers. Arabic strings only; no keys or logic changed. English and Hebrew unchanged (Hebrew «לקוח» for both until Basel decides).
 - **Changed:** `src/hosted/i18n/ar.json` (everything outside the accountant-side prefixes), `src/lib/i18n/translations/ar/{clients,common,landing}.json` (hero, clients chapter, phone, businesses FAQ), `content/help/ar/*.md` and `src/content/help/pages/*.json`, `src/content/guides/*.json`, `server/src/support/ai/guides.generated.ts` (regenerated), statements PDF labels, period-pack columns, `statementLinkCopy.ts`, expense preset `client_entertainment` (Arabic name), a users script line; tests and QA specs that read those words. Phone: `app_ar.arb` and `app_localizations_ar.dart` (see the phone CHANGELOG).
@@ -16,6 +17,13 @@
 - **Portal:** `messages/HoldNote.tsx` («Push and email at 08:30», key `hosted.msg.send.hold`, ar/en/he) on Check and Send; the Sent row shows it while held; a pending delivery pill shows its time. `jerusalemClock` in `messageRules.ts`.
 - **Tests:** `routes-accountant-messages.test.ts` (22:00 and 12:00, client sees it at once, no retake), store contract (written send not reclaimed), `MessagesSend.test.tsx`; release-qa `portal.accountant-messages.send-night-hold` (`MessagesStub.holdUntil`).
 - **Not done:** prod DB confirmations, the overdue-pending alert, a Send-at-08:30 default, the `dispatchSoon`/`minScale` check (still open on the ticket).
+=======
+## 2026-12-08 — Partner program: Basel's answers recorded, partner terms 2026-12-08 follow them (MUT-585, epic MUT-579), docs and wording, dark
+**Why:** Basel decided questions 1 and 2 himself (no adviser's written advice); question 3 (which entity pays) stays open.
+- **Docs:** `docs/commercial/partner-program.md` (answers, question 3 open), `docs/legal/drafts/privacy-partner-attribution.md` (one new sentence per language), `docs/operations/before-release.md`.
+- **Terms:** new version 2026-12-08 (ar/en/he): own-profession standards, VAT by partner location and 10% withholding without a certificate (section 4), consent to "Your accountant is an MTB3A partner" (section 6), liability limited to the software and technology (section 7). `CURRENT_PARTNER_TERMS` points at it with new pins; no other logic. DRAFT until the operator marks it final; every partner accepts again.
+- **Tests re-pointed:** `PartnerTermsPage.test.tsx`, `qa/specs/web/legal.spec.ts`. Not run here (no node_modules in the worktree).
+>>>>>>> origin/mac-main
 
 ## 2026-12-07 — Navigation: two handles, a profile chip for the profile and the You island for the person (MUT-1389, epic MUT-1238, ADR-472), portal and phone
 **Why:** the You island held both the person and the profile; support needs a home that belongs to the person. Rule (Basel, Model 2): account = one person, held by the island; profile = a business or personal profile, held by the chip.

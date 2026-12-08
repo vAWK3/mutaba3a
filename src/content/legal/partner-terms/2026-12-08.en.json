@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-02",
+  "version": "2026-12-08",
   "title": "MTB3A partner terms",
   "intro": "These terms govern the MTB3A partner program for accountants and bookkeepers (\"you\"), run by the company that operates MTB3A (\"we\").",
   "sections": [
@@ -7,7 +7,7 @@
       "title": "1. Eligibility",
       "body": [
         "The program is by approval. We approve each partner individually and may decline or withdraw an approval at any time.",
-        "You take part only in your own professional capacity and keep to the rules of your profession, including any duty to tell your clients about a referral arrangement."
+        "You take part only in your own professional capacity. Each professional applies the standards of their own profession, including any duty to tell clients about a referral arrangement. MTB3A is software and does not supervise or police professionals."
       ]
     },
     {
@@ -30,7 +30,7 @@
       "title": "4. Rewards",
       "body": [
         "Rewards are arranged with each partner individually, outside the product, and are paid by hand against your invoice. These terms do not promise an amount.",
-        "Nothing is paid before the arrangement is agreed in writing and your tax details are on file."
+        "Nothing is paid before the arrangement is agreed in writing and your tax details are on file. Partners in Israel invoice us with VAT; partners abroad invoice without VAT. We withhold 10% of each payment unless you give us a valid withholding exemption certificate."
       ]
     },
     {
@@ -40,7 +40,20 @@
       ]
     },
     {
-      "title": "6. Changes and ending",
+      "title": "6. Showing you as a partner",
+      "body": [
+        "Your clients may see \"Your accountant is an MTB3A partner\" in the product and in our marketing. By accepting these terms you consent to this."
+      ]
+    },
+    {
+      "title": "7. Responsibility and liability",
+      "body": [
+        "You follow the rules of your own profession and bear your own legal risk, including in the country where you work. We do not manage it.",
+        "Our liability is limited to the software and technology we provide."
+      ]
+    },
+    {
+      "title": "8. Changes and ending",
       "body": [
         "We may change or end the program, or these terms, at any time. A new version of these terms is shown to you and you accept it before you see your link again.",
         "You may stop at any time. Ending the program does not affect an account's own subscription."
