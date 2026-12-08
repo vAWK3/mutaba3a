@@ -8,6 +8,7 @@ import { makeBillRefusal, makeBillRefused, prepareBillFromExpense } from '../bil
 import { decodeBillCursor, decodeBillPaymentCursor, encodeBillCursor, encodeBillPaymentCursor } from '../bills/cursor.js';
 import { compareIsoDates } from '../dates.js';
 import { ApiError } from '../errors.js';
+import { accountSummaries, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import { idempotent, paymentRequestKey } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import type { Currency } from '../money.js';
@@ -79,7 +80,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         return expense && !proven && !expense.receiptWaived ? id : null;
       }),
     );
-    return { ...serializeBillPayment(view), receiptAsk: { expenseIds: missing.filter((id): id is string => id !== null) } };
+    return { ...serializeBillPayment(view, await accountSummaries(store, organizationId)), receiptAsk: { expenseIds: missing.filter((id): id is string => id !== null) } };
   }
 
   async function billView(bill: BillRecord, today: string) {
@@ -275,7 +276,8 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         { ...(q.billId ? { billId: q.billId } : {}), ...(q.vendorId ? { vendorId: q.vendorId } : {}), ...(q.status ? { status: q.status } : {}) },
         { limit: q.limit, cursor: q.cursor ? decodeBillPaymentCursor(q.cursor) : null },
       );
-      return c.json({ items: page.items.map((v) => serializeBillPayment(v)), nextCursor: page.nextCursor ? encodeBillPaymentCursor(page.nextCursor) : null }, 200);
+      const accounts = await accountSummaries(store, organization.id);
+      return c.json({ items: page.items.map((v) => serializeBillPayment(v, accounts)), nextCursor: page.nextCursor ? encodeBillPaymentCursor(page.nextCursor) : null }, 200);
     },
   );
 
@@ -285,7 +287,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/bill-payments',
       tags: ['Bills'],
       summary: 'Pay bills: posts the spend as read-only expenses',
-      description: `Fully allocated, to one vendor's bills in one currency: explicit \`allocations\` (adding up to the amount), or \`vendorId\` for that vendor's open bills oldest due first. Each allocation posts one expense (the payment's date, the allocated amount, the bill's vendor, category and title, and its share of the bill's VAT, D9); the bill itself never counts as spend. 422 VALIDATION_FAILED reasons: ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, ALLOCATION_EXCEEDS_OUTSTANDING (billId, outstanding), ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_DUPLICATE, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH, CURRENCY_MISMATCH, AMOUNT_INVALID, DATE_INVALID. A retry with the same Idempotency-Key records once, after a 5xx too. MUT-1448 (since 1.330.0-mut1448): method may be CARD or CHEQUE, and the answer carries receiptAsk.expenseIds, the posted expenses that still need their receipt (קבלה). ${BILLS_DESCRIPTION}`,
+      description: `Fully allocated, to one vendor's bills in one currency: explicit \`allocations\` (adding up to the amount), or \`vendorId\` for that vendor's open bills oldest due first. Each allocation posts one expense (the payment's date, the allocated amount, the bill's vendor, category and title, and its share of the bill's VAT, D9); the bill itself never counts as spend. 422 VALIDATION_FAILED reasons: ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, ALLOCATION_EXCEEDS_OUTSTANDING (billId, outstanding), ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_DUPLICATE, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH, CURRENCY_MISMATCH, AMOUNT_INVALID, DATE_INVALID. A retry with the same Idempotency-Key records once, after a 5xx too. MUT-1448 (since 1.330.0-mut1448): method may be CARD or CHEQUE, and the answer carries receiptAsk.expenseIds, the posted expenses that still need their receipt (קבלה). MUT-1472 (since 1.337.0-mut1472): paymentAccountId names the card or bank account it was paid from (absent: the kind's default); every posted expense carries it. ${BILLS_DESCRIPTION}`,
       security: PERSON,
       middleware: [requireScope('bills:write'), idempotent(store, 'bills.pay')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(CreateBillPaymentRequestSchema) },
@@ -307,8 +309,10 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const currency = body.currency as Currency;
       const amountMinor = parseAmount(body.amount, currency);
       const allocations = body.allocations ? body.allocations.map((a, i) => ({ billId: a.billId, amountMinor: parseAmount(a.amount, currency, `allocations[${i}].amount`) })) : null;
+      // MUT-1472: the card or bank account it was paid from; absent takes the kind's default.
+      const paymentAccountId = (await resolvePaymentAccount(store, organization.id, 'billPayment', body.method, body.paymentAccountId, { defaultWhenAbsent: true })) ?? null;
       const result = await store.bills.recordPayment(
-        { organizationId: organization.id, currency, amountMinor, paidOn, method: body.method, reference: body.reference?.trim() || null, notes: body.notes?.trim() || null, allocations, vendorId: body.vendorId ?? null, createdByUserId: user.id, requestId, clientRequestKey },
+        { organizationId: organization.id, currency, amountMinor, paidOn, method: body.method, reference: body.reference?.trim() || null, notes: body.notes?.trim() || null, allocations, vendorId: body.vendorId ?? null, createdByUserId: user.id, requestId, clientRequestKey, paymentAccountId },
         now,
         (view) => [auditRow(organization, user.id, requestId, 'bill_payment.recorded', 'bill_payment', view.payment.id, { number: view.payment.number, currency: view.payment.currency, billIds: view.allocations.map((a) => a.billId) })],
       );
@@ -333,7 +337,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization } = businessAuth(c);
       const view = await store.bills.getPayment(organization.id, c.req.valid('param').billPaymentId);
       if (!view) throw new ApiError('NOT_FOUND', 'No such bill payment');
-      return c.json(serializeBillPayment(view), 200);
+      return c.json(serializeBillPayment(view, await accountSummaries(store, organization.id)), 200);
     },
   );
 
@@ -357,7 +361,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       ]);
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such bill payment');
       if (result.kind === 'already_reversed') throw new ApiError('CONFLICT', 'This payment is already reversed', { reason: 'ALREADY_REVERSED', reversedAt: result.view.payment.reversedAt?.toISOString() ?? null });
-      return c.json(serializeBillPayment(result.view), 200);
+      return c.json(serializeBillPayment(result.view, await accountSummaries(store, organization.id)), 200);
     },
   );
 

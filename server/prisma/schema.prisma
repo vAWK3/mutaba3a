@@ -257,6 +257,8 @@ model Organization {
 
   expenses              Expense[]
   expenseCategories     ExpenseCategory[]
+  /// MUT-1472 (ADR-482): the profile's cards and bank accounts.
+  paymentAccounts       PaymentAccount[]
   vendors               Vendor[]
   vendorNames           VendorName[]
   expenseReceipts       ExpenseReceipt[]
@@ -1564,6 +1566,9 @@ model Payment {
   /// MUT-1135 (epic MUT-790): the statement Confirm that recorded this Received (captureSource 'statement'); Undo
   /// reverses exactly these. No foreign key: a payment outlives everything about the statement.
   statementConfirmId String?       @db.Uuid
+  /// MUT-1472 (ADR-482): the bank account the money went into (card income settles into one). RESTRICT: accounts are archived, never deleted.
+  paymentAccountId   String?         @db.Uuid
+  paymentAccount     PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
 
   allocations PaymentAllocation[]
 
@@ -1861,6 +1866,9 @@ model Expense {
   receiptWaived          Boolean               @default(false)
   /// MUT-1468 (epic MUT-1402): how it was paid; null = not answered. A bill payment's expense carries the payment's method.
   paidWith               PaymentMethod?
+  /// MUT-1472 (ADR-482): the card or bank account that paid; its kind matches paidWith (rules.ts). RESTRICT: accounts are archived.
+  paymentAccountId       String?               @db.Uuid
+  paymentAccount         PaymentAccount?       @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
   /// MUT-307 (firm-books §5): only APPROVED rows count in money totals. PENDING and REJECTED rows list with their state.
   approval           ExpenseApproval  @default(APPROVED)
   /// MUT-307: who approved or rejected it, and when; null on a row nobody decided (no FK: a decision outlives the account).
@@ -2225,6 +2233,9 @@ model BillPayment {
   version          Int           @default(1)
   createdAt        DateTime
   updatedAt        DateTime
+  /// MUT-1472 (ADR-482): the card or bank account it was paid from; its posted expenses carry it too.
+  paymentAccountId String?         @db.Uuid
+  paymentAccount   PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
 
   allocations    BillAllocation[]
   postedExpenses Expense[]
@@ -3771,6 +3782,9 @@ model BankStatementRead {
   /// MUT-1135: the Confirm that wrote it to the books, while CONFIRMED (cleared by Undo).
   confirmId        String?      @db.Uuid
   confirmedAt      DateTime?
+  /// MUT-1472 (ADR-482): the card or bank account this statement is from (linked by kind + last 4 digits, or chosen).
+  paymentAccountId String?          @db.Uuid
+  paymentAccount   PaymentAccount?  @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
   /// MUT-792: the person's per-row choices; deleted with the read.
   choices          BankStatementChoice[]
 
@@ -3847,6 +3861,9 @@ model BankStatementConfirm {
   confirmedAt       DateTime
   /// Set by Undo; the entries it made are gone (expenses deleted, income reversed).
   undoneAt          DateTime?
+  /// MUT-1472 (ADR-482): the account the statement is from; the expense rows it wrote carry it too.
+  paymentAccountId  String?         @db.Uuid
+  paymentAccount    PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
   expenses          Expense[]
 
   @@index([organizationId, readId])
@@ -4855,4 +4872,41 @@ model SupportSettings {
   updatedAt       DateTime
 
   @@map("support_settings")
+}
+
+/// MUT-1472 (epic MUT-1402, ADR-482): a card or a bank account.
+enum PaymentAccountKind {
+  CARD
+  BANK
+}
+
+/// MUT-1472 (epic MUT-1402, ADR-482): one of a profile's cards or bank accounts, known only by its last 4 digits (never a
+/// full number, expiry or CVV). Archived, never deleted: rows that name it keep reading its tail. Raw-SQL CHECKs: tail is
+/// 4 digits, bankCode only on BANK. Partial unique indexes (raw SQL): one live (kind, bankCode, tail) per profile, one
+/// live default per kind. Customer data: never logged.
+model PaymentAccount {
+  id              String             @id @default(uuid()) @db.Uuid
+  organizationId  String             @db.Uuid
+  organization    Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind            PaymentAccountKind
+  label           String?            @db.VarChar(40)
+  tail            String             @db.Char(4)
+  bankCode        String?            @db.VarChar(3)
+  currency        String?            @db.VarChar(3)
+  isDefault       Boolean            @default(false)
+  archivedAt      DateTime?
+  /// Who added it; a plain id (anonymized on account deletion).
+  createdByUserId String?            @db.Uuid
+  version         Int                @default(1)
+  createdAt       DateTime
+  updatedAt       DateTime
+
+  expenses          Expense[]
+  payments          Payment[]
+  billPayments      BillPayment[]
+  statementReads    BankStatementRead[]
+  statementConfirms BankStatementConfirm[]
+
+  @@index([organizationId, kind, createdAt, id])
+  @@map("payment_accounts")
 }

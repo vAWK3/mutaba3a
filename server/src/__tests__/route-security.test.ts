@@ -79,6 +79,13 @@ const EXPENSE_OPERATIONS = [
   // MUT-503: to another of the person's profiles.
   'POST /v1/receipts/{receiptId}/move',
   'DELETE /v1/receipts/{receiptId}',
+  // MUT-1472 (ADR-482): the profile's cards and bank accounts, and a vendor's last payment ("As last time").
+  'GET /v1/payment-accounts',
+  'GET /v1/payment-accounts/{paymentAccountId}',
+  'POST /v1/payment-accounts',
+  'PATCH /v1/payment-accounts/{paymentAccountId}',
+  'DELETE /v1/payment-accounts/{paymentAccountId}',
+  'GET /v1/vendors/{vendorId}/last-payment',
 ];
 
 /** MUT-65: personal-profile income capture — session-only (Malafat has its own richer payment/allocation routes). */
@@ -92,7 +99,9 @@ const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v
 /** MUT-791: a statement read is the person's own expense data: sessions only, never an API key. */
 const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices',
   // MUT-1135: Confirm, Undo and Needs receipt.
-  'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo', 'GET /v1/expenses/needs-receipt', 'POST /v1/expenses/{expenseId}/receipt-waived',
+  'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo',
+  // MUT-1472: which card or bank account the statement is from.
+  'PATCH /v1/bank-statements/reads/{readId}', 'GET /v1/expenses/needs-receipt', 'POST /v1/expenses/{expenseId}/receipt-waived',
   // MUT-1060 (ADR-432): the books check reads the person's own expenses and receipts: sessions only, never an API key.
   'POST /v1/books-check/runs', 'GET /v1/books-check/latest', 'GET /v1/books-check/counts',
   // MUT-1061: an upload batch's summary.

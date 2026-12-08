@@ -280,6 +280,9 @@ import type {
   ConversionRepository,
   ExpenseCategoryRecord,
   ExpenseCategoryRepository,
+  PaymentAccountKind,
+  PaymentAccountRecord,
+  PaymentAccountRepository,
   ExpenseCursor,
   ExpenseFilter,
   ExpenseGroupFilter,
@@ -4586,6 +4589,16 @@ export class PrismaLedgerStore implements LedgerStore {
         const record = await tx.payment.findFirst({ where: owned });
         return record ? { kind: 'stale', record } : { kind: 'not_found' };
       }),
+    setPaymentAccount: (organizationId, paymentId, userId, expectedVersion, paymentAccountId, at, anyMaker = false) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
+          const owned = { id: paymentId, organizationId, ...(anyMaker ? {} : { origin: 'CAPTURE' as const, createdByUserId: userId }), status: 'POSTED' as const };
+          const { count } = await tx.payment.updateMany({ where: { ...owned, version: expectedVersion }, data: { paymentAccountId, version: { increment: 1 }, updatedAt: at } });
+          if (count === 1) return { kind: 'updated', record: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }) };
+          const record = await tx.payment.findFirst({ where: owned });
+          return record ? { kind: 'stale', record } : { kind: 'not_found' };
+        }),
+      ),
     linkCustomer: (organizationId, paymentId, expectedVersion, customerId, at) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
         const { count } = await tx.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null, allocatedMinor: 0n, version: expectedVersion }, data: { customerId, version: { increment: 1 }, updatedAt: at } });
@@ -4696,15 +4709,22 @@ export class PrismaLedgerStore implements LedgerStore {
         }),
       ),
     // MUT-1468: no month-close check (a paid answer changes no money); the version check is the update's own.
-    setPaidWith: (organizationId, id, expectedVersion, paidWith, at, own) =>
+    setPaidWith: (organizationId, id, expectedVersion, paidWith, at, own, paymentAccountId) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
-          const { count } = await tx.expense.updateMany({ where: { id, organizationId, deletedAt: null, version: expectedVersion, ...ownWhere(own) }, data: { paidWith, version: { increment: 1 }, updatedAt: at } });
+          const data = { paidWith, ...(paymentAccountId !== undefined ? { paymentAccountId } : {}), version: { increment: 1 }, updatedAt: at };
+          const { count } = await tx.expense.updateMany({ where: { id, organizationId, deletedAt: null, version: expectedVersion, ...ownWhere(own) }, data });
           const record = await tx.expense.findFirst({ where: { id, organizationId, deletedAt: null, ...ownWhere(own) } });
           if (!record) return { kind: 'not_found' as const };
           return count === 1 ? { kind: 'updated' as const, record } : { kind: 'stale' as const, record };
         }),
       ),
+    lastPaymentForVendor: async (organizationId, vendorId, own) =>
+      this.prisma.expense.findFirst({
+        where: { organizationId, vendorId, deletedAt: null, paidWith: { not: null }, ...ownWhere(own) },
+        orderBy: [{ occurredOn: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+        select: { paidWith: true, paymentAccountId: true },
+      }),
     softDelete: (organizationId, id, at, receipts, own) =>
       this.prisma.$transaction(async (tx) => {
         // MUT-312 (§9.2): a live row dated in a closed month stays.
@@ -4953,6 +4973,7 @@ export class PrismaLedgerStore implements LedgerStore {
               version: 1,
               createdAt: at,
               updatedAt: at,
+              paymentAccountId: input.paymentAccountId ?? null,
             },
           });
           const byId = new Map(candidates.map((b) => [b.id, b]));
@@ -4960,7 +4981,7 @@ export class PrismaLedgerStore implements LedgerStore {
           for (const [i, planned] of plan.allocations.entries()) {
             const bill = byId.get(planned.billId)!;
             const posted = await tx.billAllocation.aggregate({ where: { organizationId, billId: bill.id, billPayment: { status: 'POSTED' } }, _sum: { vatMinor: true } });
-            const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: posted._sum.vatMinor ?? 0n, createdByUserId: input.createdByUserId, method: input.method });
+            const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: posted._sum.vatMinor ?? 0n, createdByUserId: input.createdByUserId, method: input.method, paymentAccountId: input.paymentAccountId ?? null });
             const expense = await createExpenseRow(tx, posting.expense, at);
             allocations.push(await tx.billAllocation.create({ data: { organizationId, billPaymentId: payment.id, billId: bill.id, amountMinor: planned.amountMinor, vatMinor: posting.vatMinor, expenseId: expense.id, createdAt: new Date(at.getTime() + i) } }));
             const paid = bill.paidMinor + planned.amountMinor;
@@ -5136,6 +5157,53 @@ export class PrismaLedgerStore implements LedgerStore {
           const record = await tx.expenseCategory.findFirst({ where: { id, organizationId } });
           if (!record) return { kind: 'not_found' };
           return count === 1 ? { kind: 'updated', record: toExpenseCategory(record) } : { kind: 'stale', record: toExpenseCategory(record) };
+        }),
+      ),
+  };
+
+  /**
+   * MUT-1472 (ADR-482): payment accounts. The partial unique indexes (raw SQL, migration mut1472) keep one live
+   * (kind, bankCode, tail) and one live default per kind; a new default clears the old one in the same transaction.
+   */
+  readonly paymentAccounts: PaymentAccountRepository = {
+    create: (input, at) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          if (input.isDefault) await clearPaymentAccountDefault(tx, input.organizationId, input.kind, at);
+          return toPaymentAccount(await tx.paymentAccount.create({ data: { ...input, createdAt: at, updatedAt: at } }));
+        }),
+      ),
+    getById: async (organizationId, id) => mapNullable(await this.prisma.paymentAccount.findFirst({ where: { id, organizationId } }), toPaymentAccount),
+    list: async (organizationId, options) =>
+      (
+        await this.prisma.paymentAccount.findMany({
+          where: { organizationId, ...(options.includeArchived ? {} : { archivedAt: null }) },
+          // CARD sorts before BANK (enum order), then creation order.
+          orderBy: [{ kind: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        })
+      ).map(toPaymentAccount),
+    defaultFor: async (organizationId, kind) => mapNullable(await this.prisma.paymentAccount.findFirst({ where: { organizationId, kind, isDefault: true, archivedAt: null } }), toPaymentAccount),
+    findByTail: async (organizationId, kind, tail) => {
+      const live = await this.prisma.paymentAccount.findMany({ where: { organizationId, kind, tail, archivedAt: null }, take: 2 });
+      return live.length === 1 ? toPaymentAccount(live[0]!) : null;
+    },
+    update: (organizationId, id, expectedVersion, patch, at) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentAccountRecord>> => {
+          const current = await tx.paymentAccount.findFirst({ where: { id, organizationId } });
+          if (!current) return { kind: 'not_found' };
+          if (current.version !== expectedVersion) return { kind: 'stale', record: toPaymentAccount(current) };
+          const archivedAt = patch.archived === undefined ? current.archivedAt : patch.archived ? (current.archivedAt ?? at) : null;
+          const isDefault = archivedAt ? false : (patch.isDefault ?? current.isDefault);
+          if (isDefault && !current.isDefault) await clearPaymentAccountDefault(tx, organizationId, current.kind, at);
+          const data: Prisma.PaymentAccountUpdateManyMutationInput = { version: { increment: 1 }, updatedAt: at, archivedAt, isDefault };
+          if (patch.label !== undefined) data.label = patch.label;
+          if (patch.bankCode !== undefined) data.bankCode = patch.bankCode;
+          if (patch.currency !== undefined) data.currency = patch.currency;
+          const { count } = await tx.paymentAccount.updateMany({ where: { id, organizationId, version: expectedVersion }, data });
+          const record = await tx.paymentAccount.findFirst({ where: { id, organizationId } });
+          if (!record) return { kind: 'not_found' };
+          return count === 1 ? { kind: 'updated', record: toPaymentAccount(record) } : { kind: 'stale', record: toPaymentAccount(record) };
         }),
       ),
   };
@@ -5943,10 +6011,16 @@ export class PrismaLedgerStore implements LedgerStore {
           result: outcome.status === 'DONE' ? (outcome.result as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           failReason: outcome.status === 'FAILED' ? outcome.failReason : null,
           windows: [], leaseUntil: null, version: { increment: 1 }, updatedAt: at,
-          ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal } : {}),
+          ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal, paymentAccountId: outcome.paymentAccountId ?? null } : {}),
         },
       });
       return count === 1 ? 'saved' : 'stale';
+    },
+    setPaymentAccount: async (organizationId, id, paymentAccountId, at) => {
+      const { count } = await translate(() => this.prisma.bankStatementRead.updateMany({ where: { id, organizationId }, data: { paymentAccountId, updatedAt: at } }));
+      if (count === 0) return null;
+      const row = await this.prisma.bankStatementRead.findFirst({ where: { id, organizationId } });
+      return row ? toStatementRead(row) : null;
     },
     release: async (id) => {
       await this.prisma.bankStatementRead.updateMany({ where: { id }, data: { leaseUntil: null } });
@@ -7649,6 +7723,29 @@ function conversionCursorWhere(cursor: ConversionCursor | null): Prisma.Conversi
   return { AND: [{ OR: [{ occurredOn: { lt: cursor.occurredOn } }, { occurredOn: cursor.occurredOn, id: sameDay }] }] };
 }
 
+/** MUT-1472: the kind's live default, cleared (its version moves) before another takes its place. */
+async function clearPaymentAccountDefault(tx: Prisma.TransactionClient, organizationId: string, kind: PaymentAccountKind, at: Date): Promise<void> {
+  await tx.paymentAccount.updateMany({ where: { organizationId, kind, isDefault: true }, data: { isDefault: false, version: { increment: 1 }, updatedAt: at } });
+}
+
+function toPaymentAccount(row: Prisma.PaymentAccountGetPayload<object>): PaymentAccountRecord {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    kind: row.kind,
+    label: row.label,
+    tail: row.tail,
+    bankCode: row.bankCode,
+    currency: row.currency,
+    isDefault: row.isDefault,
+    archivedAt: row.archivedAt,
+    createdByUserId: row.createdByUserId,
+    version: row.version,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
 function toExpenseCategory(row: Prisma.ExpenseCategoryGetPayload<object>): ExpenseCategoryRecord {
   return { id: row.id, organizationId: row.organizationId, name: row.name, color: row.color, archivedAt: row.archivedAt, version: row.version, createdAt: row.createdAt, updatedAt: row.updatedAt };
 }
@@ -9098,6 +9195,7 @@ function toStatementRead(row: Prisma.BankStatementReadGetPayload<object>): BankS
     updatedAt: row.updatedAt,
     confirmId: row.confirmId,
     confirmedAt: row.confirmedAt,
+    paymentAccountId: row.paymentAccountId,
   };
 }
 
@@ -9113,6 +9211,7 @@ function toStatementConfirm(row: Prisma.BankStatementConfirmGetPayload<object>):
     confirmedByUserId: row.confirmedByUserId,
     confirmedAt: row.confirmedAt,
     undoneAt: row.undoneAt,
+    paymentAccountId: row.paymentAccountId,
   };
 }
 
@@ -9155,7 +9254,7 @@ async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise
   if (expenseDates.length > 0) await lockOpenPeriod(tx, organizationId, expenseDates);
 
   const confirm = await tx.bankStatementConfirm.create({
-    data: { id: confirmId, organizationId, readId, statementMonth: input.statementMonth, requestKey: input.requestKey, counts: input.counts as unknown as Prisma.InputJsonValue, confirmedByUserId: userId, confirmedAt: at },
+    data: { id: confirmId, organizationId, readId, statementMonth: input.statementMonth, requestKey: input.requestKey, counts: input.counts as unknown as Prisma.InputJsonValue, confirmedByUserId: userId, confirmedAt: at, paymentAccountId: input.paymentAccountId ?? null },
   });
   const made: StatementConfirmMade = { confirmId, expenseIds: [], paymentIds: [], linkedExpenseIds: [] };
   const keys: Array<{ rowKeySha256: string; entryKind: string; entryId: string | null }> = [];

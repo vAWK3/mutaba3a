@@ -18,8 +18,11 @@ import { isMalafatFirm } from '../personal-profile.js';
 import { giftDetail, nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { ApiError } from '../errors.js';
 import type { ReadJobVerifier } from '../receipts/reading/oidc.js';
-import type { AuditEventInput, BankStatementReadRecord, CustomerRecord, ExpenseCursor, ExpenseRecord, PaymentRecord, LedgerStore, PageCursor, StatementChoiceChange, StatementChoiceRecord, StatementConfirmCounts, StatementConfirmMade, UsageStamp } from '../repositories/ports.js';
-import { ErrorEnvelopeSchema } from '../schemas.js';
+import type { AuditEventInput, BankStatementReadRecord, PaymentAccountSummary, CustomerRecord, ExpenseCursor, ExpenseRecord, PaymentRecord, LedgerStore, PageCursor, StatementChoiceChange, StatementChoiceRecord, StatementConfirmCounts, StatementConfirmMade, UsageStamp } from '../repositories/ports.js';
+import { ErrorEnvelopeSchema, PaymentAccountKindSchema, PaymentAccountSummarySchema } from '../schemas.js';
+import { checkedBankCode, checkedLabel, checkedTail, statementAccountKind } from '../payment-accounts/rules.js';
+import { UniqueViolation } from '../repositories/memory.js';
+import { paymentAccountSummaryOf } from '../serializers.js';
 import { hardCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
 import { resetsOn, usageMonthOf } from '../usage/month.js';
@@ -194,8 +197,36 @@ const StatementReadSchema = z
         }),
       })
       .nullable(),
+    paymentAccountId: z.string().uuid().nullable().openapi({ description: 'MUT-1472: the card or bank account this statement is from: linked when the read finished (a live account of the reading’s kind with its last 4 digits), or by PATCH. Since 1.337.0-mut1472.' }),
+    paymentAccount: PaymentAccountSummarySchema.nullable().openapi({ description: 'MUT-1472: that account (archived ones too). Since 1.337.0-mut1472.' }),
+    accountSuggestion: z
+      .object({
+        kind: PaymentAccountKindSchema.nullable().openapi({ description: 'The reading’s kind as an account kind; null when the kind was not read.' }),
+        tail: z.string().nullable().openapi({ description: 'The last 4 digits the statement prints; null when none were read (ask which card or account).' }),
+      })
+      .nullable()
+      .openapi({ description: 'MUT-1472: set once read while no account is linked: what to offer (link one with PATCH { paymentAccountId }, or add it with PATCH { createAccount }). Null when linked or not read yet. Since 1.337.0-mut1472.' }),
   })
   .openapi('StatementRead');
+
+/** MUT-1472: which card or bank account a statement is from. */
+const UpdateStatementReadRequestSchema = z
+  .object({
+    paymentAccountId: z.string().uuid().nullable().optional().openapi({ description: 'Link an account of the profile (null unlinks). Its kind must be the reading’s (422 ACCOUNT_KIND_MISMATCH).' }),
+    createAccount: z
+      .object({
+        kind: PaymentAccountKindSchema.optional().openapi({ description: 'Defaults to the reading’s kind (422 ACCOUNT_KIND_REQUIRED when it was not read).' }),
+        tail: z.string().max(64).optional().openapi({ description: 'Defaults to the last 4 digits the statement prints (required when none were read).' }),
+        label: z.string().max(200).nullable().optional(),
+        bankCode: z.string().max(8).nullable().optional(),
+      })
+      .strict()
+      .optional()
+      .openapi({ description: 'Add the account from the suggestion and link it, in one call (owners and bookkeepers). A live account of that kind and tail is linked instead of a second one.' }),
+  })
+  .strict()
+  .refine((b) => (b.paymentAccountId !== undefined) !== (b.createAccount !== undefined), { message: 'Send paymentAccountId or createAccount' })
+  .openapi('UpdateStatementReadRequest');
 
 const StatementListItemSchema = z
   .object({
@@ -208,6 +239,7 @@ const StatementListItemSchema = z
     accountTail: z.string().nullable(),
     statementDate: z.string().nullable(),
     rows: z.number().int().nullable().openapi({ description: 'Rows to review (read and undecided), once the read is DONE.' }),
+    paymentAccountId: z.string().uuid().nullable().openapi({ description: 'MUT-1472: the card or bank account it is from (resolve with GET /v1/payment-accounts). Since 1.337.0-mut1472.' }),
     expiresAt: z.string().datetime(),
     createdAt: z.string().datetime(),
   })
@@ -262,7 +294,8 @@ function serializeChoice(c: StatementChoiceRecord) {
 }
 
 /** The read without its rows' decisions: a read still reading, or failed (`reading` null). */
-export function serializeStatementRead(r: BankStatementReadRecord, reading: ReturnType<typeof decorate> | null = null) {
+export function serializeStatementRead(r: BankStatementReadRecord, reading: ReturnType<typeof decorate> | null = null, account: PaymentAccountSummary | null = null) {
+  const linked = r.paymentAccountId ?? null;
   return {
     id: r.id,
     status: r.status,
@@ -273,6 +306,10 @@ export function serializeStatementRead(r: BankStatementReadRecord, reading: Retu
     expiresAt: r.expiresAt.toISOString(),
     createdAt: r.createdAt.toISOString(),
     reading,
+    paymentAccountId: linked,
+    paymentAccount: linked ? account : null,
+    // MUT-1472: what to offer while no account is linked (Basel's rule 5: no digits read → ask which).
+    accountSuggestion: !linked && r.result ? { kind: statementAccountKind(r.result.kind), tail: r.result.accountTail } : null,
   };
 }
 
@@ -349,9 +386,11 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
   /** The read as the API returns it: once its rows exist, each with its suggestion, matches and the person's choice. */
   async function present(c: Context<AppEnv>, record: BankStatementReadRecord) {
     const reading = record.result;
-    if (!reading || (record.status !== 'DONE' && record.status !== 'REVIEW' && record.status !== 'CONFIRMED')) return serializeStatementRead(record);
+    const linked = record.paymentAccountId ? await store.paymentAccounts.getById(record.organizationId, record.paymentAccountId) : null;
+    const account = linked ? paymentAccountSummaryOf(linked) : null;
+    if (!reading || (record.status !== 'DONE' && record.status !== 'REVIEW' && record.status !== 'CONFIRMED')) return serializeStatementRead(record, null, account);
     const { results, choices } = await decisions(c, record, reading);
-    return serializeStatementRead(record, decorate(reading, results, choices));
+    return serializeStatementRead(record, decorate(reading, results, choices), account);
   }
 
   /** Each row's suggestion (with its matches) and the person's stored choice. */
@@ -360,10 +399,12 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     const range = dateRangeOf(reading);
     const hasMoneyIn = reading.transactions.some((t) => !t.amountMinor.startsWith('-'));
     const hashes = [...reading.transactions, ...(reading.undecided ?? [])].map((r) => rowKeyHash(r.rowKey));
-    const [prior, choices, ownTails, expenses, categories, vendorSuggestions, customers, payments] = await Promise.all([
+    const [prior, choices, ownTails, accounts, expenses, categories, vendorSuggestions, customers, payments] = await Promise.all([
       store.bankStatementReads.priorRowKeys(organization.id, hashes),
       store.bankStatementReads.choices(record.id),
       store.bankStatementReads.accountTails(organization.id, record.id),
+      // MUT-1472: the profile's own cards and accounts are own tails too (a transfer to one is an own transfer).
+      store.paymentAccounts.list(organization.id, { includeArchived: false }),
       range
         ? capped<ExpenseRecord, ExpenseCursor>((cursor) => store.expenses.list(organization.id, { from: addDays(range.from, -3) as IsoDate, to: addDays(range.to, 3) as IsoDate }, { limit: CANDIDATE_PAGE, cursor }), CANDIDATE_MAX)
         : Promise.resolve([]),
@@ -376,7 +417,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     const candidates: SuggestCandidate[] = expenses.map((e) => ({ id: e.id, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, vendor: e.vendor, categoryId: e.categoryId }));
     const results = suggest(reading, {
       priorKeys: new Map(prior.map((k) => [k.rowKeySha256, { statementMonth: k.statementMonth }])),
-      ownTails: new Set(ownTails),
+      ownTails: new Set([...ownTails, ...accounts.map((a) => a.tail)]),
       candidates,
       vendors: vendorSuggestions.flatMap((v) => (v.vendor.lastCategoryId && liveCategories.has(v.vendor.lastCategoryId) ? [{ name: v.vendor.canonicalName, categoryId: v.vendor.lastCategoryId }] : [])),
       customers: customers.map((x) => ({ id: x.id, name: x.name })),
@@ -493,6 +534,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
             accountTail: r.result?.accountTail ?? null,
             statementDate: r.result?.statementDate ?? null,
             rows: r.result ? r.result.transactions.length + (r.result.undecided?.length ?? 0) : null,
+            paymentAccountId: r.paymentAccountId ?? null,
             expiresAt: r.expiresAt.toISOString(),
             createdAt: r.createdAt.toISOString(),
           })),
@@ -526,6 +568,75 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
   );
 
   const invalid = (field: string, reason: string, message: string) => new ApiError('VALIDATION_FAILED', message, { field, reason });
+
+  /**
+   * MUT-1472 (ADR-482): which card or bank account the statement is from: link one, or add the suggested one and link
+   * it. Refused once confirmed (its rows are already written).
+   */
+  app.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/v1/bank-statements/reads/{readId}',
+      tags: ['Bank statements'],
+      summary: 'Say which card or bank account a statement is from (MUT-1472)',
+      description:
+        '`paymentAccountId` links one of the profile’s accounts (null unlinks); its kind must be the reading’s (422 ACCOUNT_KIND_MISMATCH). ' +
+        '`createAccount` adds the account from `accountSuggestion` (the kind and last 4 digits default to the reading’s) and links it; a live account of that kind and tail is linked instead. ' +
+        'Confirm then writes the expense rows paid by CARD (a card statement) or BANK (a bank statement) with this account. 409 CONFLICT ALREADY_CONFIRMED after Confirm. ' +
+        '403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.337.0-mut1472.',
+      security: PERSON,
+      middleware: [requireScope('expenses:write')] as const,
+      request: { params: ReadIdParamSchema, body: { required: true, content: { 'application/json': { schema: UpdateStatementReadRequestSchema } } } },
+      responses: { 200: json('The read', StatementReadSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      assertStatementRole(c);
+      const { organization, user } = sessionAuth(c);
+      const readId = c.req.valid('param').readId;
+      const body = c.req.valid('json');
+      const read = await store.bankStatementReads.get(organization.id, readId);
+      if (!read) throw new ApiError('NOT_FOUND', 'No such statement read');
+      if (read.status === 'CONFIRMED') throw new ApiError('CONFLICT', 'The statement is already written to the books', { reason: 'ALREADY_CONFIRMED' });
+      const readKind = read.result ? statementAccountKind(read.result.kind) : null;
+      const now = c.get('now')();
+      let accountId: string | null;
+      if (body.createAccount) {
+        const kind = body.createAccount.kind ?? readKind;
+        if (!kind) throw invalid('createAccount.kind', 'ACCOUNT_KIND_REQUIRED', 'Say whether it is a card or a bank account');
+        if (readKind && kind !== readKind) throw invalid('createAccount.kind', 'ACCOUNT_KIND_MISMATCH', 'The statement is from another kind of account');
+        const tail = checkedTail(body.createAccount.tail ?? read.result?.accountTail ?? '');
+        const label = checkedLabel(body.createAccount.label);
+        const bankCode = checkedBankCode(kind, body.createAccount.bankCode);
+        const twin = await store.paymentAccounts.findByTail(organization.id, kind, tail);
+        if (twin && (twin.bankCode ?? null) === bankCode) {
+          accountId = twin.id;
+        } else {
+          const isDefault = (await store.paymentAccounts.defaultFor(organization.id, kind)) === null;
+          let created;
+          try {
+            created = await store.paymentAccounts.create({ organizationId: organization.id, kind, tail, label, bankCode, currency: read.result?.currency ?? null, isDefault, createdByUserId: user.id }, now);
+          } catch (err) {
+            if (err instanceof UniqueViolation) throw new ApiError('CONFLICT', 'This profile already has that card or bank account', { reason: 'DUPLICATE_ACCOUNT' });
+            throw err;
+          }
+          await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment_account.created', entityType: 'payment_account', entityId: created.id, metadata: { kind, version: created.version, isDefault, from: 'statement' }, requestId: c.get('requestId') });
+          accountId = created.id;
+        }
+      } else if (body.paymentAccountId) {
+        const account = await store.paymentAccounts.getById(organization.id, body.paymentAccountId);
+        if (!account) throw invalid('paymentAccountId', 'PAYMENT_ACCOUNT_NOT_FOUND', 'No such card or bank account on this profile');
+        if (account.archivedAt !== null) throw invalid('paymentAccountId', 'ACCOUNT_ARCHIVED', 'That card or bank account was removed');
+        if (readKind && account.kind !== readKind) throw invalid('paymentAccountId', 'ACCOUNT_KIND_MISMATCH', 'The statement is from another kind of account');
+        accountId = account.id;
+      } else {
+        accountId = null;
+      }
+      const updated = await store.bankStatementReads.setPaymentAccount(organization.id, readId, accountId, now);
+      if (!updated) throw new ApiError('NOT_FOUND', 'No such statement read');
+      await audit(c, 'bank_statement.account_set', readId);
+      return c.json(await present(c, updated), 200);
+    },
+  );
 
   /** MUT-792: one item of a batch checked against the read's rows and the profile's records; the change to store. */
   async function checkedChange(
@@ -728,7 +839,10 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
         if ((read.status !== 'DONE' && read.status !== 'REVIEW') || !read.result) throw new ApiError('CONFLICT', 'The statement is not ready to confirm', { reason: 'STATEMENT_NOT_READY' });
         const reading = read.result;
         const { results, choices } = await decisions(c, read, reading);
-        const planned = planConfirm(reading, results, choices, { malafat: isMalafatFirm(organization), requestId: c.get('requestId') });
+        // MUT-1472: the account the statement is from: linked, else a live account of its kind with its last 4 digits.
+        const accountKind = statementAccountKind(reading.kind);
+        const accountId = read.paymentAccountId ?? (accountKind && reading.accountTail ? ((await store.paymentAccounts.findByTail(organization.id, accountKind, reading.accountTail))?.id ?? null) : null);
+        const planned = planConfirm(reading, results, choices, { malafat: isMalafatFirm(organization), requestId: c.get('requestId'), account: { kind: accountKind, id: accountId } });
         if (planned.kind === 'refused') throw invalid('choices', planned.refusal.reason, 'A row can’t be written as chosen');
         const { plan } = planned;
         await assertStillOurs(c, plan.categoryIds, plan.customerIds);
@@ -736,7 +850,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
         const statementMonth = statementMonthOf(reading) ?? usageMonthOf(now);
         const result = await store.bankStatementReads.confirm({
           organizationId: organization.id, readId, expectedVersion: read.version, confirmId: randomUUID(), statementMonth, requestKey, userId: user.id, at: now,
-          entries: plan.entries, counts: plan.counts, audit: (made) => confirmAudit(c, readId, made, plan.counts),
+          entries: plan.entries, counts: plan.counts, paymentAccountId: accountId, audit: (made) => confirmAudit(c, readId, made, plan.counts),
         });
         if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such statement read');
         if (result.kind === 'already_confirmed') return confirmedAlready(c, result.record, requestKey);
