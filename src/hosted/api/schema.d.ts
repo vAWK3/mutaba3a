@@ -49275,7 +49275,7 @@ export interface paths {
         };
         /**
          * The business profile’s tax identity
-         * @description Owners and co-owners. All null with version 0 until something is saved. The ID number appears as its last 4; `changedByAccountant` names the registration fields the accountant changed since the owner last opened Business details. `smallBusiness` carries today's small-business track figures (cap and taxable share) from the jurisdiction pack, for the track's copy. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+         * @description Owners and co-owners. All null with version 0 until something is saved. The ID number appears as its last 4; `changedByAccountant` names the registration fields the accountant changed since the owner last opened Business details. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
          */
         get: {
             parameters: {
@@ -61139,18 +61139,9 @@ export interface components {
             changedByAccountant: components["schemas"]["TaxIdentityField"][];
             version: number;
             warnings: "WITHHOLDING_FILE_UNUSUAL"[];
-            smallBusiness: components["schemas"]["SmallBusinessFigures"];
         };
         /** @enum {string} */
         TaxIdentityField: "businessType" | "incomeTaxTrack" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber";
-        SmallBusinessFigures: {
-            /** @description The yearly turnover cap in minor units (agorot), e.g. 12283300 = ₪122,833 (2026). */
-            capMinor: number;
-            /** @description ISO 4217 of the cap. */
-            currency: string;
-            /** @description The share of turnover that is taxed, 0..1 (0.7 = 70%). */
-            taxableShare: number;
-        } | null;
         UpdateTaxIdentityRequest: {
             /** @description The registered name (at most 200 characters after trimming). Can’t be cleared once invoicing is set up. */
             legalName?: string | null;

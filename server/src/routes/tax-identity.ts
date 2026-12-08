@@ -7,7 +7,7 @@ import type { SealedIdVault } from '../pii/sealed-id.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
 import { TaxIdentityBackfillSummarySchema, TaxIdentityIdNumberSchema, TaxIdentitySchema, UpdateTaxIdentityRequestSchema } from '../tax-identity/schemas.js';
-import { backfillColumns, openIdNumber, ownerTaxIdentityDoor, serializeTaxIdentity, smallBusinessFor, writeTaxIdentity } from '../tax-identity/service.js';
+import { backfillColumns, openIdNumber, ownerTaxIdentityDoor, serializeTaxIdentity, writeTaxIdentity } from '../tax-identity/service.js';
 
 /**
  * MUT-1406 (epic MUT-1400, ADR-474): a business profile's tax identity through the owner's door (owners and co-owners;
@@ -71,15 +71,15 @@ export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedId
       path: BASE,
       tags,
       summary: 'The business profile’s tax identity',
-      description: `Owners and co-owners. All null with version 0 until something is saved. The ID number appears as its last 4; \`changedByAccountant\` names the registration fields the accountant changed since the owner last opened Business details. \`smallBusiness\` carries today's small-business track figures (cap and taxable share) from the jurisdiction pack, for the track's copy.${SINCE}`,
+      description: `Owners and co-owners. All null with version 0 until something is saved. The ID number appears as its last 4; \`changedByAccountant\` names the registration fields the accountant changed since the owner last opened Business details.${SINCE}`,
       security: SESSION_ONLY,
       request: { params: ProfileIdParamSchema },
       responses: { 200: { description: 'The tax identity', content: { 'application/json': { schema: TaxIdentitySchema } } }, ...DOOR_ERRORS },
     }),
     async (c) => {
       const { organization } = await door(c, c.req.valid('param').profileId);
-      const [record, smallBusiness] = await Promise.all([store.taxIdentities.get(organization.id), smallBusinessFor(store, organization.id, c.get('now')())]);
-      return c.json(serializeTaxIdentity(record, { door: 'owner', smallBusiness }), 200);
+      const record = await store.taxIdentities.get(organization.id);
+      return c.json(serializeTaxIdentity(record, { door: 'owner' }), 200);
     },
   );
 
@@ -104,7 +104,7 @@ export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedId
       const now = c.get('now')();
       const written = await writeTaxIdentity(store, vault, { organization, userId, by: 'OWNER', patch: c.req.valid('json'), expectedVersion: expectedVersionOf(c), now });
       if (written.changedFields.length > 0) await audit(c, organization.id, userId, 'tax_identity.updated', { fields: written.changedFields, as: 'owner' });
-      return c.json(serializeTaxIdentity(written.record, { door: 'owner', warnings: written.warnings, smallBusiness: await smallBusinessFor(store, organization.id, now) }), 200);
+      return c.json(serializeTaxIdentity(written.record, { door: 'owner', warnings: written.warnings }), 200);
     },
   );
 
@@ -141,8 +141,8 @@ export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedId
     async (c) => {
       const { organization } = await door(c, c.req.valid('param').profileId);
       const now = c.get('now')();
-      const [record, smallBusiness] = await Promise.all([store.taxIdentities.markLater(organization.id, now), smallBusinessFor(store, organization.id, now)]);
-      return c.json(serializeTaxIdentity(record, { door: 'owner', smallBusiness }), 200);
+      const record = await store.taxIdentities.markLater(organization.id, now);
+      return c.json(serializeTaxIdentity(record, { door: 'owner' }), 200);
     },
   );
 

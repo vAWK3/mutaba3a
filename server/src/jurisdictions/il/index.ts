@@ -5,7 +5,6 @@ import { IL_DOCUMENT_TYPES } from './documents.js';
 import { allocationInvoiceId, allocator, approvalRequest, DEFAULT_MANUAL_ALLOCATION_URL, manualAllocator, needsAllocation, statusOf } from './tax-authority/service.js';
 import { IL_STATUTORY_FILE } from './uniform-file/statutory-file.js';
 import { normalizeTaxId } from './tax-id.js';
-import { SMALL_BUSINESS_STEPS, smallBusinessOn } from './income-tax.js';
 import { ISRAEL_STANDARD_VAT_RATES, standardVatRateOn } from './vat.js';
 import { defaultVatPeriodKind, latestEndedVatPeriod, vatFilingDueDate, vatPeriodFromKey } from './vat-periods.js';
 
@@ -27,12 +26,10 @@ export const IL_PACK: JurisdictionPack = {
     perLineExemption: true,
     periods: { defaultKind: defaultVatPeriodKind, latestEnded: latestEndedVatPeriod, fromKey: vatPeriodFromKey, dueDate: vatFilingDueDate },
   },
-  incomeTax: { smallBusinessOn },
   retention: { years: IL_RETENTION_YEARS },
   datedTables: [
     { name: 'vat.standardRate', starts: ISRAEL_STANDARD_VAT_RATES.map((step) => step.from) },
     { name: 'expense.allocationThreshold', starts: ALLOCATION_THRESHOLDS.map((step) => step.from) },
-    { name: 'incomeTax.smallBusiness', starts: SMALL_BUSINESS_STEPS.map((step) => step.from) },
   ],
   expense: { allocationNumberRequired, aboveAllocationThreshold, normalizeAllocationNumber },
   clearance: { kind: 'IL_ALLOCATION', needsAllocation, allocationInvoiceId, approvalRequest, allocator, manualAllocator, DEFAULT_MANUAL_ALLOCATION_URL, statusOf },

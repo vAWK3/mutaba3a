@@ -3,12 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-08 — Tax identity follow-up: the income-tax track at setup and in ANSWERED; the small-business figures from the pack (MUT-1406, ADR-474 d9), server, dark
-**Why:** Basel (inbox, 2026-12-08): ask the income-tax track at setup and in the one-time prompt; the clients must not hard-code ₪122,833 or 70%.
-- **API (still 1.327.0-mut1406, unreleased):** `POST /v1/profiles` `taxIdentity.incomeTaxTrack` (optional; checked by the PUT's rules before the profile is made: 422 `FIELD_NOT_FOR_TYPE`, field `incomeTaxTrack`). `/v1/me` `taxIdentityState` is ANSWERED only when the business type is set and, for LICENSED/EXEMPT, the track too (else LATER or MISSING), so backfilled dealers get the prompt. `GET/PUT …/tax-identity` and `POST …/later` answer `smallBusiness: { capMinor, currency, taxableShare } | null` (schema `SmallBusinessFigures`) for today in the pack's time zone.
-- **Pack:** `jurisdictions/il/income-tax.ts` dated table `incomeTax.smallBusiness` (from 2026-01-01: 12,283,300 agorot, ILS, 0.7); `JurisdictionPack.incomeTax?.smallBusinessOn(date)`. No 2025 row (₪120,000 unconfirmed).
-- **Code:** `tax-identity/service.ts` (`taxIdentityStateOf`, `planSetupAnswer`, `smallBusinessFor`), `records.ts` (`TaxIdentityState` carries type and track), memory and Prisma `statesOf`, `routes/profiles.ts`, `routes/tax-identity.ts`, `schemas.ts`, `tax-identity/schemas.ts`; OpenAPI and `schema.d.ts` regenerated.
-- **Tests:** `tax-identity/__tests__/state.test.ts`, `jurisdictions/il/__tests__/income-tax.test.ts`, pack fixture dated tables, store contract `statesOf`, `routes-tax-identity.test.ts` (state needs the track, setup with a track and the refusals, `smallBusiness`).
+## 2026-12-08 — Tax identity follow-up: the income-tax track at setup and in ANSWERED (MUT-1406, ADR-474 d9), server, dark
+**Why:** Basel (inbox, 2026-12-08): ask the income-tax track at setup and in the one-time prompt. MTB3A only asks for the track; it does not do the accounting, so no small-business figures (dropped the same day).
+- **API (still 1.327.0-mut1406, unreleased):** `POST /v1/profiles` `taxIdentity.incomeTaxTrack` (optional; checked by the PUT's rules before the profile is made: 422 `FIELD_NOT_FOR_TYPE`, field `incomeTaxTrack`). `/v1/me` `taxIdentityState` is ANSWERED only when the business type is set and, for LICENSED/EXEMPT, the track too (else LATER or MISSING), so backfilled dealers get the prompt.
+- **Code:** `tax-identity/service.ts` (`taxIdentityStateOf`, `planSetupAnswer`), `records.ts` (`TaxIdentityState` carries type and track), memory and Prisma `statesOf`, `routes/profiles.ts`, `routes/tax-identity.ts`, `schemas.ts`, `tax-identity/schemas.ts`; OpenAPI and `schema.d.ts` regenerated.
+- **Tests:** `tax-identity/__tests__/state.test.ts`, `jurisdictions/il/__tests__/income-tax.test.ts`, pack fixture dated tables, store contract `statesOf`, `routes-tax-identity.test.ts` (state needs the track, setup with a track and the refusals).
 
 ## 2026-12-08 — A business profile's tax identity (MUT-1406, epic MUT-1400, ADR-474), server, dark
 **Why:** accountants identify clients by registration numbers (ח.פ., ת.ז., תיק ניכויים) and need one place for the business type that issuing and VAT periods follow.

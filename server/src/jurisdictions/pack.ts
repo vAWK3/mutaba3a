@@ -62,14 +62,6 @@ export interface JurisdictionPack {
       readonly dueDate: typeof vatFilingDueDate;
     };
   };
-  /**
-   * MUT-1406 follow-up: income-tax facts a business profile's tax identity shows (Israel: the small-business track's cap
-   * and taxable share). Absent where the country has none.
-   */
-  readonly incomeTax?: {
-    /** The small-business track's rule on a date (YYYY-MM-DD), or null when none is in force. */
-    readonly smallBusinessOn: (date: string) => SmallBusinessRule | null;
-  };
   readonly retention: {
     /** Years an issued document is kept from its date. */
     readonly years: number;
@@ -138,14 +130,6 @@ export interface DealerRule {
   readonly defaultType: IssuedDocType;
   /** What an entry that is already recorded may become: an Owed one, a Received one. */
   readonly entryTypes: { readonly owed: readonly IssuedDocType[]; readonly received: readonly IssuedDocType[] };
-}
-
-/** MUT-1406 follow-up: the small-business income-tax track: the yearly turnover cap (minor units) and the share of it taxed. */
-export interface SmallBusinessRule {
-  readonly capMinor: number;
-  readonly currency: string;
-  /** 0..1 (Israel 2026: 0.7). */
-  readonly taxableShare: number;
 }
 
 /** MUT-745: one dated table of a pack: its name (`vat.standardRate`) and the YYYY-MM-DD each step starts on, ascending. */

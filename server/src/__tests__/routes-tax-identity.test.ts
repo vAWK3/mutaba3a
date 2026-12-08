@@ -219,18 +219,6 @@ describe('/v1/me and setup', () => {
   });
 });
 
-describe('the small-business track’s figures (il.incomeTax.smallBusiness)', () => {
-  it('GET answers today’s cap and taxable share from the pack, before and after anything is saved', async () => {
-    const h = harness();
-    const { owner, profileId } = await setup(h);
-    const FIGURES = { capMinor: 12_283_300, currency: 'ILS', taxableShare: 0.7 };
-    expect((await read(await get(h, owner, profileId))).smallBusiness).toEqual(FIGURES);
-    expect((await read(await put(h, owner, profileId, { businessType: 'EXEMPT', incomeTaxTrack: 'SMALL_BUSINESS' }))).smallBusiness).toEqual(FIGURES);
-    h.setNow(new Date('2025-06-01T09:00:00Z'));
-    expect((await read(await get(h, owner, profileId))).smallBusiness).toBeNull();
-  });
-});
-
 describe('issuer details and the identity stay equal (ADR-474 d2)', () => {
   const pair = async (h: H, profileId: string) => {
     const [identity, issuerRow] = await Promise.all([h.store.taxIdentities.get(profileId), h.store.issuing.getIssuer(profileId)]);

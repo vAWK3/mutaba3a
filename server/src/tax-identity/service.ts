@@ -1,10 +1,7 @@
-import { todayIn } from '../dates.js';
 import { ApiError } from '../errors.js';
-import type { SmallBusinessRule } from '../jurisdictions/pack.js';
 import { ownedProfileOf } from '../personal-profile.js';
 import { parseIdNumber, type SealedIdVault } from '../pii/sealed-id.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
-import { vatPackFor } from '../vat-periods/pack.js';
 import { REGISTRATION_FIELDS, type BusinessType, type IncomeTaxTrack, type FieldChange, type FieldChangeBy, type FieldChanges, type RegistrationField } from './business-type.js';
 import { EMPTY_TAX_IDENTITY, planTaxIdentityWrite, type PlannedTaxIdentityWrite, type TaxIdentityPatch, type TaxIdentityWarning } from './plan-write.js';
 import type { TaxIdentityRecord, TaxIdentityState } from './records.js';
@@ -51,17 +48,7 @@ export function changedByAccountantOf(record: Pick<TaxIdentityRecord, 'fieldChan
   });
 }
 
-/**
- * MUT-1406 follow-up: the small-business track's figures today (cap and taxable share), from the pack of the profile's
- * issuer country (the default pack before invoicing is set up), so the clients never hard-code them. Null where none.
- */
-export async function smallBusinessFor(store: LedgerStore, organizationId: string, now: Date): Promise<SmallBusinessRule | null> {
-  const issuer = await store.issuing.getIssuer(organizationId);
-  const pack = vatPackFor(issuer?.country ?? null);
-  return pack.incomeTax?.smallBusinessOn(todayIn(pack.timezone, now)) ?? null;
-}
-
-export function serializeTaxIdentity(record: TaxIdentityRecord | null, options: { door: 'owner' | 'accountant'; smallBusiness: SmallBusinessRule | null; warnings?: TaxIdentityWarning[] }) {
+export function serializeTaxIdentity(record: TaxIdentityRecord | null, options: { door: 'owner' | 'accountant'; warnings?: TaxIdentityWarning[] }) {
   const r = record ?? { ...EMPTY_TAX_IDENTITY, idNumberLast4: null, fieldChanges: {} as FieldChanges, answeredAt: null, laterAt: null, ownerSeenAt: null, version: 0 };
   return {
     legalName: r.legalName,
@@ -78,7 +65,6 @@ export function serializeTaxIdentity(record: TaxIdentityRecord | null, options: 
     changedByAccountant: options.door === 'owner' ? changedByAccountantOf(record) : [],
     version: r.version,
     warnings: options.warnings ?? [],
-    smallBusiness: options.smallBusiness ? { capMinor: options.smallBusiness.capMinor, currency: options.smallBusiness.currency, taxableShare: options.smallBusiness.taxableShare } : null,
   };
 }
 

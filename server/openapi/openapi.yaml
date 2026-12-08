@@ -29715,8 +29715,6 @@ components:
             type: string
             enum:
               - WITHHOLDING_FILE_UNUSUAL
-        smallBusiness:
-          $ref: "#/components/schemas/SmallBusinessFigures"
       required:
         - legalName
         - tradeName
@@ -29732,7 +29730,6 @@ components:
         - changedByAccountant
         - version
         - warnings
-        - smallBusiness
     TaxIdentityField:
       type: string
       enum:
@@ -29743,25 +29740,6 @@ components:
         - idNumber
         - withholdingFileNumber
         - vatFileNumber
-    SmallBusinessFigures:
-      type: object
-      nullable: true
-      properties:
-        capMinor:
-          type: integer
-          description: The yearly turnover cap in minor units (agorot), e.g. 12283300 = ₪122,833 (2026).
-        currency:
-          type: string
-          description: ISO 4217 of the cap.
-        taxableShare:
-          type: number
-          minimum: 0
-          maximum: 1
-          description: The share of turnover that is taxed, 0..1 (0.7 = 70%).
-      required:
-        - capMinor
-        - currency
-        - taxableShare
     UpdateTaxIdentityRequest:
       type: object
       properties:
@@ -62602,7 +62580,7 @@ paths:
       tags:
         - Tax identity
       summary: The business profile’s tax identity
-      description: Owners and co-owners. All null with version 0 until something is saved. The ID number appears as its last 4; `changedByAccountant` names the registration fields the accountant changed since the owner last opened Business details. `smallBusiness` carries today's small-business track figures (cap and taxable share) from the jurisdiction pack, for the track's copy. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+      description: Owners and co-owners. All null with version 0 until something is saved. The ID number appears as its last 4; `changedByAccountant` names the registration fields the accountant changed since the owner last opened Business details. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
       security:
         - session: []
         - deviceSession: []
