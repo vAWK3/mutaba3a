@@ -21,7 +21,6 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
-    "projects:migrate-groups": "prisma db execute --schema prisma/schema.prisma --file prisma/sql/mut1456_groups_to_projects.sql",
     "db:migrate": "scripts/db.sh migrate",
     "db:migrate:status": "scripts/db.sh status",
     "db:psql": "scripts/db.sh psql",

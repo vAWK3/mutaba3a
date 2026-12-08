@@ -2,7 +2,6 @@ import { composeDocument } from '../../../../../server/src/issuing/compose.js';
 import { IL_PACK } from '../../../../../server/src/jurisdictions/il/index.js';
 import { MemoryLedgerStore } from '../../../../../server/src/repositories/memory.js';
 import type { IssueDocumentInput } from '../../../../../server/src/repositories/ports.js';
-import { addProjectsV2 } from '../../migrations/index.js';
 
 /**
  * A store with at least one record in every map of `LocalSnapshotMaps`
@@ -219,12 +218,7 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   const group = await store.expenseGroups.create({ organizationId: org, name: 'Amman trip', startOn: '2026-10-01', endOn: '2026-10-05', notes: null, createdByUserId: user.id }, AT);
   await store.expenseGroups.setOverride(org, group.id, expense.id, 'excluded', AT);
 
-  // groupProjects (MUT-1456): no repository method writes it; local mode's 29 → 30 step does, so the fixture runs it
-  // (the group above becomes a project with no customer). Then projs: a project with no customer, dates and notes.
-  // `snapshot()` hands out the store's own maps and `restore` empties them before filling, so the step works on copies.
-  const live = store.snapshot();
-  const copies = Object.fromEntries(Object.entries(live.maps).map(([name, map]) => [name, new Map(map as Map<unknown, unknown>)])) as unknown as typeof live.maps;
-  store.restore(addProjectsV2({ formatVersion: live.formatVersion, maps: copies, stateVersion: 1, savedAt: AT }, () => '00000000-0000-4000-8000-0000000014a6'));
+  // projs (MUT-1456): a project with no customer, dates and notes (the memory store takes one; Postgres does with projects_v2).
   await store.projects.create({ organizationId: org, customerId: null, name: 'Jordan trip', currency: null, startOn: '2026-10-01', endOn: '2026-10-05', notes: 'Amman' }, AT);
 
   // inbox: a captured, not yet filed entry

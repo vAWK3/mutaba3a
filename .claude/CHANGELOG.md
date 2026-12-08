@@ -3,14 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-08 — Projects (server): a project without a customer, figures per currency, entries in bulk, groups become projects (MUT-1456, epic MUT-1404, ADR-475), API 1.329.0-mut1456
+## 2026-12-08 — Projects (server), partial and dark behind PROJECTS_V2 (MUT-1456, epic MUT-1404, ADR-475), API 1.329.0-mut1456
+**Partial (Basel, 2026-12-08: postpone projects behind a flag, merge what is built).** Off (the default), projects act exactly as before. On main: migration `20261208120000_mut1456_project_fields` (additive only: `projects.startOn/endOn/notes`, empty `mut1456_group_project_map`, `projects_active_list_idx`). Not on main (branch `feature/mut-1456-projects-full`): the nullable customer/currency and groups → projects data migration, the no-customer name index, `projects:migrate-groups`, the local groups step. The list below is the full build; the schema-dependent parts wait for that branch.
 **Why:** Basel's model A: one Project holds income, payments and expenses with or without a customer; expense groups and matters merge into it.
-- **Schema + migration `20261208120000_mut1456_projects_v2`:** `projects.customerId`/`currency` nullable, `startOn`/`endOn`/`notes`; `mut1456_group_project_map`; partial indexes `projects_no_customer_name_key` and `projects_active_list_idx`; the groups → projects step (`prisma/sql/mut1456_groups_to_projects.sql`, idempotent, also `npm run projects:migrate-groups`).
+- **Schema (on main):** `startOn`/`endOn`/`notes`, `mut1456_group_project_map`, `projects_active_list_idx`. **Branch only:** nullable `customerId`/`currency`, `projects_no_customer_name_key`, the groups → projects step.
 - **API:** `POST /v1/projects` customer and currency optional for people; PATCH/archive open to people; new `POST …/unarchive`, `DELETE /v1/projects/{id}`, `POST|DELETE /v1/projects/{id}/entries`; `GET /v1/projects?kind=`; `byCurrency` on `GET /v1/summaries/projects/{id}` (old fields kept); Owed needs a project with a customer; fees need a customer and a currency; `/v1/expense-groups*` → 410 `GONE_USE_PROJECTS` while `PROJECTS_V2` is on; `projects_v2` in `/v1/me` features.
-- **Code:** `server/src/projects/{rules,figures,groups-to-projects}.ts`, `routes/projects.ts`, `routes/project-entries.ts`, `routes/summaries.ts`, `routes/expense-groups.ts`, `income/compose.ts`, `expenses/compose.ts`, `agreements/compose.ts`, `routes/fee-proposals.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `auth/firm-roles.ts`, `config.ts`, `app.ts`, `app-shell.ts`, `routes/me.ts`, `errors.ts`.
-- **Local mode:** store format 30 (`addProjectsV2`, the same rules), `groupProjects` map.
+- **Code:** `server/src/projects/{rules,figures}.ts`, `routes/projects.ts`, `routes/project-entries.ts`, `routes/summaries.ts`, `routes/expense-groups.ts`, `income/compose.ts`, `expenses/compose.ts`, `agreements/compose.ts`, `routes/fee-proposals.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `auth/firm-roles.ts`, `config.ts`, `app.ts`, `app-shell.ts`, `routes/me.ts`, `errors.ts`.
+- **Local mode:** store format 30 (`addProjectFields`: dates and notes, null).
 - **Contract:** analytics 2.48.0 (`project_created`, `project_entry_added`).
-- **Tests:** `routes-projects-v2.test.ts` (17), `store-contract-projects-v2.ts` (memory + Prisma), `migration-mut1456.test.ts` (text + test:db scenario), local migration test.
+- **Tests:** `routes-projects-v2.test.ts` (17), `store-contract-projects-v2.ts` (memory + Prisma), local migration test; flag-off tests (`PROJECTS_V2 off: projects act exactly as before`). Branch only: `migration-mut1456.test.ts`, the Prisma contract run.
 
 ## 2026-12-08 — Arabic words: عميل for an accountant's client, زبون for a business's customer (MUT-1433, epic MUT-1404)
 **Why:** Basel's rule from the accountant meeting (2026-12-07): accountants have clients, our users have customers. Arabic strings only; no keys or logic changed. English and Hebrew unchanged (Hebrew «לקוח» for both until Basel decides).

@@ -1215,13 +1215,11 @@ model Project {
   id             String        @id @default(uuid()) @db.Uuid
   organizationId String        @db.Uuid
   organization   Organization  @relation(fields: [organizationId], references: [id])
-  /// MUT-1456 (ADR-475): optional; a project with no customer holds expenses and Received only. Required on a
-  /// profile Malafat writes (the route checks).
-  customerId     String?       @db.Uuid
-  customer       Customer?     @relation(fields: [customerId], references: [id])
+  /// MUT-1456 (ADR-475): becomes optional with the projects_v2 data migration (branch feature/mut-1456-projects-full).
+  customerId     String        @db.Uuid
+  customer       Customer      @relation(fields: [customerId], references: [id])
   name           String
-  /// MUT-1456 (ADR-475): the fee currency, set only when the project has a customer and fees; its figures are per currency.
-  currency       String?       @db.VarChar(3)
+  currency       String        @db.VarChar(3)
   /// Default VAT treatment for this project's items; null inherits the customer's.
   vatTreatment   VatTreatment?
   status         EntityStatus  @default(ACTIVE)
@@ -1241,8 +1239,7 @@ model Project {
 
   @@index([organizationId, customerId])
   @@index([organizationId, createdAt, id])
-  /// MUT-1456: the partial unique index projects_no_customer_name_key (active no-customer names, case-insensitive) and
-  /// the partial list index projects_active_list_idx are raw SQL in the migration (Prisma can't express a partial index).
+  /// MUT-1456: the partial list index projects_active_list_idx is raw SQL in the migration (Prisma can't express a partial index).
   @@map("projects")
 }
 

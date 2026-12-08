@@ -3785,15 +3785,27 @@ export class PrismaLedgerStore implements LedgerStore {
     create: (input, at, reference, capacity) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
-          if (input.customerId !== null) {
-            const customer = await tx.customer.findFirst({ where: { id: input.customerId, organizationId: input.organizationId }, select: { id: true } });
-            if (!customer) throw new ForeignKeyViolation('projects.customerId');
-          } else if (capacity) {
-            // MUT-1456: the org row lock serializes concurrent creates, so the count and the insert can't interleave past the cap.
-            await lockOrganization(tx, input.organizationId);
-            if ((await tx.project.count({ where: { organizationId: input.organizationId, customerId: null, archivedAt: null } })) >= capacity.noCustomerCap) throw new InsufficientCapacity(input.organizationId);
-          }
-          const row = await tx.project.create({ data: { ...input, createdAt: at, updatedAt: at } });
+          // MUT-1456: Postgres keeps customerId and currency required until the projects_v2 data migration
+          // (branch feature/mut-1456-projects-full); the routes never ask for a project without them while PROJECTS_V2 is off.
+          const { customerId, currency } = input;
+          if (customerId === null || currency === null) throw new ProjectsV2SchemaMissing();
+          void capacity;
+          const customer = await tx.customer.findFirst({ where: { id: customerId, organizationId: input.organizationId }, select: { id: true } });
+          if (!customer) throw new ForeignKeyViolation('projects.customerId');
+          const row = await tx.project.create({
+            data: {
+              organizationId: input.organizationId,
+              customerId,
+              name: input.name,
+              currency,
+              ...(input.vatTreatment !== undefined ? { vatTreatment: input.vatTreatment } : {}),
+              startOn: input.startOn ?? null,
+              endOn: input.endOn ?? null,
+              notes: input.notes ?? null,
+              createdAt: at,
+              updatedAt: at,
+            },
+          });
           if (reference) {
             await tx.externalReference.create({
               data: { organizationId: input.organizationId, entityType: 'PROJECT', entityId: row.id, ...reference, createdAt: at },
@@ -3824,6 +3836,7 @@ export class PrismaLedgerStore implements LedgerStore {
     update: async (organizationId, id, expectedVersion, patch, at): Promise<UpdateResult<ProjectRecord>> => {
       const data: Prisma.ProjectUpdateManyMutationInput = { version: { increment: 1 }, updatedAt: at };
       if (patch.name !== undefined) data.name = patch.name;
+      if (patch.currency === null) throw new ProjectsV2SchemaMissing();
       if (patch.currency !== undefined) data.currency = patch.currency;
       if (patch.vatTreatment !== undefined) data.vatTreatment = patch.vatTreatment;
       if (patch.startOn !== undefined) data.startOn = patch.startOn;
@@ -3843,8 +3856,10 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     countActiveByCustomer: (organizationId, customerId) => this.prisma.project.count({ where: { organizationId, customerId, status: 'ACTIVE' } }),
     hasPostedActivity: async (organizationId, id) => (await this.prisma.agreement.count({ where: { organizationId, projectId: id } })) > 0,
-    findActiveByName: (organizationId, customerId, name, exceptId) =>
-      this.prisma.project.findFirst({
+    findActiveByName: async (organizationId, customerId, name, exceptId) =>
+      customerId === null
+        ? null
+        : this.prisma.project.findFirst({
         where: { organizationId, customerId, archivedAt: null, name: { equals: name, mode: 'insensitive' }, ...(exceptId ? { id: { not: exceptId } } : {}) },
       }),
     unarchive: (organizationId, id, at, capacity) =>
@@ -3853,10 +3868,8 @@ export class PrismaLedgerStore implements LedgerStore {
           const project = await tx.project.findFirst({ where: { id, organizationId } });
           if (!project) return null;
           if (project.status === 'ACTIVE') return project;
-          if (project.customerId === null) {
-            await lockOrganization(tx, organizationId);
-            if ((await tx.project.count({ where: { organizationId, customerId: null, archivedAt: null } })) >= capacity.noCustomerCap) return null;
-          }
+          // MUT-1456: every project has a customer until the projects_v2 data migration, so none counts toward the cap.
+          void capacity;
           await tx.project.updateMany({ where: { id, organizationId, status: 'ARCHIVED' }, data: { status: 'ACTIVE', archivedAt: null, version: { increment: 1 }, updatedAt: at } });
           return tx.project.findFirst({ where: { id, organizationId } });
         }),
@@ -8835,9 +8848,16 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
 
 /** MUT-1456: the list's `kind` as a where clause (memory.ts projectKindMatches). */
 function projectKindWhere(kind: ProjectListKind): Prisma.ProjectWhereInput {
-  if (kind === 'all') return {};
-  if (kind === 'no-customer') return { customerId: null };
-  return { customerId: { not: null }, currency: { not: null } };
+  // Until the projects_v2 data migration every row has a customer and a currency: no row has none.
+  return kind === 'no-customer' ? { id: { in: [] } } : {};
+}
+
+/** MUT-1456: a project with no customer or currency needs the projects_v2 schema, still on branch feature/mut-1456-projects-full. */
+export class ProjectsV2SchemaMissing extends Error {
+  constructor() {
+    super('A project with no customer or currency needs the projects_v2 data migration');
+    this.name = 'ProjectsV2SchemaMissing';
+  }
 }
 
 export async function translate<T>(op: () => Promise<T>): Promise<T> {

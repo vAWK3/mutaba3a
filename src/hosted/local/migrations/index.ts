@@ -1,7 +1,6 @@
 import { CURRENT_STORE_SNAPSHOT_VERSION, type LocalSnapshotMaps } from '../../../../server/src/repositories/memory.js';
-import type { CreditRecord, CustomerRecord, ExpenseGroupOverrideRecord, ExpenseGroupRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, GroupProjectRecord, IntegrationRecord, MembershipRecord, Organization, PaymentRecord, ProjectRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
+import type { CreditRecord, CustomerRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, IntegrationRecord, MembershipRecord, Organization, PaymentRecord, ProjectRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
 import { backfillReceivableNumbers } from '../../../../server/src/payments/numbering.js';
-import { groupsToProjects } from '../../../../server/src/projects/groups-to-projects.js';
 
 /**
  * The portal's local-mode migrations key off `CURRENT_STORE_SNAPSHOT_VERSION`
@@ -341,35 +340,12 @@ function addOccurredTime(snapshot: StoredSnapshot): StoredSnapshot {
 }
 
 /**
- * MUT-1456 (ADR-475), 29 → 30: a project gains informational dates and notes (null), the `groupProjects` map starts
- * empty, then every live expense group becomes a project with no customer and its members join it, by the same rules
- * as the server's migration (`server/src/projects/groups-to-projects.ts`). The group maps stay, unread, like the
- * server's tables (MUT-1460 drops them). A migration has no clock of its own: the projects are stamped with the
- * snapshot's `savedAt`.
+ * MUT-1456 (ADR-475), 29 → 30: a project gains informational dates and notes, none on a device yet: null. (The groups →
+ * projects step comes with the projects_v2 data migration, branch feature/mut-1456-projects-full.)
  */
-export function addProjectsV2(snapshot: StoredSnapshot, newId: () => string = () => crypto.randomUUID()): StoredSnapshot {
-  const oldProjects = snapshot.maps.projs as Map<string, Omit<ProjectRecord, 'startOn' | 'endOn' | 'notes'>>;
-  const projs = new Map<string, ProjectRecord>([...oldProjects].map(([id, p]) => [id, { ...p, startOn: null, endOn: null, notes: null }]));
-  const groupProjects = new Map<string, GroupProjectRecord>();
-  const exps = new Map(snapshot.maps.exps as Map<string, ExpenseRecord>);
-  const result = groupsToProjects(
-    {
-      groups: (snapshot.maps.expGroups as Map<string, ExpenseGroupRecord>).values(),
-      marks: (snapshot.maps.groupMarks as Map<string, ExpenseGroupOverrideRecord>).values(),
-      expenses: exps.values(),
-      projects: projs.values(),
-      mapped: [],
-    },
-    snapshot.savedAt,
-    newId,
-  );
-  for (const p of result.projects) projs.set(p.id, p);
-  for (const m of result.mapRows) groupProjects.set(m.groupId, m);
-  for (const [expenseId, projectId] of result.joins) {
-    const e = exps.get(expenseId)!;
-    exps.set(expenseId, { ...e, projectId, version: e.version + 1, updatedAt: snapshot.savedAt });
-  }
-  return { ...snapshot, maps: { ...snapshot.maps, projs, exps, groupProjects } };
+export function addProjectFields(snapshot: StoredSnapshot): StoredSnapshot {
+  const projs = snapshot.maps.projs as Map<string, Omit<ProjectRecord, 'startOn' | 'endOn' | 'notes'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, projs: new Map([...projs].map(([id, p]) => [id, { ...p, startOn: null, endOn: null, notes: null }])) } };
 }
 
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
@@ -435,7 +411,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 26, to: 27, migrate: addPhone },
   { from: 27, to: 28, migrate: addSignedUpVia },
   { from: 28, to: 29, migrate: addOccurredTime },
-  { from: 29, to: 30, migrate: (snapshot) => addProjectsV2(snapshot) },
+  { from: 29, to: 30, migrate: addProjectFields },
 ];
 
 /**

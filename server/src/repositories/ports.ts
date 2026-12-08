@@ -5876,14 +5876,6 @@ export interface NeedsReceiptItem {
 // ---- MUT-267: expense groups (ADR-094) --------------------------------------
 
 /** A named date range on one profile; membership is computed when read (D4). */
-/** MUT-1456 (ADR-475): which project an expense group became (mut1456_group_project_map). */
-export interface GroupProjectRecord {
-  groupId: string;
-  projectId: string;
-  organizationId: string;
-  migratedAt: Date;
-}
-
 export interface ExpenseGroupRecord {
   id: string;
   organizationId: string;

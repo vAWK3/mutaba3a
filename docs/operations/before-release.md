@@ -32,13 +32,10 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
-- [ ] **MUT-1456 (API 1.329.0-mut1456, ADR-475): projects replace groups; migration `20261208120000_mut1456_projects_v2`.**
-      Before the deploy, read `SELECT count(*) FROM expense_groups WHERE "deletedAt" IS NULL` in production (expected: few,
-      one real user); the migration logs "N groups became projects (M renamed), K expenses joined a project". Keep
-      `PROJECTS_V2` off until the portal (MUT-1457) and the phone (MUT-1458) ship; when switching it on in a later
-      deploy than the migration, run `npm --prefix server run projects:migrate-groups` against production right after
-      (idempotent; picks up groups made since). Turning it on makes `/v1/expense-groups*` answer 410 for old phones; a
-      minimum-build raise needs `ALLOW_MIN_BUILD_CHANGE` and Basel's word. Terraform `projects_v2` (default false) sets it.
+- [ ] **MUT-1456 (API 1.329.0-mut1456, ADR-475), partial and dark: migration `20261208120000_mut1456_project_fields`.**
+      Additive only (project dates and notes, an empty map table, a list index); nothing to run. Keep `PROJECTS_V2`
+      (Terraform `projects_v2`, default false) off: the data migration it needs (nullable customer, groups → projects)
+      is on branch `feature/mut-1456-projects-full`, not released.
 - [x] 2026-11-28: **Stripe › Developers › API keys › the API's restricted live key, in one edit.** Write on Products, Prices,
       Tax Rates, Coupons, Subscription Schedules, Invoices and Invoice items; Write on Subscriptions, Customers (with
       search), Checkout Sessions and Customer portal kept. (MUT-702 B, 703, 734, 532, 531, 764.)
