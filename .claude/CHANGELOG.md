@@ -12,6 +12,11 @@
 - Local mode runs these routes unchanged; OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
 - **Tests:** `routes-income-payment-account.test.ts` (settle, lump sum, apply: round trip, defaults, refusals write nothing); the store contract gains a captured-payment-with-account case (memory and Postgres).
 **Files:** `server/src/routes/receivables.ts`, `server/src/schemas.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, the two test files above.
+## 2026-12-08 — Analytics contract 2.56.0: the keypad's paid answer and account (MUT-1475, MUT-1477)
+**Why:** Basel: analytics events are never skipped; the phone's keypad quick log and statement review send them before the phone branch merges.
+- **Contract:** `expense_paid_answered.source` gains `quick` (the keypad's quick log); `payment_account_picked.place` gains `keypad` (`statement` was already there for MUT-1477).
+- **Tests:** `scripts/__tests__/analytics-taxonomy.test.ts` pins 2.56.0. The phone's fixture is a byte copy of `docs/analytics/events.json`.
+**Files:** `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
 ## 2026-12-08 — Get-the-app URL reads config/hosts.json (MUT-1419, fix)
 **Why:** `GET_APP_URL` hardcoded `https://mtb3a.com/get`, so `no-hardcoded-hosts.test.ts` (MUT-326, ADR-155) failed on mac-main.
 - `GET_APP_URL` is now the landing origin from `config/hosts.json` (via `resolveHosts`) plus `/get`; its test compares against the same derivation.

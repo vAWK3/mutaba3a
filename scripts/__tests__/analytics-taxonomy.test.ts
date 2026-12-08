@@ -136,6 +136,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.54.0': '263f5781a36fbb328627e15a09817ee94f77c283a51fe68f4dd928904e3566d5',
   // MUT-1469/1470/1474 (epic MUT-1402): the phone sends the bill receipt (how: scan | upload), paid answer, bill due days and payment account events too.
   '2.55.0': '695dc6297fec60d044192e0cb0c6a93eefe3bdf4199374ac2dabad7f61ad3bd1',
+  // MUT-1475/1477 (epic MUT-1402): expense_paid_answered.source gains quick, payment_account_picked.place gains keypad (phone).
+  '2.56.0': '2164775db53ead6120c561babb546477c24cd0eb6c16d9191e1f2e3b90489694',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
