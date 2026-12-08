@@ -340,3 +340,33 @@ describe('Arabic (AC17)', () => {
     expect(ask.querySelector('[data-icon="help-ar"]')).not.toBeNull();
   });
 });
+
+describe('the save-failure door (AC10c)', () => {
+  const EXPENSE_NEW = `/p/${ORG_B}/expenses?newExpense=1`;
+  const categories = { items: [{ id: 'cat-1', name: 'Software', color: null, archived: false, version: 1, createdAt: '', updatedAt: '' }] };
+  const failingSave = { 'GET /v1/expense-categories': () => ok(categories), 'POST /v1/expenses': () => fail(503, 'INTERNAL') };
+
+  it('an expense that did not save offers Ask for help, which opens Ask with that request’s id attached', async () => {
+    const { user, router } = portal(EXPENSE_NEW, account(), failingSave);
+    await user.type(await screen.findByPlaceholderText('0.00'), '12.50');
+    await user.selectOptions(await screen.findByDisplayValue('Choose a category'), 'cat-1');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const banner = await screen.findByRole('alert');
+    await user.click(within(banner).getByRole('button', { name: 'Ask for help' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ask for help' });
+    expect(locationOf(router)).toContain('askError=req-test');
+    await user.click(within(dialog).getByRole('button', { name: 'Money looks wrong' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Screen, error, plan and app version are attached' }));
+    expect(within(dialog).getByRole('group', { name: 'What we send with your message' })).toHaveTextContent('req-test');
+    expect(trackSupport).toHaveBeenCalledWith('support_ask_opened', { door: 'error' });
+  });
+
+  it('offers no Ask where the desk is off', async () => {
+    const { user } = portal(EXPENSE_NEW, account({}, []), failingSave);
+    await user.type(await screen.findByPlaceholderText('0.00'), '12.50');
+    await user.selectOptions(await screen.findByDisplayValue('Choose a category'), 'cat-1');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Saving…' })).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Ask for help' })).toBeNull();
+  });
+});
