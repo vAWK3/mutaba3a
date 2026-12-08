@@ -337,6 +337,8 @@ export interface AppDependencies {
   planCheckout?: boolean;
   /** MUT-731 (Basel Q7): SOLO_TRIAL_OFFER_SINCE; accounts created from it are offered the one-time Solo trial. Absent = off. */
   soloTrialOfferSince?: Date | null;
+  /** MUT-1448 (ADR-480): NEEDS_RECEIPT_SINCE; direct expenses entered from it list on Needs receipt. Absent = none do. */
+  needsReceiptSince?: Date | null;
   /** MUT-1013 (epic MUT-1006, RECEIPT_AI): AI receipt reading runs here. Absent = off. */
   receiptAi?: boolean;
   /**
@@ -704,7 +706,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.329.0-mut1456';
+export const API_VERSION = '1.330.0-mut1448';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -1083,8 +1085,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       logoFailed: ({ organizationId, documentId, error }) => deps.logger.warn({ organizationId, documentId, err: error }, 'issued document printed without its logo'),
     },
   };
-  // MUT-1135 (BANK_STATEMENTS): Needs receipt, before the expenses routes so `needs-receipt` is never read as an expense id.
-  if (deps.bankStatements && deps.receiptReading && deps.attachments) app.route('/', needsReceiptRoutes(store));
+  // MUT-1135, MUT-1448 (ADR-480): Needs receipt, on whatever BANK_STATEMENTS says, before the expenses routes so
+  // `needs-receipt` is never read as an expense id.
+  app.route('/', needsReceiptRoutes(store, { directSince: deps.needsReceiptSince ?? null }));
   // MUT-1060: the books check's report, always in the contract; the dark-launch table answers 404 while BOOKS_CHECK is off.
   // FX rates are read and cached on the store beneath the guard.
   app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger, scanning: scanOn }));

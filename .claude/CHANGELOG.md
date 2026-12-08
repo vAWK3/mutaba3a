@@ -22,6 +22,7 @@
 - **Not done:** an attached-document column on the expenses list rows (the list shows no receipt; the gallery layout is where receipts show); Bills for every business profile waits for MUT-1448.
 - **Tests:** `expensesViews.test.ts`; release-qa `portal.expenses.views`; unit and QA specs that used the old tabs and addresses updated (QA specs not yet re-recorded).
 
+
 ## 2026-12-08 — One Income workspace: Owed · Received · To issue · Documents are views of one page (MUT-1413, epic MUT-1404)
 **Why:** income, owed and received are the same money at different moments; the accountant wants them on one page with the next step on each row. Stacked on MUT-1430 (`feature/mut-1430-shell`).
 - **Page:** `pages/income/IncomePage.tsx` at `/p/:id/owed` with `?view=received|to-issue|documents` (Owed has no key); chips in `IncomeViewSwitch.tsx` (Invoices stays the inbox's own page, `/owed/invoices`); `OwedStrip.tsx` (the per-currency strip, no client table) above the Owed list. Header: Issue document and Record income.
@@ -30,6 +31,14 @@
 - **Removed:** `OverviewPage`, `ReceivablesPage`, `PaymentsPage`, `DeeperLinks`, `incomeTabs.ts` (now `incomeViews.ts`), the Documents header and tabs inside Income.
 - **Analytics:** `income_view_opened {view}` (contract 2.48.0, portal; the phone's emit follows MUT-1441).
 - **Tests:** `incomeViews.test.ts`; release-qa `portal.income.views`; specs that used the old tabs, headings and addresses updated (not yet re-recorded).
+- **QA fix (qa-rejected):** four specs carried old expectations and now match the page: Received's table is named "Money in", Income's chips are tabs (`aria-selected`), the Home See all lands on `/owed?view=to-issue`, a client's back link reads "All clients".
+
+## 2026-12-08 — Bills on every business profile, CARD and CHEQUE, paying a bill asks for its receipt (MUT-1448, epic MUT-1404, ADR-480), API 1.330.0-mut1448
+**Why:** Basel's pick 1 (A): Expenses are bills (payable) and receipts (paid) on every business profile; paying a bill asks for the קבלה; Needs receipt holds what is missing.
+- **Schema:** migration `20261208140000_mut1448_card_cheque_methods` (`PaymentMethod` + `CARD`, `CHEQUE`; additive).
+- **API:** bills on every business profile (Personal: 409 `NOT_A_BUSINESS`; `/v1/me` `access.bills: none` there); `PaymentMethod` CARD/CHEQUE on bill and income payments; issuing refuses a CHEQUE payment line (422 `CHEQUE_DETAILS_REQUIRED`); `POST /v1/bill-payments` answers `receiptAsk.expenseIds`; refile may attach onto a posted expense, and a posted expense may be marked No receipt; Needs receipt lists bill-payment expenses and direct expenses entered since `NEEDS_RECEIPT_SINCE`, grouped by statement month else the expense's month, mounted without `BANK_STATEMENTS`.
+- **Code:** `server/src/bills/compose.ts`, `routes/bills.ts`, `routes/needs-receipt.ts`, `routes/receipts.ts`, `routes/issuing.ts`, `issuing/payment-method.ts` (new), `issuing/pdf/labels.ts`, `jurisdictions/il/uniform-file/{export,journal}.ts`, `period-pack/columns.ts`, `expenses/receipt-lock.ts`, `personal-profile.ts` (`isBusinessProfile`, moved from `books-check/snapshot.ts`), `serializers.ts`, `schemas.ts`, `repositories/{ports,memory,prisma}.ts`, `config.ts`, `index.ts`, `app.ts`; Terraform `needs_receipt_since`; portal labels `hosted.payments.method.CARD/CHEQUE` (ar/en/he) and regenerated `schema.d.ts`.
+- **Tests:** `routes-bills-business.test.ts` (new), `store-contract-statement-confirm.ts` (direct expenses and the switch, memory + Prisma), `migration-mut1448.test.ts`; updated `routes-bills`, `routes-receipts-refile`, `writability-routes`, `accountant-route-matrix`, `routes-expenses`, `routes-m4` and the version pins.
 
 ## 2026-12-08 — Portal shell v1: Home · Income · Expenses · Customers, the ✦ Special menu, Firm in the profile chip (MUT-1430, epic MUT-1404)
 **Why:** Basel's shell B (ADR-474): the pill names directions, the rarely used pages move to a corner menu.
@@ -39,6 +48,8 @@
 - **Firm:** a row in the chip sheet's This profile (`hosted.shell.chip.firm`).
 - **Tests:** `destinations`, `roleAccess`, `specialItems`, `incomeTabsFor`, `SpecialCorner`, `ProfileSheet` (Firm row), `HostedShell`, `IncomeInvoices`, vocabulary; release-qa `portal.shell.special-menu` and the pill, tab and Groups steps of the specs that used the old pill.
 - **Left:** the Customers page's heading is still «Clients» in English; Accounting file row waits for MUT-1162; the Flutter icon mirror of `special.svg` is the phone repo's.
+
+
 ## 2026-12-08 — Projects (server), partial and dark behind PROJECTS_V2 (MUT-1456, epic MUT-1404, ADR-475), API 1.329.0-mut1456
 **Partial (Basel, 2026-12-08: postpone projects behind a flag, merge what is built).** Off (the default), projects act exactly as before. On main: migration `20261208120000_mut1456_project_fields` (additive only: `projects.startOn/endOn/notes`, empty `mut1456_group_project_map`, `projects_active_list_idx`). Not on main (branch `feature/mut-1456-projects-full`): the nullable customer/currency and groups → projects data migration, the no-customer name index, `projects:migrate-groups`, the local groups step. The list below is the full build; the schema-dependent parts wait for that branch.
 **Why:** Basel's model A: one Project holds income, payments and expenses with or without a customer; expense groups and matters merge into it.
