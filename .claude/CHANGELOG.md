@@ -11,7 +11,6 @@
 - **Config:** `CLIENT_IDENTITY` (off), `PROFILE_PII_KEY`; Terraform `client_identity`, `client_identity.tf` (the key secret). Ops: `docs/operations/before-release.md` (run the backfill job once after turning it on).
 - **Tests:** `pii/__tests__/sealed-id.test.ts`, `tax-identity/__tests__/plan-write.test.ts`, `__tests__/routes-tax-identity.test.ts`, store contract `store-contract-tax-identities.ts` (memory and Postgres, with the migration backfill), store guard, boundary allowlist.
 
-=======
 ## 2026-12-08 — Arabic words: عميل for an accountant's client, زبون for a business's customer (MUT-1433, epic MUT-1404)
 **Why:** Basel's rule from the accountant meeting (2026-12-07): accountants have clients, our users have customers. Arabic strings only; no keys or logic changed. English and Hebrew unchanged (Hebrew «לקוח» for both until Basel decides).
 - **Changed:** `src/hosted/i18n/ar.json` (everything outside the accountant-side prefixes), `src/lib/i18n/translations/ar/{clients,common,landing}.json` (hero, clients chapter, phone, businesses FAQ), `content/help/ar/*.md` and `src/content/help/pages/*.json`, `src/content/guides/*.json`, `server/src/support/ai/guides.generated.ts` (regenerated), statements PDF labels, period-pack columns, `statementLinkCopy.ts`, expense preset `client_entertainment` (Arabic name), a users script line; tests and QA specs that read those words. Phone: `app_ar.arb` and `app_localizations_ar.dart` (see the phone CHANGELOG).
@@ -25,7 +24,6 @@
 - **Portal:** `messages/HoldNote.tsx` («Push and email at 08:30», key `hosted.msg.send.hold`, ar/en/he) on Check and Send; the Sent row shows it while held; a pending delivery pill shows its time. `jerusalemClock` in `messageRules.ts`.
 - **Tests:** `routes-accountant-messages.test.ts` (22:00 and 12:00, client sees it at once, no retake), store contract (written send not reclaimed), `MessagesSend.test.tsx`; release-qa `portal.accountant-messages.send-night-hold` (`MessagesStub.holdUntil`).
 - **Not done:** prod DB confirmations, the overdue-pending alert, a Send-at-08:30 default, the `dispatchSoon`/`minScale` check (still open on the ticket).
->>>>>>> origin/mac-main
 ## 2026-12-08 — Partner program: Basel's answers recorded, partner terms 2026-12-08 follow them (MUT-585, epic MUT-579), docs and wording, dark
 **Why:** Basel decided questions 1 and 2 himself (no adviser's written advice); question 3 (which entity pays) stays open.
 - **Docs:** `docs/commercial/partner-program.md` (answers, question 3 open), `docs/legal/drafts/privacy-partner-attribution.md` (one new sentence per language), `docs/operations/before-release.md`.
