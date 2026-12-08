@@ -3092,3 +3092,9 @@ A second mail channel reuses the first one's Worker, signed webhook, quarantine 
 ## A contract bump on a branch behind main (MUT-1297)
 When main has already taken the next analytics contract version, take main's `events.json` and its sha pin as they are, then bump on top, so the coming merge of main is clean and both pins hold.
 
+
+## One sealed-ID helper for every table that keeps a person's ID number (MUT-1406)
+`server/src/pii/sealed-id.ts` (`SealedIdVault`, `parseIdNumber`, `digestIdIn`) seals, opens and digests an ID or passport number under a caller's pair of contexts (TokenBox context, digest context). Each use has its own key and contexts (payroll: `PAYROLL_PII_KEY`, `mutaba3a/payroll-pii/v1`, `payroll-id`; the tax identity: `PROFILE_PII_KEY`, `mutaba3a/profile-pii/v1`, `profile-id`), so a seal or digest from one table is useless in another. Store the three columns (`idNumberSealed`, `idNumberDigest`, `idNumberLast4`), answer the last 4 everywhere, and the full number only from one audited read. A new table with an ID number takes a new context pair, never a copy of the code.
+
+## Two rows that must agree, written in one transaction by whichever side is saved (MUT-1406)
+When a new table becomes the source of truth for fields an older table already holds (the tax identity's business type and legal name; issuer details' dealer type and legal name), the older table's save path syncs the new one inside its own transaction (`putIssuer` → `syncTaxIdentityFromIssuer`), and the new table's write mirrors onto the old one in its transaction. The pure decision lives beside the domain (`tax-identity/sync.ts`) and both stores call it; a route test pins equality after every write path.

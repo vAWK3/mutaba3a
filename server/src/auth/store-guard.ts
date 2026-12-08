@@ -904,6 +904,19 @@ export const STORE_ACCESS: StoreAccess = {
     listFileKeys: 'operator',
     purgeEmployee: 'operator',
   },
+  // MUT-1406 (epic MUT-1400, ADR-474): a business profile's tax identity. Session only, whoever's door: the owner's
+  // (/v1/profiles/{id}/tax-identity, ownedProfileOf) and the accountant's (MUT-1410) check who may act before any call.
+  // The ID backfill is a job on the store beneath the guard (no person), refused under every guard.
+  taxIdentities: {
+    get: 'sessionOnly',
+    // /v1/me's taxIdentityState: two stamps per profile the person is in, under whatever guard reads Me.
+    statesOf: 'read',
+    put: 'sessionOnly',
+    markLater: 'sessionOnly',
+    markOwnerSeen: 'sessionOnly',
+    listIdBackfill: 'operator',
+    setBackfilledId: 'operator',
+  },
   // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
   // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).
   inboundEmails: {

@@ -1,0 +1,109 @@
+import type { Prisma, PrismaClient, ProfileTaxIdentity } from '@prisma/client';
+import type { DealerType } from '../issuing/types.js';
+import { dealerTypeOf, type FieldChanges } from '../tax-identity/business-type.js';
+import type { TaxIdentityRecord, TaxIdentityRepository, TaxIdentityState } from '../tax-identity/records.js';
+import { identityFromIssuer } from '../tax-identity/sync.js';
+
+/**
+ * MUT-1406 (ADR-474): tax identities on Postgres. A write and the issuer details' mirror (legal name, dealer type) run in
+ * one transaction; so does an issuer save and the identity's sync (`syncTaxIdentityFromIssuer`, called by `putIssuer`).
+ */
+export function toTaxIdentity(row: ProfileTaxIdentity): TaxIdentityRecord {
+  return {
+    organizationId: row.organizationId,
+    legalName: row.legalName,
+    tradeName: row.tradeName,
+    businessType: row.businessType,
+    incomeTaxTrack: row.incomeTaxTrack,
+    companyNumber: row.companyNumber,
+    idNumberSealed: row.idNumberSealed,
+    idNumberDigest: row.idNumberDigest,
+    idNumberLast4: row.idNumberLast4,
+    withholdingFileNumber: row.withholdingFileNumber,
+    vatFileNumber: row.vatFileNumber,
+    fieldChanges: (row.fieldChanges ?? {}) as FieldChanges,
+    answeredAt: row.answeredAt,
+    answeredByUserId: row.answeredByUserId,
+    laterAt: row.laterAt,
+    ownerSeenAt: row.ownerSeenAt,
+    version: row.version,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+const json = (changes: FieldChanges) => changes as Prisma.InputJsonObject;
+
+async function mirrorOntoIssuer(tx: Prisma.TransactionClient, organizationId: string, legalName: string, dealerType: DealerType, at: Date): Promise<void> {
+  await tx.issuerDetails.updateMany({ where: { organizationId, NOT: { legalName, dealerType } }, data: { legalName, dealerType, version: { increment: 1 }, updatedAt: at } });
+}
+
+/** Issuer details were saved inside `tx`: a business profile's tax identity takes their name and type (ADR-474 d2). */
+export async function syncTaxIdentityFromIssuer(tx: Prisma.TransactionClient, organizationId: string, issuer: { legalName: string; dealerType: DealerType }, at: Date): Promise<void> {
+  const org = await tx.organization.findUnique({ where: { id: organizationId }, select: { personalOwnerUserId: true, profileType: true } });
+  if (!org || org.personalOwnerUserId !== null || org.profileType === 'PERSONAL') return;
+  const [locked] = await tx.$queryRaw<ProfileTaxIdentity[]>`SELECT * FROM "profile_tax_identities" WHERE "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+  const current = locked ? toTaxIdentity(locked) : null;
+  const sync = identityFromIssuer(current, issuer, at);
+  if (!sync) return;
+  const data = { ...sync.values, fieldChanges: json(sync.fieldChanges), answeredAt: sync.answeredAt, updatedAt: at };
+  if (current) await tx.profileTaxIdentity.update({ where: { organizationId }, data: { ...data, version: { increment: 1 } } });
+  else await tx.profileTaxIdentity.upsert({ where: { organizationId }, create: { organizationId, ...data, createdAt: at }, update: { ...data, version: { increment: 1 } } });
+}
+
+const PERSON_NUMBER_SQL = '^5[128]';
+
+export function prismaTaxIdentities(db: () => PrismaClient): TaxIdentityRepository {
+  async function stamp(organizationId: string, field: 'laterAt' | 'ownerSeenAt', at: Date): Promise<TaxIdentityRecord> {
+    const row = await db().profileTaxIdentity.upsert({ where: { organizationId }, create: { organizationId, [field]: at, createdAt: at, updatedAt: at }, update: { [field]: at } });
+    return toTaxIdentity(row);
+  }
+
+  return {
+    get: async (organizationId) => {
+      const row = await db().profileTaxIdentity.findUnique({ where: { organizationId } });
+      return row ? toTaxIdentity(row) : null;
+    },
+
+    statesOf: async (organizationIds) => {
+      const out = new Map<string, TaxIdentityState>();
+      if (organizationIds.length === 0) return out;
+      const rows = await db().profileTaxIdentity.findMany({ where: { organizationId: { in: [...organizationIds] } }, select: { organizationId: true, answeredAt: true, laterAt: true, businessType: true, incomeTaxTrack: true } });
+      for (const r of rows) out.set(r.organizationId, { answeredAt: r.answeredAt, laterAt: r.laterAt, businessType: r.businessType, incomeTaxTrack: r.incomeTaxTrack });
+      return out;
+    },
+
+    put: (organizationId, write, expectedVersion, at) =>
+      db().$transaction(async (tx) => {
+        const [locked] = await tx.$queryRaw<ProfileTaxIdentity[]>`SELECT * FROM "profile_tax_identities" WHERE "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+        if (expectedVersion === null && locked) return { kind: 'stale' as const, record: toTaxIdentity(locked) };
+        if (expectedVersion !== null && !locked) return { kind: 'not_found' as const };
+        if (locked && locked.version !== expectedVersion) return { kind: 'stale' as const, record: toTaxIdentity(locked) };
+        const { sealed, answered, fieldChanges, ...values } = write;
+        const data = { ...values, ...(sealed ?? {}), fieldChanges: json(fieldChanges), updatedAt: at, ...(answered && (!locked || locked.answeredAt === null) ? { answeredAt: answered.at, answeredByUserId: answered.userId } : {}) };
+        const row = locked
+          ? await tx.profileTaxIdentity.update({ where: { organizationId }, data: { ...data, version: { increment: 1 } } })
+          : await tx.profileTaxIdentity.create({ data: { organizationId, ...data, createdAt: at } });
+        if (row.legalName !== null && row.businessType !== null) await mirrorOntoIssuer(tx, organizationId, row.legalName, dealerTypeOf(row.businessType), at);
+        return { kind: locked ? ('updated' as const) : ('created' as const), record: toTaxIdentity(row) };
+      }),
+
+    markLater: (organizationId, at) => stamp(organizationId, 'laterAt', at),
+    markOwnerSeen: (organizationId, at) => stamp(organizationId, 'ownerSeenAt', at),
+
+    listIdBackfill: async (after, limit) =>
+      db().$queryRaw<Array<{ organizationId: string; vatId: string }>>`
+        SELECT t."organizationId", i."vatId"
+        FROM "profile_tax_identities" t
+        JOIN "issuer_details" i ON i."organizationId" = t."organizationId"
+        WHERE t."idNumberSealed" IS NULL AND t."companyNumber" IS NULL AND i."vatId" !~ ${PERSON_NUMBER_SQL}
+          AND (${after}::uuid IS NULL OR t."organizationId" > ${after}::uuid)
+        ORDER BY t."organizationId"
+        LIMIT ${limit}`,
+
+    setBackfilledId: async (organizationId, sealed, at) => {
+      const { count } = await db().profileTaxIdentity.updateMany({ where: { organizationId, idNumberSealed: null, companyNumber: null }, data: { ...sealed, updatedAt: at } });
+      return count === 1;
+    },
+  };
+}

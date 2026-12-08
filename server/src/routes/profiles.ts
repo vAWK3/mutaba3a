@@ -1,3 +1,4 @@
+import { answerAtSetup, planSetupAnswer } from '../tax-identity/service.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
@@ -103,7 +104,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/profiles',
       tags: ['Profiles'],
       summary: 'Create a standalone profile you own',
-      description: `Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to ${MAX_OWNED_PROFILES} owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless \`carriedOver\`. MUT-787: a BUSINESS profile gives you the business role (/v1/me \`user.roles.business\`) when you don't have it.`,
+      description: `Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to ${MAX_OWNED_PROFILES} owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: \`taxIdentity.businessType\` (and optionally \`taxIdentity.incomeTaxTrack\`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless \`carriedOver\`. MUT-787: a BUSINESS profile gives you the business role (/v1/me \`user.roles.business\`) when you don't have it.`,
       security: SESSION_ONLY,
       middleware: [identityIdempotent(store, 'profiles.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(CreateProfileRequestSchema) },
@@ -113,6 +114,8 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { user } = c.get('identity');
       const body = c.req.valid('json');
       const now = c.get('now')();
+      // MUT-1406 (ADR-474): setup's answer is checked before anything is made (a track that doesn't fit the type is 422).
+      const setupAnswer = body.taxIdentity && c.get('clientIdentity') ? planSetupAnswer(body.taxIdentity) : null;
       // MUT-731 (ADR-284): Starter includes one business beside the personal profile; a carried-over business is never
       // refused for it (Basel Q9: the extras arrive read-only and the person picks).
       // MUT-734: the paid plans' counts too, with PAID_BUSINESS_CAPS on (MUT-834: one helper, shared with the handover).
@@ -144,6 +147,8 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       }
       // MUT-787 (ADR-363): a business profile gives its creator the business role (the first time is kept).
       if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
+      // MUT-1406 (ADR-474): setup's business type and, when chosen there, the income-tax track; ignored while CLIENT_IDENTITY is off.
+      if (setupAnswer) await answerAtSetup(store, result.organization.id, user.id, setupAnswer, now);
       return c.json(await profileView(result.organization, user, result.membership, c.get('ownerInvites') ? c.get('now')() : null), 201);
     },
   );

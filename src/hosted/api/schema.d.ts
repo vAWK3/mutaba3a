@@ -24832,7 +24832,7 @@ export interface paths {
         put?: never;
         /**
          * Create a standalone profile you own
-         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it.
+         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` (and optionally `taxIdentity.incomeTaxTrack`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it.
          */
         post: {
             parameters: {
@@ -40551,6 +40551,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/tax-identity/backfill-ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Seal the backfilled ID numbers (one-off, after the MUT-1406 migration)
+         * @description Run once after the migration; safe to repeat. Counts only, never a number. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaxIdentityBackfillSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description This is off on this server (CLIENT_IDENTITY) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/daily-checkin/sweep": {
         parameters: {
             query?: never;
@@ -49675,6 +49732,305 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profileId}/tax-identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business profile’s tax identity
+         * @description Owners and co-owners. All null with version 0 until something is saved. The ID number appears as its last 4; `changedByAccountant` names the registration fields the accountant changed since the owner last opened Business details. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The tax identity */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaxIdentity"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile for you, or this is off on this server (CLIENT_IDENTITY) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Edit the business profile’s tax identity
+         * @description Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (`fieldChanges`). Audited tax_identity.updated with the field names only. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateTaxIdentityRequest"];
+                };
+            };
+            responses: {
+                /** @description Saved; `warnings` may name WITHHOLDING_FILE_UNUSUAL */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaxIdentity"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile for you, or this is off on this server (CLIENT_IDENTITY) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason TAX_ID_INVALID | ID_NUMBER_INVALID | WITHHOLDING_FILE_INVALID | FIELD_NOT_FOR_TYPE | ISSUER_FIELD_REQUIRED, details.field */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/tax-identity/id-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The full ID number
+         * @description Owners and co-owners. Every read is audited (tax_identity.id_revealed, without the number). MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The number, or null */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaxIdentityIdNumber"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile for you, or this is off on this server (CLIENT_IDENTITY) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/tax-identity/later": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer the business-type question later
+         * @description Owners and co-owners. /v1/me shows the profile LATER until the business type (and, for a licensed or exempt dealer, the income-tax track) is given. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The tax identity */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaxIdentity"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile for you, or this is off on this server (CLIENT_IDENTITY) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/tax-identity/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The owner opened Business details
+         * @description Owners and co-owners. Clears `changedByAccountant` until the accountant changes something again. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Stamped */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile for you, or this is off on this server (CLIENT_IDENTITY) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/upload-links/check": {
         parameters: {
             query?: never;
@@ -50204,6 +50560,8 @@ export interface components {
         };
         /** @enum {string|null} */
         MembershipRole: "OWNER" | "BOOKKEEPER" | "SUBMITTER" | null;
+        /** @enum {string} */
+        TaxIdentityState: "MISSING" | "LATER" | "ANSWERED";
         ProfileLimits: {
             ownedProfiles: number;
             maxOwnedProfiles: number;
@@ -56045,6 +56403,10 @@ export interface components {
             carriedOver?: boolean;
             address?: components["schemas"]["OrganizationAddress"];
             issuesInvoicesElsewhere?: boolean;
+            taxIdentity?: {
+                businessType: components["schemas"]["BusinessType"];
+                incomeTaxTrack?: components["schemas"]["IncomeTaxTrack"];
+            };
         };
         /** @enum {string} */
         ProfileType: "PERSONAL" | "BUSINESS";
@@ -56054,6 +56416,10 @@ export interface components {
             postalCode?: string;
             country: string;
         };
+        /** @enum {string} */
+        BusinessType: "LICENSED" | "EXEMPT" | "COMPANY" | "PARTNERSHIP" | "NONPROFIT";
+        /** @enum {string} */
+        IncomeTaxTrack: "REGULAR" | "SMALL_BUSINESS" | "COMPANY";
         UpdateProfileResponse: {
             profile: components["schemas"]["HostedProfile"];
             typeChange: {
@@ -59434,6 +59800,12 @@ export interface components {
             /** @description Employees that were not purgeable when claimed (re-hired meanwhile). */
             kept: number;
         };
+        TaxIdentityBackfillSummary: {
+            /** @description Rows whose issuer number was sealed as the ID number this run. */
+            sealed: number;
+            /** @description Rows left as they were (the number is not a valid ID, or the row changed meanwhile). */
+            skipped: number;
+        };
         DailyCheckinSweepSummary: {
             looked: number;
             due: number;
@@ -61298,6 +61670,60 @@ export interface components {
                 active: number;
                 withPayslip: number;
             }[];
+        };
+        TaxIdentity: {
+            legalName: string | null;
+            tradeName: string | null;
+            businessType: components["schemas"]["BusinessType"] & unknown;
+            incomeTaxTrack: components["schemas"]["IncomeTaxTrack"] & unknown;
+            companyNumber: string | null;
+            idNumber: {
+                last4: string;
+            } | null;
+            withholdingFileNumber: string | null;
+            vatFileNumber: string | null;
+            /** Format: date-time */
+            answeredAt: string | null;
+            /** Format: date-time */
+            laterAt: string | null;
+            /** @description Keyed by TaxIdentityField. */
+            fieldChanges: {
+                [key: string]: {
+                    /** Format: date-time */
+                    at: string;
+                    /** @enum {string} */
+                    by: "OWNER" | "ACCOUNTANT";
+                };
+            };
+            changedByAccountant: components["schemas"]["TaxIdentityField"][];
+            version: number;
+            warnings: "WITHHOLDING_FILE_UNUSUAL"[];
+        };
+        /** @enum {string} */
+        TaxIdentityField: "businessType" | "incomeTaxTrack" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber";
+        UpdateTaxIdentityRequest: {
+            /** @description The registered name (at most 200 characters after trimming). Can’t be cleared once invoicing is set up. */
+            legalName?: string | null;
+            /** @description The name customers know (at most 200 characters). */
+            tradeName?: string | null;
+            businessType?: components["schemas"]["BusinessType"] & unknown;
+            /**
+             * @description A company’s is COMPANY (set for it); a nonprofit has none; others REGULAR or SMALL_BUSINESS.
+             * @enum {string|null}
+             */
+            incomeTaxTrack?: "REGULAR" | "SMALL_BUSINESS" | "COMPANY" | null;
+            /** @description ח.פ. (a company’s, nonprofit’s or partnership’s number): 9 digits with the check digit; shorter is left-padded, dashes ignored. */
+            companyNumber?: string | null;
+            /** @description ת.ז.: 9 digits with the check digit. Sealed at rest; answered back only as its last 4. */
+            idNumber?: string | null;
+            /** @description תיק ניכויים: 9 digits. One that doesn’t start with 9 saves with the warning WITHHOLDING_FILE_UNUSUAL. */
+            withholdingFileNumber?: string | null;
+            /** @description The VAT file number, when it differs from the company or ID number: 9 digits with the check digit. */
+            vatFileNumber?: string | null;
+        };
+        TaxIdentityIdNumber: {
+            /** @description The full ID number, or null when none is kept. */
+            idNumber: string | null;
         };
         UploadLinkCheck: {
             firstName: string;

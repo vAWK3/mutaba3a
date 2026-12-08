@@ -765,6 +765,12 @@ variable "payroll" {
   default     = false
 }
 
+variable "client_identity" {
+  description = "MUT-1406 (epic MUT-1400, ADR-474): sets CLIENT_IDENTITY=true: a business profile's tax identity (names, business type, company and ID numbers, withholding and VAT files) for owners, and /v1/me's taxIdentityState. false (default) = every route answers 404. Needs the MUT-1406 migration applied first and the ID backfill job run once after it (docs/operations/before-release.md); PROFILE_PII_KEY is generated in client_identity.tf. Turned on after QA, on Basel's command."
+  type        = bool
+  default     = false
+}
+
 variable "books_check" {
   description = "MUT-1060/1064 (epic MUT-1055, ADR-432): sets BOOKS_CHECK=true: the books check (report, fixes, Fix all, Undo) opens to every account, with the free plans seeing counts only. false (default) = every /v1/books-check route answers 404 and /v1/me has no booksCheck. Needs its migrations applied and the MUT-1092 hash backfill run first. Turned on only at the release, on Basel's command (docs/operations/before-release.md, MUT-1064)."
   type        = bool

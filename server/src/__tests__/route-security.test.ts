@@ -1,4 +1,5 @@
 import { IdNumberVault } from '../payroll/id-number.js';
+import { profileIdVault } from '../pii/sealed-id.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
@@ -335,6 +336,12 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-994: the desk's month status and MUT-997's ID match (accountant only).
   'GET /v1/clients/payroll/month-status',
   'POST /v1/clients/{profileId}/payroll/match-ids',
+  // MUT-1406 (ADR-474): a business profile's tax identity, the owner's door (session-only, the profile named in the path).
+  'GET /v1/profiles/{profileId}/tax-identity',
+  'PUT /v1/profiles/{profileId}/tax-identity',
+  'GET /v1/profiles/{profileId}/tax-identity/id-number',
+  'POST /v1/profiles/{profileId}/tax-identity/later',
+  'POST /v1/profiles/{profileId}/tax-identity/seen',
 ];
 
 /** MUT-560 (ADR-247): an owner's share links — session-only, no X-Mutaba3a-Profile. */
@@ -772,6 +779,8 @@ beforeAll(async () => {
     accountantMessages: true,
     // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.
     payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long') },
+    // MUT-1406: and the tax identity (CLIENT_IDENTITY), whose routes otherwise answer 404 first.
+    clientIdentity: { vault: profileIdVault('route-security-profile-key-32-characters!', 'route-security-pepper-32-characters-long') },
     // MUT-1060: the books check, so its doors are tested like the rest.
     booksCheck: { fx: null },
     partnerProgram: { on: true, attributeProvisioned: true, attributePilot: true },

@@ -103,6 +103,16 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 - `server/src/repositories/__tests__/store-contract-statement-confirm.ts` (memory + Prisma, `test:db` in CI): direct expenses and the switch, the month of the date, a rejected expense never, paging across months.
 - `migration-mut1448.test.ts`: the migration only adds the two enum values.
 - Release QA: none new (server only; the portal and phone flows come with MUT-1420/MUT-1423).
+## A business profile's tax identity (MUT-1406, ADR-474, 2026-12-08)
+
+- `server/src/tax-identity/__tests__/plan-write.test.ts`: the validators (company/VAT file check digit, padding, dashes, all-zero; ID check digit, no passport; withholding 9 digits with the unusual warning), absent keeps / null clears, the changed registration fields (trade name not one), the business-type rules (COMPANY track forced, nonprofit none, FIELD_NOT_FOR_TYPE), ISSUER_FIELD_REQUIRED.
+- `server/src/pii/__tests__/sealed-id.test.ts`: payroll's digest and seals byte-compatible after the move; the profile's contexts apart from payroll's.
+- `server/src/__tests__/routes-tax-identity.test.ts`: who may (owner, co-owner, bookkeeper 403, accountant/stranger/personal 404, API key), If-Match and version 0, 422 reasons, the sealed ID (last 4, audited full read, nothing in audit rows or log lines), fieldChanges and the owner's changedByAccountant marker with `seen`, /v1/me MISSING → LATER → ANSWERED, setup's business type, issuer ↔ identity equal on every write path (issuer PUT, defaults, identity PUT; a partnership kept), VAT periods reading the identity, the backfill job, the flag off.
+- `server/src/repositories/__tests__/store-contract-tax-identities.ts` (memory and Postgres): versions, the mirror and the sync in one write, Later/seen without a version, the backfill list and guarded write, VAT views, the profile purge; Postgres also re-runs the migration's backfill statement over fixture issuer rows of each dealer type (idempotent).
+- Follow-up: `server/src/tax-identity/__tests__/state.test.ts` (ANSWERED needs the track for LICENSED/EXEMPT; company, partnership, nonprofit by type alone), routes: setup with a track, refused tracks make no profile.
+- No screen: the portal and phone flows are MUT-1409, MUT-1412, MUT-1437, MUT-1438.
+
+---
 
 ## Drawer field names and the several-entries read (MUT-895, MUT-1032, 2026-12-06)
 
