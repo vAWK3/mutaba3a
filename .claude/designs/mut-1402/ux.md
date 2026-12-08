@@ -233,6 +233,9 @@ Refinement candidate if A is picked: take C's bulk "Paid with…" into the Recei
 
 ## 9. Accounts: which card, which bank account (MUT-1472 server, MUT-1473 portal, MUT-1474 phone)
 
+**Basel picked B (2026-12-08)** and said yes to the five rules (§9b). The refined page is `accounts-b.html`;
+`accounts-wireframes.html` keeps the three alternatives as he saw them. §9b wins over anything earlier in §9.
+
 Basel, 2026-12-08: a card is known by its last 4 digits and a bank transfer by its account, since a business can hold
 several of each; uploaded bank and card statements link to their card or account. Server model (MUT-1472): per profile
 `PaymentAccount {kind CARD|BANK, label?, tail (4 digits), bankCode? (BANK), currency?, isDefault per kind, archived}`;
@@ -299,3 +302,99 @@ list can be added to B later without changing the form.
 Form: method without account (cash, cheque, not paid yet); card/bank with 0 / 1 / many accounts; the list open;
 the Add pane (empty, refused name, saving, offline); submitter (no Add). Statement: linked; suggestion (owner / submitter);
 linking; linked with Undo. Rows: with account, without. Manage (A, C): list, default, archived with Undo, empty.
+
+## 9b. Accounts, B refined (after Basel's pick)
+
+### Basel's rules (2026-12-08)
+
+1. A firm submitter picks from the profile's accounts and never adds, edits or archives one.
+2. Accounts belong to the profile (not the person).
+3. Pre-chosen order: the account this vendor was last paid with, then the kind's default, then none.
+4. Card income lands in the bank account it settles into: the income Received form always shows a bank account, "Into Leumi •••• 5521", whether the answer is Bank transfer or Card.
+5. A statement whose reader found no last 4 digits asks "Which card?" (or "Which account?" for a bank statement) with the list and + Add.
+
+### The flow
+
+- **Answer Card or Bank transfer** → one line under the answers: "Isracard •••• 4417 · Change" (plus "· As last time" when it came from the vendor). Change opens the list in place, under the line: radio rows (name, last 4, Default tag), Edit on each row (owner), "+ Add card" last. Picking a row closes the list and the line shows the choice.
+- **0 accounts:** owner sees "+ Add card" / "+ Add bank account" as a text button where the line would be; a submitter sees nothing. Saving without an account is allowed.
+- **Add** (owner, online): a pane in the same drawer or sheet. Kind, the last 4 digits (four boxes, numeric keypad, auto-advance), bank (bank only), name (optional), currency (bank only, optional), "Default for this kind" (on for the first of its kind). Save is enabled once 4 digits are typed; a name with 5+ digits is refused at the field. Save returns to the form with the new account on the line.
+- **Edit** (owner): a pane in the same drawer: name, default, Archive. Archive closes the pane with a toast "Archived · Undo". Old records keep showing the archived account.
+- **Statement review:** the reader's kind + last 4 digits match an account → the header line "Isracard •••• 4417 · Change", linked. No match → "Card •••• 1234 · Add · One of mine". No last 4 digits read → "Which card?" with the list and + Add. Linking fills Paid with on every row of the statement.
+- **Record payment (bill):** the same line; the vendor's last account first (Ramallah Print House → Leumi •••• 5521).
+- **Rows:** "Card •••• 4417", "Account •••• 5521", "Cash"; no account → the method word alone.
+- **Offline (phone):** the line and the list work from the cached accounts; Add and Edit show "Offline" and are off; the expense saves with its account and syncs later.
+
+### State inventory (B)
+
+| Surface | States |
+|---|---|
+| Account line | hidden (method without account); no accounts + owner (Add link); no accounts + submitter (nothing); one account (line, Change opens the list with Add for an owner; for a submitter with one account, no Change); many (line + Change); vendor's last ("As last time"); default; list open; offline (Add/Edit off) |
+| Add pane | empty; digits partly typed (Save off); 4 digits (Save on); name refused (5+ digits); saving; failed (banner); offline (not reachable) |
+| Edit pane | name, default; Archive → toast with Undo; last account of its kind archived (line falls back to Add link) |
+| Statement header | linked; suggestion "Card •••• 1234 · Add · One of mine" (owner) / "One of mine" only (submitter); "Which card?"; linking; linked toast |
+| Income Received | "Into Leumi •••• 5521" for Bank transfer and Card; none for Cash and Cheque; no bank account yet → "+ Add bank account" |
+| Rows | with account; without; archived account (still shown) |
+
+### apple-design pass (B)
+
+1. **Simplicity.** One line names the account; the list exists only after Change. Nothing appears for Cash, Cheque or Not paid yet.
+2. **Spatial consistency.** The list opens under the line that triggered it and closes back into it; Add and Edit are panes in the same drawer or sheet and return to the same line (no drawer on a drawer).
+3. **Response.** The line updates on the same frame as the tap on a row; Change and rows highlight on press.
+4. **Agency (forgiveness).** Archive has Undo in the toast, never a confirm; the archived account still names old records.
+5. **Feedback (status).** The line is `aria-live="polite"`, so a choice from the list is announced; the linked statement says "Statement linked".
+6. **Feedback (error, inline).** A name with 5+ digits is refused at the field as it is typed, before Save; Save stays off until 4 digits.
+7. **Flexibility (accessibility).** The last 4 digits read as "ending 4417", not "dot dot dot dot"; Change carries `aria-expanded`; rows are 48 pt; the numeric keypad opens for the digits.
+8. **Familiarity.** "•••• 4417" is how banks and wallets write a card; Default is the same tag on the line and in the list.
+9. **Responsibility (privacy).** Only the last 4 digits are asked, kept or shown; the digit boxes cannot take more than 4, and the name field refuses long numbers.
+10. **Craft (RTL).** The tail is always an LTR isolate in mono, so "•••• 4417" never reverses in Arabic or Hebrew; card brands stay in Latin script, banks are translated.
+
+### What the refinement changed from what Basel saw
+
+| Change | Principle |
+|---|---|
+| The vendor's last account comes before the default, marked "As last time" | Simplicity |
+| Card income shows "Into Leumi •••• 5521" (it was a card) | Familiarity |
+| A statement with no last 4 digits asks "Which card?" with the list and Add | Agency |
+| Edit on a list row opens a pane (name, default, Archive); before, Edit had nowhere to go | Spatial consistency |
+| Archive has Undo in the toast, no confirm | Agency (forgiveness) |
+| A submitter with no accounts sees nothing (was "No account") | Simplicity |
+| VoiceOver reads "ending 4417"; Change says whether its list is open | Flexibility |
+| The line announces a change (aria-live) | Feedback |
+
+### Copy deck (accounts)
+
+| Key | ar | en | he |
+|---|---|---|---|
+| cardRow | بطاقة •••• {tail} | Card •••• {tail} | כרטיס •••• {tail} |
+| bankRow | حساب •••• {tail} | Account •••• {tail} | חשבון •••• {tail} |
+| named | {name} •••• {tail} | {name} •••• {tail} | {name} •••• {tail} |
+| change | تغيير | Change | שינוי |
+| asLast | مثل المرة الماضية | As last time | כמו בפעם הקודמת |
+| default | الافتراضية | Default | ברירת מחדל |
+| addCard | إضافة بطاقة | Add card | הוספת כרטיס |
+| addBank | إضافة حساب بنكي | Add bank account | הוספת חשבון בנק |
+| kindCard / kindBank | بطاقة / حساب بنكي | Card / Bank account | כרטיס / חשבון בנק |
+| last4 | آخر 4 أرقام | Last 4 digits | 4 ספרות אחרונות |
+| bank | البنك | Bank | בנק |
+| name | الاسم (اختياري) | Name (optional) | שם (לא חובה) |
+| currency | العملة | Currency | מטבע |
+| makeDefault | افتراضية لهذا النوع | Default for this kind | ברירת מחדל לסוג הזה |
+| only4 (error) | آخر 4 أرقام فقط | Only the last 4 digits | רק 4 הספרות האחרונות |
+| edit | تعديل | Edit | עריכה |
+| archive | أرشفة | Archive | העברה לארכיון |
+| archived (toast) | أُرشفت · تراجع | Archived · Undo | הועבר לארכיון · ביטול |
+| into | إلى {account} | Into {account} | אל {account} |
+| whichCard | أي بطاقة؟ | Which card? | איזה כרטיס? |
+| whichAccount | أي حساب؟ | Which account? | איזה חשבון? |
+| stmtSuggest | بطاقة •••• {tail} · إضافة | Card •••• {tail} · Add | כרטיס •••• {tail} · הוספה |
+| oneOfMine | إحدى بطاقاتي | One of mine | אחד שלי |
+| linked (toast) | رُبط الكشف | Statement linked | דף החשבון קושר |
+| addedLinked (toast) | أُضيفت · رُبط الكشف | Added · statement linked | נוסף · דף החשבון קושר |
+| offline | بلا اتصال | Offline | אין חיבור |
+| ending (screen reader) | تنتهي بـ {tail} | ending {tail} | מסתיים ב-{tail} |
+
+Hebrew חשבון means both a bill and a bank account. On the account line it always comes with its last 4 digits and in the list under "Bank account", and a bill row never shows four digits, so the two don't meet on one screen. Confirm on the Review Desk.
+
+### Product question left
+
+- **Should the last 4 digits of a card on a receipt (a card slip) pick the account?** Recommended: **yes**, once MUT-1421 reads them: the receipt's last 4 digits match an account → that account, ahead of the vendor's last. Without a match: the same "Card •••• 1234 · Add" suggestion as statements. This is the same rule as statements, so it needs no new UI.
