@@ -1,5 +1,5 @@
 {
-  "version": "2.57.0",
+  "version": "2.58.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -800,25 +800,25 @@
     },
     "voice_onboarding_opened": {
       "emitters": ["ios", "android"],
-      "description": "MUT-1220 (contract 2.57.0): the Talk to MTB3A screen opened (iOS only in practice: Android hides it until the Assistant ticket; the emitter list follows the contract rule that phone events name both). Once per opening. Never anything the person said.",
+      "description": "MUT-1220 (contract 2.58.0): the Talk to MTB3A screen opened (iOS only in practice: Android hides it until the Assistant ticket; the emitter list follows the contract rule that phone events name both). Once per opening. Never anything the person said.",
       "properties": {
         "from": { "type": "enum", "values": ["card", "settings"], "description": "card = the voice moment's card; settings = the row in Settings > Shortcuts." }
       }
     },
     "voice_preview_played": {
       "emitters": ["ios", "android"],
-      "description": "MUT-1220 (contract 2.57.0): the conversation preview on the Talk screen was played.",
+      "description": "MUT-1220 (contract 2.58.0): the conversation preview on the Talk screen was played.",
       "properties": {
         "replay": { "type": "boolean", "description": "True when it had already been played on this screen." }
       }
     },
     "voice_add_to_siri_tapped": {
       "emitters": ["ios", "android"],
-      "description": "MUT-1220 (contract 2.57.0): Add to Siri was tapped on the Talk screen (it opens the Shortcuts app)."
+      "description": "MUT-1220 (contract 2.58.0): Add to Siri was tapped on the Talk screen (it opens the Shortcuts app)."
     },
     "voice_card_dismissed": {
       "emitters": ["ios", "android"],
-      "description": "MUT-1220 (contract 2.57.0): the voice card was closed: Try (it opened the Talk screen) or Later.",
+      "description": "MUT-1220 (contract 2.58.0): the voice card was closed: Try (it opened the Talk screen) or Later.",
       "properties": {
         "answer": { "type": "enum", "values": ["try", "later"], "description": "Which button." }
       }

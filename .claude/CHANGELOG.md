@@ -3,14 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-08 — Six catalog tips and the voice moment (MUT-1209, epic MUT-1222; catalog 1.6.0, contract 2.57.0, API 1.339.0-mut1209)
+## 2026-12-08 — Six catalog tips and the voice moment (MUT-1209, epic MUT-1222; catalog 1.6.0, contract 2.58.0, API 1.339.0-mut1209)
 **Why:** the copy deck has the six feature tips the ladder was waiting for (widgets and Siri, Malafat, co-owners, Tax Authority, Claude, invoicing); the phone's voice card (MUT-1220) needs its moment.
 - `catalog.json` 1.6.0: `tip.voice` (phone, client detector `voice_onboarding`, group capture) and six prompt-sourced discovery tips on the ladder (`feature.widgets|malafat|co-owners|tax-authority|claude|invoicing`, expiry 45 days). sha256 `708dc7f86fdf21fbc2ca35b33491bee5e639945fe3518fc1ceb735d266fc70eb` pinned; the phone's copy must be re-synced.
 - `FEATURE_CATALOG` gains the six with `momentsOnly: true`: only `GET /v1/me/moments/next` with the engine on offers them; the legacy prompt route keeps to the three ids older apps know. Each one's trigger is in `eligible` (table in `docs/moments/README.md`); `FeatureFacts.businessProfiles` and the input's `steps` (all Get started steps) and `ownerInvites` feed them.
 - `USED_FEATURES` and `LadderUsage` (ports, memory, Prisma) gain malafat, coOwners, taxAuthority, claude and invoicing: counts of Malafat bindings and linked identities, other members and co-owner invites, Tax Authority connections, own agent OAuth grants, issued documents. Counts only.
 - `NextPromptResponse.prompt.id` and the product news `features` enum list the nine ids (API 1.339.0-mut1209); OpenAPI and `schema.d.ts` regenerated.
 - Portal: the five portal tips join `PORTAL_SURFACE_MOMENT_IDS` and `PORTAL_MOMENTS` and draw wherever `tip.scan` does (the same card, Show me how opens the guide); `tipIdOf` turns `feature.co-owners` into `coOwners` (the copy key). i18n keys were already in ar/en/he.
-- Analytics contract 2.57.0 pinned (voice events listed in the funnel map).
+- Analytics contract 2.58.0 pinned (voice events listed in the funnel map).
 - **Tests:** `feature-catalog.test` (each trigger, legacy never), `ladder.test`, `catalog.test`, `goals.test`, `routes-moments-mut1209.test` (Malafat, co-owners with guide, an invite stops it, legacy null), `routes-moments-invite-accountant.test` (excludes the new tips), `store-contract-vat-periods` (new counts, a Tax Authority connection), `portalMoments.test`, `moments-catalog.test`, `analytics-taxonomy.test`.
 **Files:** `server/src/moments/{catalog.json,catalog.ts,ladder.ts,eligibility.ts}`, `server/src/prompts/{feature-catalog,feature-facts}.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/routes/{moments,prompts}.ts`, `server/src/{schemas,app}.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `src/hosted/moments/portalMoments.ts`, `docs/analytics/events.json`, `docs/moments/README.md`, the tests above.
 ## 2026-12-08 — Needs receipt counts per currency (MUT-1487, portal)

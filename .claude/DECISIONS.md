@@ -9175,7 +9175,7 @@ MUT-1209 ticket; `docs/moments/README.md` "The catalog tips". Number: renumber a
 3. **Triggers reuse Get started.** Tax Authority, Claude and invoicing read the Get started steps (on for the person, done or not); a step the card is showing is never also a tip (MUT-611's scan rule).
 4. **Goals.** `tip.invoicing` counts `document_issued`; the other five count Show me how (`moment_accepted`, not comparable with the holdout) until their acts have goal facts.
 
-**Consequences:** catalog 1.6.0, API 1.339.0-mut1209, analytics contract 2.57.0. The phone re-syncs the catalog and renders the phone tips.
+**Consequences:** catalog 1.6.0, API 1.339.0-mut1209, analytics contract 2.58.0. The phone re-syncs the catalog and renders the phone tips.
 
 ## ADR-482: Payment accounts: a profile's cards and bank accounts by their last 4 digits only, named by payments and statements (MUT-1472, epic MUT-1402; amends ADR-481, MUT-791's statement rule), 2026-12-08
 Basel, 2026-12-08: a business has several cards and bank accounts; a payment by card names the card, a transfer the account it left from; statements link to the card or account. Accounts design B with his five rules (submitters pick but can't add; per profile; the vendor's last account first; card income settles into a bank account; a statement with no digits asks which), and the refined B's 8 changes. Renumber at merge if another branch took 482.
