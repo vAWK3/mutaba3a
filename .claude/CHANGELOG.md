@@ -3,6 +3,16 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Every way to log an expense on the empty page and in New expense (MUT-1419, epic MUT-1404)
+**Why:** a person did not see all the ways to log. Stacked on MUT-1418.
+- **Component:** `components/WaysToLog.tsx`: Type it, Scan with the phone (a QR of `https://mtb3a.com/get`, 120 px on a white plate, from 760 px wide) and Send by email (the person's receipts address with Copy, where the feature is on); titles only. Icons from the set (`add`, `receipt`, `email-in`). Pure `waysBeyondTyping`.
+- **Where:** the empty Expenses list (nothing waiting in To review) and the first step of New expense (`ExpenseDrawer`, only when something beside typing applies, so a phone-width person without the address goes straight to the form); Type it continues into the form.
+- **Website:** `public/get/index.html` sends an iPhone to the App Store, an Android to Google Play and anything else home (pinned to `download-config` by `get-page.test.ts`). **Needs a web release (`web-v*`) before the QR works.**
+- **Dependency:** `uqr@0.1.3` in the root `package.json` (the server already uses it): run `npm install` in this checkout.
+- **Words:** `hosted.expenses.ways.*` (ar اكتبه · امسحه بالهاتف · أرسله بالبريد; he הקלדה · סריקה בטלפון · שליחה במייל).
+- **Left:** the one quiet guide row (receipts-by-email) under the tiles is MUT-1432's, per the help brief; the plan's `https://mtb3a.com/app` does not redirect per platform (it goes home), hence `/get`.
+- **Tests:** `WaysToLog.test.tsx`, `get-page.test.ts`; release-qa `portal.expenses.empty-ways`.
+
 ## 2026-12-08 — Expenses is one page: To review · Bills · Receipts · Needs receipt are views (MUT-1418, epic MUT-1404)
 **Why:** the person thinks of one list of money out. Stacked on MUT-1413 (`feature/mut-1413-income-workspace`), which is stacked on MUT-1430.
 - **Page:** `pages/expenses/ExpensesPage.tsx` at `/p/:id/expenses` with `?view=review|bills|receipts|needs` (no key: To review while receipts wait, else Receipts); Receipts is the expenses list and `?layout=grid` its receipts gallery (MUT-1331: preview, selection, filters, zip unchanged). `ExpensesNav` (chips with counts, List/Grid toggle, then the tabs that stay: Books check, Statements, To approve) replaces `useExpensesTabs` on every Expenses page. Each list keeps its own header and actions (Log expense, Add bill, Upload receipt).

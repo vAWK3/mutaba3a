@@ -440,3 +440,20 @@ features:
       - Receipts lists the expense; Grid shows the receipts gallery with the same receipts, and ?layout=grid in the URL
       - Bills lists the bill, with Add bill in the header
       - The old addresses land on /expenses with their view and search kept
+  - id: empty-ways
+    title: An empty Expenses page and the first step of New expense show every way to log, which are typing it, scanning with the phone (a QR code, on a wide screen) and sending by email (the person's address with Copy) (MUT-1419)
+    tier: secondary
+    tickets: [MUT-1419]
+    paths:
+      - src/hosted/components/WaysToLog.tsx
+      - src/hosted/components/ExpenseDrawer.tsx
+      - src/hosted/pages/views/ExpensesList.tsx
+      - public/get/index.html
+    steps:
+      - Open Expenses on a wide screen with nothing logged
+      - Choose Type it, close the drawer, then choose Record expense
+      - Narrow the window to phone width
+    expect:
+      - Three ways show, titles only, with a QR code on the phone one and the person's receipts address with Copy
+      - Type it opens the New expense form, and a new expense starts on the three ways with Type it continuing into the form
+      - At phone width the phone way is not offered
