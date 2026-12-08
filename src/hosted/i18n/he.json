@@ -6832,6 +6832,94 @@
         "not_accepted": "לא התקבלה"
       },
       "item": "חשבונית {number}"
+    },
+    "support": {
+      "team": "התמיכה של MTB3A",
+      "ask": {
+        "title": "בקשת עזרה",
+        "topic": "במה מדובר?",
+        "message": "ההודעה שלך",
+        "placeholder": "כתבו את ההודעה",
+        "email": "האימייל שלך",
+        "emailInvalid": "בדקו את האימייל",
+        "changeTopic": "שינוי הנושא",
+        "back": "חזרה",
+        "send": "שליחה",
+        "sending": "שולח"
+      },
+      "cat": {
+        "signin": "כניסה לחשבון",
+        "money": "סכומים לא נראים נכון",
+        "tax_authority": "רשות המסים",
+        "security": "אבטחת החשבון",
+        "how_to": "איך עושים…",
+        "billing": "מנוי ותשלום",
+        "idea": "רעיון",
+        "other": "משהו אחר"
+      },
+      "context": {
+        "line": "מצורפים: מסך, מנוי וגרסה",
+        "lineGuide": "מצורפים: מדריך, מסך, מנוי וגרסה",
+        "lineError": "מצורפים: מסך, שגיאה, מנוי וגרסה",
+        "lineSignedOut": "מצורפים: שפה וגרסה",
+        "remove": "הסרה",
+        "removed": "לא מצורף דבר",
+        "undo": "ביטול",
+        "detailsTitle": "מה נשלח עם ההודעה",
+        "detail": {
+          "screen": "מסך",
+          "plan": "מנוי",
+          "version": "גרסה",
+          "error": "שגיאה",
+          "guide": "מדריך",
+          "language": "שפה"
+        }
+      },
+      "received": {
+        "title": "ההודעה התקבלה",
+        "replyBy": "מענה עד {when}",
+        "byEmail": "באימייל אל {email}",
+        "questions": "השאלות שלך",
+        "done": "סיום"
+      },
+      "when": {
+        "today": "היום {time}",
+        "tomorrow": "מחר {time}",
+        "weekday": "{day} {time}",
+        "date": "{day} {time}",
+        "yesterday": "אתמול"
+      },
+      "err": {
+        "send": "לא נשלח.",
+        "offline": "לא נשלח. אין חיבור.",
+        "retry": "ניסיון חוזר",
+        "rate": "יותר מדי הודעות. נסו שוב ב-{time}",
+        "turnstile": "הבדיקה נכשלה. נסו שוב",
+        "body": "כתבו את ההודעה",
+        "load": "הטעינה נכשלה."
+      },
+      "questions": {
+        "title": "השאלות שלך",
+        "more": "עוד",
+        "unread": "תשובה חדשה"
+      },
+      "state": {
+        "replied": "התמיכה של MTB3A השיבה",
+        "repliedBy": "{name} השיב/ה",
+        "closed": "סגורה"
+      },
+      "thread": {
+        "reply": "תשובה",
+        "askAgain": "לשאול שוב",
+        "you": "את/ה"
+      },
+      "system": {
+        "attachmentDropped": "קבצים מצורפים לא נשמרים."
+      },
+      "banner": {
+        "ask": "בקשת עזרה",
+        "saveFailed": "לא נשמר."
+      }
     }
   }
 }

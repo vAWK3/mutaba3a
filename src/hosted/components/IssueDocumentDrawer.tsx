@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { AskHelpAction } from '../support/AskHelpAction';
+import { isUnexplainedSaveFailure } from '../support/SaveFailedBanner';
 import { Link } from '@tanstack/react-router';
 import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/Input';
@@ -548,6 +550,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               {refusalText}
             </p>
           )}
+          {/* MUT-1384 (AC10c): an issue that failed for no reason the person can fix offers Ask for help (desk on). */}
+          {issue.error && isUnexplainedSaveFailure(issue.error) && <AskHelpAction requestId={issue.error instanceof ApiError ? issue.error.requestId : null} />}
         </form>
       )}
     </Drawer>

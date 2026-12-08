@@ -16,6 +16,8 @@ import { PhoneDrawer } from '../components/PhoneDrawer';
 import { ReceiptEmailDrawer } from '../components/ReceiptEmailDrawer';
 import { PilotWelcomeDrawer } from '../components/PilotWelcomeDrawer';
 import { GuideDrawer } from '../components/GuideDrawer';
+import { SupportDrawers } from '../support/SupportDrawers';
+import { useSignedOutSupport } from '../support/SignedOutAsk';
 
 /**
  * The shell's account-menu drawers (MUT-237), on every page, beside `ProfileDrawers`.
@@ -73,6 +75,9 @@ export function useAccountDrawers() {
 export function AccountDrawers() {
   const drawers = useAccountDrawers();
   const local = useIsLocalMode();
+  const signedOutAsk = useSignedOutSupport(local);
+  // MUT-1384: Ask for help and a support thread, over any page (signed in, where the server has support on).
+  if (drawers.state.ask || drawers.state.thread) return <SupportDrawers state={drawers.state} signedOutAsk={signedOutAsk} />;
   // MUT-674: a guide is static content, so it opens signed out too. Keyed by id: Back between two guides starts the second afresh.
   if (drawers.state.guide) return <GuideDrawer key={drawers.state.guide} id={drawers.state.guide} onClose={drawers.close} />;
   if (drawers.state.changePassword && !local) return <ChangePasswordDrawer onClose={drawers.close} onReviewPasskeys={drawers.reviewPasskeys} />;

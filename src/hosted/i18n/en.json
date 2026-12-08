@@ -6700,6 +6700,94 @@
         "not_accepted": "Not accepted"
       },
       "item": "Invoice {number}"
+    },
+    "support": {
+      "team": "MTB3A support",
+      "ask": {
+        "title": "Ask for help",
+        "topic": "What is it about?",
+        "message": "Your message",
+        "placeholder": "Write your message",
+        "email": "Your email",
+        "emailInvalid": "Check the email",
+        "changeTopic": "Change the topic",
+        "back": "Back",
+        "send": "Send",
+        "sending": "Sending"
+      },
+      "cat": {
+        "signin": "Sign-in",
+        "money": "Money looks wrong",
+        "tax_authority": "Tax Authority",
+        "security": "Account security",
+        "how_to": "How do I…",
+        "billing": "Plan and payment",
+        "idea": "Idea",
+        "other": "Something else"
+      },
+      "context": {
+        "line": "Screen, plan and app version are attached",
+        "lineGuide": "Guide, screen, plan and app version are attached",
+        "lineError": "Screen, error, plan and app version are attached",
+        "lineSignedOut": "Language and app version are attached",
+        "remove": "Remove",
+        "removed": "Nothing attached",
+        "undo": "Undo",
+        "detailsTitle": "What we send with your message",
+        "detail": {
+          "screen": "Screen",
+          "plan": "Plan",
+          "version": "App version",
+          "error": "Error",
+          "guide": "Guide",
+          "language": "Language"
+        }
+      },
+      "received": {
+        "title": "Received",
+        "replyBy": "Reply by {when}",
+        "byEmail": "by email to {email}",
+        "questions": "Your questions",
+        "done": "Done"
+      },
+      "when": {
+        "today": "today {time}",
+        "tomorrow": "tomorrow {time}",
+        "weekday": "{day} {time}",
+        "date": "{day} {time}",
+        "yesterday": "Yesterday"
+      },
+      "err": {
+        "send": "Not sent.",
+        "offline": "Not sent. You're offline.",
+        "retry": "Retry",
+        "rate": "Too many messages. Try again at {time}",
+        "turnstile": "Check failed. Try again",
+        "body": "Write your message",
+        "load": "Couldn't load."
+      },
+      "questions": {
+        "title": "Your questions",
+        "more": "More",
+        "unread": "New reply"
+      },
+      "state": {
+        "replied": "MTB3A support replied",
+        "repliedBy": "{name} replied",
+        "closed": "Closed"
+      },
+      "thread": {
+        "reply": "Reply",
+        "askAgain": "Ask again",
+        "you": "You"
+      },
+      "system": {
+        "attachmentDropped": "Attachments aren't kept."
+      },
+      "banner": {
+        "ask": "Ask for help",
+        "saveFailed": "Not saved."
+      }
     }
   }
 }

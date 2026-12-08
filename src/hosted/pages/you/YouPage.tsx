@@ -12,6 +12,7 @@ import { YouEnd } from './YouEnd';
 import { YouGetStarted } from './YouGetStarted';
 import { YouHelp } from './YouHelp';
 import { YouNotifications } from './YouNotifications';
+import { useDotPhase, useSupportUnread } from '../../support/useSupport';
 
 /**
  * The You page (MUT-425, epic MUT-423 round 4 variation 3): who you are, then Account · Notifications · App · Help, one
@@ -27,11 +28,13 @@ export function YouPage({ part, profile, search }: { part: YouPart; profile: Hos
   const profileId = profile?.id ?? null;
   // MUT-676: Get started is offered only where it has steps to list (never on this device, never to an accountant with a grant)
   const getStarted = (useGetStarted().data?.steps?.length ?? 0) > 0;
+  // MUT-1384 (AC14): the Help tab carries the island's reply dot
+  const helpDot = useDotPhase(useSupportUnread());
   const tabs = [
     { to: youPath(profileId, 'account'), label: t('hosted.you.parts.account') },
     { to: youPath(profileId, 'notifications'), label: t('hosted.you.parts.notifications') },
     { to: youPath(profileId, 'app'), label: t('hosted.you.parts.app') },
-    { to: youPath(profileId, 'help'), label: t('hosted.you.parts.help') },
+    { to: youPath(profileId, 'help'), label: t('hosted.you.parts.help'), ...(helpDot ? { dot: { phase: helpDot, label: t('hosted.shell.attention') } } : {}) },
     ...(getStarted ? [{ to: youPath(profileId, 'get-started'), label: t('hosted.you.parts.getStarted') }] : []),
   ].map((tab) => ({ ...tab, search: { ...(search.from ? { from: search.from } : {}), ...(search.back ? { back: search.back } : {}) } }));
 

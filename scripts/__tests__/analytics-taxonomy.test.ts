@@ -120,6 +120,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.46.0': '97b9825af63031e8413cede24cb6107bdeffaa656038a7efef5e0c3130548dd3',
   // MUT-672: the guide enum lists the twelve guides promoted from the drafts (every portal or phone guide).
   '2.47.0': 'd4ba5eedf44b85c264db91b4e486686280b5f99ca4758473b70990033823daaa',
+  // MUT-1384 (epic MUT-1238): support_ask_opened, support_message_sent and support_reply_seen (portal and phone).
+  '2.48.0': 'd2541089d41aac7ed92a10b2d3f29661a3533f418fba283eefc4d21453789266',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -414,6 +416,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       tips_level_changed: ['portal', 'ios', 'android'],
       // MUT-1135 (epic MUT-790): a statement's Confirm, its Undo, and No receipt (MUT-793/794/795 send them).
       statement_confirmed: ['portal', 'ios', 'android'],
+      // MUT-1384 (epic MUT-1238): the support desk's three client events.
+      support_ask_opened: ['portal', 'ios', 'android'],
+      support_message_sent: ['portal', 'ios', 'android'],
+      support_reply_seen: ['portal', 'ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
       receipt_email_address_copied: ['portal', 'ios', 'android'],
       receipt_email_sender_added: ['portal', 'ios', 'android'],

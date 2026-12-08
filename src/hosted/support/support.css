@@ -1,0 +1,65 @@
+/* MUT-1384 (epic MUT-1238): Ask for help, Your questions and the thread. Colours and type from DESIGN.md roles only. */
+
+/* Topic list (step 1) and the topic chip (step 2) */
+.hp-support-topics { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.hp-support-topic { inline-size: 100%; min-block-size: 44px; text-align: start; }
+.hp-support-chip { display: inline-flex; align-items: center; gap: var(--space-1-5, 6px); min-block-size: 32px; padding-inline: var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--m-lavender); color: var(--m-lavender-ink); font-weight: var(--weight-bold); }
+.hp-support-head { display: flex; align-items: center; gap: var(--space-2); margin-block-end: var(--space-3); }
+[dir="rtl"] .hp-support-flip { transform: scaleX(-1); }
+
+.hp-support-body { display: grid; gap: var(--space-3); }
+.hp-support-text { inline-size: 100%; min-block-size: 160px; resize: vertical; }
+
+/* The context line, its values, and the removed state */
+.hp-support-context { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-label); }
+.hp-support-context-details { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); font-size: var(--text-label); }
+.hp-support-context-details dt { color: var(--muted); }
+.hp-support-context-details dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Received: the form goes out (0-150 ms, linear), Received comes in from 100 ms; D3 lands the note once */
+.hp-support-received { display: grid; justify-items: center; gap: var(--space-2); padding-block: var(--space-6); text-align: center; animation: hp-support-in 250ms linear 100ms both; }
+.hp-support-received h2 { margin: 0; }
+.hp-support-actions { display: flex; gap: var(--space-2); justify-content: center; margin-block-start: var(--space-3); }
+.hp-scene--support-sent [data-part="note"] { animation: hp-support-note 350ms var(--ease-spring) both; }
+[dir="rtl"] .hp-scene--support-sent [data-part="note"] { animation-name: hp-support-note-rtl; }
+.hp-scene--support-sent [data-part="nuqta"] { transform-box: fill-box; transform-origin: center; animation: hp-support-nuqta 180ms var(--ease-spring) 300ms both; }
+@keyframes hp-support-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hp-support-note { 0% { opacity: 0; translate: -3px 8px; } 43% { opacity: 1; } 100% { opacity: 1; translate: 0 0; } }
+@keyframes hp-support-note-rtl { 0% { opacity: 0; translate: 3px 8px; } 43% { opacity: 1; } 100% { opacity: 1; translate: 0 0; } }
+@keyframes hp-support-nuqta { from { scale: 0.6; } to { scale: 1; } }
+
+/* Your questions */
+.hp-support-row-state { color: var(--muted); }
+.hp-support-row--unread .hp-you-row-label { font-weight: var(--weight-bold); }
+.hp-support-row-preview { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-inline-size: 100%; }
+.hp-support-unread-dot { flex: none; inline-size: 8px; block-size: 8px; border-radius: var(--radius-pill); background: var(--accent); }
+
+/* The thread: the person at the reading start, the team across */
+.hp-support-thread { display: grid; gap: var(--space-2); }
+.hp-support-bubble { max-inline-size: 85%; padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); background: var(--surface-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hp-support-bubble--you { justify-self: start; background: var(--surface-3); }
+.hp-support-bubble--team { justify-self: end; background: var(--accent-2-subtle); }
+.hp-support-bubble-by { display: block; font-size: var(--text-label); color: var(--muted); margin-block-end: var(--space-1); }
+.hp-support-system { justify-self: center; color: var(--muted); font-size: var(--text-label); }
+.hp-support-replyby { color: var(--muted); font-size: var(--text-label); }
+.hp-support-bubble--new { animation: hp-support-rise 250ms var(--ease-spring) both, hp-support-fill 1200ms ease-out both; }
+@keyframes hp-support-rise { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes hp-support-fill { from { background: var(--m-lavender); } }
+.hp-support-composer { display: grid; gap: var(--space-2); }
+.hp-support-askagain { animation: hp-support-in 200ms linear both; }
+
+/* The reply dot: settles in once (200 ms), fades out (150 ms) when the thread is seen */
+.hp-dot-in { animation: hp-dot-in 200ms var(--ease-spring) both; }
+.hp-dot-out { animation: hp-dot-out 150ms linear both; }
+.hp-section-tab-dot { display: inline-block; inline-size: 8px; block-size: 8px; margin-inline-start: var(--space-1); border-radius: var(--radius-pill); background: var(--accent); vertical-align: middle; }
+@keyframes hp-dot-in { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: 1; } }
+@keyframes hp-dot-out { to { opacity: 0; } }
+
+.hp-banner-ask { margin-inline-start: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hp-support-received { animation: hp-support-in 150ms linear both; }
+  .hp-scene--support-sent *, .hp-support-askagain { animation: none !important; }
+  .hp-support-bubble--new { animation: hp-support-fill 1200ms ease-out both; }
+  .hp-dot-in, .hp-dot-out { animation: none; }
+}

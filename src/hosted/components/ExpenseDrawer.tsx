@@ -29,6 +29,7 @@ import { ClosedMonthNotice } from './ClosedMonthNotice';
 import { closedMonthOf } from '../data/closeRules';
 import { useOptionalProfile } from '../session/me';
 import { useReceiptsAvailability } from '../data/receiptQueries';
+import { SaveFailedBanner, useSaveFailure } from '../support/SaveFailedBanner';
 
 export type { HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 
@@ -150,10 +151,12 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
     if (mode === 'edit' && latest.current) reset(valuesOf(latest.current));
   }, [mode, existingId, existingVersion, reset]);
 
+  const saveFailure = useSaveFailure();
   const onSubmit = async (values: HostedExpenseFormValues) => {
     if (saving.current) return;
     saving.current = true;
     setConflict(false);
+    saveFailure.clear();
     setClosedMonth(null);
     try {
       if (mode === 'edit' && existingExpense) {
@@ -219,6 +222,8 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         setClosedMonth(closed);
         return;
       }
+      // MUT-1384: a failure the person can't fix shows in the drawer with Ask for help (desk on), not as a toast.
+      if (saveFailure.capture(error)) return;
       applyExpenseApiError(error, setError, errorLabels, showToast);
     } finally {
       saving.current = false;
@@ -286,6 +291,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         ) : (
         <>
           {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile ?? { id: profileId, role: null }} className="drawer-footer-banner" />}
+          <SaveFailedBanner failure={saveFailure.failure} />
           {conflict && (
             <div className="hp-banner hp-banner-error drawer-footer-banner" role="alert">
               <AlertIcon />

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setMode, setUnhintedMode, MODE_KEY } from '../../session/mode';
-import { EARLY_QUEUE_LIMIT, reportBoundaryError, resetErrorReportingForTests, setReporterUser, startErrorReporting } from '../errorReporting';
+import { EARLY_QUEUE_LIMIT, lastReportedEventId, reportBoundaryError, resetErrorReportingForTests, setReporterUser, startErrorReporting } from '../errorReporting';
 import type { PortalReporter, PortalSentryModule } from '../portalSentry';
 
 /** A stand-in for the lazy chunk: records what the gate hands it. */
 function fakeChunk() {
-  const reporter = { reportGlobal: vi.fn(), reportBoundary: vi.fn(), setUser: vi.fn(), stop: vi.fn() } satisfies PortalReporter;
+  const reporter = { reportGlobal: vi.fn(), reportBoundary: vi.fn(), setUser: vi.fn(), lastEventId: vi.fn(() => 'evt-1'), stop: vi.fn() } satisfies PortalReporter;
   const startPortalSentry = vi.fn(() => reporter);
   const load = vi.fn(async (): Promise<PortalSentryModule> => ({ startPortalSentry }));
   return { reporter, startPortalSentry, load };
@@ -55,6 +55,17 @@ describe('the crash-reporting gate (MUT-149 D1, ADR-097 §10)', () => {
     reportBoundaryError(new Error('render'));
     await flush();
     expect(chunk.load).not.toHaveBeenCalled();
+  });
+
+  it('gives a support question the last event id only while the SDK runs (MUT-1384 AC5)', async () => {
+    expect(lastReportedEventId()).toBeNull();
+    setMode('remote');
+    const chunk = fakeChunk();
+    startErrorReporting({ enabled: true, currentRouteId, load: chunk.load });
+    await flush();
+    expect(lastReportedEventId()).toBe('evt-1');
+    setMode('local');
+    expect(lastReportedEventId()).toBeNull();
   });
 
   it('loads the SDK once when signed in, and hands it the route reader', async () => {

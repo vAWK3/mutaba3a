@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
+import { SignInAskDoor } from '../../support/SignedOutAsk';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage, useT } from '../../../lib/i18n/core';
@@ -423,6 +424,8 @@ function SignInForm({ next, reason }: SignInPageProps) {
           {t('hosted.local.continue')}
         </button>
       </p>
+      {/* MUT-1384 (AC16): Ask for help signed out, where the server takes signed-out questions */}
+      <SignInAskDoor />
     </AuthLayout>
   );
 }

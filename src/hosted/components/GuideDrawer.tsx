@@ -8,6 +8,8 @@ import { SUPPORT_EMAIL } from '../terms';
 import { Drawer } from './Drawer';
 import { QueryView } from './QueryView';
 import { SCENE_NAMES, Scene, type SceneName } from './Scene';
+import { useSupportEnabled } from '../support/useSupport';
+import { useSupportDrawers } from '../support/useSupportDrawers';
 
 /**
  * MUT-674: a guide in a drawer over the page. One content file per guide (`src/content/guides/<id>.json`, copy in both
@@ -103,10 +105,35 @@ function GuideBody({ guide, line }: { guide: Guide; line: (text: LocalizedText) 
             <span className="sr-only"> {t('hosted.guide.opensInNewTab')}</span>
           </a>
         )}
-        <a className="hp-guide-link press" href={`mailto:${SUPPORT_EMAIL}`}>
-          {t('hosted.guide.needHelp')}
-        </a>
+        <NeedHelp guideId={guide.id} />
       </div>
     </div>
+  );
+}
+
+/**
+ * MUT-1384 (AC10b): «تحتاج مساعدة؟» opens Ask over the guide with the guide attached and How do I… chosen; its › comes
+ * back here. Where the desk is off (or signed out) it stays the support mail.
+ */
+function NeedHelp({ guideId }: { guideId: string }) {
+  const t = useT();
+  const support = useSupportEnabled();
+  if (!support) {
+    return (
+      <a className="hp-guide-link press" href={`mailto:${SUPPORT_EMAIL}`}>
+        {t('hosted.guide.needHelp')}
+      </a>
+    );
+  }
+  return <NeedHelpAsk guideId={guideId} />;
+}
+
+function NeedHelpAsk({ guideId }: { guideId: string }) {
+  const t = useT();
+  const drawers = useSupportDrawers();
+  return (
+    <button type="button" className="hp-guide-link hp-link-button press" onClick={() => drawers.openAsk({ door: 'guide', guideId, category: 'how_to' })}>
+      {t('hosted.guide.needHelp')}
+    </button>
   );
 }

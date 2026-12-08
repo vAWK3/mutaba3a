@@ -31,6 +31,7 @@ import { usePendingPicks } from './usePendingPicks';
 import { mapIncomeError } from './incomeApiErrors';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { SaveFeedbackIcon } from '../../components/icons/SaveFeedbackIcon';
+import { SaveFailedBanner, useSaveFailure } from '../support/SaveFailedBanner';
 import { saveFeedbackPreset } from '../../lib/motion/saveFeedbackPreset';
 import {
   DETAIL_FIELDS,
@@ -156,11 +157,13 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     return client ? t('hosted.income.saved.received', { amount: shown, client: isolate(client) }) : t('hosted.income.saved.receivedNoClient', { amount: shown });
   };
 
+  const saveFailure = useSaveFailure();
   const onSubmit = async (values: IncomeFormValues) => {
     // A pending save keeps Save focusable (aria-disabled): disabling a focused button blurs it in
     // Chromium, and the drawer could then not hand focus back (review #3).
     if (create.isPending || saving.current) return;
     saving.current = true;
+    saveFailure.clear();
     const body = toCreateIncomeRequest(values);
     try {
       // MUT-628: the create is held behind the save confirmation (Confirm or 6 s sends it; Undo sends nothing and
@@ -206,6 +209,8 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       onSaved?.();
       onClose();
     } catch (error) {
+      // MUT-1384: a failure the person can't fix shows in the drawer with Ask for help (desk on), not as a toast.
+      if (saveFailure.capture(error)) return;
       const mapped = mapIncomeError(error, values.kind);
       setErrorParams(Object.fromEntries(mapped.fields.map(({ field, params }) => [field, params])));
       for (const { field, key } of mapped.fields) setError(field as keyof IncomeFormValues, { type: 'server', message: key });
@@ -252,14 +257,17 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       onClose={onClose}
       closeLabel={t('common.close')}
       footer={
-        <div className="drawer-footer-right">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" form={FORM_ID} aria-disabled={create.isPending || picks.pending || undefined}>
-            {create.isPending ? t('common.saving') : t('hosted.income.save')}
-          </Button>
-        </div>
+        <>
+          <SaveFailedBanner failure={saveFailure.failure} />
+          <div className="drawer-footer-right">
+            <Button type="button" variant="secondary" onClick={onClose}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" form={FORM_ID} aria-disabled={create.isPending || picks.pending || undefined}>
+              {create.isPending ? t('common.saving') : t('hosted.income.save')}
+            </Button>
+          </div>
+        </>
       }
     >
       <form id={FORM_ID} onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>

@@ -14,6 +14,7 @@ import { RecoverPage } from './pages/auth/RecoverPage';
 import { CarryOverPage } from './pages/carry-over/CarryOverPage';
 import { ReceivePage } from './pages/carry-over/ReceivePage';
 import { AuthGate, CaptureRedirect, HomeRedirect, ProfileLayout, RedirectToSignIn } from './session/AuthGate';
+import { SupportLinkRedirect } from './support/SupportLinkRedirect';
 import { useIsLocalMode, useMode } from './session/mode';
 import { WelcomePage } from './pages/auth/WelcomePage';
 import { SessionBridge } from './session/SessionBridge';
@@ -649,6 +650,19 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /**
+   * MUT-1384 (AC15, ADR-476 §9): the support mail's link. Signed in it opens the person's first profile's Home with the
+   * thread drawer (`?thread=`), or You › Help without a profile; the drawer itself sends an id that isn't theirs to
+   * Your questions. Signed out, the gate signs in first and comes back here.
+   */
+  const supportLinkRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    path: '/support/$threadId',
+    component: function SupportLink() {
+      return <SupportLinkRedirect threadId={supportLinkRoute.useParams().threadId} />;
+    },
+  });
+
   const clientBookRoute = createRoute({
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
@@ -918,6 +932,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       clientBooksCheckRoute,
       messagesRoute,
       messageRoute,
+      supportLinkRoute,
       operatorRoute,
       operatorUsageRoute,
       operatorPartnersRoute,
