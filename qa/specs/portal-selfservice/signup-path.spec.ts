@@ -12,7 +12,7 @@ import { stubTurnstile } from '../../support/turnstile';
 const PASSWORD = 'a long enough passphrase';
 const COPY = {
   en: { choice: 'What will you track?', business: 'For a business', private: 'For my own expenses', finish: 'Finish creating your account', password: 'New password', terms: /terms of service/, create: 'Create account', yours: 'Your business', name: 'Business name', line1: 'Address', city: 'City', postal: 'Postal code (optional)', country: 'Country', next: 'Continue', getStarted: 'Get started', addClient: 'Add a client', addExpense: 'Record an expense', scanNext: 'Next', scan1: 'Photograph a receipt', scan2: 'The amount and date are read for you', scan3: 'Every receipt lands in your month', count: '12 scans a month', scanCta: 'Scan a receipt', clientName: 'Client name', add: 'Add', done: 'Done', errors: ['Enter the business name.', 'Enter the address.', 'Enter the city.', 'Choose the country.'] },
-  ar: { choice: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصروفاتي الشخصية', finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'أنشئ الحساب', yours: 'عملك', name: 'اسم العمل', line1: 'العنوان', city: 'المدينة', postal: 'الرمز البريدي (اختياري)', country: 'البلد', next: 'متابعة', getStarted: 'ابدأ', addClient: 'أضف عميلًا', addExpense: 'سجّل مصروفًا', scanNext: 'التالي', scan1: 'صوّر إيصالًا', scan2: 'المبلغ والتاريخ يُقرآن لك', scan3: 'كل إيصال يدخل شهرك', count: '12 مسحًا في الشهر', scanCta: 'صوّر إيصالًا', clientName: 'اسم العميل', add: 'أضف', done: 'تم', errors: ['أدخل اسم العمل.', 'أدخل العنوان.', 'أدخل المدينة.', 'اختر البلد.'] },
+  ar: { choice: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصروفاتي الشخصية', finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'أنشئ الحساب', yours: 'عملك', name: 'اسم العمل', line1: 'العنوان', city: 'المدينة', postal: 'الرمز البريدي (اختياري)', country: 'البلد', next: 'متابعة', getStarted: 'ابدأ', addClient: 'أضف زبونًا', addExpense: 'سجّل مصروفًا', scanNext: 'التالي', scan1: 'صوّر إيصالًا', scan2: 'المبلغ والتاريخ يُقرآن لك', scan3: 'كل إيصال يدخل شهرك', count: '12 مسحًا في الشهر', scanCta: 'صوّر إيصالًا', clientName: 'اسم الزبون', add: 'أضف', done: 'تم', errors: ['أدخل اسم العمل.', 'أدخل العنوان.', 'أدخل المدينة.', 'اختر البلد.'] },
 } as const;
 type Language = keyof typeof COPY;
 
@@ -207,7 +207,7 @@ test('The Get started card ticks "Add a client" once the business has a client, 
     await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
     home = page.url();
   });
-  await step('Press "أضف عميلًا": the add-client drawer opens; type a name and press أضف', async () => {
+  await step('Press "أضف زبونًا": the add-client drawer opens; type a name and press أضف', async () => {
     await page.getByRole('button', { name: c.addClient }).click();
     await page.getByLabel(c.clientName).fill('Layla');
     await page.getByRole('button', { name: c.add, exact: true }).click();

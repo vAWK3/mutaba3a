@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { lintFile, loadGlossary, pronounHits } from './glossary-lint.mjs';
+import { arabicVocabularyProblems, lintFile, loadGlossary, pronounHits } from './glossary-lint.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const glossary = loadGlossary();
@@ -98,4 +98,15 @@ test('the CLI exits 1 on a violation and 0 when clean', () => {
   const good = write('cli-good.arb', JSON.stringify({ x: 'שמירה' }));
   assert.equal(spawnSync('node', [script, '--arb', bad]).status, 1);
   assert.equal(execFileSync('node', [script, '--arb', good]).toString().includes('scanned'), true);
+});
+
+test('MUT-1433: عميل for an accountant\'s client and زبون for a business\'s customer; the wrong one fails', () => {
+  const ok = write('ar-ok.json', JSON.stringify({ hosted: { clients: { add: 'إضافة زبون' }, clientBooks: { title: 'دفاتر العملاء', invoices: { client: 'الزبون' } } } }));
+  assert.deepEqual(arabicVocabularyProblems(ok), []);
+  const bad = write('ar-bad.json', JSON.stringify({ hosted: { clients: { add: 'إضافة عميل' }, clientBooks: { title: 'دفاتر الزبائن' } } }));
+  assert.equal(arabicVocabularyProblems(bad).length, 2);
+});
+
+test('MUT-1433: the portal dictionary passes', () => {
+  assert.deepEqual(arabicVocabularyProblems(path.join(here, '..', '..', 'src/hosted/i18n/ar.json')), []);
 });

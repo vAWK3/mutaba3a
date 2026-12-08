@@ -3698,10 +3698,16 @@ components:
             $ref: "#/components/schemas/MessageRecipient"
         cap:
           $ref: "#/components/schemas/MessageCap"
+        holdUntil:
+          type: string
+          nullable: true
+          format: date-time
+          description: "MUT-1405: sent at that time, push and email wait until this instant (08:30 Jerusalem); null when they go at once. The app has it at once either way."
       required:
         - count
         - recipients
         - cap
+        - holdUntil
     MessageRecipient:
       type: object
       properties:
@@ -3898,6 +3904,11 @@ components:
           type: string
           nullable: true
           format: date-time
+        holdUntil:
+          type: string
+          nullable: true
+          format: date-time
+          description: "MUT-1405: push and email of this send wait until this instant (08:30 Jerusalem, a send made 21:00 to 08:30); null when they went at once. The app has it at once either way."
       required:
         - id
         - status
@@ -3912,6 +3923,7 @@ components:
         - createdAt
         - sentAt
         - cancelledAt
+        - holdUntil
     CreateMessageSendRequest:
       type: object
       properties:

@@ -74,7 +74,7 @@ describe('the shell (the floating pill, MUT-426)', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     portal(`/p/${ORG_A}`);
     const nav = await screen.findByRole('navigation', { name: 'الأقسام' });
-    expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['الرئيسية', 'الدخل', 'المستلَم', 'المصروف', 'العملاء']);
+    expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['الرئيسية', 'الدخل', 'المستلَم', 'المصروف', 'الزبائن']);
   });
 });
 
