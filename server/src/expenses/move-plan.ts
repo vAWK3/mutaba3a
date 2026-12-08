@@ -65,7 +65,8 @@ const groupList = (names: readonly string[]): string | null => (names.length ===
 export function planExpenseMove(expense: ExpenseRecord, ctx: ExpenseMoveContext): ExpenseMovePlan {
   const changes: ExpenseMoveChange[] = [];
   const category = ctx.sourceCategoryName === null ? null : mapCategory(ctx.sourceCategoryName, ctx.targetCategories);
-  const patch: UpdateExpensePatch = { categoryId: category?.id ?? null, vendorId: ctx.targetVendorId, customerId: null, projectId: null };
+  // MUT-1472: payment accounts are the profile's own, so a moved expense names none in its new profile.
+  const patch: UpdateExpensePatch = { categoryId: category?.id ?? null, vendorId: ctx.targetVendorId, customerId: null, projectId: null, paymentAccountId: null };
 
   if (ctx.sourceCategoryName !== null) {
     const from = categoryNameIn(ctx.sourceCategoryName, ctx.lang);

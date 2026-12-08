@@ -1853,6 +1853,8 @@ export interface PaymentRecord {
   clientRequestKey?: string | null;
   /** MUT-1135 (epic MUT-790): the statement Confirm that recorded it (captureSource 'statement'); absent or null otherwise. */
   statementConfirmId?: string | null;
+  /** MUT-1472 (ADR-482): the bank account the money went into (card income settles into one); absent or null = none named. */
+  paymentAccountId?: string | null;
 }
 
 export interface AllocationRecord {
@@ -1899,6 +1901,8 @@ export interface CreatePaymentInput {
   clientRequestKey?: string | null;
   /** MUT-1135: set only by a statement Confirm. */
   statementConfirmId?: string | null;
+  /** MUT-1472: the bank account it went into (rules.ts: income names a BANK account); absent or null = none. */
+  paymentAccountId?: string | null;
 }
 
 /**
@@ -1923,6 +1927,8 @@ export interface CaptureReceivedInput {
   clientRequestKey?: string | null;
   /** MUT-1135: set only by a statement Confirm. */
   statementConfirmId?: string | null;
+  /** MUT-1472: the bank account it went into (rules.ts: income names a BANK account); absent or null = none. */
+  paymentAccountId?: string | null;
 }
 
 /** The reversal reason `payments.undoCapture` records (and the route audits). */
@@ -2060,6 +2066,11 @@ export interface PaymentRepository {
    */
   /** MUT-712: `anyMaker` (a Malafat firm, the role already checked) drops the origin and maker conditions: any posted payment. */
   redateCapture(organizationId: string, paymentId: string, userId: string, expectedVersion: number, receivedOn: IsoDate, at: Date, anyMaker?: boolean): Promise<UpdateResult<PaymentRecord>>;
+  /**
+   * MUT-1472 (ADR-482): which bank account a POSTED payment went into (null names none), under the same who-may rule
+   * as `redateCapture` (the person's own capture, or `anyMaker`). Changes no money; the version moves.
+   */
+  setPaymentAccount(organizationId: string, paymentId: string, userId: string, expectedVersion: number, paymentAccountId: string | null, at: Date, anyMaker?: boolean): Promise<UpdateResult<PaymentRecord>>;
   /**
    * MUT-481 (D5): sets or clears the receipt number of a POSTED payment on its version, bumping it. `stale` carries the
    * record (REVERSED, or another version) so the caller can tell the two apart; `not_found` for another organization.
@@ -3800,6 +3811,8 @@ export interface LedgerStore {
   /** MUT-42: expenses on hosted profiles; session-only, invisible to API keys (store guard `{ read: 'expenses' }`). */
   expenses: ExpenseRepository;
   expenseCategories: ExpenseCategoryRepository;
+  /** MUT-1472 (ADR-482): the profile's cards and bank accounts, by their last 4 digits. Domain `expenses`. */
+  paymentAccounts: PaymentAccountRepository;
   expenseReceipts: ExpenseReceiptRepository;
   /** MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.cloud by verified senders. */
   inboundEmails: InboundEmailRepository;
@@ -5573,6 +5586,8 @@ export interface ExpenseRecord {
    * A bill payment's posted expense carries the payment's method (bill payments are never edited, so it never drifts).
    */
   paidWith?: PaymentMethod | null;
+  /** MUT-1472 (ADR-482): the card or bank account that paid (its kind fits paidWith); absent or null = none named. */
+  paymentAccountId?: string | null;
   /**
    * MUT-307 (firm-books §5): only APPROVED rows count in money totals (`ExpenseFilter.approval`). Optional like the bill
    * fields: absent reads APPROVED (a device's records never carry it). `rejectionReason` is set exactly when REJECTED.
@@ -5618,6 +5633,8 @@ export interface CreateExpenseInput {
   approval?: ExpenseApproval;
   /** MUT-1468: how it was paid (absent or null = not answered); a bill posting sets its payment's method. */
   paidWith?: PaymentMethod | null;
+  /** MUT-1472: the card or bank account that paid; a bill posting and a statement Confirm set theirs. */
+  paymentAccountId?: string | null;
 }
 
 /** MUT-307 (firm-books §5): an expense's approval. APPROVED is every row of a profile that doesn't require approval. */
@@ -5632,7 +5649,7 @@ export interface ExpenseApprovalPatch {
 }
 
 /** Absent key = unchanged; null = cleared. MUT-272: `currency` only ever arrives with `amountMinor` (`expensePatch`'s pair rule, ADR-096). */
-export type UpdateExpensePatch = Partial<Pick<CreateExpenseInput, 'occurredOn' | 'amountMinor' | 'currency' | 'title' | 'vendor' | 'vendorId' | 'categoryId' | 'customerId' | 'projectId' | 'notes' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'allocationNumber' | 'occurredTime' | 'paidWith'>> & ExpenseApprovalPatch;
+export type UpdateExpensePatch = Partial<Pick<CreateExpenseInput, 'occurredOn' | 'amountMinor' | 'currency' | 'title' | 'vendor' | 'vendorId' | 'categoryId' | 'customerId' | 'projectId' | 'notes' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'allocationNumber' | 'occurredTime' | 'paidWith' | 'paymentAccountId'>> & ExpenseApprovalPatch;
 
 // ---- MUT-254: vendors --------------------------------------------------------
 
@@ -5885,7 +5902,12 @@ export interface ExpenseRepository {
    * changes no money (inbox decision mut-1420-1208135934-2; from-expense.ts `PAID_ANSWER_IN_CLOSED_MONTH`). The version
    * moves on every write. Under `own`, another person's expense is `not_found`.
    */
-  setPaidWith(organizationId: string, id: string, expectedVersion: number, paidWith: PaymentMethod | null, at: Date, own?: OwnRows): Promise<UpdateResult<ExpenseRecord>>;
+  setPaidWith(organizationId: string, id: string, expectedVersion: number, paidWith: PaymentMethod | null, at: Date, own?: OwnRows, paymentAccountId?: string | null): Promise<UpdateResult<ExpenseRecord>>;
+  /**
+   * MUT-1472 ("As last time"): the newest live expense of this vendor with a payment answer, by date then creation
+   * (bill payments post one). Under `own`, only that person's. Null when none.
+   */
+  lastPaymentForVendor(organizationId: string, vendorId: string, own?: OwnRows): Promise<Pick<ExpenseRecord, 'paidWith' | 'paymentAccountId'> | null>;
   /** MUT-1135: sets or clears "No receipt" on a live expense; the version moves only when it changes. Null when there is no such live expense. */
   setReceiptWaived(organizationId: string, id: string, waived: boolean, at: Date): Promise<{ record: ExpenseRecord; changed: boolean } | null>;
 }
@@ -6078,6 +6100,74 @@ export interface ExpenseCategoryRepository {
   seed(organizationId: string, preset: readonly ExpenseCategoryInput[], at: Date): Promise<boolean>;
   /** UniqueViolation on a rename onto a taken name. */
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpenseCategoryPatch, at: Date): Promise<UpdateResult<ExpenseCategoryRecord>>;
+}
+
+// ---- MUT-1472 (epic MUT-1402, ADR-482): a profile's payment accounts ----------------------------------------
+
+/** A card, or a bank account. */
+export type PaymentAccountKind = 'CARD' | 'BANK';
+
+/**
+ * One card or bank account of a profile, known by its last 4 digits only (never a full number, expiry or CVV).
+ * Archived, never deleted: the expenses, payments and statements that name it keep reading its tail.
+ */
+export interface PaymentAccountRecord {
+  id: string;
+  organizationId: string;
+  kind: PaymentAccountKind;
+  /** ≤ 40, no run of 5+ digits (rules.ts). */
+  label: string | null;
+  /** Exactly 4 digits (CHECK). */
+  tail: string;
+  /** The Israeli bank code, BANK only (CHECK). */
+  bankCode: string | null;
+  currency: string | null;
+  /** At most one live default per kind (partial unique index). */
+  isDefault: boolean;
+  archivedAt: Date | null;
+  createdByUserId: string | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** What a row that names an account reads of it. */
+export type PaymentAccountSummary = Pick<PaymentAccountRecord, 'id' | 'kind' | 'tail' | 'label'>;
+
+export interface CreatePaymentAccountInput {
+  organizationId: string;
+  kind: PaymentAccountKind;
+  label: string | null;
+  tail: string;
+  bankCode: string | null;
+  currency: string | null;
+  /** True clears the kind's earlier default in the same transaction. */
+  isDefault: boolean;
+  createdByUserId: string | null;
+}
+
+/** Absent = unchanged. `archived: true` also clears `isDefault`; `isDefault: true` clears the kind's other default. */
+export interface UpdatePaymentAccountPatch {
+  label?: string | null;
+  bankCode?: string | null;
+  currency?: string | null;
+  isDefault?: boolean;
+  archived?: boolean;
+}
+
+export interface PaymentAccountRepository {
+  /** UniqueViolation('payment_accounts.tail') when a live account of the kind has the same bank code and tail. */
+  create(input: CreatePaymentAccountInput, at: Date): Promise<PaymentAccountRecord>;
+  /** Archived ones too (rows that name it still read it). */
+  getById(organizationId: string, id: string): Promise<PaymentAccountRecord | null>;
+  /** Kind (CARD first), then creation order. */
+  list(organizationId: string, options: { includeArchived: boolean }): Promise<PaymentAccountRecord[]>;
+  /** The kind's live default, or null. */
+  defaultFor(organizationId: string, kind: PaymentAccountKind): Promise<PaymentAccountRecord | null>;
+  /** The live account of this kind with this tail, when exactly one has it (statement auto-link); else null. */
+  findByTail(organizationId: string, kind: PaymentAccountKind, tail: string): Promise<PaymentAccountRecord | null>;
+  /** UniqueViolation on a restore onto a live twin. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: UpdatePaymentAccountPatch, at: Date): Promise<UpdateResult<PaymentAccountRecord>>;
 }
 
 /** MUT-255: where a receipt stands in its profile's library. FILED exactly when it has an expense (DB CHECK). */
@@ -7997,6 +8087,8 @@ export interface BillPaymentRecord {
   version: number;
   createdAt: Date;
   updatedAt: Date;
+  /** MUT-1472 (ADR-482): the card or bank account it was paid from; its posted expenses carry it. Absent or null = none. */
+  paymentAccountId?: string | null;
 }
 
 /** One bill's share of one payment. Kept after a reversal (history); live while its payment is POSTED. */
@@ -8032,6 +8124,8 @@ export interface RecordBillPaymentInput {
   createdByUserId: string;
   requestId: string | null;
   clientRequestKey: string | null;
+  /** MUT-1472: the card or bank account it was paid from (checked by the route); absent or null = none. */
+  paymentAccountId?: string | null;
 }
 
 export interface BillAllocationRefusal {
@@ -8136,6 +8230,8 @@ export interface BankStatementReadRecord {
   /** MUT-1135: the Confirm that wrote it to the books, while CONFIRMED. Optional: absent reads null. */
   confirmId?: string | null;
   confirmedAt?: Date | null;
+  /** MUT-1472 (ADR-482): the card or bank account this statement is from. Optional: absent reads null. */
+  paymentAccountId?: string | null;
 }
 
 /** A window as stored: the OCR lines, with the page each was read on. */
@@ -8160,7 +8256,8 @@ export type CreateBankStatementReadResult =
 
 export type BankStatementReadClaim = { kind: 'claimed'; record: BankStatementReadRecord } | { kind: 'busy' } | { kind: 'none' };
 
-export type FinishStatementReadOutcome = { status: 'DONE'; result: StatementReading; pagesDone: number; pagesTotal: number } | { status: 'FAILED'; failReason: string };
+/** MUT-1472: `paymentAccountId` is the live account whose kind and last 4 digits the reading names (job.ts), or absent. */
+export type FinishStatementReadOutcome = { status: 'DONE'; result: StatementReading; pagesDone: number; pagesTotal: number; paymentAccountId?: string | null } | { status: 'FAILED'; failReason: string };
 
 /** MUT-792: what a person chose for one statement row. */
 export type StatementChoice = 'EXPENSE' | 'INCOME' | 'LINK' | 'SKIP';
@@ -8224,6 +8321,8 @@ export interface StatementConfirmRecord {
   confirmedByUserId: string | null;
   confirmedAt: Date;
   undoneAt: Date | null;
+  /** MUT-1472: the account the statement is from, as at Confirm. Optional: absent reads null. */
+  paymentAccountId?: string | null;
 }
 
 /** MUT-1135: what Confirm writes for one row. The store adds the profile, the person, the capture source and the Confirm's id. */
@@ -8253,6 +8352,8 @@ export interface ConfirmStatementInput {
   at: Date;
   entries: readonly StatementConfirmEntry[];
   counts: StatementConfirmCounts;
+  /** MUT-1472: the account the statement is from; stored on the Confirm. Absent = none. */
+  paymentAccountId?: string | null;
   /** Written in the same transaction. */
   audit: (made: StatementConfirmMade) => AuditEventInput[];
 }
@@ -8328,6 +8429,11 @@ export interface BankStatementReadRepository {
   saveWindow(id: string, version: number, input: { window: StatementWindowRecord; pagesDone: number; pagesTotal: number }, at: Date): Promise<'saved' | 'stale'>;
   /** The read's end: DONE with its result or FAILED with a code; the windows are emptied, the lease cleared. */
   finish(id: string, version: number, outcome: FinishStatementReadOutcome, at: Date): Promise<'saved' | 'stale'>;
+  /**
+   * MUT-1472 (ADR-482): links the read to one of its profile's accounts (null unlinks). The version does not move: a
+   * Confirm worked out from the rows stays valid (the account only adds which card or account paid).
+   */
+  setPaymentAccount(organizationId: string, id: string, paymentAccountId: string | null, at: Date): Promise<BankStatementReadRecord | null>;
   /** Gives the lease back (a read worth retrying). */
   release(id: string): Promise<void>;
   /** PENDING reads whose lease is free, oldest first. */

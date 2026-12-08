@@ -29,6 +29,8 @@ export interface PostingInput {
   createdByUserId: string;
   /** MUT-1468: the payment's method, kept on the expense as how it was paid. */
   method: PaymentMethod;
+  /** MUT-1472: the card or bank account it was paid from; its expenses carry it. */
+  paymentAccountId?: string | null;
 }
 
 export function postingFor(input: PostingInput): Posting {
@@ -57,6 +59,7 @@ export function postingFor(input: PostingInput): Posting {
       // MUT-1468: an expense made into a bill brings its allocation number; every payment's expense carries it.
       allocationNumber: bill.allocationNumber ?? null,
       paidWith: input.method,
+      paymentAccountId: input.paymentAccountId ?? null,
       billPaymentId: input.billPaymentId,
       billId: bill.id,
     },

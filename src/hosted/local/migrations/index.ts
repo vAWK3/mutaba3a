@@ -348,6 +348,14 @@ export function addProjectFields(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, projs: new Map([...projs].map(([id, p]) => [id, { ...p, startOn: null, endOn: null, notes: null }])) } };
 }
 
+/**
+ * MUT-1472 (ADR-482), 30 → 31: a profile's cards and bank accounts, none on a device yet: an empty `paymentAccounts`
+ * map. Expenses and payments name one with an optional `paymentAccountId`, absent on older records (reads none).
+ */
+export function addPaymentAccounts(snapshot: StoredSnapshot): StoredSnapshot {
+  return { ...snapshot, maps: { ...snapshot.maps, paymentAccounts: new Map() } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -412,6 +420,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 27, to: 28, migrate: addSignedUpVia },
   { from: 28, to: 29, migrate: addOccurredTime },
   { from: 29, to: 30, migrate: addProjectFields },
+  { from: 30, to: 31, migrate: addPaymentAccounts },
 ];
 
 /**
