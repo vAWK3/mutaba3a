@@ -51182,6 +51182,7 @@ export interface components {
             hasLogo: boolean;
             issuesInvoicesElsewhere: boolean;
             billTermDays: number;
+            taxIdentityState?: components["schemas"]["TaxIdentityState"];
             billing?: {
                 /** @enum {string} */
                 state: "ACTIVE" | "GRACE" | "READ_ONLY" | "LOCKED";
