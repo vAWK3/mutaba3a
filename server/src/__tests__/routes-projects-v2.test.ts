@@ -32,7 +32,7 @@ async function setup(opts: { projectsV2?: boolean } = {}) {
     version: '0.1.0-test',
     now: () => clock.now,
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 120, absoluteHours: 12, secureCookie: true, trustedProxyHops: 1 },
-    ...(opts.projectsV2 ? { projectsV2: true } : {}),
+    ...(opts.projectsV2 === false ? {} : { projectsV2: true }),
   });
   const org = await read(await app.request('/admin/v1/organizations', json({ name: `Studio ${++seq}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, admin)));
   const key = await read(await app.request(`/admin/v1/organizations/${org.id}/api-keys`, json({ name: 'Malafat', scopes: SCOPES }, admin)));
@@ -286,13 +286,13 @@ describe('Income on a project with no customer', () => {
 
 describe('AC10: PROJECTS_V2', () => {
   it('answers the group routes as before while off, and names nothing in /v1/me', async () => {
-    const t = await setup();
+    const t = await setup({ projectsV2: false });
     expect((await t.app.request('/v1/expense-groups', { headers: t.as() })).status).toBe(200);
     expect((await read(await t.app.request('/v1/me', { headers: t.as() }))).user.features).not.toContain('projects_v2');
   });
 
   it('answers 410 GONE_USE_PROJECTS with the group → project map while on, and names projects_v2 in /v1/me', async () => {
-    const t = await setup({ projectsV2: true });
+    const t = await setup();
     const gone = await t.app.request('/v1/expense-groups', { headers: t.as() });
     expect(gone.status).toBe(410);
     expect((await read(gone)).error).toMatchObject({ code: 'GONE_USE_PROJECTS', details: { projects: {} } });
@@ -300,3 +300,40 @@ describe('AC10: PROJECTS_V2', () => {
     expect((await read(await t.app.request('/v1/me', { headers: t.as() }))).user.features).toContain('projects_v2');
   });
 });
+
+describe('PROJECTS_V2 off: projects act exactly as before', () => {
+  it('needs a customer and a currency, keeps PATCH and archive for the key, hides the new routes and byCurrency', async () => {
+    const t = await setup({ projectsV2: false });
+    const noCustomer = await t.project({ currency: 'ILS' });
+    expect(noCustomer.status).toBe(422);
+    expect((await read(noCustomer)).error.details).toMatchObject({ reason: 'CUSTOMER_REQUIRED' });
+    const c = await t.customer();
+    expect((await read(await t.project({ customerId: c.id }))).error.details).toMatchObject({ reason: 'CURRENCY_REQUIRED' });
+    const m = await t.newProject({ customerId: c.id, currency: 'ILS', startOn: '2026-12-01', notes: 'ignored' });
+    expect(m).toMatchObject({ customerId: c.id, currency: 'ILS', startOn: null, notes: null });
+    // No name check and no cap before projects: a second "Jordan trip" for the same customer is accepted, as before.
+    expect((await t.project({ customerId: c.id, currency: 'ILS' })).status).toBe(201);
+    const patch = await t.app.request(`/v1/projects/${m.id}`, json({ name: 'x' }, t.as({ 'if-match': '"1"' }), 'PATCH'));
+    expect(patch.status).toBe(404);
+    expect((await t.app.request(`/v1/projects/${m.id}/archive`, { method: 'POST', headers: t.as(idem()) })).status).toBe(404);
+    const byKey = await t.app.request(`/v1/projects/${m.id}`, json({ name: 'Renamed' }, { ...t.keyAuth, 'if-match': '"1"' }, 'PATCH'));
+    expect(byKey.status).toBe(200);
+    const keyDates = await t.app.request(`/v1/projects/${m.id}`, json({ notes: 'n' }, { ...t.keyAuth, 'if-match': '"2"' }, 'PATCH'));
+    expect(keyDates.status).toBe(422);
+    expect((await t.app.request(`/v1/projects/${m.id}/unarchive`, { method: 'POST', headers: t.as(idem()) })).status).toBe(404);
+    expect((await t.app.request(`/v1/projects/${m.id}`, { method: 'DELETE', headers: t.as() })).status).toBe(404);
+    const e = await t.expense();
+    expect((await t.entries(m.id, { expenseIds: [e.id] })).status).toBe(404);
+    const summary = await read(await t.app.request(`/v1/summaries/projects/${m.id}`, { headers: t.as() }));
+    expect(summary).not.toHaveProperty('byCurrency');
+    expect(summary).toMatchObject({ projectId: m.id, currency: 'ILS', kind: 'NONE', posted: '0.00' });
+  });
+
+  it('never shows byCurrency to the API key, even while on (it counts expenses)', async () => {
+    const t = await setup();
+    const c = await t.customer();
+    const m = await t.newProject({ customerId: c.id, currency: 'ILS' });
+    expect(await read(await t.app.request(`/v1/summaries/projects/${m.id}`, { headers: t.keyAuth }))).not.toHaveProperty('byCurrency');
+  });
+});
+

@@ -4,7 +4,7 @@ import { validationError } from '../agreements/compose.js';
 import { firmRoleOf, roleNotPermitted } from '../auth/firm-roles.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import { MAX_ENTRIES_PER_CALL } from '../projects/rules.js';
+import { MAX_ENTRIES_PER_CALL, projectsOff } from '../projects/rules.js';
 import { ForeignKeyViolation } from '../repositories/memory.js';
 import type { LedgerStore, Organization, ProjectEntryIds, ProjectEntryKind, ProjectRecord } from '../repositories/ports.js';
 import { ProjectEntriesAddedSchema, ProjectEntriesRemovedSchema, ProjectEntriesRequestSchema, ProjectIdParamSchema } from '../schemas.js';
@@ -26,6 +26,7 @@ export function projectEntryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   async function prepare(c: Context<AppEnv>, projectId: string, raw: { expenseIds?: string[] | undefined; receivableIds?: string[] | undefined; paymentIds?: string[] | undefined }) {
+    if (!c.get('projectsV2')) throw projectsOff();
     const { organization, membershipRole } = sessionAuth(c);
     const ids: ProjectEntryIds = { expenseIds: unique(raw.expenseIds), receivableIds: unique(raw.receivableIds), paymentIds: unique(raw.paymentIds) };
     const total = ids.expenseIds.length + ids.receivableIds.length + ids.paymentIds.length;

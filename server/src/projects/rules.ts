@@ -82,3 +82,13 @@ export function assertFeeProject(project: ProjectRecord): asserts project is Fee
 export function legacyCurrencyOf(project: Pick<ProjectRecord, 'currency'>, organization: { defaultCurrency: string }): string {
   return project.currency ?? organization.defaultCurrency;
 }
+
+/**
+ * MUT-1456: PROJECTS_V2 off, the new project routes, and a person's PATCH and archive (the key's alone before), answer
+ * 404 as if they did not exist (not 403: the route still declares the person, and route-security checks no handler
+ * re-refuses a principal it declares).
+ */
+export function projectsOff(): ApiError {
+  return new ApiError('NOT_FOUND', 'Not found', { reason: 'PROJECTS_V2_OFF' });
+}
+

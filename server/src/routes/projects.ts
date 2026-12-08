@@ -5,7 +5,7 @@ import { validationError } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { capReached, nameTaken, patchDates, projectCapacity, projectDates, projectName } from '../projects/rules.js';
+import { capReached, nameTaken, patchDates, projectCapacity, projectDates, projectName, projectsOff } from '../projects/rules.js';
 import { ForeignKeyViolation, InsufficientCapacity, UniqueViolation } from '../repositories/memory.js';
 import type { JsonObject, LedgerStore, ProjectRecord, UpdateProjectPatch } from '../repositories/ports.js';
 import {
@@ -52,7 +52,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
   /** A person's name must be free among the active projects of the same customer (or of none); Malafat names its own. */
   async function assertNameFree(c: Context<AppEnv>, customerId: string | null, name: string, exceptId?: string) {
-    if (c.get('auth').kind === 'apiKey') return;
+    if (c.get('auth').kind === 'apiKey' || !c.get('projectsV2')) return;
     if (await store.projects.findActiveByName(c.get('auth').organization.id, customerId, name, exceptId)) throw nameTaken();
   }
 
@@ -87,9 +87,11 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (auth.kind === 'session' && reference) {
         throw validationError('EXTERNAL_REFERENCE_NOT_ALLOWED', 'A session has no external reference to link', { field: 'externalReference' });
       }
+      // MUT-1456: until PROJECTS_V2, every project needs a customer and a currency, as before, and has no dates or notes.
+      const v2 = c.get('projectsV2');
       const customerId = body.customerId ?? null;
-      if (customerId === null && (byKey || auth.writerOfRecord === 'MALAFAT')) throw validationError('CUSTOMER_REQUIRED', 'A customer is required on this profile', { field: 'customerId' });
-      if (byKey && !body.currency) throw validationError('CURRENCY_REQUIRED', 'A currency is required', { field: 'currency' });
+      if (customerId === null && (byKey || !v2 || auth.writerOfRecord === 'MALAFAT')) throw validationError('CUSTOMER_REQUIRED', 'A customer is required on this profile', { field: 'customerId' });
+      if ((byKey || !v2) && !body.currency) throw validationError('CURRENCY_REQUIRED', 'A currency is required', { field: 'currency' });
 
       if (customerId !== null) {
         const customer = await store.customers.getById(organization.id, customerId);
@@ -103,17 +105,17 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         if (existing) return c.json(serializeProject(await sameCustomerOrConflict(existing.project, customerId), existing.ref), 200);
       }
 
-      const name = projectName(body.name);
-      const dates = projectDates(body.startOn, body.endOn);
+      const name = v2 ? projectName(body.name) : body.name;
+      const dates = v2 ? projectDates(body.startOn, body.endOn) : { startOn: null, endOn: null };
       await assertNameFree(c, customerId, name);
 
       let project: ProjectRecord;
       try {
         project = await store.projects.create(
-          { organizationId: organization.id, customerId, name, currency: body.currency ?? null, vatTreatment: body.vatTreatment ?? null, ...dates, notes: body.notes ?? null },
+          { organizationId: organization.id, customerId, name, currency: body.currency ?? null, vatTreatment: body.vatTreatment ?? null, ...dates, notes: v2 ? (body.notes ?? null) : null },
           now,
           reference,
-          projectCapacity,
+          v2 ? projectCapacity : undefined,
         );
       } catch (err) {
         if (err instanceof UniqueViolation && reference) {
@@ -125,7 +127,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         throw err;
       }
 
-      await audit(c, 'project.created', project.id, { customerId: project.customerId, currency: project.currency, hasCustomer: project.customerId !== null, ...(reference ? { externalReference: reference } : {}) });
+      await audit(c, 'project.created', project.id, { customerId: project.customerId, currency: project.currency, ...(v2 ? { hasCustomer: project.customerId !== null } : {}), ...(reference ? { externalReference: reference } : {}) });
       const ref = reference ? await store.externalReferences.findByExternalId(organization.id, reference.provider, 'PROJECT', reference.externalId) : null;
       return c.json(serializeProject(project, ref), 201);
     },
@@ -149,7 +151,8 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const page = await store.projects.list(
         organization.id,
         {
-          kind: q.kind,
+          // MUT-1456: until PROJECTS_V2 the list is every project, as before (all of them have a customer and a currency).
+          kind: c.get('projectsV2') ? q.kind : 'all',
           ...(q.status ? { status: q.status } : {}),
           ...(q.customerId ? { customerId: q.customerId } : {}),
           ...(q.currency ? { currency: q.currency } : {}),
@@ -195,14 +198,19 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 200: { description: 'Updated', ...projectJson }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = c.get('auth');
+      const { organization, kind } = c.get('auth');
+      const v2 = c.get('projectsV2');
+      if (!v2 && kind !== 'apiKey') throw projectsOff();
       const body = c.req.valid('json');
+      if (!v2 && (body.startOn !== undefined || body.endOn !== undefined || body.notes !== undefined || body.currency === null)) {
+        throw validationError('PROJECTS_V2_OFF', 'startOn, endOn, notes and a null currency come with projects', { field: 'body' });
+      }
       const id = c.req.valid('param').projectId;
       const current = await mustGet(store, organization.id, id);
 
       const patch: UpdateProjectPatch = { ...patchDates(current, body) };
       if (body.name !== undefined) {
-        patch.name = projectName(body.name);
+        patch.name = v2 ? projectName(body.name) : body.name;
         if (patch.name.toLowerCase() !== current.name.toLowerCase() && current.archivedAt === null) await assertNameFree(c, current.customerId, patch.name, current.id);
       }
       if (body.notes !== undefined) patch.notes = body.notes;
@@ -246,7 +254,8 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 200: { description: 'Archived (or already was)', ...projectJson }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = c.get('auth');
+      const { organization, kind } = c.get('auth');
+      if (!c.get('projectsV2') && kind !== 'apiKey') throw projectsOff();
       const project = await mustGet(store, organization.id, c.req.valid('param').projectId);
       const refs = await referencesByEntity(store, organization.id, 'PROJECT', [project.id]);
       if (project.status === 'ARCHIVED') return c.json(serializeProject(project, refs.get(project.id)), 200);
@@ -274,6 +283,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 200: { description: 'Active again (or already was)', ...projectJson }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
+      if (!c.get('projectsV2')) throw projectsOff();
       const { organization } = c.get('auth');
       const project = await mustGet(store, organization.id, c.req.valid('param').projectId);
       const refs = await referencesByEntity(store, organization.id, 'PROJECT', [project.id]);
@@ -306,6 +316,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 204: { description: 'Deleted' }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
+      if (!c.get('projectsV2')) throw projectsOff();
       const { organization } = c.get('auth');
       const project = await mustGet(store, organization.id, c.req.valid('param').projectId);
       const counts = await store.projects.entryCounts(organization.id, project.id);

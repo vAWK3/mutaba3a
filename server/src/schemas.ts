@@ -5280,8 +5280,8 @@ export const ProjectCurrencyFiguresSchema = z
 
 export const ProjectSummaryResponseSchema = ProjectSummarySchema.extend({
   asOf: IsoDateSchema,
-  byCurrency: z.array(ProjectCurrencyFiguresSchema).openapi({
-    description: 'MUT-1456 (ADR-475): one block per currency the project\'s entries use, sorted by currency, never summed. The other figures here are deprecated: they stay for Malafat and phone builds before projects, in one currency. Additive since 1.329.0-mut1456.',
+  byCurrency: z.array(ProjectCurrencyFiguresSchema).optional().openapi({
+    description: 'MUT-1456 (ADR-475): one block per currency the project\'s entries use, sorted by currency, never summed. Only for a person (it counts expenses, which an API key never reads) and only while PROJECTS_V2 is on; absent otherwise. The other figures here stay as they were for Malafat and phone builds before projects, in one currency. Additive since 1.329.0-mut1456.',
   }),
 }).openapi('ProjectSummaryResponse');
 

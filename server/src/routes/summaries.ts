@@ -232,12 +232,15 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       await postDueItems(posting.store, organization, today, now, posting.actor);
       const receivables = await listAll((cursor) => store.receivables.list(organization.id, { projectId: project.id }, { limit: 200, cursor }));
       const figures = await projectSummary(organization, project, receivables, today);
+      const legacy = { ...projectWire(project, legacyCurrencyOf(project, organization), figures), asOf: today };
+      // MUT-1456 (ADR-475): byCurrency counts expenses, which Malafat's key never reads (MUT-42), and only with PROJECTS_V2.
+      if (!c.get('projectsV2') || c.get('auth').kind === 'apiKey') return c.json(legacy, 200);
       const [payments, expenses] = await Promise.all([
         listAll((cursor) => store.payments.list(organization.id, { projectId: project.id, status: 'POSTED' }, { limit: 200, cursor })),
         projectExpenses(store, organization.id, project.id),
       ]);
       const byCurrency = projectFiguresByCurrency({ receivables, payments, expenses, superseded: figures.superseded }, today).map(serializeProjectCurrencyFigures);
-      return c.json({ ...projectWire(project, legacyCurrencyOf(project, organization), figures), byCurrency, asOf: today }, 200);
+      return c.json({ ...legacy, byCurrency }, 200);
     },
   );
 

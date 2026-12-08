@@ -54267,8 +54267,8 @@ export interface components {
         ProjectSummaryResponse: components["schemas"]["ProjectSummary"] & {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             asOf: string;
-            /** @description MUT-1456 (ADR-475): one block per currency the project's entries use, sorted by currency, never summed. The other figures here are deprecated: they stay for Malafat and phone builds before projects, in one currency. Additive since 1.329.0-mut1456. */
-            byCurrency: components["schemas"]["ProjectCurrencyFigures"][];
+            /** @description MUT-1456 (ADR-475): one block per currency the project's entries use, sorted by currency, never summed. Only for a person (it counts expenses, which an API key never reads) and only while PROJECTS_V2 is on; absent otherwise. The other figures here stay as they were for Malafat and phone builds before projects, in one currency. Additive since 1.329.0-mut1456. */
+            byCurrency?: components["schemas"]["ProjectCurrencyFigures"][];
         };
         ProjectCurrencyFigures: {
             currency: components["schemas"]["Currency"];
