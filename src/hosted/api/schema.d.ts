@@ -8087,7 +8087,7 @@ export interface paths {
         put?: never;
         /**
          * Answer one of your soft asks (MUT-603)
-         * @description notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.
+         * @description notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. emptyGuide.<income|expenses|customers|reports>: stop hides the empty page’s guide row for good, undo brings it back (MUT-1432). An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.
          */
         post: {
             parameters: {
@@ -51482,7 +51482,7 @@ export interface components {
             /** Format: date-time */
             hiddenUntil: string | null;
             /** @enum {string|null} */
-            lastAnswer: "later" | "accept" | "stop" | "keep" | "fewer" | "turn_off" | "ignored" | null;
+            lastAnswer: "later" | "accept" | "stop" | "keep" | "fewer" | "turn_off" | "ignored" | "undo" | null;
             /** Format: date-time */
             stoppedAt: string | null;
             due: boolean;
@@ -51520,10 +51520,10 @@ export interface components {
                 guideId: string | null;
             } | null;
         };
-        /** @description later hides it for the key's days; accept and stop end it; keep, fewer and turn_off answer a back-off line. ignored (MUT-1224, any key): closed without touching it; hides it 3 days without using a show, a second ignored ends it. */
+        /** @description later hides it for the key's days; accept and stop end it; keep, fewer and turn_off answer a back-off line. ignored (MUT-1224, any key): closed without touching it; hides it 3 days without using a show, a second ignored ends it. undo (MUT-1432, emptyGuide.<page> only): clears that key's stop. */
         AnswerPromptRequest: {
             /** @enum {string} */
-            answer: "later" | "accept" | "stop" | "keep" | "fewer" | "turn_off" | "ignored";
+            answer: "later" | "accept" | "stop" | "keep" | "fewer" | "turn_off" | "ignored" | "undo";
         };
         MomentsNextResponse: {
             moment: components["schemas"]["Moment"];

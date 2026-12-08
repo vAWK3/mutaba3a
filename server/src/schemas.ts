@@ -7658,7 +7658,7 @@ export const PromptStateSchema = z
   .object({
     timesShown: z.number().int(),
     hiddenUntil: z.string().datetime().nullable(),
-    lastAnswer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored']).nullable(),
+    lastAnswer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'undo']).nullable(),
     stoppedAt: z.string().datetime().nullable(),
     /** Show it now: not stopped, a show left, and not hidden. */
     due: z.boolean(),
@@ -7697,8 +7697,8 @@ export const NextPromptResponseSchema = z
 export const PromptKeyParamSchema = z.object({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'notifications' }) });
 export const ProfilePromptKeyParamSchema = ProfileIdParamSchema.extend({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'inviteAccountant' }) });
 export const AnswerPromptRequestSchema = z
-  .object({ answer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored']) })
-  .openapi('AnswerPromptRequest', { description: 'later hides it for the key\'s days; accept and stop end it; keep, fewer and turn_off answer a back-off line. ignored (MUT-1224, any key): closed without touching it; hides it 3 days without using a show, a second ignored ends it.' });
+  .object({ answer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'undo']) })
+  .openapi('AnswerPromptRequest', { description: 'later hides it for the key\'s days; accept and stop end it; keep, fewer and turn_off answer a back-off line. ignored (MUT-1224, any key): closed without touching it; hides it 3 days without using a show, a second ignored ends it. undo (MUT-1432, emptyGuide.<page> only): clears that key\'s stop.' });
 
 const PeriodCountsSchema = z.object({
   expenses: z.number().int(),

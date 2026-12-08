@@ -642,6 +642,8 @@ export interface FakeApiSeed {
    * guide Show me how opens (null = none).
    */
   featurePrompt?: { guideId: string | null };
+  /** MUT-1432: the empty pages whose guide row the person already hid (`income`, `expenses`, `reports`). */
+  emptyGuideStopped?: string[];
   /**
    * MUT-1226 (ADR-443): the moments arbiter is on (`/v1/me` features names `moments`). GET /v1/me/moments/next answers as the
    * server's arbiter does in miniature: the due ask of highest class, skipping `exclude`, anything answered, and anything
@@ -1102,6 +1104,8 @@ export class FakeApi {
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-611: the feature prompt's guide and the answer the person gave (null = still due). */
   private readonly featurePrompt: { guideId: string | null; answer: string | null } | null;
+  /** MUT-1432: the empty pages whose guide row is hidden (prompt key `emptyGuide.<page>`). */
+  private readonly emptyGuideStopped: Set<string>;
   private readonly momentsOn: boolean;
   private readonly tipSlot: 'after_save' | 'idle' | 'both';
   /** MUT-609: the invite offer's slot and the answer it was given (null = still due). */
@@ -1229,6 +1233,7 @@ export class FakeApi {
     this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
     this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, productNews: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
+    this.emptyGuideStopped = new Set(seed.emptyGuideStopped ?? []);
     this.featurePrompt = seed.featurePrompt ? { guideId: seed.featurePrompt.guideId, answer: null } : null;
     this.momentsOn = seed.moments ?? false;
     this.tipSlot = seed.tipSlot ?? 'both';
@@ -1882,6 +1887,18 @@ export class FakeApi {
     }
     // MUT-1226: the moments arbiter (next, events).
     if (this.momentsOn && resource === 'me' && id === 'moments') return this.momentsAnswer(method, sub, query, e.body);
+    // MUT-1432: the empty page's guide row: Hide is a stop on `emptyGuide.<page>`, Undo clears it.
+    if (resource === 'me' && id === 'prompts' && method === 'GET' && !sub) {
+      const prompts = Object.fromEntries([...this.emptyGuideStopped].map((page) => [`emptyGuide.${page}`, { timesShown: 1, hiddenUntil: null, lastAnswer: 'stop', stoppedAt: '2026-12-08T09:00:00.000Z', due: false }]));
+      return json({ prompts });
+    }
+    if (resource === 'me' && id === 'prompts' && method === 'POST' && typeof sub === 'string' && sub.startsWith('emptyGuide.')) {
+      const page = sub.slice('emptyGuide.'.length);
+      const answer = String((e.body as { answer?: unknown } | null)?.answer);
+      if (answer === 'stop') this.emptyGuideStopped.add(page);
+      else this.emptyGuideStopped.delete(page);
+      return json({ timesShown: 1, hiddenUntil: null, lastAnswer: answer, stoppedAt: answer === 'stop' ? '2026-12-08T09:00:00.000Z' : null, due: answer !== 'stop' });
+    }
     // MUT-611: the one feature prompt and its answer.
     if (resource === 'me' && id === 'prompts' && this.featurePrompt) {
       if (method === 'GET' && sub === 'next') {

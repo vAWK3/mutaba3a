@@ -1,5 +1,5 @@
 {
-  "version": "2.49.0",
+  "version": "2.50.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -251,6 +251,29 @@
       "description": "MUT-1353: a client opened Billing while an after-pilot trial from their accountant covers them. Once per drawer opening. Never the accountant or the plan's price.",
       "properties": {
         "days_left": { "type": "integer", "description": "Whole days from today to the trial's last day (0 on the last day)." }
+      }
+    },
+    "empty_guide_shown": {
+      "emitters": ["portal"],
+      "description": "MUT-1432 (epic MUT-1404, contract 2.50.0): an empty page showed its one guide row. Once per page shown. Never an amount or a name.",
+      "properties": {
+        "page": { "type": "enum", "values": ["income", "expenses", "reports"], "description": "The empty page." },
+        "guide": { "type": "enum", "values": ["issue_first_invoice", "receipts_by_email", "see_where_your_money_went"], "description": "The guide the row offers: its id with dashes as underscores." }
+      }
+    },
+    "empty_guide_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1432: the person pressed the empty page's guide row (its drawer follows, with guide_opened source empty_page).",
+      "properties": {
+        "page": { "type": "enum", "values": ["income", "expenses", "reports"], "description": "The empty page." },
+        "guide": { "type": "enum", "values": ["issue_first_invoice", "receipts_by_email", "see_where_your_money_went"], "description": "The guide the row offers." }
+      }
+    },
+    "empty_guide_hidden": {
+      "emitters": ["portal"],
+      "description": "MUT-1432: the person pressed Hide guide on an empty page's guide row. Undo is not counted.",
+      "properties": {
+        "page": { "type": "enum", "values": ["income", "expenses", "reports"], "description": "The empty page." }
       }
     },
     "expense_view_opened": {
@@ -591,7 +614,8 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-674: a guide was opened in its drawer (a button on the feature's screen, or its link). MUT-677: on the phone, its sheet (the feature's guide button, a Get started row or a tip). Once per opening; a re-render is not an opening.",
       "properties": {
-        "guide": { "type": "enum", "values": ["tax_authority", "issue_first_invoice", "accountant_access", "record_income_and_expenses", "owed_and_payments", "receipts_by_email", "add_a_co_owner", "books_check_after_upload", "convert_between_currencies", "see_what_you_kept", "see_where_your_money_went", "invoices_issued_elsewhere", "connect_claude", "scan_a_receipt", "share_a_bank_text"], "description": "Which guide: its id (the file name in src/content/guides/ without .json) with dashes as underscores. One value per portal or phone guide, added with the guide's file." }
+        "guide": { "type": "enum", "values": ["tax_authority", "issue_first_invoice", "accountant_access", "record_income_and_expenses", "owed_and_payments", "receipts_by_email", "add_a_co_owner", "books_check_after_upload", "convert_between_currencies", "see_what_you_kept", "see_where_your_money_went", "invoices_issued_elsewhere", "connect_claude", "scan_a_receipt", "share_a_bank_text"], "description": "Which guide: its id (the file name in src/content/guides/ without .json) with dashes as underscores. One value per portal or phone guide, added with the guide's file." },
+        "source": { "type": "enum", "values": ["empty_page"], "description": "MUT-1432: set when the guide was opened from an empty page's guide row; absent from every other opening." }
       }
     },
     "guide_finished": {

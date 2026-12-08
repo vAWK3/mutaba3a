@@ -10,6 +10,7 @@ import type { ActivitySummary, Currency, HostedProfile } from '../../api/client'
 import { useReportViewed } from '../../analytics/reportViewed';
 import { CategoryBars } from '../../components/groups/CategoryBars';
 import { DayBars } from '../../components/groups/DayBars';
+import { EmptyGuide } from '../../components/emptyGuide/EmptyGuide';
 import { Empty, QueryView } from '../../components/QueryView';
 import { HeroFigures } from '../../components/reports/HeroFigures';
 import { InsightList, TeaserCard, type Teaser } from '../../components/reports/InsightList';
@@ -193,7 +194,7 @@ export function ReportsPage({ search, setSearch }: ReportsPageProps) {
   }
   const firstLoad = readyView.length === 0 || (ownLoad.status === 'loading' && !ownLoad.data);
   if (firstLoad) return <ReportSkeleton header={header} label={t(`${K}.loading`)} />;
-  if (lately.since === null && !lately.earlier && ownLoad.status === 'ready') return <FirstRun header={header} profile={profile} writable={writable} />;
+  if (lately.since === null && !lately.earlier && ownLoad.status === 'ready') return <FirstRun header={header} profile={profile} writable={writable} guide />;
 
   const busy = view.some((v) => v.stale);
   const holdForRates = ratesNeeded && rates.isPending && !ratesWaitOver;
@@ -209,6 +210,8 @@ export function ReportsPage({ search, setSearch }: ReportsPageProps) {
   return (
     <>
       {header}
+      {/* MUT-1432: the page has records, so its guide row never comes back (renders nothing) */}
+      <EmptyGuide page="reports" state="data" />
       <ReportControls
         period={period}
         onPeriod={(p) => set({ period: p, at: undefined })}
@@ -340,7 +343,7 @@ function useInsights(lately: Combined, stage: Stage, unit: Unit, today: string, 
 }
 
 /** DR6/DR8: no records yet — one block and the two capture actions this profile allows. */
-export function FirstRun({ header, profile, writable }: { header: ReactNode; profile: HostedProfile; writable: boolean }) {
+export function FirstRun({ header, profile, writable, guide = false }: { header: ReactNode; profile: HostedProfile; writable: boolean; guide?: boolean }) {
   const { t } = useLanguage();
   const canIncome = writable && profile.access.capture === 'read-write' && profile.income.received;
   const canExpense = writable && profile.access.expenses === 'read-write';
@@ -366,6 +369,8 @@ export function FirstRun({ header, profile, writable }: { header: ReactNode; pro
           )
         }
       />
+      {/* MUT-1432: the one quiet guide row, while the page has no records at all */}
+      {guide && <EmptyGuide page="reports" state="empty" />}
     </>
   );
 }

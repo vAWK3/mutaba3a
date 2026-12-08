@@ -3,6 +3,18 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — The empty page's one quiet guide row (MUT-1432, epic MUT-1404; help pattern MUT-1445, pick A)
+**Why:** an empty page should offer its guide without a tour or an explainer. Stacked on MUT-1419 (`feature/mut-1419-ways-to-log`).
+- **Component:** `components/emptyGuide/EmptyGuide.tsx` (the `guide` icon at 20 px, the guide's title, a 44 px Hide; hiding collapses it in 200 ms, reduced motion removes it at once, focus moves to the first way to act, Undo in the toast), `useEmptyGuide.ts` (shows only at 760 px and up, list loaded and empty, not hidden, no Tip card in the tab session, Tips not Off behind `HIDE_WHEN_TIPS_OFF`; a page that has had data answers `stop` once), `pageGuides.ts` (Income `issue-first-invoice` while invoicing is on, Expenses `receipts-by-email`, Reports `see-where-your-money-went`, Customers none).
+- **Where:** under the empty Expenses ways (`ExpensesList`), the empty Owed view (`ReceivablesList`, Income) and the Reports first run (`ReportsPage`).
+- **Server:** prompt key family `emptyGuide.(income|expenses|customers|reports)` (`prompts/policy.ts`): `stop` and the new `undo` (clears the stop), never `later`; the answer enums widen (additive, OpenAPI regenerated).
+- **Signed out:** the local backend has no prompt routes, so Hide is kept on the device (`localEmptyGuide.ts`, localStorage `mut-empty-guide`).
+- **Analytics:** `empty_guide_shown {page, guide}`, `empty_guide_opened`, `empty_guide_hidden {page}`; `guide_opened` gains `source: empty_page` (contract 2.50.0).
+- **Words:** `hosted.emptyGuide.{hide,hidden,undo}` (ar إخفاء الدليل · أُخفي · تراجع; he הסתרת המדריך · הוסתר · ביטול פעולה).
+- **Tests:** `EmptyGuide.test.tsx`, `localEmptyGuide.test.ts`, policy tests; release-qa `portal.help.*` (seven, written, not recorded).
+- **Not done:** Income's row follows the Owed view only (Received having records does not yet count as data); Customers has no guide.
+
+
 ## 2026-12-08 — Every way to log an expense on the empty page and in New expense (MUT-1419, epic MUT-1404)
 **Why:** a person did not see all the ways to log. Stacked on MUT-1418.
 - **Component:** `components/WaysToLog.tsx`: Type it, Scan with the phone (a QR of `https://mtb3a.com/get`, 120 px on a white plate, from 760 px wide) and Send by email (the person's receipts address with Copy, where the feature is on); titles only. Icons from the set (`add`, `receipt`, `email-in`). Pure `waysBeyondTyping`.
@@ -48,6 +60,7 @@
 - **Firm:** a row in the chip sheet's This profile (`hosted.shell.chip.firm`).
 - **Tests:** `destinations`, `roleAccess`, `specialItems`, `incomeTabsFor`, `SpecialCorner`, `ProfileSheet` (Firm row), `HostedShell`, `IncomeInvoices`, vocabulary; release-qa `portal.shell.special-menu` and the pill, tab and Groups steps of the specs that used the old pill.
 - **Left:** the Customers page's heading is still «Clients» in English; Accounting file row waits for MUT-1162; the Flutter icon mirror of `special.svg` is the phone repo's.
+
 
 
 ## 2026-12-08 — Projects (server), partial and dark behind PROJECTS_V2 (MUT-1456, epic MUT-1404, ADR-475), API 1.329.0-mut1456

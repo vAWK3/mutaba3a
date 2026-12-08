@@ -6033,3 +6033,5 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Local mode: `src/hosted/local/__tests__/migrations-projects-v2.test.ts` (29 → 30: dates and notes; groups stay), format fingerprint.
 - QA (portal/phone tickets): `portal.projects.*`, `ios.projects.*`.
 
+
+- MUT-1432: `emptyGuide/__tests__` (portal flow over a stubbed API, local storage), server `prompts/__tests__/policy.test.ts` (emptyGuide keys), analytics taxonomy 2.50.0; release-qa `portal.help.*` written, to be recorded.

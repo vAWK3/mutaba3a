@@ -4,6 +4,8 @@ import { useProfileDrawers } from '../../shell/ProfileDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import { EmptyGuide } from '../../components/emptyGuide/EmptyGuide';
+import type { EmptyGuideState } from '../../components/emptyGuide/useEmptyGuide';
 import { WaysToLog } from '../../components/WaysToLog';
 import { useWaysToLog } from '../../components/waysRules';
 import { useExpenseViewFacts } from '../expenses/useExpenseViewFacts';
@@ -204,6 +206,9 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   const ways = useWaysToLog();
   const nothingWaiting = useExpenseViewFacts().toReview === 0;
   const emptyAction = writable && nothingWaiting ? <WaysToLog onType={openNew} facts={ways} /> : recordButton;
+  // MUT-1432: the guide row sits under the ways to act while they are what the page shows (loaded, nothing in it, no filter, nothing waiting).
+  const narrowed = isNarrowed(filters, { newExpense: undefined, expense: undefined, moveExpense: undefined });
+  const guideState: EmptyGuideState = !rows || narrowed || queries.some((q) => q.isPending || q.isError) ? 'unknown' : rows.length > 0 ? 'data' : writable && nothingWaiting ? 'empty' : 'unknown';
   // A `?newExpense` link on a read-only profile opens nothing (review R4).
   const creating = Boolean(filters.newExpense) && writable;
 
@@ -254,6 +259,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           </>
         )}
       </QueryView>
+      <EmptyGuide page="expenses" state={guideState} />
       <SavedNotice kind="expense" message={t('hosted.savedFlash.expenseSaved')} profileId={profile.id} onShow={anchored.show} anchor={filters.anchor} filtersKey={filtersKey} listInError={listInError} preset={saveFeedbackPreset(profile)} />
       {(creating || filters.expense) && (
         <ExpenseDrawer

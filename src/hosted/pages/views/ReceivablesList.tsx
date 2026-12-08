@@ -8,6 +8,8 @@ import { useLanguage } from '../../../lib/i18n/core';
 import type { Currency, Customer, HostedProfile, Project, Receivable } from '../../api/client';
 import { ClientFilter, CurrencyFilter, DateFilter, FilterBar, MatterFilter } from '../../components/FilterControls';
 import { HostedTable, type Column } from '../../components/HostedTable';
+import { EmptyGuide } from '../../components/emptyGuide/EmptyGuide';
+import type { EmptyGuideState } from '../../components/emptyGuide/useEmptyGuide';
 import { Empty, QueryView } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { useExternalInvoiceColumn } from '../../components/ExternalInvoiceColumn';
@@ -122,6 +124,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
   const elsewhere = issuesElsewhere(profile);
   const setup = useIssuingSetup(profile.id, useMe().user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS' && !elsewhere);
   const issuer = useIssuer(profile.id, !!setup.data?.canIssue);
+  const guideState: EmptyGuideState = !rows || [list, customers, projects].some((q) => q.isPending || q.isError) || isNarrowed(filters) ? 'unknown' : rows.length > 0 ? 'data' : 'empty';
   const canIssue = writable && !elsewhere && !!setup.data?.canIssue && issuer.data != null && issuer.data.dealerType !== 'EXEMPT';
   // MUT-1413: the one step that moves a row on is its primary button; the others stay beside it.
   const nextOf = useCallback((r: ReceivableRow) => nextStepForOwed({ canIssue, issuable: r.issuable, notForInvoice: r.notForInvoice, settleable: r.settleable }), [canIssue]);
@@ -290,6 +293,8 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
           </>
         )}
       </QueryView>
+      {/* MUT-1432: Income's guide row, on the Owed view only while it is the empty page (the customer's own list has none) */}
+      {!fixedCustomerId && <EmptyGuide page="income" state={guideState} invoicing={!!setup.data && !elsewhere} />}
       {external.drawer}
     </>
   );
