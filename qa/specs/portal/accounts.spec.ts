@@ -12,10 +12,13 @@ const ISRACARD = { id: 'c0000000-0000-4000-8000-0000000000a1', kind: 'CARD' as c
 const LEUMI = { id: 'c0000000-0000-4000-8000-0000000000a2', kind: 'CARD' as const, label: 'Leumi Visa', tail: '9020' };
 
 type P = import('@playwright/test').Page;
-const fillAndChooseCard = async (page: P) => {
-  await page.getByPlaceholder('0.00').fill('12.50');
-  await page.getByLabel('Category').selectOption({ label: 'Office supplies' });
-  await page.getByRole('group', { name: 'How was it paid?' }).getByRole('button', { name: 'Card' }).click();
+/** MUT-1419: Record expense opens on the ways to log; Type it continues into the form (a firm submitter has no ways: the form opens at once). The fixture confirms the save moment itself. The page's own Category filter sits behind the drawer, so the form is scoped to it. */
+const fillAndChooseCard = async (page: P, { ways = true } = {}) => {
+  if (ways) await page.getByTestId('way-type').click();
+  const drawer = page.getByRole('dialog', { name: 'Record expense' });
+  await drawer.getByPlaceholder('0.00').fill('12.50');
+  await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
+  await drawer.getByRole('group', { name: 'How was it paid?' }).getByRole('button', { name: 'Card' }).click();
 };
 
 test('Log expense, Card, + Add card, 4417: the card is saved and named on the line, and the expense carries it', { tag: '@portal.accounts.add-card-inline' }, async ({ page, step }) => {
@@ -38,7 +41,6 @@ test('Log expense, Card, + Add card, 4417: the card is saved and named on the li
   });
   await step('Save', async () => {
     await page.getByRole('button', { name: 'Save' }).click();
-    await page.getByTestId('save-moment-confirm').click();
     await expect.poll(() => api.calls('POST', '/v1/expenses').length).toBe(1);
     expect(api.last('POST', '/v1/expenses')?.body).toMatchObject({ paidWith: 'CARD', paymentAccountId: expect.any(String) });
   });
@@ -59,7 +61,6 @@ test('With two cards the line names the default and Change picks the other', { t
   });
   await step('Save', async () => {
     await page.getByRole('button', { name: 'Save' }).click();
-    await page.getByTestId('save-moment-confirm').click();
     await expect.poll(() => api.calls('POST', '/v1/expenses').length).toBe(1);
     expect(api.last('POST', '/v1/expenses')?.body).toMatchObject({ paymentAccountId: LEUMI.id });
   });
@@ -70,7 +71,7 @@ test('A firm submitter picks from the cards and never sees Add or Edit', { tag: 
 
   await step('Open Log expense as a firm submitter on a profile with two cards and choose Card', async () => {
     await api.open(page, NEW);
-    await fillAndChooseCard(page);
+    await fillAndChooseCard(page, { ways: false });
   });
   await step('Choose Change', async () => {
     await page.getByRole('button', { name: 'Change' }).click();

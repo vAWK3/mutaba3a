@@ -339,8 +339,9 @@ test('Paying a bill by Card with a receipt files it, and the expense never reach
   });
 
   await step('Open Needs receipt', async () => {
-    await page.goto(`/p/${OFFICE_A}/expenses?view=needs`);
-    await expect(page.getByText('Nothing needs a receipt.')).toBeVisible();
+    await page.goto(`/p/${OFFICE_A}/expenses`);
+    await expect(page.getByRole('tab', { name: 'Receipts' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Needs receipt/ })).toHaveCount(0);
   });
 });
 

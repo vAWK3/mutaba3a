@@ -2733,7 +2733,9 @@
         "partners": "שותפים",
         "pilotEnding": "פיילוטים שמסתיימים",
         "moments": "רגעים",
-        "productNews": "חדשות המוצר"
+        "productNews": "חדשות המוצר",
+        "support": "הודעות",
+        "supportCount": "הודעות · {count}"
       },
       "moments": {
         "listLabel": "רגעים",
@@ -3372,6 +3374,121 @@
           "mailer-off": "הדואר כבוי",
           "bad-month": "חודש לא תקין",
           "none": "לא נשלח דבר"
+        }
+      },
+      "support": {
+        "filterLabel": "הצגה",
+        "filter": {
+          "all": "הכול",
+          "mine": "שלי",
+          "unassigned": "ללא אחראי",
+          "p1": "עדיפות 1"
+        },
+        "closedFilter": "סגורות",
+        "empty": "אין כאן כלום.",
+        "listLabel": "הודעות",
+        "unassigned": "ללא אחראי",
+        "replyBy": "מענה עד {when}",
+        "late": "באיחור של {hours} ש׳ {minutes} ד׳",
+        "left": "נותרו {hours} ש׳ {minutes} ד׳",
+        "closedWith": "סגורה · {outcome}",
+        "status": {
+          "open": "פתוחה",
+          "waiting_on_person": "ממתינה לפונה",
+          "closed": "סגורה"
+        },
+        "outcome": {
+          "product_fix": "תוקן במוצר",
+          "guide": "נכתב מדריך",
+          "answer": "נענתה"
+        },
+        "thread": "הודעה",
+        "facts": "פרטים",
+        "statusLabel": "סטטוס",
+        "replyByLabel": "מענה עד",
+        "owner": "אחראי",
+        "take": "לקחת",
+        "unassign": "לשחרר",
+        "priority": "עדיפות",
+        "notSaved": "לא נשמר.",
+        "unverified": "השולח לא אומת",
+        "incident": "נוהל אירועים",
+        "conversation": "השיחה",
+        "system": "מערכת",
+        "note": "הערה",
+        "write": "כתיבה",
+        "reply": "תשובה",
+        "savedReplies": "תשובות שמורות",
+        "message": "ההודעה",
+        "send": "שליחה",
+        "addNote": "הוספת הערה",
+        "notSent": "לא נשלח.",
+        "sent": "נשלח באפליקציה ובאימייל",
+        "closeAsk": "סגירה…",
+        "howEnded": "איך זה הסתיים?",
+        "closeConfirm": "סגירת ההודעה",
+        "reopen": "פתיחה מחדש",
+        "context": "הקשר",
+        "contextRemoved": "הוסר על ידי הפונה",
+        "ctx": {
+          "route": "מסך",
+          "screen": "שם המסך",
+          "plan": "מנוי",
+          "locale": "שפה",
+          "platform": "פלטפורמה",
+          "appVersion": "גרסה",
+          "lastErrorId": "שגיאה",
+          "lastRequestIds": "בקשות",
+          "guideId": "מדריך"
+        },
+        "account": "חשבון",
+        "name": "שם",
+        "email": "אימייל",
+        "created": "נוצר",
+        "profiles": "פרופילים",
+        "openAccount": "פתיחת החשבון",
+        "lang": {
+          "ar": "ערבית",
+          "en": "אנגלית",
+          "he": "עברית"
+        },
+        "removeReply": "מחיקת {title}",
+        "remove": "מחיקה",
+        "replyTitle": "כותרת",
+        "add": "הוספה",
+        "settings": {
+          "title": "הגדרות התמיכה",
+          "days": "ימי עבודה",
+          "start": "התחלה",
+          "end": "סיום",
+          "holidays": "חגים",
+          "replyName": "השם על התשובות",
+          "name": {
+            "team": "הצוות",
+            "first_name": "שם פרטי",
+            "full_name": "שם מלא"
+          },
+          "cost": "עלות לשעה (₪)",
+          "save": "שמירה",
+          "saved": "נשמר"
+        },
+        "yourName": "השם שלך על התשובות",
+        "yourNameSave": "שמירה",
+        "draft": {
+          "button": "טיוטה",
+          "pending": "כותב טיוטה…",
+          "limited": "טיוטה אחת בדקה.",
+          "failed": "הטיוטה לא זמינה. נסו שוב.",
+          "refusedAs": "אין טיוטה: {reason}.",
+          "sources": "מקורות:",
+          "refused": {
+            "money_amount": "סכומים",
+            "tax_advice": "ייעוץ מס",
+            "refund": "החזרים",
+            "account_change": "שינויים בחשבון",
+            "legal": "שאלה משפטית",
+            "no_source": "אין מדריך שמכסה את זה"
+          }
         }
       }
     },

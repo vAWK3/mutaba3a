@@ -1491,6 +1491,44 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-operator-search > .btn { min-height: 44px; }
 .hp-operator-email { overflow-wrap: anywhere; }
 .hp-operator-account-link { display: flex; flex: 1 1 100%; align-items: center; gap: var(--space-3); min-height: 44px; color: inherit; text-decoration: none; }
+/* MUT-1385 (S1d, epic MUT-1238): Operator › Messages. The clock state is text with its colour, never colour alone. */
+.hp-operator-support-bar { align-items: center; }
+.hp-operator-support-row[data-due="due_soon"] .hp-operator-support-due { color: var(--warning); font-weight: var(--weight-bold); }
+.hp-operator-support-row[data-due="late"] .hp-operator-support-due, .hp-operator-support-due[data-due="late"] { color: var(--error); font-weight: var(--weight-bold); }
+.hp-operator-support-due[data-due="due_soon"] { color: var(--warning); font-weight: var(--weight-bold); }
+.hp-operator-support-row[aria-current="true"] { background: var(--surface-hover); }
+.hp-operator-support-priority[data-priority="P1"] { color: var(--error); font-weight: var(--weight-bold); }
+.hp-operator-support-thread { display: grid; gap: var(--space-4); }
+@media (min-width: 900px) { .hp-operator-support-thread { grid-template-columns: minmax(0, 1fr) 260px; align-items: start; } }
+.hp-operator-support-main, .hp-operator-support-side { display: grid; gap: var(--space-4); min-width: 0; }
+.hp-operator-support-panel { display: grid; gap: var(--space-2); }
+.hp-operator-support-panel h3 { margin: 0; font-size: var(--text-label); color: var(--muted); }
+.hp-operator-support-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-operator-support-flag { margin: var(--space-2) 0 0; color: var(--error); }
+.hp-operator-support-messages { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.hp-operator-support-message { padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); background: var(--surface-2); }
+.hp-operator-support-message[data-author="staff"] { background: var(--accent-subtle); }
+.hp-operator-support-message[data-kind="note"] { background: var(--warning-subtle); border: 1px dashed var(--warning); }
+.hp-operator-support-message[data-author="system"] { background: transparent; border: 1px solid var(--border); }
+.hp-operator-support-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); font-size: var(--text-label); color: var(--muted); }
+.hp-operator-support-note-label { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--warning); font-weight: var(--weight-bold); }
+.hp-operator-support-body { margin: var(--space-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hp-operator-support-composer { display: grid; gap: var(--space-2); }
+.hp-operator-support-composer[data-kind="note"] .hp-operator-support-text { background: var(--warning-subtle); }
+.hp-operator-support-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-operator-support-select { inline-size: auto; min-height: 36px; }
+.hp-operator-support-text { inline-size: 100%; min-block-size: 140px; resize: vertical; }
+/* MUT-1386: Draft beside Saved replies; what it leaned on, or why it refused, beside it. */
+.hp-operator-support-draft { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-operator-support-sources { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); color: var(--muted); font-size: var(--text-label); }
+.hp-operator-support-send, .hp-operator-support-close { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-operator-support-outcomes { display: grid; gap: var(--space-1); margin: 0; padding: 0; border: 0; }
+.hp-operator-support-outcomes legend { margin-block-end: var(--space-1); font-weight: var(--weight-medium); }
+.hp-operator-support-settings { display: grid; gap: var(--space-3); }
+.hp-operator-support-settings fieldset { border: 0; padding: 0; }
+.hp-operator-support-hours { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.hp-operator-support-name { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-3); }
+.hp-operator-support-name .input-wrapper { justify-self: stretch; }
 .hp-operator-account { display: grid; gap: var(--space-4); }
 .hp-operator-account-header h2 { margin: 0; font-family: var(--font-heading); font-size: var(--text-headline); }
 .hp-operator-account-header p { margin: var(--space-1-5) 0 0; }
@@ -3243,7 +3281,7 @@ div.hp-msg-row-main { cursor: default; }
 .hp-way { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); background: var(--surface); }
 .hp-way-main, .hp-way-title { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-medium); }
 .hp-way-main { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; min-block-size: 44px; text-align: start; }
-.hp-way-qr { inline-size: 120px; block-size: 120px; background: #fff; padding: var(--space-1); border-radius: var(--radius-md); line-height: 0; }
+.hp-way-qr { inline-size: 120px; block-size: 120px; background: var(--qr-plate); padding: var(--space-1); border-radius: var(--radius-md); line-height: 0; }
 /* MUT-1432: the empty page's one quiet guide row. Hide collapses it in place (200 ms); reduced motion removes it at once. */
 .hp-empty-guide { display: grid; grid-template-rows: 1fr; margin-block-start: var(--space-3); opacity: 1; transition: grid-template-rows 200ms var(--ease-spring), opacity 200ms var(--ease-spring), margin-block-start 200ms var(--ease-spring); }
 .hp-empty-guide.is-hidden { grid-template-rows: 0fr; opacity: 0; margin-block-start: 0; }

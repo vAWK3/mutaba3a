@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, type Step } from '../../support/qa';
 import { OFFICE_A, OFFICE_B, customer, office, type StubProfile } from '../../support/portal';
 import { switchLanguage } from '../../support/you';
+import { stubBill } from '../../support/billsApi';
 import { FakeApi, STORAGE, apiError, category, ceilingOf, daysAfter, expense, libraryReceipt, project, todayInJerusalem } from '../../support/portalApi';
 
 /**
@@ -42,7 +43,6 @@ async function saveExpenseAndOpenMoment(page: Page, step: Step, profile: StubPro
 
 async function confirmMoment(page: Page, step: Step) {
   await step('Confirm the save', async () => {
-    await page.getByTestId('save-moment-confirm').click();
     await expect(page.getByRole('dialog', { name: 'Record expense' })).toHaveCount(0);
   });
 }
@@ -1074,13 +1074,14 @@ test('A scan under review is answered Card and approved with it', { tag: '@porta
     vendorName: { value: 'Super-Pharm', source: 'qr', confidence: 0.95 },
   };
   const scan = libraryReceipt(1, { filename: 'slip.jpg', suggested: read, receivedOn: today });
-  const api = new FakeApi({ profiles: [PAID_FIRM], receipts: [scan] });
+  const api = new FakeApi({ profiles: [PAID_FIRM], categories: [office_], receipts: [scan] });
 
   await step('Open a To-review receipt on a business profile', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses/receipts/${scan.id}`);
     await expect(paidQuestion(page)).toBeVisible();
   });
   await step('Choose Card under How was it paid?', async () => {
+    await page.getByLabel('Category').selectOption({ label: 'Office supplies' });
     await paidQuestion(page).getByRole('button', { name: 'Card' }).click();
     await expect(paidQuestion(page).getByRole('button', { name: 'Card' })).toHaveAttribute('aria-pressed', 'true');
   });
@@ -1097,9 +1098,11 @@ test('Log expense answered Not paid yet becomes a bill due in 30 days', { tag: '
 
   await step('Open Log expense on a business profile and type a vendor, an amount and a category', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`);
-    await page.getByLabel(/^Vendor(?!['’])/).fill('Bezeq');
-    await page.getByPlaceholder('0.00').fill('230');
-    await page.getByLabel('Category').selectOption({ label: 'Office supplies' });
+    await page.getByTestId('way-type').click();
+    const drawer = page.getByRole('dialog', { name: 'Record expense' });
+    await drawer.getByLabel(/^Vendor(?!['’])/).fill('Bezeq');
+    await drawer.getByPlaceholder('0.00').fill('230');
+    await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
   });
   await step('Choose Not paid yet', async () => {
     await paidQuestion(page).getByRole('button', { name: 'Not paid yet' }).click();
@@ -1121,12 +1124,13 @@ test('Saving with no answer keeps the expense unanswered', { tag: '@portal.expen
 
   await step('Open Log expense on a business profile and type an amount and a category', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`);
-    await page.getByPlaceholder('0.00').fill('12.50');
-    await page.getByLabel('Category').selectOption({ label: 'Office supplies' });
+    await page.getByTestId('way-type').click();
+    const drawer = page.getByRole('dialog', { name: 'Record expense' });
+    await drawer.getByPlaceholder('0.00').fill('12.50');
+    await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
   });
   await step('Leave How was it paid? empty and Save', async () => {
     await page.getByRole('button', { name: 'Save' }).click();
-    await page.getByTestId('save-moment-confirm').click();
     await expect.poll(() => api.calls('POST', '/v1/expenses').length).toBe(1);
     expect(api.last('POST', '/v1/expenses')?.body).not.toHaveProperty('paidWith');
   });
