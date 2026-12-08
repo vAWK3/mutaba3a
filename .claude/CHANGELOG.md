@@ -3,6 +3,16 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Which card or bank account paid: the account line, its list, Add inline, the statement header, Into on income (MUT-1473, epic MUT-1402, ADR-482)
+**Why:** Basel's pick B and five rules: after Card or Bank transfer one quiet line names the account, added where first needed, no settings page. Built on MUT-1472's API; **this branch includes MUT-1472 (and MUT-1423, MUT-1420) and must merge after them.**
+- **The line** (`PaymentAccountLine`): "Isracard •••• 4417 · Change"; Change lists the kind's accounts (the chosen one marked, Default tag, Edit per row, + Add); Add/Edit (last 4 digits, bank code, name, default, Archive) open in place of the list inside the host form; with none, the line is "+ Add card" / "+ Add bank account". A firm submitter picks and never sees Add or Edit. Pre-chosen: the vendor's last account ("As last time"), else the kind's default, else the only one. The digits are `<bdi dir="ltr">` mono. Pure rules in `data/paymentAccountRules.ts`.
+- **Where:** the How was it paid? row (Log expense, scan review; `paymentAccountId` on create, approve and PATCH only when changed), Record payment of a bill (also defaults to the vendor's last method), income Received and Record payment ("Into Leumi •••• 5521", bank accounts), the statement review header (`StatementAccountLine`: linked, "Card •••• 1234 · Add" which creates and links, "One of mine", "Which card?" when no digits were printed).
+- **Vendor's last answer:** a vendor picked from the saved ones pre-selects its last paid answer in an untouched row ("As last time"; MUT-1420 AC5), saved only with the person's Save.
+- **Analytics 2.54.0:** `payment_account_added {kind, source: inline|statement}`, `payment_account_picked {kind, place, preselected}`. Never the digits or the name.
+- **Deviations:** Add/Edit are inline panels in the form, not a drawer pane (the line is shared by drawers, the review page and the statement header); no card-income method on the income form yet (CARD income is MUT-1401), so Into shows after Bank transfer; statement rows' Paid with column is filled by the server on linking, the portal shows no extra column.
+- **QA:** `portal.accounts.add-card-inline|change|submitter-no-add` (specs written, not run); `vendor-last`, `link-statement`, `card-into-bank` are `manual: true` here and covered by `PaymentAccounts.test.tsx` and `Statements.test.tsx`. Fake API: `paymentAccounts` seed and routes.
+- **Tests:** `PaymentAccounts.test.tsx`, `Statements.test.tsx` (link), `data/__tests__/paymentAccountRules.test.ts`.
+
 ## 2026-12-08 — "How was it paid?" in the expense drawer and the scan review; the profile's bill due days (MUT-1420, epic MUT-1402, ADR-481)
 **Why:** an expense was saved with no record of how or whether it was paid (Basel's pick A: ask in the form, one answer, tap again to clear). Stacked on MUT-1423.
 - **The question** (`PaidHowRow`, in `HostedExpenseFields`): Cash · Card · Cheque · Bank transfer, and Not paid yet where bills may be written. Asked on business and firm profiles, never on a personal one, never on an expense a bill payment posted. The four paid answers save `paidWith` (create, approve, PATCH only when changed). No answer saves none (Later). Text choices; no icon.

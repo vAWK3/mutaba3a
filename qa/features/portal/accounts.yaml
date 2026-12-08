@@ -1,0 +1,75 @@
+app: portal
+area: accounts
+title: "Cards and bank accounts: which one paid, chosen in one line and added inline (MUT-1473)"
+tier: secondary
+# MUT-1472 (ADR-482) and MUT-1473, accounts B: after Card or Bank transfer one quiet line names the account ("Isracard •••• 4417 · Change");
+# Change opens a short list with Edit per row and + Add; accounts are added where first needed. Only the last 4 digits, ever.
+paths:
+  - src/hosted/components/paymentAccounts/PaymentAccountLine.tsx
+  - src/hosted/data/paymentAccountQueries.ts
+  - src/hosted/data/paymentAccountRules.ts
+  - src/hosted/pages/statements/StatementAccountLine.tsx
+features:
+  - id: add-card-inline
+    title: "Log expense, Card, + Add card, 4417: the card is saved and named on the line, and the expense carries it"
+    tier: secondary
+    tickets: [MUT-1473]
+    steps:
+      - Open Log expense on a business profile with no cards, type an amount and a category
+      - Choose Card under How was it paid?
+      - Choose + Add card, type 4417 and the name Visa work, then Add
+      - Save
+    expect:
+      - The line reads Visa work •••• 4417 with the digits left to right
+      - The card is created with only the last 4 digits and the expense is sent with its paymentAccountId
+  - id: change
+    title: With two cards the line names the default and Change picks the other
+    tier: secondary
+    tickets: [MUT-1473]
+    steps:
+      - Open Log expense on a business profile with two cards and choose Card
+      - Choose Change and pick the other card
+      - Save
+    expect:
+      - The default card is on the line first, then the other after the pick
+      - The expense is sent with the other card's paymentAccountId
+  - id: submitter-no-add
+    title: A firm submitter picks from the cards and never sees Add or Edit
+    tier: secondary
+    tickets: [MUT-1473]
+    steps:
+      - Open Log expense as a firm submitter on a profile with two cards and choose Card
+      - Choose Change
+    expect:
+      - The cards are listed and neither Edit nor + Add card is offered
+  - id: vendor-last
+    title: A second expense from the same vendor pre-selects its last answer and card
+    tier: secondary
+    tickets: [MUT-1473]
+    manual: true
+    steps:
+      - Log an expense at a vendor with Card and a non-default card
+      - Log another at the same vendor
+    expect:
+      - The answer reads Card with As last time and the line names that card
+  - id: link-statement
+    title: A card statement shows its card, links it with Add or One of mine, and asks Which card? when no digits were printed
+    tier: secondary
+    tickets: [MUT-1473]
+    manual: true
+    steps:
+      - Open a card statement under review that names the digits 4821 and no card is saved
+      - Choose Add
+      - Open a statement that prints no digits
+    expect:
+      - The header reads Card •••• 4821 · Add · One of mine, and Add creates the card and links the statement
+      - The second statement asks Which card? with the list
+  - id: card-into-bank
+    title: Received by Bank transfer reads Into <bank account> and saves it
+    tier: secondary
+    tickets: [MUT-1473]
+    manual: true
+    steps:
+      - Open Add income, Received, More details, Bank transfer, with a bank account saved
+    expect:
+      - The line reads Into Leumi •••• 5521 and the income is sent with that account

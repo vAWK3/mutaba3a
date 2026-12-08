@@ -142,7 +142,7 @@ export const BILL_PAY_METHODS = ['BANK', 'CASH', 'CARD', 'CHEQUE'] as const;
 export type BillPayMethod = (typeof BILL_PAY_METHODS)[number];
 
 /** One bill's payment, fully allocated to it (B308-4, D4: one bill per payment from the portal). */
-export function billPaymentBody(bill: Pick<Bill, 'id' | 'currency'>, values: { amount: string; paidOn: string; method: BillPayMethod; reference: string }): CreateBillPaymentRequest {
+export function billPaymentBody(bill: Pick<Bill, 'id' | 'currency'>, values: { amount: string; paidOn: string; method: BillPayMethod; reference: string; paymentAccountId?: string | null }): CreateBillPaymentRequest {
   const amount = canonicalAmount(values.amount, bill.currency) ?? values.amount;
   const reference = values.reference.trim();
   return {
@@ -150,6 +150,7 @@ export function billPaymentBody(bill: Pick<Bill, 'id' | 'currency'>, values: { a
     amount,
     paidOn: values.paidOn,
     method: values.method,
+    ...(values.paymentAccountId && (values.method === 'CARD' || values.method === 'BANK') ? { paymentAccountId: values.paymentAccountId } : {}),
     ...(reference ? { reference } : {}),
     allocations: [{ billId: bill.id, amount }],
   };

@@ -10,6 +10,7 @@ import type { CreateExpenseRequest, Expense, ExpenseCategory } from '../../api/c
 import { basisPointsToPercent, percentToBasisPoints, VAT_TREATMENTS } from '../../lib/expenseVat';
 import { useExpenseCategories } from '../../data/expenseQueries';
 import { PAID_ANSWERS } from '../../data/paidHow';
+import { accountKindOf } from '../../data/paymentAccountRules';
 import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { todayInZone, todayLocalISO } from '../../format/dates';
 import { useMatterCascade } from '../useMatterCascade';
@@ -41,6 +42,8 @@ export const hostedExpenseSchema = expenseFormFieldsSchema
     allocationNumber: z.string(),
     // MUT-1420 (ADR-481): how it was paid; '' = no answer (Later).
     paidWith: z.union([z.literal(''), z.enum(PAID_ANSWERS)]).optional(),
+    // MUT-1473: the card or bank account that paid; '' = none named (the server takes the kind's default).
+    paymentAccountId: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.allocationNumber.trim() && allocationDigits(data.allocationNumber) === null) {
@@ -92,6 +95,7 @@ export function emptyExpenseValues(timezone?: string): HostedExpenseFormValues {
     vatRate: '',
     allocationNumber: '',
     paidWith: '',
+    paymentAccountId: '',
   };
 }
 
@@ -160,6 +164,7 @@ export function createExpenseBody(values: HostedExpenseFormValues, options: { fi
     ...(vat ? { vat } : {}),
     ...(allocationNumber ? { allocationNumber } : {}),
     ...(values.paidWith ? { paidWith: values.paidWith } : {}),
+    ...(values.paidWith && accountKindOf(values.paidWith) && values.paymentAccountId ? { paymentAccountId: values.paymentAccountId } : {}),
   };
 }
 

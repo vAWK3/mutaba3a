@@ -525,6 +525,8 @@ export interface FakeApiSeed {
   handoverOffers?: Array<{ inviteId: string; profileId: string; profileName: string; fromName: string | null; fromEmail: string | null; expiresAt: string }>;
   /** MUT-309: the firm's vendor bills (qa/support/billsApi.ts); none when absent, and every bills route still answers. */
   bills?: StubBill[];
+  /** MUT-1472: the profile's cards and bank accounts (last 4 digits only); none when absent. */
+  paymentAccounts?: StubPaymentAccount[];
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
   vatPeriod?: StubVatPeriod;
   /**
@@ -1136,6 +1138,8 @@ export class FakeApi {
   vatPeriod: StubVatPeriod | null;
   /** MUT-309: bills, bill payments and payables. */
   private readonly billsFake: FakeBills;
+  /** MUT-1472: the profile's payment accounts. */
+  private readonly accounts: Required<StubPaymentAccount>[];
 
   constructor(seed: FakeApiSeed) {
     this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
@@ -1202,6 +1206,7 @@ export class FakeApi {
     this.termsAccepted = seed.termsAccepted ?? true;
     this.closure = seed.closure ?? null;
     this.libraryReceipts = seed.receipts ? [...seed.receipts] : null;
+    this.accounts = (seed.paymentAccounts ?? []).map((a) => ({ bankCode: null, isDefault: false, archived: false, ...a }));
     this.billsFake = new FakeBills(seed.bills ?? [], {
       today: this.today,
       postExpense: (x) => {
@@ -2062,6 +2067,9 @@ export class FakeApi {
     if (resource === 'profiles') return this.profileAnswer(e, id, sub, subId);
     if (resource === 'owner-invites') return this.ownerInviteAnswer(e, id, sub);
     if (resource === 'period-downloads') return this.periodDownloadAnswer(e, id, q);
+
+    // MUT-1472: payment accounts, the last 4 digits only.
+    if (resource === 'payment-accounts') return this.paymentAccountAnswer(e, id);
 
     // MUT-309: bills, bill payments and payables (qa/support/billsApi.ts).
     if (resource === 'bills' || resource === 'bill-payments' || (resource === 'summaries' && id === 'payables')) {
@@ -3343,6 +3351,36 @@ export class FakeApi {
     return json({ items });
   }
 
+  private paymentAccountAnswer(e: Logged, id?: string) {
+    const wire = (a: Required<StubPaymentAccount>) => ({ ...a, currency: 'ILS', version: 1, createdAt: STAMP, updatedAt: STAMP });
+    const refuse = (reason: string) => json({ error: { code: 'VALIDATION_FAILED', message: reason, details: { reason } } }, 422);
+    if (!id && e.method === 'GET') return json({ items: this.accounts.filter((a) => !a.archived && (!e.query.get('kind') || a.kind === e.query.get('kind'))).map(wire) });
+    if (!id && e.method === 'POST') {
+      const b = e.body as { kind: 'CARD' | 'BANK'; tail: string; label?: string | null; bankCode?: string | null; isDefault?: boolean };
+      if (!/^\d{4}$/.test(b.tail)) return refuse(/^\d{5,}$/.test(b.tail) ? 'LOOKS_LIKE_ACCOUNT_NUMBER' : 'TAIL_INVALID');
+      if (/\d{5,}/.test((b.label ?? '').replace(/[\s.-]/g, ''))) return refuse('LOOKS_LIKE_ACCOUNT_NUMBER');
+      if (this.accounts.some((a) => a.kind === b.kind && a.tail === b.tail && !a.archived)) return json({ error: { code: 'CONFLICT', message: 'DUPLICATE_ACCOUNT', details: { reason: 'DUPLICATE_ACCOUNT' } } }, 409);
+      const first = !this.accounts.some((a) => a.kind === b.kind && !a.archived);
+      const made: Required<StubPaymentAccount> = { id: this.nextId(0xa), kind: b.kind, label: b.label ?? null, tail: b.tail, bankCode: b.bankCode ?? null, isDefault: first || b.isDefault === true, archived: false };
+      if (made.isDefault) for (const a of this.accounts) if (a.kind === b.kind) a.isDefault = false;
+      this.accounts.push(made);
+      return json(wire(made), 201);
+    }
+    const found = this.accounts.find((a) => a.id === id);
+    if (!found) return notFound();
+    if (e.method === 'PATCH') {
+      const b = e.body as { label?: string | null; isDefault?: boolean; archived?: boolean };
+      if (b.label !== undefined) found.label = b.label;
+      if (b.isDefault) for (const a of this.accounts) if (a.kind === found.kind) a.isDefault = a === found;
+      if (b.archived !== undefined) {
+        found.archived = b.archived;
+        if (b.archived) found.isDefault = false;
+      }
+      return json(wire(found));
+    }
+    return notFound();
+  }
+
   private expenseAnswer(e: Logged, id?: string, sub?: string, subId?: string, action?: string) {
     const q = (key: string) => e.query.get(key) ?? undefined;
     // MUT-1423: the paid expenses a bill payment posted that have no receipt yet (the server's needs-receipt list, MUT-1448).
@@ -3627,6 +3665,17 @@ function conflict(reason: string) {
 }
 
 /** A server refusal in the API's error envelope. */
+/** MUT-1472: a card or bank account, as GET /v1/payment-accounts answers it. */
+export interface StubPaymentAccount {
+  id: string;
+  kind: 'CARD' | 'BANK';
+  label: string | null;
+  tail: string;
+  bankCode?: string | null;
+  isDefault?: boolean;
+  archived?: boolean;
+}
+
 export function apiError(status: number, code: string, details: Json = {}): OnceAnswer {
   return { status, body: { error: { code, message: code, details } } };
 }

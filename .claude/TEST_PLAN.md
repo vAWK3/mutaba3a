@@ -6125,3 +6125,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 ## MUT-1018 — server PostHog sink for receipt_ai_read (2026-12-08)
 - `server/src/observability/__tests__/posthog-gate.test.ts`: production sends, other environments do not, `false` forces off, `true` forces on, no key is off.
 - `server/src/receipts/ai/__tests__/posthog-events.test.ts`: EU endpoint and properties with `environment`, only the allowed properties (no receipt text), a failure never throws.
+
+- MUT-1473: `pages/__tests__/PaymentAccounts.test.tsx` (default card on the line and in the save, none after Cash, add inline, refused name and digits, duplicate, change with `payment_account_picked`, submitter without Add/Edit, income Into), `pages/__tests__/Statements.test.tsx` (suggestion Add, Which card?), `data/__tests__/paymentAccountRules.test.ts`. QA: `portal.accounts.*`.
+

@@ -7434,7 +7434,35 @@
         "MONTH_CLOSED": "هذا الشهر مُغلق",
         "VENDOR_REQUIRED": "أضف المورّد أولاً",
         "DUE_BEFORE_ISSUE": "الاستحقاق قبل تاريخ الفاتورة"
-      }
+      },
+      "asLast": "مثل المرة الماضية"
+    },
+    "paymentAccounts": {
+      "card": "بطاقة",
+      "account": "حساب",
+      "addCard": "إضافة بطاقة",
+      "addBank": "إضافة حساب",
+      "add": "إضافة",
+      "last4": "آخر 4 أرقام",
+      "bankCode": "رمز البنك",
+      "name": "الاسم",
+      "change": "تغيير",
+      "default": "الافتراضية",
+      "edit": "تعديل",
+      "archive": "أرشفة",
+      "asLast": "مثل المرة الماضية",
+      "intoWord": "إلى",
+      "errors": {
+        "tail": "آخر 4 أرقام فقط",
+        "labelNumber": "آخر 4 أرقام فقط",
+        "label": "حتى 40 حرفًا",
+        "bankCode": "من 1 إلى 3 أرقام",
+        "duplicate": "مضاف مسبقًا",
+        "generic": "تعذّر الحفظ"
+      },
+      "whichCard": "أي بطاقة؟",
+      "whichAccount": "أي حساب؟",
+      "oneOfMine": "إحدى بطاقاتي"
     }
   }
 }

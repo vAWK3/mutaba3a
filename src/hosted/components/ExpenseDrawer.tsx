@@ -34,6 +34,7 @@ import { useIsLocalMode } from '../session/mode';
 import { useMakeBill } from '../data/billQueries';
 import { effectiveDueOn, paidAnswerEvent, paidHowAsked, unpaidOffered, updatePaidWith, makeBillRefusalKey } from '../data/paidHow';
 import { termDaysOf } from '../data/billRules';
+import { updatePaymentAccountId } from '../data/paymentAccountRules';
 import { WaysToLog } from './WaysToLog';
 import { useWaysToLog, waysBeyondTyping } from './waysRules';
 import { useReceiptsAvailability } from '../data/receiptQueries';
@@ -215,6 +216,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           ...updateExpenseAllocationNumber(existingExpense, values, { firm }),
           // MUT-1420: how it was paid, only when it changed (Not paid yet saves no answer).
           ...(asked ? updatePaidWith(existingExpense, unpaid.on ? '' : (values.paidWith ?? '')) : {}),
+          ...(asked && !unpaid.on ? updatePaymentAccountId(existingExpense, values.paidWith ?? '', values.paymentAccountId ?? '') : {}),
         };
         const updated = await updateMutation.mutateAsync({ expenseId: existingExpense.id, body, version: String(existingExpense.version) });
         if (unpaid.on) {
@@ -457,6 +459,7 @@ function valuesOf(expense: Expense): HostedExpenseFormValues {
     ...vatValuesOf(expense),
     allocationNumber: expense.allocationNumber ?? '',
     paidWith: expense.paidWith ?? '',
+    paymentAccountId: expense.paymentAccountId ?? '',
   };
 }
 

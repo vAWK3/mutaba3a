@@ -7027,7 +7027,35 @@
         "MONTH_CLOSED": "החודש נעול",
         "VENDOR_REQUIRED": "יש להוסיף ספק קודם",
         "DUE_BEFORE_ISSUE": "לפני תאריך החשבון"
-      }
+      },
+      "asLast": "כמו בפעם הקודמת"
+    },
+    "paymentAccounts": {
+      "card": "כרטיס",
+      "account": "חשבון",
+      "addCard": "הוספת כרטיס",
+      "addBank": "הוספת חשבון בנק",
+      "add": "הוספה",
+      "last4": "4 ספרות אחרונות",
+      "bankCode": "קוד בנק",
+      "name": "שם",
+      "change": "שינוי",
+      "default": "ברירת מחדל",
+      "edit": "עריכה",
+      "archive": "העברה לארכיון",
+      "asLast": "כמו בפעם הקודמת",
+      "intoWord": "אל",
+      "errors": {
+        "tail": "רק 4 הספרות האחרונות",
+        "labelNumber": "רק 4 הספרות האחרונות",
+        "label": "עד 40 תווים",
+        "bankCode": "1 עד 3 ספרות",
+        "duplicate": "כבר נוסף",
+        "generic": "לא ניתן לשמור"
+      },
+      "whichCard": "איזה כרטיס?",
+      "whichAccount": "איזה חשבון?",
+      "oneOfMine": "אחד משלי"
     }
   }
 }

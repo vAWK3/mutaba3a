@@ -9,6 +9,7 @@ import { getLocale, useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { ApiError, apiErrorReason, type StatementConfirmResult, type StatementRead } from '../../api/client';
 import { trackStatementEvent } from '../../analytics/portalAnalytics';
+import { StatementAccountLine } from './StatementAccountLine';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { ClosedMonthNotice } from '../../components/ClosedMonthNotice';
@@ -481,6 +482,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
           <bdi>{titleOf(read, t)}</bdi>
         </h2>
         <span className="hp-stmt-sub">{t('hosted.statements.deletesOn', { date: formatDay(read.expiresAt.slice(0, 10), language) })}</span>
+        <StatementAccountLine read={read} editable={editable} />
       </div>
       {mismatch && (
         <p className="hp-stmt-mismatch" role="note">

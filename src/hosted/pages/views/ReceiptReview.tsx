@@ -383,7 +383,7 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
             readFields={readFields}
             vendorFilled={vendorFilled}
             onVendorFill={(fills) => setVendorFilled((prev) => ({ ...prev, ...fills }))}
-            paidHow={paidHowAsked(profile) ? { unpaidOffered: onUnpaid !== undefined, ...(onUnpaid ? { onUnpaid } : {}) } : undefined}
+            paidHow={paidHowAsked(profile) ? { surface: 'review' as const, unpaidOffered: onUnpaid !== undefined, ...(onUnpaid ? { onUnpaid } : {}) } : undefined}
           />
           </div>
         </ReadOnlyFields>

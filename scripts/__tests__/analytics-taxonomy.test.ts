@@ -132,6 +132,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.52.0': '575bfbd12d4cdfd9b6b0071b8755389953655de14c1193a85a02f523141bf18e',
   // MUT-1420 (epic MUT-1402): expense_paid_answered (answer, source) and bill_term_days_changed (days), portal.
   '2.53.0': '39425ef213dfe7834866c6c24c7b0f39a3f05b9522b0780d0930f23513e3322e',
+  // MUT-1473 (epic MUT-1402): payment_account_added (kind, source) and payment_account_picked (kind, surface, preselected), portal.
+  '2.54.0': '263f5781a36fbb328627e15a09817ee94f77c283a51fe68f4dd928904e3566d5',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -323,6 +325,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       expense_view_opened: ['portal'],
       expense_paid_answered: ['portal'],
       bill_term_days_changed: ['portal'],
+      payment_account_added: ['portal'],
+      payment_account_picked: ['portal'],
       bill_receipt_asked: ['portal'],
       bill_receipt_added: ['portal'],
       bill_receipt_later: ['portal'],

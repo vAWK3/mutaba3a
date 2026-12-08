@@ -1,5 +1,5 @@
 {
-  "version": "2.53.0",
+  "version": "2.54.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -297,6 +297,23 @@
       "description": "MUT-1420 (contract 2.53.0): the owner changed the profile's \"Bills due after N days\" setting.",
       "properties": {
         "days": { "type": "integer", "description": "The new number of days, 0 to 365." }
+      }
+    },
+    "payment_account_added": {
+      "emitters": ["portal"],
+      "description": "MUT-1473 (epic MUT-1402, contract 2.54.0): a card or bank account was added by its last 4 digits. Never the digits or the name.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["card", "bank"], "description": "The kind added." },
+        "source": { "type": "enum", "values": ["inline", "statement"], "description": "inline = from the account line in a form; statement = from a statement's suggestion." }
+      }
+    },
+    "payment_account_picked": {
+      "emitters": ["portal"],
+      "description": "MUT-1473 (contract 2.54.0): the person chose an account from the line's list. Never the digits or the name.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["card", "bank"], "description": "The kind of the account chosen." },
+        "place": { "type": "enum", "values": ["expense", "review", "bill", "income", "statement"], "description": "Where the line was: the Log expense drawer, the scan review, Record payment of a bill, income Received, a statement's header." },
+        "preselected": { "type": "enum", "values": ["vendor", "default", "only", "none"], "description": "What the line had chosen before the person did: the vendor's last account, the kind's default, the only one, or nothing." }
       }
     },
     "bill_receipt_asked": {

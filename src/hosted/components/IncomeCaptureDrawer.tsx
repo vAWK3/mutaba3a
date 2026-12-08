@@ -17,6 +17,8 @@ import type { SetupStep } from '../pages/invoicing/setupSteps';
 import { useAttemptKey } from '../data/attemptKey';
 import { canAddClient, incomeAffordancesFor, type IncomeKind } from '../data/incomeAffordances';
 import { isMalafatMoney } from '../data/profileRules';
+import { mayManageAccounts } from '../data/paymentAccountRules';
+import { PaymentAccountLine } from './paymentAccounts/PaymentAccountLine';
 import { useCreateIncome } from '../data/incomeQueries';
 import { useCustomerDirectory } from '../data/queries';
 import { formatDecimal } from '../format/DecimalAmount';
@@ -117,6 +119,8 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     },
   });
   const { control, handleSubmit, setError, formState } = form;
+  // MUT-1473: the bank account received money goes into (card income settles into one too, rule 4).
+  const [accountId, setAccountId] = useState<string | null>(null);
   const clientFlash = useMatterCascade(form, profile.id, 'customerId');
   const picks = usePendingPicks();
   const [kind, currency, occurredOn, customerId, dueDate, method, amount] = useWatch({
@@ -165,7 +169,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     if (create.isPending || saving.current) return;
     saving.current = true;
     saveFailure.clear();
-    const body = toCreateIncomeRequest(values);
+    const body = { ...toCreateIncomeRequest(values), ...(values.kind === 'received' && values.method === 'BANK' && accountId ? { paymentAccountId: accountId } : {}) };
     try {
       // MUT-628: the create is held behind the save confirmation (Confirm or 6 s sends it; Undo sends nothing and
       // leaves this drawer as it was). The drawer is still open under it, so a refusal shows inline as ever.
@@ -432,6 +436,9 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                     )}
                   />
                 </div>
+              )}
+              {kind === 'received' && method === 'BANK' && (
+                <PaymentAccountLine profileId={profile.id} kind="BANK" value={accountId} onChange={setAccountId} canManage={mayManageAccounts(profile)} surface="income" into />
               )}
 
               {!matterFirst && matterField}

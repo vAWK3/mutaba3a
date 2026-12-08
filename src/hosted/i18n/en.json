@@ -6890,7 +6890,35 @@
         "MONTH_CLOSED": "That month is closed",
         "VENDOR_REQUIRED": "Add a vendor first",
         "DUE_BEFORE_ISSUE": "Due before the bill date"
-      }
+      },
+      "asLast": "As last time"
+    },
+    "paymentAccounts": {
+      "card": "Card",
+      "account": "Account",
+      "addCard": "Add card",
+      "addBank": "Add bank account",
+      "add": "Add",
+      "last4": "Last 4 digits",
+      "bankCode": "Bank code",
+      "name": "Name",
+      "change": "Change",
+      "default": "Default",
+      "edit": "Edit",
+      "archive": "Archive",
+      "asLast": "As last time",
+      "intoWord": "Into",
+      "errors": {
+        "tail": "Only the last 4 digits",
+        "labelNumber": "Only the last 4 digits",
+        "label": "Up to 40 characters",
+        "bankCode": "1 to 3 digits",
+        "duplicate": "Already added",
+        "generic": "Couldn't save"
+      },
+      "whichCard": "Which card?",
+      "whichAccount": "Which account?",
+      "oneOfMine": "One of mine"
     }
   }
 }
