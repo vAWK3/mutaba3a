@@ -12,3 +12,8 @@ netlify_site_id       = "<Netlify site id of the landing>"
 # once the domain is added there (region eu-west-1). Leave commented out until then.
 # resend_dkim_value    = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC..."
 # dmarc_report_address = "dmarc@example.com"
+
+# Receipts by email on Cloudflare (MUT-1186, MUT-1257): the receipts domain's own zone, never the apex. Apply the API
+# stack first (the Worker reads its inbound HMAC secret). docs/operations/before-release.md MUT-1186.
+# inbound_mail_enabled = true
+# inbound_mail_domain  = "mtb3a.cloud"

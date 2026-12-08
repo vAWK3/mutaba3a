@@ -62,7 +62,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [ ] After that API is live (they read MUT-731's fields), from `server/`: `npm run billing:reconcile -- --url "$URL"` (Stage 1, step 6),
       then `npm run billing:uncovered -- --url "$URL"` and Operator › Usage: who moves to Starter and who must pick a business (step 7).
 - [ ] Stages 1–5 together in one switch release (Basel, 2026-11-28), once "Before flipping 1–5" in "Switch rollout" is all ticked. Stage 6 later.
-- [ ] Receipts by email, stage 1: the MUT-1080 item (Cloudflare Worker, Email Routing on the domain `mtb3a.cloud` with its own MX/SPF; `mtb3a.com`'s MX/SPF are Microsoft 365's and stay untouched), then `email_receipts = true`.
+- [ ] Receipts by email, stage 1: the MUT-1080 item (Cloudflare Worker, Email Routing on the domain `mtb3a.cloud` with its own MX/SPF; `mtb3a.com`'s MX/SPF are Microsoft 365's and stay untouched), then `email_receipts = true`. The Cloudflare side can then move into Terraform (MUT-1186, its own section below).
 - [ ] Next web + API release (prepared 2026-12-07, epic MUT-1331 receipts library, MUT-1339 inbox switch): `npm ci` in the main checkout (root and `server/`), migrations `20261206230000_mut1335_receipt_invoice_on` and `20261206240000_mut1332_receipt_thumbnails`, watch the first `deploy.sh` build (`thumbnail-smoke.mjs`) and API memory; at the release `invoice_inbox_enabled = true`, `invoice_inbox_for_all = true`, `invoice_copies = true`; before the Terraform apply the Cloudflare Worker redeploy, then the catch-all Drop to Worker (the MUT-1297 item under "server"). Attachment scan is already on (2026-12-06).
 - [ ] Receipt AI on Anthropic (MUT-1319, ADR-464), before `receipt_ai_enabled = true` (it stays `false` in `production.tfvars` until then): approve the privacy and agreement wording (Review Desk), create the Anthropic API key and put it in Secret Manager, ship the phone with consent catalog 1.3.0 (MUT-1320): the MUT-1319 item below.
 - [ ] Invoice copies by email: the MUT-1297 item under "server" (migration, Worker redeploy, the catch-all to the Worker, then `invoice_copies = true`).
@@ -645,6 +645,43 @@ Outside production, before step 3. On a local API with `EMAIL_RECEIPTS=true` (`N
   curl -sS -X POST "http://localhost:8787/admin/v1/dev-inbound?from=<verified sender>" -H "X-Admin-Token: $MUTABA3A_ADMIN_TOKEN" -H 'Content-Type: message/rfc822' --data-binary @big.eml
   ```
   Expect `200` with `status: "done"` and the attachments filed; the API process's peak memory stays under 400 MiB (budget ~300 MiB per 25 MiB message; production has 1 GiB, MUT-1148). A body over 25 MiB answers `VALIDATION_FAILED`.
+
+## MUT-1186: the receipts domain's Cloudflare side in Terraform (frontdoor stack; nothing applied by the merge)
+
+Optional, replaces the by-hand Cloudflare steps of MUT-1080 (step 2 above). Basel decided on 2026-12-08: the address is `receipts@mtb3a.cloud` (MUT-1257); `in.mtb3a.com` is dropped. The merge changes nothing: `inbound_mail_enabled` defaults to false. The Terraform builds only on the `mtb3a.cloud` zone; the `mtb3a.com` zone (Microsoft 365's MX and SPF) is never in it. Do this only after the by-hand steps are done and checked, so the Worker, zone and Email Routing already exist and are imported, never recreated.
+
+Always as `barmajiyatltd@gmail.com`, never `bsader@`; from `mini-crm/` after `source scripts/prod-env.sh`:
+
+```bash
+gcloud auth list --filter=status:ACTIVE --format='value(account)'   # must print barmajiyatltd@gmail.com
+export CLOUDFLARE_API_TOKEN=...   # add Email Routing Rules: Edit to the token's scopes (server/DEPLOYMENT.md section 5a)
+export NETLIFY_API_TOKEN=...
+cd server/infrastructure/frontdoor
+cat >> production.tfvars <<'TFV'
+inbound_mail_enabled = true
+inbound_mail_domain  = "mtb3a.cloud"
+TFV
+terraform init -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="prefix=mutaba3a-frontdoor/production"
+```
+
+1. **Import what exists** (ids: Cloudflare dashboard, or `curl -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/zones?name=mtb3a.cloud`). `$ZONE` = the `mtb3a.cloud` zone id, `$ACCT` = `cloudflare_account_id`:
+   ```bash
+   terraform import -var-file=production.tfvars 'cloudflare_zone.inbound_mail[0]' "$ZONE"
+   terraform import -var-file=production.tfvars 'cloudflare_workers_script.inbound_mail[0]' "$ACCT/mtb3a-inbound"
+   terraform import -var-file=production.tfvars 'cloudflare_email_routing_dns.inbound_mail[0]' "$ZONE"
+   RULE=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/zones/$ZONE/email/routing/rules" | jq -r '.result[] | select(.matchers[0].value=="receipts@mtb3a.cloud") | .id')
+   terraform import -var-file=production.tfvars 'cloudflare_email_routing_rule.receipts[0]' "$ZONE/$RULE"
+   terraform import -var-file=production.tfvars 'cloudflare_email_routing_catch_all.inbound_mail[0]' "$ZONE"
+   ```
+   The `_dmarc` record: `terraform import -var-file=production.tfvars 'cloudflare_dns_record.inbound_mail_dmarc[0]' "$ZONE/<record id>"` if you added it by hand (record id from `.../zones/$ZONE/dns_records?name=_dmarc.mtb3a.cloud`); otherwise leave it and the plan creates it.
+2. **Plan, read it, never apply a surprise** (the API stack must already be applied: the Worker reads `mutaba3a-api-inbound-hmac-secret`):
+   ```bash
+   terraform plan -var-file=production.tfvars -out=frontdoor.plan
+   terraform show -json frontdoor.plan | jq -r '.resource_changes[] | select(.change.actions != ["no-op"]) | "\(.change.actions) \(.address)"'
+   ```
+   Expected: nothing on `cloudflare_zone.this`, the apex records, the front-door Worker or Netlify. On the imported resources only in-place updates are fine: the Worker's bindings (the imported secret binding is re-set from Secret Manager, same value), the catch-all changing from Drop to Send to a Worker `mtb3a-inbound` (that is MUT-1297 step 3), the rule's name. The DMARC record may be created. Any `destroy` or `replace`, or any address under `mtb3a.com`: stop, do not apply.
+3. `terraform apply frontdoor.plan`, then the MUT-1080 checks (step 6 DNS checks, step 7 forward a receipt).
+4. Turning off: set `inbound_mail_enabled = false` only after `email_receipts = false` is applied on the API stack. The zone has `prevent_destroy`, so the plan fails on the zone; `terraform state rm 'cloudflare_zone.inbound_mail[0]'` first.
 
 ## MUT-1064: Books check goes live (Basel's checklist, stage 1 and 2)
 

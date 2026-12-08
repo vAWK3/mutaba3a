@@ -58,6 +58,30 @@ variable "resend_sending_region" {
   default     = "eu-west-1"
 }
 
+variable "inbound_mail_enabled" {
+  description = "MUT-1186 (MUT-1080, MUT-1257): receipts by email on Cloudflare, on the receipts domain's own zone (inbound_mail_domain): the zone, Email Routing (its MX + SPF), the rule receipts@<domain> -> the inbound-mail Worker, a catch-all to the same Worker (it refuses the rest), and a DMARC reject record. Never touches the apex in config/hosts.json (its MX and SPF are Microsoft 365's). The Worker's INBOUND_HMAC_SECRET is read from the API stack's mutaba3a-api-inbound-hmac-secret, so apply the API stack first. false (default) = none of it."
+  type        = bool
+  default     = false
+}
+
+variable "inbound_mail_domain" {
+  description = "MUT-1257: the receipts domain, its own Cloudflare zone (mtb3a.cloud in production.tfvars). null (default) = no inbound mail resources even with inbound_mail_enabled."
+  type        = string
+  default     = null
+}
+
+variable "inbound_mail_local_part" {
+  description = "The receipts address's local part: receipts@<inbound_mail_domain>. Must match the API's receipts address (server/src/app.ts)."
+  type        = string
+  default     = "receipts"
+}
+
+variable "inbound_worker_compatibility_date" {
+  description = "Cloudflare Workers runtime version the inbound-mail Worker is pinned to; the date it was deployed with by hand (MUT-1080 step 2)."
+  type        = string
+  default     = "2026-12-01"
+}
+
 variable "dmarc_report_address" {
   description = "MUT-359 (D23): where DMARC aggregate reports go (rua). null (default) = no reports. An address off the apex needs that domain to authorize ours (an _report._dmarc record there)."
   type        = string
