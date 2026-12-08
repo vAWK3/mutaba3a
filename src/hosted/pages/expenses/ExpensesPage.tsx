@@ -1,10 +1,9 @@
-import { Skeleton } from '../../components/QueryView';
 import type { BillsPageSearch, ExpensesPageSearch, ExpensesViewSearch, ReceiptsPageSearch } from '../../data/filters';
 import { NeedsReceiptPage } from '../statements/NeedsReceiptPage';
 import { BillsPage } from '../views/BillsList';
 import { ExpensesList } from '../views/ExpensesList';
 import { ReceiptsGallery } from '../views/ReceiptsGallery';
-import { useExpenseViewFacts } from './ExpensesNav';
+import { useExpenseViewFacts } from './useExpenseViewFacts';
 import { expenseViewShown } from './expensesViews';
 import { useExpenseViewOpened } from '../../analytics/expenseViewOpened';
 import { useIsLocalMode } from '../../session/mode';
@@ -24,9 +23,9 @@ interface ExpensesPageProps {
 export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
   const facts = useExpenseViewFacts();
   const local = useIsLocalMode();
+  // Until the receipts library has answered, a bare /expenses shows the expenses list (the library may be off).
   const view = expenseViewShown(search.view, facts);
   useExpenseViewOpened(facts.ready ? view : null, local);
-  if (!facts.ready) return <Skeleton />;
   const { view: _view, layout, ...rest } = search; // eslint-disable-line @typescript-eslint/no-unused-vars
   // Every write to the URL keeps the view the person chose (none while it is the default one) and the layout.
   const keep = (next: object) => setSearch({ ...(search.view ? { view: search.view } : {}), ...(layout ? { layout } : {}), ...next } as ExpensesViewSearch);

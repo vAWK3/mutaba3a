@@ -521,7 +521,7 @@ function FiledOnBill({ profileId, billId }: { profileId: string; billId: string 
   return (
     <div className="hp-receipt-filed">
       <h2 className="hp-receipt-filed-title">{t('hosted.bills.receipt.onBill')}</h2>
-      <Link to={`/p/${profileId}/expenses/bills`} search={{ bill: billId }} className="hp-link" data-testid="receipt-open-bill">
+      <Link to={`/p/${profileId}/expenses`} search={{ view: 'bills', bill: billId }} className="hp-link" data-testid="receipt-open-bill">
         {t('hosted.bills.posted.open')}
       </Link>
     </div>

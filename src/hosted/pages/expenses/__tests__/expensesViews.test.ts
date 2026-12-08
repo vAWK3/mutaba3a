@@ -39,7 +39,7 @@ describe('parseExpensesViewPage', () => {
     expect(parseExpensesViewPage({ view: 'bills', status: 'all' })).toMatchObject({ view: 'bills' });
     expect(parseExpensesViewPage({ view: 'review', status: 'filed' })).toEqual({ view: 'review', status: 'filed' });
     expect(parseExpensesViewPage({ view: 'receipts', layout: 'grid', status: 'all' })).toEqual({ view: 'receipts', layout: 'grid', status: 'all' });
-    expect(parseExpensesViewPage({ newExpense: 'true' })).toMatchObject({ newExpense: true });
+    expect(parseExpensesViewPage({ newExpense: '1' })).toMatchObject({ newExpense: true });
     expect(parseExpensesViewPage({ view: 'nonsense' })).toEqual({});
   });
 });

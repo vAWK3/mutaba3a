@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Expenses is one page: To review · Bills · Receipts · Needs receipt are views (MUT-1418, epic MUT-1404)
+**Why:** the person thinks of one list of money out. Stacked on MUT-1413 (`feature/mut-1413-income-workspace`), which is stacked on MUT-1430.
+- **Page:** `pages/expenses/ExpensesPage.tsx` at `/p/:id/expenses` with `?view=review|bills|receipts|needs` (no key: To review while receipts wait, else Receipts); Receipts is the expenses list and `?layout=grid` its receipts gallery (MUT-1331: preview, selection, filters, zip unchanged). `ExpensesNav` (chips with counts, List/Grid toggle, then the tabs that stay: Books check, Statements, To approve) replaces `useExpensesTabs` on every Expenses page. Each list keeps its own header and actions (Log expense, Add bill, Upload receipt).
+- **Redirects:** `/expenses/receipts` (to review), `/expenses/bills`, `/expenses/needs-receipt` redirect to their view, search kept; `/expenses/receipts/:id`, groups, statements, approve, check unchanged. Internal bill links point at `/expenses?view=bills&bill=`.
+- **Words:** `hosted.expenses.views.*`, `hosted.expenses.layout.*` (ar للمراجعة · فواتير · إيصالات · ينقصها إيصال; he לבדיקה · חשבונות · קבלות · חסרה קבלה).
+- **Analytics:** `expense_view_opened {view}` (contract 2.49.0, portal).
+- **Not done:** an attached-document column on the expenses list rows (the list shows no receipt; the gallery layout is where receipts show); Bills for every business profile waits for MUT-1448.
+- **Tests:** `expensesViews.test.ts`; release-qa `portal.expenses.views`; unit and QA specs that used the old tabs and addresses updated (QA specs not yet re-recorded).
+
 ## 2026-12-08 — One Income workspace: Owed · Received · To issue · Documents are views of one page (MUT-1413, epic MUT-1404)
 **Why:** income, owed and received are the same money at different moments; the accountant wants them on one page with the next step on each row. Stacked on MUT-1430 (`feature/mut-1430-shell`).
 - **Page:** `pages/income/IncomePage.tsx` at `/p/:id/owed` with `?view=received|to-issue|documents` (Owed has no key); chips in `IncomeViewSwitch.tsx` (Invoices stays the inbox's own page, `/owed/invoices`); `OwedStrip.tsx` (the per-currency strip, no client table) above the Owed list. Header: Issue document and Record income.

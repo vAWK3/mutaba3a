@@ -89,8 +89,8 @@ describe('the tab and the route', () => {
 
   it('no tab, no request, when the server switch is off (Me.booksCheck is absent)', async () => {
     const { api } = portal(`/p/${ORG_A}/expenses/groups`, { booksCheck: null, routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
-    const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
-    expect(within(tabs).queryByRole('link', { name: /Books check/ })).toBeNull();
+    await screen.findByRole('tablist', { name: 'Expenses views' });
+    expect(screen.queryByRole('link', { name: /Books check/ })).toBeNull();
     expect(api.count('GET /v1/books-check/latest')).toBe(0);
   });
 

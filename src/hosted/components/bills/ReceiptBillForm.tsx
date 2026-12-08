@@ -80,7 +80,7 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
       attempt.succeeded();
       showToast(t('hosted.bills.receipt.saved'), {
         tone: 'info',
-        action: { label: t('hosted.bills.posted.open'), onAction: () => void navigate({ to: `/p/${profile.id}/expenses/bills`, search: { bill: bill.id } }) },
+        action: { label: t('hosted.bills.posted.open'), onAction: () => void navigate({ to: `/p/${profile.id}/expenses`, search: { view: 'bills', bill: bill.id } }) },
       });
       void navigate({ to: next ? `/p/${profile.id}/expenses/receipts/${next}` : `/p/${profile.id}/expenses/receipts` });
     } catch (error) {

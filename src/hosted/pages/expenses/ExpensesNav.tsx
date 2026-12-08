@@ -3,32 +3,15 @@ import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { BooksCheckIcon } from '../../../components/icons/generated';
 import { useLanguage } from '../../../lib/i18n/core';
 import { SectionTabs } from '../../components/SectionTabs';
-import { billsVisible } from '../../data/billRules';
 import { useBooksCheckCount, useBooksCheckEnabled } from '../../data/booksCheckQueries';
-import { needsCountOf, useNeedsReceipt, useStatementsAvailability } from '../../data/bankStatementQueries';
+import { useStatementsAvailability } from '../../data/bankStatementQueries';
 import { usePendingExpenses } from '../../data/approvalQueries';
 import { pickShellOverlay, type ExpenseView } from '../../data/filters';
-import { useReceiptsAvailability } from '../../data/receiptQueries';
 import { approvalTabVisible, mayApproveExpenses } from '../../data/roleAccess';
 import { useProfile } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
-import { expenseViewChips, type ExpenseViewFacts } from './expensesViews';
-
-/** MUT-1418: what decides which Expenses views a profile has, read once for the page and for the pages beside it. */
-export function useExpenseViewFacts(): ExpenseViewFacts & { ready: boolean } {
-  const profile = useProfile();
-  const local = useIsLocalMode();
-  const receipts = useReceiptsAvailability(profile.id);
-  const statements = useStatementsAvailability(profile.id);
-  const needs = useNeedsReceipt(profile.id, statements.availability === 'on');
-  return {
-    library: receipts.availability === 'on',
-    toReview: receipts.toReview ?? 0,
-    bills: billsVisible(profile, local),
-    needs: statements.availability === 'on' ? needsCountOf(needs.data) : null,
-    ready: receipts.availability !== 'checking',
-  };
-}
+import { expenseViewChips } from './expensesViews';
+import { useExpenseViewFacts } from './useExpenseViewFacts';
 
 /**
  * MUT-1418: the row every Expenses page draws under its heading: the views as chips (`active` lights one, null on the

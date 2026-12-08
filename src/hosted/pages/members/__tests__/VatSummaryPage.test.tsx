@@ -109,7 +109,7 @@ describe('Firm › VAT (MUT-313)', () => {
     const { user, router, stub } = page('OWNER');
     await user.click(await screen.findByRole('radio', { name: 'Purchases' }));
     await user.click(await screen.findByRole('button', { name: 'Al-Quds' }));
-    await waitFor(() => expect(locationOf(router)).toContain(`/p/${ORG_A}/expenses/bills`));
+    await waitFor(() => expect(locationOf(router)).toContain(`/p/${ORG_A}/expenses?view=bills`));
     expect(locationOf(router)).toContain(`bill=${BILL}`);
     expect(stub.calls.length).toBeGreaterThan(0);
   });

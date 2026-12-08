@@ -100,7 +100,7 @@ describe('Review receipt › Bill (S7, D1)', () => {
   it('says a receipt filed on a bill is on that bill, and opens it', async () => {
     portal(REVIEW, receiptRoutes(receipt({ filingStatus: 'FILED', billId: B1 } as Partial<ExpenseReceipt>)), me([firmProfile()]));
     expect(await screen.findByText('Filed on this bill')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open bill' })).toHaveAttribute('href', `/p/${ORG_A}/expenses/bills?bill=${B1}`);
+    expect(screen.getByRole('link', { name: 'Open bill' })).toHaveAttribute('href', `/p/${ORG_A}/expenses?view=bills&bill=${B1}`);
   });
 
   it('refuses a receipt already filed meanwhile, and offers what it is on', async () => {
@@ -125,7 +125,7 @@ describe('Owed › We owe (S8, AC3)', () => {
     const weOwe = screen.getByRole('group', { name: 'We owe · ILS' });
     expect(weOwe).toHaveTextContent('₪3,930.00');
     expect(weOwe).toHaveTextContent('₪3,260.00');
-    expect(within(weOwe).getByRole('link', { name: 'Bills' })).toHaveAttribute('href', `/p/${ORG_A}/expenses/bills`);
+    expect(within(weOwe).getByRole('link', { name: 'Bills' })).toHaveAttribute('href', `/p/${ORG_A}/expenses?view=bills`);
   });
 
   it('switches both with the one currency switch, which covers both sides', async () => {
@@ -174,7 +174,7 @@ describe('Home › Bills due (S9, AC9)', () => {
     expect(items[1]).toHaveTextContent('Al-Quds Office Supplies');
     expect(items[1]).toHaveTextContent('Due in 2 days');
     expect(group).not.toHaveTextContent('₪');
-    expect(within(items[0]!).getByRole('link', { name: 'Jerusalem Power Co.' })).toHaveAttribute('href', `/p/${ORG_A}/expenses/bills?bill=${B2}`);
+    expect(within(items[0]!).getByRole('link', { name: 'Jerusalem Power Co.' })).toHaveAttribute('href', `/p/${ORG_A}/expenses?view=bills&bill=${B2}`);
     const call = lastCall(api, 'GET /v1/bills')!;
     expect(call.url.searchParams.get('status')).toBe('OPEN');
     expect(call.url.searchParams.get('dueOnOrBefore')).toBe(day(7));
@@ -224,7 +224,7 @@ describe('an expense posted by a bill payment (S10, AC8)', () => {
     });
     const note = await screen.findByText('From bill · Al-Quds Office Supplies');
     expect(screen.getByText('Changes only by reversing the payment.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open bill' })).toHaveAttribute('href', `/p/${ORG_A}/expenses/bills?bill=${B1}`);
+    expect(screen.getByRole('link', { name: 'Open bill' })).toHaveAttribute('href', `/p/${ORG_A}/expenses?view=bills&bill=${B1}`);
     expect(note).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
@@ -239,7 +239,7 @@ describe('an expense posted by a bill payment (S10, AC8)', () => {
       [`GET /v1/bills/${B1}`]: () => ok(billDetail(bill())),
     });
     await user.click(await screen.findByRole('link', { name: 'Open bill' }));
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses/bills?bill=${B1}`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses?view=bills&bill=${B1}`));
     expect(await screen.findByRole('dialog', { name: 'Al-Quds Office Supplies' })).toBeInTheDocument();
   });
 });
