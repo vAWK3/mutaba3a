@@ -162,8 +162,10 @@ export function describeSupportStoreContract(name: string, makeStore: () => Prom
 
     it('metricRows (MUT-1246): threads opened, outcomes closed and staff replies inside [from, to), no text', async () => {
       const store = await makeStore();
-      // A window no other suite writes to, so counts are exact on a shared database.
-      const day = (d: number, h = 8) => new Date(Date.UTC(2031, 2, d, h));
+      // A window no other suite or earlier run writes to (a year of its own per run), so counts are exact on a shared
+      // database: a fixed year kept the rows of every earlier test:db run inside the window.
+      const year = 2100 + Math.floor(Math.random() * 7000);
+      const day = (d: number, h = 8) => new Date(Date.UTC(year, 2, d, h));
       const mk = async (over: Partial<NewSupportThread>) => (await store.support.createThread({ thread: thread({ requesterEmail: `m-${unique()}@example.test`, ...over }), message: message({ createdAt: over.createdAt ?? day(3) }) })).thread;
       const a = await mk({ createdAt: day(3), category: 'signin', priority: 'P1', channel: 'ios', replyBy: day(3, 12) });
       await mk({ createdAt: day(4), channel: 'email' });
