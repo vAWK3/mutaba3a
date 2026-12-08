@@ -37,7 +37,7 @@ export const read = (res: Response): Promise<Loose> => res.json() as Promise<Loo
 let seq = 0;
 
 export function harness(
-  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean; emailReceipts?: EmailReceiptsConfig; accountantAccess?: boolean; attachments?: AttachmentStorage; inboundEmail?: AppDependencies['inboundEmail']; moments?: AppDependencies['moments']; productNews?: AppDependencies['productNews']; receiptsLibrary?: boolean; supportDesk?: boolean; supportEvents?: AppDependencies['supportEvents']; supportPublicLimiter?: AppDependencies['supportPublicLimiter']; supportDraftModel?: AppDependencies['supportDraftModel']; supportDraftLimiter?: AppDependencies['supportDraftLimiter']; supportGuides?: AppDependencies['supportGuides']; push?: AppDependencies['push'] } = {},
+  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean; emailReceipts?: EmailReceiptsConfig; accountantAccess?: boolean; attachments?: AttachmentStorage; inboundEmail?: AppDependencies['inboundEmail']; moments?: AppDependencies['moments']; productNews?: AppDependencies['productNews']; receiptsLibrary?: boolean; supportDesk?: boolean; supportEvents?: AppDependencies['supportEvents']; supportPublicLimiter?: AppDependencies['supportPublicLimiter']; supportDraftModel?: AppDependencies['supportDraftModel']; supportDraftLimiter?: AppDependencies['supportDraftLimiter']; supportGuides?: AppDependencies['supportGuides']; supportLimits?: AppDependencies['supportLimits']; push?: AppDependencies['push'] } = {},
 ) {
   const store = new MemoryLedgerStore(options.openSignup ? { starterPlan: true } : undefined);
   const logger = pino({ level: 'silent' });
@@ -88,6 +88,8 @@ export function harness(
     ...(options.supportDraftModel ? { supportDraftModel: options.supportDraftModel } : {}),
     ...(options.supportDraftLimiter ? { supportDraftLimiter: options.supportDraftLimiter } : {}),
     ...(options.supportGuides ? { supportGuides: options.supportGuides } : {}),
+    // MUT-1511: the desk's intake caps (limits.ts defaults when absent).
+    ...(options.supportLimits ? { supportLimits: options.supportLimits } : {}),
   });
   return { app, store, clock, outbox };
 }

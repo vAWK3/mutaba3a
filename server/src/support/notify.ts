@@ -8,6 +8,7 @@ import { localClockOf, workingMinutesBetween } from './clock.js';
 import type { SupportMessageRecord, SupportNudgeStage, SupportOperator, SupportThreadRecord } from './records.js';
 import { hashReplyToken, newReplyToken, replyAddressOf } from './inbound-address.js';
 import { staffNameOf } from './settings.js';
+import { requesterKeyOf } from './limits.js';
 
 /**
  * MUT-1374 (epic MUT-1238, ADR-476, plan D11-D13): what the desk tells people. Everything here is best effort and never
@@ -23,6 +24,10 @@ import { staffNameOf } from './settings.js';
  * Operator alerts carry the category, priority, time and a console link: never a message's text. At most three
  * acknowledgements per address per hour (the public Ask must not relay our mail to anyone); every mail also goes through the
  * mailer's own caps. All of it stays dark while `enabled` (SUPPORT_DESK_ENABLED) is false.
+ *
+ * MUT-1511 (security review H2): a thread whose mail sender was not verified (MUT-1510) is never acknowledged, so a
+ * forged From can't make us mail a stranger; acknowledgements also stop at a desk-wide ceiling an hour; and a requester's
+ * P1 threads alert the operators at most once an hour (limits.ts). A skipped alert leaves the thread at the top of the queue.
  */
 export const SUPPORT_ACK_PER_ADDRESS_PER_HOUR = 3;
 export const SUPPORT_ACK_WINDOW_MS = 3_600_000;
@@ -53,6 +58,9 @@ export interface SupportNotifierDeps {
   enabled: boolean;
   /** Acknowledgements per address (default: 3 an hour). */
   ackLimiter: RateLimiter;
+  /** MUT-1511: acknowledgements for the whole desk (key `desk`), and P1 alerts per requester. */
+  ackCeiling: RateLimiter;
+  p1Limiter: RateLimiter;
 }
 
 const personLink = (ctx: SupportNotifyContext, thread: SupportThreadRecord) => `${ctx.origin}/support/${thread.id}`;
@@ -107,15 +115,19 @@ export function createSupportNotifier(deps: SupportNotifierDeps): SupportNotifie
   return {
     async opened(thread, ctx) {
       await guarded('acknowledgement', async () => {
+        if (thread.unverifiedSender) return;
         const to = await recipientOf(thread);
         if (!to) return;
         const { allowed } = await deps.ackLimiter.check(`support-ack:${to.toLowerCase()}`, ctx.now);
         if (!allowed) return;
+        if (!(await deps.ackCeiling.check('support-ack:desk', ctx.now)).allowed) return;
         const settings = await store.support.settings();
         await mailer.send({ to, template: 'support-received', locale: thread.locale, vars: { replyBy: localClockOf(thread.replyBy, settings.timezone) }, idempotencyKey: `support-received:${thread.id}` });
       });
       if (thread.priority !== 'P1') return;
       await guarded('p1 alert', async () => {
+        const requester = requesterKeyOf(thread);
+        if (requester && !(await deps.p1Limiter.check(`support-p1:${requester}`, ctx.now)).allowed) return;
         for (const operator of await store.support.operators()) await guarded('p1 alert to one operator', () => alertOperator(operator, thread, 'p1', ctx));
       });
     },

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { closureDeadline, GRACE_MS } from '../../accounts/closure.js';
 import type { LedgerStore } from '../ports.js';
 import type { NewSupportMessage, NewSupportThread, SupportSettingsInput, SupportThreadRecord } from '../../support/records.js';
 import { defaultSupportSettings, type SupportSettingsRecord } from '../../support/settings.js';
@@ -176,6 +177,26 @@ export function describeSupportStoreContract(name: string, makeStore: () => Prom
       expect(rows.opened.find((t) => t.category === 'signin')).toEqual({ createdAt: day(3), channel: 'ios', category: 'signin', priority: 'P1', replyBy: day(3, 12), firstReplyAt: day(3, 9) });
       expect(rows.closedOutcomes).toEqual(['guide']);
       expect(rows.staffReplies).toBe(1);
+    });
+
+    it('closing an account deletes its threads and the ones asked from its address, any case; other people\'s stay (M3)', async () => {
+      const store = await makeStore();
+      const { user } = await person(store);
+      const other = await person(store);
+      const own = await store.support.createThread({ thread: thread({ userId: user.id }), message: message() });
+      const byMail = await store.support.createThread({ thread: thread({ requesterEmail: user.email.toUpperCase(), unverifiedSender: true }), message: message() });
+      const kept = await store.support.createThread({ thread: thread({ requesterEmail: other.user.email }), message: message() });
+      const keptAccount = await store.support.createThread({ thread: thread({ userId: other.user.id }), message: message() });
+      const session = await store.sessions.create({ userId: user.id, tokenDigest: unique().padEnd(64, '0'), kind: 'cookie', at: at(0), idleExpiresAt: at(60), absoluteExpiresAt: at(60), userAgent: null });
+      await store.users.requestClosure({ userId: user.id, at: at(0), deleteAfter: closureDeadline(at(0)), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
+      const due = new Date(at(0).getTime() + GRACE_MS + 1000);
+      await store.accountPurge.claim(user.id, due);
+      await store.accountPurge.purge(user.id, due);
+      expect(await store.support.getThread(own.thread.id)).toBeNull();
+      expect(await store.support.getThread(byMail.thread.id)).toBeNull();
+      expect(await store.support.messages(byMail.thread.id, { includeNotes: true })).toEqual([]);
+      expect(await store.support.getThread(kept.thread.id)).not.toBeNull();
+      expect(await store.support.getThread(keptAccount.thread.id)).not.toBeNull();
     });
   });
 }

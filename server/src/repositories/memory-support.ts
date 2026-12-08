@@ -158,6 +158,17 @@ export class MemorySupport implements SupportRepository {
     };
   };
 
+  /** Account closure (M3): the person's threads, and every thread asked from their address; the postgres purge does the same. */
+  forgetPerson(userId: string, email: string): void {
+    const address = email.trim().toLowerCase();
+    for (const t of [...this.#threads.values()]) {
+      if (t.userId !== userId && t.requesterEmail?.toLowerCase() !== address) continue;
+      this.#threads.delete(t.id);
+      this.#messages.delete(t.id);
+      for (const key of [...this.#views.keys()]) if (key.startsWith(`${t.id}:`)) this.#views.delete(key);
+    }
+  }
+
   purgeBefore: SupportRepository['purgeBefore'] = async (cutoff) => {
     const gone = [...this.#threads.values()].filter((t) => t.lastMessageAt.getTime() < cutoff.getTime());
     for (const t of gone) {

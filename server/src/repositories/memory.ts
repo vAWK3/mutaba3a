@@ -7261,6 +7261,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.billingInvoices.forgetPerson(userId);
       // MUT-1112: their consent answers go; the anonymous counters stay.
       this.consents.forgetPerson(userId);
+      // MUT-1238 (M3): their support threads, and the ones asked from their address.
+      this.support.forgetPerson(userId, u.email);
       // MUT-1224: their moments ledger and first-eligible stamps go; switches name no person.
       this.moments.forgetPerson(userId);
       // MUT-1151: their security alerts and devices go; incidents stay, naming no one.

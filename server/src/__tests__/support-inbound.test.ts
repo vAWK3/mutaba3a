@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
+import type { ResolveTxt } from '../email/inbound/auth.js';
 import { INBOUND_HEADERS, messageIdHashOf, signEnvelope } from '../email/inbound/envelope.js';
+import type { SupportLimits } from '../support/limits.js';
 import { InlineInboundDispatcher, INBOUND_WEBHOOK_PATH, DEV_INBOUND_PATH } from '../routes/receipt-email-inbound.js';
 import { ADMIN, get, harness, json, minutes, operator, passwordSignIn, person, post, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
 
@@ -14,9 +16,15 @@ const SECRET = 'inbound-hmac-secret-for-tests';
 let seq = 0;
 const key = () => ({ 'idempotency-key': `support-inbound-${++seq}` });
 
-function setup(options: { supportDesk?: boolean; emailReceipts?: { on: boolean; allPaid: boolean } } = { supportDesk: true }) {
+/** MUT-1510: every domain publishes a strict DMARC record; a mail authenticates by Cloudflare's SPF pass, aligned. */
+const dmarcEverywhere: ResolveTxt = async (name) => {
+  if (name.startsWith('_dmarc.')) return [['v=DMARC1; p=reject']];
+  throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' });
+};
+
+function setup(options: { supportDesk?: boolean; emailReceipts?: { on: boolean; allPaid: boolean }; supportLimits?: Partial<SupportLimits> } = { supportDesk: true }) {
   const dispatcher = new InlineInboundDispatcher();
-  const h = harness({ ...options, attachments: new MemoryAttachmentStorage(), inboundEmail: { secret: SECRET, dispatcher, production: false } });
+  const h = harness({ ...options, attachments: new MemoryAttachmentStorage(), inboundEmail: { secret: SECRET, dispatcher, production: false, resolveTxt: dmarcEverywhere } });
   return { h, dispatcher };
 }
 
@@ -28,11 +36,18 @@ interface MailOptions {
   headers?: Record<string, string>;
   attachment?: boolean;
   html?: string;
+  /** MUT-1510: no Cloudflare SPF/DMARC pass for the From (a forged sender). Default: authenticated. */
+  spoofed?: boolean;
 }
+
+const domainOf = (from: string) => /@([^>\s]+)>?\s*$/.exec(from)?.[1]?.toLowerCase() ?? 'invalid';
 
 function mime(o: MailOptions): Buffer {
   const id = o.messageId ?? `<${randomUUID()}@mail.example.test>`;
-  const head = [`From: ${o.from}`, `To: ${o.to}`, 'Subject: Re: Reply from MTB3A support', `Message-ID: ${id}`, ...Object.entries(o.headers ?? {}).map(([k, v]) => `${k}: ${v}`), 'MIME-Version: 1.0'];
+  const auth = o.spoofed
+    ? `Authentication-Results: mx.cloudflare.net; dkim=none; spf=fail smtp.mailfrom=${domainOf(o.from)}; dmarc=fail header.from=${domainOf(o.from)}`
+    : `Authentication-Results: mx.cloudflare.net; dkim=none; spf=pass smtp.mailfrom=${domainOf(o.from)}; dmarc=pass header.from=${domainOf(o.from)}`;
+  const head = [auth, `From: ${o.from}`, `To: ${o.to}`, 'Subject: Re: Reply from MTB3A support', `Message-ID: ${id}`, ...Object.entries(o.headers ?? {}).map(([k, v]) => `${k}: ${v}`), 'MIME-Version: 1.0'];
   if (!o.attachment) return Buffer.from(`${head.join('\r\n')}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${o.body}\r\n`);
   const boundary = 'b0undary';
   return Buffer.from(
@@ -135,7 +150,8 @@ describe('a reply to the thread (AC 2, 3)', () => {
     const threads = await queue(h, a.op);
     const fresh = threads.find((t) => t.id !== a.id);
     expect(fresh).toMatchObject({ unverifiedSender: true, channel: 'email', requester: { kind: 'email', email: 'stranger@example.test' } });
-    expect(h.outbox.list({ to: 'stranger@example.test' }).filter((m) => m.template === 'support-received')).toHaveLength(1);
+    // MUT-1511: a thread flagged unverified is never acknowledged.
+    expect(h.outbox.list({ to: 'stranger@example.test' }).filter((m) => m.template === 'support-received')).toHaveLength(0);
   });
 
   it('a token nobody holds opens a thread by sender, like support@', async () => {
@@ -163,6 +179,56 @@ describe('support@ (AC 4)', () => {
     await deliver(h, dispatcher, { from: 'New.Person@Example.test', to: 'support@mtb3a.cloud', body: 'Hello' });
     expect(await queue(h, op)).toMatchObject([{ requester: { kind: 'email', email: 'new.person@example.test' }, unverifiedSender: false }]);
     expect(h.outbox.list({ to: 'new.person@example.test' }).filter((m) => m.template === 'support-received')).toHaveLength(1);
+  });
+});
+
+describe('a sender that does not authenticate (MUT-1510, security review H1)', () => {
+  it('support@ from a forged account address: a "Sender not verified" thread, no account, no summary, no acknowledgement', async () => {
+    const { h, dispatcher } = setup();
+    const victim = await person(h);
+    const token = await passwordSignIn(h, victim.email, victim.password);
+    const op = await operator(h);
+    await deliver(h, dispatcher, { from: victim.email, to: 'support@mtb3a.cloud', body: 'I lost my phone, change my email', spoofed: true });
+    const [thread] = await queue(h, op);
+    expect(thread).toMatchObject({ unverifiedSender: true, channel: 'email', requester: { kind: 'email', email: victim.email.toLowerCase() } });
+    const detail = await threadOf(h, op, thread.id);
+    expect(detail.account).toBeNull();
+    expect(h.outbox.list({ to: victim.email }).filter((m) => m.template === 'support-received')).toHaveLength(0);
+    const mine = await read(await h.app.request('/v1/support/threads', { headers: withSession(token) }));
+    expect(mine.threads).toHaveLength(0);
+  });
+
+  it('mail with no Cloudflare verdict at all is not verified either', async () => {
+    const { h, dispatcher } = setup();
+    const op = await operator(h);
+    const raw = 'From: someone@example.test\r\nTo: support@mtb3a.cloud\r\nSubject: hi\r\nMessage-ID: <no-ar@x>\r\nContent-Type: text/plain\r\n\r\nHello\r\n';
+    const env = { ts: String(h.clock.now.getTime()), from: 'someone@example.test', to: 'support@mtb3a.cloud', size: String(Buffer.byteLength(raw)), messageIdHash: messageIdHashOf('<no-ar@x>') };
+    await h.app.request(INBOUND_WEBHOOK_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'message/rfc822', [INBOUND_HEADERS.ts]: env.ts, [INBOUND_HEADERS.from]: env.from, [INBOUND_HEADERS.to]: env.to, [INBOUND_HEADERS.size]: env.size, [INBOUND_HEADERS.messageIdHash]: env.messageIdHash, [INBOUND_HEADERS.signature]: signEnvelope(SECRET, env) },
+      body: raw,
+    });
+    await dispatcher.drain();
+    expect(await queue(h, op)).toMatchObject([{ unverifiedSender: true }]);
+  });
+
+  it('reply+ with the right token and the requester\'s address but no authentication: a new flagged thread, the original untouched', async () => {
+    const { h, dispatcher } = setup();
+    const a = await answered(h);
+    const before = await threadOf(h, a.op, a.id);
+    await deliver(h, dispatcher, { from: a.p.email, to: a.replyTo, body: 'Please send me the invoices', spoofed: true });
+    expect((await threadOf(h, a.op, a.id)).messages).toHaveLength(before.messages.length);
+    const fresh = (await queue(h, a.op)).find((t) => t.id !== a.id);
+    expect(fresh).toMatchObject({ unverifiedSender: true, requester: { kind: 'email' } });
+    expect(h.outbox.list({ to: a.p.email }).filter((m) => m.template === 'support-received')).toHaveLength(1);
+  });
+
+  it('unverified mail stops at the desk-wide ceiling an hour, whatever From it claims', async () => {
+    const { h, dispatcher } = setup({ supportDesk: true, supportLimits: { unverifiedMailPerHour: 3 } });
+    const op = await operator(h);
+    for (let i = 0; i < 5; i++) await deliver(h, dispatcher, { from: `fake${i}@example.test`, to: 'support@mtb3a.cloud', body: `mail ${i}`, spoofed: true });
+    expect(await queue(h, op)).toHaveLength(3);
+    expect(h.outbox.list().filter((m) => m.template === 'support-received')).toHaveLength(0);
   });
 });
 
@@ -202,14 +268,34 @@ describe('what is dropped (AC 5, 6, 7)', () => {
     expect(await queue(h, op)).toHaveLength(1);
   });
 
-  it('a sender is limited to ten mails an hour', async () => {
-    const { h, dispatcher } = setup();
+  it('a verified sender is limited to ten mails an hour', async () => {
+    const { h, dispatcher } = setup({ supportDesk: true, supportLimits: { threadsPerPersonPerHour: 100, threadsPerPersonPerDay: 100 } });
     const op = await operator(h);
     for (let i = 0; i < 12; i++) await deliver(h, dispatcher, { from: 'flood@example.test', to: 'support@mtb3a.cloud', body: `mail ${i}` });
     expect(await queue(h, op)).toHaveLength(10);
     minutes(h, 61);
     await deliver(h, dispatcher, { from: 'flood@example.test', to: 'support@mtb3a.cloud', body: 'later' });
     expect(await queue(h, op)).toHaveLength(11);
+  });
+
+  it('a verified sender opens at most five threads an hour (the same cap as the app)', async () => {
+    const { h, dispatcher } = setup();
+    const op = await operator(h);
+    for (let i = 0; i < 7; i++) await deliver(h, dispatcher, { from: 'many@example.test', to: 'support@mtb3a.cloud', body: `mail ${i}` });
+    expect(await queue(h, op)).toHaveLength(5);
+    expect(h.outbox.list({ to: 'many@example.test' }).filter((m) => m.template === 'support-received')).toHaveLength(3);
+  });
+
+  it('a known account\'s mail and app asks share one cap', async () => {
+    const { h, dispatcher } = setup({ supportDesk: true, supportLimits: { threadsPerPersonPerHour: 2 } });
+    const p = await person(h);
+    const token = await passwordSignIn(h, p.email, p.password);
+    const op = await operator(h);
+    await deliver(h, dispatcher, { from: p.email, to: 'support@mtb3a.cloud', body: 'one' });
+    await deliver(h, dispatcher, { from: p.email, to: 'support@mtb3a.cloud', body: 'two' });
+    expect(await queue(h, op)).toHaveLength(2);
+    const res = await h.app.request('/v1/support/threads', json({ category: 'how_to', body: 'three' }, withSession(token, { ...SAME_ORIGIN, ...key() })));
+    expect(res.status).toBe(429);
   });
 
   it('a reply that is only history is dropped', async () => {

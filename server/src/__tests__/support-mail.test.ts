@@ -205,6 +205,72 @@ describe('P1 alerts (AC 3, 10)', () => {
   });
 });
 
+describe('intake caps (MUT-1511, security review H2)', () => {
+  it('a person opens at most five threads an hour: the sixth is 429 RATE_LIMITED with Retry-After, an hour later it goes', async () => {
+    const h = harness(ON);
+    const p = await signedIn(h);
+    for (let i = 0; i < 5; i++) expect((await ask(h, p.token, { category: 'how_to', body: `q ${i}` })).status).toBe(201);
+    const refused = await ask(h, p.token, { category: 'how_to', body: 'one more' });
+    expect(refused.status).toBe(429);
+    expect((await read(refused)).error.code).toBe('RATE_LIMITED');
+    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0);
+    minutes(h, 61);
+    expect((await ask(h, p.token, { category: 'how_to', body: 'later' })).status).toBe(201);
+  });
+
+  it('and at most twenty a day', async () => {
+    const h = harness({ ...ON, supportLimits: { threadsPerPersonPerHour: 100 } });
+    const p = await signedIn(h);
+    for (let i = 0; i < 20; i++) expect((await ask(h, p.token, { category: 'how_to', body: `q ${i}` })).status).toBe(201);
+    expect((await ask(h, p.token, { category: 'how_to', body: 'one more' })).status).toBe(429);
+    minutes(h, 24 * 60 + 1);
+    const again = await passwordSignIn(h, p.email, p.password);
+    expect((await ask(h, again, { category: 'how_to', body: 'tomorrow' })).status).toBe(201);
+  });
+
+  it('the cap is per person: another account still asks', async () => {
+    const h = harness({ ...ON, supportLimits: { threadsPerPersonPerHour: 1 } });
+    const p = await signedIn(h);
+    const q = await signedIn(h);
+    expect((await ask(h, p.token, { category: 'how_to', body: 'a' })).status).toBe(201);
+    expect((await ask(h, p.token, { category: 'how_to', body: 'b' })).status).toBe(429);
+    expect((await ask(h, q.token, { category: 'how_to', body: 'c' })).status).toBe(201);
+  });
+
+  it('a requester\'s P1 threads alert the operators once an hour; the later ones still open, as P1', async () => {
+    const { calls, push } = recordingPush();
+    const h = harness({ ...ON, push });
+    const op = await operator(h);
+    const p = await signedIn(h);
+    calls.length = 0;
+    for (const category of ['security', 'money', 'signin']) expect((await ask(h, p.token, { category, body: 'urgent' })).status).toBe(201);
+    expect(mails(h, op.email, 'support-alert-p1')).toHaveLength(1);
+    expect(calls.filter((c) => c.request.kind === 'support_alert')).toHaveLength(1);
+    const queue = (await read(await get(h, '/v1/operator/support/threads?filter=p1', op.token))).threads as Loose[];
+    expect(queue).toHaveLength(3);
+    minutes(h, 61);
+    await ask(h, p.token, { category: 'security', body: 'again' });
+    expect(mails(h, op.email, 'support-alert-p1')).toHaveLength(2);
+  });
+
+  it('another requester\'s P1 still alerts within the hour', async () => {
+    const h = harness(ON);
+    const op = await operator(h);
+    const p = await signedIn(h);
+    const q = await signedIn(h);
+    await ask(h, p.token, { category: 'security', body: 'one' });
+    await ask(h, q.token, { category: 'security', body: 'two' });
+    expect(mails(h, op.email, 'support-alert-p1')).toHaveLength(2);
+  });
+
+  it('acknowledgements stop at the desk-wide ceiling an hour', async () => {
+    const h = harness({ ...ON, supportPublicLimiter: new SlidingWindowRateLimiter(100, 3_600_000), supportLimits: { acksPerHour: 2 } });
+    for (let i = 0; i < 4; i++) expect((await askPublic(h, { email: `p${i}@example.test`, category: 'other', body: 'hi' })).status).toBe(202);
+    const acks = h.outbox.list().filter((m) => m.template === 'support-received');
+    expect(acks).toHaveLength(2);
+  });
+});
+
 describe('the sweep (AC 4, 5, 6)', () => {
   it('is a job route: 401 without the token, 404 while the desk is off', async () => {
     const on = harness(ON);
@@ -289,6 +355,19 @@ describe('the sweep (AC 4, 5, 6)', () => {
     expect(await h.store.support.messages(older.thread.id, { includeNotes: true })).toEqual([]);
     expect(await h.store.support.getThread(edge.thread.id)).not.toBeNull();
     expect(await h.store.support.getThread(fresh.thread.id)).not.toBeNull();
+  });
+
+  it('M1: never purges sooner than six months, even with a lower retention in the row', async () => {
+    const h = harness(ON);
+    const p = await person(h);
+    await h.store.support.saveSettings({ ...(await h.store.support.settings()), retentionMonths: 1 }, h.clock.now);
+    const at = new Date('2026-07-01T00:00:00Z'); // about four months before the harness clock
+    const t = await h.store.support.createThread({
+      thread: { userId: p.id, organizationId: null, requesterEmail: null, locale: 'en', category: 'other', priority: 'P2', channel: 'web', context: null, replyBy: at, lastMessageAt: at, incidentLink: null, createdAt: at },
+      message: { authorKind: 'person', authorUserId: p.id, kind: 'message', body: 'kept', draftUsed: false, createdAt: at },
+    });
+    expect(await read(await sweep(h))).toMatchObject({ purged: 0 });
+    expect(await h.store.support.getThread(t.thread.id)).not.toBeNull();
   });
 
   it('keeps threads longer when the retention setting is longer', async () => {

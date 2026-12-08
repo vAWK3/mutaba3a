@@ -1,5 +1,5 @@
 import { RECEIPTS_ADDRESS, senderEmailKey } from '../../receipt-email/senders.js';
-import { authenticateMessage, cloudflareVerdict, dmarc, fromAddress, orgDomain, type ResolveTxt } from './auth.js';
+import { authenticateMessage, cloudflareVerdict, dmarc, fromAddress, orgDomain, type CloudflareVerdict, type ResolveTxt } from './auth.js';
 import { allHeaders, bodyText, firstHeader, headerText, htmlToText, parseMime, type Message } from './mime.js';
 
 /**
@@ -103,14 +103,37 @@ function confirmLinkIn(text: string): string | null {
 
 const namesUs = (value: string) => value.toLowerCase().includes(RECEIPTS_ADDRESS);
 
+/** DKIM, ARC and DMARC over a message Cloudflare passed on; `dmarcPass` = ours and Cloudflare's both pass (rule 0). */
+async function authOf(msg: Message, cf: CloudflareVerdict, resolveTxt: ResolveTxt) {
+  const { dkim, arc } = await authenticateMessage(msg, resolveTxt);
+  const dm = await dmarc(msg, dkim, cf.spf, resolveTxt);
+  const checks: AttributionChecks = { dkim: dkim.map((d) => d.result), arc: arc.result, dmarc: dm.result, cfDmarc: cf.dmarc };
+  return { dkim, arc, checks, dmarcPass: dm.result === 'pass' && cf.dmarc === 'pass' };
+}
+
+/**
+ * MUT-1510 (epic MUT-1238): whether the From is who sent the mail, by this file's identity rule (rule 2 without the
+ * sender list): Cloudflare's first Authentication-Results, one From, and an aligned DMARC pass, ours and Cloudflare's
+ * (SPF counts through Cloudflare's verdict, DKIM we verify). The support desk keys nothing by a sender that fails it.
+ */
+export type FromVerdict =
+  | { verified: true; address: string; checks: AttributionChecks }
+  | { verified: false; reason: 'no_cloudflare_verdict' | 'from-count' | 'from-addresses' | 'dmarc'; checks?: AttributionChecks };
+
+export async function verifiedFrom(msg: Message, resolveTxt: ResolveTxt): Promise<FromVerdict> {
+  const cf = cloudflareVerdict(msg);
+  if (!cf) return { verified: false, reason: 'no_cloudflare_verdict' };
+  const from = fromAddress(msg);
+  if (from.error !== undefined) return { verified: false, reason: from.error };
+  const { checks, dmarcPass } = await authOf(msg, cf, resolveTxt);
+  return dmarcPass ? { verified: true, address: from.address, checks } : { verified: false, reason: 'dmarc', checks };
+}
+
 export async function attribute<S>(msg: Message, envelope: Envelope, ctx: AttributionContext<S>): Promise<Attribution<S>> {
   const cf = cloudflareVerdict(msg);
   if (!cf) return { outcome: 'REFUSED', reason: 'no_cloudflare_verdict' };
   if (envelope.to.trim().toLowerCase() !== RECEIPTS_ADDRESS) return { outcome: 'REFUSED', reason: 'not_our_address' };
-  const { dkim, arc } = await authenticateMessage(msg, ctx.resolveTxt);
-  const dm = await dmarc(msg, dkim, cf.spf, ctx.resolveTxt);
-  const checks: AttributionChecks = { dkim: dkim.map((d) => d.result), arc: arc.result, dmarc: dm.result, cfDmarc: cf.dmarc };
-  const dmarcPass = dm.result === 'pass' && cf.dmarc === 'pass';
+  const { dkim, arc, checks, dmarcPass } = await authOf(msg, cf, ctx.resolveTxt);
   const from = fromAddress(msg);
 
   // 1. Gmail's forwarding confirmation (stored by MUT-1088).

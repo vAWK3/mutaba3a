@@ -6603,6 +6603,9 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.consentAnswer.deleteMany({ where: { userId } });
         // MUT-1002 (ADR-188): the daily check-in send log (also ON DELETE CASCADE).
         await tx.dailyCheckinSend.deleteMany({ where: { userId } });
+        // MUT-1238 (security review M3): the person's support threads go, and so do the ones opened from their address
+        // without the account (a signed-out ask, mail before the account existed, an unverified sender); messages cascade.
+        await tx.supportThread.deleteMany({ where: { OR: [{ userId }, { requesterEmail: { equals: locked.email, mode: 'insensitive' } }] } });
         await tx.session.deleteMany({ where: { userId } });
         // MUT-115: the person's passkeys and any creation challenge of theirs (also ON DELETE CASCADE).
         await tx.passkey.deleteMany({ where: { userId } });
