@@ -1,8 +1,11 @@
+import raw from '../../../config/hosts.json';
+import { parseHostsConfig, resolveHosts } from '../../../config/hosts';
 import { useMediaQuery } from '../../lib/motion/mediaQuery';
 import { isReceiptEmailOff, useReceiptEmail } from '../data/receiptEmailQueries';
 
 /** MUT-1419: what decides which ways to log are offered; the cards are `WaysToLog.tsx`. */
-export const GET_APP_URL = 'https://mtb3a.com/get';
+/** The landing's get-the-app page, on the host config/hosts.json names (ADR-155). */
+export const GET_APP_URL = `${resolveHosts(parseHostsConfig(raw)).landingOrigin}/get`;
 /** The width from which a phone is a second device and the QR card shows (the help pattern's desktop, MUT-1445). */
 export const WAYS_WIDE_QUERY = '(min-width: 760px)';
 
