@@ -2658,7 +2658,9 @@
         "partners": "Partners",
         "pilotEnding": "Pilot ending",
         "moments": "Moments",
-        "productNews": "Product news"
+        "productNews": "Product news",
+        "support": "Messages",
+        "supportCount": "Messages · {count}"
       },
       "moments": {
         "listLabel": "Moments",
@@ -3293,6 +3295,105 @@
           "bad-month": "Invalid month",
           "none": "Nothing sent"
         }
+      },
+      "support": {
+        "filterLabel": "Show",
+        "filter": {
+          "all": "All",
+          "mine": "Mine",
+          "unassigned": "Unassigned",
+          "p1": "P1"
+        },
+        "closedFilter": "Closed",
+        "empty": "Nothing here.",
+        "listLabel": "Messages",
+        "unassigned": "Unassigned",
+        "replyBy": "Reply by {when}",
+        "late": "Late by {hours} h {minutes} m",
+        "left": "{hours} h {minutes} m left",
+        "closedWith": "Closed · {outcome}",
+        "status": {
+          "open": "Open",
+          "waiting_on_person": "Waiting on person",
+          "closed": "Closed"
+        },
+        "outcome": {
+          "product_fix": "Fixed in product",
+          "guide": "Guide written",
+          "answer": "Answered"
+        },
+        "thread": "Message",
+        "facts": "Details",
+        "statusLabel": "Status",
+        "replyByLabel": "Reply by",
+        "owner": "Owner",
+        "take": "Take",
+        "unassign": "Unassign",
+        "priority": "Priority",
+        "notSaved": "Not saved.",
+        "unverified": "Sender not verified",
+        "incident": "Incident procedure",
+        "conversation": "Conversation",
+        "system": "System",
+        "note": "Note",
+        "write": "Write",
+        "reply": "Reply",
+        "savedReplies": "Saved replies",
+        "message": "Message",
+        "send": "Send",
+        "addNote": "Add note",
+        "notSent": "Not sent.",
+        "sent": "Sent in app and by email",
+        "closeAsk": "Close thread…",
+        "howEnded": "How did it end?",
+        "closeConfirm": "Close thread",
+        "reopen": "Reopen",
+        "context": "Context",
+        "contextRemoved": "Removed by the person",
+        "ctx": {
+          "route": "Screen",
+          "screen": "Screen name",
+          "plan": "Plan",
+          "locale": "Language",
+          "platform": "Platform",
+          "appVersion": "App version",
+          "lastErrorId": "Error",
+          "lastRequestIds": "Requests",
+          "guideId": "Guide"
+        },
+        "account": "Account",
+        "name": "Name",
+        "email": "Email",
+        "created": "Created",
+        "profiles": "Profiles",
+        "openAccount": "Open account",
+        "lang": {
+          "ar": "Arabic",
+          "en": "English",
+          "he": "Hebrew"
+        },
+        "removeReply": "Remove {title}",
+        "remove": "Remove",
+        "replyTitle": "Title",
+        "add": "Add",
+        "settings": {
+          "title": "Desk settings",
+          "days": "Working days",
+          "start": "Starts",
+          "end": "Ends",
+          "holidays": "Holidays",
+          "replyName": "Name on replies",
+          "name": {
+            "team": "Team",
+            "first_name": "First name",
+            "full_name": "Full name"
+          },
+          "cost": "Hourly cost (₪)",
+          "save": "Save",
+          "saved": "Saved"
+        },
+        "yourName": "Your name on replies",
+        "yourNameSave": "Save"
       }
     },
     "welcome": {

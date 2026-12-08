@@ -87,6 +87,8 @@ import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
 import { OperatorPilotEndingPage } from './pages/operator/OperatorPilotEndingPage';
 import { OperatorMomentsPage } from './pages/operator/OperatorMomentsPage';
 import { OperatorProductNews } from './pages/operator/OperatorProductNews';
+import { OperatorSupportPage } from './pages/operator/OperatorSupportPage';
+import type { SupportQueueFilter } from './data/operatorSupportQueries';
 
 /** MUT-757: Accounts' address: the search text and the Pilot filter. */
 function operatorAccountsSearch(q: string, pilot: boolean): { q?: string; pilot?: 1 } {
@@ -859,6 +861,57 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: () => <OperatorPage>{() => <OperatorMomentsPage />}</OperatorPage>,
   });
 
+  /**
+   * MUT-1385 (S1d, epic MUT-1238): Operator › Messages, the support desk. `?filter=` (mine, unassigned, p1), `?status=closed`
+   * and `?settings=1` (Desk settings) live in the address; `/operator/support/<id>` (the alert and nudge mails' link)
+   * opens that thread as a drawer over the queue. The desk answers while SUPPORT_DESK_ENABLED is off, so staff can test.
+   */
+  type SupportSearch = { filter?: Exclude<SupportQueueFilter, 'all'>; status?: 'closed'; settings?: 1 };
+  const supportSearch = (search: Record<string, unknown>): SupportSearch => ({
+    ...(search.filter === 'mine' || search.filter === 'unassigned' || search.filter === 'p1' ? { filter: search.filter } : {}),
+    ...(search.status === 'closed' ? { status: 'closed' as const } : {}),
+    ...(search.settings === 1 || search.settings === '1' ? { settings: 1 as const } : {}),
+  });
+  function OperatorSupport({ search, threadId }: { search: SupportSearch; threadId: string | null }) {
+    const navigate = useNavigate();
+    const go = (next: SupportSearch, to: '/operator/support' | null = null) =>
+      void (to || !threadId ? navigate({ to: '/operator/support', search: next }) : navigate({ to: '/operator/support/$threadId', params: { threadId }, search: next }));
+    return (
+      <OperatorPage>
+        {() => (
+          <OperatorSupportPage
+            filter={search.filter ?? 'all'}
+            status={search.status ?? 'active'}
+            threadId={threadId}
+            settingsOpen={search.settings === 1}
+            onFilter={(filter) => go({ ...search, filter: filter === 'all' ? undefined : filter })}
+            onStatus={(status) => go({ ...search, status: status === 'closed' ? 'closed' : undefined })}
+            onSettings={(open) => go({ ...search, settings: open ? 1 : undefined })}
+            onCloseThread={() => go(search, '/operator/support')}
+          />
+        )}
+      </OperatorPage>
+    );
+  }
+  const operatorSupportRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/support',
+    validateSearch: supportSearch,
+    component: function OperatorSupportQueue() {
+      return <OperatorSupport search={operatorSupportRoute.useSearch()} threadId={null} />;
+    },
+  });
+  const operatorSupportThreadRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/support/$threadId',
+    validateSearch: supportSearch,
+    component: function OperatorSupportThreadPage() {
+      return <OperatorSupport search={operatorSupportThreadRoute.useSearch()} threadId={operatorSupportThreadRoute.useParams().threadId} />;
+    },
+  });
+
   /** MUT-1233 (epic MUT-1222): the monthly product-news issues: draft, preview per language, Approve, Send. */
   const operatorProductNewsRoute = createRoute({
     getParentRoute: () => authedRoute,
@@ -905,6 +958,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       operatorPilotEndingRoute,
       operatorMomentsRoute,
       operatorProductNewsRoute,
+      operatorSupportRoute,
+      operatorSupportThreadRoute,
       operatorSignupsRoute,
       operatorAccountsRoute,
       operatorAccountRoute,

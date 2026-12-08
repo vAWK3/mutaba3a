@@ -77,3 +77,74 @@ features:
       - The operator gets one "Support numbers" mail naming last week's days, with rows for opened, within promise, P1 median, per customer, cost and outcomes, each beside the week before
       - The mail carries none of the question and no name
       - The second run sends no second mail
+  # MUT-1385 (S1d): the operator console's desk, Operator › Messages, on the live dev API. The operator mark is set in the
+  # QA database (support writes need no passkey step-up, ADR-470 d3), and the operator signs in with the password.
+  - id: operator-reply
+    title: An operator opens a thread from the queue, adds a note, inserts a saved reply and sends it; the person gets it in the app and by email
+    tier: secondary
+    tickets: [MUT-1385]
+    paths:
+      - src/hosted/pages/operator/OperatorSupportPage.tsx
+      - src/hosted/pages/operator/OperatorSupportThread.tsx
+      - src/hosted/pages/operator/OperatorSupportSettings.tsx
+      - src/hosted/pages/operator/OperatorLayout.tsx
+      - src/hosted/data/operatorSupportQueries.ts
+      - src/hosted/operator/useSupportClockText.ts
+      - src/hosted/operator/supportClock.ts
+      - src/hosted/operator/supportSettings.ts
+      - server/src/routes/operator-support.ts
+    steps:
+      - A person asks how to add an expense
+      - The operator signs in and opens Operator › Messages
+      - Open the thread
+      - Add a note
+      - Add a saved reply in Desk settings, insert it, and send
+    expect:
+      - The queue lists the thread with its reply-by time, unassigned
+      - The thread shows the question, the context and the account in brief
+      - The note is set apart and never reaches the person
+      - The saved reply goes into the box in the thread's language; Send says it went in the app and by email
+      - The person's thread shows the reply from the team, and a reply mail reaches them
+  - id: operator-close-outcome
+    title: Closing a thread asks how it ended, and a closed thread can be reopened
+    tier: secondary
+    tickets: [MUT-1385]
+    paths:
+      - src/hosted/pages/operator/OperatorSupportThread.tsx
+    steps:
+      - A person asks a question and the operator opens it
+      - Press Close thread…
+      - Choose Answered and close
+      - Choose Closed above the queue
+      - Reopen the thread
+    expect:
+      - Close thread stays off until an outcome is chosen
+      - The thread reads Closed · Answered and has no reply box
+      - The closed thread is under Closed, not in the open queue
+      - Reopen brings the reply box back
+  - id: due-soon-flag
+    title: A thread close to its reply-by says how long is left, and a late one by how much
+    tier: secondary
+    tickets: [MUT-1385]
+    paths:
+      - src/hosted/operator/useSupportClockText.ts
+      - src/hosted/operator/supportClock.ts
+    steps:
+      - Two people ask; one thread is 20 minutes from its reply-by, the other 30 minutes past it
+      - The operator opens Operator › Messages
+    expect:
+      - The Messages tab carries the count of threads due soon or late
+      - The due-soon row says "0 h … m left" and the late row "Late by 0 h … m", each in words beside its colour
+  - id: p1-security-link
+    title: An account security question is P1 and shows the incident procedure; Take makes the operator its owner
+    tier: secondary
+    tickets: [MUT-1385]
+    paths:
+      - src/hosted/pages/operator/OperatorSupportThread.tsx
+    steps:
+      - A person asks about their account's security
+      - The operator filters the queue to P1 and opens the thread
+      - Press Take
+    expect:
+      - The thread is P1 and shows the incident procedure
+      - Take makes the operator the owner, and the thread is under Mine

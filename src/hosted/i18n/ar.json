@@ -2850,7 +2850,9 @@
         "partners": "الشركاء",
         "pilotEnding": "تجارب تنتهي",
         "moments": "اللحظات",
-        "productNews": "أخبار المنتج"
+        "productNews": "أخبار المنتج",
+        "support": "الرسائل",
+        "supportCount": "الرسائل · {count}"
       },
       "moments": {
         "listLabel": "اللحظات",
@@ -3505,6 +3507,105 @@
           "bad-month": "شهر غير صالح",
           "none": "لم يُرسل شيء"
         }
+      },
+      "support": {
+        "filterLabel": "عرض",
+        "filter": {
+          "all": "الكل",
+          "mine": "لي",
+          "unassigned": "بلا مسؤول",
+          "p1": "P1"
+        },
+        "closedFilter": "المغلقة",
+        "empty": "لا شيء هنا.",
+        "listLabel": "الرسائل",
+        "unassigned": "بلا مسؤول",
+        "replyBy": "الرد حتى {when}",
+        "late": "متأخرة {hours} س {minutes} د",
+        "left": "باقي {hours} س {minutes} د",
+        "closedWith": "مغلقة · {outcome}",
+        "status": {
+          "open": "مفتوحة",
+          "waiting_on_person": "بانتظار الشخص",
+          "closed": "مغلقة"
+        },
+        "outcome": {
+          "product_fix": "أُصلح في المنتج",
+          "guide": "كُتب دليل",
+          "answer": "أُجيب"
+        },
+        "thread": "رسالة",
+        "facts": "التفاصيل",
+        "statusLabel": "الحالة",
+        "replyByLabel": "الرد حتى",
+        "owner": "المسؤول",
+        "take": "خذها",
+        "unassign": "اتركها",
+        "priority": "الأولوية",
+        "notSaved": "لم يُحفظ.",
+        "unverified": "المرسل غير مؤكَّد",
+        "incident": "إجراء الحوادث",
+        "conversation": "المحادثة",
+        "system": "النظام",
+        "note": "ملاحظة",
+        "write": "كتابة",
+        "reply": "ردّ",
+        "savedReplies": "ردود محفوظة",
+        "message": "الرسالة",
+        "send": "إرسال",
+        "addNote": "أضف ملاحظة",
+        "notSent": "لم تُرسل.",
+        "sent": "أُرسلت في التطبيق وبالبريد",
+        "closeAsk": "إغلاق…",
+        "howEnded": "كيف انتهت؟",
+        "closeConfirm": "أغلق الرسالة",
+        "reopen": "أعد فتحها",
+        "context": "السياق",
+        "contextRemoved": "أزالها الشخص",
+        "ctx": {
+          "route": "الشاشة",
+          "screen": "اسم الشاشة",
+          "plan": "الخطة",
+          "locale": "اللغة",
+          "platform": "المنصة",
+          "appVersion": "رقم الإصدار",
+          "lastErrorId": "الخطأ",
+          "lastRequestIds": "الطلبات",
+          "guideId": "الدليل"
+        },
+        "account": "الحساب",
+        "name": "الاسم",
+        "email": "البريد",
+        "created": "أُنشئ",
+        "profiles": "الملفات",
+        "openAccount": "افتح الحساب",
+        "lang": {
+          "ar": "العربية",
+          "en": "الإنجليزية",
+          "he": "العبرية"
+        },
+        "removeReply": "احذف {title}",
+        "remove": "احذف",
+        "replyTitle": "العنوان",
+        "add": "أضف",
+        "settings": {
+          "title": "إعدادات الدعم",
+          "days": "أيام العمل",
+          "start": "يبدأ",
+          "end": "ينتهي",
+          "holidays": "العطل",
+          "replyName": "الاسم على الردود",
+          "name": {
+            "team": "الفريق",
+            "first_name": "الاسم الأول",
+            "full_name": "الاسم الكامل"
+          },
+          "cost": "كلفة الساعة (₪)",
+          "save": "احفظ",
+          "saved": "حُفظ"
+        },
+        "yourName": "اسمك على الردود",
+        "yourNameSave": "احفظ"
       }
     },
     "welcome": {
