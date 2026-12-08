@@ -81,7 +81,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/ProfilesManageDrawer.tsx': { ltr: 1, auto: 1 }, // currency code; the profile name (D)
   'src/hosted/components/MoveToProfileDrawer.tsx': { auto: 1 }, // MUT-503/589: each profile's name in the Move drawer (D)
   'src/hosted/components/MoveExpenseDrawer.tsx': { auto: 2 }, // MUT-589: the expense's title or vendor, and a change's value (D)
-  'src/hosted/components/ProfileEditForm.tsx': { ltr: 1, auto: 1 }, // IANA timezone; the name input (D)
+  'src/hosted/components/ProfileEditForm.tsx': { ltr: 2, auto: 1 }, // IANA timezone and the bill terms' day count (digits); the name input (D)
   'src/hosted/components/ClientBusinessDetails.tsx': { ltr: 2, auto: 2 }, // MUT-642: the VAT number (B); the address, often Hebrew in an en/ar page (D)
   // MUT-646: the invoicing setup. Numbers, phone and email (B); names, addresses, bank details and footer, in any script (D)
   'src/hosted/pages/invoicing/InvoicingSteps.tsx': { ltr: 5, auto: 5 },
@@ -107,6 +107,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/operator/partnerLabels.tsx': { ltr: 2 }, // MUT-1020: money and codes read left to right
   'src/pages/landing/help/HelpArticlePage.tsx': { rtl: 1 }, // MUT-692: the page offered in Arabic reads right to left
   'src/pages/landing/help/HelpLayout.tsx': { ltr: 1 }, // MUT-692: the language links read left to right
+  'src/hosted/components/paymentAccounts/PaymentAccountLine.tsx': { ltr: 4, auto: 1 }, // MUT-1473: the last 4 digits and the bank code (ltr); the card's name, typed by the person (D)
   'src/hosted/components/ledger/StatementDrawer.tsx': { auto: 1 }, // MUT-665: the note to the client, typed in any script (D)
   'src/hosted/components/ActivatingStatus.tsx': { auto: 1 }, // MUT-770: the customer's name beside Activating
   'src/hosted/components/CodeReveal.tsx': { ltr: 1 }, // MUT-770: the claim code, LTR in both languages (codes are LTR)
@@ -132,6 +133,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/employees/EmployeesPage.tsx': { auto: 2 }, // MUT-995: an employee's name and contact
   'src/hosted/pages/home/StatementGroups.tsx': { auto: 1 }, // MUT-794: a statement's name
   'src/hosted/pages/statements/NeedsReceiptPage.tsx': { auto: 2 }, // MUT-794: a vendor and a description
+  'src/hosted/pages/statements/StatementAccountLine.tsx': { ltr: 1 }, // MUT-1473: the card's last 4 digits
   'src/hosted/pages/statements/StatementPage.tsx': { auto: 3 }, // MUT-793: a row's description, vendor and file name
   'src/hosted/components/invoices/InvoiceSheet.tsx': { ltr: 1 }, // MUT-509: an invoice number, as issued (B)
   'src/hosted/components/invoices/InvoiceCell.tsx': { ltr: 1 }, // MUT-509: the invoice number's input (B)
@@ -190,7 +192,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-309: vendor bills. Free text (title, notes, file name) follows its own script; invoice and payment numbers are codes.
   'src/hosted/components/billForm/BillFields.tsx': { auto: 2, ltr: 2 },
   'src/hosted/components/bills/BillDrawer.tsx': { auto: 3, ltr: 1 },
-  'src/hosted/components/bills/BillPayPane.tsx': { ltr: 2 },
+  'src/hosted/components/bills/BillPayPane.tsx': { ltr: 2, auto: 1 }, // MUT-1423: the payment reference (ltr); the receipt's file name, typed by the person (D)
   'src/hosted/components/bills/BillPaymentRow.tsx': { auto: 1, ltr: 1 },
   'src/hosted/pages/home/BillsDueGroup.tsx': { auto: 1 },
   'src/hosted/pages/views/ApprovalQueue.tsx': { auto: 1 }, // MUT-307: the submitter's name
