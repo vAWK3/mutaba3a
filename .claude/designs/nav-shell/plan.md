@@ -6,6 +6,15 @@ MUT-1402 (Money out), MUT-1201 (vocabulary, remaining words). Basel, 2026-12-08:
 then we continue with the rest". Branch `plan/nav-shell` (mini-crm). Research: `research.md`.
 Wireframes: `wireframes.html` (three alternatives, desktop and phone, ar/en, light/dark), published at https://claude.ai/artifact/Vn3ZiiwWgZjNDrvURFCPas.
 
+## Revision 2: Basel's answers (2026-12-08), these win over anything below
+
+1. **Shell: B, modified.** Pill: Home · In · Out · Customers (four). **Special is a corner** beside Reports, butter, opening a **dropdown menu** (no page, no `/special` route): each row has an icon, a name and one line: Currency exchange, Groups (Projects after MUT-1431), and the accountant file when MUT-1162 ships. Phone: Capture stays home; a floating bar In · Out · [keypad] · Customers · ✦, and ✦ opens the same rows as a sheet from the ✦ (no page).
+2. **Words: not approved.** Categories first (pick 1, §10), then the words (pick 2, §11). "In/Out" below is a working label only.
+3. **Hebrew:** לקוח for both (MUT-1433 AC3 answered).
+4. **Firm** moves into the profile chip: approved.
+
+Everything below that says "Special page", "/special" or "alternative A" is superseded by this section.
+
 Fixed and not reopened: Model 2 "two handles" (MUT-1389, ADR-472): the You island is the person
 (account, billing, notifications, app, Help), the profile chip is the profile (switch + This
 profile). Reports and Client books keep their corners. The support desk (MUT-1238) lives under
@@ -234,3 +243,47 @@ shows Currency exchange only.
 - **Roles**: a firm submitter sees Out only; a personal profile sees Customers only with customers; locked profile no pill; local (signed-out) mode shows Special with Currency exchange only.
 - **Ranking**: tickets the board suggested moving into lower-ranked epics (MUT-1417 → MUT-1277, MUT-1421 → MUT-1235, MUT-1431 → MUT-266, MUT-1432 → MUT-672) stay in this plan's epics so they keep Basel's rank; moved only MUT-1433 → MUT-1201, MUT-1428 → MUT-1368, MUT-1429 → MUT-989. MUT-1411 (→ MUT-566) and MUT-1427 are left to their epics' planners.
 - **Epic Inbox**: pick mut-1404-1208012645; decisions mut-1201-1208012645 (words), mut-1433-1208012645 (Hebrew), mut-1430-1208012645 (Firm).
+
+
+## 10. The Out/In category model (pick 1)
+
+Basel's rules: Out is made of **receipts** (paid) and **bills** (payable). A חשבון עסקה is a bill. Paying a bill asks for its קבלה.
+
+**What exists (reuse, don't rebuild).** `Bill` (MUT-308, ADR-360): a payable with issue and due date, OPEN/SETTLED, partial payments; `BillPayment` (method CASH|BANK) posts one read-only `Expense` per allocation (`billPaymentId`, `billId`); `ExpenseReceipt` attaches to an expense or a bill (one of); the portal shows Bills as the last Spent tab with an Expense · Bill switch on a receipt's review page (ADR-361); bills are **firm-only** (ADR-360 d1). Needs receipt (MUT-1135) lists statement-made expenses with no receipt, and `receiptWaived` ends it. In: Owed, Received, To issue (MUT-660), Documents.
+
+**The chain, both sides.**
+
+| Step | Out (suppliers) | In (customers) |
+|---|---|---|
+| Demand | Bill: their חשבון עסקה / invoice before payment | Income; my invoice is its document |
+| Outstanding | To pay: open bills (due soon butter, overdue rose) | Owed |
+| Money moves | Payment (cash, bank, card, cheque) posts the expense | Received (cash, bank, card, cheque) |
+| Proof | Receipt (קבלה) from the supplier, asked for on payment | Receipt I issue |
+| Gap | **Needs receipt**: a paid expense whose only document is not proof of payment (none, or only the bill) and not waived | **To issue**: received money with no receipt issued |
+| One-step | A receipt in hand: paid and proven at once, no bill | חשבונית מס קבלה: demand, payment and proof together |
+| Cheque | Payment by cheque, To pay until it clears | Received by cheque, Owed until it clears |
+
+**"Missing receipt" defined:** an expense that is paid (direct, or posted by a bill payment) and has no attached document classified as a proof of payment (קבלה, חשבונית מס קבלה, card slip), and is not waived. A bill's own document (חשבון עסקה) never counts. Classification comes from MUT-1421; until then the person's answer on payment counts.
+
+**Options.**
+- **A (recommended): bills and receipts on every business profile.** Bills open to every business profile (amends ADR-360 d1; personal profiles keep expenses only). `PaymentMethod` gains CARD and CHEQUE. Paying a bill (portal, phone) ends with "Add the receipt" (scan, upload, later); later puts the posted expense in Needs receipt, which widens from statement rows to every paid expense. A scan classified as a bill (MUT-1421) becomes a Bill through the existing review switch (ADR-361 D1). Cost: L server (opus), M portal, M phone.
+- **B: bills stay firm-only.** Other profiles get a due date and paid flag on the expense itself. Smaller now, two payable models later.
+- **C: expenses only.** One row with a state; Bills retired. Undoes MUT-308's partial payments and multi-bill payments; firm migration.
+
+**Checked against:** MUT-298 (firm books: vendors, bills, monthly close; A widens its bills, keeps its rules), MUT-1420 (becomes the route: unpaid/due in N → Bill; paid → Expense with method), MUT-1421 (classification feeds Bill vs Receipt and the Needs receipt rule), MUT-1423 (its two views are To pay = open bills and Needs receipt), MUT-1424 (a BillPayment or expense paid by CHEQUE + the cheque record), MUT-1417 (confirm: a חשבון עסקה is not a tax document and the קבלה/חשבונית מס must be kept; when a payable starts).
+
+## 11. Words (pick 2, after pick 1)
+
+| Option | Bar (en / ar / he) | Out views | In views |
+|---|---|---|---|
+| **1. Income · Expenses** (recommended) | Home · Income · Expenses · Customers / الرئيسية · الدخل · المصاريف · الزبائن / ראשי · הכנסות · הוצאות · לקוחות | To review · Bills · Receipts · Needs receipt / للمراجعة · فواتير · إيصالات · ينقصها إيصال / לבדיקה · חשבונות · קבלות · חסרה קבלה | Owed · Received · To issue · Documents / المستحق · المستلَم · للإصدار · المستندات / חוב פתוח · התקבל · להפקה · מסמכים |
+| 2. In · Out | Home · In · Out · Customers / الرئيسية · الداخل · الخارج · الزبائن / ראשי · נכנס · יוצא · לקוחות | To review · To pay · Paid · Needs receipt / للمراجعة · للدفع · مدفوع · ينقصها إيصال / לבדיקה · לתשלום · שולם · חסרה קבלה | as 1 |
+| 3. Money in · Money out | Home · Money in · Money out · Customers / الرئيسية · الأموال الداخلة · الأموال الخارجة · الزبائن / ראשי · כסף נכנס · כסף יוצא · לקוחות | as 2 | To collect · Received · To issue · Documents / للتحصيل · المستلَم · للإصدار · المستندات / לגבייה · התקבל · להפקה · מסמכים |
+
+Why 1: the accountant's two binders in everyday words, Income is already a section (ADR-426), Hebrew reads naturally, and Out's views name the two kinds Basel described. "Needs receipt", "To issue", "Owed", "Received" already exist in all three languages. Note: under 1, "Receipts" narrows to proof-of-payment documents (ADR-426 d6 said "receipt" is any expense document); the scans inbox is To review.
+
+## 12. Sequence after revision 2
+
+- **Wave 1 (shell; words land when pick 2 is answered):** MUT-1430 portal shell B (S, sonnet), MUT-1441 phone bar + ✦ sheet (M, sonnet), MUT-1433 زبون/عميل + words (S), MUT-1442 phone words (S).
+- **Wave 2:** MUT-1413 In list (M), MUT-1418 Out list = bills + receipts (M), MUT-1419 (S), MUT-1432 (S).
+- **Wave 3 (after pick 1 and MUT-1417):** MUT-1448 bills on every business profile + the receipt ask on payment + CARD/CHEQUE (L, opus), then MUT-1420 (M, sonnet: routes to Bill or Expense), MUT-1423 (S: views over existing lists), MUT-1421 (M), MUT-1422 (M), MUT-1414 (L, opus), MUT-1443 → MUT-1415 + MUT-1424 (L, opus).
