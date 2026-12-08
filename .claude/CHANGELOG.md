@@ -10,6 +10,9 @@
 - **Not in this change:** the record-income portal steps (MUT-1454 second criterion).
 **Files:** `src/content/guides/*.json` (13), `scripts/__tests__/phone-guides.test.ts`, `src/content/guide-drafts/hebrew/` (removed; its text is now in the live files).
 
+## 2026-12-08 — MUT-1007: the model comparison is run and written up
+**Why:** the spike had no model results. 94 of Basel's own receipts through Haiku 5.5 and Sonnet 5.5; tables and findings in `.claude/designs/mut-1006/spike-results.md` (AI fills about 90% of each field against OCR's 30%, is wrong more often than OCR where OCR answers; Sonnet slightly better). Docs only.
+
 ## 2026-12-08 — Server PostHog sink for `receipt_ai_read`; spike results written (MUT-1018, MUT-1007, epic MUT-1006)
 **Why:** MUT-1006's success measure needs `receipt_ai_read` in PostHog; the API only logged it. MUT-1007 had no written results.
 - **Server:** `receipts/ai/posthog-events.ts` posts the event to PostHog's EU capture endpoint: outcome, reason, model, filled_count, recheck and `environment`, no person profile, no receipt text (only those fields are copied), failures only warn. `observability/telemetry-gate.ts` `serverPostHogEnabled`: production only, `POSTHOG_ENABLED=false` forces off, `true` forces on, no key is off (ADR-236). `config.ts` `POSTHOG_PROJECT_KEY`, `POSTHOG_ENABLED`; wired as `receiptAiEvents` in `index.ts`.
