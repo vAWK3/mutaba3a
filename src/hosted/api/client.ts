@@ -1079,6 +1079,8 @@ export const api = {
   /** MUT-1152 (MUT-1151): every security alert up to `through` (the newest shown one's `at`) leaves Me. Idempotent. */
   securityAlertsSeen: (through: string) => request<void>('POST', '/v1/me/security-alerts/seen', { body: { through } }),
   answerFeaturePrompt: (key: string, answer: 'accept' | 'stop') => request<Schemas['PromptState']>('POST', `/v1/me/prompts/${encodeURIComponent(key)}/answer`, { body: { answer } }),
+  /** MUT-1432: Hide (`stop`) or its Undo on an empty page's guide row, `emptyGuide.<page>`. */
+  answerEmptyGuide: (key: string, answer: 'stop' | 'undo') => request<Schemas['PromptState']>('POST', `/v1/me/prompts/${encodeURIComponent(key)}/answer`, { body: { answer } }),
   /** Dismiss the card for good, on every device; idempotent, so no Idempotency-Key. The steps stay listed for the hub. */
   dismissGetStarted: () => request<Schemas['GetStarted']>('POST', '/v1/me/get-started/dismiss'),
   /** MUT-1075: the address, your addresses and this month's count; `profileId` (an accountant's client) shows only that profile's. 404: receipts by email is off for you. */

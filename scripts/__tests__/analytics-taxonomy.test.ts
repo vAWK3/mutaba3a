@@ -124,6 +124,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.48.0': 'c1d98c156d30280478c58d40e82c90a21920f4d0ce5de83c1eb57ee2593c4399',
   // MUT-1418 (epic MUT-1404): expense_view_opened (portal): the view Expenses opened on.
   '2.49.0': '717059bffdd8b058ff601866691a08ca0f87dfa2ef289cae10aaf82c158219a0',
+  // MUT-1432 (epic MUT-1404): empty_guide_shown, empty_guide_opened, empty_guide_hidden (portal); guide_opened gains source.
+  '2.50.0': '060b6de79267aacb1fc3f5abf00faf9f25fd2f6de03993f956b1cd541aa57007',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -311,6 +313,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       expense_recorded: ['portal', 'ios', 'android'],
       income_view_opened: ['portal'],
       expense_view_opened: ['portal'],
+      empty_guide_shown: ['portal'],
+      empty_guide_opened: ['portal'],
+      empty_guide_hidden: ['portal'],
       // MUT-307: an owner or bookkeeper decided a waiting expense (portal only).
       expense_decided: ['portal'],
       // MUT-312: the month close (portal only).
@@ -479,7 +484,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('pilot_converted')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
     expect(shape('pilot_dropped_to_starter')).toEqual({ cohort: cohorts });
     // MUT-674: a guide file's id with dashes as underscores (snake_case, like every enum value), one per portal guide.
-    expect(shape('guide_opened')).toEqual({ guide: GUIDE_VALUES });
+    expect(shape('guide_opened')).toEqual({ guide: GUIDE_VALUES, source: ['empty_page'] });
     expect(shape('guide_finished')).toEqual({ guide: GUIDE_VALUES });
   });
 

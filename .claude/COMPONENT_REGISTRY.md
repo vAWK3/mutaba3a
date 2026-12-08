@@ -2916,3 +2916,5 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ### useCanIssue / canIssueOn (MUT-1260)
 `src/hosted/data/issuingAccess.ts`: whether the member issues documents and cancels a payment request on a profile (owned, or role BOOKKEEPER) and the plan is writable. Used by IssuedDocuments and DocumentsDuePage; settings screens keep `profile.owned`. Server twin: `canIssueOn` in `personal-profile.ts` and `issuingProfileOf(…, 'read'|'issue'|'settings')`. Test: `data/__tests__/issuingAccess.test.ts`.
+
+| `EmptyGuide` + `useEmptyGuide` + `pageGuides` (`src/hosted/components/emptyGuide/`) | MUT-1432: the empty page's one quiet guide row (guide icon, title, 44 px Hide with Undo). Render after a list with its state; one table maps pages to guides. |

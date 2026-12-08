@@ -2467,6 +2467,11 @@
       "copied": "Copied",
       "failed": "Couldn’t copy. Select the address and copy it yourself."
     },
+    "emptyGuide": {
+      "hide": "Hide guide",
+      "hidden": "Hidden",
+      "undo": "Undo"
+    },
     "guide": {
       "open": "Guide",
       "done": "Done",
