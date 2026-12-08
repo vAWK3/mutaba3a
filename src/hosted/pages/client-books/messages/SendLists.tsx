@@ -10,6 +10,7 @@ import { QueryView, Skeleton } from '../../../components/QueryView';
 import { Scene } from '../../../components/Scene';
 import { useCancelMessageSend, useMessageSend, useMessageSends, useRetryMessage } from '../../../data/accountantMessageQueries';
 import { CLOCK_24H } from '../../../format/dates';
+import { jerusalemClock } from './messageRules';
 
 /** A send's time as the accountant reads it: the day (Levantine months) and the hour, Jerusalem time. */
 const whenOf = (iso: string, language: Language): string => new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jerusalem', ...CLOCK_24H }).format(new Date(iso));
@@ -26,6 +27,7 @@ function SendRow({ send, children, onOpen }: { send: MessageSend; children?: Rea
       <span className="hp-muted">
         {whenOf(send.scheduledFor, language)} · {t('hosted.msg.list.clients', { n: send.recipientCount })}
         {send.status !== 'SENT' && send.status !== 'SCHEDULED' ? ` · ${t(`hosted.msg.status.${send.status}`)}` : ''}
+        {send.status === 'SENDING' && send.holdUntil ? ` · ${t('hosted.msg.send.hold', { time: jerusalemClock(send.holdUntil) })}` : ''}
       </span>
     </>
   );
@@ -152,6 +154,7 @@ export function SendDetail({ id, onClose }: { id: string; onClose: () => void })
                       <span key={delivery.channel} className="hp-chip hp-msg-pill" data-status={delivery.status} data-testid={`pill-${delivery.channel}`}>
                         {t(`hosted.msg.channel.${delivery.channel}`)} · {t(`hosted.msg.status.${delivery.status}`)}
                         {delivery.status === 'SKIPPED' && delivery.reason ? ` · ${t(`hosted.msg.reason.${delivery.reason}`)}` : ''}
+                        {delivery.status === 'PENDING' && delivery.notBefore ? ` · ${jerusalemClock(delivery.notBefore)}` : ''}
                       </span>
                     ))}
                     {row.read && <span className="hp-muted">{t('hosted.msg.detail.read')}</span>}

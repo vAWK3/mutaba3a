@@ -94,6 +94,7 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 - `server/src/pii/__tests__/sealed-id.test.ts`: payroll's digest and seals byte-compatible after the move; the profile's contexts apart from payroll's.
 - `server/src/__tests__/routes-tax-identity.test.ts`: who may (owner, co-owner, bookkeeper 403, accountant/stranger/personal 404, API key), If-Match and version 0, 422 reasons, the sealed ID (last 4, audited full read, nothing in audit rows or log lines), fieldChanges and the owner's changedByAccountant marker with `seen`, /v1/me MISSING → LATER → ANSWERED, setup's business type, issuer ↔ identity equal on every write path (issuer PUT, defaults, identity PUT; a partnership kept), VAT periods reading the identity, the backfill job, the flag off.
 - `server/src/repositories/__tests__/store-contract-tax-identities.ts` (memory and Postgres): versions, the mirror and the sync in one write, Later/seen without a version, the backfill list and guarded write, VAT views, the profile purge; Postgres also re-runs the migration's backfill statement over fixture issuer rows of each dealer type (idempotent).
+- Follow-up: `server/src/tax-identity/__tests__/state.test.ts` (ANSWERED needs the track for LICENSED/EXEMPT; company, partnership, nonprofit by type alone), routes: setup with a track, refused tracks make no profile.
 - No screen: the portal and phone flows are MUT-1409, MUT-1412, MUT-1437, MUT-1438.
 
 ---
@@ -6023,3 +6024,10 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## MUT-1407 - client numbers (2026-12-08)
 - `numbering.test.ts` (nextFree, categories, defaults, overlap, out of range), `desk.test.ts` (`changedByClient`), `routes-client-records.test.ts` (who may, proposal, taken number and race, If-Match, no renumber on a type change, ranges, desk row fields, owners never see, audit without values, one read per list, flag off), store contract `store-contract-client-records.ts` (memory; Postgres with `MUTABA3A_TEST_DATABASE_URL`), purge catalogue, route security list.
+
+## MUT-1405: night sends (2026-12-08)
+- Server: `routes-accountant-messages.test.ts` "a send held for the morning says so" (22:00: `holdUntil` on Check, create and detail, the client's app list at once, no stale retake at +11 min and +2.5 h, delivery at 08:30; 12:00: null); store contract "a send already written is not taken again by the stale rule" (memory and Postgres).
+- Portal: `MessagesSend.test.tsx` hold line on Check and Send, and none when null. release-qa: `portal.accountant-messages.send-night-hold`.
+
+## MUT-1433: Arabic vocabulary (2026-12-08)
+- `scripts/i18n/glossary-lint.test.mjs`: wrong word in either direction fails; the portal Arabic dictionary passes. Root suites over `src/hosted`, `src/lib`, `src/content`, `src/pages` and server suites over statements, period-pack, expenses, support, email re-run green; guides:check and help-review clean.

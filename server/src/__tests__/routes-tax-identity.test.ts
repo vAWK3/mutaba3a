@@ -179,6 +179,9 @@ describe('/v1/me and setup', () => {
     expect((await post(h, owner, profileId, '/later')).status).toBe(200);
     expect((await stateOf(h, owner, profileId)).taxIdentityState).toBe('LATER');
     await put(h, owner, profileId, { businessType: 'EXEMPT' }, 1);
+    // A licensed or exempt dealer is answered only once the income-tax track is set too.
+    expect((await stateOf(h, owner, profileId)).taxIdentityState).toBe('LATER');
+    await put(h, owner, profileId, { incomeTaxTrack: 'SMALL_BUSINESS' }, 2);
     expect((await stateOf(h, owner, profileId)).taxIdentityState).toBe('ANSWERED');
     expect((await read(await h.app.request('/v1/me', { headers: owner.auth }))).user.features).toContain('client_identity');
   });
@@ -193,6 +196,26 @@ describe('/v1/me and setup', () => {
     expect((await stateOf(h, owner, profileId)).taxIdentityState).toBe('ANSWERED');
     const personal = await h.app.request('/v1/profiles', json({ name: 'Home', type: 'PERSONAL', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', taxIdentity: { businessType: 'LICENSED' } }, { ...owner.auth, ...idem() }));
     expect(personal.status).toBe(422);
+  });
+
+  it('setup may send the income-tax track; a licensed dealer without one is still MISSING; a track that does not fit is refused before the profile exists', async () => {
+    const h = harness();
+    const owner = await person(h);
+    const create = (taxIdentity: unknown) => h.app.request('/v1/profiles', json({ name: 'Haddad Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', taxIdentity }, { ...owner.auth, ...idem() }));
+    const withTrack = await create({ businessType: 'LICENSED', incomeTaxTrack: 'SMALL_BUSINESS' });
+    expect(withTrack.status).toBe(201);
+    const answered = (await read(withTrack)).id as string;
+    expect(await read(await get(h, owner, answered))).toMatchObject({ businessType: 'LICENSED', incomeTaxTrack: 'SMALL_BUSINESS', fieldChanges: { businessType: { by: 'OWNER' }, incomeTaxTrack: { by: 'OWNER' } } });
+    expect((await stateOf(h, owner, answered)).taxIdentityState).toBe('ANSWERED');
+    const typeOnly = (await read(await create({ businessType: 'LICENSED' }))).id as string;
+    expect((await stateOf(h, owner, typeOnly)).taxIdentityState).toBe('MISSING');
+    const before = (await read(await h.app.request('/v1/me', { headers: owner.auth }))).profiles.length;
+    for (const bad of [{ businessType: 'COMPANY', incomeTaxTrack: 'REGULAR' }, { businessType: 'LICENSED', incomeTaxTrack: 'COMPANY' }, { businessType: 'NONPROFIT', incomeTaxTrack: 'SMALL_BUSINESS' }]) {
+      const refused = await create(bad);
+      expect(refused.status).toBe(422);
+      expect((await read(refused)).error.details).toMatchObject({ reason: 'FIELD_NOT_FOR_TYPE', field: 'incomeTaxTrack' });
+    }
+    expect((await read(await h.app.request('/v1/me', { headers: owner.auth }))).profiles.length).toBe(before);
   });
 });
 

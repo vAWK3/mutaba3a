@@ -181,7 +181,7 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
 
   claimDue: AccountantMessageRepository['claimDue'] = async ({ now, staleBefore, limit }) => {
     const due = [...this.#sends.values()]
-      .filter((s) => (s.status === 'SCHEDULED' && s.scheduledFor.getTime() <= now.getTime()) || (s.status === 'SENDING' && s.claimedAt !== null && s.claimedAt.getTime() < staleBefore.getTime()))
+      .filter((s) => (s.status === 'SCHEDULED' && s.scheduledFor.getTime() <= now.getTime()) || (s.status === 'SENDING' && s.materializedAt === null && s.claimedAt !== null && s.claimedAt.getTime() < staleBefore.getTime()))
       .sort((a, b) => a.scheduledFor.getTime() - b.scheduledFor.getTime() || a.id.localeCompare(b.id))
       .slice(0, limit);
     for (const s of due) {

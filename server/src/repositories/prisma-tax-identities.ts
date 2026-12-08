@@ -70,8 +70,8 @@ export function prismaTaxIdentities(db: () => PrismaClient): TaxIdentityReposito
     statesOf: async (organizationIds) => {
       const out = new Map<string, TaxIdentityState>();
       if (organizationIds.length === 0) return out;
-      const rows = await db().profileTaxIdentity.findMany({ where: { organizationId: { in: [...organizationIds] } }, select: { organizationId: true, answeredAt: true, laterAt: true } });
-      for (const r of rows) out.set(r.organizationId, { answeredAt: r.answeredAt, laterAt: r.laterAt });
+      const rows = await db().profileTaxIdentity.findMany({ where: { organizationId: { in: [...organizationIds] } }, select: { organizationId: true, answeredAt: true, laterAt: true, businessType: true, incomeTaxTrack: true } });
+      for (const r of rows) out.set(r.organizationId, { answeredAt: r.answeredAt, laterAt: r.laterAt, businessType: r.businessType, incomeTaxTrack: r.incomeTaxTrack });
       return out;
     },
 

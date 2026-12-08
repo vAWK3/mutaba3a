@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.327.0-mut1406
+  version: 1.328.0-mut1407
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2718,6 +2718,69 @@ components:
               nullable: true
               minimum: 0
               description: "MUT-1197: the client’s live OPEN bills past their due date, as of the client’s own today (0 on a profile without bills). Null for an ended or locked row. Additive since 1.294.0-mut1197."
+            clientNumber:
+              type: integer
+              nullable: true
+              description: "MUT-1407: your number for this client (PUT /v1/clients/{profileId}/record); only you see it. Present only while CLIENT_IDENTITY is on, and for a readable row."
+            notes:
+              type: string
+              nullable: true
+              description: "MUT-1407: your private notes on this client. Same presence as clientNumber."
+            numberOutOfRange:
+              type: boolean
+              description: "MUT-1407: your number lies outside the range of the client’s current category (its business type changed, or you changed the ranges); the number stays until you save another."
+            recordVersion:
+              type: integer
+              minimum: 0
+              description: "MUT-1407: If-Match for PUT /v1/clients/{profileId}/record; 0 when nothing is saved yet."
+            identitySeenAt:
+              type: string
+              nullable: true
+              format: date-time
+              description: "MUT-1407: when you last opened this client’s identity (stamped by MUT-1410); null when never."
+            identity:
+              type: object
+              nullable: true
+              properties:
+                legalName:
+                  type: string
+                  nullable: true
+                tradeName:
+                  type: string
+                  nullable: true
+                businessType:
+                  $ref: "#/components/schemas/BusinessType"
+                companyNumber:
+                  type: string
+                  nullable: true
+                idLast4:
+                  type: string
+                  nullable: true
+                withholdingFileNumber:
+                  type: string
+                  nullable: true
+                changedByClient:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - businessType
+                      - incomeTaxTrack
+                      - legalName
+                      - companyNumber
+                      - idNumber
+                      - withholdingFileNumber
+                      - vatFileNumber
+                  description: Registration fields the client changed after you last opened the client (after you took the client on, when you never did).
+              required:
+                - legalName
+                - tradeName
+                - businessType
+                - companyNumber
+                - idLast4
+                - withholdingFileNumber
+                - changedByClient
+              description: "MUT-1407: the client’s tax identity; null while the profile has none. The ID number only as its last 4."
             viaPartnerLink:
               type: boolean
               description: "MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0."
@@ -2767,6 +2830,16 @@ components:
         - lastMonth
         - endDate
       description: "MUT-762: the latest VAT period you confirmed as filed (by period end); null when none, and for an ended or locked row."
+    BusinessType:
+      type: string
+      nullable: true
+      enum:
+        - LICENSED
+        - EXEMPT
+        - COMPANY
+        - PARTNERSHIP
+        - NONPROFIT
+        - null
     ClientContact:
       type: object
       properties:
@@ -3698,10 +3771,16 @@ components:
             $ref: "#/components/schemas/MessageRecipient"
         cap:
           $ref: "#/components/schemas/MessageCap"
+        holdUntil:
+          type: string
+          nullable: true
+          format: date-time
+          description: "MUT-1405: sent at that time, push and email wait until this instant (08:30 Jerusalem); null when they go at once. The app has it at once either way."
       required:
         - count
         - recipients
         - cap
+        - holdUntil
     MessageRecipient:
       type: object
       properties:
@@ -3898,6 +3977,11 @@ components:
           type: string
           nullable: true
           format: date-time
+        holdUntil:
+          type: string
+          nullable: true
+          format: date-time
+          description: "MUT-1405: push and email of this send wait until this instant (08:30 Jerusalem, a send made 21:00 to 08:30); null when they went at once. The app has it at once either way."
       required:
         - id
         - status
@@ -3912,6 +3996,7 @@ components:
         - createdAt
         - sentAt
         - cancelledAt
+        - holdUntil
     CreateMessageSendRequest:
       type: object
       properties:
@@ -15846,6 +15931,8 @@ components:
           properties:
             businessType:
               $ref: "#/components/schemas/BusinessType"
+            incomeTaxTrack:
+              $ref: "#/components/schemas/IncomeTaxTrack"
           required:
             - businessType
           additionalProperties: false
@@ -15883,14 +15970,12 @@ components:
         - city
         - country
       additionalProperties: false
-    BusinessType:
+    IncomeTaxTrack:
       type: string
       enum:
-        - LICENSED
-        - EXEMPT
+        - REGULAR
+        - SMALL_BUSINESS
         - COMPANY
-        - PARTNERSHIP
-        - NONPROFIT
     UpdateProfileResponse:
       type: object
       properties:
@@ -29633,11 +29718,11 @@ components:
           type: string
           nullable: true
         businessType:
-          allOf:
-            - $ref: "#/components/schemas/BusinessType"
-            - nullable: true
+          $ref: "#/components/schemas/BusinessType"
         incomeTaxTrack:
-          $ref: "#/components/schemas/IncomeTaxTrack"
+          allOf:
+            - $ref: "#/components/schemas/IncomeTaxTrack"
+            - nullable: true
         companyNumber:
           type: string
           nullable: true
@@ -29708,14 +29793,6 @@ components:
         - changedByAccountant
         - version
         - warnings
-    IncomeTaxTrack:
-      type: string
-      nullable: true
-      enum:
-        - REGULAR
-        - SMALL_BUSINESS
-        - COMPANY
-        - null
     TaxIdentityField:
       type: string
       enum:
@@ -29740,9 +29817,7 @@ components:
           maxLength: 400
           description: The name customers know (at most 200 characters).
         businessType:
-          allOf:
-            - $ref: "#/components/schemas/BusinessType"
-            - nullable: true
+          $ref: "#/components/schemas/BusinessType"
         incomeTaxTrack:
           type: string
           nullable: true
@@ -29782,6 +29857,130 @@ components:
           description: The full ID number, or null when none is kept.
       required:
         - idNumber
+    ClientNumbering:
+      type: object
+      properties:
+        ranges:
+          $ref: "#/components/schemas/NumberingRanges"
+        defaults:
+          allOf:
+            - $ref: "#/components/schemas/NumberingRanges"
+            - description: "What every accountant starts with (the jurisdiction pack’s): companies 100s, licensed dealers 200s, exempt dealers 300s, partnerships 400s, nonprofits 500s, other 600s; 700 and above are free."
+      required:
+        - ranges
+        - defaults
+    NumberingRanges:
+      type: object
+      properties:
+        COMPANY:
+          $ref: "#/components/schemas/NumberRange"
+        LICENSED:
+          $ref: "#/components/schemas/NumberRange"
+        EXEMPT:
+          $ref: "#/components/schemas/NumberRange"
+        PARTNERSHIP:
+          $ref: "#/components/schemas/NumberRange"
+        NONPROFIT:
+          $ref: "#/components/schemas/NumberRange"
+        OTHER:
+          $ref: "#/components/schemas/NumberRange"
+      required:
+        - COMPANY
+        - LICENSED
+        - EXEMPT
+        - PARTNERSHIP
+        - NONPROFIT
+        - OTHER
+      description: "The ranges in force: yours, else the default."
+    NumberRange:
+      type: object
+      properties:
+        start:
+          type: integer
+          minimum: 1
+          maximum: 999999
+        end:
+          type: integer
+          minimum: 1
+          maximum: 999999
+      required:
+        - start
+        - end
+      additionalProperties: false
+    UpdateClientNumberingRequest:
+      type: object
+      properties:
+        ranges:
+          type: object
+          properties:
+            COMPANY:
+              $ref: "#/components/schemas/NumberRange"
+            LICENSED:
+              $ref: "#/components/schemas/NumberRange"
+            EXEMPT:
+              $ref: "#/components/schemas/NumberRange"
+            PARTNERSHIP:
+              $ref: "#/components/schemas/NumberRange"
+            NONPROFIT:
+              $ref: "#/components/schemas/NumberRange"
+            OTHER:
+              $ref: "#/components/schemas/NumberRange"
+      required:
+        - ranges
+      additionalProperties: false
+    ClientNumberProposal:
+      type: object
+      properties:
+        category:
+          $ref: "#/components/schemas/NumberingCategory"
+        proposed:
+          type: integer
+          nullable: true
+          description: One past the highest number in use in the category’s range (the range start when none); null when the range is full.
+      required:
+        - category
+        - proposed
+    NumberingCategory:
+      type: string
+      enum:
+        - COMPANY
+        - LICENSED
+        - EXEMPT
+        - PARTNERSHIP
+        - NONPROFIT
+        - OTHER
+      description: "The client’s category: its business type, OTHER while it has none."
+    ClientRecord:
+      type: object
+      properties:
+        clientNumber:
+          type: integer
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        version:
+          type: integer
+          minimum: 0
+      required:
+        - clientNumber
+        - notes
+        - version
+    UpdateClientRecordRequest:
+      type: object
+      properties:
+        clientNumber:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 999999
+          description: Your number for this client; unique among your clients. Null clears it; absent keeps it.
+        notes:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Your private notes (at most 2,000 characters). Null or empty clears them; absent keeps them.
+      additionalProperties: false
     UploadLinkCheck:
       type: object
       properties:
@@ -46552,7 +46751,7 @@ paths:
       tags:
         - Profiles
       summary: Create a standalone profile you own
-      description: "Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` answers the business-type question for a BUSINESS profile (CLIENT_IDENTITY on). MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it."
+      description: "Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` (and optionally `taxIdentity.incomeTaxTrack`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it."
       security:
         - session: []
         - deviceSession: []
@@ -62688,7 +62887,7 @@ paths:
       tags:
         - Tax identity
       summary: Answer the business-type question later
-      description: Owners and co-owners. /v1/me shows the profile LATER until a business type is given. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+      description: Owners and co-owners. /v1/me shows the profile LATER until the business type (and, for a licensed or exempt dealer, the income-tax track) is given. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
       security:
         - session: []
         - deviceSession: []
@@ -62745,6 +62944,143 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such business profile for you, or this is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/numbering:
+    get:
+      tags:
+        - Client records
+      summary: Your client numbering ranges
+      description: Every accountant starts with the defaults; `ranges` is what is in force for you. MUT-1407 (ADR-474). Additive since 1.328.0-mut1407.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The ranges
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientNumbering"
+        "404":
+          description: Not one of your clients, or this is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Client records
+      summary: Change your client numbering ranges
+      description: The categories named replace theirs; the others keep what they have. A bound below 1, an end before its start, or two categories sharing a number is 422 VALIDATION_FAILED, details.reason RANGE_INVALID or RANGE_OVERLAP. Numbers already given stay as they are. MUT-1407 (ADR-474). Additive since 1.328.0-mut1407.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateClientNumberingRequest"
+      responses:
+        "200":
+          description: The ranges now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientNumbering"
+        "404":
+          description: Not one of your clients, or this is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: RANGE_INVALID or RANGE_OVERLAP"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/next-number:
+    get:
+      tags:
+        - Client records
+      summary: The number to propose for this client
+      description: "The client’s category follows its business type (OTHER while it has none). Nothing is saved: the card offers it, and PUT …/record saves what the accountant accepts or types. MUT-1407 (ADR-474). Additive since 1.328.0-mut1407."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The proposal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientNumberProposal"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/record:
+    put:
+      tags:
+        - Client records
+      summary: Set your number and notes for this client
+      description: "Only you see them. If-Match: the record’s version (`version` 0 or absent record: send no If-Match). A number you already use for another client is 409 CONFLICT, details.reason CLIENT_NUMBER_TAKEN with details.heldBy (that client’s profile id); a stale version is 409 VERSION_MISMATCH with currentVersion. A business-type change never renumbers. MUT-1407 (ADR-474). Additive since 1.328.0-mut1407."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateClientRecordRequest"
+      responses:
+        "200":
+          description: The record now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientRecord"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT: CLIENT_NUMBER_TAKEN or VERSION_MISMATCH"
           content:
             application/json:
               schema:

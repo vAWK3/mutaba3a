@@ -26,7 +26,8 @@ export interface TaxIdentityWrite extends TaxIdentityPlainValues {
 
 export type TaxIdentityPutResult = { kind: 'created' | 'updated'; record: TaxIdentityRecord } | { kind: 'stale'; record: TaxIdentityRecord } | { kind: 'not_found' };
 
-export interface TaxIdentityState {
+/** What /v1/me's `taxIdentityState` is read from (MUT-1406 follow-up: the business type and track decide ANSWERED). */
+export interface TaxIdentityState extends Pick<TaxIdentityPlainValues, 'businessType' | 'incomeTaxTrack'> {
   answeredAt: Date | null;
   laterAt: Date | null;
 }
@@ -45,7 +46,7 @@ export interface TaxIdentityRepository {
   get(organizationId: string): Promise<TaxIdentityRecord | null>;
   /** MUT-1407: the identities of these profiles in one read (the accountant's client list); profiles with no row are absent. */
   listOf(organizationIds: readonly string[]): Promise<TaxIdentityRecord[]>;
-  /** One read for /v1/me: the answered and Later stamps of the profiles that have a row. */
+  /** One read for /v1/me: the answered and Later stamps, business type and track of the profiles that have a row. */
   statesOf(organizationIds: readonly string[]): Promise<Map<string, TaxIdentityState>>;
   /**
    * `expectedVersion` null creates the row (stale when one exists); otherwise the write applies only at that version.

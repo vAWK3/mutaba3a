@@ -54,9 +54,11 @@ export function describeLedgerStoreTaxIdentityContract(name: string, makeStore: 
       expect((await store.taxIdentities.markLater(o.id, T0)).laterAt).toEqual(T0);
       expect(await store.taxIdentities.markOwnerSeen(o.id, plus(1))).toMatchObject({ ownerSeenAt: plus(1), laterAt: T0, version: 1 });
       const states = await store.taxIdentities.statesOf([o.id, user.id]);
-      expect(states.get(o.id)).toEqual({ answeredAt: null, laterAt: T0 });
+      expect(states.get(o.id)).toEqual({ answeredAt: null, laterAt: T0, businessType: null, incomeTaxTrack: null });
       expect(states.has(user.id)).toBe(false);
       expect((await store.taxIdentities.statesOf([])).size).toBe(0);
+      await store.taxIdentities.put(o.id, write({ businessType: 'EXEMPT', incomeTaxTrack: 'SMALL_BUSINESS', answered: { at: plus(2), userId: user.id } }), 1, plus(2));
+      expect((await store.taxIdentities.statesOf([o.id])).get(o.id)).toEqual({ answeredAt: plus(2), laterAt: T0, businessType: 'EXEMPT', incomeTaxTrack: 'SMALL_BUSINESS' });
     });
 
     it('a write sets the issuer details’ legal name and dealer type (a partnership as LICENSED), their version up', async () => {

@@ -360,7 +360,7 @@ export function partnerNote(profileName: string): string[] {
     '',
     'Send this to both partners:',
     `EN: ${profileName} is now shared. You both own it fully: income, clients, payments, expenses and its settings. Each of your personal profiles stays private.`,
-    `AR: ${profileName} أصبح مشتركًا. يملكه كلٌّ منكما بالكامل: الدخل والعملاء والدفعات والمصاريف والإعدادات. ويبقى ملفّ كلٍّ منكما الشخصي خاصًّا به.`,
+    `AR: ${profileName} أصبح مشتركًا. يملكه كلٌّ منكما بالكامل: الدخل والزبائن والدفعات والمصاريف والإعدادات. ويبقى ملفّ كلٍّ منكما الشخصي خاصًّا به.`,
   ];
 }
 

@@ -1556,7 +1556,7 @@ export const HandoverOfferSchema = z
 export const BusinessTypeSchema = z.enum(BUSINESS_TYPES).openapi('BusinessType');
 /** MUT-1406: how the business's income is taxed. COMPANY only (and always) for a company; a nonprofit has none. */
 export const IncomeTaxTrackSchema = z.enum(INCOME_TAX_TRACKS).openapi('IncomeTaxTrack');
-/** MUT-1406: where a business profile's tax identity stands: never asked or skipped, Later chosen, business type given. */
+/** MUT-1406: where a business profile's tax identity stands: never asked or skipped, Later chosen, answered (the business type and, for a licensed or exempt dealer, the income-tax track). */
 export const TaxIdentityStateSchema = z.enum(['MISSING', 'LATER', 'ANSWERED']).openapi('TaxIdentityState');
 
 /** One organization the signed-in user may open (hosted-portal.md §6). Local profiles never reach the server. */
@@ -2214,10 +2214,12 @@ export const CreateProfileRequestSchema = z
     /** MUT-1296: the business issues its invoices in another system. True only with `type: 'BUSINESS'`. Additive since 1.316.0-mut1296. */
     issuesInvoicesElsewhere: z.boolean().optional(),
     /**
-     * MUT-1406 (ADR-474): a BUSINESS profile's business type, asked at setup (the income-tax track is set later; a company's
-     * is COMPANY). Refused on a PERSONAL profile; ignored while CLIENT_IDENTITY is off. Additive since 1.327.0-mut1406.
+     * MUT-1406 (ADR-474): a BUSINESS profile's business type, asked at setup, and its income-tax track when the person
+     * chose it there (a company's is COMPANY; a nonprofit has none; a track that does not fit the type is 422
+     * VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE, before the profile is made). Refused on a PERSONAL profile;
+     * ignored while CLIENT_IDENTITY is off. Additive since 1.327.0-mut1406.
      */
-    taxIdentity: z.object({ businessType: BusinessTypeSchema }).strict().optional(),
+    taxIdentity: z.object({ businessType: BusinessTypeSchema, incomeTaxTrack: IncomeTaxTrackSchema.optional() }).strict().optional(),
   })
   .strict()
   .refine((body) => body.address === undefined || body.type === 'BUSINESS', { message: 'an address belongs to a BUSINESS profile', path: ['address'] })
@@ -8463,6 +8465,7 @@ export const MessageRecipientsResponseSchema = z
     count: z.number().int().openapi({ description: 'The client books it goes to (rows not excluded). The send compares its own list with the ids you confirm.' }),
     recipients: z.array(MessageRecipientSchema),
     cap: MessageCapSchema,
+    holdUntil: z.string().datetime().nullable().openapi({ description: 'MUT-1405: sent at that time, push and email wait until this instant (08:30 Jerusalem); null when they go at once. The app has it at once either way.' }),
   })
   .openapi('MessageRecipients');
 
@@ -8492,6 +8495,7 @@ export const MessageSendSchema = z
     createdAt: z.string().datetime(),
     sentAt: z.string().datetime().nullable(),
     cancelledAt: z.string().datetime().nullable(),
+    holdUntil: z.string().datetime().nullable().openapi({ description: 'MUT-1405: push and email of this send wait until this instant (08:30 Jerusalem, a send made 21:00 to 08:30); null when they went at once. The app has it at once either way.' }),
   })
   .openapi('MessageSend');
 

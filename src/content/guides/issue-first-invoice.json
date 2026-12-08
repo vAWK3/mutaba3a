@@ -15,7 +15,7 @@
       "scene": "guide-invoice-2"
     },
     {
-      "text": { "ar": "اختر العميل ونوع المستند ثم أضِف البنود.", "en": "Choose the client and the document type, then add the lines." },
+      "text": { "ar": "اختر الزبون ونوع المستند ثم أضِف البنود.", "en": "Choose the client and the document type, then add the lines." },
       "scene": "guide-invoice-3"
     },
     {

@@ -400,7 +400,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       },
       {
         "text": {
-          "ar": "اختر العميل ونوع المستند ثم أضِف البنود.",
+          "ar": "اختر الزبون ونوع المستند ثم أضِف البنود.",
           "en": "Choose the client and the document type, then add the lines."
         },
         "scene": "guide-invoice-3"
@@ -441,7 +441,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "steps": [
       {
         "text": {
-          "ar": "افتح قيد العميل في «المستحق».",
+          "ar": "افتح قيد الزبون في «المستحق».",
           "en": "Open the client's entry in Owed."
         },
         "scene": "guide-owed-1"
@@ -469,7 +469,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       }
     ],
     "note": {
-      "ar": "لتسديد عدة قيود بتحويل واحد افتح العميل واضغط «تسجيل دفعة».",
+      "ar": "لتسديد عدة قيود بتحويل واحد افتح الزبون واضغط «تسجيل دفعة».",
       "en": "To cover several entries with one transfer, open the client and press Record payment."
     },
     "ifStuck": {
@@ -558,7 +558,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       },
       {
         "text": {
-          "ar": "اختر فئة للمصروف، أو «مستلم» أو «مستحق» للدخل. المستحق يحتاج إلى عميل.",
+          "ar": "اختر فئة للمصروف، أو «مستلم» أو «مستحق» للدخل. المستحق يحتاج إلى زبون.",
           "en": "Pick a category for an expense, or Received or Owed for income. Owed needs a client."
         },
         "scene": "guide-record-3"
@@ -693,7 +693,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "en": "See where your money went and who paid"
     },
     "lead": {
-      "ar": "يعرض تقرير الملف المصروفات حسب الفئة والعملاء الذين دفعوا في الفترة.",
+      "ar": "يعرض تقرير الملف المصروفات حسب الفئة والزبائن الذين دفعوا في الفترة.",
       "en": "A profile's report shows spending by category and the clients who paid in the period."
     },
     "hero": "guide-reports-hero",
@@ -721,7 +721,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       },
       {
         "text": {
-          "ar": "تحت «من دفع» اقرأ العملاء والمدة التي يدفعون فيها عادةً.",
+          "ar": "تحت «من دفع» اقرأ الزبائن والمدة التي يدفعون فيها عادةً.",
           "en": "Under Who paid, read the clients and how long they typically take."
         },
         "scene": "guide-reports-4"

@@ -2,8 +2,8 @@ import { ApiError } from '../errors.js';
 import { ownedProfileOf } from '../personal-profile.js';
 import { parseIdNumber, type SealedIdVault } from '../pii/sealed-id.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
-import { REGISTRATION_FIELDS, type BusinessType, type FieldChange, type FieldChangeBy, type FieldChanges, type RegistrationField } from './business-type.js';
-import { EMPTY_TAX_IDENTITY, planTaxIdentityWrite, type TaxIdentityPatch, type TaxIdentityWarning } from './plan-write.js';
+import { REGISTRATION_FIELDS, type BusinessType, type IncomeTaxTrack, type FieldChange, type FieldChangeBy, type FieldChanges, type RegistrationField } from './business-type.js';
+import { EMPTY_TAX_IDENTITY, planTaxIdentityWrite, type PlannedTaxIdentityWrite, type TaxIdentityPatch, type TaxIdentityWarning } from './plan-write.js';
 import type { TaxIdentityRecord, TaxIdentityState } from './records.js';
 
 /**
@@ -25,9 +25,16 @@ export async function ownerTaxIdentityDoor(store: LedgerStore, userId: string, p
   return organization;
 }
 
-/** /v1/me's `taxIdentityState`: ANSWERED once a business type was given, LATER after the owner chose Later, else MISSING. */
+/** The business types whose income-tax track is the owner's choice (REGULAR or SMALL_BUSINESS) and so must be asked. */
+const TRACK_ASKED: ReadonlySet<BusinessType> = new Set(['LICENSED', 'EXEMPT']);
+
+/**
+ * /v1/me's `taxIdentityState`: ANSWERED once the business type is given and, for a licensed or exempt dealer, the
+ * income-tax track too (MUT-1406 follow-up: a backfilled dealer with no track gets the prompt, which asks the track);
+ * otherwise LATER after the owner chose Later, else MISSING.
+ */
 export function taxIdentityStateOf(state: TaxIdentityState | undefined): 'MISSING' | 'LATER' | 'ANSWERED' {
-  if (state?.answeredAt) return 'ANSWERED';
+  if (state?.businessType && (!TRACK_ASKED.has(state.businessType) || state.incomeTaxTrack !== null)) return 'ANSWERED';
   return state?.laterAt ? 'LATER' : 'MISSING';
 }
 
@@ -117,11 +124,16 @@ export function backfillColumns(vault: SealedIdVault, vatId: string) {
 }
 
 /**
- * MUT-1406 AC 6: a business profile's setup asked only its business type. Written right after the profile is created
- * (a company's track is COMPANY; others stay null until set). Nothing when a row exists already (a retried create).
+ * MUT-1406 AC 6: setup's answer, the business type and (follow-up) the income-tax track when chosen there, checked by
+ * the same rules as a PUT. Called before the profile is created, so a track that does not fit is refused (422
+ * FIELD_NOT_FOR_TYPE) with nothing made. A company's track is COMPANY; an unasked track stays null.
  */
-export async function answerAtSetup(store: LedgerStore, organizationId: string, userId: string, businessType: BusinessType, now: Date): Promise<void> {
-  const plan = planTaxIdentityWrite(EMPTY_TAX_IDENTITY, { businessType }, { digest: () => '', issuerExists: false });
+export function planSetupAnswer(answer: { businessType: BusinessType; incomeTaxTrack?: IncomeTaxTrack | undefined }): PlannedTaxIdentityWrite {
+  return planTaxIdentityWrite(EMPTY_TAX_IDENTITY, { businessType: answer.businessType, incomeTaxTrack: answer.incomeTaxTrack }, { digest: () => '', issuerExists: false });
+}
+
+/** Writes setup's planned answer right after the profile is created. Nothing when a row exists already (a retried create). */
+export async function answerAtSetup(store: LedgerStore, organizationId: string, userId: string, plan: PlannedTaxIdentityWrite, now: Date): Promise<void> {
   const fieldChanges: FieldChanges = {};
   for (const field of plan.changed) fieldChanges[field] = { at: now.toISOString(), by: 'OWNER' };
   await store.taxIdentities.put(organizationId, { ...plan.values, fieldChanges, answered: { at: now, userId } }, null, now);

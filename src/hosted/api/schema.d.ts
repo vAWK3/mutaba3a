@@ -24470,7 +24470,7 @@ export interface paths {
         put?: never;
         /**
          * Create a standalone profile you own
-         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` answers the business-type question for a BUSINESS profile (CLIENT_IDENTITY on). MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it.
+         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` (and optionally `taxIdentity.incomeTaxTrack`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it.
          */
         post: {
             parameters: {
@@ -49460,7 +49460,7 @@ export interface paths {
         put?: never;
         /**
          * Answer the business-type question later
-         * @description Owners and co-owners. /v1/me shows the profile LATER until a business type is given. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+         * @description Owners and co-owners. /v1/me shows the profile LATER until the business type (and, for a licensed or exempt dealer, the income-tax track) is given. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
          */
         post: {
             parameters: {
@@ -49559,6 +49559,230 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/numbering": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your client numbering ranges
+         * @description Every accountant starts with the defaults; `ranges` is what is in force for you. MUT-1407 (ADR-474). Additive since 1.328.0-mut1407.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The ranges */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientNumbering"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (CLIENT_IDENTITY) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change your client numbering ranges
+         * @description The categories named replace theirs; the others keep what they have. A bound below 1, an end before its start, or two categories sharing a number is 422 VALIDATION_FAILED, details.reason RANGE_INVALID or RANGE_OVERLAP. Numbers already given stay as they are. MUT-1407 (ADR-474). Additive since 1.328.0-mut1407.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateClientNumberingRequest"];
+                };
+            };
+            responses: {
+                /** @description The ranges now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientNumbering"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (CLIENT_IDENTITY) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: RANGE_INVALID or RANGE_OVERLAP */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/next-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The number to propose for this client
+         * @description The client’s category follows its business type (OTHER while it has none). Nothing is saved: the card offers it, and PUT …/record saves what the accountant accepts or types. MUT-1407 (ADR-474). Additive since 1.328.0-mut1407.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The proposal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientNumberProposal"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (CLIENT_IDENTITY) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set your number and notes for this client
+         * @description Only you see them. If-Match: the record’s version (`version` 0 or absent record: send no If-Match). A number you already use for another client is 409 CONFLICT, details.reason CLIENT_NUMBER_TAKEN with details.heldBy (that client’s profile id); a stale version is 409 VERSION_MISMATCH with currentVersion. A business-type change never renumbers. MUT-1407 (ADR-474). Additive since 1.328.0-mut1407.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateClientRecordRequest"];
+                };
+            };
+            responses: {
+                /** @description The record now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientRecord"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (CLIENT_IDENTITY) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT: CLIENT_NUMBER_TAKEN or VERSION_MISMATCH */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -50805,6 +51029,30 @@ export interface components {
             receiptsCantClaim: number | null;
             /** @description MUT-1197: the client’s live OPEN bills past their due date, as of the client’s own today (0 on a profile without bills). Null for an ended or locked row. Additive since 1.294.0-mut1197. */
             overdueBills: number | null;
+            /** @description MUT-1407: your number for this client (PUT /v1/clients/{profileId}/record); only you see it. Present only while CLIENT_IDENTITY is on, and for a readable row. */
+            clientNumber?: number | null;
+            /** @description MUT-1407: your private notes on this client. Same presence as clientNumber. */
+            notes?: string | null;
+            /** @description MUT-1407: your number lies outside the range of the client’s current category (its business type changed, or you changed the ranges); the number stays until you save another. */
+            numberOutOfRange?: boolean;
+            /** @description MUT-1407: If-Match for PUT /v1/clients/{profileId}/record; 0 when nothing is saved yet. */
+            recordVersion?: number;
+            /**
+             * Format: date-time
+             * @description MUT-1407: when you last opened this client’s identity (stamped by MUT-1410); null when never.
+             */
+            identitySeenAt?: string | null;
+            /** @description MUT-1407: the client’s tax identity; null while the profile has none. The ID number only as its last 4. */
+            identity?: {
+                legalName: string | null;
+                tradeName: string | null;
+                businessType: components["schemas"]["BusinessType"];
+                companyNumber: string | null;
+                idLast4: string | null;
+                withholdingFileNumber: string | null;
+                /** @description Registration fields the client changed after you last opened the client (after you took the client on, when you never did). */
+                changedByClient: ("businessType" | "incomeTaxTrack" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber")[];
+            } | null;
             /** @description MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0. */
             viaPartnerLink: boolean;
         };
@@ -50820,6 +51068,8 @@ export interface components {
             /** @example 2026-10-31 */
             endDate: string;
         } | null;
+        /** @enum {string|null} */
+        BusinessType: "LICENSED" | "EXEMPT" | "COMPANY" | "PARTNERSHIP" | "NONPROFIT" | null;
         ClientContact: {
             contactPhone: string | null;
         };
@@ -51180,6 +51430,11 @@ export interface components {
             count: number;
             recipients: components["schemas"]["MessageRecipient"][];
             cap: components["schemas"]["MessageCap"];
+            /**
+             * Format: date-time
+             * @description MUT-1405: sent at that time, push and email wait until this instant (08:30 Jerusalem); null when they go at once. The app has it at once either way.
+             */
+            holdUntil: string | null;
         };
         MessageRecipient: {
             /** Format: uuid */
@@ -51265,6 +51520,11 @@ export interface components {
             sentAt: string | null;
             /** Format: date-time */
             cancelledAt: string | null;
+            /**
+             * Format: date-time
+             * @description MUT-1405: push and email of this send wait until this instant (08:30 Jerusalem, a send made 21:00 to 08:30); null when they went at once. The app has it at once either way.
+             */
+            holdUntil: string | null;
         };
         CreateMessageSendRequest: {
             message: components["schemas"]["MessageContent"] & unknown;
@@ -55857,6 +56117,7 @@ export interface components {
             issuesInvoicesElsewhere?: boolean;
             taxIdentity?: {
                 businessType: components["schemas"]["BusinessType"];
+                incomeTaxTrack?: components["schemas"]["IncomeTaxTrack"];
             };
         };
         /** @enum {string} */
@@ -55868,7 +56129,7 @@ export interface components {
             country: string;
         };
         /** @enum {string} */
-        BusinessType: "LICENSED" | "EXEMPT" | "COMPANY" | "PARTNERSHIP" | "NONPROFIT";
+        IncomeTaxTrack: "REGULAR" | "SMALL_BUSINESS" | "COMPANY";
         UpdateProfileResponse: {
             profile: components["schemas"]["HostedProfile"];
             typeChange: {
@@ -61102,8 +61363,8 @@ export interface components {
         TaxIdentity: {
             legalName: string | null;
             tradeName: string | null;
-            businessType: components["schemas"]["BusinessType"] & unknown;
-            incomeTaxTrack: components["schemas"]["IncomeTaxTrack"];
+            businessType: components["schemas"]["BusinessType"];
+            incomeTaxTrack: components["schemas"]["IncomeTaxTrack"] & unknown;
             companyNumber: string | null;
             idNumber: {
                 last4: string;
@@ -61127,8 +61388,6 @@ export interface components {
             version: number;
             warnings: "WITHHOLDING_FILE_UNUSUAL"[];
         };
-        /** @enum {string|null} */
-        IncomeTaxTrack: "REGULAR" | "SMALL_BUSINESS" | "COMPANY" | null;
         /** @enum {string} */
         TaxIdentityField: "businessType" | "incomeTaxTrack" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber";
         UpdateTaxIdentityRequest: {
@@ -61136,7 +61395,7 @@ export interface components {
             legalName?: string | null;
             /** @description The name customers know (at most 200 characters). */
             tradeName?: string | null;
-            businessType?: components["schemas"]["BusinessType"] & unknown;
+            businessType?: components["schemas"]["BusinessType"];
             /**
              * @description A company’s is COMPANY (set for it); a nonprofit has none; others REGULAR or SMALL_BUSINESS.
              * @enum {string|null}
@@ -61154,6 +61413,54 @@ export interface components {
         TaxIdentityIdNumber: {
             /** @description The full ID number, or null when none is kept. */
             idNumber: string | null;
+        };
+        ClientNumbering: {
+            ranges: components["schemas"]["NumberingRanges"];
+            defaults: components["schemas"]["NumberingRanges"] & unknown;
+        };
+        /** @description The ranges in force: yours, else the default. */
+        NumberingRanges: {
+            COMPANY: components["schemas"]["NumberRange"];
+            LICENSED: components["schemas"]["NumberRange"];
+            EXEMPT: components["schemas"]["NumberRange"];
+            PARTNERSHIP: components["schemas"]["NumberRange"];
+            NONPROFIT: components["schemas"]["NumberRange"];
+            OTHER: components["schemas"]["NumberRange"];
+        };
+        NumberRange: {
+            start: number;
+            end: number;
+        };
+        UpdateClientNumberingRequest: {
+            ranges: {
+                COMPANY?: components["schemas"]["NumberRange"];
+                LICENSED?: components["schemas"]["NumberRange"];
+                EXEMPT?: components["schemas"]["NumberRange"];
+                PARTNERSHIP?: components["schemas"]["NumberRange"];
+                NONPROFIT?: components["schemas"]["NumberRange"];
+                OTHER?: components["schemas"]["NumberRange"];
+            };
+        };
+        ClientNumberProposal: {
+            category: components["schemas"]["NumberingCategory"];
+            /** @description One past the highest number in use in the category’s range (the range start when none); null when the range is full. */
+            proposed: number | null;
+        };
+        /**
+         * @description The client’s category: its business type, OTHER while it has none.
+         * @enum {string}
+         */
+        NumberingCategory: "COMPANY" | "LICENSED" | "EXEMPT" | "PARTNERSHIP" | "NONPROFIT" | "OTHER";
+        ClientRecord: {
+            clientNumber: number | null;
+            notes: string | null;
+            version: number;
+        };
+        UpdateClientRecordRequest: {
+            /** @description Your number for this client; unique among your clients. Null clears it; absent keeps it. */
+            clientNumber?: number | null;
+            /** @description Your private notes (at most 2,000 characters). Null or empty clears them; absent keeps them. */
+            notes?: string | null;
         };
         UploadLinkCheck: {
             firstName: string;
