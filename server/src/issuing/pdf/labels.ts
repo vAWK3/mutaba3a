@@ -1,3 +1,4 @@
+import type { PaymentMethod } from '../../repositories/ports.js';
 import type { DocumentLanguage } from '../labels.js';
 import { DOC_TYPE_TITLES } from '../labels.js';
 
@@ -38,7 +39,7 @@ export interface PdfLabels {
   /** MUT-662: a payment request's grand total. */
   totalRequested: string;
   paymentHeading: string;
-  method: Record<'CASH' | 'BANK', string>;
+  method: Record<PaymentMethod, string>;
   reference: string;
   receivedOn: string;
   notes: string;
@@ -81,7 +82,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     received: 'סה״כ שהתקבל',
     totalRequested: 'סה״כ לתשלום',
     paymentHeading: 'פרטי התשלום',
-    method: { CASH: 'מזומן', BANK: 'העברה בנקאית' },
+    method: { CASH: 'מזומן', BANK: 'העברה בנקאית', CARD: 'כרטיס אשראי', CHEQUE: 'שיק' },
     reference: 'אסמכתא',
     receivedOn: 'תאריך התשלום',
     notes: 'הערות',
@@ -121,7 +122,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     received: 'المبلغ المستلم',
     totalRequested: 'المبلغ المطلوب',
     paymentHeading: 'تفاصيل الدفع',
-    method: { CASH: 'نقدًا', BANK: 'تحويل بنكي' },
+    method: { CASH: 'نقدًا', BANK: 'تحويل بنكي', CARD: 'بطاقة ائتمان', CHEQUE: 'شيك' },
     reference: 'المرجع',
     receivedOn: 'تاريخ الدفع',
     notes: 'ملاحظات',
@@ -161,7 +162,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     received: 'Total received',
     totalRequested: 'Total requested',
     paymentHeading: 'Payment',
-    method: { CASH: 'Cash', BANK: 'Bank transfer' },
+    method: { CASH: 'Cash', BANK: 'Bank transfer', CARD: 'Credit card', CHEQUE: 'Cheque' },
     reference: 'Reference',
     receivedOn: 'Received on',
     notes: 'Notes',

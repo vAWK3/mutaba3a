@@ -2,6 +2,7 @@ import { addDays, isIsoDate, todayIn, type IsoDate } from '../dates.js';
 import { prefetchRates, type FxHistoryDeps, type FxPair } from '../fx-history.js';
 import { SUPPORTED_CURRENCIES, type Currency } from '../money.js';
 import type { BooksCheckSnapshotRows, ExpenseReceiptRecord, LedgerStore, Organization } from '../repositories/ports.js';
+import { isBusinessProfile } from '../personal-profile.js';
 import { monthsBack } from './rules/r4-no-receipt.js';
 import type { SnapExpense, SnapReceipt, Snapshot } from './types.js';
 
@@ -58,10 +59,8 @@ export function snapReceipt(r: ExpenseReceiptRecord): SnapReceipt {
   };
 }
 
-/** A business profile (R4, R7's VAT): not a person's personal profile. */
-export function isBusinessProfile(organization: Organization): boolean {
-  return organization.personalOwnerUserId === null && organization.profileType !== 'PERSONAL';
-}
+/** A business profile (R4, R7's VAT): personal-profile.ts's rule, re-exported where the Books check always read it. */
+export { isBusinessProfile };
 
 export function boundsFor(today: IsoDate, now: Date) {
   const expensesFrom = monthsBack(today, SNAPSHOT_MONTHS);
