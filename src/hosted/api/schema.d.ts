@@ -23116,8 +23116,8 @@ export interface paths {
         };
         put?: never;
         /**
-         * Produce a copy of a document as a PDF (download, email, share)
-         * @description Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original.
+         * Produce a copy of a document as a PDF (download, email, share, send)
+         * @description Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original. MUT-1184: channel SEND needs a `recipient` and a GIVEN digital-document consent for it (or an inline `consent`), else 409 DIGITAL_CONSENT_REQUIRED and no copy is recorded.
          */
         post: {
             parameters: {
@@ -23166,6 +23166,15 @@ export interface paths {
                 };
                 /** @description No such entity in this organization */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -25295,6 +25304,169 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issuing/document-consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Digital-document consents of a contact or a customer
+         * @description Pass `phone`, `email` or `customerId`. Each contact comes back with its current state (its latest row) and its history, oldest first. Additive since 1.345.0-mut1184.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    phone?: string;
+                    email?: string;
+                    customerId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The contacts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DigitalConsents"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Record a customer's consent to receive documents digitally (or its withdrawal)
+         * @description MUT-1184 (§18ב). Append-only: withdrawing is a new row. The contact is normalized (an Israeli phone to E.164, an email lowercased), 422 CONTACT_INVALID otherwise. `givenAt` defaults to now and may not be in the future. The same Idempotency-Key replays the first row. Owners and co-owners. Additive since 1.345.0-mut1184.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RecordDigitalConsentRequest"];
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DigitalConsent"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -57685,9 +57857,33 @@ export interface components {
         CancelPaymentRequest: {
             reason?: string | null;
         };
+        /** @description MUT-1184: SEND records a copy handed to a recipient (a partner app on the owner's session); it needs a GIVEN consent for that contact or an inline one, else 409 DIGITAL_CONSENT_REQUIRED. */
         IssuedCopyRequest: {
             /** @enum {string} */
             channel: "DOWNLOAD" | "EMAIL" | "SHARE" | "PRINT";
+        } | {
+            /** @enum {string} */
+            channel: "SEND";
+            recipient: components["schemas"]["ConsentContact"];
+            consent?: components["schemas"]["InlineConsent"];
+        };
+        /** @description A phone (any local or international form) or an email. */
+        ConsentContact: {
+            phone: string;
+        } | {
+            email: string;
+        };
+        InlineConsent: {
+            /**
+             * Format: date-time
+             * @description When the customer consented; defaults to now, never in the future.
+             */
+            givenAt?: string;
+            /** @enum {string} */
+            method: "ELECTRONIC" | "WRITTEN";
+            /** @description The wording version the app showed. */
+            wordingVersion: string;
+            source: string;
         };
         ExternalInvoiceReading: {
             /** @description false when no reader is configured or it could not read the file: the person types the fields */
@@ -57998,6 +58194,51 @@ export interface components {
         };
         SetNotForInvoiceRequest: {
             value: boolean;
+        };
+        DigitalConsent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            customerId: string | null;
+            /** @enum {string} */
+            contactKind: "PHONE" | "EMAIL";
+            contact: string;
+            /** @enum {string} */
+            state: "GIVEN" | "WITHDRAWN";
+            /** Format: date-time */
+            givenAt: string;
+            /** Format: date-time */
+            recordedAt: string;
+            /** @enum {string} */
+            method: "ELECTRONIC" | "WRITTEN";
+            wordingVersion: string;
+            source: string;
+        };
+        RecordDigitalConsentRequest: {
+            contact: components["schemas"]["ConsentContact"];
+            /** Format: uuid */
+            customerId?: string;
+            /** @enum {string} */
+            state: "GIVEN" | "WITHDRAWN";
+            /**
+             * Format: date-time
+             * @description When the customer consented; defaults to now, never in the future.
+             */
+            givenAt?: string;
+            /** @enum {string} */
+            method: "ELECTRONIC" | "WRITTEN";
+            /** @description The wording version the app showed. */
+            wordingVersion: string;
+            source: string;
+        };
+        DigitalConsents: {
+            contacts: {
+                /** @enum {string} */
+                contactKind: "PHONE" | "EMAIL";
+                contact: string;
+                current: components["schemas"]["DigitalConsent"];
+                history: components["schemas"]["DigitalConsent"][];
+            }[];
         };
         FxRatesResponse: {
             base: components["schemas"]["Currency"];

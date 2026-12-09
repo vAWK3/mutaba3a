@@ -3491,11 +3491,41 @@ model IssuedDocumentCopy {
   channel          String   @db.VarChar(8)
   /// MUT-640: the request that produced it: a retried download gets the same copy (and its mark) back.
   requestKey       String?  @db.VarChar(128)
+  /// MUT-1184: a SEND copy's recipient (an E.164 phone or a lowercased email) and the consent row that covered it.
+  recipient        String?  @db.VarChar(254)
+  consentId        String?  @db.Uuid
 
   @@id([documentId, copyIndex])
   @@unique([documentId, requestKey])
   @@index([organizationId])
   @@map("issued_document_copies")
+}
+
+/// MUT-1184 (§18ב): a customer's consent to receive documents digitally, one row per statement, never updated or
+/// deleted (a trigger); withdrawing is a new row. No foreign keys: kept with the issued documents (7 years). The
+/// contact is an E.164 phone or a lowercased email; a walk-in buyer's consent has customerId null.
+model DigitalDocumentConsent {
+  id               String   @id @default(uuid()) @db.Uuid
+  organizationId   String   @db.Uuid
+  customerId       String?  @db.Uuid
+  /// PHONE | EMAIL
+  contactKind      String   @db.VarChar(8)
+  contact          String   @db.VarChar(254)
+  /// GIVEN | WITHDRAWN
+  state            String   @db.VarChar(10)
+  givenAt          DateTime
+  recordedAt       DateTime @default(now())
+  /// ELECTRONIC | WRITTEN
+  method           String   @db.VarChar(12)
+  wordingVersion   String   @db.VarChar(32)
+  source           String   @db.VarChar(16)
+  recordedByUserId String?  @db.Uuid
+  requestKey       String   @db.VarChar(128)
+
+  @@unique([organizationId, requestKey])
+  @@index([organizationId, contactKind, contact, recordedAt])
+  @@index([organizationId, customerId])
+  @@map("digital_document_consents")
 }
 
 /// MUT-647: an invoice issued elsewhere, attached to an Owed or a Received. Its file is an INVOICE attachment; it is
