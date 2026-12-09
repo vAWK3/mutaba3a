@@ -224,6 +224,19 @@ test('issue a tax invoice: client, lines, live totals, then the document with it
     expect(issued?.headers['idempotency-key']).toBeTruthy();
   });
 
+  await step('View the PDF (MUT-1583): a new tab holds the PDF under the document title, and nothing downloads', async () => {
+    let downloaded = false;
+    page.on('download', () => (downloaded = true));
+    const popup = page.waitForEvent('popup');
+    await page.getByRole('button', { name: 'View the PDF' }).click();
+    const tab = await popup;
+    await expect(tab).toHaveTitle('Tax invoice 1');
+    await expect(tab.locator('iframe')).toHaveAttribute('src', /^blob:/);
+    expect(api.last('GET', /^\/v1\/issued-documents\/[^/]+\/pdf$/)).toBeTruthy();
+    expect(downloaded).toBe(false);
+    await tab.close();
+  });
+
   await step('AC2 Record a payment: a receipt for part of it lowers what is still owed', async () => {
     await page.getByTestId('issued-receipt').click();
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('10000');

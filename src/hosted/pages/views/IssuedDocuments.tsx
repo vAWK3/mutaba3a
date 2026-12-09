@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
-import { useLanguage } from '../../../lib/i18n/core';
+import { getDirection, useLanguage } from '../../../lib/i18n/core';
 import { ApiError, api, type Currency, type HostedProfile, type IssuedDocType, type IssuedDocument, type IssuedDocumentListItem } from '../../api/client';
 import { useDocumentsDue } from '../../data/documentsDueQueries';
 import { LEDGER_PERIODS, type LedgerPeriod } from '../../data/filters';
@@ -13,7 +13,7 @@ import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocu
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { SectionTabs } from '../../components/SectionTabs';
-import { openPdf, useCancelPaymentRequest, useIssuedDocument, useIssuedDocuments } from '../../data/issuedQueries';
+import { openPdf, useCancelPaymentRequest, viewPdfInTab, useIssuedDocument, useIssuedDocuments } from '../../data/issuedQueries';
 import { useIssuer } from '../../data/issuingQueries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
@@ -246,9 +246,12 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
   const pdf = async (produce: boolean) => {
     setBusy(true);
     try {
-      const filename = `${docTitle(t, d)}.pdf`;
-      openPdf(produce ? await api.producePdf(profile.id, d.id, attempt.keyFor({ document: d.id })) : await api.viewPdf(profile.id, d.id), filename);
-      if (produce) attempt.succeeded();
+      if (produce) {
+        openPdf(await api.producePdf(profile.id, d.id, attempt.keyFor({ document: d.id })), `${docTitle(t, d)}.pdf`);
+        attempt.succeeded();
+      } else {
+        await viewPdfInTab(() => api.viewPdf(profile.id, d.id), { title: docTitle(t, d), loadingLabel: t('common.loading'), dir: getDirection(language) });
+      }
     } catch {
       toast(t('hosted.issue.pdfFailed'));
     } finally {

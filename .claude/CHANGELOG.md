@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — "View the PDF" shows the PDF in a new tab instead of downloading (MUT-1583)
+**Why:** View the PDF on an issued document (and Client books invoices) saved the file like Download the original.
+- `viewPdfInTab` in `issuedQueries.ts`: opens the tab inside the click (popup-blocker safe) with the document title, direction and the existing "Loading..." label; fills it with a full-screen PDF frame after the fetch; a failed fetch closes the tab and the callers' existing error toast shows; the blob URL is revoked 60 s after the tab's load event. A blocked tab falls back to saving the file. "Download the original", the draft PDF and the statement PDF still use `openPdf`.
+- Tests: `viewPdfInTab.test.ts`. QA: issue-invoice flow gains a View the PDF step (`qa/features/portal/invoicing.yaml`, `qa/specs/portal/invoicing.spec.ts`); the spec was not run (merged without QA on Basel's word). No new copy or telemetry.
+- Files: `src/hosted/data/issuedQueries.ts`, `src/hosted/pages/views/IssuedDocuments.tsx`, `src/hosted/pages/client-books/ClientInvoices.tsx`, tests and qa files above.
+
 ## 2026-12-09 — Tax Authority step's Later leaves setup (MUT-1579)
 **Why:** with details and numbering done, Later/Next on the last step fell back to the same step, so nothing happened (also on the Starter plan's upgrade view, same handler).
 - `afterTaxAuthority(steps)` in `setupSteps.ts`: a required step still to do, else null; the page then goes to the profile home (`/p/:profileId`).
