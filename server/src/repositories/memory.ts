@@ -67,6 +67,7 @@ import type {
   IssueResult,
   IssuedDocumentCounterRecord,
   IssuedDocumentRecord,
+  DigitalConsentRecord,
   IssuedDocumentCancellationRecord,
   CancelPaymentRequestResult,
   IssuerDetailsRecord,
@@ -358,6 +359,7 @@ import { changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
+import { currentConsent } from '../issuing/consent.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
@@ -612,7 +614,8 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-662: payment request cancellations by documentId, and each profile's next CX number. */
   private readonly issuedCancellations = new Map<string, IssuedDocumentCancellationRecord>();
   private readonly cancellationCounters = new Map<string, number>();
-  private readonly issuedCopies = new Map<string, { copyIndex: number; producedByUserId: string; channel: string; producedAt: Date; requestKey: string | null }[]>();
+  private readonly issuedCopies = new Map<string, { copyIndex: number; producedByUserId: string; channel: string; producedAt: Date; requestKey: string | null; recipient?: string | null; consentId?: string | null }[]>();
+  private readonly consentMap = new Map<string, DigitalConsentRecord>();
   /** MUT-644: the retention log (no profile foreign key, as in Postgres). */
   private readonly issuingRetentionLog: IssuingRetentionEventRecord[] = [];
   /** MUT-434: the OAuth server's rows, outside the snapshot too (local mode has no agents). Codes and tokens by digest. */
@@ -2324,11 +2327,41 @@ export class MemoryLedgerStore implements LedgerStore {
       this.issuedCopies.set(documentId, copies);
       return { copyIndex: copies.length - 1 };
     },
+    recordSend: async (organizationId, documentId, send, at) => {
+      const d = this.issuedDocMap.get(documentId);
+      if (!d || d.organizationId !== organizationId) return null;
+      const copies = this.issuedCopies.get(documentId) ?? [];
+      const again = send.requestKey ? copies.find((c) => c.requestKey === send.requestKey) : undefined;
+      if (again && again.producedByUserId === send.producedByUserId && at.getTime() - again.producedAt.getTime() <= COPY_REPLAY_MS) return { kind: 'recorded', copyIndex: again.copyIndex, consentId: again.consentId ?? '' };
+      let covering = this.latestConsentOf(organizationId, send.contactKind, send.recipient);
+      if (covering?.state !== 'GIVEN') covering = null;
+      if (!covering && send.consent) covering = (await this.issuing.recordConsent(organizationId, send.consent, at)).record;
+      if (!covering) return { kind: 'consent_required' };
+      copies.push({ copyIndex: copies.length, producedByUserId: send.producedByUserId, channel: 'SEND', producedAt: at, requestKey: again ? null : send.requestKey, recipient: send.recipient, consentId: covering.id });
+      this.issuedCopies.set(documentId, copies);
+      return { kind: 'recorded', copyIndex: copies.length - 1, consentId: covering.id };
+    },
+    recordConsent: async (organizationId, input, at) => {
+      const replay = [...this.consentMap.values()].find((c) => c.organizationId === organizationId && c.requestKey === input.requestKey);
+      if (replay) return { record: { ...replay }, replayed: true };
+      const record: DigitalConsentRecord = { ...input, id: randomUUID(), organizationId, recordedAt: at };
+      this.consentMap.set(record.id, record);
+      return { record: { ...record }, replayed: false };
+    },
+    latestConsent: async (organizationId, contactKind, contact) => {
+      const row = this.latestConsentOf(organizationId, contactKind, contact);
+      return row ? { ...row } : null;
+    },
+    consentHistory: async (organizationId, filter) =>
+      [...this.consentMap.values()]
+        .filter((c) => c.organizationId === organizationId && ('customerId' in filter ? c.customerId === filter.customerId : c.contactKind === filter.contactKind && c.contact === filter.contact))
+        .sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime() || (a.id < b.id ? -1 : 1))
+        .map((c) => ({ ...c })),
     copiesOf: async (organizationId, documentIds) => {
       const out = new Map<string, DeliveryCopy[]>();
       for (const id of documentIds) {
         const d = this.issuedDocMap.get(id);
-        if (d && d.organizationId === organizationId) out.set(id, (this.issuedCopies.get(id) ?? []).map((c) => ({ channel: c.channel, producedAt: c.producedAt })));
+        if (d && d.organizationId === organizationId) out.set(id, (this.issuedCopies.get(id) ?? []).map((c) => ({ channel: c.channel, producedAt: c.producedAt, recipient: c.recipient ?? null })));
       }
       return out;
     },
@@ -7375,7 +7408,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly issuingRetention: IssuingRetentionRepository = {
     listClosed: async (filter, limit) => {
       const ids = new Set<string>();
-      for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations] as Array<Map<string, { organizationId: string }>>) {
+      for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations, this.consentMap] as Array<Map<string, { organizationId: string }>>) {
         for (const row of map.values()) if (!this.orgs.has(row.organizationId)) ids.add(row.organizationId);
       }
       for (const id of this.cancellationCounters.keys()) if (!this.orgs.has(id)) ids.add(id);
@@ -7429,7 +7462,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const mine = (row: { organizationId: string }) => row.organizationId === organizationId;
     return (
       this.cancellationCounters.has(organizationId) ||
-      [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations].some((map) => [...(map as Map<string, { organizationId: string }>).values()].some(mine))
+      [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations, this.consentMap].some((map) => [...(map as Map<string, { organizationId: string }>).values()].some(mine))
     );
   }
 
@@ -7442,6 +7475,10 @@ export class MemoryLedgerStore implements LedgerStore {
         return { doc, retainedFrom: retentionDateOf(doc.documentDate, cancellation?.cancelledAt ?? null), cancelled: cancellation !== undefined };
       })
       .sort((a, b) => a.retainedFrom.localeCompare(b.retainedFrom) || a.doc.id.localeCompare(b.doc.id));
+  }
+
+  private latestConsentOf(organizationId: string, contactKind: string, contact: string): DigitalConsentRecord | null {
+    return currentConsent([...this.consentMap.values()].filter((c) => c.organizationId === organizationId && c.contactKind === contactKind && c.contact === contact));
   }
 
   /** One document with its lines, copies, kept original and cancellation; the rows Postgres would count. */
@@ -7457,7 +7494,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** The profile's own rows: business details, counters, logos, the cancellation counter. */
   private dropRetainedProfileRows(organizationId: string): number {
     let rows = 0;
-    for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap] as Array<Map<string, { organizationId: string }>>) {
+    for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.consentMap] as Array<Map<string, { organizationId: string }>>) {
       for (const [key, row] of map) if (row.organizationId === organizationId) { map.delete(key); rows++; }
     }
     if (this.cancellationCounters.delete(organizationId)) rows++;

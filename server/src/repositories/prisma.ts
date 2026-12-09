@@ -33,7 +33,7 @@ import { prismaSecurity } from './prisma-security.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { randomUUID } from 'node:crypto';
 import { KeyedQueue, Semaphore } from './keyed-queue.js';
-import { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient, type DigitalDocumentConsent as PrismaDigitalDocumentConsent } from '@prisma/client';
 import type { KeyScope } from '../auth/scopes.js';
 import { parseScopes } from '../auth/scopes.js';
 import { categoryNameKey } from '../expenses/names.js';
@@ -92,6 +92,8 @@ import type {
   NotForInvoiceResult,
   IssueResult,
   IssuedDocumentRecord,
+  DigitalConsentRecord,
+  DigitalConsentInput,
   IssuedDocumentCancellationRecord,
   CancelPaymentRequestResult,
   IssuingRepository,
@@ -2259,12 +2261,33 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.issuedDocumentCopy.create({ data: { documentId, copyIndex, organizationId, producedAt: at, producedByUserId: copy.producedByUserId, channel: copy.channel, requestKey } });
         return { copyIndex };
       }),
-    // MUT-1605: channel and time only; the SEND columns (recipient, delivery state) arrive with MUT-1184/MUT-1435.
+    recordSend: (organizationId, documentId, send, at) =>
+      this.prisma.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "issued_documents" WHERE "id" = ${documentId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+        if (locked.length === 0) return null;
+        let requestKey = send.requestKey;
+        if (requestKey) {
+          const again = await tx.issuedDocumentCopy.findFirst({ where: { documentId, requestKey }, select: { copyIndex: true, producedByUserId: true, producedAt: true, consentId: true } });
+          if (again && again.producedByUserId === send.producedByUserId && at.getTime() - again.producedAt.getTime() <= COPY_REPLAY_MS) return { kind: 'recorded' as const, copyIndex: again.copyIndex, consentId: again.consentId ?? '' };
+          if (again) requestKey = null;
+        }
+        let covering = await latestConsentIn(tx, organizationId, send.contactKind, send.recipient);
+        if (covering?.state !== 'GIVEN') covering = null;
+        if (!covering && send.consent) covering = (await recordConsentIn(tx, organizationId, send.consent, at)).record;
+        if (!covering) return { kind: 'consent_required' as const };
+        const copyIndex = await tx.issuedDocumentCopy.count({ where: { documentId } });
+        await tx.issuedDocumentCopy.create({ data: { documentId, copyIndex, organizationId, producedAt: at, producedByUserId: send.producedByUserId, channel: 'SEND', requestKey, recipient: send.recipient, consentId: covering.id } });
+        return { kind: 'recorded' as const, copyIndex, consentId: covering.id };
+      }),
+    recordConsent: (organizationId, input, at) => recordConsentIn(this.prisma, organizationId, input, at),
+    latestConsent: (organizationId, contactKind, contact) => latestConsentIn(this.prisma, organizationId, contactKind, contact),
+    consentHistory: async (organizationId, filter) =>
+      (await this.prisma.digitalDocumentConsent.findMany({ where: { organizationId, ...('customerId' in filter ? { customerId: filter.customerId } : { contactKind: filter.contactKind, contact: filter.contact }) }, orderBy: [{ recordedAt: 'asc' }, { id: 'asc' }] })).map(toConsent),
     copiesOf: async (organizationId, documentIds) => {
       const out = new Map<string, DeliveryCopy[]>();
       if (documentIds.length === 0) return out;
-      const rows = await this.prisma.issuedDocumentCopy.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true, channel: true, producedAt: true }, orderBy: { producedAt: 'asc' } });
-      for (const r of rows) out.set(r.documentId, [...(out.get(r.documentId) ?? []), { channel: r.channel, producedAt: r.producedAt }]);
+      const rows = await this.prisma.issuedDocumentCopy.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true, channel: true, producedAt: true, recipient: true }, orderBy: { producedAt: 'asc' } });
+      for (const r of rows) out.set(r.documentId, [...(out.get(r.documentId) ?? []), { channel: r.channel, producedAt: r.producedAt, recipient: r.recipient }]);
       return out;
     },
     attachExternal: async (input, file) => {
@@ -8669,6 +8692,30 @@ class IssueRefused extends Error {
 
 type IssuedRow = Prisma.IssuedDocumentGetPayload<object>;
 type IssuedLineRow = Prisma.IssuedDocumentLineGetPayload<object>;
+
+type ConsentDb = Pick<Prisma.TransactionClient, 'digitalDocumentConsent'>;
+
+function toConsent(row: PrismaDigitalDocumentConsent): DigitalConsentRecord {
+  return { ...row, contactKind: row.contactKind as DigitalConsentRecord['contactKind'], state: row.state as DigitalConsentRecord['state'], method: row.method as DigitalConsentRecord['method'] };
+}
+
+async function latestConsentIn(db: ConsentDb, organizationId: string, contactKind: string, contact: string): Promise<DigitalConsentRecord | null> {
+  const row = await db.digitalDocumentConsent.findFirst({ where: { organizationId, contactKind, contact }, orderBy: [{ recordedAt: 'desc' }, { id: 'desc' }] });
+  return row ? toConsent(row) : null;
+}
+
+/** MUT-1184: the same request key replays the first row (a concurrent twin loses the unique index and reads it). */
+async function recordConsentIn(db: ConsentDb, organizationId: string, input: DigitalConsentInput, at: Date): Promise<{ record: DigitalConsentRecord; replayed: boolean }> {
+  const existing = await db.digitalDocumentConsent.findUnique({ where: { organizationId_requestKey: { organizationId, requestKey: input.requestKey } } });
+  if (existing) return { record: toConsent(existing), replayed: true };
+  try {
+    return { record: toConsent(await db.digitalDocumentConsent.create({ data: { ...input, organizationId, recordedAt: at } })), replayed: false };
+  } catch (err) {
+    if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
+    const winner = await db.digitalDocumentConsent.findUniqueOrThrow({ where: { organizationId_requestKey: { organizationId, requestKey: input.requestKey } } });
+    return { record: toConsent(winner), replayed: true };
+  }
+}
 
 function issuedRecord(row: IssuedRow, lines: IssuedLineRow[]): IssuedDocumentRecord {
   return {

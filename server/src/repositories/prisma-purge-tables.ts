@@ -136,6 +136,8 @@ export const PURGE_PROFILE_TABLES_EXEMPT: Readonly<Record<string, string>> = {
   issuer_logos: 'kept 7 years, until its last document goes: the logo each retained document prints (MUT-646, MUT-644)',
   issued_document_originals: 'kept 7 years from each document\'s date: each retained document\'s signed original, INSERT-only (MUT-641, MUT-644)',
 
+  digital_document_consents: 'kept 7 years, until its last document goes: customers\' consent to digital documents, INSERT-only (MUT-1184, MUT-644)',
+
   // MUT-644 (ADR-277 D5): the sweep's own log; it outlives the rows it records.
   issuing_retention_events: 'the retention log of closed profiles\' issued documents: sweeps and exported archives (MUT-644)',
 };
@@ -154,7 +156,7 @@ export const RETAINED_ISSUING_DOCUMENT_TABLES = [
 ] as const;
 
 /** The profile's own retained rows, deleted with its last document (or by an erasure, D7). */
-export const RETAINED_ISSUING_PROFILE_TABLES = ['issuer_details', 'issued_document_counters', 'issued_cancellation_counters', 'issuer_logos'] as const;
+export const RETAINED_ISSUING_PROFILE_TABLES = ['issuer_details', 'issued_document_counters', 'issued_cancellation_counters', 'issuer_logos', 'digital_document_consents'] as const;
 
 /** Every retained issuing table: exactly the "kept 7 years" exemptions above (a unit test pins it). */
 export const RETAINED_ISSUING_TABLES = [...RETAINED_ISSUING_DOCUMENT_TABLES.map(([table]) => table), ...RETAINED_ISSUING_PROFILE_TABLES] as const;

@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Digital-document consent per customer contact, and SEND copies, server (MUT-1184, §18ב)
+**Why:** a document handed to a customer by SMS, WhatsApp or email needs that contact's consent on record (epic MUT-1175; MUT-1435 sends through it).
+- `POST /v1/issuing/document-consents` (Idempotency-Key, owners) and `GET /v1/issuing/document-consents?phone|email|customerId`: append-only log per contact (E.164 phone or lowercased email), withdrawing is a new row; audited `document_consent.recorded|withdrawn`.
+- `POST /v1/issued-documents/{id}/pdf` takes `channel: SEND` with `recipient` and an optional inline `consent`: no GIVEN consent and none inline is 409 `DIGITAL_CONSENT_REQUIRED` with no copy recorded; the copy keeps `recipient` and `consentId`. DOWNLOAD, EMAIL, SHARE, PRINT are unchanged (Basel 2026-12-05: checked only on partner-app sends).
+- Migration `20261209210000_mut1184_digital_document_consents`: new table (INSERT-only trigger, retained with the issued documents and swept with the profile's last document) and `recipient`, `consentId` on `issued_document_copies`. Additive.
+- `src/issuing/consent.ts` (pure), `src/routes/document-consents.ts`, `issuing.recordSend|recordConsent|latestConsent|consentHistory` on the store port (memory and Prisma). OpenAPI 1.345.0-mut1184.
+- Not here: the device routes (`/v1/issuing-device/...`) wait for MUT-1176, which is not merged. Phones other than Israeli parse only as international E.164.
+- Files: server/src/{issuing/consent.ts, routes/document-consents.ts, routes/issuing.ts, schemas.ts, errors.ts, repositories/*}, server/prisma, server/openapi/openapi.yaml, tests.
+
 ## 2026-12-09 — Suite green after the MUT-1584 merge (fix/mut-1584-suite)
 **Why:** three test files failed on mac-main after the issued-document-page epic merged.
 - `eslint.config.js`: MUT-1610's pdf.js guard sat in its own `@typescript-eslint/no-restricted-imports` block that later blocks (Sentry SDK, portal) replaced, so the Sentry guard was lost under `src/pages/landing` and `src/components` (hosted-lint) and the pdf guard never applied in the portal. `PDFJS_PATTERN` (type imports allowed) is now part of each page-covering block; `src/hosted/components/pdf/**` gets its own block without it.
