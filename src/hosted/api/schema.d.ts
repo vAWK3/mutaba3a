@@ -19620,7 +19620,7 @@ export interface paths {
         };
         /**
          * The profile’s cards and bank accounts
-         * @description Cards first, then bank accounts, each in the order they were added. Archived ones only with includeArchived=true. Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write). Since 1.337.0-mut1472.
+         * @description Cards first, then bank accounts, each in the order they were added. Archived ones only with includeArchived=true. Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write). MUT-1606 (ADR-488, BUSINESS_DETAILS): only owners and co-owners write the transfer details and the print mark, or remove the printed account (403 ROLE_NOT_PERMITTED { action: paymentAccounts.transferDetails }); owners, co-owners and bookkeepers read the full details, accountants and submitters `bankName` and `onDocuments` only. While BUSINESS_DETAILS is off those fields are absent and refused (422 FEATURE_OFF). Since 1.337.0-mut1472.
          */
         get: {
             parameters: {
@@ -19685,7 +19685,7 @@ export interface paths {
         put?: never;
         /**
          * Add a card or bank account
-         * @description Only the last 4 digits are kept. 409 CONFLICT reason DUPLICATE_ACCOUNT when a live account of the kind has the same bank code and last 4 digits. The kind’s first account becomes its default unless isDefault is false. Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write).
+         * @description Only the last 4 digits are kept. 409 CONFLICT reason DUPLICATE_ACCOUNT when a live account of the kind has the same bank code and last 4 digits. The kind’s first account becomes its default unless isDefault is false. Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write). MUT-1606 (ADR-488, BUSINESS_DETAILS): only owners and co-owners write the transfer details and the print mark, or remove the printed account (403 ROLE_NOT_PERMITTED { action: paymentAccounts.transferDetails }); owners, co-owners and bookkeepers read the full details, accountants and submitters `bankName` and `onDocuments` only. While BUSINESS_DETAILS is off those fields are absent and refused (422 FEATURE_OFF).
          */
         post: {
             parameters: {
@@ -19844,7 +19844,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a card or bank account (archives it)
-         * @description It leaves the picker and stops being the default; expenses, payments and statements that name it keep reading it. 204 again for one already archived. Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write).
+         * @description It leaves the picker and stops being the default; expenses, payments and statements that name it keep reading it. 204 again for one already archived. Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write). MUT-1606 (ADR-488, BUSINESS_DETAILS): only owners and co-owners write the transfer details and the print mark, or remove the printed account (403 ROLE_NOT_PERMITTED { action: paymentAccounts.transferDetails }); owners, co-owners and bookkeepers read the full details, accountants and submitters `bankName` and `onDocuments` only. While BUSINESS_DETAILS is off those fields are absent and refused (422 FEATURE_OFF).
          */
         delete: {
             parameters: {
@@ -19915,7 +19915,7 @@ export interface paths {
         head?: never;
         /**
          * Rename, make default, archive or restore a card or bank account (optimistic, If-Match)
-         * @description Kind and last 4 digits never change. Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write).
+         * @description Kind and last 4 digits never change. Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write). MUT-1606 (ADR-488, BUSINESS_DETAILS): only owners and co-owners write the transfer details and the print mark, or remove the printed account (403 ROLE_NOT_PERMITTED { action: paymentAccounts.transferDetails }); owners, co-owners and bookkeepers read the full details, accountants and submitters `bankName` and `onDocuments` only. While BUSINESS_DETAILS is off those fields are absent and refused (422 FEATURE_OFF).
          */
         patch: {
             parameters: {
@@ -25321,7 +25321,7 @@ export interface paths {
         put?: never;
         /**
          * Create a standalone profile you own
-         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` (and optionally `taxIdentity.incomeTaxTrack`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it.
+         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` (and optionally `taxIdentity.incomeTaxTrack`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it. MUT-1606 (ADR-488, BUSINESS_DETAILS; 422 FEATURE_OFF while off): a BUSINESS profile may answer `customersPayByTransfer` and give its `transferAccount`, made its BANK account printed on invoices in the same transaction (the checks of POST /v1/payment-accounts).
          */
         post: {
             parameters: {
@@ -25416,7 +25416,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a profile you own, change its default currency or its type
-         * @description One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373). MUT-1296: `issuesInvoicesElsewhere` ("We issue invoices in another system") is for a Business profile only (409 CONFLICT, details.reason NOT_BUSINESS); changing the type to PERSONAL turns it off. MUT-1468: `billTermDays` (a new bill’s default due days, 0..365) is for a Business profile only too (409 CONFLICT, details.reason NOT_BUSINESS). MUT-787: changing the type to BUSINESS gives you the business role (/v1/me `user.roles.business`) when you don't have it.
+         * @description One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373). MUT-1296: `issuesInvoicesElsewhere` ("We issue invoices in another system") is for a Business profile only (409 CONFLICT, details.reason NOT_BUSINESS); changing the type to PERSONAL turns it off. MUT-1468: `billTermDays` (a new bill’s default due days, 0..365) is for a Business profile only too (409 CONFLICT, details.reason NOT_BUSINESS). MUT-787: changing the type to BUSINESS gives you the business role (/v1/me `user.roles.business`) when you don't have it. MUT-1606 (ADR-488, BUSINESS_DETAILS; 422 FEATURE_OFF while off): `customersPayByTransfer` (true, false, or null for not asked) is for a Business profile only (409 CONFLICT, details.reason NOT_BUSINESS); changing the type to PERSONAL clears it.
          */
         patch: {
             parameters: {
@@ -51763,6 +51763,7 @@ export interface components {
             hasLogo: boolean;
             issuesInvoicesElsewhere: boolean;
             billTermDays: number;
+            customersPayByTransfer?: boolean | null;
             taxIdentityState?: components["schemas"]["TaxIdentityState"];
             billing?: {
                 /** @enum {string} */
@@ -56798,7 +56799,7 @@ export interface components {
         PaymentAccountList: {
             items: components["schemas"]["PaymentAccount"][];
         };
-        /** @description MUT-1472: one of the profile’s cards or bank accounts, known only by its last 4 digits (no full number, expiry or CVV exists). Since 1.337.0-mut1472. */
+        /** @description MUT-1472: one of the profile’s cards or bank accounts, known by its last 4 digits. MUT-1606 (ADR-488): the one BANK account printed on invoices also keeps its full transfer details (branch, number, holder, IBAN); every other account, and every card, stays last 4 digits only. Since 1.337.0-mut1472. */
         PaymentAccount: {
             /** Format: uuid */
             id: string;
@@ -56822,14 +56823,27 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description MUT-1606: BANK only, a bank outside the Israeli list, by name (≤ 60). Present while BUSINESS_DETAILS is on. Since 1.344.0-mut1606. */
+            bankName?: string | null;
+            /** @description MUT-1606 (ADR-488): printed on invoices ("pay by transfer to…"). At most one per profile, a live BANK account. Present while BUSINESS_DETAILS is on. Since 1.344.0-mut1606. */
+            onDocuments?: boolean;
+            /** @description MUT-1606: the branch (3 digits with an Israeli bankCode). Only on the printed account; returned to owners, co-owners and bookkeepers only. Since 1.344.0-mut1606. */
+            branchCode?: string | null;
+            /** @description MUT-1606 (ADR-488): the full account number, digits only; ends with `tail`. Only on the printed account; returned to owners, co-owners and bookkeepers only. Since 1.344.0-mut1606. */
+            accountNumber?: string | null;
+            /** @description MUT-1606: the account holder as the bank holds it (≤ 80). Only on the printed account; owners, co-owners and bookkeepers. Since 1.344.0-mut1606. */
+            holderName?: string | null;
+            /** @description MUT-1606: the IBAN without spaces, in capitals. Only on the printed account; owners, co-owners and bookkeepers. Since 1.344.0-mut1606. */
+            iban?: string | null;
         };
+        /** @description MUT-1606: Reasons: TRANSFER_BANK_ONLY (a card), BANK_DETAILS_INVALID (with an Israeli bankCode the branch is up to 3 digits and the account 4 to 9; otherwise up to 4 and 4 to 20), IBAN_INVALID (ISO 13616, mod-97, the country’s length), IBAN_MISMATCH (an IL IBAN naming another bank, branch or account), TAIL_MISMATCH (the number’s last 4 digits are not the tail), FIELD_TOO_LONG, NOT_ON_DOCUMENTS (branch, number, holder or IBAN for an account not printed on invoices), TRANSFER_DETAILS_REQUIRED (printing needs an account number and a bank code or name). */
         CreatePaymentAccountRequest: {
             kind: components["schemas"]["PaymentAccountKind"];
             /**
-             * @description Exactly the last 4 digits. More digits answer 422 VALIDATION_FAILED reason LOOKS_LIKE_ACCOUNT_NUMBER; anything else TAIL_INVALID.
+             * @description Exactly the last 4 digits. Required unless accountNumber is sent (MUT-1606: then it may be left out and is taken from the number, or must equal its last 4 digits, TAIL_MISMATCH).
              * @example 4417
              */
-            tail: string;
+            tail?: string;
             /** @description Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none. */
             label?: string | null;
             /** @description BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none. */
@@ -56837,8 +56851,20 @@ export interface components {
             currency?: components["schemas"]["Currency"] & unknown;
             /** @description True makes it the kind’s default (the earlier default stops being one). The kind’s first account becomes its default when this is absent. */
             isDefault?: boolean;
+            /** @description A bank outside the Israeli list (≤ 60). Empty is none. */
+            bankName?: string | null;
+            /** @description Digits (spaces and dashes dropped). */
+            branchCode?: string | null;
+            /** @description Digits (spaces, dashes and dots dropped); its last 4 are the tail. */
+            accountNumber?: string | null;
+            /** @description As the bank holds it (≤ 80). */
+            holderName?: string | null;
+            /** @description Spaces and case ignored. */
+            iban?: string | null;
+            /** @description True prints it on invoices: the profile’s earlier printed account stops being printed and loses its full details. False, or archiving it, clears its own. */
+            onDocuments?: boolean;
         };
-        /** @description Kind and tail never change: a different card is a new account. */
+        /** @description Kind and tail never change: a different card is a new account (MUT-1606: an accountNumber must end with the tail). Reasons: TRANSFER_BANK_ONLY (a card), BANK_DETAILS_INVALID (with an Israeli bankCode the branch is up to 3 digits and the account 4 to 9; otherwise up to 4 and 4 to 20), IBAN_INVALID (ISO 13616, mod-97, the country’s length), IBAN_MISMATCH (an IL IBAN naming another bank, branch or account), TAIL_MISMATCH (the number’s last 4 digits are not the tail), FIELD_TOO_LONG, NOT_ON_DOCUMENTS (branch, number, holder or IBAN for an account not printed on invoices), TRANSFER_DETAILS_REQUIRED (printing needs an account number and a bank code or name). */
         UpdatePaymentAccountRequest: {
             /** @description Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none. */
             label?: string | null;
@@ -56846,8 +56872,20 @@ export interface components {
             bankCode?: string | null;
             currency?: components["schemas"]["Currency"] & unknown;
             isDefault?: boolean;
-            /** @description True archives it (it also stops being the default); false restores it (409 DUPLICATE_ACCOUNT when a live twin exists). */
+            /** @description True archives it (it also stops being the default, and MUT-1606, stops being printed and loses its full details); false restores it (409 DUPLICATE_ACCOUNT when a live twin exists). */
             archived?: boolean;
+            /** @description A bank outside the Israeli list (≤ 60). Empty is none. */
+            bankName?: string | null;
+            /** @description Digits (spaces and dashes dropped). */
+            branchCode?: string | null;
+            /** @description Digits (spaces, dashes and dots dropped); its last 4 are the tail. */
+            accountNumber?: string | null;
+            /** @description As the bank holds it (≤ 80). */
+            holderName?: string | null;
+            /** @description Spaces and case ignored. */
+            iban?: string | null;
+            /** @description True prints it on invoices: the profile’s earlier printed account stops being printed and loses its full details. False, or archiving it, clears its own. */
+            onDocuments?: boolean;
         };
         /** @description MUT-1472: the newest expense (bill payments post one) of this vendor with a payment answer; both null when none. Clients pre-select it before the kind’s default. Since 1.337.0-mut1472. */
         VendorLastPayment: {
@@ -57896,6 +57934,24 @@ export interface components {
                 businessType: components["schemas"]["BusinessType"];
                 incomeTaxTrack?: components["schemas"]["IncomeTaxTrack"];
             };
+            customersPayByTransfer?: boolean | null;
+            transferAccount?: {
+                /** @description BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none. */
+                bankCode?: string | null;
+                /** @description Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none. */
+                label?: string | null;
+                currency?: components["schemas"]["Currency"] & unknown;
+                /** @description A bank outside the Israeli list (≤ 60). Empty is none. */
+                bankName?: string | null;
+                /** @description Digits (spaces and dashes dropped). */
+                branchCode?: string | null;
+                /** @description Digits (spaces, dashes and dots dropped); its last 4 are the tail. */
+                accountNumber?: string | null;
+                /** @description As the bank holds it (≤ 80). */
+                holderName?: string | null;
+                /** @description Spaces and case ignored. */
+                iban?: string | null;
+            };
         };
         /** @enum {string} */
         ProfileType: "PERSONAL" | "BUSINESS";
@@ -57922,6 +57978,7 @@ export interface components {
             type?: components["schemas"]["ProfileType"];
             issuesInvoicesElsewhere?: boolean;
             billTermDays?: number;
+            customersPayByTransfer?: boolean | null;
         };
         ProfileTypeChange: {
             uncategorizedExpenses: number;

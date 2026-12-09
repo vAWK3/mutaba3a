@@ -729,6 +729,12 @@ variable "document_actions" {
   default     = false
 }
 
+variable "business_details" {
+  description = "MUT-1606 (plan mut-1580-1578, ADR-488): sets BUSINESS_DETAILS=true: `business_details` in /v1/me features; profiles take and return customersPayByTransfer (and a new one its printed transferAccount); bank accounts take and return their transfer details and the print mark. Needs the mut1606 migration. false (default) = those fields are refused (422 FEATURE_OFF) and absent. Turn on with the portal and phone tickets (MUT-1578, MUT-1580, MUT-1608, MUT-1609)."
+  type        = bool
+  default     = false
+}
+
 variable "projects_v2" {
   description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of expense groups) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. false (default) = groups answer as before. Keep off until the projects_v2 data migration (branch feature/mut-1456-projects-full) is released, then the portal and the phone."
   type        = bool

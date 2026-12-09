@@ -1641,6 +1641,12 @@ export const HostedProfileSchema = z
      */
     billTermDays: z.number().int().min(0).max(365),
     /**
+     * MUT-1606 (ADR-488): customers pay this business by bank transfer: true, false, or null (not asked yet, Later;
+     * always null off a BUSINESS profile). Present only while BUSINESS_DETAILS is on (/v1/me features
+     * `business_details`). Owners set it with PATCH /v1/profiles/{id}. Additive since 1.344.0-mut1606.
+     */
+    customersPayByTransfer: z.boolean().nullable().optional(),
+    /**
      * MUT-1406 (ADR-474): a business profile's tax identity: MISSING (never answered, or nothing chosen), LATER (the owner
      * chose Later), ANSWERED (a business type was given). On GET /v1/me only, while CLIENT_IDENTITY is on; absent on
      * personal profiles and everywhere else. Additive since 1.327.0-mut1406.
@@ -2210,6 +2216,30 @@ export const OrganizationAddressSchema = z
   .strict()
   .openapi('OrganizationAddress');
 
+// ---- MUT-1472 / MUT-1606: payment-account inputs (here, before the profile requests that reuse them) ----
+
+/** Long enough that a pasted full number reaches the server's own check (422 LOOKS_LIKE_ACCOUNT_NUMBER), never echoed. */
+const accountTailInput = z.string().max(64).openapi({ description: 'Exactly the last 4 digits. More digits answer 422 VALIDATION_FAILED reason LOOKS_LIKE_ACCOUNT_NUMBER; anything else TAIL_INVALID.', example: '4417' });
+const accountLabelInput = z.string().max(200).openapi({ description: 'Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none.' });
+const bankCodeInput = z.string().max(8).openapi({ description: 'BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none.' });
+
+/**
+ * MUT-1606 (ADR-488): the printed account's transfer details. Lengths here are generous so a long value reaches the
+ * server's own checks (422 VALIDATION_FAILED, details.reason + details.field, never the value). Owners and co-owners
+ * only (403 ROLE_NOT_PERMITTED { action: paymentAccounts.transferDetails }); 422 FEATURE_OFF while BUSINESS_DETAILS is off.
+ */
+const TRANSFER_REASONS =
+  'Reasons: TRANSFER_BANK_ONLY (a card), BANK_DETAILS_INVALID (with an Israeli bankCode the branch is up to 3 digits and the account 4 to 9; otherwise up to 4 and 4 to 20), IBAN_INVALID (ISO 13616, mod-97, the country’s length), IBAN_MISMATCH (an IL IBAN naming another bank, branch or account), TAIL_MISMATCH (the number’s last 4 digits are not the tail), FIELD_TOO_LONG, NOT_ON_DOCUMENTS (branch, number, holder or IBAN for an account not printed on invoices), TRANSFER_DETAILS_REQUIRED (printing needs an account number and a bank code or name).';
+export const TransferDetailsInputSchema = z.object({
+  bankName: z.string().max(200).nullable().optional().openapi({ description: 'A bank outside the Israeli list (≤ 60). Empty is none.' }),
+  branchCode: z.string().max(16).nullable().optional().openapi({ description: 'Digits (spaces and dashes dropped).' }),
+  accountNumber: z.string().max(64).nullable().optional().openapi({ description: 'Digits (spaces, dashes and dots dropped); its last 4 are the tail.' }),
+  holderName: z.string().max(200).nullable().optional().openapi({ description: 'As the bank holds it (≤ 80).' }),
+  iban: z.string().max(64).nullable().optional().openapi({ description: 'Spaces and case ignored.' }),
+  onDocuments: z.boolean().optional().openapi({ description: 'True prints it on invoices: the profile’s earlier printed account stops being printed and loses its full details. False, or archiving it, clears its own.' }),
+});
+
+
 export const CreateProfileRequestSchema = z
   .object({
     name: profileName,
@@ -2233,8 +2263,26 @@ export const CreateProfileRequestSchema = z
      * ignored while CLIENT_IDENTITY is off. Additive since 1.327.0-mut1406.
      */
     taxIdentity: z.object({ businessType: BusinessTypeSchema, incomeTaxTrack: IncomeTaxTrackSchema.optional() }).strict().optional(),
+    /** MUT-1606 (ADR-488): customers pay this business by transfer (null = Later). BUSINESS only; 422 FEATURE_OFF while BUSINESS_DETAILS is off. Additive since 1.344.0-mut1606. */
+    customersPayByTransfer: z.boolean().nullable().optional(),
+    /**
+     * MUT-1606 (ADR-488): the business's receiving bank account, created with the profile (one transaction) as its
+     * account printed on invoices. Needs an account number and a bankCode or bankName; the same checks as POST
+     * /v1/payment-accounts. BUSINESS only. Additive since 1.344.0-mut1606.
+     */
+    transferAccount: z
+      .object({
+        bankCode: bankCodeInput.nullable().optional(),
+        label: accountLabelInput.nullable().optional(),
+        currency: CurrencySchema.nullable().optional(),
+      })
+      .merge(TransferDetailsInputSchema.omit({ onDocuments: true }))
+      .strict()
+      .optional(),
   })
   .strict()
+  .refine((body) => body.customersPayByTransfer === undefined || body.customersPayByTransfer === null || body.type === 'BUSINESS', { message: 'only a BUSINESS profile answers how its customers pay', path: ['customersPayByTransfer'] })
+  .refine((body) => body.transferAccount === undefined || body.type === 'BUSINESS', { message: 'a transfer account belongs to a BUSINESS profile', path: ['transferAccount'] })
   .refine((body) => body.address === undefined || body.type === 'BUSINESS', { message: 'an address belongs to a BUSINESS profile', path: ['address'] })
   .refine((body) => body.taxIdentity === undefined || body.type === 'BUSINESS', { message: 'a business type belongs to a BUSINESS profile', path: ['taxIdentity'] })
   .refine((body) => body.issuesInvoicesElsewhere !== true || body.type === 'BUSINESS', { message: 'only a BUSINESS profile issues its invoices in another system', path: ['issuesInvoicesElsewhere'] })
@@ -2250,9 +2298,11 @@ export const UpdateProfileRequestSchema = z
     issuesInvoicesElsewhere: z.boolean().optional(),
     /** MUT-1468: a new bill's default due days, 0..365. BUSINESS profiles only (409 NOT_BUSINESS). Additive since 1.331.0-mut1468. */
     billTermDays: z.number().int().min(0).max(365).optional(),
+    /** MUT-1606 (ADR-488): customers pay by transfer; null = not asked (Later). BUSINESS only (409 NOT_BUSINESS); 422 FEATURE_OFF while BUSINESS_DETAILS is off. Additive since 1.344.0-mut1606. */
+    customersPayByTransfer: z.boolean().nullable().optional(),
   })
   .strict()
-  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere, billTermDays' })
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere, billTermDays, customersPayByTransfer' })
   .openapi('UpdateProfileRequest');
 
 export const ProfileIdParamSchema = z.object({ profileId: z.string().uuid().openapi({ param: { name: 'profileId', in: 'path' } }) });
@@ -4834,8 +4884,17 @@ export const PaymentAccountSchema = z
     version: z.number().int(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
+    bankName: z.string().nullable().optional().openapi({ description: 'MUT-1606: BANK only, a bank outside the Israeli list, by name (≤ 60). Present while BUSINESS_DETAILS is on. Since 1.344.0-mut1606.' }),
+    onDocuments: z.boolean().optional().openapi({ description: 'MUT-1606 (ADR-488): printed on invoices ("pay by transfer to…"). At most one per profile, a live BANK account. Present while BUSINESS_DETAILS is on. Since 1.344.0-mut1606.' }),
+    branchCode: z.string().nullable().optional().openapi({ description: 'MUT-1606: the branch (3 digits with an Israeli bankCode). Only on the printed account; returned to owners, co-owners and bookkeepers only. Since 1.344.0-mut1606.' }),
+    accountNumber: z.string().nullable().optional().openapi({ description: 'MUT-1606 (ADR-488): the full account number, digits only; ends with `tail`. Only on the printed account; returned to owners, co-owners and bookkeepers only. Since 1.344.0-mut1606.' }),
+    holderName: z.string().nullable().optional().openapi({ description: 'MUT-1606: the account holder as the bank holds it (≤ 80). Only on the printed account; owners, co-owners and bookkeepers. Since 1.344.0-mut1606.' }),
+    iban: z.string().nullable().optional().openapi({ description: 'MUT-1606: the IBAN without spaces, in capitals. Only on the printed account; owners, co-owners and bookkeepers. Since 1.344.0-mut1606.' }),
   })
-  .openapi('PaymentAccount', { description: 'MUT-1472: one of the profile’s cards or bank accounts, known only by its last 4 digits (no full number, expiry or CVV exists). Since 1.337.0-mut1472.' });
+  .openapi('PaymentAccount', {
+    description:
+      'MUT-1472: one of the profile’s cards or bank accounts, known by its last 4 digits. MUT-1606 (ADR-488): the one BANK account printed on invoices also keeps its full transfer details (branch, number, holder, IBAN); every other account, and every card, stays last 4 digits only. Since 1.337.0-mut1472.',
+  });
 
 export const PaymentAccountListSchema = z.object({ items: z.array(PaymentAccountSchema) }).openapi('PaymentAccountList');
 
@@ -4850,22 +4909,19 @@ export const ListPaymentAccountsQuerySchema = z.object({
 });
 export const PaymentAccountIdParamSchema = z.object({ paymentAccountId: uuid.openapi({ param: { name: 'paymentAccountId', in: 'path' } }) });
 
-/** Long enough that a pasted full number reaches the server's own check (422 LOOKS_LIKE_ACCOUNT_NUMBER), never echoed. */
-const accountTailInput = z.string().max(64).openapi({ description: 'Exactly the last 4 digits. More digits answer 422 VALIDATION_FAILED reason LOOKS_LIKE_ACCOUNT_NUMBER; anything else TAIL_INVALID.', example: '4417' });
-const accountLabelInput = z.string().max(200).openapi({ description: 'Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none.' });
-const bankCodeInput = z.string().max(8).openapi({ description: 'BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none.' });
-
 export const CreatePaymentAccountRequestSchema = z
   .object({
     kind: PaymentAccountKindSchema,
-    tail: accountTailInput,
+    tail: accountTailInput.optional().openapi({ description: 'Exactly the last 4 digits. Required unless accountNumber is sent (MUT-1606: then it may be left out and is taken from the number, or must equal its last 4 digits, TAIL_MISMATCH).' }),
     label: accountLabelInput.nullable().optional(),
     bankCode: bankCodeInput.nullable().optional(),
     currency: CurrencySchema.nullable().optional(),
     isDefault: z.boolean().optional().openapi({ description: 'True makes it the kind’s default (the earlier default stops being one). The kind’s first account becomes its default when this is absent.' }),
   })
+  .merge(TransferDetailsInputSchema)
   .strict()
-  .openapi('CreatePaymentAccountRequest');
+  .refine((body) => body.tail !== undefined || (body.accountNumber ?? '') !== '', { message: 'Send tail, or accountNumber', path: ['tail'] })
+  .openapi('CreatePaymentAccountRequest', { description: `MUT-1606: ${TRANSFER_REASONS}` });
 
 export const UpdatePaymentAccountRequestSchema = z
   .object({
@@ -4873,11 +4929,12 @@ export const UpdatePaymentAccountRequestSchema = z
     bankCode: bankCodeInput.nullable().optional(),
     currency: CurrencySchema.nullable().optional(),
     isDefault: z.boolean().optional(),
-    archived: z.boolean().optional().openapi({ description: 'True archives it (it also stops being the default); false restores it (409 DUPLICATE_ACCOUNT when a live twin exists).' }),
+    archived: z.boolean().optional().openapi({ description: 'True archives it (it also stops being the default, and MUT-1606, stops being printed and loses its full details); false restores it (409 DUPLICATE_ACCOUNT when a live twin exists).' }),
   })
+  .merge(TransferDetailsInputSchema)
   .strict()
-  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of label, bankCode, currency, isDefault, archived' })
-  .openapi('UpdatePaymentAccountRequest', { description: 'Kind and tail never change: a different card is a new account.' });
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one field' })
+  .openapi('UpdatePaymentAccountRequest', { description: `Kind and tail never change: a different card is a new account (MUT-1606: an accountNumber must end with the tail). ${TRANSFER_REASONS}` });
 
 /** MUT-1472 (Basel, 2026-12-08, "As last time"): how this vendor was paid last. */
 export const VendorLastPaymentSchema = z

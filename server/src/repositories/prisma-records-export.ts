@@ -134,9 +134,10 @@ const VENDOR = cols<VendorRecord>()({
 });
 /** MUT-643: a refund with its sources (the one nested read: a refund is never without them). */
 const REFUND = { id: true, organizationId: true, customerId: true, currency: true, amountMinor: true, refundedOn: true, method: true, reference: true, issuedDocumentId: true, requestId: true, createdByUserId: true, createdAt: true, sources: { select: { paymentId: true, amountMinor: true }, orderBy: { paymentId: 'asc' } } } as unknown as Record<string, true>;
-// MUT-1472: a card or bank account, last 4 digits only (never a full number).
+// MUT-1472: a card or bank account, last 4 digits only; MUT-1606 (ADR-488): the printed account's full transfer details.
 const PAYMENT_ACCOUNT = cols<PaymentAccountRecord>()({
   id: true, organizationId: true, kind: true, label: true, tail: true, bankCode: true, currency: true, isDefault: true, archivedAt: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
+  bankName: true, branchCode: true, accountNumber: true, holderName: true, iban: true, onDocuments: true,
 });
 const VENDOR_NAME = cols<VendorNameRecord>()({ id: true, organizationId: true, vendorId: true, name: true, nameKey: true, createdAt: true });
 const INBOX_ENTRY = cols<InboxEntryRecord>()({ id: true, userId: true, kind: true, amountMinor: true, currency: true, occurredOn: true, note: true, captureSource: true, version: true, createdAt: true, updatedAt: true });

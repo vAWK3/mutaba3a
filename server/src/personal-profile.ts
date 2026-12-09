@@ -179,6 +179,17 @@ export function issuesElsewhereWrite(
   return { value, change: value === from ? null : { from, to: value, reason: cleared && asked === undefined ? 'type_changed' : 'owner' } };
 }
 
+/**
+ * MUT-1606 (ADR-488 d6): what an owned-profile write does to "customers pay by transfer". `refuse` when it asks for an
+ * answer on a profile that is not, or would not stay, BUSINESS (the CHECK would refuse it); otherwise the value to write
+ * (undefined = leave it, null = not asked). A change to PERSONAL clears it.
+ */
+export function payByTransferWrite(current: Pick<Organization, 'customersPayByTransfer'>, nextType: ProfileType | null, asked: boolean | null | undefined): 'refuse' | boolean | null | undefined {
+  if (typeof asked === 'boolean' && nextType !== 'BUSINESS') return 'refuse';
+  if (nextType !== 'BUSINESS') return (current.customersPayByTransfer ?? null) !== null || asked === null ? null : undefined;
+  return asked;
+}
+
 /** The rows `organizations.updateOwned` writes in its own transaction (qa-reconcile D3/D4). */
 export function ownedProfileUpdatedAudit(
   organizationId: string,

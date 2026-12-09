@@ -445,6 +445,12 @@ const envSchema = z.object({
    */
   PROJECTS_V2: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1606 (plan mut-1580-1578, ADR-488): the business's details. On, /v1/me names `business_details`, a profile takes
+   * and returns `customersPayByTransfer` (and a new one its printed `transferAccount`), and bank accounts take and return
+   * their transfer details and the print mark. Off (the default): those fields are refused (422 FEATURE_OFF) and absent.
+   */
+  BUSINESS_DETAILS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1244 (ADR-471): AI drafts of support replies for staff (POST /v1/operator/support/threads/{id}/draft). Off (the
    * default) = 404. On, it calls Claude through the receipt reader's provider settings (RECEIPT_AI_PROVIDER with
    * RECEIPT_AI_ANTHROPIC_API_KEY, or VERTEX_PROJECT), independent of RECEIPT_AI itself.
