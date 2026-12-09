@@ -357,6 +357,7 @@ import { changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
+import type { DeliveryCopy } from '../issuing/delivery.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
@@ -2302,6 +2303,14 @@ export class MemoryLedgerStore implements LedgerStore {
       copies.push({ copyIndex: copies.length, producedByUserId: copy.producedByUserId, channel: copy.channel, producedAt: at, requestKey: again ? null : (copy.requestKey ?? null) });
       this.issuedCopies.set(documentId, copies);
       return { copyIndex: copies.length - 1 };
+    },
+    copiesOf: async (organizationId, documentIds) => {
+      const out = new Map<string, DeliveryCopy[]>();
+      for (const id of documentIds) {
+        const d = this.issuedDocMap.get(id);
+        if (d && d.organizationId === organizationId) out.set(id, (this.issuedCopies.get(id) ?? []).map((c) => ({ channel: c.channel, producedAt: c.producedAt })));
+      }
+      return out;
     },
     attachExternal: async (input, file) => {
       const part = input.part ?? false;

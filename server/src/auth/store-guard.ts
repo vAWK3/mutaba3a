@@ -629,6 +629,7 @@ export const STORE_ACCESS: StoreAccess = {
     inRange: { read: 'issuing' },
     countInRange: { read: 'issuing' },
     recordCopy: { write: 'issuing' },
+    copiesOf: { read: 'issuing' },
     // MUT-641: the signed original, kept once.
     getOriginalPdf: { read: 'issuing' },
     originalCopyIndex: { read: 'issuing' },

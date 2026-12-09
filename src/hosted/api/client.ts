@@ -1285,6 +1285,9 @@ export const api = {
   /** A produced copy, counted: the first is the original. The key makes a retry return the same copy. */
   producePdf: async (profileId: string, documentId: string, idempotencyKey: string) =>
     (await send('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/pdf`, { profileId, body: { channel: 'DOWNLOAD' }, idempotencyKey, accept: 'application/pdf' })).blob(),
+  /** MUT-1605: a printed copy, counted like a download (the browser's print dialog opens on it). */
+  printPdf: async (profileId: string, documentId: string, idempotencyKey: string) =>
+    (await send('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/pdf`, { profileId, body: { channel: 'PRINT' }, idempotencyKey, accept: 'application/pdf' })).blob(),
   customer: (profileId: string, customerId: string) =>
     request<Get<'/v1/customers/{customerId}'>>('GET', `/v1/customers/${encodeURIComponent(customerId)}`, { profileId }),
   projects: (profileId: string, query: Query<'/v1/projects'> = {}) =>

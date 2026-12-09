@@ -20,7 +20,8 @@ import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/co
 import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
 import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, type IssuedDocType } from '../issuing/types.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
-import { settlementOf } from '../issuing/settlement.js';
+import { stateOf } from '../issuing/settlement.js';
+import { deliveryOf } from '../issuing/delivery.js';
 import { assertIssuablePaymentMethod } from '../issuing/payment-method.js';
 import { formatMoney, type Currency } from '../money.js';
 import { creditCap } from '../issuing/credit-split.js';
@@ -55,7 +56,7 @@ import {
   ListIssuedDocumentsQuerySchema,
   StartingNumberRequestSchema,
 } from '../schemas.js';
-import { serializeComposedTotals, serializeIssuedDocument, serializeIssuer } from '../serializers.js';
+import { serializeComposedTotals, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
 import { z } from '@hono/zod-openapi';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { PERSON_OR_MALAFAT } from './security.js';
@@ -1010,7 +1011,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     async (c) => {
       const organization = await issuingProfile(c, 'issue');
       const { document } = await issueOne(c, organization, c.req.valid('json'), c.req.valid('header')['idempotency-key']);
-      return c.json(serializeIssuedDocument(document, await factsOf(organization.id, document)), 201);
+      return c.json((await withState(organization, [document], c.get('now')()))[0]!, 201);
     },
   );
 
@@ -1030,21 +1031,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const q = c.req.valid('query');
       const filter = { ...(q.docType ? { docType: q.docType } : {}), ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.currency ? { currency: q.currency } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };
       const page = await store.issuing.list(organization.id, filter, { limit: q.limit, cursor: q.cursor ? decodeCursor(q.cursor) : null });
-      // MUT-664 (D22): settled amounts in two batched reads (the Owed rows, the credit notes), never one per document.
-      // MUT-662: payment requests' status, two reads per page (never per row).
-      const invoices = page.items.filter((d) => d.docType === 'TAX_INVOICE');
-      const owedIds = invoices.flatMap((d) => (d.receivableId ? [d.receivableId] : []));
-      const [owed, creditNotes, facts] = await Promise.all([
-        owedIds.length ? store.receivables.getByIds(organization.id, owedIds) : [],
-        invoices.length ? creditNotesOf(organization.id, q.customerId) : [],
-        store.issuing.paymentRequestFacts(organization.id, page.items.filter((d) => d.docType === 'PAYMENT_REQUEST').map((d) => d.id)),
-      ]);
-      const owedById = new Map(owed.map((r) => [r.id, r]));
-      const items = page.items.map((d) => {
-        const request = facts.get(d.id) ?? null;
-        const s = settlementOf(d, d.receivableId ? (owedById.get(d.receivableId) ?? null) : null, creditNotes, request);
-        return { ...serializeIssuedDocument(d, request), settled: s.settledMinor === null ? null : formatMoney({ minor: s.settledMinor, currency: d.currency as Currency }), settlement: s.settlement };
-      });
+      const items = await withState(organization, page.items, c.get('now')(), q.customerId);
       return c.json({ items, nextCursor: page.nextCursor ? encodeCursor(page.nextCursor) : null }, 200);
     },
   );
@@ -1064,7 +1051,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const document = await store.issuing.getById(organization.id, c.req.valid('param').documentId);
       if (!document) throw new ApiError('NOT_FOUND', 'No such document');
-      return c.json(serializeIssuedDocument(document, await factsOf(organization.id, document)), 200);
+      return c.json((await withState(organization, [document], c.get('now')()))[0]!, 200);
     },
   );
 
@@ -1099,7 +1086,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         case 'cancelled': {
           if (result.created) await audit(c, 'issued_document.cancelled', 'issued_document', documentId, { number: result.cancellation.number, ...versionStamp(await issuerPackOf(store, organization.id)) });
           const document = (await store.issuing.getById(organization.id, documentId))!;
-          return c.json(serializeIssuedDocument(document, await factsOf(organization.id, document)), 200);
+          return c.json((await withState(organization, [document], c.get('now')()))[0]!, 200);
         }
       }
     },
@@ -1109,6 +1096,31 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   async function factsOf(organizationId: string, document: IssuedDocumentRecord) {
     if (document.docType !== 'PAYMENT_REQUEST') return null;
     return (await store.issuing.paymentRequestFacts(organizationId, [document.id])).get(document.id) ?? null;
+  }
+
+  /**
+   * MUT-664 (D22), MUT-662, MUT-1605: every document read carries its state. Batched for the whole page, never per row:
+   * the Owed rows (tax invoices and payment requests), the credit notes, the payment requests' facts and the copies.
+   */
+  async function withState(organization: Organization, docs: readonly IssuedDocumentRecord[], now: Date, customerId?: string) {
+    if (docs.length === 0) return [];
+    const today = todayFor(organization, now);
+    const owedIds = docs.flatMap((d) => ((d.docType === 'TAX_INVOICE' || d.docType === 'PAYMENT_REQUEST') && d.receivableId ? [d.receivableId] : []));
+    const hasInvoices = docs.some((d) => d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT' || d.docType === 'RECEIPT');
+    const customers = new Set(docs.map((d) => d.customerId));
+    const noteScope = customerId ?? (customers.size === 1 ? ([...customers][0] ?? undefined) : undefined);
+    const [owed, creditNotes, facts, copies] = await Promise.all([
+      owedIds.length ? store.receivables.getByIds(organization.id, owedIds) : [],
+      hasInvoices ? creditNotesOf(organization.id, noteScope) : [],
+      store.issuing.paymentRequestFacts(organization.id, docs.filter((d) => d.docType === 'PAYMENT_REQUEST').map((d) => d.id)),
+      store.issuing.copiesOf(organization.id, docs.map((d) => d.id)),
+    ]);
+    const owedById = new Map(owed.map((r) => [r.id, r]));
+    return docs.map((d) => {
+      const request = facts.get(d.id) ?? null;
+      const state = stateOf(d, d.receivableId ? (owedById.get(d.receivableId) ?? null) : null, creditNotes, request, today);
+      return serializeIssuedDocumentWithState(d, request, state, deliveryOf(copies.get(d.id) ?? []));
+    });
   }
 
   function registerPdfRoutes(renderIssuedDocumentPdf: IssuedPdfRenderer) {

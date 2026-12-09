@@ -19,6 +19,8 @@ import { allocationStateOf, incomeStatusOf } from './payments/allocation-state.j
 import { defaultPack } from './jurisdictions/index.js';
 import { documentNumberLabel } from './issuing/labels.js';
 import type { PaymentRequestFacts } from './issuing/payment-request.js';
+import type { DocumentState } from './issuing/settlement.js';
+import type { Delivery } from './issuing/delivery.js';
 import type { CreditReasonCode } from './payments/credit.js';
 import { billOutstanding, billPaymentState, daysOverdue } from './bills/state.js';
 import type { PayablesCurrency } from './bills/aging.js';
@@ -981,6 +983,20 @@ export function serializeComposedTotals(d: { currency: string; subtotalMinor: bi
       vatRateBasisPoints: l.vatRateBasisPoints,
       vat: amt(l.vatMinor, d.currency),
     })),
+  };
+}
+
+/** MUT-1605: the document plus its state (settlement, what is owed, overdue) and delivery, as every read returns it. */
+export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null, state: DocumentState, delivery: Delivery) {
+  const currency = d.currency as Currency;
+  return {
+    ...serializeIssuedDocument(d, facts),
+    settled: state.settledMinor === null ? null : formatMoney({ minor: state.settledMinor, currency }),
+    settlement: state.settlement,
+    outstanding: state.outstandingMinor === null ? null : formatMoney({ minor: state.outstandingMinor, currency }),
+    dueDate: state.dueDate,
+    overdue: state.overdue,
+    delivery: { state: delivery.state, at: delivery.at ? delivery.at.toISOString() : null, channel: delivery.channel, to: delivery.to },
   };
 }
 
