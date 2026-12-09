@@ -8,6 +8,13 @@
 - `PdfPages` (`src/hosted/components/PdfPages.tsx`): every page as a canvas at the container width (dpr aware, 150 ms debounced resize, drawn when within 800 px of the viewport); bytes from the uncounted view copy kept for the session (React Query, staleTime Infinity, gcTime 30 min); one `role="img"` focusable element, click/Enter/Space calls `onOpen`; skeleton, "didn't load" + Retry, offline title-only. Strings `hosted.pdfPages.*` (ar/he drafts for the copy pass).
 - `components/pdf/loadPdfjs.ts`: `pdfjs-dist` 6.4.299 (Apache-2.0, exact pin) and its worker (`?url`) in a lazy chunk; ESLint `no-restricted-imports` keeps every other file from importing it.
 - Used by MUT-1589 behind `DOCUMENT_ACTIONS`; nothing mounts it yet. Tests: `PdfPages.test.tsx` (pdf.js mocked).
+## 2026-12-09 — Issued document state on every read: paid, owed, overdue, sent (MUT-1605, epic MUT-1584)
+**Why:** the document page and the phone need one status line from one source; the single document had none of what the list carried.
+- `IssuedDocument` (single, list, issue, cancel) now returns `settled`, `settlement`, `outstanding` (document currency, ADR-004), `dueDate`, `overdue` and `delivery { state NOT_SENT|SENT|SHARED, at, channel, to }`. Additive. Issue all and settle-and-issue nest `IssuedDocumentBase` (no state). `IssuedDocumentListItem` stays as an alias.
+- `stateOf` (settlement.ts) and `deliveryOf` (delivery.ts, pure): SEND copy not FAILED = SENT; SHARE/EMAIL = SHARED; DOWNLOAD/PRINT never count. SEND rows and recipients arrive with MUT-1184/MUT-1435 (Prisma `copiesOf` reads channel and time only for now).
+- `withState` in `routes/issuing.ts`: one batched read each for Owed rows (tax invoices and payment requests), credit notes, payment-request facts and copies (`store.issuing.copiesOf`, memory and Prisma; local mode runs the memory store).
+- `POST …/pdf` accepts channel `PRINT` (a counted copy); client `printPdf`.
+- Tests: `delivery.test.ts`, `settlement.test.ts` (stateOf), three route tests in `routes-issuing.test.ts`. Files: `server/src/{issuing,routes,repositories,schemas.ts,serializers.ts,auth/store-guard.ts}`, `server/openapi/openapi.yaml`, `src/hosted/api/{schema.d.ts,client.ts}`.
 
 ## 2026-12-09 — Tax Authority setup step: three illustrated steps (MUT-1581)
 **Why:** a customer found the last setup step's copy long. The paragraph is replaced by three numbered steps, each with its picture.
