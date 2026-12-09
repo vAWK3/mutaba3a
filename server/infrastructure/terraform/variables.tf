@@ -729,6 +729,12 @@ variable "document_actions" {
   default     = false
 }
 
+variable "review_inbox" {
+  description = "MUT-1489 (epic MUT-1402): sets REVIEW_INBOX=true: GET /v1/review and /v1/review/counts (one list and one count of everything waiting before the books, money in and out) and `review_inbox` in /v1/me features. No migration. false (default) = those routes answer 404 before auth. Turn on after QA of the portal and phone To review tickets (MUT-1491, MUT-1492)."
+  type        = bool
+  default     = false
+}
+
 variable "business_details" {
   description = "MUT-1606 (plan mut-1580-1578, ADR-488): sets BUSINESS_DETAILS=true: `business_details` in /v1/me features; profiles take and return customersPayByTransfer (and a new one its printed transferAccount); bank accounts take and return their transfer details and the print mark. Needs the mut1606 migration. false (default) = those fields are refused (422 FEATURE_OFF) and absent. Turn on with the portal and phone tickets (MUT-1578, MUT-1580, MUT-1608, MUT-1609)."
   type        = bool

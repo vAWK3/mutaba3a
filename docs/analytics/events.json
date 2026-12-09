@@ -1,5 +1,5 @@
 {
-  "version": "2.64.0",
+  "version": "2.65.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1261,6 +1261,59 @@
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
         "state": { "type": "enum", "values": ["unpaid", "partly", "overdue", "paid", "cancelled", "credit_note"], "description": "Its state when the choice was made; cancelled covers a cancelled payment request and a document cancelled by a credit note." },
         "main": { "type": "boolean", "description": "True when it was the bar's main button, false for the Actions menu or a PDF page." }
+      }
+    },
+    "review_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1489 (epic MUT-1402, contract 2.65.0): the person opened To review (everything waiting before the books, money in and out). Once per opening. Counts only; never an amount, a name or file text.",
+      "properties": {
+        "place": { "type": "enum", "values": ["home", "expenses", "income", "list", "bar"], "description": "The door: Home's waiting lane, a filtered line on Expenses or Income, the list itself, or the phone's top-bar To review." },
+        "count": { "type": "integer", "description": "How many items were waiting." },
+        "unknown_count": { "type": "integer", "description": "How many of them lacked their direction." }
+      }
+    },
+    "review_item_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1489 (contract 2.65.0): a To review row was opened in its own review.",
+      "properties": {
+        "source": { "type": "enum", "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"], "description": "Where the item came from." },
+        "kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "statement", "batch", "entry", "unknown"], "description": "What the item is." }
+      }
+    },
+    "review_item_confirmed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1489 (contract 2.65.0): a To review item was confirmed into the books, one by one or in bulk.",
+      "properties": {
+        "source": { "type": "enum", "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"], "description": "Where the item came from." },
+        "kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "statement", "batch", "entry", "unknown"], "description": "What the item was when confirmed." },
+        "direction": { "type": "enum", "values": ["in", "out"], "description": "Money in or money out." },
+        "changed_kind": { "type": "boolean", "description": "True when the person changed what the item is before confirming." },
+        "changed_direction": { "type": "boolean", "description": "True when the person changed its direction before confirming." },
+        "bulk": { "type": "boolean", "description": "True when it was confirmed together with others." }
+      }
+    },
+    "review_item_rerouted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1489 (contract 2.65.0): a To review item was moved to another kind, direction or profile without uploading it again.",
+      "properties": {
+        "from_kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "entry", "unknown"], "description": "What it was." },
+        "to_kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "entry", "unknown"], "description": "What it became." },
+        "changed_profile": { "type": "boolean", "description": "True when it also moved to another profile." }
+      }
+    },
+    "review_item_dismissed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1489 (contract 2.65.0): a To review item was set aside without entering the books.",
+      "properties": {
+        "source": { "type": "enum", "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"], "description": "Where the item came from." }
+      }
+    },
+    "review_undo": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1489 (contract 2.65.0, added by the ux-architect): the person undid a To review action.",
+      "properties": {
+        "source": { "type": "enum", "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"], "description": "Where the item came from." },
+        "action": { "type": "enum", "values": ["confirm", "route", "dismiss"], "description": "Which action was undone." }
       }
     }
   }

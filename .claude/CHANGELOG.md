@@ -23,6 +23,14 @@
 - Tests: `server/src/__tests__/routes-issuing-transfer.test.ts` (omitted/null/id, typed details, never saved, invalid accounts, receipt refusal, flag off, immutability after the account moves, no number in logs, suggestion order), PDF gate cases in `issuing/pdf/__tests__/gate.test.ts` (he/ar/en x 3 styles, missing parts, receipt, one-page block), `routes-issuing-setup.test.ts` (no bankDetails copied).
 - Files: `server/prisma/{schema.prisma,migrations/20261209230000_mut1607_issued_due_date}`, `server/src/issuing/{transfer,due-suggestion}.ts`, `server/src/issuing/pdf/*`, `server/src/routes/issuing.ts`, `server/src/{schemas,serializers,app}.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/store-guard.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
 
+## 2026-12-09 — To review: one read model over every intake source, server (MUT-1489, ADR-489, epic MUT-1402)
+**Why:** receipts, invoice copies, statement reads and unsorted entries each wait somewhere different; Basel picked one To review for money in and out (MUT-1444, layout A). The server answers one list and one count.
+- `server/src/review/`: `ReviewItem` and the adapter interface (`types.ts`), one adapter per source (`sources/receipts|income-invoices|bank-statements|inbox.ts`), the keyset merge across sources (`merge.ts`, `cursor.ts`: each source gets a cursor translated into the merged order, so rows sharing an instant page without a gap or repeat), `gaps.ts` (`missing` = what the source's approval refuses).
+- `GET /v1/review`, `GET /v1/review/counts` (`routes/review.ts`, in `PORTAL_ROUTES`: signed out every source is closed, so empty and zero); accountants excluded; flag `REVIEW_INBOX` (Terraform `review_inbox`, `review_inbox` in /v1/me features); no migration.
+- `incomeInvoices.directionCounts` (memory, Postgres, store guard): To-review copies by direction from `edited ?? read`.
+- Analytics contract 2.65.0: `review_opened`, `review_item_opened`, `review_item_confirmed`, `review_item_rerouted`, `review_item_dismissed`, `review_undo`. API 1.345.0-mut1489.
+- Tests: `server/src/__tests__/routes-review.test.ts`, route-security, writability, portal coverage, analytics taxonomy, local `review.test.ts`.
+
 ## 2026-12-09 — Suite green after the MUT-1584 merge (fix/mut-1584-suite)
 **Why:** three test files failed on mac-main after the issued-document-page epic merged.
 - `eslint.config.js`: MUT-1610's pdf.js guard sat in its own `@typescript-eslint/no-restricted-imports` block that later blocks (Sentry SDK, portal) replaced, so the Sentry guard was lost under `src/pages/landing` and `src/components` (hosted-lint) and the pdf guard never applied in the portal. `PDFJS_PATTERN` (type imports allowed) is now part of each page-covering block; `src/hosted/components/pdf/**` gets its own block without it.

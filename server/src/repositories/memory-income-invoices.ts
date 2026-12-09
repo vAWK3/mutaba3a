@@ -1,3 +1,4 @@
+import { directionCountsOf } from '../income-invoices/fields.js';
 import { CLIENT_NAME_SCAN_MAX } from '../income-invoices/match.js';
 import { readNumberOf } from '../income-invoices/read-number.js';
 import { hardCapOf } from '../usage/caps.js';
@@ -18,6 +19,7 @@ import type {
   IncomeInvoiceApprovalClients,
   IncomeInvoiceCleanupBounds,
   IncomeInvoiceCounts,
+  IncomeInvoiceDirectionCounts,
   IncomeInvoiceCursor,
   IncomeInvoiceDocType,
   IncomeInvoiceMatchFacts,
@@ -227,6 +229,10 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
   async counts(organizationId: string): Promise<IncomeInvoiceCounts> {
     const toReview = [...this.rows.values()].filter((r) => r.organizationId === organizationId && r.status === 'TO_REVIEW');
     return { toReview: toReview.length, reading: toReview.filter((r) => r.readStatus === 'PENDING' || r.aiReadStatus === 'PENDING').length };
+  }
+
+  async directionCounts(organizationId: string): Promise<IncomeInvoiceDirectionCounts> {
+    return directionCountsOf([...this.rows.values()].filter((r) => r.organizationId === organizationId && r.status === 'TO_REVIEW'));
   }
 
   async saveEdited(organizationId: string, id: string, expectedVersion: number, edited: JsonObject): Promise<IncomeInvoiceWriteResult> {

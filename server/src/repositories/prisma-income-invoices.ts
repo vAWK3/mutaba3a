@@ -1,4 +1,5 @@
 import { Prisma, type IncomeInvoice as IncomeInvoiceRow, type PrismaClient } from '@prisma/client';
+import { directionCountsOf } from '../income-invoices/fields.js';
 import { CLIENT_NAME_SCAN_MAX } from '../income-invoices/match.js';
 import { readNumberOf } from '../income-invoices/read-number.js';
 import { hardCapOf } from '../usage/caps.js';
@@ -134,6 +135,11 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
       ]);
       return { toReview, reading };
     },
+
+    directionCounts: async (organizationId) =>
+      directionCountsOf(
+        (await db().incomeInvoice.findMany({ where: { organizationId, status: 'TO_REVIEW' }, select: { billToYou: true, docType: true, read: true, edited: true } })).map((r) => ({ billToYou: r.billToYou, docType: r.docType as IncomeInvoiceDocType | null, read: r.read as JsonObject | null, edited: r.edited as JsonObject | null })),
+      ),
 
     saveEdited: (organizationId, id, expectedVersion, edited) =>
       personWrite(

@@ -128,6 +128,8 @@ const INCOME_INVOICE_OPERATIONS = [
   'PUT /v1/invoice-copies/enabled',
   'POST /v1/invoice-copies/replace',
   'GET /v1/invoice-copies/emails',
+  // MUT-1489: To review's list and count.
+  'GET /v1/review', 'GET /v1/review/counts',
 ];
 
 /** MUT-1456 (ADR-475): bring back, delete and entries are a person's; PATCH and archive stay open to the key too. */
@@ -803,6 +805,8 @@ beforeAll(async () => {
     clientIdentity: { vault: profileIdVault('route-security-profile-key-32-characters!', 'route-security-pepper-32-characters-long') },
     // MUT-1060: the books check, so its doors are tested like the rest.
     booksCheck: { fx: null },
+    // MUT-1489: To review's two reads.
+    reviewInbox: true,
     partnerProgram: { on: true, attributeProvisioned: true, attributePilot: true },
     // MUT-1072/1073: receipts by email on, so its routes answer their auth refusals rather than the dark-launch 404.
     emailReceipts: { on: true, allPaid: true },

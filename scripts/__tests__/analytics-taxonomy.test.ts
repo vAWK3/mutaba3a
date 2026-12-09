@@ -154,6 +154,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.63.0': '385b4bfd52b612ae3530c634a1ff67660c6ca50352541abaa177add77b2cdfe8',
   // MUT-1590 (epic MUT-1584): issued_document_action (portal, ios, android): action, doc_type, state, main.
   '2.64.0': '86b8c782f88ba01b93cdb9eac3c7e62542b27ca46fe8945ca105f43be68958b9',
+  // MUT-1489 (epic MUT-1402): review_opened, review_item_opened, review_item_confirmed, review_item_rerouted, review_item_dismissed, review_undo (portal, ios, android).
+  '2.65.0': '9b179ef6dcbe0cc32d9a39acbe4e5e04029c4f373b8603aa7a1ebb94e0f44157',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -349,6 +351,13 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       invoice_inbox_opened: ['ios', 'android'],
       issue_document_started: ['ios', 'android'],
       issued_document_action: ['portal', 'ios', 'android'],
+      // MUT-1489 (contract 2.65.0): To review.
+      review_opened: ['portal', 'ios', 'android'],
+      review_item_opened: ['portal', 'ios', 'android'],
+      review_item_confirmed: ['portal', 'ios', 'android'],
+      review_item_rerouted: ['portal', 'ios', 'android'],
+      review_item_dismissed: ['portal', 'ios', 'android'],
+      review_undo: ['portal', 'ios', 'android'],
       // MUT-1566 (contract 2.62.0): the MUT-1534 clutter round.
       expenses_place_opened: ['ios', 'android'],
       customer_statement_opened: ['ios', 'android'],
