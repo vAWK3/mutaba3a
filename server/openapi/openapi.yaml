@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.344.0-mut1606
+  version: 1.345.0-mut1489
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -16895,6 +16895,189 @@ components:
       required:
         - month
         - reason
+    ReviewPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewItem"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    ReviewItem:
+      type: object
+      properties:
+        id:
+          type: string
+          description: "`<source>:<uuid>`: receipt, invoice, statement or inbox, then the record's id. Opaque to clients except as the key of route and confirm."
+        source:
+          type: string
+          enum:
+            - SCAN
+            - UPLOAD
+            - EMAIL
+            - SHARE
+            - POS
+            - STATEMENT
+            - CLAUDE
+            - CAPTURE
+        kind:
+          $ref: "#/components/schemas/ReviewKind"
+        direction:
+          $ref: "#/components/schemas/ReviewDirection"
+        profileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "Null for a person-level item (an unsorted entry): it shows in every profile the person can file in, missing PROFILE."
+        read:
+          type: object
+          properties:
+            party:
+              type: string
+              nullable: true
+            amountMinor:
+              type: string
+              nullable: true
+            currency:
+              type: string
+              nullable: true
+            date:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - party
+            - amountMinor
+            - currency
+            - date
+          description: What was read, each part nullable. Money in minor units of `currency` (ADR-004).
+        readState:
+          type: string
+          enum:
+            - READING
+            - READ
+            - FAILED
+        missing:
+          type: array
+          items:
+            type: string
+            enum:
+              - DIRECTION
+              - PROFILE
+              - AMOUNT
+              - DATE
+              - NUMBER
+              - PARTY
+              - PAID_HOW
+          description: "What the row lacks, in the order it shows it: the first is its one chip. Empty = the row confirms as it is."
+        alsoIn:
+          type: object
+          nullable: true
+          properties:
+            profileName:
+              type: string
+          required:
+            - profileName
+          description: "Reserved for MUT-1363: another profile of the person holds the same file. Null today."
+        rows:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: A statement's or a batch's row count.
+        expiresOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: A statement read's last day; null for the rest.
+        arrivedAt:
+          type: string
+          format: date-time
+        opens:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - RECEIPT
+                - INVOICE_COPY
+                - STATEMENT
+                - INBOX_ENTRY
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+          description: The existing review the client opens for the row.
+        version:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          description: The record's version, the If-Match of route and confirm.
+      required:
+        - id
+        - source
+        - kind
+        - direction
+        - profileId
+        - read
+        - readState
+        - missing
+        - alsoIn
+        - rows
+        - expiresOn
+        - arrivedAt
+        - opens
+        - version
+    ReviewKind:
+      type: string
+      enum:
+        - RECEIPT
+        - BILL
+        - TAX_INVOICE
+        - INVOICE_COPY
+        - CHEQUE
+        - STATEMENT
+        - BATCH
+        - ENTRY
+        - UNKNOWN
+    ReviewDirection:
+      type: string
+      enum:
+        - IN
+        - OUT
+        - UNKNOWN
+    ReviewCounts:
+      type: object
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        unknownDirection:
+          type: integer
+          minimum: 0
+        byDirection:
+          type: object
+          properties:
+            IN:
+              type: integer
+              minimum: 0
+            OUT:
+              type: integer
+              minimum: 0
+          required:
+            - IN
+            - OUT
+      required:
+        - total
+        - unknownDirection
+        - byDirection
     SignupChoiceRequest:
       type: object
       properties:
@@ -48898,6 +49081,111 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/review:
+    get:
+      tags:
+        - To review
+      summary: Everything waiting before the books, money in and out, newest first
+      description: One list over every intake source (receipts, invoice copies, statement reads, your own unsorted entries), each a row with what was read, what it still lacks (`missing`) and which existing review opens it. Nothing here is money until a person confirms it. `direction=UNKNOWN` lists rows that lack their direction. A source the caller or the deployment has closed contributes nothing. 404 while REVIEW_INBOX is off and for an accountant.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+            description: Page size, 1–200.
+          required: false
+          description: Page size, 1–200.
+          name: limit
+          in: query
+        - schema:
+            type: string
+            description: Opaque `nextCursor` from the previous page.
+          required: false
+          description: Opaque `nextCursor` from the previous page.
+          name: cursor
+          in: query
+        - schema:
+            allOf:
+              - $ref: "#/components/schemas/ReviewDirection"
+              - description: "`UNKNOWN` lists the rows whose direction is the thing they lack (`missing` has DIRECTION)."
+          required: false
+          description: "`UNKNOWN` lists the rows whose direction is the thing they lack (`missing` has DIRECTION)."
+          name: direction
+          in: query
+        - schema:
+            $ref: "#/components/schemas/ReviewKind"
+          required: false
+          name: kind
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewPage"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/review/counts:
+    get:
+      tags:
+        - To review
+      summary: How many items wait To review, in total and by direction
+      description: "One count per source, added: `total`, `unknownDirection` (rows lacking their direction) and `byDirection`. Statement reads count in `total` only: they hold both directions."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewCounts"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
           content:
             application/json:
               schema:
