@@ -466,9 +466,9 @@
         "status": "الحالة",
         "settledOf": "سُدّد {settled} من {gross}",
         "settlement": {
-          "OPEN": "مفتوحة",
+          "OPEN": "لم يُدفع",
           "PARTLY_PAID": "مدفوعة جزئياً",
-          "PAID": "مسدّدة",
+          "PAID": "دُفع بالكامل",
           "CANCELLED": "أُلغيت بإشعار دائن"
         }
       }
@@ -4599,7 +4599,7 @@
         "status": {
           "UNPAID": "غير مدفوع",
           "PARTLY_PAID": "مدفوع جزئياً",
-          "PAID": "مسدّد",
+          "PAID": "دُفع بالكامل",
           "CANCELLED": "ملغى"
         },
         "covered": "{covered} من {gross}",
@@ -4641,6 +4641,34 @@
           "ON_PAYMENT": "فاتورة ضريبية وإيصال لكل دفعة.",
           "NO_DOCUMENT": "لا مستندات لهذا الزبون."
         }
+      },
+      "state": {
+        "UNPAID": "لم يُدفع",
+        "PARTLY_PAID": "دُفع جزئياً",
+        "PAID": "دُفع بالكامل",
+        "CANCELLED": "أُلغي",
+        "CANCELLED_BY_CREDIT_NOTE": "أُلغي بإشعار دائن",
+        "CREDIT_NOTE": "إشعار دائن",
+        "overdueOne": "تأخّر {days} يوم",
+        "overdueTwo": "تأخّر {days} يومين",
+        "overdueFew": "تأخّر {days} أيام",
+        "overdueMany": "تأخّر {days} يوماً"
+      },
+      "line": {
+        "owed": "المتبقي {amount}",
+        "owedOf": "المتبقي {amount} من {gross}",
+        "due": "الاستحقاق {date}"
+      },
+      "delivery": {
+        "SENT": "أُرسل · {when} · {to}",
+        "SHARED": "تمّت المشاركة · {when}",
+        "NOT_SENT": "لم يُرسَل"
+      },
+      "facts": {
+        "delivery": "التسليم"
+      },
+      "pdf": {
+        "label": "ملف PDF لـ{document}"
       }
     },
     "home": {

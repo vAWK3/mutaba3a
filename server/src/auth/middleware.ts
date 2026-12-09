@@ -143,6 +143,8 @@ export type AppEnv = {
      * phone switch to projects together, and /v1/expense-groups* answers 410 GONE_USE_PROJECTS.
      */
     projectsV2: boolean;
+    /** MUT-1589 (app-shell.ts, from DOCUMENT_ACTIONS): /v1/me names `document_actions` in features. */
+    documentActions: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */

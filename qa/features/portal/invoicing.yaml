@@ -513,3 +513,25 @@ features:
       - The switch turns off and PATCH carries issuesInvoicesElsewhere false
       - Home shows To issue with 2 documents
       - Issue tax invoice is back on both Owed rows
+  - id: issued-document-page
+    title: The issued document is the page: its PDF beside a status line and facts, state before the pages (MUT-1589, epic MUT-1584)
+    tier: secondary
+    tickets: [MUT-1589, MUT-1610]
+    # Behind the DOCUMENT_ACTIONS switch. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/pages/views/IssuedDocumentLayout.tsx
+      - src/hosted/pages/views/issuedStatus.ts
+      - src/hosted/components/IssuedStatusLine.tsx
+      - src/hosted/components/PdfPages.tsx
+      - src/hosted/components/pdf/loadPdfjs.ts
+    steps:
+      - With document_actions on, open an unpaid tax invoice past its due date for Client 1 in dollars
+      - Click a page of the PDF
+      - Open a credit note, a paid receipt and a cancelled payment request
+      - Narrow the window to 375 px
+    expect:
+      - The status line reads Overdue with its days and Still owed in dollars, above the PDF in reading order
+      - The PDF's pages are drawn on the page and a click opens the PDF in a new tab
+      - The chips read Credit note, Paid and Cancelled, and only Sent or Shared shows under Delivery
+      - The rail comes first and the PDF below it

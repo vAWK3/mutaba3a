@@ -3338,3 +3338,19 @@ div.hp-msg-row-main { cursor: default; }
 .hp-pdf-title { margin: 0; font-weight: 600; }
 @keyframes hp-pdf-pulse { 50% { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .hp-pdf-skeleton { animation: none; } }
+
+/* MUT-1589 (layout B): the issued document page, PDF first beside a sticky rail from 760 px. */
+.hp-issued-doc-b { max-width: 1100px; }
+.hp-issued-doc-layout { display: grid; gap: var(--space-4); }
+.hp-issued-doc-rail { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+.hp-issued-doc-main { min-width: 0; }
+@media (min-width: 760px) {
+  .hp-issued-doc-layout { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; }
+  .hp-issued-doc-main { order: 1; }
+  .hp-issued-doc-rail { order: 2; position: sticky; top: var(--space-4); }
+}
+.hp-issued-line { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0; }
+.hp-issued-line > span + span::before { content: "·"; margin-inline-end: var(--space-2); color: var(--muted); }
+.hp-issued-line-changed { animation: saved-flash-fade 1.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .hp-issued-line-changed { animation-duration: 150ms; } }
+.hp-issued-doc-b .hp-issued-facts { grid-template-columns: 1fr; }

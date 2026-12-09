@@ -723,6 +723,12 @@ variable "support_desk" {
   default     = false
 }
 
+variable "document_actions" {
+  description = "MUT-1589 (epic MUT-1584): sets DOCUMENT_ACTIONS=true: `document_actions` in /v1/me features, so the portal and the phone show the issued document's new page (the PDF as the page, a status line, the bottom action bar). false (default) = today's page."
+  type        = bool
+  default     = false
+}
+
 variable "projects_v2" {
   description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of expense groups) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. false (default) = groups answer as before. Keep off until the projects_v2 data migration (branch feature/mut-1456-projects-full) is released, then the portal and the phone."
   type        = bool

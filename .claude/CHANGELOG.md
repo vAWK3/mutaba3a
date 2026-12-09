@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Issued document page: the PDF is the page, with a status line (MUT-1589, epic MUT-1584)
+**Why:** layout B (Basel's pick): the document's state was only text inside the settlement block and whether it went out was nowhere.
+- Switch `DOCUMENT_ACTIONS` (server config, Terraform `document_actions`, default false): `/v1/me` names `document_actions` in features. Off: today's page unchanged.
+- On: `IssuedDocumentPage` renders `IssuedDocumentLayout` (rail first in the DOM, PDF in the first column from 760 px, sticky rail), `PdfPages` from the uncounted view copy (click opens `viewPdfInTab`), `IssuedStatusLine` (chip Unpaid, Partly paid, Overdue · n days, Paid, Cancelled, Cancelled by credit note, Credit note; Still owed, Due; `role="status"`, tint after a change) and a Delivery fact (Sent, Shared; "Not sent" only while MTB3A can send, which nothing enables yet). Everything from MUT-1605's fields (`statusOf`, `deliveryOf` in `issuedStatus.ts`); amounts in the document's own currency; the "Download the original to send it" line is gone. The action buttons stay in the rail until MUT-1590's bar replaces them.
+- Words (Basel): Paid everywhere, Unpaid instead of Open; documents table and payment-request status updated in en/ar/he (vocabulary test updated). Arabic and Hebrew are drafts for `arabic-copy-pass`.
+- Files: `src/hosted/pages/views/{IssuedDocuments.tsx,IssuedDocumentLayout.tsx,issuedStatus.ts}`, `src/hosted/components/IssuedStatusLine.tsx`, `hosted.css`, `i18n/*.json`, `server/src/{config.ts,app.ts,app-shell.ts,index.ts,routes/me.ts,auth/middleware.ts}`, `server/infrastructure/terraform/{variables.tf,main.tf}`, `docs/operations/before-release.md`, `qa/features/portal/invoicing.yaml` (`issued-document-page`, manual until the QA round).
+- Tests: `issuedStatus.test.ts`, `IssuedDocumentPage.test.tsx` (switch on and off), `routes-document-actions.test.ts`.
+
 ## 2026-12-09 — PdfPages: an issued document's pages drawn on the page (MUT-1610, epic MUT-1584)
 **Why:** layout B makes the PDF the page; the portal had no in-page renderer (MUT-1583 only opens a viewer tab).
 - `PdfPages` (`src/hosted/components/PdfPages.tsx`): every page as a canvas at the container width (dpr aware, 150 ms debounced resize, drawn when within 800 px of the viewport); bytes from the uncounted view copy kept for the session (React Query, staleTime Infinity, gcTime 30 min); one `role="img"` focusable element, click/Enter/Space calls `onOpen`; skeleton, "didn't load" + Retry, offline title-only. Strings `hosted.pdfPages.*` (ar/he drafts for the copy pass).
