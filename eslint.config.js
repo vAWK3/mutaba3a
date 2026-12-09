@@ -17,6 +17,9 @@ const SENTRY_SDK_PATH = {
     'Only src/hosted/observability/portalSentry.ts (signed in only, ADR-091 am.11) and src/pages/landing/observability/landingSentry.ts (website pages only, MUT-150) load the Sentry SDK, lazily.',
 }
 
+/** MUT-1610: pdf.js is about 1.2 MB; only its lazy loader may import it, so no page pulls it into the first load. Spread into every `@typescript-eslint/no-restricted-imports` block that covers pages (flat-config rules of the same name replace, not merge). */
+const PDFJS_PATTERN = { regex: '^pdfjs-dist(/|$)', allowTypeImports: true, message: 'Load pdf.js through src/hosted/components/pdf/loadPdfjs.ts (a lazy chunk, MUT-1610).' }
+
 /** Browser Sentry code reuses MUT-148's contract and scrubber, both pure and Node-free, and nothing else of the server. */
 const SERVER_SENTRY_CONTRACT_ONLY = {
   regex: '(^|/)server/src/(?!observability/(sentry-rules|sentry-scrub)(\\.js)?$)',
@@ -120,7 +123,7 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/hosted/**', 'src/**/__tests__/**', 'src/test/**'],
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { paths: [SENTRY_SDK_PATH] }],
+      '@typescript-eslint/no-restricted-imports': ['error', { paths: [SENTRY_SDK_PATH], patterns: [PDFJS_PATTERN] }],
     },
   },
   {
@@ -166,14 +169,6 @@ export default defineConfig([
           patterns: [{ regex: '(^|/)lib/analytics/(posthogConfig|guard)$', message: 'The PostHog guard and options load with the SDK, in landingAnalytics.ts (ADR-090, review F4).' }],
         },
       ],
-    },
-  },
-  {
-    // MUT-1610: pdf.js is about 1.2 MB; only its lazy loader may import it, so no page pulls it into the first load.
-    files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/hosted/components/pdf/**', 'src/**/__tests__/**'],
-    rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { patterns: [{ regex: '^pdfjs-dist(/|$)', message: 'Load pdf.js through src/hosted/components/pdf/loadPdfjs.ts (a lazy chunk, MUT-1610).' }] }],
     },
   },
   {
@@ -228,7 +223,7 @@ export default defineConfig([
     // loads the SDK. The TypeScript variant, because the base rule below holds
     // the portal's own import guards.
     files: ['src/hosted/**/*.{ts,tsx}'],
-    ignores: ['src/hosted/analytics/**', 'src/hosted/**/__tests__/**'],
+    ignores: ['src/hosted/analytics/**', 'src/hosted/components/pdf/**', 'src/hosted/**/__tests__/**'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
@@ -237,6 +232,7 @@ export default defineConfig([
             { name: 'posthog-js', allowTypeImports: true, message: 'Only src/hosted/analytics may load PostHog in the portal (ADR-090).' },
             SENTRY_SDK_PATH,
           ],
+          patterns: [PDFJS_PATTERN],
         },
       ],
     },
@@ -246,7 +242,18 @@ export default defineConfig([
     files: ['src/hosted/analytics/**/*.{ts,tsx}'],
     ignores: ['src/hosted/analytics/**/__tests__/**'],
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { paths: [SENTRY_SDK_PATH] }],
+      '@typescript-eslint/no-restricted-imports': ['error', { paths: [SENTRY_SDK_PATH], patterns: [PDFJS_PATTERN] }],
+    },
+  },
+  {
+    // The pdf loader's folder is the one place pdf.js may load; the portal's PostHog and Sentry bans still hold there.
+    files: ['src/hosted/components/pdf/**/*.{ts,tsx}'],
+    ignores: ['src/hosted/**/__tests__/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { paths: [{ name: 'posthog-js', allowTypeImports: true, message: 'Only src/hosted/analytics may load PostHog in the portal (ADR-090).' }, SENTRY_SDK_PATH] },
+      ],
     },
   },
   {
