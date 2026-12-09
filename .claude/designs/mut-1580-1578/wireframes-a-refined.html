@@ -1,0 +1,242 @@
+<title>Business Details, Refined A</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: a control bar, then three flows; each flow shows its states as chips and the portal drawer beside the phone screen. Brand v2 tokens from the portal. */
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--primaryHover:#5E439E;--onPrimary:#FDF8F0;--focus:#866EC5;--lav:#E0D7FF;--lavInk:#4D387E;
+  --mint:#BAEBD4;--mintInk:#00513E;--rose:#FFCED5;--roseInk:#742B35;--butter:#F6E8B3;--butterInk:#67450A;
+  --overlay:rgba(34,27,45,.35);--shadow:0 12px 40px rgba(34,27,45,.18);--wfbg:#EFEAE2;--note:#fffbe8;--noteInk:#4a3d10;
+  --sans:"Thmanyah Sans",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--primaryHover:#C8B7FF;--onPrimary:#2B1F3F;--focus:#B39EF2;--lav:#453A64;--lavInk:#DBCEFF;
+  --mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--butter:#57451E;--butterInk:#F0DE99;
+  --overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.5);--wfbg:#18131f;--note:#2f2a17;--noteInk:#f0e3b0;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--primaryHover:#C8B7FF;--onPrimary:#2B1F3F;--focus:#B39EF2;--lav:#453A64;--lavInk:#DBCEFF;
+  --mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--butter:#57451E;--butterInk:#F0DE99;
+  --overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.5);--wfbg:#18131f;--note:#2f2a17;--noteInk:#f0e3b0;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--wfbg);color:var(--ink);font:15px/1.45 var(--sans);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 32px}
+button{font:inherit;color:inherit}
+button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line);margin:0 calc(-1*max(16px,env(safe-area-inset-left,0px)));padding:10px max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.bar h1{font-size:16px;margin:0}
+.grp{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.grp>span{font-size:12px;color:var(--ink2);margin-inline-end:4px}
+.seg{border:1px solid var(--line);background:var(--canvas);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:13px;min-height:32px}
+.seg[aria-pressed="true"]{background:var(--lav);color:var(--lavInk);border-color:var(--lav);font-weight:600}
+section.flow{margin-top:22px}
+section.flow>h2{font-size:18px;margin:0 0 4px;text-wrap:balance}
+.lead{color:var(--ink2);font-size:13px;margin:0 0 10px;max-width:70ch}
+.states{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.stage{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.scroller{max-width:100%;overflow-x:auto}
+.cap{font-size:12px;color:var(--ink2);margin:0 0 6px}
+.desk{width:720px;height:600px;border-radius:14px;overflow:hidden;position:relative;background:var(--canvas);border:1px solid var(--line);box-shadow:var(--shadow)}
+.scrim{position:absolute;inset:0;background:var(--overlay)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);font-weight:600}
+.db{flex:1;overflow-y:auto;padding:14px 20px;display:flex;flex-direction:column;gap:12px}
+.df{border-top:1px solid var(--line);background:var(--canvas);padding:12px 20px;display:flex;gap:8px;justify-content:flex-end}
+.x{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:12px}
+.phone{width:375px;height:740px;border-radius:40px;border:10px solid #111;overflow:hidden;position:relative;background:var(--canvas);box-shadow:var(--shadow);flex:none}
+.phone .sb{height:40px;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:13px;font-weight:600}
+.phone .scr{position:absolute;inset:40px 0 0 0;overflow-y:auto;padding:8px 16px 40px;display:flex;flex-direction:column;gap:12px}
+.ph-title{font-size:22px;font-weight:700;margin:4px 0}
+.btn{border:0;border-radius:12px;padding:10px 16px;background:var(--primaryHover);color:var(--onPrimary);font-weight:600;cursor:pointer;min-height:44px}
+.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.block{width:100%}
+.link{color:var(--primaryHover);background:none;border:0;padding:0;cursor:pointer;font-weight:600;min-height:32px}
+:root[data-theme="dark"] .link{color:var(--primary)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .link{color:var(--primary)}}
+.f label{display:block;font-size:13px;color:var(--ink2);margin-bottom:4px}
+.in{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.in.ro{background:transparent;border-style:dashed}
+.in.err{border-color:var(--roseInk)}
+.errt{color:var(--roseInk);font-size:12px;margin-top:4px}
+.num{direction:ltr;unicode-bidi:isolate;font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:14px}
+.row3{display:grid;grid-template-columns:2fr 1fr 2fr;gap:10px}
+.phone .row3{grid-template-columns:1fr}
+.group{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.gl{font-size:12px;color:var(--ink2);padding:10px 16px 0}
+.gr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;min-height:52px;border-top:1px solid var(--line);flex-wrap:wrap}
+.gl+.gr{border-top:0}
+.gr .lbl{flex:1;min-width:0}
+.gr .lbl small{display:block;color:var(--ink2);font-size:12px}
+.tick{font-size:11px;background:var(--mint);color:var(--mintInk);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.sw{width:50px;height:30px;border-radius:999px;background:var(--line);position:relative;flex:none;border:0}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:var(--surface);transition:inset-inline-start .2s}
+.sw[aria-checked="true"]{background:var(--primary)}
+.sw[aria-checked="true"]::after{inset-inline-start:23px}
+.warn{font-size:13px;color:var(--butterInk);background:var(--butter);border-radius:10px;padding:8px 12px}
+.info{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;flex:none;cursor:pointer}
+.info svg{width:22px;height:22px}
+.infoline{padding:0 16px 12px;font-size:13px;color:var(--ink2)}
+.segc{display:flex;background:var(--field);border-radius:12px;padding:3px;gap:3px}
+.segc button{flex:1;border:0;background:none;border-radius:10px;padding:8px 10px;min-height:40px}
+.segc button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+.tline{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-height:48px;flex-wrap:wrap}
+.tline .t{flex:1;font-size:14px;min-width:0}
+.tline .t small{display:block;color:var(--ink2);font-size:12px}
+.tline.changed{border-color:var(--primary)}
+.tline.removed .t{color:var(--ink2)}
+.unfold{border:1px solid var(--primary);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
+.list{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden;box-shadow:var(--shadow)}
+.list button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;border:0;border-top:1px solid var(--line);background:none;padding:12px;text-align:start;min-height:48px}
+.list button:first-child{border-top:0}
+.list .on{background:var(--lav);color:var(--lavInk);font-weight:600}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:20px 20px 0 0;box-shadow:var(--shadow);padding:10px 16px 26px;z-index:4}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.choice{display:flex;flex-direction:column;gap:10px}
+.choice button{border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:14px 16px;text-align:start;min-height:52px;font-size:16px}
+.choice button[aria-pressed="true"]{border:2px solid var(--primary);background:var(--lav);color:var(--lavInk);font-weight:600}
+.counter{font-size:12px;color:var(--ink2)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:24px;width:440px;margin:24px auto;display:flex;flex-direction:column;gap:12px}
+.card h3{font-size:22px;margin:0}
+.ann{background:var(--note);color:var(--noteInk);border-radius:12px;padding:10px 14px;font-size:13px;max-width:1120px;margin-top:12px}
+.ann ul{margin:4px 0;padding-inline-start:18px}
+.muted{color:var(--ink2);font-size:13px}
+@media (prefers-reduced-motion: reduce){.sw::after{transition:none}}
+</style>
+
+<div class="bar" id="bar"></div>
+<main id="main"></main>
+
+<script>
+(function(){
+'use strict';
+var store={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+var INFO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.6v.2" stroke-linecap="round"/></svg>';
+var S={
+ ar:{dir:'rtl',
+  title:'تفاصيل المصلحة: A بعد الاختيار',
+  f1:'سطر التحويل في إصدار الفاتورة',f1l:'فاتورة ضريبية أو طلب دفع. تغيير إلى حساب محفوظ آخر يطلب رقمه لهذه الفاتورة.',
+  f2:'تفاصيل المصلحة › التحويل البنكي',f2l:'الحساب المطبوع كاملًا، والبقية بآخر 4 أرقام.',
+  f3:'التسجيل: خطوة التحويل والـ (i)',f3l:'خطوة قصيرة بعد «عملك»، ويمكن تخطيها.',
+  st:{pre:'مُعبّأ',list:'تغيير',once:'حساب آخر، لهذه الفاتورة',print:'حساب آخر، يُطبع من الآن',rem:'لا تُطبع',none:'لا حساب محفوظ',rows:'الحسابات',move:'نقل الطباعة',acct:'المحاسب يقرأ',info:'(i) مفتوح',yes:'نعم'},
+  newDoc:'فاتورة ضريبية جديدة',cust:'مطعم الزيتونة',custL:'الزبون',due:'تاريخ الاستحقاق',dueV:'8 كانون الثاني 2027',asLast:'مثل المرة الماضية',
+  label:'بيانات التحويل',change:'تغيير',add:'+ بيانات التحويل',notPrinted:'لا تُطبع',removeOne:'لا تُطبع على هذه الفاتورة',addAcc:'+ إضافة حساب',
+  hap:'هبوعليم',leu:'لئومي',bank:'البنك',branch:'الفرع',account:'رقم الحساب',holder:'اسم صاحب الحساب',holderV:'رنا خوري',iban:'+ IBAN',
+  printFromNow:'اطبعه على الفواتير القادمة',clears:'لن يُحفظ من حساب {b} ••{t} إلا آخر 4 أرقام.',oneOff:'لهذه الفاتورة فقط',tailErr:'يجب أن ينتهي بـ {t}',
+  saveNext:'حفظ للفواتير القادمة',issue:'إصدار',cancel:'إلغاء',lines:'البنود',
+  biz:'تفاصيل المصلحة',grp:'التحويل البنكي',q:'يحوّل لك الزبائن إلى حسابك؟',yes:'نعم',no:'لا',later:'لاحقًا',printsMark:'يُطبع على الفواتير',printHere:'اطبعه على الفواتير',edit:'تعديل',save:'حفظ',
+  yourBiz:'عملك',name:'اسم المصلحة',bizV:'استوديو رنا للتصميم',elsewhere:'أُصدر فواتيري من برنامج آخر',elsewhereInfo:'يُخفي MTB3A إصدار الفواتير، وتسجّل هنا ما يُصدره برنامجك الآخر.',infoA11y:'ما معنى هذا؟',cont:'متابعة',step:'4 من 4',
+  notes:['«تغيير» إلى حساب محفوظ غير مطبوع يفتح حقول رقمه في مكانها: البنك ثابت، والرقم يجب أن ينتهي بآخر 4 أرقام المحفوظة.','المفتاح «اطبعه على الفواتير القادمة» مطفأ: الرقم يُحفظ في الفاتورة فقط (MUT-1620). عند تشغيله يظهر سطر الحذف تحته مباشرة.','نقل الطباعة لا يمكن التراجع عنه، لذلك يقف السطر بجانب الزر، بلا نافذة تأكيد إضافية.']},
+ en:{dir:'ltr',
+  title:'Business details: refined A',
+  f1:'The transfer line when issuing',f1l:'Tax invoice or payment request. Change to another saved account asks its number for this invoice.',
+  f2:'Business details › Bank transfer',f2l:'The printed account in full; the others by their last 4 digits.',
+  f3:'Sign-up: the transfer step and the (i)',f3l:'A short step after Your business; skippable.',
+  st:{pre:'Prefilled',list:'Change',once:'Other account, this invoice',print:'Other account, print from now',rem:'Not printed',none:'None saved',rows:'Accounts',move:'Move the print mark',acct:'Accountant reads',info:'(i) open',yes:'Yes'},
+  newDoc:'New tax invoice',cust:'Al-Zaytouna Restaurant',custL:'Client',due:'Due date',dueV:'8 January 2027',asLast:'As last time',
+  label:'Transfer details',change:'Change',add:'+ Transfer details',notPrinted:'Not printed',removeOne:"Don't print on this one",addAcc:'+ Add account',
+  hap:'Hapoalim',leu:'Leumi',bank:'Bank',branch:'Branch',account:'Account number',holder:'Account holder',holderV:'Rana Khoury',iban:'+ IBAN',
+  printFromNow:'Print it on future invoices',clears:'Only the last 4 digits of {b} ••{t} will be kept.',oneOff:'This invoice only',tailErr:'Must end in {t}',
+  saveNext:'Save for next invoices',issue:'Issue',cancel:'Cancel',lines:'Lines',
+  biz:'Business details',grp:'Bank transfer',q:'Do customers pay you by transfer?',yes:'Yes',no:'No',later:'Later',printsMark:'Prints on invoices',printHere:'Print on invoices',edit:'Edit',save:'Save',
+  yourBiz:'Your business',name:'Business name',bizV:'Rana Design Studio',elsewhere:'I issue my invoices in another program',elsewhereInfo:'MTB3A hides invoice issuing; you record here what your other program issues.',infoA11y:'What does this mean?',cont:'Continue',step:'4 of 4',
+  notes:['Change to a saved account that is not printed opens its number fields in place: the bank is fixed, and the number must end in the saved last 4 digits.','"Print it on future invoices" starts off: the number is kept on this invoice only (MUT-1620). Turned on, the clear line shows right under it.','Moving the print mark cannot be undone, so the line sits beside the button, with no extra dialog.']},
+ he:{dir:'rtl',
+  title:'פרטי העסק: A אחרי הבחירה',
+  f1:'שורת ההעברה בהפקת חשבונית',f1l:'חשבונית מס או דרישת תשלום. החלפה לחשבון שמור אחר מבקשת את המספר שלו למסמך הזה.',
+  f2:'פרטי העסק › העברה בנקאית',f2l:'החשבון המודפס במלואו; האחרים לפי 4 הספרות האחרונות.',
+  f3:'הרשמה: שלב ההעברה וה־(i)',f3l:'שלב קצר אחרי «העסק שלך»; אפשר לדלג.',
+  st:{pre:'ממולא',list:'החלפה',once:'חשבון אחר, למסמך הזה',print:'חשבון אחר, מודפס מעכשיו',rem:'לא מודפס',none:'אין חשבון שמור',rows:'חשבונות',move:'העברת ההדפסה',acct:'רו"ח קורא',info:'(i) פתוח',yes:'כן'},
+  newDoc:'חשבונית מס חדשה',cust:'מסעדת א־זייתונה',custL:'לקוח',due:'לתשלום עד',dueV:'8 בינואר 2027',asLast:'כמו בפעם הקודמת',
+  label:'פרטי העברה',change:'החלפה',add:'+ פרטי העברה',notPrinted:'לא מודפס',removeOne:'לא להדפיס במסמך הזה',addAcc:'+ הוספת חשבון',
+  hap:'הפועלים',leu:'לאומי',bank:'בנק',branch:'סניף',account:'מספר חשבון',holder:'שם בעל החשבון',holderV:'ראנה ח\'ורי',iban:'+ IBAN',
+  printFromNow:'להדפיס בחשבוניות הבאות',clears:'מ־{b} ••{t} יישמרו רק 4 הספרות האחרונות.',oneOff:'למסמך הזה בלבד',tailErr:'צריך להסתיים ב־{t}',
+  saveNext:'שמירה לחשבוניות הבאות',issue:'הפקה',cancel:'ביטול',lines:'שורות',
+  biz:'פרטי העסק',grp:'העברה בנקאית',q:'לקוחות משלמים לך בהעברה?',yes:'כן',no:'לא',later:'אחר כך',printsMark:'מודפס בחשבוניות',printHere:'להדפיס בחשבוניות',edit:'עריכה',save:'שמירה',
+  yourBiz:'העסק שלך',name:'שם העסק',bizV:'סטודיו ראנה לעיצוב',elsewhere:'החשבוניות שלי מופקות בתוכנה אחרת',elsewhereInfo:'MTB3A מסתיר את הפקת החשבוניות; כאן רושמים את מה שהתוכנה האחרת מפיקה.',infoA11y:'מה זה אומר?',cont:'המשך',step:'4 מתוך 4',
+  notes:['החלפה לחשבון שמור שאינו מודפס פותחת את שדות המספר במקום: הבנק קבוע, והמספר חייב להסתיים ב־4 הספרות השמורות.','«להדפיס בחשבוניות הבאות» כבוי: המספר נשמר רק במסמך הזה (MUT-1620). כשמופעל, שורת המחיקה מופיעה מתחתיו.','העברת ההדפסה בלתי הפיכה, לכן השורה ליד הכפתור, בלי חלון אישור נוסף.']}
+};
+var lang=store.get('bdr-lang')||'ar',theme=store.get('bdr-theme')||'system';
+var state={f1:'pre',f2:'rows',f3:'info'};
+function t(k){return S[lang][k]}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function n(s){return '<bdi class="num">'+esc(s)+'</bdi>'}
+function fill(s,b,tl){return esc(s).replace('{b}',esc(b)).replace('{t}','<bdi class="num">'+tl+'</bdi>')}
+function hapFull(){return esc(t('hap'))+' '+n('12')+' · '+n('532')+' · '+n('284417')}
+function leuTail(){return esc(t('leu'))+' '+n('10')+' · '+n('••4417')}
+function sw(on){return '<span class="sw" role="switch" aria-checked="'+on+'"></span>'}
+function fld(label,val,cls,err){return '<div class="f"><label>'+esc(label)+'</label><div class="in '+(cls||'')+'">'+val+'</div>'+(err?'<div class="errt">'+err+'</div>':'')+'</div>'}
+
+/* F1: issue line */
+function issueLine(){
+ var s=state.f1,h='';
+ if(s==='pre'||s==='list') h='<div class="tline"><div class="t"><small>'+esc(t('label'))+'</small>'+hapFull()+'</div><button class="link">'+esc(t('change'))+'</button></div>';
+ if(s==='list') h+='<div class="list" role="listbox"><button class="on">'+hapFull()+'<span class="tick">'+esc(t('printsMark'))+'</span></button><button>'+leuTail()+'</button><button>'+esc(t('removeOne'))+'</button><button class="link">'+esc(t('addAcc'))+'</button></div>';
+ if(s==='once'||s==='print'){
+  h='<div class="unfold">'+fld(t('bank'),esc(t('leu'))+' '+n('10'),'ro')+'<div class="row3">'+fld(t('branch'),n('610'))+fld(t('account'),n(s==='once'?'554417':'55441'),s==='once'?'':'err',s==='once'?'':fill(t('tailErr'),'','4417').replace(/\{t\}/,''))+'</div>'+fld(t('holder'),esc(t('holderV')))+'<button class="link" style="align-self:flex-start">'+esc(t('iban'))+'</button>'+
+   '<div class="gr" style="padding:4px 0;border:0;min-height:44px"><span class="lbl">'+esc(t('printFromNow'))+'</span>'+sw(s==='print')+'</div>'+
+   (s==='print'?'<div class="warn">'+fill(t('clears'),t('hap'),'4417')+'</div>':'')+'</div>';
+  if(s==='once') h+='<div class="tline changed"><div class="t"><small>'+esc(t('label'))+' · '+esc(t('oneOff'))+'</small>'+esc(t('leu'))+' '+n('10')+' · '+n('610')+' · '+n('554417')+'</div><button class="link">'+esc(t('change'))+'</button></div>';
+ }
+ if(s==='rem') h='<div class="tline removed"><div class="t"><small>'+esc(t('label'))+'</small>'+esc(t('notPrinted'))+'</div><button class="link">'+esc(t('change'))+'</button></div>';
+ if(s==='none') h='<div class="unfold">'+fld(t('bank'),esc(t('hap'))+' '+n('12'))+'<div class="row3">'+fld(t('branch'),n('532'))+fld(t('account'),n('284417'))+'</div>'+fld(t('holder'),esc(t('holderV')))+'<div class="gr" style="padding:4px 0;border:0;min-height:44px"><span class="lbl">'+esc(t('saveNext'))+'</span>'+sw(true)+'</div></div>';
+ return h;
+}
+function issueTop(){return fld(t('custL'),esc(t('cust')))+'<div class="f"><label>'+esc(t('lines'))+'</label><div class="in"><span>…</span>'+n('₪3,540')+'</div></div>'+fld(t('due'),esc(t('dueV'))+' <span class="muted">· '+esc(t('asLast'))+'</span>')}
+function f1Desk(){return '<div class="desk" dir="'+t('dir')+'"><div class="scrim"></div><div class="drawer"><div class="dh">'+esc(t('newDoc'))+'<span class="x">✕</span></div><div class="db">'+issueTop()+issueLine()+'</div><div class="df"><button class="btn sec">'+esc(t('cancel'))+'</button><button class="btn">'+esc(t('issue'))+'</button></div></div></div>'}
+function f1Phone(){
+ var body=issueTop(),line;
+ if(state.f1==='list'){line='<div class="tline"><div class="t"><small>'+esc(t('label'))+'</small>'+hapFull()+'</div><button class="link">'+esc(t('change'))+'</button></div>';
+  return phone('<div class="ph-title">'+esc(t('newDoc'))+'</div>'+body+line,'<div class="scrim" style="z-index:3"></div><div class="sheet"><div class="grab"></div><div class="list" style="box-shadow:none"><button class="on">'+hapFull()+'<span class="tick">'+esc(t('printsMark'))+'</span></button><button>'+leuTail()+'</button><button>'+esc(t('removeOne'))+'</button><button class="link">'+esc(t('addAcc'))+'</button></div></div>')}
+ return phone('<div class="ph-title">'+esc(t('newDoc'))+'</div>'+body+issueLine()+'<button class="btn block">'+esc(t('issue'))+'</button>')}
+
+/* F2: business details */
+function f2Group(){
+ var s=state.f2,h='<div class="group"><div class="gl">'+esc(t('grp'))+'</div><div class="gr"><span class="lbl">'+esc(t('q'))+'</span><div class="segc" style="min-width:140px"><button aria-pressed="true">'+esc(t('yes'))+'</button><button>'+esc(t('no'))+'</button></div></div>';
+ if(s==='acct') h+='<div class="gr"><span class="lbl">'+esc(t('hap'))+' '+n('12')+' · '+n('••4417')+'</span><span class="tick">'+esc(t('printsMark'))+'</span></div><div class="gr"><span class="lbl">'+leuTail()+'</span></div>';
+ else {
+  h+='<div class="gr"><span class="lbl">'+hapFull()+'<small>'+esc(t('holderV'))+'</small></span><span class="tick">'+esc(t('printsMark'))+'</span><button class="link">'+esc(t('edit'))+'</button></div>';
+  h+='<div class="gr"><span class="lbl">'+leuTail()+'</span>'+(s==='move'?'':'<button class="link">'+esc(t('printHere'))+'</button>')+'</div>';
+  if(s==='move') h+='<div class="gr" style="display:block"><div class="unfold">'+'<div class="row3">'+fld(t('branch'),n('610'))+fld(t('account'),n('554417'))+'</div>'+fld(t('holder'),esc(t('holderV')))+'<button class="link" style="align-self:flex-start">'+esc(t('iban'))+'</button><div class="warn">'+fill(t('clears'),t('hap'),'4417')+'</div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sec">'+esc(t('cancel'))+'</button><button class="btn">'+esc(t('printHere'))+'</button></div></div></div>';
+  h+='<div class="gr"><button class="link">'+esc(t('addAcc'))+'</button></div>';
+ }
+ return h+'</div>';
+}
+function f2Desk(){return '<div class="desk" dir="'+t('dir')+'"><div class="scrim"></div><div class="drawer"><div class="dh">'+esc(t('biz'))+'<span class="x">✕</span></div><div class="db"><div class="muted">…</div>'+f2Group()+'</div></div></div>'}
+function f2Phone(){return phone('<div class="ph-title">'+esc(t('biz'))+'</div><div class="muted">…</div>'+f2Group())}
+
+/* F3: sign-up */
+function elsewhereRow(){var open=state.f3==='info';return '<div class="group"><div class="gr"><span class="lbl">'+esc(t('elsewhere'))+'</span><button class="info" aria-label="'+esc(t('infoA11y'))+'" aria-expanded="'+open+'" style="color:'+(open?'var(--primary)':'var(--ink2)')+'">'+INFO+'</button>'+sw(false)+'</div>'+(open?'<div class="infoline">'+esc(t('elsewhereInfo'))+'</div>':'')+'</div>'}
+function f3Body(ph){
+ if(state.f3==='info') return (ph?'<div class="counter">'+n('3')+' / '+n('4')+'</div><div class="ph-title">'+esc(t('yourBiz'))+'</div>':'<h3>'+esc(t('yourBiz'))+'</h3>')+fld(t('name'),esc(t('bizV')))+elsewhereRow()+'<button class="btn block">'+esc(t('cont'))+'</button>';
+ return (ph?'<div class="counter">'+esc(t('step'))+'</div><div class="ph-title">'+esc(t('q'))+'</div>':'<h3>'+esc(t('q'))+'</h3>')+'<div class="choice"><button aria-pressed="true">'+esc(t('yes'))+'</button><button aria-pressed="false">'+esc(t('no'))+'</button></div>'+fld(t('bank'),esc(t('hap'))+' '+n('12'))+'<div class="row3">'+fld(t('branch'),n('532'))+fld(t('account'),n('284417'))+'</div>'+fld(t('holder'),esc(t('bizV')))+'<button class="link" style="align-self:flex-start">'+esc(t('iban'))+'</button><button class="btn block">'+esc(t('cont'))+'</button><button class="link" style="align-self:center">'+esc(t('later'))+'</button>';
+}
+function f3Desk(){return '<div class="desk" dir="'+t('dir')+'" style="overflow-y:auto"><div class="card">'+f3Body(false)+'</div></div>'}
+function f3Phone(){return phone(f3Body(true))}
+
+function phone(inner,over){return '<div class="phone" dir="'+t('dir')+'"><div class="sb"><span>'+n('9:41')+'</span><span>●●●</span></div><div class="scr">'+inner+'</div>'+(over||'')+'</div>'}
+function chips(f,keys){return '<div class="states" role="group">'+keys.map(function(k){return '<button class="seg" data-f="'+f+'" data-s="'+k+'" aria-pressed="'+(state[f]===k)+'">'+esc(t('st')[k])+'</button>'}).join('')+'</div>'}
+function flow(id,keys,desk,ph){return '<section class="flow" dir="'+t('dir')+'"><h2>'+esc(t(id))+'</h2><p class="lead">'+esc(t(id+'l'))+'</p>'+chips(id,keys)+'<div class="stage" dir="ltr"><div class="scroller"><p class="cap">Portal</p>'+desk()+'</div><div class="scroller"><p class="cap">Phone</p>'+ph()+'</div></div></section>'}
+function bar(){
+ var L=[['ar','العربية'],['en','English'],['he','עברית']],T=[['system','System'],['light','Light'],['dark','Dark']];
+ return '<h1>'+esc(t('title'))+'</h1><div class="grp"><span>Language</span>'+L.map(function(x){return '<button class="seg" data-lang="'+x[0]+'" aria-pressed="'+(lang===x[0])+'">'+x[1]+'</button>'}).join('')+'</div><div class="grp"><span>Theme</span>'+T.map(function(x){return '<button class="seg" data-theme-set="'+x[0]+'" aria-pressed="'+(theme===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
+}
+function render(){
+ if(theme==='system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',theme);
+ document.documentElement.lang=lang;
+ document.getElementById('bar').innerHTML=bar();
+ document.getElementById('main').innerHTML=
+  flow('f1',['pre','list','once','print','rem','none'],f1Desk,f1Phone)+
+  flow('f2',['rows','move','acct'],f2Desk,f2Phone)+
+  flow('f3',['info','yes'],f3Desk,f3Phone)+
+  '<div class="ann" dir="'+t('dir')+'"><ul>'+t('notes').map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></div>';
+}
+document.addEventListener('click',function(e){
+ var b=e.target.closest('button');if(!b)return;
+ if(b.dataset.lang){lang=b.dataset.lang;store.set('bdr-lang',lang);render()}
+ else if(b.dataset.themeSet){theme=b.dataset.themeSet;store.set('bdr-theme',theme);render()}
+ else if(b.dataset.f){state[b.dataset.f]=b.dataset.s;render()}
+});
+render();
+})();
+</script>
