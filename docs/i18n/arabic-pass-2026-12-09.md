@@ -1,6 +1,6 @@
 # Arabic pass: guides, help, phone app, stores (2026-12-09)
 
-Applied on Basel's word, after the landing pass (`landing-ar-pass-2026-12-09.md`). Method: `arabic-copy-pass`, one edit-only agent per surface, my verification and tests. Everything is `draft/native_review_required`.
+Applied on Basel's word, after the landing pass (`landing-ar-pass-2026-12-09.md`). Method: `arabic-copy-pass`, one edit-only agent per surface, my verification and tests. Approved by Basel on 2026-12-09 "for now" (the applied changes only); a native review is still welcome. Held items and open decisions below stay open.
 
 ## Applied
 

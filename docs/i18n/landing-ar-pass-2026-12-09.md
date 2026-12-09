@@ -1,6 +1,6 @@
 # Landing Arabic pass, 2026-12-09
 
-Source: `src/lib/i18n/translations/ar/landing.json` (290 strings). Method: `arabic-copy-pass` (checker `--digits western`, then editorial review against the English). Applied 2026-12-09 on Basel's word, except `chapters.payment.body` (انقر kept: the mock is the portal). Still `draft/native_review_required`; decisions 1 and 2 below are open.
+Source: `src/lib/i18n/translations/ar/landing.json` (290 strings). Method: `arabic-copy-pass` (checker `--digits western`, then editorial review against the English). Applied 2026-12-09 on Basel's word, except `chapters.payment.body` (انقر kept: the mock is the portal). Approved by Basel on 2026-12-09 "for now"; a native review is still welcome. Decision 2 below is open.
 
 ## Result
 

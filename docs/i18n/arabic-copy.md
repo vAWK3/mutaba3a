@@ -9,7 +9,7 @@ Every Arabic string a person reads goes through this before it ships: landing, g
 3. **Product rules win over the skill.** `DESIGN.md` voice, the glossary (Owed = المستحق, a matter = الملف, MTB3A and Malafat stay in Latin script), minimal UI copy, no explainer hints. Arabic is written as Arabic, never translated from the English.
 4. **Language pass.** English text: `/slopmonster`. Arabic: the skill's `references/arabic-slop-patterns.md` and `tools/arabic_deslop.py` (`--digits western` here), then the editorial review by hand and a second pass from a different model family.
 5. **RTL and channel QA** from `rtl-copy-qa.md`: numbers, dates, currency, placeholders, mixed-script strings, plural forms (1, 2 dual, 3 to 10, 11+), screenshots in RTL.
-6. **Status.** Arabic copy is a draft until Basel or a native reviewer approves it for that surface. Wording for approval goes on the Review Desk, not in chat.
+6. **Status.** Arabic copy is a draft until Basel or a native reviewer approves it for that surface (the 2026-12-09 passes: approved by Basel "for now"). Wording for approval goes on the Review Desk, not in chat.
 
 ## Surfaces, in rollout order
 
