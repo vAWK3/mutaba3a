@@ -190,6 +190,11 @@ const ISSUING_OPERATIONS = [
   'POST /v1/issuing/uniform-file/transmissions',
   'GET /v1/issuing/uniform-file/transmissions',
   'POST /v1/issuing/uniform-file/transmissions/{id}/refresh',
+  // MUT-1184: digital-document consent per customer.
+  'GET /v1/issuing/document-consents',
+  'POST /v1/issuing/document-consents',
+  // MUT-1607: a per-document due date suggestion.
+  'GET /v1/issuing/due-suggestion',
   'POST /v1/issued-documents/preview',
   'POST /v1/issued-documents',
   'GET /v1/issued-documents',
