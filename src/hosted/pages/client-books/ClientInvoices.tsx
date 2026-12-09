@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { Button } from '../../../components/ui/Button';
-import { useLanguage } from '../../../lib/i18n/core';
+import { getDirection, useLanguage } from '../../../lib/i18n/core';
 import { api, type IssuedDocumentListItem } from '../../api/client';
 import { Drawer } from '../../components/Drawer';
 import { Skeleton, Unreachable } from '../../components/QueryView';
 import { useClientInvoice, useClientInvoices } from '../../data/clientBooksQueries';
-import { openPdf } from '../../data/issuedQueries';
+import { viewPdfInTab } from '../../data/issuedQueries';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { moneyDay, type Period } from './clientBooksRules';
 
@@ -76,7 +76,7 @@ function ClientInvoicePane({ profileId, documentId, onClose }: { profileId: stri
     setBusy(true);
     setFailed(false);
     try {
-      openPdf(await api.viewPdf(profileId, documentId), `${documentId}.pdf`);
+      await viewPdfInTab(() => api.viewPdf(profileId, documentId), { title: doc.data ? documentTitle(t, doc.data) : documentId, loadingLabel: t('common.loading'), dir: getDirection(language) });
     } catch {
       setFailed(true);
     } finally {

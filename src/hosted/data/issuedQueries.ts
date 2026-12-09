@@ -89,6 +89,44 @@ export function openPdf(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** How long a viewed PDF's blob URL outlives the tab's load, so the viewer's own print and save still reach it. */
+export const PDF_VIEW_REVOKE_MS = 60_000;
+
+/**
+ * MUT-1583: "View the PDF" in a new tab, the browser's own viewer (pages, zoom, print), downloading nothing. The tab
+ * opens inside the click (a popup blocker only allows that) and shows `loadingLabel` until the PDF has been fetched; it
+ * then holds the PDF full screen under `title`. A failed fetch closes the tab and rejects, so the caller shows its toast.
+ * The blob URL is revoked once the tab has loaded it, not before. Blocked tab: the file is saved instead.
+ */
+export async function viewPdfInTab(fetchPdf: () => Promise<Blob>, { title, loadingLabel, dir }: { title: string; loadingLabel: string; dir: 'ltr' | 'rtl' }): Promise<void> {
+  const tab = window.open('', '_blank');
+  if (tab) {
+    tab.document.title = title;
+    tab.document.documentElement.dir = dir;
+    tab.document.body.style.cssText = 'margin:0;font-family:system-ui,sans-serif;display:grid;place-items:center;height:100vh';
+    tab.document.body.textContent = loadingLabel;
+  }
+  let blob: Blob;
+  try {
+    blob = await fetchPdf();
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+  if (!tab || tab.closed) {
+    if (!tab) openPdf(blob, `${title}.pdf`);
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const frame = tab.document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+  frame.title = title;
+  frame.addEventListener('load', () => window.setTimeout(() => URL.revokeObjectURL(url), PDF_VIEW_REVOKE_MS), { once: true });
+  frame.src = url;
+  tab.document.body.style.cssText = 'margin:0';
+  tab.document.body.replaceChildren(frame);
+}
+
 /**
  * MUT-648: whether saving income on this profile offers to issue its document. Only where the person holds the
  * `invoicing` feature (so nobody else pays for a request), on a Business profile they own, with the setup done and the
