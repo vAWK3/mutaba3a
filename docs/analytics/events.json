@@ -1,5 +1,5 @@
 {
-  "version": "2.61.0",
+  "version": "2.62.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -385,6 +385,18 @@
       "properties": {
         "from": { "type": "enum", "values": ["strip_tap", "strip_drag", "deep_link", "grabber"], "description": "How it opened: a tap on the Last saved strip, a drag up on it, a link to /capture?sheet=entries, or (MUT-1536, contract 2.61.0) a tap on the Capture bar's grabber, which opens the entries as a page until the sheet ships." }
       }
+    },
+    "expenses_place_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1567 (epic MUT-1530, contract 2.62.0): the person tapped a row of the Expenses page's places block. Once per tap. Never a count or an amount.",
+      "properties": {
+        "place": { "type": "enum", "values": ["to_review", "books_check", "needs_receipt", "bills"], "description": "Which row was tapped." }
+      }
+    },
+    "customer_statement_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1568 (contract 2.62.0): the customer page's share button opened Send statement. Once per opening.",
+      "properties": {}
     },
     "business_profile_prompt_action": {
       "emitters": ["ios", "android"],
@@ -948,7 +960,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1077 (epic MUT-1067): the receipts-by-email drawer or sheet was opened. Never an address.",
       "properties": {
-        "from": { "type": "enum", "values": ["strip", "menu", "settings", "client_books"], "description": "The door: the Receipts strip, the Capture add menu (`menu`, retired with the 3-dots menu in MUT-1533; kept for history), You › Account › Ways to log (`settings`), or an accountant's client book." }
+        "from": { "type": "enum", "values": ["strip", "menu", "settings", "client_books"], "description": "The door: the Receipts strip (`strip`; on the phone's Expenses page it was retired by MUT-1567, kept for history), the Capture add menu (`menu`, retired with the 3-dots menu in MUT-1533; kept for history), You › Account › Ways to log (`settings`), or an accountant's client book." }
       }
     },
     "receipt_email_address_copied": {
