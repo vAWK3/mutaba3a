@@ -7477,7 +7477,44 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   cursor: z.string().optional(),
 });
 export const IssuedDocumentIdParamSchema = z.object({ documentId: uuid });
-export const IssuedCopyRequestSchema = z.object({ channel: z.enum(['DOWNLOAD', 'EMAIL', 'SHARE', 'PRINT']) }).openapi('IssuedCopyRequest');
+// ---- MUT-1184 (§18ב): digital-document consent per customer contact ----
+const ConsentContactInputSchema = z.union([z.object({ phone: z.string().min(1).max(40) }).strict(), z.object({ email: z.string().min(1).max(254) }).strict()]).openapi('ConsentContact', { description: 'A phone (any local or international form) or an email.' });
+const ConsentMethodSchema = z.enum(['ELECTRONIC', 'WRITTEN']);
+const ConsentStatementFields = {
+  givenAt: z.string().datetime().optional().openapi({ description: 'When the customer consented; defaults to now, never in the future.' }),
+  method: ConsentMethodSchema,
+  wordingVersion: z.string().min(1).max(32).openapi({ description: 'The wording version the app showed.' }),
+  source: z.string().min(1).max(16),
+};
+export const InlineConsentSchema = z.object(ConsentStatementFields).strict().openapi('InlineConsent');
+export const RecordDigitalConsentRequestSchema = z
+  .object({ contact: ConsentContactInputSchema, customerId: uuid.optional(), state: z.enum(['GIVEN', 'WITHDRAWN']), ...ConsentStatementFields })
+  .strict()
+  .openapi('RecordDigitalConsentRequest');
+export const DigitalConsentSchema = z
+  .object({
+    id: uuid,
+    customerId: uuid.nullable(),
+    contactKind: z.enum(['PHONE', 'EMAIL']),
+    contact: z.string(),
+    state: z.enum(['GIVEN', 'WITHDRAWN']),
+    givenAt: z.string().datetime(),
+    recordedAt: z.string().datetime(),
+    method: ConsentMethodSchema,
+    wordingVersion: z.string(),
+    source: z.string(),
+  })
+  .openapi('DigitalConsent');
+export const DigitalConsentQuerySchema = z.object({ phone: z.string().max(40).optional(), email: z.string().max(254).optional(), customerId: uuid.optional() });
+export const DigitalConsentsSchema = z
+  .object({ contacts: z.array(z.object({ contactKind: z.enum(['PHONE', 'EMAIL']), contact: z.string(), current: DigitalConsentSchema, history: z.array(DigitalConsentSchema) })) })
+  .openapi('DigitalConsents');
+export const IssuedCopyRequestSchema = z
+  .discriminatedUnion('channel', [
+    z.object({ channel: z.enum(['DOWNLOAD', 'EMAIL', 'SHARE', 'PRINT']) }),
+    z.object({ channel: z.literal('SEND'), recipient: ConsentContactInputSchema, consent: InlineConsentSchema.optional() }),
+  ])
+  .openapi('IssuedCopyRequest', { description: 'MUT-1184: SEND records a copy handed to a recipient (a partner app on the owner\'s session); it needs a GIVEN consent for that contact or an inline one, else 409 DIGITAL_CONSENT_REQUIRED.' });
 export const IssuingGapsSchema = z
   .object({ types: z.array(z.object({ docType: IssuedDocTypeSchema, start: z.number().int(), last: z.number().int(), missing: z.array(z.number().int()) })) })
   .openapi('IssuingGaps');

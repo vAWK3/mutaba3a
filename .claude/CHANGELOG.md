@@ -3,7 +3,7 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-09 — A business profile's line of business, server + portal (MUT-1416, epic MUT-1401, ADR-489, API 1.346.0-mut1416, contract 2.65.0)
+## 2026-12-09 — A business profile's line of business, server + portal (MUT-1416, epic MUT-1401, ADR-489, API 1.347.0-mut1416, contract 2.65.0)
 **Why:** the directives pick the bookkeeping appendix by main activity and the accountant and the ledger's chart template need it; the business type (legal and VAT form) is a different answer.
 - `profile_tax_identities.activity` (`ProfileActivity` SERVICES | LIBERAL_PROFESSION, default SERVICES); migration `20261209240000_mut1416_line_of_business` (additive). Registration field in `fieldChanges`, the owner's changed marker and the owner mail (`activity` label in ar/en/he).
 - `tax-identity/`: `PROFILE_ACTIVITIES`, plan-write, service, schemas; both repositories; the desk's `ClientIdentity.activity`; OpenAPI + `schema.d.ts` regenerated.
@@ -12,6 +12,14 @@
 - QA: `portal.profiles.business-details-activity` (feature + spec); `qa/support/identityStub.ts` carries it.
 - Tests: `routes-tax-identity-activity.test.ts` (default, owner, accountant, setup, flag, document set pinned), store contract, `report-activity.test.ts`, `BusinessType.test.tsx`, `taxIdentityRules.test.ts`.
 - Re-pin note: MUT-1578 also takes contract 2.65.0 and a minor API bump; whichever merges second renumbers (events.json, the pinned hash, `API_VERSION`).
+## 2026-12-09 — Digital-document consent per customer contact, and SEND copies, server (MUT-1184, §18ב)
+**Why:** a document handed to a customer by SMS, WhatsApp or email needs that contact's consent on record (epic MUT-1175; MUT-1435 sends through it).
+- `POST /v1/issuing/document-consents` (Idempotency-Key, owners) and `GET /v1/issuing/document-consents?phone|email|customerId`: append-only log per contact (E.164 phone or lowercased email), withdrawing is a new row; audited `document_consent.recorded|withdrawn`.
+- `POST /v1/issued-documents/{id}/pdf` takes `channel: SEND` with `recipient` and an optional inline `consent`: no GIVEN consent and none inline is 409 `DIGITAL_CONSENT_REQUIRED` with no copy recorded; the copy keeps `recipient` and `consentId`. DOWNLOAD, EMAIL, SHARE, PRINT are unchanged (Basel 2026-12-05: checked only on partner-app sends).
+- Migration `20261209210000_mut1184_digital_document_consents`: new table (INSERT-only trigger, retained with the issued documents and swept with the profile's last document) and `recipient`, `consentId` on `issued_document_copies`. Additive.
+- `src/issuing/consent.ts` (pure), `src/routes/document-consents.ts`, `issuing.recordSend|recordConsent|latestConsent|consentHistory` on the store port (memory and Prisma). OpenAPI 1.345.0-mut1184.
+- Not here: the device routes (`/v1/issuing-device/...`) wait for MUT-1176, which is not merged. Phones other than Israeli parse only as international E.164.
+- Files: server/src/{issuing/consent.ts, routes/document-consents.ts, routes/issuing.ts, schemas.ts, errors.ts, repositories/*}, server/prisma, server/openapi/openapi.yaml, tests.
 ## 2026-12-09 — Issue with transfer details and a printed due date, server (MUT-1607, ADR-488)
 **Why:** the PDF never printed where to pay or by when (MUT-1580/1578). A tax invoice or payment request now carries the transfer details chosen for it and its own due date, frozen on the document.
 - `POST /v1/issued-documents` (and `/preview`, `/preview/pdf`) take `transfer`: `{ paymentAccountId, iban?, details? }`, `null` (none) or absent (the profile's printed account when its customers pay by transfer, which is what an older phone build gets). Tax invoice and payment request only; every other type, receipts included, is 422 `TRANSFER_NOT_FOR_TYPE`; BUSINESS_DETAILS off is 422 `FEATURE_OFF`. A card, an archived or another profile's account is 422 `TRANSFER_ACCOUNT_INVALID`.
