@@ -59,6 +59,12 @@ export interface ChooseResult {
 
 const DAY_MS = 86_400_000;
 
+/**
+ * MUT-1528: moments about the entry just saved. In the after_save slot they come before the others of their class
+ * whatever the age (the invoice offer before the voice card); the rest wait for the next free slot.
+ */
+const AFTER_SAVE_FIRST: ReadonlySet<string> = new Set(['tip.issue_offer']);
+
 export function chooseMoment(input: ChooseInput): ChooseResult {
   const catalog = input.catalog ?? MOMENTS_CATALOG;
   const budget = budgetLeft(input.events, input.config, input.now, input.multiplier ?? 1, catalog);
@@ -67,9 +73,11 @@ export function chooseMoment(input: ChooseInput): ChooseResult {
   const expired: MomentEntry[] = [];
   const placement = input.slot === 'after_save' ? ('save_confirmation' as const) : null;
 
+  const aboutSave = (id: string) => (input.slot === 'after_save' && AFTER_SAVE_FIRST.has(id) ? 0 : 1);
   const sorted = [...input.candidates].sort(
     (a, b) =>
       CLASS_RANK[a.entry.class] - CLASS_RANK[b.entry.class] ||
+      aboutSave(a.entry.id) - aboutSave(b.entry.id) ||
       a.firstEligibleAt.getTime() - b.firstEligibleAt.getTime() ||
       (order.get(a.entry.id) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.entry.id) ?? Number.MAX_SAFE_INTEGER),
   );
