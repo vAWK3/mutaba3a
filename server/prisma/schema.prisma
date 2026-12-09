@@ -3421,6 +3421,9 @@ model IssuedDocument {
   createdByUserId         String        @db.Uuid
   /// The issue request's idempotency key: a retry returns this document instead of issuing another.
   requestKey              String        @db.VarChar(128)
+  /// MUT-1607: YYYY-MM-DD, the due date printed on a tax invoice or payment request (null: none was given, or issued
+  /// before the column). The Owed's own due date moves on; this is what the document said.
+  dueDate                 String?       @db.VarChar(10)
 
   @@unique([organizationId, docType, number])
   @@unique([organizationId, requestKey])

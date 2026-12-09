@@ -1042,6 +1042,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     coreVersion: d.coreVersion,
     jurisdiction: d.jurisdiction,
     jurisdictionPackVersion: d.jurisdictionPackVersion,
+    printedDueDate: d.dueDate ?? null,
     displayNumber: documentNumberLabel(d.docType, d.number),
     paymentRequest:
       d.docType === 'PAYMENT_REQUEST' && facts

@@ -13,6 +13,8 @@ import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
 import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
+import { suggestDue } from '../issuing/due-suggestion.js';
+import { resolveTransfer } from '../issuing/transfer.js';
 import { defaultPack, packFor, type JurisdictionPack, type TaxAuthorityDeps, type UniformFile, type UniformFileBooks, type UniformFileExpense, type UniformFileHouse } from '../jurisdictions/index.js';
 import { idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
@@ -60,6 +62,8 @@ import {
   IssuingSetupSchema,
   IssuingStylesSchema,
   IssuingSettingsSchema,
+  DueSuggestionQuerySchema,
+  DueSuggestionSchema,
   ListIssuedDocumentsQuerySchema,
   StartingNumberRequestSchema,
 } from '../schemas.js';
@@ -78,6 +82,9 @@ import type { ComposedDocument } from '../issuing/compose.js';
  * jurisdiction pack's version. MUT-742 put the same two on the document itself (`jurisdiction`, `jurisdictionPackVersion`);
  * the audit entry keeps carrying them, so the log alone says what a document was issued under.
  */
+/** MUT-1607: how many of the newest invoices the due suggestion looks through for one that said an offset. */
+const DUE_HISTORY_LIMIT = 20;
+
 const versionStamp = (pack: JurisdictionPack): JsonObject => ({ coreVersion: ISSUING_CORE_VERSION, jurisdiction: pack.country, packVersion: pack.version });
 
 /** MUT-642: the customer printed on a document (name, VAT/company number, address), frozen on it at issue. */
@@ -85,7 +92,7 @@ const customerSnapshot = (customer: CustomerRecord | null): JsonObject =>
   customer ? { name: customer.name, ...(customer.taxId ? { taxId: customer.taxId } : {}), ...(customer.address ? { address: customer.address } : {}) } : {};
 
 /** The business details printed on a document, frozen on it at issue (MUT-646: with the logo it prints, by id). */
-const issuerSnapshot = (issuer: IssuerDetailsRecord, logoId: string | null): JsonObject => ({
+const issuerSnapshot = (issuer: IssuerDetailsRecord, logoId: string | null, transfer: JsonObject | null = null): JsonObject => ({
   legalName: issuer.legalName,
   vatId: issuer.vatId,
   // MUT-742: the country and the tax ID's scheme, frozen with it (a snapshot from before reads as IL and IL_TAX_ID).
@@ -97,7 +104,9 @@ const issuerSnapshot = (issuer: IssuerDetailsRecord, logoId: string | null): Jso
   phone: issuer.phone,
   email: issuer.email,
   website: issuer.website,
-  ...(issuer.bankDetails ? { bankDetails: issuer.bankDetails } : {}),
+  // MUT-1607: the legacy free-text `bankDetails` is no longer copied (documents before keep theirs); the account is the
+  // transfer the person chose for this document, frozen whole.
+  ...(transfer ? { transfer } : {}),
   ...(issuer.footerNote ? { footerNote: issuer.footerNote } : {}),
   ...(logoId ? { logoId } : {}),
 });
@@ -404,6 +413,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         if (attached) throw new ApiError('CONFLICT', `This entry already has invoice ${attached.number}, issued elsewhere; remove it to issue one here`, { reason: 'EXTERNAL_INVOICE_ATTACHED', number: attached.number });
       }
       const issuer = current!;
+      const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
       const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       if (body.customerId && !customer) throw new ApiError('NOT_FOUND', 'No such customer', { field: 'customerId' });
@@ -422,7 +432,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         documentDate,
         currency: body.currency,
         composed,
-        issuer: issuerSnapshot(issuer, setup?.logoId ?? null),
+        issuer: issuerSnapshot(issuer, setup?.logoId ?? null, transfer),
         customerId: customer?.id ?? null,
         customer: customerSnapshot(customer),
         language: body.language,
@@ -884,6 +894,30 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   app.openapi(
     createRoute({
       method: 'get',
+      path: '/v1/issuing/due-suggestion',
+      tags: ['Issuing'],
+      summary: 'The due date a new invoice starts with (MUT-1607)',
+      description: 'Days after the document date: the last one used for this customer on a tax invoice or payment request, else the profile\'s last, else the legacy payment-terms default, else null. Read-only.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:read')] as const,
+      request: { query: DueSuggestionQuerySchema },
+      responses: { 200: json('The suggestion', DueSuggestionSchema), ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = await issuingProfile(c, 'read');
+      const { customerId } = c.req.valid('query');
+      const [customer, profile, issuer] = await Promise.all([
+        customerId ? store.issuing.dueHistory(organization.id, customerId, DUE_HISTORY_LIMIT) : null,
+        store.issuing.dueHistory(organization.id, null, DUE_HISTORY_LIMIT),
+        store.issuing.getIssuer(organization.id),
+      ]);
+      return c.json(suggestDue({ customer, profile, paymentTermsDays: issuer?.paymentTermsDays ?? null }), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
       path: '/v1/issuing/setup',
       tags: ['Issuing'],
       summary: 'Where this profile stands in the invoicing setup',
@@ -1004,6 +1038,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       assertLive(c.get('invoicingJurisdictions'), issuer.country);
       const body = c.req.valid('json');
       const now = c.get('now')();
+      // MUT-1607: a transfer that would be refused at issue is refused here too.
+      await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
       const original = await creditedInvoice(organization.id, body);
       const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, now), original);
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
@@ -1249,6 +1285,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const issuer = await mustIssuer(organization.id);
         const body = c.req.valid('json');
         assertIssuablePaymentMethod(body.payment?.method);
+        const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
         const original = await creditedInvoice(organization.id, body);
         const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, c.get('now')()), original);
         const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
@@ -1268,7 +1305,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           vatMinor: composed.vatMinor,
           grossMinor: composed.grossMinor,
           pricesIncludeVat: composed.pricesIncludeVat,
-          issuer: issuerSnapshot(issuer, (await store.issuing.getSetup(organization.id))?.logoId ?? null),
+          issuer: issuerSnapshot(issuer, (await store.issuing.getSetup(organization.id))?.logoId ?? null, transfer),
           customerId: customer?.id ?? null,
           customer: customerSnapshot(customer),
           language: body.language,
@@ -1289,6 +1326,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           jurisdictionPackVersion: packFor(issuer.country).version,
           createdByUserId: sessionAuth(c).user.id,
           requestKey: '',
+          dueDate: body.docType === 'TAX_INVOICE' || body.docType === 'PAYMENT_REQUEST' ? (body.dueDate ?? null) : null,
           lines: composed.lines.map((l) => ({ index: l.index, description: l.description.trim(), kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor })),
         };
         const paid = body.appliesToDocumentId ? await store.issuing.getById(organization.id, body.appliesToDocumentId) : null;

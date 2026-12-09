@@ -7321,6 +7321,8 @@ export interface IssuedDocumentRecord {
   jurisdictionPackVersion: string;
   createdByUserId: string;
   requestKey: string;
+  /** MUT-1607: the due date the document prints (tax invoice, payment request); null when none, and before the column. */
+  dueDate: IsoDate | null;
   lines: IssuedDocumentLineRecord[];
 }
 
@@ -7543,6 +7545,12 @@ export interface IssuingRepository {
   /** One transaction: the next gap-free number, the document and its lines, and its ledger rows. */
   issue(input: IssueDocumentInput, at: Date): Promise<IssueResult>;
   getById(organizationId: string, id: string): Promise<IssuedDocumentRecord | null>;
+  /**
+   * MUT-1607: the newest tax invoices and payment requests (newest issued first), with the due date each printed and,
+   * for one issued before the column, its Owed's due date; `customerId` null = the whole profile. Read-only, for the
+   * due-date suggestion.
+   */
+  dueHistory(organizationId: string, customerId: string | null, limit: number): Promise<Array<{ documentDate: IsoDate; dueDate: IsoDate | null; receivableDueDate: IsoDate | null }>>;
   /**
    * MUT-709: the first receipt or invoice-receipt issued for this payment (`IssuedDocument.paymentId`), or null. Only
    * what a refusal names, so any principal that may reverse a payment can ask, with or without issuing access.
