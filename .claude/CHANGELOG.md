@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Record payment from the issued document (MUT-1591, epic MUT-1584)
+**Why:** the document page had its own receipt path (`IssueDocumentDrawer`) beside the Record payment drawer the money pages use.
+- Behind `document_actions`: Record payment (main button or Actions) opens `RecordPaymentDrawer` on the document's Owed (a tax invoice's own, or a payment request's), amount prefilled with what is owed, in the Owed's currency; settle-and-issue issues the receipt or the document that refers to the request (route test added; no server change needed). One payment path. Offered only while owed, for a person who may issue, with an Owed, and not while the profile issues elsewhere (`canRecordPayment` in `issuedActions.ts`).
+- The drawer's saved toast gains Show (new optional `onShowIssued`, `hosted.settle.issue.show`), which opens the receipt. The page refetches through the settle mutations' `issued` invalidation, so the status line reads Partly paid or Paid with its tint.
+- Flag-off page unchanged (its receipt buttons stay).
+- Tests: `IssuedDocumentPage.test.tsx`, `issuedActions.test.ts`, `routes-settle-and-issue.test.ts` (payment request). Files: `src/hosted/components/RecordPaymentDrawer.tsx`, `pages/views/{IssuedDocuments.tsx,issuedActions.ts}`, `i18n/*.json`, `qa/features/portal/invoicing.yaml`.
+
 ## 2026-12-09 — Issued document: bottom action bar and one Actions menu (MUT-1590, epic MUT-1584)
 **Why:** actions were scattered buttons; sending, taking payment and downloading each take at most two clicks now.
 - Behind `document_actions`: `IssuedActionBar` pinned at the bottom of the page (solid at rest, translucent while the status line is out of view, compact chip on narrow screens), one main button from `mainActionOf` (accountant, cancelled, nothing owed: Download; not sent with Send available: Send; owed: Record payment) and an Actions menu from `menuOf` (`issuedActions.ts`, table-driven, the phone copies it). The old button row is gone on the new page.

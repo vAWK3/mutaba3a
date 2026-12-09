@@ -12,6 +12,8 @@ export interface ActionContext {
   /** DOCUMENT_SEND is on, the person may issue, and MUT-1411's drawer is wired. */
   canSend: boolean;
   online: boolean;
+  /** Record payment is offered: the person may issue, the document has an Owed, and the profile does not issue elsewhere (MUT-1296). */
+  canRecordPayment: boolean;
   /** The credit-note rule (a tax invoice or invoice-receipt with something left to credit), decided by the page. */
   canCredit: boolean;
 }
@@ -27,7 +29,7 @@ export function mainActionOf(doc: Doc, ctx: ActionContext): ActionId {
   if (!ctx.canIssue) return 'download';
   if (isCancelled(doc)) return 'download';
   if (ctx.canSend && notOut(doc)) return 'send';
-  if (isOwed(doc)) return 'record_payment';
+  if (isOwed(doc) && ctx.canRecordPayment) return 'record_payment';
   return 'download';
 }
 
@@ -36,7 +38,7 @@ export function menuOf(doc: Doc, ctx: ActionContext): ActionId[] {
   const main = mainActionOf(doc, ctx);
   const items: ActionId[] = [];
   if (ctx.canIssue) {
-    if (isOwed(doc) && !isCancelled(doc)) items.push('record_payment');
+    if (isOwed(doc) && !isCancelled(doc) && ctx.canRecordPayment) items.push('record_payment');
     if (ctx.canSend) items.push(notOut(doc) ? 'send' : 'send_again');
   }
   items.push('view_pdf', 'download');

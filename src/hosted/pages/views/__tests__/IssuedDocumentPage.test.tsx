@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
+import { C1, P1, receivable } from '../../__tests__/fixtures';
 import { todayInZone } from '../../../format/dates';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
@@ -22,13 +23,14 @@ const document = (o: Record<string, unknown> = {}) => ({
   delivery: { state: 'SHARED', at: '2026-12-09T12:32:00Z', channel: 'SHARE', to: null }, ...o,
 });
 
-function portal(features: string[], doc: Record<string, unknown> = document()) {
+function portal(features: string[], doc: Record<string, unknown> = document(), extra: Record<string, Handler> = {}) {
   const routes: Record<string, Handler> = {
     'GET /v1/me': () => ok(meWith(features)),
     ...emptyProfileRoutes(),
     'GET /v1/issuing/setup': () => ok({ issuer: null, logoId: null, numberingAnswered: true, introSeen: true, defaultsSaved: true, missing: [], canIssue: true }),
     'GET /v1/issuer': () => ok({ legalName: 'Studio', vatId: '123456789', dealerType: 'LICENSED', version: 1 }),
     [`GET /v1/issued-documents/${DOC}`]: () => ok(doc),
+    ...extra,
   };
   stubApi(routes);
   return renderPortal(`/p/${ORG_A}/documents/issued/${DOC}`);
@@ -66,7 +68,7 @@ describe('IssuedDocumentPage with document_actions on', () => {
 
 describe('IssuedDocumentPage bar (MUT-1590)', () => {
   it('owed: the main button is Record payment; the menu holds the rest and no old buttons remain', async () => {
-    const { user } = portal(['document_actions']);
+    const { user } = portal(['document_actions'], document({ receivableId: 'b1000000-0000-4000-8000-000000000001' }));
     const main = await screen.findByTestId('issued-main-action');
     expect(main).toHaveTextContent('Record payment');
     expect(screen.queryByTestId('issued-download')).toBeNull();
@@ -81,6 +83,23 @@ describe('IssuedDocumentPage bar (MUT-1590)', () => {
     expect(await screen.findByTestId('issued-main-action')).toHaveTextContent('Download');
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     expect(within(screen.getByRole('menu')).queryByRole('menuitem', { name: 'Download' })).toBeNull();
+  });
+});
+
+describe('Record payment from the document (MUT-1591)', () => {
+  const RECEIVABLE = 'b1000000-0000-4000-8000-000000000001';
+  const owed = { ...receivable(RECEIVABLE, C1, P1, '1250.00', 'OPEN'), currency: 'ILS', origin: 'ISSUED_DOCUMENT', originId: DOC };
+  const routes = { [`GET /v1/receivables/${RECEIVABLE}`]: () => ok(owed) };
+
+  it('opens the Record payment drawer on the document’s own Owed, amount prefilled with what is owed', async () => {
+    const { user } = portal(['document_actions'], document({ currency: 'ILS', receivableId: RECEIVABLE }), routes);
+    await user.click(await screen.findByTestId('issued-main-action'));
+    expect(await screen.findByLabelText(/Amount/)).toHaveValue('1250.00');
+  });
+
+  it('is not offered when the document has no Owed (the main button falls back to Download)', async () => {
+    portal(['document_actions'], document({ receivableId: null }));
+    expect(await screen.findByTestId('issued-main-action')).toHaveTextContent('Download');
   });
 });
 

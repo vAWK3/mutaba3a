@@ -10,6 +10,7 @@ import { useDocumentsDue } from '../../data/documentsDueQueries';
 import { LEDGER_PERIODS, type LedgerPeriod } from '../../data/filters';
 import { periodRange } from '../../data/statementQueries';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
+import { RecordPaymentDrawer } from '../../components/RecordPaymentDrawer';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { SectionTabs } from '../../components/SectionTabs';
@@ -223,6 +224,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
   const cancelAttempt = useAttemptKey();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [paying, setPaying] = useState(false);
   // MUT-1589: the new page (PDF first, a status line, a Delivery fact) behind the DOCUMENT_ACTIONS switch.
   const statusRef = useRef<HTMLParagraphElement>(null);
   const documentActions = useMeOrNull()?.user.features.includes('document_actions') === true;
@@ -261,11 +263,6 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
   const creditLines = partly
     ? [{ description: t('hosted.issue.creditLine', { document: docTitle(t, d) }), kind: 'SERVICE' as const, quantity: '1', unitPrice: creditable, discount: '', pricesIncludeVat: true, ...(d.lines.every((l) => l.vatRateBasisPoints === 0) ? { vatExempt: true } : {}) }]
     : lines;
-  // Record payment: a receipt on a tax invoice; on a payment request, the invoice-receipt (a receipt for an exempt dealer).
-  // MUT-1591 moves both onto RecordPaymentDrawer.
-  const owedAmount = (flagged: boolean) => (flagged ? d.outstanding! : outstanding!);
-  const receiptStart = (flagged = false): IssueStart => ({ docType: 'RECEIPT', customerId: d.customerId ?? undefined, appliesToDocumentId: d.id, lines: [{ description: t('hosted.issue.receiptLine', { document: docTitle(t, d) }), kind: 'SERVICE', quantity: '1', unitPrice: owedAmount(flagged), discount: '' }] });
-  const requestPaymentStart = (flagged = false): IssueStart => ({ docType: issuer.data?.dealerType === 'EXEMPT' ? 'RECEIPT' : 'TAX_INVOICE_RECEIPT', customerId: d.customerId ?? undefined, appliesToDocumentId: d.id, pricesIncludeVat: true, lines: [{ description: t('hosted.issue.receiptLine', { document: docTitle(t, d) }), kind: 'SERVICE', quantity: '1', unitPrice: owedAmount(flagged), discount: '' }] });
   const pdf = async (produce: boolean) => {
     setBusy(true);
     try {
@@ -287,7 +284,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
     const status = statusOf(d, todayInZone(profile.timezone));
     const delivery = deliveryOf(d, false);
     const label = t('hosted.issue.pdf.label', { document: docTitle(t, d) });
-    const ctx = { canIssue: writable, canSend: false, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement };
+    const ctx = { canIssue: writable, canSend: false, canRecordPayment: writable && !issuesElsewhere(profile) && !!d.receivableId, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement };
     const mainId = mainActionOf(d, ctx);
     const printDoc = async () => {
       setBusy(true);
@@ -311,7 +308,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
         case 'print':
           return void printDoc();
         case 'record_payment':
-          return setDrawer(d.paymentRequest ? requestPaymentStart(true) : receiptStart(true));
+          return setPaying(true); // MUT-1591: the same Record payment drawer as Income
         case 'similar':
           return setDrawer({ docType: d.docType, customerId: d.customerId ?? undefined, lines, pricesIncludeVat: d.pricesIncludeVat });
         case 'credit_note':
@@ -472,6 +469,15 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
           chip={{ label: chipLabel, tone: status.chip.tone }}
           owed={status.owed ? formatDecimal(status.owed.amount, cur, language) : null}
         />
+      {paying && d.receivableId && (
+        <RecordPaymentDrawer
+          profile={profile}
+          receivableId={d.receivableId}
+          onClose={() => setPaying(false)}
+          onSettled={() => setPaying(false)}
+          onShowIssued={(documentId) => void navigate({ to: `/p/${profile.id}/documents/issued/${documentId}` })}
+        />
+      )}
       {drawer && (
         <IssueDocumentDrawer
           profile={profile}
