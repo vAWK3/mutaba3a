@@ -16,6 +16,9 @@ export function incomeAccountKind(method: string | null | undefined): PaymentAcc
   return method === 'CARD' || method === 'BANK' ? 'BANK' : null;
 }
 
+/** MUT-1414: the Record payment and Received forms show the account line for these methods (Card and Bank transfer); Cash and Cheque show none. */
+export const methodTakesAccount = (method: string | null | undefined): boolean => incomeAccountKind(method) !== null;
+
 export type Preselected = 'vendor' | 'default' | 'only' | 'none';
 
 export function livePaymentAccounts(accounts: readonly PaymentAccount[] | undefined, kind: PaymentAccountKind): PaymentAccount[] {

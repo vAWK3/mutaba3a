@@ -2,7 +2,7 @@ import { Button } from '../../components/ui/Button';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
 import type { PaymentMethod } from '../api/client';
-import { PAYMENT_METHODS } from './incomeForm';
+import { useIncomeMethods } from '../data/incomeMethods';
 import { DateInput } from '../../components/ui/DateInput';
 
 /**
@@ -36,6 +36,7 @@ export interface SettleFieldsProps {
 
 export function SettleFields({ idPrefix, today, paidAt, onPaidAtChange, dateMessage, method, onMethodChange, document, hideDateMethod = false }: SettleFieldsProps) {
   const { t } = useLanguage();
+  const methods = useIncomeMethods();
   return (
     <>
       {!hideDateMethod && (
@@ -56,7 +57,7 @@ export function SettleFields({ idPrefix, today, paidAt, onPaidAtChange, dateMess
             labelledBy={`${idPrefix}-method-label`}
             value={method}
             onChange={onMethodChange}
-            options={PAYMENT_METHODS.map((value) => ({ value, label: t(`hosted.payments.method.${value}`) }))}
+            options={methods.map((value) => ({ value, label: t(`hosted.payments.method.${value}`) }))}
           />
         </div>
         </>
