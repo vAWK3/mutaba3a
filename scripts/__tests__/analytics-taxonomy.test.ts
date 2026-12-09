@@ -148,6 +148,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.60.0': '52881784a3c444e07e79f13fa6699a871964a04ab8ef88879eb0a9656f2f7046',
   // MUT-1536: entries_sheet_opened.from gains grabber (the Capture bar's grabber opens the entries page).
   '2.61.0': '045ee83a6178f4e2a2310fd97a17f0472061d7b1cd2b2922a5501a003576d929',
+  // MUT-1566 (epic MUT-1530/MUT-1534): expenses_place_opened (place), customer_statement_opened (phone); receipt_email_sheet_opened `strip` marked retired on the phone's Expenses page.
+  '2.62.0': '89554f651b9f27632c828fd984c8f57d637a5291a124e2bb8cb168b612d1679f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -342,6 +344,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       business_profile_prompt_action: ['ios', 'android'],
       invoice_inbox_opened: ['ios', 'android'],
       issue_document_started: ['ios', 'android'],
+      // MUT-1566 (contract 2.62.0): the MUT-1534 clutter round.
+      expenses_place_opened: ['ios', 'android'],
+      customer_statement_opened: ['ios', 'android'],
       expense_view_opened: ['portal'],
       expense_paid_answered: ['portal', 'ios', 'android'],
       bill_term_days_changed: ['portal', 'ios', 'android'],

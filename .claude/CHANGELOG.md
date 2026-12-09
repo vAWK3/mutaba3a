@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Clutter round events in the contract (MUT-1566, contract 2.62.0)
+**Why:** MUT-1534's Expenses places block and customer-page statement button send events; the contract names them before any phone branch does.
+- Adds `expenses_place_opened {place: to_review | books_check | needs_receipt | bills}` and `customer_statement_opened` (phone only, no counts or amounts). `receipt_email_sheet_opened.from` `strip` is marked retired on the phone's Expenses page (kept for history). Version 2.62.0, sha pinned. No server, portal or API change.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
 ## 2026-12-09 — The Capture bar's grabber in the contract (MUT-1536, contract 2.61.0)
 **Why:** MUT-1536 puts a grabber on the phone's Capture bar that opens the entries (What you logged) as a page until MUT-1538's sheet ships.
 - `entries_sheet_opened.from` gains `grabber`. Version 2.61.0, sha pinned. No server, portal or API change.
