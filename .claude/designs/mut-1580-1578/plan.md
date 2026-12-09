@@ -35,7 +35,7 @@ Flag: `BUSINESS_DETAILS` (Terraform `business_details`, default false). The (i) 
 
 ## Fit with other plans
 
-- MUT-1584: no conflict (our ask is before issuing). Its "Issue a similar document" should pass `transfer` + `dueDays` into the drawer's `start` (noted on MUT-1584).
+- MUT-1584: Basel picked layout B (document first, bottom action bar). No conflict: our ask lives in `IssueDocumentDrawer`, which MUT-1584 leaves untouched (its Jira comment 16617). Under B the PDF is the page, so the printed transfer block and due date show there with no extra fact on the issued page. Its "Issue a similar document" should pass `transfer` + `dueDays` into the drawer's `start` (noted on MUT-1584).
 - MUT-1581: untouched; MUT-1580 builds after it (same file).
 - MUT-1605: MUT-1607 builds after it (same PDF renderer).
 - MUT-1577 can reuse `InfoToggleHint`.
