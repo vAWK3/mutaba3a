@@ -2216,7 +2216,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-setup-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .hp-ta-steps { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; counter-reset: ta; }
 .hp-ta-steps li { display: flex; align-items: center; gap: var(--space-3); counter-increment: ta; }
-.hp-ta-steps li::before { content: counter(ta); flex: none; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%; display: grid; place-items: center; background: var(--m-field-bg); color: var(--m-primary); font-weight: 600; }
+.hp-ta-steps li::before { content: counter(ta); flex: none; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%; display: grid; place-items: center; background: var(--accent-subtle); color: var(--on-accent-subtle); font-weight: 600; }
 .hp-setup-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .hp-setup-failed { display: grid; gap: var(--space-3); justify-items: start; }
 .hp-setup-card-art { display: block; margin-block-end: var(--space-3); }
@@ -3332,9 +3332,9 @@ div.hp-msg-row-main { cursor: default; }
 /* MUT-1610: an issued document's pages drawn on the page; the paper stays white in both themes. */
 .hp-pdf { display: grid; gap: var(--space-3); cursor: pointer; direction: ltr; }
 .hp-pdf:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 2px; }
-.hp-pdf-page canvas { display: block; background: #fff; border-radius: var(--radius-sm, 4px); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
-.hp-pdf-skeleton { background: #fff; border-radius: var(--radius-sm, 4px); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); animation: hp-pdf-pulse 1.4s ease-in-out infinite; }
-.hp-pdf-failed { cursor: default; justify-items: start; padding: var(--space-4); border: 1px solid var(--divider); border-radius: var(--radius-md, 8px); }
+.hp-pdf-page canvas { display: block; background: var(--qr-plate); border-radius: var(--radius-sm); box-shadow: var(--shadow-1); }
+.hp-pdf-skeleton { background: var(--qr-plate); border-radius: var(--radius-sm); box-shadow: var(--shadow-1); animation: hp-pdf-pulse 1.4s ease-in-out infinite; }
+.hp-pdf-failed { cursor: default; justify-items: start; padding: var(--space-4); border: 1px solid var(--divider); border-radius: var(--radius-md); }
 .hp-pdf-title { margin: 0; font-weight: 600; }
 @keyframes hp-pdf-pulse { 50% { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .hp-pdf-skeleton { animation: none; } }

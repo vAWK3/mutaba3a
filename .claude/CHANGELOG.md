@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Suite green after the MUT-1584 merge (fix/mut-1584-suite)
+**Why:** three test files failed on mac-main after the issued-document-page epic merged.
+- `eslint.config.js`: MUT-1610's pdf.js guard sat in its own `@typescript-eslint/no-restricted-imports` block that later blocks (Sentry SDK, portal) replaced, so the Sentry guard was lost under `src/pages/landing` and `src/components` (hosted-lint) and the pdf guard never applied in the portal. `PDFJS_PATTERN` (type imports allowed) is now part of each page-covering block; `src/hosted/components/pdf/**` gets its own block without it.
+- `src/hosted/hosted.css`: the `.hp-pdf` paper uses `--qr-plate` (white in both themes), `--radius-sm/md` and `--shadow-1`, no literals; `.hp-ta-steps li::before` (MUT-1581) uses `--accent-subtle` on `--on-accent-subtle`, which clears the contrast floor.
+- `src/styles/__tests__/direction.test.ts`: IssuedDocuments.tsx registered at ltr 2, auto 5 (the document page repeats the client name, cancel reason and allocation number).
+
 ## 2026-12-09 — The business's printed receiving account and "customers pay by transfer", server (MUT-1606, ADR-488)
 **Why:** invoices can't say where to transfer the money (MUT-1580/1578). Basel (2026-12-09) allowed the full details of the one bank account printed on invoices, never cards, never in logs or analytics: ADR-488 overrides ADR-482's last-4-only rule for that account only.
 - `payment_accounts` gains `bankName`, `branchCode`, `accountNumber`, `holderName`, `iban`, `onDocuments`; CHECKs keep the full details on the printed BANK account only, nothing on cards, never printed when archived, the number ending with the tail; one printed account per profile. Moving the mark, unmarking or archiving clears the old account's full details. `organizations.customersPayByTransfer` (null = not asked; BUSINESS only).
