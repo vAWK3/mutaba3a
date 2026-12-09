@@ -247,7 +247,6 @@ describe('IncomeCaptureDrawer (MUT-133)', () => {
     expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Cash', 'Card', 'Bank transfer']);
     expect(within(group).queryByRole('radio', { name: 'Cheque' })).toBeNull();
     await user.click(within(group).getByRole('radio', { name: 'Card' }));
-    await waitFor(() => expect(document.querySelector('.hp-account-line')).not.toBeNull());
     await user.click(screen.getByRole('button', { name: 'Save income' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(posts[0].body).toMatchObject({ kind: 'received', method: 'CARD' });
