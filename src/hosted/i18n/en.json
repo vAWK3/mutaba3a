@@ -842,7 +842,8 @@
         "TAX_INVOICE_RECEIPT": "Issue a tax invoice-receipt for this payment",
         "issued": "Document {number} issued.",
         "held": "The document wasn't issued yet. It is waiting in To issue.",
-        "failed": "The document couldn't be issued, so it is waiting in To issue."
+        "failed": "The document couldn't be issued, so it is waiting in To issue.",
+        "show": "Show"
       }
     },
     "settleClient": {

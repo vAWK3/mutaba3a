@@ -554,3 +554,19 @@ features:
       - The main button reads Record payment on the unpaid one and Download on the paid one, and the menu never repeats it
       - Print opens the print dialog on the PDF, View the PDF opens the viewer tab, Download saves the file
       - The bar shows the state chip and what is owed
+  - id: issued-record-payment
+    title: Record payment from the issued document opens the money pages' drawer, prefilled, and the status line updates (MUT-1591, epic MUT-1584)
+    tier: secondary
+    tickets: [MUT-1591]
+    # Behind the DOCUMENT_ACTIONS switch. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/RecordPaymentDrawer.tsx
+    steps:
+      - With document_actions on, open an unpaid tax invoice and choose Record payment
+      - Record a partial amount, then the rest
+      - Open an unpaid payment request and record its payment
+    expect:
+      - The drawer opens with what is owed in the amount; saving closes it and the status line reads Partly paid, then Paid
+      - A toast names the receipt with Show, which opens it
+      - The payment request gets the invoice-receipt that refers to it

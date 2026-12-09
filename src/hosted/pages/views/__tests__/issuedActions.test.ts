@@ -3,7 +3,7 @@ import { mainActionOf, menuOf, type ActionContext } from '../issuedActions';
 
 type Doc = Parameters<typeof mainActionOf>[0];
 const doc = (o: Partial<Doc> = {}): Doc => ({ docType: 'TAX_INVOICE', settlement: 'OPEN', outstanding: '1000.00', delivery: { state: 'SHARED', at: null, channel: null, to: null }, paymentRequest: null, ...o }) as Doc;
-const ctx = (o: Partial<ActionContext> = {}): ActionContext => ({ canIssue: true, canSend: false, online: true, canCredit: true, ...o });
+const ctx = (o: Partial<ActionContext> = {}): ActionContext => ({ canIssue: true, canSend: false, online: true, canRecordPayment: true, canCredit: true, ...o });
 const NOT_SENT = { state: 'NOT_SENT' as const, at: null, channel: null, to: null };
 
 /** MUT-1590, ux.md §5: one case per row of the main-button rule, first match wins. */
@@ -23,6 +23,10 @@ describe('mainActionOf', () => {
   it('6 owed gets Record payment, partly paid too', () => {
     expect(mainActionOf(doc(), ctx())).toBe('record_payment');
     expect(mainActionOf(doc({ settlement: 'PARTLY_PAID', outstanding: '10.00' }), ctx())).toBe('record_payment');
+  });
+  it('6 (off) no Owed, or a profile that issues elsewhere: Record payment is not offered', () => {
+    expect(mainActionOf(doc(), ctx({ canRecordPayment: false }))).toBe('download');
+    expect(menuOf(doc(), ctx({ canRecordPayment: false }))).not.toContain('record_payment');
   });
   it('7 nothing owed gets Download: paid, receipt, invoice-receipt, credit note', () => {
     expect(mainActionOf(doc({ settlement: 'PAID', outstanding: '0.00' }), ctx())).toBe('download');
