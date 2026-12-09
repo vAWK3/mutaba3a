@@ -50,7 +50,7 @@ alternatives (A/B/C, https://claude.ai/artifact/XnRdAQZbxCWr3bJ31dC985) are supe
    Owed / Name.
 5. Issue document stays a filled primary button at the head of Income on issuing profiles.
 
-**Still open for Basel (one decision item):** (a) R reset (recommended) or M remember; (b) Expenses
+**Decided by Basel (2026-12-09, inbox mut-1530-1209113502: all recommendations; ADR-487):** the recommended option of each of (a) R reset (recommended) or M remember; (b) Expenses
 badge All (recommended, keeps D3) or Shown; (c) the firm submitter's bar: Expenses · keypad · More
 (recommended) or the full firm set; (d) the personal bar layout: keypad stays centred with a wide
 More (recommended) or four equal items; (e) confirm the feed strip is the pick he remembers as "C".

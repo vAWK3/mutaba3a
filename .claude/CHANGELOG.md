@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Plan: phone and iPad navigation per profile kind (epic MUT-1530; docs only)
+**Why:** the phone bar ignored the profile kind, three "current profile" ideas disagreed, and the top-bar 3-dots menu held items with no home. Basel answered every open choice on 2026-12-09.
+- Plan, research, ux and wireframe (one design on the MUT-1536 "Bar Pages" wireframe) in `.claude/designs/mut-1530/`. ADR-487 (page profiles, top-bar chip, bar per profile kind).
+- Tickets: MUT-1537 (events), MUT-1535 (More), MUT-1531, MUT-1532, MUT-1536, MUT-1538, MUT-1533; build order in plan.md §3.
+**Files:** `.claude/designs/mut-1530/*`, `.claude/DECISIONS.md`, `.claude/CHANGELOG.md`.
+
 ## 2026-12-08 — Tips link their guides per surface (MUT-1522, epic MUT-1222)
 **Why:** every tip had `guideId: null`, so no tip offered Show me how although guides now exist for two of them.
 - `FEATURE_CATALOG` takes `guides` per surface instead of one `guideId`; the API sends a surface only a guide that surface has. Phone: scan → `scan-a-receipt`, bank texts → `share-a-bank-text`. Portal scan tip has none until MUT-1523; the phone's portal tip none until MUT-1524.
