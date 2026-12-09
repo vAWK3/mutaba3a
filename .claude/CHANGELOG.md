@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Plan: phone and iPad navigation per profile kind (epic MUT-1530; docs only)
+**Why:** the phone bar ignored the profile kind, three "current profile" ideas disagreed, and the top-bar 3-dots menu held items with no home. Basel answered every open choice on 2026-12-09.
+- Plan, research, ux and wireframe (one design on the MUT-1536 "Bar Pages" wireframe) in `.claude/designs/mut-1530/`. ADR-487 (page profiles, top-bar chip, bar per profile kind).
+- Tickets: MUT-1537 (events), MUT-1535 (More), MUT-1531, MUT-1532, MUT-1536, MUT-1538, MUT-1533; build order in plan.md §3.
+**Files:** `.claude/designs/mut-1530/*`, `.claude/DECISIONS.md`, `.claude/CHANGELOG.md`.
+
 ## 2026-12-09 — Clutter round events in the contract (MUT-1566, contract 2.62.0)
 **Why:** MUT-1534's Expenses places block and customer-page statement button send events; the contract names them before any phone branch does.
 - Adds `expenses_place_opened {place: to_review | books_check | needs_receipt | bills}` and `customer_statement_opened` (phone only, no counts or amounts). `receipt_email_sheet_opened.from` `strip` is marked retired on the phone's Expenses page (kept for history). Version 2.62.0, sha pinned. No server, portal or API change.

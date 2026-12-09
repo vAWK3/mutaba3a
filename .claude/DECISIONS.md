@@ -9305,3 +9305,27 @@ Basel's answers (inbox 2026-12-08): ask the income tax track too, as the step af
 3. **Books check R9** `tax-identity-missing`: one SUGGESTED finding per business profile whose state is not ANSWERED, only while `client_identity` is on; no records named, so it never fingerprints on data; the fix opens Business details (`OPEN_BUSINESS_DETAILS`). R8 is MUT-1362's.
 4. **One question:** where the type is answered, invoicing's Details step stops asking the dealer type and sends the answer's dealer type (PARTNERSHIP → LICENSED), keeping ADR-474 d2's single source.
 5. **Labels:** one label per concept; the combined field is «VAT file or company number», separate fields «Company number (ח.פ.)» and «ID number (ת.ז.)».
+
+## ADR-487: Phone page profiles: Capture records, each page browses its own profile, one top-bar chip switches both (MUT-1532, epic MUT-1530), 2026-12-09
+Number: renumber at merge if another branch took 487. Plan `.claude/designs/mut-1530/plan.md` §1b; wireframe https://claude.ai/artifact/XnRdAQZbxCWr3bJ31dC985 (v2, built on the MUT-1536 "Bar Pages" wireframe). Basel's answers, inbox item mut-1530-1209113502 (2026-12-09): all recommendations.
+
+**Context:** the phone had three unrelated "current profile" ideas: Capture's target, Recent's `activeProfileIdProvider` (which the top-bar 3-dots menu also read) and Receipts' `receiptsProfileIdProvider`. The bottom bar ignored the profile kind, and Recent's Income and Customers tabs showed no profile at all.
+
+**Decision:**
+1. **There is no global current profile.** Capture's profile is the recording profile. Each browsing page (Income, Expenses, Customers, the entries sheet, and the iPad Home feed card) has its own profile. Reports, Unsorted, reminders and the accountant desk stay cross-profile.
+2. **One switcher, the top-bar profile chip** (`ProfileChip`). It sits on the trailing edge of the top bar on Capture, on every page and in the sheet's header, and a tap opens the profile list (Personal first, role dot, check). On Capture the chip *is* the recording profile, with Unsorted and This profile in its list. Capture's pill under the amount is removed. **This overrides the 2026-11-20 rule "no profile pill in the header" (MUT-629 memory)** by Basel's word of 2026-12-09. `ActiveProfilePill` is deleted. The You pages (Account, Ways to log) carry no chip (ADR-472).
+3. **Reset (R):** a page opened from the bar starts on Capture's profile every time. A pick holds within the visit (detail and back), and a deep link or notification opens on the profile it names. The entries sheet starts on the profile of the entry its strip shows. `activeProfileIdProvider` and `receiptsProfileIdProvider` are retired for `pageProfileIdProvider(page)`.
+4. **The Expenses badge counts To review across all profiles** (keeps D3 of 2026-11-20). The Expenses chip's list shows each profile's count. One fetch: `receiptsToReviewByProfileProvider`, with the total as its sum.
+5. **The bar follows Capture's profile kind** (`kindOf`, one definition from `isPersonalBooks`; signed out counts as personal):
+   - Business and firm: Income · Expenses · keypad · Customers · More.
+   - Personal: Income · Expenses · keypad · More. The keypad stays centred and More takes the freed width. Income is hidden when the profile's income rules allow no Received.
+   - A firm submitter: Expenses · keypad · More.
+   - Unsorted keeps the default profile's bar.
+6. **The feed:** the Last saved strip above the bar opens the entries sheet (the MUT-1536 pick, Bar Pages option 1). iPad keeps the feed card beside Capture (MUT-968).
+
+**Alternatives rejected:**
+- One global profile (QuickBooks-style): Basel ruled it out, because cross-profile pages would lie.
+- A pill under each page title, a chip row of profiles, or a floating bottom pill (round 1): the top bar is where the portal and the person already look.
+- M "remember the last pick": less predictable, since Capture already resets to the default on every return.
+
+**Consequences:** phone only; no API change. Events (analytics contract, MUT-1537): `page_profile_switched {page, profile_kind}` and `profile_kind` on `nav_bar_opened`. QA specs that tap `capture-profile-pill`, `recent-segment-*` or `capture-more-*` move to the new keys within their tickets.

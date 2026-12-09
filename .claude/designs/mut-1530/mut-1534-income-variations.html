@@ -1,0 +1,413 @@
+<title>MTB3A Income Variations</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* MUT-1534 clutter audit. Layout: ranked findings down the page, each with evidence, a phone and an iPad
+   wireframe side by side, and an A/B/C switcher only where a real layout choice exists.
+   Tokens = the phone's MColors (light and dark), as in the MUT-1530 wireframe v3. Icons = assets/icons/source only. */
+:root {
+  --canvas:#FCF6ED; --surface:#FFFCF7; --line:#E6E2ED; --field:#F4F2FB; --ink:#392F4B; --ink2:#564E68;
+  --primary:#795DBA; --fill:#5E439E; --on-primary:#FDF8F0; --lav:#E0D7FF; --lav-ink:#4D387E;
+  --mint:#BAEBD4; --mint-ink:#00513E; --rose:#FFCED5; --rose-ink:#742B35; --butter:#F6E8B3; --butter-ink:#67450A;
+  --page:#EFE9F4; --frame:#1c1726; --glass:rgba(255,252,247,.86); --shadow:0 6px 24px rgba(57,47,75,.14);
+  --cut:#9b2c3c; --cut-bg:#FFE3E8;
+  --sans:"IBM Plex Sans Arabic",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --fill:#BCA9F7; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+  --page:#1A1422; --frame:#0d0a12; --glass:rgba(46,39,60,.88); --shadow:0 6px 24px rgba(0,0,0,.45);
+  --cut:#FFC2CB; --cut-bg:#4a2730; color-scheme:dark } }
+:root[data-theme="dark"] {
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --fill:#BCA9F7; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+  --page:#1A1422; --frame:#0d0a12; --glass:rgba(46,39,60,.88); --shadow:0 6px 24px rgba(0,0,0,.45);
+  --cut:#FFC2CB; --cut-bg:#4a2730; color-scheme:dark }
+* { box-sizing:border-box; }
+body { background:var(--page); color:var(--ink); font-family:var(--sans); font-size:14.5px; line-height:1.55; margin:0;
+  padding-block:0 56px; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top, 0px); z-index:30; background:var(--page); }
+button { font:inherit; color:inherit; }
+button:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+.wrap { max-width:1180px; margin:0 auto; }
+header.top { padding:22px 0 6px; }
+h1 { font-size:26px; margin:0; letter-spacing:-.01em; text-wrap:balance; }
+.meta { color:var(--ink2); font-size:13px; margin:4px 0 0; }
+.bar { position:sticky; top:env(safe-area-inset-top, 0px); z-index:20; background:var(--page); display:flex; flex-wrap:wrap; gap:8px 16px; padding:10px 0; border-bottom:1px solid var(--line); }
+.grp { display:flex; align-items:center; gap:6px; }
+.grp > span { font-size:11px; text-transform:uppercase; letter-spacing:.07em; color:var(--ink2); }
+.seg { display:inline-flex; background:var(--surface); border:1px solid var(--line); border-radius:999px; padding:2px; }
+.seg button { border:0; background:transparent; color:var(--ink2); padding:4px 12px; border-radius:999px; cursor:pointer; font-size:13px; min-height:30px; }
+.seg button[aria-pressed="true"] { background:var(--lav); color:var(--lav-ink); font-weight:600; }
+.lead { max-width:72ch; margin:18px 0 8px; }
+.lead p { margin:0 0 8px; }
+h2 { font-size:19px; margin:34px 0 10px; text-wrap:balance; }
+.tw { overflow-x:auto; background:var(--surface); border:1px solid var(--line); border-radius:14px; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th, td { text-align:start; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--ink2); font-weight:500; white-space:nowrap; }
+tr:last-child td { border-bottom:0; }
+td.n { font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.heat { display:inline-block; min-width:26px; text-align:center; border-radius:6px; padding:0 5px; font-family:var(--mono); }
+.h3 { background:var(--rose); color:var(--rose-ink); } .h2 { background:var(--butter); color:var(--butter-ink); } .h1 { background:var(--mint); color:var(--mint-ink); }
+.find { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:18px; margin:16px 0; }
+.find-h { display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; }
+.rank { font-family:var(--mono); font-size:13px; color:var(--lav-ink); background:var(--lav); border-radius:8px; padding:1px 8px; }
+.find h3 { margin:0; font-size:18px; }
+.size { font-size:12px; color:var(--ink2); }
+.cols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px; margin-top:10px; }
+@media (max-width:860px){ .cols { grid-template-columns:minmax(0,1fr); } }
+.cols h4 { font-size:12px; text-transform:uppercase; letter-spacing:.07em; color:var(--ink2); margin:0 0 4px; font-weight:500; }
+.cols ul { margin:0; padding-inline-start:18px; }
+.cols li { margin:3px 0; }
+.rec { background:var(--mint); color:var(--mint-ink); border-radius:12px; padding:8px 12px; margin-top:12px; font-size:13.5px; }
+.note { background:var(--field); border-radius:12px; padding:8px 12px; margin-top:12px; font-size:13px; color:var(--ink2); }
+.alts { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0 4px; }
+.alts button { border:1px solid var(--line); background:var(--canvas); border-radius:10px; padding:6px 12px; cursor:pointer; font-size:13px; text-align:start; }
+.alts button[aria-pressed="true"] { border-color:var(--primary); background:var(--lav); color:var(--lav-ink); font-weight:600; }
+.alts .tag { font-size:10.5px; background:var(--mint); color:var(--mint-ink); border-radius:999px; padding:0 6px; margin-inline-start:6px; }
+.altdesc { font-size:13px; color:var(--ink2); margin:4px 0 0; min-height:2.6em; }
+.stage { display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start; margin-top:12px; }
+.stage .lbl { font-size:11px; text-transform:uppercase; letter-spacing:.07em; color:var(--ink2); margin-bottom:4px; }
+.stage > div { min-width:0; max-width:100%; }
+.devscroll { overflow-x:auto; max-width:100%; }
+.cut { background:var(--cut-bg); color:var(--cut); text-decoration:line-through; border-radius:4px; padding:0 4px; }
+
+/* ---------- device wireframes ---------- */
+.dev { background:var(--canvas); border:8px solid var(--frame); color:var(--ink); position:relative; overflow:hidden; display:flex; flex-direction:column; font-size:13px; }
+.dev.phone { width:300px; height:610px; border-radius:38px; }
+.dev.pad { width:620px; height:430px; border-radius:22px; flex-direction:row; }
+.pad .pane { display:flex; flex-direction:column; min-width:0; }
+.pad .pane.list { width:250px; border-inline-end:1px solid var(--line); }
+.pad .pane.det { flex:1; background:var(--surface); }
+.sb { height:26px; flex:none; }
+.tb { flex:none; height:44px; display:flex; align-items:center; gap:4px; padding:0 8px; }
+.tb .sp { flex:1; }
+.tb .t { font-weight:700; font-size:16px; }
+.ib { width:36px; height:36px; display:grid; place-items:center; border-radius:10px; color:var(--fill); flex:none; }
+.pchip { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 8px 0 10px; border-radius:17px; font-weight:600; font-size:12.5px; max-width:150px; }
+.pchip .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dot { width:8px; height:8px; border-radius:50%; background:var(--mint-ink); flex:none; display:inline-block; }
+.glass { background:var(--glass); border:1px solid var(--line); box-shadow:var(--shadow); }
+.ico { width:20px; height:20px; display:inline-block; flex:none; }
+.ico svg { width:100%; height:100%; display:block; }
+.ico.s16 { width:16px; height:16px; } .ico.s14 { width:14px; height:14px; }
+[dir="rtl"] .mir { transform:scaleX(-1); }
+.body { flex:1; overflow:hidden; padding:0 12px; display:flex; flex-direction:column; gap:8px; }
+.chips { display:flex; gap:6px; overflow:hidden; flex:none; }
+.chip { flex:none; height:30px; padding:0 11px; border-radius:15px; background:var(--field); display:inline-flex; align-items:center; gap:4px; font-size:12px; white-space:nowrap; }
+.chip.on { background:var(--lav); color:var(--lav-ink); font-weight:600; }
+.chip.link { background:transparent; border:1px solid var(--line); }
+.segc { display:flex; background:var(--field); border-radius:10px; padding:2px; flex:none; }
+.segc span { flex:1; text-align:center; padding:5px 4px; border-radius:8px; font-size:12px; white-space:nowrap; }
+.segc span.on { background:var(--surface); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.btn { height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center; gap:6px; font-weight:600; font-size:13px; flex:none; }
+.btn.fill { background:var(--fill); color:var(--on-primary); }
+.btn.tonal { background:var(--lav); color:var(--lav-ink); }
+.btn.out { border:1px solid var(--line); }
+.btn.dis { opacity:.38; }
+.row2 { display:flex; gap:8px; }
+.row2 > * { flex:1; }
+.strip { flex:none; border-radius:12px; padding:8px 10px; display:flex; align-items:center; gap:8px; font-size:12px; }
+.strip.warn { background:var(--butter); color:var(--butter-ink); }
+.strip.lav { background:var(--lav); color:var(--lav-ink); }
+.strip.plain { background:var(--field); }
+.strip .sp { flex:1; min-width:0; }
+.card { flex:none; border:1px solid var(--line); background:var(--surface); border-radius:14px; padding:10px; font-size:12px; }
+.list { border:1px solid var(--line); background:var(--surface); border-radius:12px; overflow:hidden; flex:none; }
+.li { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--line); min-height:44px; }
+.li:last-child { border-bottom:0; }
+.li .sp { flex:1; min-width:0; }
+.li .a { font-family:var(--mono); font-size:12.5px; direction:ltr; unicode-bidi:isolate; }
+.li .s { font-size:11px; color:var(--ink2); }
+.li.sel { background:var(--lav); }
+.tag2 { font-size:10.5px; padding:1px 6px; border-radius:6px; white-space:nowrap; }
+.tag2.over { background:var(--rose); color:var(--rose-ink); } .tag2.due { background:var(--butter); color:var(--butter-ink); } .tag2.rev { background:var(--lav); color:var(--lav-ink); }
+.cnt { font-family:var(--mono); font-size:11px; background:var(--lav); color:var(--lav-ink); border-radius:8px; padding:0 6px; }
+.sectl { font-size:11px; color:var(--ink2); padding:2px 2px 0; }
+.bottom { flex:none; padding:8px 12px 18px; display:flex; flex-direction:column; gap:6px; }
+.navbar { margin:0 12px 16px; height:52px; border-radius:26px; display:flex; align-items:center; justify-content:space-around; flex:none; }
+.navbar span { display:flex; flex-direction:column; align-items:center; font-size:10px; gap:1px; color:var(--ink2); }
+.navbar span.on { color:var(--fill); }
+.sheet { position:absolute; inset:auto 0 0 0; background:var(--surface); border-radius:22px 22px 0 0; padding:8px 14px 24px; box-shadow:0 -8px 30px rgba(0,0,0,.18); }
+.scrim { position:absolute; inset:0; background:rgba(34,27,45,.3); }
+.grab { width:36px; height:5px; border-radius:3px; background:var(--line); margin:0 auto 10px; }
+.amount { font-family:var(--mono); font-size:44px; text-align:center; direction:ltr; }
+.keys { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; padding:0 18px; flex:none; }
+.keys span { height:40px; display:grid; place-items:center; font-family:var(--mono); font-size:20px; }
+.empty { flex:1; display:grid; place-items:center; color:var(--ink2); font-size:12.5px; }
+.bal { font-family:var(--mono); font-size:26px; direction:ltr; unicode-bidi:isolate; }
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+.tag2.ok { background:var(--mint); color:var(--mint-ink); }
+.num { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+.tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; flex:none; }
+.tile { border:1px solid var(--line); background:var(--surface); border-radius:12px; padding:8px; display:flex; flex-direction:column; gap:4px; font-size:11.5px; min-height:68px; }
+.rail { display:flex; gap:6px; overflow:hidden; flex:none; }
+.dcard { flex:none; width:96px; border:1px solid var(--line); background:var(--surface); border-radius:12px; padding:7px; display:flex; flex-direction:column; gap:3px; font-size:11px; }
+.dcard.sel { background:var(--lav); }
+.dcard.more { justify-content:center; align-items:center; flex-direction:row; color:var(--fill); width:84px; }
+</style>
+<div class="wrap" id="app">
+  <header class="top">
+    <h1 id="h1"></h1>
+    <p class="meta" id="meta"></p>
+  </header>
+  <div class="bar" role="toolbar">
+    <div class="grp"><span id="l-lang"></span><div class="seg" id="seg-lang">
+      <button data-v="ar" aria-pressed="true">العربية</button><button data-v="en" aria-pressed="false">English</button></div></div>
+    <div class="grp"><span id="l-kind"></span><div class="seg" id="seg-kind"><button data-v="issuing" aria-pressed="true"></button><button data-v="elsewhere" aria-pressed="false"></button><button data-v="personal" aria-pressed="false"></button></div></div>
+    <div class="grp"><span id="l-theme"></span><div class="seg" id="seg-theme">
+      <button data-v="system" aria-pressed="true">Auto</button><button data-v="light" aria-pressed="false">Light</button><button data-v="dark" aria-pressed="false">Dark</button></div></div>
+  </div>
+  <main id="main"></main>
+</div>
+<script>
+(function () {
+'use strict';
+var ICONS = {"back": "<path d=\"M15 12H5m6-6-6 6 6 6\"/>\n  <circle id=\"nuqta\" cx=\"19.5\" cy=\"12\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "expand": "<path d=\"M6 10l6 6 6-6\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"5\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "chevron": "<path d=\"M10 5l7 7-7 7\"/><circle id=\"nuqta\" cx=\"5\" cy=\"12\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "search": "<circle id=\"circle\" cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/>\n  <path id=\"handle\" d=\"M15.5 15.5L20 20\"/>\n  <circle id=\"nuqta\" cx=\"8.5\" cy=\"8.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>", "add": "<path d=\"M12 5v14M5 12h9\"/><circle id=\"nuqta\" cx=\"18.5\" cy=\"12\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "receipt": "<path id=\"paper\" d=\"M5 3h14v18l-2.3-1.5L14.3 21 12 19.5 9.7 21l-2.4-1.5L5 21z\"></path><path id=\"lines\" d=\"M9 8h6M9 12h6M9 16h2\"></path><circle id=\"nuqta\" cx=\"15\" cy=\"16\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"></circle>", "bill": "<path id=\"sheet\" d=\"M7 2.5h10a2 2 0 0 1 2 2V13a2 2 0 0 0 0 4v2.5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V17a2 2 0 0 0 0-4V4.5a2 2 0 0 1 2-2z\"/>\n  <path id=\"lines\" d=\"M8.5 7h7M10 10.5h4\"/>\n  <path id=\"due\" d=\"M9 15h.01M12 15h.01M15 15h.01\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"18.6\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/>", "upload": "<path id=\"tray\" d=\"M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3\"></path><path id=\"arrow\" d=\"M12 3v8M7 8l5-5 5 5\"></path><circle id=\"nuqta\" cx=\"12\" cy=\"15\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"></circle>", "attach": "<path d=\"M20 11.5l-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15 7\"/>\n  <circle id=\"nuqta\" cx=\"19.5\" cy=\"4.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>", "file": "<path id=\"page\" d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z\"></path><path id=\"corner\" d=\"M14 3v5h5\"></path><circle id=\"nuqta\" cx=\"12\" cy=\"14.5\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"></circle>", "share": "<path id=\"box\" d=\"M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2\"></path><path id=\"arrow\" d=\"M12 3v11M8 7l4-4 4 4\"></path><circle id=\"nuqta\" cx=\"12\" cy=\"17.6\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"></circle>", "check": "<path id=\"long-stroke\" d=\"M8.5 16.5L19 6\"/><circle id=\"nuqta\" cx=\"5\" cy=\"13\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "keypad": "<rect id=\"body\" x=\"3\" y=\"1.5\" width=\"18\" height=\"21\" rx=\"3\"/>\n  <path id=\"keys\" d=\"M8 6.5h.01M12 6.5h.01M16 6.5h.01M8 11h.01M12 11h.01M16 11h.01M8 15.5h.01M12 15.5h.01M16 15.5h.01\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"19\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>", "income": "<path d=\"M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6M12 6v16\"></path><circle id=\"nuqta\" cx=\"12\" cy=\"2.8\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"></circle>", "expense": "<path d=\"M5 12h10\"></path><circle id=\"nuqta\" cx=\"19\" cy=\"12\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"></circle>", "people": "<g id=\"head-1\"><circle cx=\"9\" cy=\"8\" r=\"3.5\"></circle><path d=\"M3 20a6 6 0 0 1 12 0\"></path></g><g id=\"head-2\"><circle id=\"nuqta\" cx=\"17.5\" cy=\"9\" r=\"2.2\" fill=\"currentColor\" stroke=\"none\"></circle><path d=\"M17.5 14a4.5 4.5 0 0 1 4 6\"></path></g>", "special": "<path id=\"star\" d=\"M12 7.5Q13 13.2 18.5 14.5Q13 15.8 12 21.5Q11 15.8 5.5 14.5Q11 13.2 12 7.5Z\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"3.2\" r=\"1.8\" fill=\"currentColor\" stroke=\"none\"/>", "books-check": "<path id=\"slip-back\" d=\"M14 7V4.5A1.5 1.5 0 0 0 12.5 3h-8A1.5 1.5 0 0 0 3 4.5V17l1.75-1.2L6.5 17l1.75-1.2L10 17\"/><g id=\"slip-front\"><path d=\"M10 7h11v14l-1.83-1.2L17.33 21l-1.83-1.2L13.67 21l-1.84-1.2L10 21z\"/><path d=\"M13.5 10.5h4\"/></g><g id=\"tick\"><path d=\"M15 17.5l3.5-4\"/><circle cx=\"13\" cy=\"15.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/></g>", "email-in": "<rect id=\"envelope\" x=\"6\" y=\"4\" width=\"12\" height=\"9\" rx=\"2.5\"></rect><path id=\"flap\" d=\"M6.8 5.3L12 9l5.2-3.7\"></path><path id=\"tray\" d=\"M3 11v7a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-7\"></path><circle id=\"nuqta\" cx=\"12\" cy=\"17.2\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"></circle>", "close": "<path id=\"stroke-1\" d=\"M6 6l12 12\"/><path id=\"stroke-2\" d=\"M18 6l-4.5 4.5\"/><circle id=\"nuqta\" cx=\"7.5\" cy=\"16.5\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "info": "<circle id=\"circle\" cx=\"12\" cy=\"12\" r=\"9\"></circle><path id=\"mark\" d=\"M12 11v5.5\"></path><circle id=\"nuqta\" cx=\"12\" cy=\"7.5\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"></circle>", "convert": "<path d=\"M3 10a9 9 0 0 1 16.5-3.5M21 14a9 9 0 0 1-16.5 3.5M20 3v4h-4M4 21v-4h4\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"12\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/>", "trip": "<rect id=\"body\" x=\"5\" y=\"7\" width=\"14\" height=\"13\" rx=\"2.5\"/>\n  <path id=\"handle\" d=\"M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"13.5\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "settings": "<path id=\"teeth\" d=\"M10.43 5.18L10.68 2.59L13.32 2.59L13.57 5.18A7 7 0 0 1 15.71 6.06L17.72 4.41L19.59 6.28L17.94 8.29A7 7 0 0 1 18.82 10.43L21.41 10.68L21.41 13.32L18.82 13.57A7 7 0 0 1 17.94 15.71L19.59 17.72L17.72 19.59L15.71 17.94A7 7 0 0 1 13.57 18.82L13.32 21.41L10.68 21.41L10.43 18.82A7 7 0 0 1 8.29 17.94L6.28 19.59L4.41 17.72L6.06 15.71A7 7 0 0 1 5.18 13.57L2.59 13.32L2.59 10.68L5.18 10.43A7 7 0 0 1 6.06 8.29L4.41 6.28L6.28 4.41L8.29 6.06A7 7 0 0 1 10.43 5.18Z\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"12\" r=\"2.4\" fill=\"currentColor\" stroke=\"none\"/>", "account": "<circle id=\"circle\" cx=\"12\" cy=\"12\" r=\"9\"/><path id=\"shoulders\" d=\"M7.2 18.3a5.5 5 0 0 1 9.6 0\"/><circle id=\"nuqta\" cx=\"12\" cy=\"9.5\" r=\"2.4\" fill=\"currentColor\" stroke=\"none\"/>", "person": "<circle id=\"nuqta\" cx=\"12\" cy=\"7.5\" r=\"3.2\" fill=\"currentColor\" stroke=\"none\"></circle><path d=\"M5 20.5a7 7 0 0 1 14 0\"></path>", "grid": "<rect id=\"sq-1\" x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"></rect><rect id=\"sq-2\" x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"></rect><rect id=\"sq-3\" x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"2\"></rect><circle id=\"nuqta\" cx=\"17.5\" cy=\"17.5\" r=\"2.6\" fill=\"currentColor\" stroke=\"none\"></circle>", "pending": "<path id=\"glass\" d=\"M6 2h12M6 22h12M7 2v3.5a5 5 0 0 0 2.5 4.3L12 12l2.5-2.2A5 5 0 0 0 17 5.5V2M7 22v-3.5a5 5 0 0 1 2.5-4.3L12 12l2.5 2.2a5 5 0 0 1 2.5 4.3V22\"></path><circle id=\"nuqta\" cx=\"12\" cy=\"18.3\" r=\"1.7\" fill=\"currentColor\" stroke=\"none\"></circle>", "inbox": "<path id=\"tray\" d=\"M3 13l3-8h12l3 8v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>\n  <path id=\"flap\" d=\"M3 13h5l1.5 2.5h5L16 13h5\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"9\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>"};
+var HEAD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+function ico(n, c) { return '<span class="ico ' + (c || '') + '">' + HEAD + ICONS[n] + '</svg></span>'; }
+
+var lang = 'ar', alt = 'V1', kind = 'issuing';
+try { lang = localStorage.getItem('mut1534-lang') || 'ar'; } catch (e) {}
+
+/* Existing app strings only (app_ar.arb / app_en.arb keys in comments on the build ticket). */
+var W = {
+  ar: { prof:'استوديو رنا', personal:'شخصي', inc:'الدخل', docs:'المستندات', issue:'إصدار مستند', toIssue:'للإصدار', fromSys:'من نظامك',
+    owed:'المستحق', received:'المستلَم', all:'الكل', over:'متأخر', due:'مستحق', settled:'مسدّد', part:'مستلَم جزئيًا', more:'عرض المزيد',
+    recPay:'تسجيل دفعة', issueS:'إصدار', ti:'فاتورة ضريبية', tir:'فاتورة ضريبية وإيصال', rc:'إيصال', cn:'إشعار دائن', invoices:'الفواتير' },
+  en: { prof:'Rana Studio', personal:'Personal', inc:'Income', docs:'Documents', issue:'Issue a document', toIssue:'To issue', fromSys:'From your system',
+    owed:'Owed', received:'Received', all:'All', over:'Overdue', due:'Due', settled:'Settled', part:'Partly received', more:'Show more',
+    recPay:'Record payment', issueS:'Issue', ti:'Tax invoice', tir:'Tax invoice-receipt', rc:'Receipt', cn:'Credit note', invoices:'Invoices' }
+};
+var D = {
+  ar: { docs:[['ti','1042','شركة النور','₪3,400','over'],['tir','1041','مطعم الحارة','₪1,200','settled'],['ti','1040','عيادة سلام','₪850','due'],['rc','1039','مكتب الفجر','₪600','settled']],
+        inc:[['شركة النور','₪3,400','over'],['مطعم الحارة','₪1,200','due'],['عيادة سلام','₪850','due']],
+        rec:[['مطعم الحارة','₪1,200'],['مكتب الفجر','₪600']] },
+  en: { docs:[['ti','1042','Al-Nour Co.','₪3,400','over'],['tir','1041','Hara Restaurant','₪1,200','settled'],['ti','1040','Salam Clinic','₪850','due'],['rc','1039','Al-Fajr Office','₪600','settled']],
+        inc:[['Al-Nour Co.','₪3,400','over'],['Hara Restaurant','₪1,200','due'],['Salam Clinic','₪850','due']],
+        rec:[['Hara Restaurant','₪1,200'],['Al-Fajr Office','₪600']] }
+};
+function L() { return W[lang]; }
+function dir() { return lang === 'ar' ? 'rtl' : 'ltr'; }
+var issues = function () { return kind === 'issuing'; };
+var hasDocs = function () { return kind !== 'personal'; };
+
+function topbar(title, o) {
+  o = o || {}; var w = L();
+  var dotc = kind === 'personal' ? 'background:var(--primary)' : '';
+  return '<div class="sb"></div><div class="tb">' + (o.noBack ? '' : '<span class="ib">' + ico('back', 'mir') + '</span>') +
+    '<span class="t">' + title + '</span><span class="sp"></span>' +
+    (o.noChip ? '' : '<span class="pchip glass"><span class="dot" style="' + dotc + '"></span><span class="nm">' + (kind === 'personal' ? w.personal : w.prof) + '</span>' + ico('expand', 's16') + '</span>') + '</div>';
+}
+function phone(inner) { return '<div class="dev phone" dir="' + dir() + '">' + inner + '</div>'; }
+function pad(list, det) { return '<div class="dev pad" dir="' + dir() + '"><div class="pane list">' + list + '</div><div class="pane det">' + det + '</div></div>'; }
+function chev() { return ico('chevron', 's14 mir'); }
+function cnt(n) { return '<span class="cnt">' + n + '</span>'; }
+function issueBtn() { return issues() ? '<div class="btn fill">' + ico('add', 's16') + L().issue + '</div>' : ''; }
+
+function docRows(n, sel) {
+  var w = L();
+  return '<div class="list">' + D[lang].docs.slice(0, n).map(function (d, i) {
+    return '<div class="li' + (sel && i === 0 ? ' sel' : '') + '">' + ico('file', 's16') + '<span class="sp">' + w[d[0]] + ' <span class="s num">' + d[1] + '</span><div class="s">' + d[2] + '</div></span>' +
+      '<span class="tag2 ' + (d[4] === 'settled' ? 'ok' : d[4]) + '">' + w[d[4]] + '</span><span class="a">' + d[3] + '</span></div>';
+  }).join('') + '</div>';
+}
+function incRows(sel) {
+  var w = L();
+  if (kind === 'personal') return '<div class="list">' + D[lang].rec.map(function (r, i) { return '<div class="li' + (sel && i === 0 ? ' sel' : '') + '"><span class="sp">' + r[0] + '</span><span class="a">+' + r[1] + '</span></div>'; }).join('') + '</div>';
+  return '<div class="list">' + D[lang].inc.map(function (x, i) {
+    return '<div class="li' + (sel && i === 0 ? ' sel' : '') + '"><span class="sp">' + x[0] + '</span><span class="tag2 ' + x[2] + '">' + w[x[2]] + '</span><span class="a">' + x[1] + '</span></div>';
+  }).join('') + '</div>';
+}
+function incSeg(onAll) {
+  var w = L();
+  if (kind === 'personal') return '';
+  return '<div class="segc"><span class="on">' + w.owed + '</span><span>' + w.received + '</span><span>' + w.all + '</span></div>';
+}
+function placeChips() {
+  var w = L(); var s = '';
+  if (issues()) s += '<span class="chip link">' + w.toIssue + ' ' + cnt(2) + chev() + '</span>';
+  s += '<span class="chip link">' + w.fromSys + ' ' + cnt(3) + chev() + '</span>';
+  return '<div class="chips">' + s + '</div>';
+}
+function docDetail() {
+  var w = L(), d = D[lang].docs[0];
+  return topbar('', { noBack: true, noChip: true }) + '<div class="body"><b style="font-size:15px">' + w[d[0]] + ' <span class="num">' + d[1] + '</span></b><div class="s">' + d[2] + '</div><div class="bal">' + d[3] + '</div>' +
+    '<span class="tag2 over" style="align-self:flex-start">' + w.over + '</span><div class="row2"><div class="btn fill">' + w.recPay + '</div><div class="btn out" style="flex:.35">' + ico('share', 's16') + '</div></div></div>';
+}
+function incDetail() {
+  var w = L(), x = D[lang].inc[0];
+  if (kind === 'personal') { var r = D[lang].rec[0]; return topbar('', { noBack: true, noChip: true }) + '<div class="body"><b style="font-size:15px">' + r[0] + '</b><div class="bal">+' + r[1] + '</div></div>'; }
+  return topbar('', { noBack: true, noChip: true }) + '<div class="body"><b style="font-size:15px">' + x[0] + '</b><div class="bal">' + x[1] + '</div><span class="tag2 over" style="align-self:flex-start">' + w.over + '</span>' +
+    '<div class="row2"><div class="btn fill">' + w.recPay + '</div>' + (issues() ? '<div class="btn tonal">' + w.issueS + '</div>' : '') + '</div></div>';
+}
+function personalPage(ipad) {
+  var w = L();
+  if (ipad) return pad(topbar(w.inc, { noChip: true }) + '<div class="body">' + incRows(true) + '</div>', incDetail());
+  return phone(topbar(w.inc) + '<div class="body">' + incRows(false) + '</div>');
+}
+
+/* ---------- the variants ---------- */
+var V = {
+  V1: { /* Two tabs, Documents first */
+    phone: function () {
+      var w = L();
+      return phone(topbar(w.inc) + '<div class="body"><div class="segc"><span class="on">' + w.docs + '</span><span>' + w.inc + '</span></div>' +
+        issueBtn() + placeChips() + docRows(4) + '</div>');
+    },
+    pad: function () {
+      var w = L();
+      return pad(topbar(w.inc, { noChip: true }) + '<div class="body"><div class="segc"><span class="on">' + w.docs + '</span><span>' + w.inc + '</span></div>' + issueBtn() + placeChips() + docRows(3, true) + '</div>', docDetail());
+    },
+    second: function () {
+      var w = L();
+      return phone(topbar(w.inc) + '<div class="body"><div class="segc"><span>' + w.docs + '</span><span class="on">' + w.inc + '</span></div>' + incSeg() + incRows(false) + '</div>');
+    }
+  },
+  V2: { /* Stacked: Documents section, then Income section */
+    phone: function () {
+      var w = L();
+      return phone(topbar(w.inc) + '<div class="body">' + issueBtn() +
+        '<div class="sectl">' + w.docs + '</div><div class="list">' +
+        (issues() ? '<div class="li"><span class="sp">' + w.toIssue + '</span>' + cnt(2) + chev() + '</div>' : '') +
+        '<div class="li"><span class="sp">' + w.fromSys + '</span>' + cnt(3) + chev() + '</div>' +
+        '<div class="li">' + ico('file', 's16') + '<span class="sp">' + w[D[lang].docs[0][0]] + ' <span class="s num">' + D[lang].docs[0][1] + '</span></span><span class="a">' + D[lang].docs[0][3] + '</span></div>' +
+        '<div class="li"><span class="sp" style="color:var(--fill)">' + w.docs + '</span>' + chev() + '</div></div>' +
+        '<div class="sectl">' + w.inc + '</div>' + incSeg() + incRows(false) + '</div>');
+    },
+    pad: function () {
+      var w = L();
+      return pad(topbar(w.inc, { noChip: true }) + '<div class="body">' + issueBtn() + '<div class="sectl">' + w.docs + '</div><div class="list">' +
+        (issues() ? '<div class="li"><span class="sp">' + w.toIssue + '</span>' + cnt(2) + chev() + '</div>' : '') +
+        '<div class="li"><span class="sp">' + w.fromSys + '</span>' + cnt(3) + chev() + '</div><div class="li sel"><span class="sp">' + w.docs + '</span>' + chev() + '</div></div>' +
+        '<div class="sectl">' + w.inc + '</div>' + incSeg() + incRows(false) + '</div>',
+        topbar(w.docs, { noBack: true, noChip: true }) + '<div class="body">' + docRows(4) + '</div>');
+    }
+  },
+  V3: { /* One list of documents with their payment state */
+    phone: function () {
+      var w = L();
+      return phone(topbar(w.inc) + '<div class="body">' + issueBtn() +
+        (issues() ? '<div class="strip lav"><span class="sp">' + w.toIssue + '</span>' + cnt(2) + chev() + '</div>' : '') +
+        '<div class="chips"><span class="chip on">' + w.all + '</span><span class="chip">' + w.owed + '</span><span class="chip">' + w.settled + '</span><span class="chip link">' + w.fromSys + ' ' + cnt(3) + '</span></div>' +
+        docRows(4) + '</div>');
+    },
+    pad: function () {
+      var w = L();
+      return pad(topbar(w.inc, { noChip: true }) + '<div class="body">' + issueBtn() + (issues() ? '<div class="strip lav"><span class="sp">' + w.toIssue + '</span>' + cnt(2) + chev() + '</div>' : '') +
+        '<div class="chips"><span class="chip on">' + w.all + '</span><span class="chip">' + w.owed + '</span><span class="chip">' + w.settled + '</span></div>' + docRows(3, true) + '</div>', docDetail());
+    }
+  },
+  V4: { /* Three place tiles, then Income */
+    phone: function () {
+      var w = L();
+      function tile(label, n, ic) { return '<div class="tile">' + ico(ic, 's16') + '<span>' + label + '</span>' + (n ? cnt(n) : '<span class="cnt" style="visibility:hidden">0</span>') + '</div>'; }
+      return phone(topbar(w.inc) + '<div class="body">' + issueBtn() + '<div class="tiles">' +
+        (issues() ? tile(w.toIssue, 2, 'pending') : '') + tile(w.docs, 0, 'file') + tile(w.fromSys, 3, 'inbox') + '</div>' +
+        incSeg() + incRows(false) + '</div>');
+    },
+    pad: function () {
+      var w = L();
+      function tile(label, n, ic) { return '<div class="tile">' + ico(ic, 's16') + '<span>' + label + '</span>' + (n ? cnt(n) : '<span class="cnt" style="visibility:hidden">0</span>') + '</div>'; }
+      return pad(topbar(w.inc, { noChip: true }) + '<div class="body">' + issueBtn() + '<div class="tiles">' + (issues() ? tile(w.toIssue, 2, 'pending') : '') + tile(w.docs, 0, 'file') + tile(w.fromSys, 3, 'inbox') + '</div>' +
+        incSeg() + incRows(true) + '</div>', incDetail());
+    }
+  },
+  V5: { /* Recent documents rail, then Income */
+    phone: function () {
+      var w = L();
+      var rail = '<div class="rail">' + D[lang].docs.slice(0, 3).map(function (d) {
+        return '<div class="dcard"><span class="s">' + w[d[0]] + ' <span class="num">' + d[1] + '</span></span><b class="num" style="direction:ltr">' + d[3] + '</b><span class="tag2 ' + (d[4] === 'settled' ? 'ok' : d[4]) + '">' + w[d[4]] + '</span></div>';
+      }).join('') + '<div class="dcard more">' + w.docs + chev() + '</div></div>';
+      return phone(topbar(w.inc) + '<div class="body">' + issueBtn() +
+        '<div class="sectl" style="display:flex;justify-content:space-between"><span>' + w.docs + '</span></div>' + rail + placeChips() +
+        '<div class="sectl">' + w.inc + '</div>' + incSeg() + incRows(false) + '</div>');
+    },
+    pad: function () {
+      var w = L();
+      var rail = '<div class="rail">' + D[lang].docs.slice(0, 2).map(function (d, i) {
+        return '<div class="dcard' + (i === 0 ? ' sel' : '') + '"><span class="s">' + w[d[0]] + ' <span class="num">' + d[1] + '</span></span><b class="num" style="direction:ltr">' + d[3] + '</b><span class="tag2 ' + (d[4] === 'settled' ? 'ok' : d[4]) + '">' + w[d[4]] + '</span></div>';
+      }).join('') + '<div class="dcard more">' + w.docs + chev() + '</div></div>';
+      return pad(topbar(w.inc, { noChip: true }) + '<div class="body">' + issueBtn() + rail + placeChips() + incSeg() + incRows(false) + '</div>', docDetail());
+    }
+  }
+};
+
+var T = {
+  en: {
+    h1:'Income variations', meta:'MUT-1534 round 2 · epic MUT-1530 · Basel’s rule: documents first, then income · 9 Dec 2026',
+    lang:'Language', theme:'Theme', kind:'Profile', kinds:{ issuing:'Business, issues here', elsewhere:'Business, issues elsewhere', personal:'Personal' },
+    lead:'Five layouts for the Income page, each with documents leading and money in following. All of them keep Issue as the filled button on business profiles that issue here, put no documents on a personal profile, use only words and icons the app already has, and split list | detail on iPad. Switch the profile above to see how each one thins out.',
+    phone:'iPhone', pad:'iPad', second:'iPhone, Income tab',
+    alts:{
+      V1:['Two tabs, Documents first','A segment at the top: Documents | Income, opening on Documents. Documents holds Issue, To issue and From your system with counts, and the issued documents. Income holds Owed · Received · All and the money list. Each tab does one job; money is one tap away.'],
+      V2:['Two sections on one page','Documents on top as a short block (To issue, From your system, the latest document, then Documents ›), Income below with Owed · Received · All. Both are visible without a tap, but the money list starts lower.'],
+      V3:['Documents are the list','One list of issued documents, each with its payment state (Overdue, Due, Settled). Chips filter by state. To issue is one strip above. Money that has no document yet waits in To issue. Received payments without a document only show in Recent.'],
+      V4:['Three tiles, then Income','Under Issue, three tiles: To issue, Documents and From your system, with counts. Then Income’s list. The tiles are big targets and stay put; the rest of the page is money.'],
+      V5:['Recent documents rail','The last three documents as small cards in a sideways rail, ending with Documents ›, then To issue and From your system chips, then Income. Shows what was just issued at a glance, at the cost of a sideways scroll.']
+    },
+    recLabel:'recommended',
+    rec:'Recommended: V1. It follows "documents first" literally (the page opens on them), keeps every list to one job, and is the lightest: at most 4 controls above any list. It splits cleanly on iPad (the segment sits in the list pane, the document or receivable opens beside it). V2 is the runner-up if Basel wants money visible without a tap.',
+    rulesH:'Same in all five',
+    rules:['Issue a document: filled, only on business profiles that issue here; hidden on businesses that issue elsewhere and on personal.','Personal: no documents at all. The page is the Received list, with no tabs, tiles or chips.','Counts only where something waits (To issue, From your system). No totals.','iPad: list | detail. A document opens with Record payment and share; a receivable opens with Record payment and Issue.','No explainer text. Icons from our set: file, add, inbox, pending, share, chevron.']
+  },
+  ar: {
+    h1:'بدائل صفحة الدخل', meta:'MUT-1534 الجولة 2 · الملحمة MUT-1530 · قاعدة باسل: المستندات أولًا ثم الدخل · 9 كانون الأول 2026',
+    lang:'اللغة', theme:'المظهر', kind:'الملف', kinds:{ issuing:'أعمال، يُصدر هنا', elsewhere:'أعمال، يُصدر في نظام آخر', personal:'شخصي' },
+    lead:'خمسة تخطيطات لصفحة الدخل، في كل منها تتقدّم المستندات ويليها الدخل. كلها تُبقي «إصدار مستند» زرًا ممتلئًا في ملفات الأعمال التي تُصدر هنا، ولا مستندات في الملف الشخصي، ولا تستعمل إلا كلمات وأيقونات موجودة في التطبيق، وتقسم الآيباد إلى قائمة | تفاصيل. بدّل الملف في الأعلى لترى كيف يخفّ كل منها.',
+    phone:'آيفون', pad:'آيباد', second:'آيفون، تبويب الدخل',
+    alts:{
+      V1:['تبويبان، المستندات أولًا','مفتاح في الأعلى: المستندات | الدخل، يفتح على المستندات. في المستندات: إصدار مستند، و«للإصدار» و«من نظامك» بأعدادهما، والمستندات الصادرة. وفي الدخل: المستحق · المستلَم · الكل وقائمة المال. لكل تبويب مهمة واحدة؛ والمال على بعد نقرة.'],
+      V2:['قسمان في صفحة واحدة','المستندات في الأعلى كتلة قصيرة («للإصدار»، «من نظامك»، آخر مستند، ثم المستندات ›)، والدخل تحتها مع المستحق · المستلَم · الكل. يظهر الاثنان بلا نقر، لكن قائمة المال تبدأ أسفل.'],
+      V3:['المستندات هي القائمة','قائمة واحدة بالمستندات الصادرة، لكل منها حالة الدفع (متأخر، مستحق، مسدّد). الشرائح ترشّح بالحالة. و«للإصدار» شريط واحد فوقها. المال الذي لا مستند له ينتظر في «للإصدار». والمقبوضات بلا مستند تظهر في «ما سجّلته» فقط.'],
+      V4:['ثلاث بلاطات، ثم الدخل','تحت الإصدار ثلاث بلاطات: للإصدار، المستندات، من نظامك، بأعدادها. ثم قائمة الدخل. البلاطات أهداف كبيرة وثابتة؛ وبقية الصفحة للمال.'],
+      V5:['شريط آخر المستندات','آخر ثلاثة مستندات بطاقات صغيرة في شريط جانبي ينتهي بـ«المستندات ›»، ثم شريحتا «للإصدار» و«من نظامك»، ثم الدخل. يُظهر ما صدر للتو بنظرة، مقابل تمرير جانبي.']
+    },
+    recLabel:'موصى به',
+    rec:'الموصى به: V1. يطبّق «المستندات أولًا» حرفيًا (تفتح الصفحة عليها)، ويُبقي لكل قائمة مهمة واحدة، وهو الأخفّ: 4 أدوات على الأكثر فوق أي قائمة. وينقسم على الآيباد بوضوح (المفتاح في عمود القائمة، والمستند أو المستحق يُفتح بجانبه). V2 هو الثاني إن أراد باسل أن يرى المال بلا نقر.',
+    rulesH:'ثابت في الخمسة',
+    rules:['إصدار مستند: ممتلئ، في ملفات الأعمال التي تُصدر هنا فقط؛ مخفي في الأعمال التي تُصدر في نظام آخر وفي الشخصي.','الشخصي: لا مستندات أبدًا. الصفحة هي قائمة المستلَم، بلا تبويبات ولا بلاطات ولا شرائح.','أعداد فقط حيث ينتظر شيء («للإصدار»، «من نظامك»). لا مجاميع.','آيباد: قائمة | تفاصيل. المستند يُفتح مع تسجيل دفعة والمشاركة؛ والمستحق يُفتح مع تسجيل دفعة والإصدار.','لا نص شرح. الأيقونات من مجموعتنا: ملف، إضافة، صندوق، انتظار، مشاركة، سهم.']
+  }
+};
+
+function box(label, html) { return '<div><div class="lbl">' + label + '</div><div class="devscroll">' + html + '</div></div>'; }
+function render() {
+  var t = T[lang];
+  document.documentElement.lang = lang;
+  document.getElementById('app').setAttribute('dir', dir());
+  document.getElementById('h1').textContent = t.h1;
+  document.getElementById('meta').textContent = t.meta;
+  document.getElementById('l-lang').textContent = t.lang;
+  document.getElementById('l-theme').textContent = t.theme;
+  document.getElementById('l-kind').textContent = t.kind;
+  Array.prototype.forEach.call(document.getElementById('seg-kind').children, function (b) { b.textContent = t.kinds[b.dataset.v]; b.setAttribute('aria-pressed', String(b.dataset.v === kind)); });
+  var h = '<section class="lead"><p>' + t.lead + '</p></section>';
+  h += '<div class="alts" role="group">' + Object.keys(V).map(function (k) {
+    return '<button data-a="' + k + '" aria-pressed="' + (k === alt) + '">' + k + ' · ' + t.alts[k][0] + (k === 'V1' ? '<span class="tag">' + t.recLabel + '</span>' : '') + '</button>';
+  }).join('') + '</div><p class="altdesc">' + t.alts[alt][1] + '</p>';
+  var st;
+  if (kind === 'personal') st = box(t.phone, personalPage()) + box(t.pad, personalPage(true));
+  else st = box(t.phone, V[alt].phone()) + (V[alt].second ? box(t.second, V[alt].second()) : '') + box(t.pad, V[alt].pad());
+  h += '<div class="stage">' + st + '</div>';
+  h += '<div class="rec">' + t.rec + '</div>';
+  h += '<h2>' + t.rulesH + '</h2><ul>' + t.rules.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ul>';
+  document.getElementById('main').innerHTML = h;
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.a) { alt = b.dataset.a; render(); return; }
+  var seg = b.parentElement && b.parentElement.id;
+  if (seg === 'seg-lang') { lang = b.dataset.v; try { localStorage.setItem('mut1534-lang', lang); } catch (x) {} }
+  if (seg === 'seg-kind') kind = b.dataset.v;
+  if (seg === 'seg-theme') { if (b.dataset.v === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', b.dataset.v); }
+  if (seg) { Array.prototype.forEach.call(b.parentElement.children, function (c) { c.setAttribute('aria-pressed', String(c === b)); }); render(); }
+});
+Array.prototype.forEach.call(document.getElementById('seg-lang').children, function (c) { c.setAttribute('aria-pressed', String(c.dataset.v === lang)); });
+render();
+})();
+
+</script>
