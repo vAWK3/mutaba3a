@@ -7259,6 +7259,15 @@ export const IssuingRulesSchema = z
   })
   .openapi('IssuingRules', { description: 'MUT-743 (ADR-287): what the clients show and ask for in the invoicing setup and the issue drawer, from the issuer’s jurisdiction pack. Since 1.149.0-mut743.' });
 
+/** MUT-1607: the due offset a new invoice starts with. */
+export const DueSuggestionQuerySchema = z.object({ customerId: uuid.optional().openapi({ description: 'The invoice\'s customer; without one, the profile\'s last due offset.' }) });
+export const DueSuggestionSchema = z
+  .object({
+    days: z.number().int().min(0).nullable().openapi({ description: 'Days after the document date; null when there is nothing to suggest.' }),
+    source: z.enum(['CUSTOMER', 'PROFILE', 'TERMS', 'NONE']).openapi({ description: 'CUSTOMER: this customer\'s last invoice or payment request. PROFILE: the profile\'s last. TERMS: the legacy payment-terms default. NONE.' }),
+  })
+  .openapi('DueSuggestion', { description: 'MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607.' });
+
 const SetupStepSchema = z.enum(['done', 'todo', 'later']);
 export const IssuingSetupSchema = z
   .object({
@@ -7320,6 +7329,26 @@ export const IssueDocumentRequestSchema = z
       .optional()
       .openapi({ description: 'I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH).' }),
     notes: z.string().max(1000).nullable().optional(),
+    transfer: z
+      .object({
+        paymentAccountId: uuid.openapi({ description: 'A live BANK account of the profile.' }),
+        iban: z.boolean().optional().openapi({ description: 'Print the IBAN too. Omitted: yes on an English document, when the account has one.' }),
+        details: z
+          .object({
+            branchCode: z.string().max(10).nullable().optional(),
+            accountNumber: z.string().max(40).nullable().optional(),
+            holderName: z.string().max(80).nullable().optional(),
+            iban: z.string().max(50).nullable().optional(),
+          })
+          .optional()
+          .openapi({ description: 'For an account that is not the one printed on invoices: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. The number must end with the account\'s last 4 digits.' }),
+      })
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          'MUT-1607 (ADR-488, BUSINESS_DETAILS; 422 VALIDATION_FAILED reason FEATURE_OFF while off): the account this tax invoice or payment request asks to be paid into. Omitted: the profile\'s printed account when its customers pay by transfer (older clients land here); null: none. Frozen on the document at issue (`issuer.transfer`). 422 reason TRANSFER_ACCOUNT_INVALID (not a live bank account of the profile, or no details), TRANSFER_DETAILS_REQUIRED, DETAILS_NOT_NEEDED, TRANSFER_NOT_FOR_TYPE (any other type, receipts included), and the bank-detail checks (BANK_DETAILS_INVALID, IBAN_INVALID, IBAN_MISMATCH, TAIL_MISMATCH, never echoing a value). Since 1.345.0-mut1607.',
+      }),
     withoutAllocation: z
       .object({ heldKey: z.string().min(8).max(128) })
       .optional()
@@ -7410,6 +7439,7 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   coreVersion: z.string(),
   jurisdiction: z.string().openapi({ description: 'MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742.' }),
   jurisdictionPackVersion: z.string().openapi({ description: 'MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742.' }),
+  printedDueDate: IsoDateSchema.nullable().openapi({ description: 'MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed\'s live due date.' }),
   /** MUT-662 */
   displayNumber: z.string().openapi({ description: 'The number as shown: PR-0007 for a payment request, the plain number otherwise' }),
   paymentRequest: PaymentRequestFactsSchema.nullable().openapi({ description: 'MUT-662: a payment request\'s derived status; null for other types' }),

@@ -2210,6 +2210,18 @@ export class PrismaLedgerStore implements LedgerStore {
       const row = await this.prisma.issuedDocument.findFirst({ where: { id, organizationId } });
       return row ? withLines(this.prisma, row) : null;
     },
+    dueHistory: async (organizationId, customerId, limit) => {
+      const rows = await this.prisma.issuedDocument.findMany({
+        where: { organizationId, docType: { in: ['TAX_INVOICE', 'PAYMENT_REQUEST'] }, ...(customerId ? { customerId } : {}) },
+        orderBy: [{ issuedAt: 'desc' }, { id: 'desc' }],
+        take: limit,
+        select: { documentDate: true, dueDate: true, receivableId: true },
+      });
+      const ids = rows.filter((r) => r.dueDate === null && r.receivableId !== null).map((r) => r.receivableId as string);
+      const owed = ids.length ? await this.prisma.receivable.findMany({ where: { organizationId, id: { in: ids } }, select: { id: true, dueDate: true } }) : [];
+      const dueOf = new Map(owed.map((r) => [r.id, r.dueDate]));
+      return rows.map((r) => ({ documentDate: r.documentDate, dueDate: r.dueDate, receivableDueDate: r.receivableId ? (dueOf.get(r.receivableId) ?? null) : null }));
+    },
     moneyDocumentOn: (organizationId, paymentId, shareOf) =>
       this.prisma.issuedDocument.findFirst({
         where: { organizationId, paymentId, docType: { in: ['RECEIPT', 'TAX_INVOICE_RECEIPT'] }, ...(shareOf === undefined ? {} : { shareReceivableId: shareOf }) },
@@ -9069,6 +9081,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       jurisdictionPackVersion: input.jurisdictionPackVersion,
       createdByUserId: input.createdByUserId,
       requestKey: input.requestKey,
+      dueDate: input.dueDate,
     },
   });
   const lines = composed.lines.map((l) => ({
