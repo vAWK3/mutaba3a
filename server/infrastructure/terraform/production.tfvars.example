@@ -59,6 +59,7 @@ live_label          = false
 # Switch rollout (Basel, 2026-11-27; docs/operations/before-release.md): off until that section's stage says so.
 # accountant_messages = false       # MUT-980/981: templates, preview, sending and the minute dispatch job (after both migrations, Basel's sign-off of the starter copy, MUT-979, and of the cadence and caps, MUT-977)
 # payroll = false                   # MUT-992: employees and their documents (after the migrations; Basel turns it on at the release, MUT-1000)
+# document_actions = false          # MUT-1589: the issued document's new page (status line, PDF as the page, bottom bar); on after QA
 # client_identity = false           # MUT-1406: business profiles' tax identity (after the migration and the ID backfill job; on after QA)
 # vat_period_reminders = false      # MUT-782: VAT period reminders and "all receipts sent"; adds the daily sweep job (after the migration)
 # MUT-1222 (Moments): Basel decides at the release (MUT-1222). All three stay false until then; the holdout salt is generated (moments.tf).

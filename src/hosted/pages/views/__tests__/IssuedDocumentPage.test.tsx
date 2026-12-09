@@ -1,0 +1,75 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
+import { ORG_A, emptyProfileRoutes, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
+import { todayInZone } from '../../../format/dates';
+import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
+
+vi.mock('../../../components/PdfPages', () => ({ PdfPages: ({ label }: { label: string }) => <div role="img" aria-label={label} data-testid="pdf-pages" /> }));
+
+/** MUT-1589: the issued document's page, new (DOCUMENT_ACTIONS) and old. */
+const DOC = '9c000000-0000-4000-8000-000000000001';
+const OWN = profile({ id: ORG_A, name: 'Studio', writerOfRecord: null, owned: true, type: 'BUSINESS', isPersonalDefault: false, access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }, income: { received: true, owed: true, customer: 'linked-or-none', owedNeedsMatter: true } });
+const meWith = (features: string[]) => ((m) => ({ ...m, user: { ...m.user, features: [...m.user.features, 'invoicing', ...features] } }))(me([OWN]));
+
+/** A due date `n` days before today in the profile's zone (Asia/Jerusalem), so the overdue count never ages. */
+const daysAgo = (n: number) => todayInZone('Asia/Jerusalem', new Date(Date.now() - n * 86_400_000));
+
+const document = (o: Record<string, unknown> = {}) => ({
+  id: DOC, docType: 'TAX_INVOICE', number: 1047, displayNumber: '1047', documentDate: '2026-11-05', issuedAt: '2026-11-05T10:00:00Z', currency: 'USD',
+  customer: { name: 'Acme Ltd' }, lines: [], gross: '1250.00', subtotal: '1250.00', vat: '0.00', net: '1250.00', discount: '0.00',
+  receivableId: null, allocationNumber: null, paymentRequest: null, pricesIncludeVat: true,
+  settled: '0.00', settlement: 'OPEN', outstanding: '1250.00', dueDate: daysAgo(19), overdue: true,
+  delivery: { state: 'SHARED', at: '2026-12-09T12:32:00Z', channel: 'SHARE', to: null }, ...o,
+});
+
+function portal(features: string[], doc: Record<string, unknown> = document()) {
+  const routes: Record<string, Handler> = {
+    'GET /v1/me': () => ok(meWith(features)),
+    ...emptyProfileRoutes(),
+    'GET /v1/issuing/setup': () => ok({ issuer: null, logoId: null, numberingAnswered: true, introSeen: true, defaultsSaved: true, missing: [], canIssue: true }),
+    'GET /v1/issuer': () => ok({ legalName: 'Studio', vatId: '123456789', dealerType: 'LICENSED', version: 1 }),
+    [`GET /v1/issued-documents/${DOC}`]: () => ok(doc),
+  };
+  stubApi(routes);
+  return renderPortal(`/p/${ORG_A}/documents/issued/${DOC}`);
+}
+
+beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
+afterEach(() => localStorage.clear());
+
+describe('IssuedDocumentPage with document_actions on', () => {
+  it('shows the state before the PDF, in the document currency', async () => {
+    portal(['document_actions']);
+    const line = await screen.findByTestId('issued-status-line');
+    expect(line).toHaveTextContent('Overdue · 19 days');
+    expect(line).toHaveTextContent('Still owed $1,250.00');
+    expect(line).toHaveAttribute('role', 'status');
+    expect(screen.getByTestId('issued-delivery')).toHaveTextContent('Shared');
+    const pdf = screen.getByTestId('pdf-pages');
+    expect(line.compareDocumentPosition(pdf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Tax invoice 1047 PDF' })).toBeInTheDocument();
+  });
+
+  it('has no Not sent row while MTB3A cannot send, and no download hint after issuing', async () => {
+    portal(['document_actions'], document({ delivery: { state: 'NOT_SENT', at: null, channel: null, to: null }, settlement: 'PAID', outstanding: '0.00', overdue: false }));
+    expect(await screen.findByText('Paid')).toBeInTheDocument();
+    expect(screen.queryByTestId('issued-delivery')).toBeNull();
+    expect(screen.queryByText('Not sent')).toBeNull();
+  });
+
+  it('a credit note shows its chip and no amount owed', async () => {
+    portal(['document_actions'], document({ docType: 'CREDIT_NOTE', settlement: null, outstanding: null, dueDate: null, overdue: false }));
+    expect(await screen.findByTestId('issued-status')).toHaveTextContent('Credit note');
+    expect(screen.queryByTestId('issued-still-owed')).toBeNull();
+  });
+});
+
+describe('IssuedDocumentPage with document_actions off', () => {
+  it('keeps today’s page: no status line, no inline PDF', async () => {
+    portal([]);
+    expect(await screen.findByTestId('issued-doc-title')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('issued-download')).toBeInTheDocument());
+    expect(screen.queryByTestId('issued-status-line')).toBeNull();
+    expect(screen.queryByTestId('pdf-pages')).toBeNull();
+  });
+});

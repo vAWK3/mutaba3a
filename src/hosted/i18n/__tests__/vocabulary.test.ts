@@ -31,8 +31,9 @@ const EXPECTED: Record<string, [string, string, string]> = {
   'hosted.status.project.PAID_IN_FULL': ['Settled', 'مسدّد', 'מסולק'],
   'hosted.status.project.PARTIALLY_PAID': ['Partly received', 'مستلَم جزئيًا', 'התקבל חלקית'],
   'hosted.status.item.PARTIALLY_PAID': ['Partly received', 'مستلَم جزئيًا', 'התקבל חלקית'],
-  'hosted.client.documentsTab.settlement.PAID': ['Settled', 'مسدّدة', 'מסולק'],
-  'hosted.issue.paymentRequest.status.PAID': ['Settled', 'مسدّد', 'מסולקת'],
+  // MUT-1589 (epic MUT-1584, Basel 2026-12-09): an issued document reads Paid, as everywhere else.
+  'hosted.client.documentsTab.settlement.PAID': ['Paid', 'دُفع بالكامل', 'שולם'],
+  'hosted.issue.paymentRequest.status.PAID': ['Paid', 'دُفع بالكامل', 'שולם'],
   'hosted.redate.payments': ['Received on this entry', 'المستلَم على هذا القيد', 'התקבל ברשומה הזו'],
   'hosted.carryOver.receive.counts.payments': ['Money in', 'الداخل', 'כסף נכנס'],
   'hosted.carryOver.changed.paid-before-entry-moved': [

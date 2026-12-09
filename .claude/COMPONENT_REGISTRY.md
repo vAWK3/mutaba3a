@@ -30,6 +30,9 @@
 
 ---
 
+## IssuedStatusLine, IssuedDocumentLayout (MUT-1589)
+`src/hosted/components/IssuedStatusLine.tsx`: the state chip plus Still owed and Due, `role="status"`, from `statusOf` (`pages/views/issuedStatus.ts`, pure, with `deliveryOf` for the Delivery fact). `pages/views/IssuedDocumentLayout.tsx`: rail and main, rail first in the DOM, PDF first from 760 px. Behind `document_actions` in `/v1/me` features. Tests: `issuedStatus.test.ts`, `IssuedDocumentPage.test.tsx`.
+
 ## PdfPages (MUT-1610)
 `src/hosted/components/PdfPages.tsx`: `PdfPages({ queryKey, fetchPdf, label, onOpen })` draws every page of a PDF on the page (pdf.js, lazy chunk via `components/pdf/loadPdfjs.ts`, the only file that may import `pdfjs-dist`). Bytes cached for the session; states loading, failed + Retry, offline title-only. Reusable for bills and receipts. Test: `PdfPages.test.tsx`.
 

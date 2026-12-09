@@ -462,9 +462,9 @@
         "status": "Status",
         "settledOf": "{settled} of {gross} settled",
         "settlement": {
-          "OPEN": "Open",
+          "OPEN": "Unpaid",
           "PARTLY_PAID": "Partly paid",
-          "PAID": "Settled",
+          "PAID": "Paid",
           "CANCELLED": "Cancelled by credit note"
         }
       }
@@ -4352,7 +4352,7 @@
         "status": {
           "UNPAID": "Unpaid",
           "PARTLY_PAID": "Partly paid",
-          "PAID": "Settled",
+          "PAID": "Paid",
           "CANCELLED": "Cancelled"
         },
         "covered": "{covered} of {gross}",
@@ -4394,6 +4394,34 @@
           "ON_PAYMENT": "A tax invoice-receipt for each payment.",
           "NO_DOCUMENT": "No documents for this client."
         }
+      },
+      "state": {
+        "UNPAID": "Unpaid",
+        "PARTLY_PAID": "Partly paid",
+        "PAID": "Paid",
+        "CANCELLED": "Cancelled",
+        "CANCELLED_BY_CREDIT_NOTE": "Cancelled by credit note",
+        "CREDIT_NOTE": "Credit note",
+        "overdueOne": "Overdue · {days} day",
+        "overdueMany": "Overdue · {days} days",
+        "overdueTwo": "Overdue · {days} days",
+        "overdueFew": "Overdue · {days} days"
+      },
+      "line": {
+        "owed": "Still owed {amount}",
+        "owedOf": "Still owed {amount} of {gross}",
+        "due": "Due {date}"
+      },
+      "delivery": {
+        "SENT": "Sent · {when} · {to}",
+        "SHARED": "Shared · {when}",
+        "NOT_SENT": "Not sent"
+      },
+      "facts": {
+        "delivery": "Delivery"
+      },
+      "pdf": {
+        "label": "{document} PDF"
       }
     },
     "home": {

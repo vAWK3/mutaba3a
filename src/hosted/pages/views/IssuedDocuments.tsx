@@ -19,11 +19,16 @@ import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay, formatInstant } from '../../format/dates';
 import { useCanIssue } from '../../data/issuingAccess';
-import { profileKey } from '../../session/me';
+import { profileKey, useMeOrNull } from '../../session/me';
 import { useAttemptKey } from '../../data/attemptKey';
 import { parseAmountToMinor } from '../../../lib/utils';
 import { minorDigitsToDecimal } from '../../lib/receiptSuggestion';
 import { GuideButton } from '../../components/GuideButton';
+import { PdfPages } from '../../components/PdfPages';
+import { IssuedStatusLine } from '../../components/IssuedStatusLine';
+import { formatInstantTime, todayInZone } from '../../format/dates';
+import { IssuedDocumentLayout } from './IssuedDocumentLayout';
+import { deliveryOf, statusOf } from './issuedStatus';
 import { DocIssuedArt, DocTypeIcon } from './docTypeIcons';
 import { documentTabs } from './issuedTabs';
 
@@ -215,6 +220,15 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
   const cancelAttempt = useAttemptKey();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  // MUT-1589: the new page (PDF first, a status line, a Delivery fact) behind the DOCUMENT_ACTIONS switch.
+  const documentActions = useMeOrNull()?.user.features.includes('document_actions') === true;
+  const stateKey = doc.data ? `${doc.data.settlement}|${doc.data.outstanding}|${doc.data.delivery.state}` : '';
+  const [seenState, setSeenState] = useState(stateKey);
+  const [stateChanged, setStateChanged] = useState(false);
+  if (seenState !== stateKey) {
+    setSeenState(stateKey);
+    if (seenState !== '') setStateChanged(true);
+  }
   if (doc.error) return <p className="hp-muted" role="alert">{t('hosted.issue.notFound')}</p>;
   if (!doc.data) return <Skeleton />;
   const d = doc.data;
@@ -258,6 +272,193 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
       setBusy(false);
     }
   };
+
+  if (documentActions) {
+    const cur = d.currency as Currency;
+    const status = statusOf(d, todayInZone(profile.timezone));
+    const delivery = deliveryOf(d, false);
+    const label = t('hosted.issue.pdf.label', { document: docTitle(t, d) });
+    return (
+      <article className="hp-issued-doc-page hp-issued-doc-b" aria-labelledby="hp-issued-doc-title">
+        <IssuedDocumentLayout
+          rail={
+            <>
+              <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ view: 'documents' }}>
+                <span className="hp-sharing-back-arrow" aria-hidden="true">
+                  ‹
+                </span>{' '}
+                {t('hosted.issue.backToList')}
+              </Link>
+              {justIssued && (
+                <div className="hp-issued-moment" role="status" data-testid="issued-moment">
+                  <DocIssuedArt />
+                  <strong>{t('hosted.issue.issuedTitle', { document: docTitle(t, d) })}</strong>
+                </div>
+              )}
+              {cancelOpen && d.paymentRequest && (
+                <section className="hp-issued-cancel" aria-labelledby="hp-issued-cancel-title" data-testid="payment-request-cancel-panel">
+                  <h2 id="hp-issued-cancel-title">{t('hosted.issue.paymentRequest.cancelTitle', { document: docTitle(t, d) })}</h2>
+                  {d.paymentRequest.linked.length > 0 ? (
+                    <p role="status" data-testid="payment-request-cancel-blocked">
+                      {t('hosted.issue.paymentRequest.cancelBlocked')}
+                    </p>
+                  ) : (
+                    <>
+                      <p className="hp-muted">{t('hosted.issue.paymentRequest.cancelBody')}</p>
+                      <Input label={t('hosted.issue.paymentRequest.reason')} id="hp-issued-cancel-reason" value={cancelReason} dir="auto" maxLength={300} onChange={(e) => setCancelReason(e.target.value)} />
+                      <div className="hp-issued-actions">
+                        <Button
+                          variant="danger"
+                          isLoading={cancel.isPending}
+                          data-testid="payment-request-cancel-confirm"
+                          onClick={() =>
+                            cancel.mutate(
+                              { documentId: d.id, reason: cancelReason.trim() || null, key: cancelAttempt.keyFor({ cancel: d.id }) },
+                              {
+                                onSuccess: (next) => {
+                                  cancelAttempt.succeeded();
+                                  setCancelOpen(false);
+                                  toast(t('hosted.issue.paymentRequest.cancelled', { number: docTitle(t, d), cancellation: next.paymentRequest?.cancellation?.displayNumber ?? '' }));
+                                },
+                                onError: (error) => toast(error instanceof ApiError && error.status === 409 ? t('hosted.issue.paymentRequest.cancelBlocked') : t('hosted.issue.failed')),
+                              },
+                            )
+                          }
+                        >
+                          {t('hosted.issue.paymentRequest.cancelConfirm')}
+                        </Button>
+                        <Button variant="ghost" onClick={() => setCancelOpen(false)}>
+                          {t('common.close')}
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </section>
+              )}
+              <h1 id="hp-issued-doc-title" className="hp-sharing-title" data-testid="issued-doc-title">
+                <DocTypeIcon type={d.docType} /> {docTitle(t, d)}
+              </h1>
+              <IssuedStatusLine key={stateKey} status={status} currency={cur} changed={stateChanged} />
+              <dl className="hp-issued-facts">
+                <div>
+                  <dt>{t('hosted.issue.colClient')}</dt>
+                  <dd dir="auto">{customerName(d) || '—'}</dd>
+                </div>
+                <div>
+                  <dt>{t('hosted.issue.colDate')}</dt>
+                  <dd>{formatDay(d.documentDate, language)}</dd>
+                </div>
+                <div>
+                  <dt>{t('hosted.issue.gross')}</dt>
+                  <dd>{formatDecimal(d.gross, cur, language)}</dd>
+                </div>
+                {status.owed && (
+                  <div>
+                    <dt>{t('hosted.issue.outstanding')}</dt>
+                    <dd data-testid="issued-outstanding">{formatDecimal(status.owed.amount, cur, language)}</dd>
+                  </div>
+                )}
+                {delivery && (
+                  <div className={stateChanged ? 'hp-issued-line-changed' : undefined} data-testid="issued-delivery">
+                    <dt>{t('hosted.issue.facts.delivery')}</dt>
+                    <dd>
+                      {delivery.state === 'SENT'
+                        ? t('hosted.issue.delivery.SENT', { when: formatInstantTime(delivery.at, language), to: delivery.to ?? '' })
+                        : delivery.state === 'SHARED'
+                          ? t('hosted.issue.delivery.SHARED', { when: formatInstantTime(delivery.at, language) })
+                          : t('hosted.issue.delivery.NOT_SENT')}
+                    </dd>
+                  </div>
+                )}
+                {d.allocationNumber && (
+                  <div>
+                    <dt>{t('hosted.issue.allocationNumber')}</dt>
+                    <dd dir="ltr">{d.allocationNumber}</dd>
+                  </div>
+                )}
+              </dl>
+      {d.paymentRequest && (
+        <section className="hp-issued-request" aria-labelledby="hp-issued-request-title" data-testid="payment-request-block">
+          <p data-testid="payment-request-covered">{t('hosted.issue.paymentRequest.covered', { covered: formatDecimal(d.paymentRequest.covered, cur, language), gross: formatDecimal(d.gross, cur, language) })}</p>
+          <progress className="hp-issued-request-bar" max={100} value={coveredPercent(d.paymentRequest.covered, d.gross)} aria-label={t('hosted.issue.colStatus')} />
+          {d.paymentRequest.linked.length > 0 && (
+            <>
+              <h2 id="hp-issued-request-title">{t('hosted.issue.paymentRequest.linkedTitle')}</h2>
+              <ul className="hp-issued-request-linked">
+                {d.paymentRequest.linked.map((l) => (
+                  <li key={l.id}>
+                    <Link className="hp-link" to={`/p/${profile.id}/documents/issued/${l.id}`}>
+                      {t(`hosted.issue.types.${l.docType}`)} {l.number}
+                    </Link>{' '}
+                    · {formatDecimal(l.gross, cur, language)}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {d.paymentRequest.cancellation && (
+            <p data-testid="payment-request-cancelled">
+              {t('hosted.issue.paymentRequest.cancelledLine', { number: d.paymentRequest.cancellation.displayNumber, date: formatInstant(d.paymentRequest.cancellation.cancelledAt, language) })}
+              {d.paymentRequest.cancellation.reason ? ` · ${d.paymentRequest.cancellation.reason}` : ''}
+            </p>
+          )}
+        </section>
+      )}
+      <div className="hp-issued-actions">
+        <Button onClick={() => void pdf(true)} disabled={busy} data-testid="issued-download">
+          {t('hosted.issue.downloadPdf')}
+        </Button>
+        <Button variant="secondary" onClick={() => void pdf(false)} disabled={busy}>
+          {t('hosted.issue.viewPdf')}
+        </Button>
+        {writable && d.docType === 'TAX_INVOICE' && owing && (
+          <Button variant="secondary" data-testid="issued-receipt" onClick={() => setDrawer({ docType: 'RECEIPT', customerId: d.customerId ?? undefined, appliesToDocumentId: d.id, lines: [{ description: t('hosted.issue.receiptLine', { document: docTitle(t, d) }), kind: 'SERVICE', quantity: '1', unitPrice: outstanding!, discount: '' }] })}>
+            {t('hosted.issue.recordPayment')}
+          </Button>
+        )}
+        {writable && canCredit && (
+          <Button variant="secondary" data-testid="issued-credit" onClick={() => setDrawer({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat })}>
+            {t('hosted.issue.creditNote')}
+          </Button>
+        )}
+        {writable && d.paymentRequest && d.paymentRequest.status !== 'CANCELLED' && d.paymentRequest.status !== 'PAID' && owing && (
+          <Button
+            variant="secondary"
+            data-testid="payment-request-pay"
+            onClick={() => setDrawer({ docType: issuer.data?.dealerType === 'EXEMPT' ? 'RECEIPT' : 'TAX_INVOICE_RECEIPT', customerId: d.customerId ?? undefined, appliesToDocumentId: d.id, pricesIncludeVat: true, lines: [{ description: t('hosted.issue.receiptLine', { document: docTitle(t, d) }), kind: 'SERVICE', quantity: '1', unitPrice: outstanding!, discount: '' }] })}
+          >
+            {t('hosted.issue.recordPayment')}
+          </Button>
+        )}
+        {writable && d.paymentRequest && d.paymentRequest.status !== 'CANCELLED' && (
+          <Button variant="ghost" data-testid="payment-request-cancel" aria-expanded={cancelOpen} onClick={() => setCancelOpen(!cancelOpen)}>
+            {t('hosted.issue.paymentRequest.cancel')}
+          </Button>
+        )}
+        {writable && d.docType !== 'CREDIT_NOTE' && (
+          <Button variant="ghost" onClick={() => setDrawer({ docType: d.docType, customerId: d.customerId ?? undefined, lines, pricesIncludeVat: d.pricesIncludeVat })}>
+            {t('hosted.issue.similar')}
+          </Button>
+        )}
+      </div>
+            </>
+          }
+          main={<PdfPages queryKey={[profile.id, d.id]} fetchPdf={() => api.viewPdf(profile.id, d.id)} label={label} onOpen={() => void pdf(false)} />}
+        />
+      {drawer && (
+        <IssueDocumentDrawer
+          profile={profile}
+          start={drawer}
+          onClose={() => setDrawer(null)}
+          onIssued={(next) => {
+            setDrawer(null);
+            void navigate({ to: `/p/${profile.id}/documents/issued/${next.id}`, search: { issued: true } });
+          }}
+        />
+      )}
+      </article>
+    );
+  }
 
   return (
     <article className="hp-issued-doc-page" aria-labelledby="hp-issued-doc-title">
