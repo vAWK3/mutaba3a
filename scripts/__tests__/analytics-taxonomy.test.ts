@@ -156,6 +156,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.64.0': '86b8c782f88ba01b93cdb9eac3c7e62542b27ca46fe8945ca105f43be68958b9',
   // MUT-1416 (epic MUT-1401): tax_identity_answered gains the optional `field` (business_type | activity), portal.
   '2.65.0': '1e2abeeb8ccf52c2c74f07ad314f52a011ff6267ebf34813876c1efcef79cb20',
+  // MUT-1414 (epic MUT-1401): income_recorded gains the optional `method` (cash | card | cheque | bank), portal.
+  '2.66.0': 'c056ffb6c8f9cc54904e139a0d7eabc91ca30f1b3e469cfbc58e90062ff4551a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

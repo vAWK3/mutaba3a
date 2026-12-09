@@ -133,13 +133,13 @@ describe('IncomeCaptureDrawer counts a confirmed save (MUT-155, ADR-090)', () =>
 
   beforeEach(() => trackPortal.mockClear());
 
-  it('sends income_recorded with only the currency and whether it was paid, after the server confirms', async () => {
+  it('sends income_recorded with the currency, whether it was paid and its method, after the server confirms', async () => {
     stub((r) => created(r.body));
     const { user, onClose } = renderDrawer({ initialKind: 'received' });
     await user.type(screen.getByLabelText('Amount'), '500');
     await user.click(screen.getByRole('button', { name: 'Save income' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(trackPortal).toHaveBeenCalledExactlyOnceWith('income_recorded', { currency: 'ILS', paid: true });
+    expect(trackPortal).toHaveBeenCalledExactlyOnceWith('income_recorded', { currency: 'ILS', paid: true, method: 'cash' });
   });
 
   it('marks owed income as not paid', async () => {

@@ -187,7 +187,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       const saved = held.value;
       attempt.succeeded();
       // Opt-in usage counts (MUT-155): the kind and currency only, never the amount or client
-      void trackPortal('income_recorded', { currency: values.currency, paid: values.kind === 'received' });
+      void trackPortal('income_recorded', { currency: values.currency, paid: values.kind === 'received', ...(values.kind === 'received' ? { method: values.method.toLowerCase() } : {}) });
       // MUT-648 (round 3, variant 1) / MUT-661: the save toast offers the document the client's preference says this
       // amount takes, linked to the entry. A client with no preference is asked once first; the offer follows the answer.
       const client = saved.customerId ? customers.data?.get(saved.customerId) : undefined;

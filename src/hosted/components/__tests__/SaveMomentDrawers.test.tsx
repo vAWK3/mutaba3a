@@ -107,7 +107,7 @@ describe('Income drawer with the save confirmation (MUT-628)', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(posts).toHaveLength(1);
     expect(posts[0]!.keepalive).toBe(false);
-    expect(trackPortal).toHaveBeenCalledExactlyOnceWith('income_recorded', { currency: 'ILS', paid: true });
+    expect(trackPortal).toHaveBeenCalledExactlyOnceWith('income_recorded', { currency: 'ILS', paid: true, method: 'cash' });
     expect(trackSaveMoment).toHaveBeenCalledExactlyOnceWith('income', 'confirmed');
     await waitFor(() => expect(screen.queryByTestId('save-moment')).toBeNull(), { timeout: 3000 });
   });
