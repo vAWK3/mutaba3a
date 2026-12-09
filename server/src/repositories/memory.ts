@@ -242,6 +242,7 @@ import type {
   ExpenseCategoryRecord,
   ExpenseCategoryRepository,
   PaymentAccountKind,
+  PaymentAccountTransferFields,
   PaymentAccountRecord,
   PaymentAccountRepository,
   CreatePaymentAccountInput,
@@ -334,14 +335,14 @@ import type {
   ScanTarget,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
-import { CAPTURE_UNDO_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { isFeature } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey } from '../vendors/keys.js';
 import { todayIn, type IsoDate } from '../dates.js';
 import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf, moneyDateOf } from '../entries/merge.js';
 import { allocationStateOf } from '../payments/allocation-state.js';
-import { issuesElsewhereWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
+import { issuesElsewhereWrite, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -394,8 +395,10 @@ import { DOC_TYPE_RANK, type DealerType } from '../issuing/types.js';
  * 27 (MUT-762): `people` gained `phone`.
  * 30 (MUT-1456, ADR-475): `projs` gained `startOn`, `endOn` and `notes`.
  * 31 (MUT-1472, ADR-482): a new `paymentAccounts` map; `exps` and `pays` gained an optional `paymentAccountId`.
+ * 32 (MUT-1606, ADR-488): `paymentAccounts` gained `bankName`, `branchCode`, `accountNumber`, `holderName`, `iban` and
+ *    `onDocuments`. (`orgs` gained an optional `customersPayByTransfer`, written only once answered.)
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 31;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 32;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -672,12 +675,24 @@ export class MemoryLedgerStore implements LedgerStore {
       if ([...this.orgs.values()].some((o) => o.slug === input.slug)) throw new UniqueViolation('organizations.slug');
       const count = this.ownedCount(ownerUserId);
       if (count >= cap) return { kind: 'limit', count };
-      const { at, address, issuesInvoicesElsewhere, ...fields } = input;
+      const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, ...fields } = input;
       // MUT-1296: written only when on (the requireApproval precedent), so the local snapshot's shape and version stay.
-      const organization: Organization = { id: randomUUID(), ...fields, ...addressColumnsFor(address), ...(issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}), personalOwnerUserId: null, ownerUserId, version: 1, firmEnabledAt: null, firmRequestedAt: null, firmRequestedByUserId: null, memberSyncAt: null, createdAt: at };
+      // MUT-1606: the transfer answer likewise, only once answered (absent reads null).
+      const organization: Organization = { id: randomUUID(), ...fields, ...addressColumnsFor(address), ...(issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}), ...(typeof customersPayByTransfer === 'boolean' ? { customersPayByTransfer } : {}), personalOwnerUserId: null, ownerUserId, version: 1, firmEnabledAt: null, firmRequestedAt: null, firmRequestedByUserId: null, memberSyncAt: null, createdAt: at };
+      if (typeof customersPayByTransfer === 'boolean' && fields.profileType !== 'BUSINESS') throw new StateConflict('organizations', 'only a business profile answers how its customers pay');
       const membership: MembershipRecord = { userId: ownerUserId, organizationId: organization.id, role: 'OWNER', createdAt: at };
       this.orgs.set(organization.id, organization);
       this.members.set(membershipKey(ownerUserId, organization.id), membership);
+      // MUT-1606 (ADR-488): the printed account comes with the profile; a refusal takes the profile back (one transaction in Postgres).
+      if (transferAccount) {
+        try {
+          await this.paymentAccounts.create({ ...transferAccount, organizationId: organization.id }, at);
+        } catch (err) {
+          this.orgs.delete(organization.id);
+          this.members.delete(membershipKey(ownerUserId, organization.id));
+          throw err;
+        }
+      }
       for (const event of ownedProfileCreatedAudit(organization, audit)) await this.audit.append(event);
       return { kind: 'created', organization: { ...organization }, membership: { ...membership } };
     },
@@ -702,6 +717,9 @@ export class MemoryLedgerStore implements LedgerStore {
       if (elsewhere === 'refuse') return { kind: 'not_business' };
       // MUT-1468: the bill due days are a business profile's.
       if (patch.billTermDays !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' };
+      // MUT-1606: so is the transfer answer; a change to PERSONAL clears it.
+      const payByTransfer = payByTransferWrite(org, patch.profileType ?? from, patch.customersPayByTransfer);
+      if (payByTransfer === 'refuse') return { kind: 'not_business' };
       const typeChange = retype ? this.replaceCategories(id, preset ?? [], at) : null;
       // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
       if (org.ownerUserId === null) Object.assign(org, { ownerUserId, profileType: from });
@@ -710,6 +728,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.profileType !== undefined) org.profileType = patch.profileType;
       if (elsewhere.value !== undefined) org.issuesInvoicesElsewhere = elsewhere.value;
       if (patch.billTermDays !== undefined) org.billTermDays = patch.billTermDays;
+      if (payByTransfer === null) delete org.customersPayByTransfer;
+      else if (payByTransfer !== undefined) org.customersPayByTransfer = payByTransfer;
       org.version += 1;
       const events = ownedProfileUpdatedAudit(id, { from, to: org.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 }, elsewhere.change);
       for (const event of events) await this.audit.append(event);
@@ -5926,8 +5946,12 @@ export class MemoryLedgerStore implements LedgerStore {
     create: async (input: CreatePaymentAccountInput, at) => {
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('payment_accounts.organizationId');
       if (this.liveAccountTwin(input.organizationId, input.kind, input.bankCode, input.tail, null)) throw new UniqueViolation('payment_accounts.tail');
+      const { transfer, onDocuments = false, ...fields } = input;
+      const details = { ...NO_TRANSFER_DETAILS, ...transfer };
+      this.assertTransferChecks(fields.kind, details, onDocuments, null, fields.tail);
       if (input.isDefault) this.clearAccountDefault(input.organizationId, input.kind, at);
-      const record: PaymentAccountRecord = { id: randomUUID(), ...input, archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+      if (onDocuments) this.clearPrintedAccount(input.organizationId, null, at);
+      const record: PaymentAccountRecord = { id: randomUUID(), ...fields, ...details, onDocuments, archivedAt: null, version: 1, createdAt: at, updatedAt: at };
       this.paymentAccountMap.set(record.id, record);
       return { ...record };
     },
@@ -5956,13 +5980,33 @@ export class MemoryLedgerStore implements LedgerStore {
       const bankCode = patch.bankCode === undefined ? a.bankCode : patch.bankCode;
       if (!archivedAt && this.liveAccountTwin(organizationId, a.kind, bankCode, a.tail, a.id)) throw new UniqueViolation('payment_accounts.tail');
       const isDefault = archivedAt ? false : (patch.isDefault ?? a.isDefault);
+      // MUT-1606 (ADR-488 d2): an archived account is never printed; one that isn't printed keeps no full details.
+      const onDocuments = archivedAt ? false : (patch.onDocuments ?? a.onDocuments);
+      const details = { ...transferFieldsOf(a), ...definedTransferFields(patch.transfer ?? {}), ...(onDocuments ? {} : PRINTED_ONLY_CLEARED) };
+      this.assertTransferChecks(a.kind, details, onDocuments, archivedAt, a.tail);
       if (isDefault && !a.isDefault) this.clearAccountDefault(organizationId, a.kind, at);
+      if (onDocuments && !a.onDocuments) this.clearPrintedAccount(organizationId, a.id, at);
       if (patch.label !== undefined) a.label = patch.label;
       if (patch.currency !== undefined) a.currency = patch.currency;
-      Object.assign(a, { bankCode, archivedAt, isDefault, version: a.version + 1, updatedAt: at });
+      Object.assign(a, { bankCode, ...details, onDocuments, archivedAt, isDefault, version: a.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...a } };
     },
   };
+
+  /** MUT-1606: Postgres' payment_accounts CHECKs (migration mut1606), checked before any write. */
+  private assertTransferChecks(kind: PaymentAccountKind, details: PaymentAccountTransferFields, onDocuments: boolean, archivedAt: Date | null, tail: string): void {
+    if (kind !== 'BANK' && (onDocuments || details.bankName !== null || holdsPrintedOnlyDetails(details))) throw new StateConflict('payment_accounts', 'transfer details belong to a bank account');
+    if (!onDocuments && holdsPrintedOnlyDetails(details)) throw new StateConflict('payment_accounts', 'full details only on the printed account');
+    if (onDocuments && archivedAt) throw new StateConflict('payment_accounts', 'an archived account is never printed');
+    if (details.accountNumber !== null && !details.accountNumber.endsWith(tail)) throw new StateConflict('payment_accounts', 'the account number ends with the tail');
+  }
+
+  /** MUT-1606: the profile's printed account (other than `exceptId`) stops being printed and loses its full details. */
+  private clearPrintedAccount(organizationId: string, exceptId: string | null, at: Date): void {
+    for (const r of this.paymentAccountMap.values()) {
+      if (r.organizationId === organizationId && r.onDocuments && r.id !== exceptId) Object.assign(r, { onDocuments: false, ...PRINTED_ONLY_CLEARED, version: r.version + 1, updatedAt: at });
+    }
+  }
 
   private liveAccountTwin(organizationId: string, kind: PaymentAccountKind, bankCode: string | null, tail: string, exceptId: string | null): boolean {
     return [...this.paymentAccountMap.values()].some((r) => r.id !== exceptId && r.organizationId === organizationId && r.kind === kind && (r.bankCode ?? '') === (bankCode ?? '') && r.tail === tail && !r.archivedAt);

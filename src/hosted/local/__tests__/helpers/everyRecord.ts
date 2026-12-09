@@ -243,6 +243,8 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   await store.paymentAccounts.create({ organizationId: org, kind: 'CARD', label: 'Isracard', tail: '4417', bankCode: null, currency: 'ILS', isDefault: true, createdByUserId: user.id }, AT);
   const bank = await store.paymentAccounts.create({ organizationId: org, kind: 'BANK', label: null, tail: '0042', bankCode: '12', currency: null, isDefault: false, createdByUserId: null }, AT);
   await store.paymentAccounts.update(org, bank.id, bank.version, { archived: true }, LATER);
+  // MUT-1606 (format 32): the account printed on invoices, with its full transfer details
+  await store.paymentAccounts.create({ organizationId: org, kind: 'BANK', label: null, tail: '4417', bankCode: '12', currency: 'ILS', isDefault: true, createdByUserId: user.id, transfer: { bankName: 'Bank Hapoalim', branchCode: '532', accountNumber: '284417', holderName: 'Rana Saleh', iban: 'IL720125320000000284417' }, onDocuments: true }, AT);
 
   await fillEveryNullableField(store, org, user.id, { customer: customer.id, project: project.id, posted: posted.receivable.id, fixed: fixed.agreement.id, retainer: retainer.agreement.id });
   return store;

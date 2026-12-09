@@ -273,7 +273,8 @@ export default defineConfig([
           patterns: [
             ...PORTAL_RESTRICTED_PATTERNS,
             // MUT-1115: the consent catalog and its pure rule are the one contract the portal shares with the server and the phone.
-            { regex: '(^|/)server/src(/|$)(?!consent/(rules|catalog\\.json)$)', message: 'Only src/hosted/local runs server code in the page (ADR-097); the consent catalog and its rule are the one exception (MUT-1115).' },
+            // MUT-1606 (ADR-488): so are the Israeli bank list and the transfer-details checks (pure TS, no imports).
+            { regex: '(^|/)server/src(/|$)(?!consent/(rules|catalog\\.json)$|banking/(israeli-banks|transfer-details)(\\.js)?$)', message: 'Only src/hosted/local runs server code in the page (ADR-097); the consent catalog and its rule, and the bank list and transfer checks (MUT-1606), are the exceptions.' },
           ],
         },
       ],

@@ -780,7 +780,14 @@ export function serializeExpenseCategory(c: ExpenseCategoryRecord & { presetKey:
 
 // ---- MUT-1472 (ADR-482): payment accounts ----------------------------------------
 
-export function serializePaymentAccount(a: PaymentAccountRecord) {
+/**
+ * MUT-1606 (ADR-488 d4/d7): what a reader sees of an account's transfer details. `none` while BUSINESS_DETAILS is off
+ * (ADR-482's shape exactly); `summary` (accountants, firm submitters) adds the bank's name and the print mark; `full`
+ * (owners, co-owners, bookkeepers) adds the branch, the number, the holder and the IBAN.
+ */
+export type PaymentAccountView = 'none' | 'summary' | 'full';
+
+export function serializePaymentAccount(a: PaymentAccountRecord, view: PaymentAccountView = 'none') {
   return {
     id: a.id,
     kind: a.kind,
@@ -793,7 +800,14 @@ export function serializePaymentAccount(a: PaymentAccountRecord) {
     version: a.version,
     createdAt: a.createdAt.toISOString(),
     updatedAt: a.updatedAt.toISOString(),
+    ...(view === 'none' ? {} : { bankName: a.bankName, onDocuments: a.onDocuments }),
+    ...(view === 'full' ? { branchCode: a.branchCode, accountNumber: a.accountNumber, holderName: a.holderName, iban: a.iban } : {}),
   };
+}
+
+/** MUT-1606 (ADR-488 d6): customers pay by transfer: true, false, or null (not asked yet; always null off a BUSINESS profile). */
+export function customersPayByTransferOf(organization: Pick<Organization, 'customersPayByTransfer' | 'profileType' | 'personalOwnerUserId'>): boolean | null {
+  return profileTypeOf(organization) === 'BUSINESS' ? (organization.customersPayByTransfer ?? null) : null;
 }
 
 /** What a row that names an account shows of it. */

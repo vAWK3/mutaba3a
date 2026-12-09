@@ -23,7 +23,7 @@ import { ownerInviteStateOf } from '../co-owner-invites.js';
 import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, SecurityAlertsSeenRequestSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
 import { invoiceInboxKindAllowed } from '../income-invoices/gate.js';
 import { ownsProfile, profileOwnerOf } from '../personal-profile.js';
-import { hostedProfileFor } from '../serializers.js';
+import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
 import { clientBooksOf } from '../accountants/grants.js';
 import { receiptAiViewFor } from '../receipts/ai/view.js';
@@ -70,7 +70,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('businessDetails'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -198,6 +198,8 @@ export async function buildMe(
   projectsV2On = false,
   /** MUT-1406 (CLIENT_IDENTITY): `client_identity` in features and each business profile's `taxIdentityState`. */
   clientIdentityOn = false,
+  /** MUT-1606 (BUSINESS_DETAILS, ADR-488): `business_details` in features and each business profile's `customersPayByTransfer`. */
+  businessDetailsOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -233,6 +235,7 @@ export async function buildMe(
       ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, planOwnerCap),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
       ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
+      ...(businessDetailsOn ? { customersPayByTransfer: customersPayByTransferOf(organization) } : {}),
     };
   });
   // MUT-120: the personal membership is created in the same instant as the firm's, so membership order alone ties on a
@@ -288,6 +291,8 @@ export async function buildMe(
   // MUT-1456 (ADR-475): projects replace expense groups for everyone at once.
   if (projectsV2On && !features.includes('projects_v2')) features.push('projects_v2');
   if (clientIdentityOn && !features.includes('client_identity')) features.push('client_identity');
+  // MUT-1606 (ADR-488): the business's details, for everyone at once.
+  if (businessDetailsOn && !features.includes('business_details')) features.push('business_details');
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;

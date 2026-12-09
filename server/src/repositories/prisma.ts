@@ -60,7 +60,7 @@ import { applyPromptAnswer } from '../prompts/policy.js';
 import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js';
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
-import { issuesElsewhereWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
+import { issuesElsewhereWrite, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -282,6 +282,7 @@ import type {
   ExpenseCategoryRepository,
   PaymentAccountKind,
   PaymentAccountRecord,
+  CreatePaymentAccountInput,
   PaymentAccountRepository,
   ExpenseCursor,
   ExpenseFilter,
@@ -335,7 +336,7 @@ import type {
   PilotEndNoticeStage,
   ScanRepository,
 } from './ports.js';
-import { CAPTURE_UNDO_REASON, tallyByCurrency, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment } from '../bills/allocate.js';
@@ -418,9 +419,11 @@ export class PrismaLedgerStore implements LedgerStore {
           await tx.$queryRaw`SELECT id FROM users WHERE id = ${ownerUserId}::uuid FOR NO KEY UPDATE`;
           const count = await tx.organization.count({ where: ownedBy(ownerUserId) });
           if (count >= cap) return { kind: 'limit' as const, count };
-          const { at, address, issuesInvoicesElsewhere, ...fields } = input;
-          const organization = await tx.organization.create({ data: { ...fields, ...addressColumnsFor(address), issuesInvoicesElsewhere: issuesInvoicesElsewhere === true, ownerUserId, createdAt: at } });
+          const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, ...fields } = input;
+          const organization = await tx.organization.create({ data: { ...fields, ...addressColumnsFor(address), issuesInvoicesElsewhere: issuesInvoicesElsewhere === true, customersPayByTransfer: customersPayByTransfer ?? null, ownerUserId, createdAt: at } });
           const membership = toMembership(await tx.membership.create({ data: { userId: ownerUserId, organizationId: organization.id, createdAt: at } }));
+          // MUT-1606 (ADR-488): the printed receiving account, committed with the profile or not at all.
+          if (transferAccount) await createPaymentAccountIn(tx, { ...transferAccount, organizationId: organization.id }, at);
           // qa-reconcile D3: committed with the profile, so a failed audit can never leave a profile behind for a retry to duplicate.
           await tx.auditEvent.createMany({ data: auditRows(ownedProfileCreatedAudit(organization, audit), at) });
           return { kind: 'created' as const, organization, membership };
@@ -450,6 +453,9 @@ export class PrismaLedgerStore implements LedgerStore {
           if (elsewhere === 'refuse') return { kind: 'not_business' as const };
           // MUT-1468: the bill due days are a business profile's.
           if (patch.billTermDays !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' as const };
+          // MUT-1606: so is the transfer answer; a change to PERSONAL clears it.
+          const payByTransfer = payByTransferWrite(current, patch.profileType ?? from, patch.customersPayByTransfer);
+          if (payByTransfer === 'refuse') return { kind: 'not_business' as const };
           const typeChange = retype ? await replaceCategories(tx, id, preset ?? [], at) : null;
           const data: Prisma.OrganizationUncheckedUpdateInput = { version: { increment: 1 } };
           // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
@@ -459,6 +465,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (patch.profileType !== undefined) data.profileType = patch.profileType;
           if (elsewhere.value !== undefined) data.issuesInvoicesElsewhere = elsewhere.value;
           if (patch.billTermDays !== undefined) data.billTermDays = patch.billTermDays;
+          if (payByTransfer !== undefined) data.customersPayByTransfer = payByTransfer;
           const record = await tx.organization.update({ where: { id }, data });
           const events = ownedProfileUpdatedAudit(id, { from, to: record.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 }, elsewhere.change);
           await tx.auditEvent.createMany({ data: auditRows(events, at) });
@@ -5209,13 +5216,7 @@ export class PrismaLedgerStore implements LedgerStore {
    * (kind, bankCode, tail) and one live default per kind; a new default clears the old one in the same transaction.
    */
   readonly paymentAccounts: PaymentAccountRepository = {
-    create: (input, at) =>
-      translate(() =>
-        this.prisma.$transaction(async (tx) => {
-          if (input.isDefault) await clearPaymentAccountDefault(tx, input.organizationId, input.kind, at);
-          return toPaymentAccount(await tx.paymentAccount.create({ data: { ...input, createdAt: at, updatedAt: at } }));
-        }),
-      ),
+    create: (input, at) => translate(() => this.prisma.$transaction((tx) => createPaymentAccountIn(tx, input, at))),
     getById: async (organizationId, id) => mapNullable(await this.prisma.paymentAccount.findFirst({ where: { id, organizationId } }), toPaymentAccount),
     list: async (organizationId, options) =>
       (
@@ -5238,8 +5239,11 @@ export class PrismaLedgerStore implements LedgerStore {
           if (current.version !== expectedVersion) return { kind: 'stale', record: toPaymentAccount(current) };
           const archivedAt = patch.archived === undefined ? current.archivedAt : patch.archived ? (current.archivedAt ?? at) : null;
           const isDefault = archivedAt ? false : (patch.isDefault ?? current.isDefault);
+          // MUT-1606 (ADR-488 d2): an archived account is never printed; one that isn't printed keeps no full details.
+          const onDocuments = archivedAt ? false : (patch.onDocuments ?? current.onDocuments);
           if (isDefault && !current.isDefault) await clearPaymentAccountDefault(tx, organizationId, current.kind, at);
-          const data: Prisma.PaymentAccountUpdateManyMutationInput = { version: { increment: 1 }, updatedAt: at, archivedAt, isDefault };
+          if (onDocuments && !current.onDocuments) await clearPrintedAccount(tx, organizationId, id, at);
+          const data: Prisma.PaymentAccountUpdateManyMutationInput = { version: { increment: 1 }, updatedAt: at, archivedAt, isDefault, onDocuments, ...definedTransferFields(patch.transfer ?? {}), ...(onDocuments ? {} : PRINTED_ONLY_CLEARED) };
           if (patch.label !== undefined) data.label = patch.label;
           if (patch.bankCode !== undefined) data.bankCode = patch.bankCode;
           if (patch.currency !== undefined) data.currency = patch.currency;
@@ -7774,6 +7778,19 @@ async function clearPaymentAccountDefault(tx: Prisma.TransactionClient, organiza
   await tx.paymentAccount.updateMany({ where: { organizationId, kind, isDefault: true }, data: { isDefault: false, version: { increment: 1 }, updatedAt: at } });
 }
 
+/** MUT-1606 (ADR-488 d2): the profile's printed account (other than `exceptId`) stops being printed and loses its full details. */
+async function clearPrintedAccount(tx: Prisma.TransactionClient, organizationId: string, exceptId: string | null, at: Date): Promise<void> {
+  await tx.paymentAccount.updateMany({ where: { organizationId, onDocuments: true, ...(exceptId ? { NOT: { id: exceptId } } : {}) }, data: { onDocuments: false, ...PRINTED_ONLY_CLEARED, version: { increment: 1 }, updatedAt: at } });
+}
+
+/** MUT-1606: create a payment account inside a transaction (the account route, and a new profile's printed account). */
+async function createPaymentAccountIn(tx: Prisma.TransactionClient, input: CreatePaymentAccountInput, at: Date): Promise<PaymentAccountRecord> {
+  const { transfer, onDocuments = false, ...fields } = input;
+  if (fields.isDefault) await clearPaymentAccountDefault(tx, fields.organizationId, fields.kind, at);
+  if (onDocuments) await clearPrintedAccount(tx, fields.organizationId, null, at);
+  return toPaymentAccount(await tx.paymentAccount.create({ data: { ...fields, ...NO_TRANSFER_DETAILS, ...transfer, onDocuments, createdAt: at, updatedAt: at } }));
+}
+
 function toPaymentAccount(row: Prisma.PaymentAccountGetPayload<object>): PaymentAccountRecord {
   return {
     id: row.id,
@@ -7782,6 +7799,12 @@ function toPaymentAccount(row: Prisma.PaymentAccountGetPayload<object>): Payment
     label: row.label,
     tail: row.tail,
     bankCode: row.bankCode,
+    bankName: row.bankName,
+    branchCode: row.branchCode,
+    accountNumber: row.accountNumber,
+    holderName: row.holderName,
+    iban: row.iban,
+    onDocuments: row.onDocuments,
     currency: row.currency,
     isDefault: row.isDefault,
     archivedAt: row.archivedAt,

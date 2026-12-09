@@ -128,5 +128,43 @@ export function describeLedgerStorePaymentAccountContract(name: string, makeStor
       const cleared = await store.payments.setPaymentAccount(p.organizationId, named.payment.id, p.userId, named.payment.version, null, at(4));
       expect(cleared).toMatchObject({ kind: 'updated', record: { paymentAccountId: null } });
     });
+
+    // ---- MUT-1606 (ADR-488): the printed account and its full transfer details --------------------------------
+    const full = { bankName: null, branchCode: '532', accountNumber: '284417', holderName: 'Rana Saleh', iban: 'IL720125320000000284417' };
+
+    it('MUT-1606: one printed account per profile; moving the mark clears the old one’s full details', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const first = await store.paymentAccounts.create(input(p.organizationId, { kind: 'BANK', tail: '4417', bankCode: '12', transfer: full, onDocuments: true }), at(1));
+      expect(first).toMatchObject({ onDocuments: true, branchCode: '532', accountNumber: '284417', holderName: 'Rana Saleh', iban: 'IL720125320000000284417', bankName: null });
+      const second = await store.paymentAccounts.create(input(p.organizationId, { kind: 'BANK', tail: '9001', bankCode: null, transfer: { bankName: 'Bank of Palestine', accountNumber: '1239001' }, onDocuments: true }), at(2));
+      expect(second).toMatchObject({ onDocuments: true, bankName: 'Bank of Palestine', accountNumber: '1239001' });
+      expect(await store.paymentAccounts.getById(p.organizationId, first.id)).toMatchObject({ onDocuments: false, branchCode: null, accountNumber: null, holderName: null, iban: null, version: 2 });
+      const back = await store.paymentAccounts.update(p.organizationId, first.id, 2, { onDocuments: true, transfer: { accountNumber: '284417' } }, at(3));
+      expect(back).toMatchObject({ kind: 'updated', record: { onDocuments: true, accountNumber: '284417' } });
+      expect(await store.paymentAccounts.getById(p.organizationId, second.id)).toMatchObject({ onDocuments: false, accountNumber: null, bankName: 'Bank of Palestine' });
+    });
+
+    it('MUT-1606: archiving or unmarking the printed account clears its mark and full details', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const printed = await store.paymentAccounts.create(input(p.organizationId, { kind: 'BANK', tail: '4417', bankCode: '12', transfer: full, onDocuments: true }), at(1));
+      const unmarked = await store.paymentAccounts.update(p.organizationId, printed.id, printed.version, { onDocuments: false }, at(2));
+      expect(unmarked).toMatchObject({ kind: 'updated', record: { onDocuments: false, accountNumber: null, iban: null, tail: '4417', bankCode: '12' } });
+      if (unmarked.kind !== 'updated') throw new Error('unreachable');
+      const again = await store.paymentAccounts.update(p.organizationId, printed.id, unmarked.record.version, { onDocuments: true, transfer: full }, at(3));
+      if (again.kind !== 'updated') throw new Error('unreachable');
+      const archived = await store.paymentAccounts.update(p.organizationId, printed.id, again.record.version, { archived: true }, at(4));
+      expect(archived).toMatchObject({ kind: 'updated', record: { onDocuments: false, accountNumber: null, holderName: null } });
+    });
+
+    it('MUT-1606: full details off the printed account, or on a card, are refused (the CHECKs)', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      await expect(store.paymentAccounts.create(input(p.organizationId, { kind: 'BANK', tail: '4417', bankCode: '12', transfer: full }), at(1))).rejects.toThrow();
+      await expect(store.paymentAccounts.create(input(p.organizationId, { kind: 'CARD', tail: '4417', transfer: { bankName: 'Isracard' } }), at(2))).rejects.toThrow();
+      await expect(store.paymentAccounts.create(input(p.organizationId, { kind: 'BANK', tail: '1111', bankCode: '12', transfer: full, onDocuments: true }), at(3))).rejects.toThrow();
+      expect(await store.paymentAccounts.list(p.organizationId, { includeArchived: true })).toEqual([]);
+    });
   });
 }

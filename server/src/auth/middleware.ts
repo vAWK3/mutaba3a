@@ -143,6 +143,11 @@ export type AppEnv = {
      * phone switch to projects together, and /v1/expense-groups* answers 410 GONE_USE_PROJECTS.
      */
     projectsV2: boolean;
+    /**
+     * MUT-1606 (app-shell.ts, from BUSINESS_DETAILS, ADR-488): /v1/me names `business_details`; payment accounts and
+     * profiles take and return the transfer details and the transfer answer. Off, those fields are refused (422 FEATURE_OFF) and absent.
+     */
+    businessDetails: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */

@@ -96,6 +96,11 @@ export interface Organization {
    * absent reads BILL_TERM_DAYS_DEFAULT (30; an older local snapshot never carries it), so read it with `billTermDaysOf`.
    */
   billTermDays?: number;
+  /**
+   * MUT-1606 (ADR-488): customers pay this business by bank transfer; null = not asked yet (Later). Only ever set on a
+   * BUSINESS profile (CHECK). Optional: absent reads null (the memory store writes it only once answered).
+   */
+  customersPayByTransfer?: boolean | null;
   createdAt: Date;
 }
 
@@ -227,6 +232,10 @@ export interface CreateOwnedOrganizationInput {
   address?: OrganizationAddress | null;
   /** MUT-1296: "We issue invoices in another system", chosen at signup; BUSINESS only (the route refuses it elsewhere). */
   issuesInvoicesElsewhere?: boolean;
+  /** MUT-1606 (ADR-488): customers pay by transfer, answered at signup; BUSINESS only (the route refuses it elsewhere). */
+  customersPayByTransfer?: boolean | null;
+  /** MUT-1606 (ADR-488): the printed receiving account, created with the profile in its own transaction (checked by the route). */
+  transferAccount?: Omit<CreatePaymentAccountInput, 'organizationId'> | null;
   at: Date;
 }
 
@@ -262,6 +271,8 @@ export interface UpdateOwnedOrganizationPatch {
   issuesInvoicesElsewhere?: boolean;
   /** MUT-1468: 0..365 (the route checks the range), only on a profile that is (or stays) BUSINESS (`not_business` otherwise). */
   billTermDays?: number;
+  /** MUT-1606: true/false only on a profile that is (or stays) BUSINESS (`not_business` otherwise); null = not asked. A change to PERSONAL writes null. */
+  customersPayByTransfer?: boolean | null;
 }
 
 /** What a type change does to a profile's expenses and categories (MUT-182: it replaces the categories). */
@@ -6135,11 +6146,47 @@ export interface PaymentAccountRecord {
   currency: string | null;
   /** At most one live default per kind (partial unique index). */
   isDefault: boolean;
+  /** MUT-1606 (ADR-488): a bank outside the Israeli list, by name. BANK only. */
+  bankName: string | null;
+  /** MUT-1606 (ADR-488): the full transfer details, non-null only while `onDocuments` (CHECK). Never logged. */
+  branchCode: string | null;
+  accountNumber: string | null;
+  holderName: string | null;
+  iban: string | null;
+  /** MUT-1606 (ADR-488): printed on invoices; at most one per profile, BANK and live only (CHECKs, partial unique index). */
+  onDocuments: boolean;
   archivedAt: Date | null;
   createdByUserId: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** MUT-1606 (ADR-488): the transfer details a BANK account carries (bankName on any; the rest only while printed). */
+export type PaymentAccountTransferFields = Pick<PaymentAccountRecord, 'bankName' | 'branchCode' | 'accountNumber' | 'holderName' | 'iban'>;
+
+/** The four fields Basel's rule keeps only on the printed account (ADR-488 d2). */
+export const PRINTED_ONLY_FIELDS = ['branchCode', 'accountNumber', 'holderName', 'iban'] as const satisfies ReadonlyArray<keyof PaymentAccountTransferFields>;
+
+/** What an account that stops being printed keeps of its full details: nothing (ADR-488 d2). */
+export const PRINTED_ONLY_CLEARED = { branchCode: null, accountNumber: null, holderName: null, iban: null } as const satisfies Partial<PaymentAccountTransferFields>;
+
+/** A new account's transfer fields when none are given. */
+export const NO_TRANSFER_DETAILS: PaymentAccountTransferFields = { bankName: null, ...PRINTED_ONLY_CLEARED };
+
+/** An account's transfer fields alone. */
+export function transferFieldsOf(a: PaymentAccountTransferFields): PaymentAccountTransferFields {
+  return { bankName: a.bankName, branchCode: a.branchCode, accountNumber: a.accountNumber, holderName: a.holderName, iban: a.iban };
+}
+
+/** The fields a patch sets (absent and undefined = unchanged). */
+export function definedTransferFields(patch: Partial<PaymentAccountTransferFields>): Partial<PaymentAccountTransferFields> {
+  return Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) as Partial<PaymentAccountTransferFields>;
+}
+
+/** Whether any of the printed-only fields holds a value (the CHECK refuses that off the printed account). */
+export function holdsPrintedOnlyDetails(fields: Partial<PaymentAccountTransferFields>): boolean {
+  return PRINTED_ONLY_FIELDS.some((field) => fields[field] !== null && fields[field] !== undefined);
 }
 
 /** What a row that names an account reads of it. */
@@ -6155,15 +6202,25 @@ export interface CreatePaymentAccountInput {
   /** True clears the kind's earlier default in the same transaction. */
   isDefault: boolean;
   createdByUserId: string | null;
+  /** MUT-1606: absent = none. Full details only with `onDocuments` (the route checks; the CHECK refuses otherwise). */
+  transfer?: Partial<PaymentAccountTransferFields>;
+  /** MUT-1606: true clears the profile's earlier printed account, and its full details, in the same transaction. */
+  onDocuments?: boolean;
 }
 
-/** Absent = unchanged. `archived: true` also clears `isDefault`; `isDefault: true` clears the kind's other default. */
+/**
+ * Absent = unchanged. `archived: true` also clears `isDefault` and `onDocuments`; `isDefault: true` clears the kind's
+ * other default. MUT-1606: `onDocuments: true` clears the profile's other printed account and its full details; an
+ * account that ends the write not printed loses its full details (ADR-488 d2).
+ */
 export interface UpdatePaymentAccountPatch {
   label?: string | null;
   bankCode?: string | null;
   currency?: string | null;
   isDefault?: boolean;
   archived?: boolean;
+  transfer?: Partial<PaymentAccountTransferFields>;
+  onDocuments?: boolean;
 }
 
 export interface PaymentAccountRepository {

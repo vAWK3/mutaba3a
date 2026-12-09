@@ -235,6 +235,8 @@ model Organization {
   issuesInvoicesElsewhere Boolean    @default(false)
   /// MUT-1468 (epic MUT-1402): a new bill's due date defaults to its date plus these days. CHECK 0..365 (raw SQL).
   billTermDays            Int        @default(30)
+  /// MUT-1606 (ADR-488): customers pay this business by bank transfer; null = not asked yet. BUSINESS only (CHECK).
+  customersPayByTransfer  Boolean?
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
 
@@ -4894,6 +4896,15 @@ model PaymentAccount {
   bankCode        String?            @db.VarChar(3)
   currency        String?            @db.VarChar(3)
   isDefault       Boolean            @default(false)
+  /// MUT-1606 (ADR-488): a bank outside the Israeli list, by name (BANK only, CHECK).
+  bankName        String?            @db.VarChar(60)
+  /// MUT-1606 (ADR-488): the full transfer details, only on the one account printed on invoices (CHECKs in the migration).
+  branchCode      String?            @db.VarChar(4)
+  accountNumber   String?            @db.VarChar(20)
+  holderName      String?            @db.VarChar(80)
+  iban            String?            @db.VarChar(34)
+  /// MUT-1606 (ADR-488): printed on invoices; at most one live per profile (partial unique index), BANK only.
+  onDocuments     Boolean            @default(false)
   archivedAt      DateTime?
   /// Who added it; a plain id (anonymized on account deletion).
   createdByUserId String?            @db.Uuid

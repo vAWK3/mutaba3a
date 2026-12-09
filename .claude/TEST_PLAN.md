@@ -88,6 +88,15 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## The business's printed receiving account and "customers pay by transfer" (MUT-1606, ADR-488, 2026-12-09)
+
+- `server/src/banking/__tests__/transfer-details.test.ts`: IBAN mod-97 (IL, PS, GB, DE; wrong check digits, wrong length, no country, too long), IL IBAN parts, Israeli branch/account formats and padding, bank by name abroad, IBAN_MISMATCH per part, FIELD_TOO_LONG, no value echoed, `printable`, `tailOf`, the bank list (codes unique, three languages).
+- `server/src/__tests__/routes-business-details.test.ts`: printed account CRUD (tail from the number, moving the mark clears the old details, unmark/archive clears, mark again), every 422 reason, bookkeeper (reads full, 403 on details/mark/removing the printed account, keeps label and cards), submitter and accountant summaries, profile create with `transferAccount` in one write (a refusal makes no profile), `customersPayByTransfer` true/false/null and PERSONAL, /v1/me feature and field, flag off (FEATURE_OFF, nothing returned), nothing in logs/audits/Sentry scrub.
+- `store-contract-payment-accounts.ts` (memory + Prisma `test:db`): one printed per profile, clearing on move/unmark/archive, CHECKs refuse details off the printed account, on a card, or a number not ending with the tail.
+- `migration-mut1606.test.ts`: columns, CHECKs, the partial index, nothing dropped or rewritten, Prisma models.
+- `src/hosted/local/__tests__/paymentAccounts.test.ts` L5/L6: signed out with `businessDetails`, snapshot and records file round trip, 31 → 32 migration; `format-fingerprint.test.ts` format 32.
+- Release QA: none (server only; MUT-1578/1580 and the phone twins carry the flows).
+
 ## Payment accounts: cards and bank accounts, which paid, which a statement is from (MUT-1472, 2026-12-08)
 
 - `server/src/payment-accounts/__tests__/rules.test.ts`: 5+ digits in a row (spaces, dashes, dots ignored); tail exactly 4 digits (a pasted number is LOOKS_LIKE_ACCOUNT_NUMBER, else TAIL_INVALID, never echoed); label trim, empty, 40 max, pasted number; bank code BANK only and 1 to 3 digits; the kind each method takes per use (income CARD → BANK); fits, mismatch, archived; statement kind.
