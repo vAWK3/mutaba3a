@@ -34,3 +34,22 @@ export function settlementOf(doc: IssuedDocumentRecord, owed: ReceivableRecord |
   const settledMinor = covered > doc.grossMinor ? doc.grossMinor : covered;
   return { settledMinor, settlement: settledMinor >= doc.grossMinor ? 'PAID' : settledMinor > 0n ? 'PARTLY_PAID' : 'OPEN' };
 }
+
+/** MUT-1605: what the status line needs beyond `settlementOf`: what is still owed, its due date, whether it is late. */
+export interface DocumentState {
+  settledMinor: bigint | null;
+  settlement: Settlement | null;
+  /** Gross − settled in the document's own currency (ADR-004); 0 when cancelled; null on a credit note, receipt and invoice-receipt. */
+  outstandingMinor: bigint | null;
+  dueDate: string | null;
+  overdue: boolean;
+}
+
+export function stateOf(doc: IssuedDocumentRecord, owed: ReceivableRecord | null, creditNotes: readonly IssuedDocumentRecord[], request: PaymentRequestFacts | null, today: string): DocumentState {
+  const { settledMinor, settlement } = settlementOf(doc, owed, creditNotes, request);
+  const owes = doc.docType === 'TAX_INVOICE' || doc.docType === 'PAYMENT_REQUEST';
+  const outstandingMinor = !owes || settledMinor === null ? null : settlement === 'CANCELLED' ? 0n : doc.grossMinor - settledMinor;
+  const dueDate = owes ? (owed?.dueDate ?? null) : null;
+  const overdue = (settlement === 'OPEN' || settlement === 'PARTLY_PAID') && dueDate !== null && dueDate < today;
+  return { settledMinor, settlement, outstandingMinor, dueDate, overdue };
+}

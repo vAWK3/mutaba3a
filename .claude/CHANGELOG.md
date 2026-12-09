@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Issued document state on every read: paid, owed, overdue, sent (MUT-1605, epic MUT-1584)
+**Why:** the document page and the phone need one status line from one source; the single document had none of what the list carried.
+- `IssuedDocument` (single, list, issue, cancel) now returns `settled`, `settlement`, `outstanding` (document currency, ADR-004), `dueDate`, `overdue` and `delivery { state NOT_SENT|SENT|SHARED, at, channel, to }`. Additive. Issue all and settle-and-issue nest `IssuedDocumentBase` (no state). `IssuedDocumentListItem` stays as an alias.
+- `stateOf` (settlement.ts) and `deliveryOf` (delivery.ts, pure): SEND copy not FAILED = SENT; SHARE/EMAIL = SHARED; DOWNLOAD/PRINT never count. SEND rows and recipients arrive with MUT-1184/MUT-1435 (Prisma `copiesOf` reads channel and time only for now).
+- `withState` in `routes/issuing.ts`: one batched read each for Owed rows (tax invoices and payment requests), credit notes, payment-request facts and copies (`store.issuing.copiesOf`, memory and Prisma; local mode runs the memory store).
+- `POST …/pdf` accepts channel `PRINT` (a counted copy); client `printPdf`.
+- Tests: `delivery.test.ts`, `settlement.test.ts` (stateOf), three route tests in `routes-issuing.test.ts`. Files: `server/src/{issuing,routes,repositories,schemas.ts,serializers.ts,auth/store-guard.ts}`, `server/openapi/openapi.yaml`, `src/hosted/api/{schema.d.ts,client.ts}`.
+
 ## 2026-12-09 — Tax Authority setup step: three illustrated steps (MUT-1581)
 **Why:** a customer found the last setup step's copy long. The paragraph is replaced by three numbered steps, each with its picture.
 - `TaxAuthorityStep` shows `hosted.invoicing.taxAuthority.steps.{connect,signIn,back}` (1 Connect, 2 Sign in on the Tax Authority's site, 3 Come back here) beside the existing Claude Design scenes `guide-tax-1`, `guide-tax-2`, `guide-tax-4` (RTL drawings picked by `Scene`); `connectBody` removed in en/ar/he; the expired line stays above the steps; the guide button and Later/Next are unchanged. No new art, events or flows.
