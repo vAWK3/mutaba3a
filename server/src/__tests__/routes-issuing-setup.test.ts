@@ -108,7 +108,9 @@ describe('invoicing setup (MUT-646)', () => {
     await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, w.on, 'PUT'));
     await h.app.request('/v1/issuer/defaults', json(DEFAULTS, { ...w.on, 'if-match': String(details.version) }, 'PUT'));
     const doc = await read(await h.app.request('/v1/issued-documents', json(w.body, { ...w.on, ...idem() })));
-    expect(doc).toMatchObject({ style: 'MODERN', ink: 'BLUE', issuer: { bankDetails: 'Bank Leumi 10-800-123456', footerNote: 'شكراً لتعاملكم معنا' } });
+    // MUT-1607: the legacy free-text bank details are still saved with the defaults but no longer copied onto a document.
+    expect(doc).toMatchObject({ style: 'MODERN', ink: 'BLUE', issuer: { footerNote: 'شكراً لتعاملكم معنا' } });
+    expect(doc.issuer.bankDetails).toBeUndefined();
   });
 
   it('the logo: a PNG or JPEG by its own bytes, at most 256 KB; read back; removed for new documents only', async () => {
