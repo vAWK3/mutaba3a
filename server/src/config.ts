@@ -424,6 +424,8 @@ const envSchema = z.object({
    * features. Off (the default), those routes answer 404; the operator console's desk stays on so staff can test.
    */
   SUPPORT_DESK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1589 (epic MUT-1584): `document_actions` in /v1/me features, so the portal and the phone show the issued document's new page (status line, bottom bar). Off: today's page. */
+  DOCUMENT_ACTIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1511 (epic MUT-1238, security review H2): the desk's intake caps (support/limits.ts). New threads per person (by
    * account, or by verified address for mail), P1 operator alerts per requester, mail per verified sender, mail from

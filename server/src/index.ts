@@ -377,6 +377,8 @@ const app = createApp({
   },
   // MUT-1456 (ADR-475): projects replace expense groups for the clients, dark unless PROJECTS_V2.
   projectsV2: config.PROJECTS_V2,
+  // MUT-1589 (epic MUT-1584): the issued document's new page, dark unless DOCUMENT_ACTIONS.
+  documentActions: config.DOCUMENT_ACTIONS,
   // MUT-1606 (ADR-488): the business's transfer details and answer, dark unless BUSINESS_DETAILS.
   businessDetails: config.BUSINESS_DETAILS,
   // MUT-1244 (ADR-471): AI drafts for staff, dark unless SUPPORT_AI_DRAFTS_ENABLED.

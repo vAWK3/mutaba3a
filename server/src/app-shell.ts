@@ -42,6 +42,8 @@ export interface ApiShellDependencies {
   supportDesk?: boolean;
   /** MUT-1456 (PROJECTS_V2): projects replace expense groups for the clients. */
   projectsV2?: boolean;
+  /** MUT-1589 (DOCUMENT_ACTIONS): whether /v1/me names `document_actions` in features. Absent = off (the portal's local mode). */
+  documentActions?: boolean;
   /** MUT-1606 (BUSINESS_DETAILS, ADR-488): the printed account's transfer details and the transfer answer. Absent = off. */
   businessDetails?: boolean;
   /** MUT-565 (ACCOUNTANT_PLAN): the client-books cap. Absent = off, no cap. */
@@ -117,6 +119,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('invoiceCopies', deps.invoiceCopies ?? false);
     c.set('supportDesk', deps.supportDesk ?? false);
     c.set('projectsV2', deps.projectsV2 ?? false);
+    c.set('documentActions', deps.documentActions ?? false);
     c.set('businessDetails', deps.businessDetails ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);
     // MUT-447 (review): a handled failure inside a partial answer is logged and reported like an unhandled one, so it

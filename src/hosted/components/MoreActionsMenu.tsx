@@ -9,6 +9,10 @@ import { usePopover } from '../shell/usePopover';
 export interface MoreAction {
   label: string;
   onSelect: () => void;
+  /** MUT-1590: a destructive item (rose text); it goes last. */
+  tone?: 'danger';
+  /** MUT-1590: shown but not selectable (needs the server while offline). */
+  disabled?: boolean;
 }
 
 export interface MoreActionsMenuProps {
@@ -21,9 +25,11 @@ export interface MoreActionsMenuProps {
   panelClassName?: string;
   /** What the button shows; "⋯" by default. */
   children?: ReactNode;
+  /** MUT-1590: open upward from the button (a bar at the bottom of the page), anchored to its end. */
+  placement?: 'up';
 }
 
-export function MoreActionsMenu({ label, actions, buttonClassName, panelClassName, children = '⋯' }: MoreActionsMenuProps) {
+export function MoreActionsMenu({ label, actions, buttonClassName, panelClassName, children = '⋯', placement }: MoreActionsMenuProps) {
   const { open, close, toggle, buttonRef, panelRef } = usePopover();
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -41,13 +47,14 @@ export function MoreActionsMenu({ label, actions, buttonClassName, panelClassNam
         {children}
       </button>
       {open && (
-        <div ref={panelRef} className={`hp-popover hp-grow-from-end ${panelClassName ?? ''}`} role="menu" aria-label={label} onKeyDown={onKeyDown}>
+        <div ref={panelRef} className={`hp-popover hp-grow-from-end ${placement === 'up' ? 'hp-menu-up' : ''} ${panelClassName ?? ''}`} role="menu" aria-label={label} onKeyDown={onKeyDown}>
           {actions.map((action) => (
             <button
               key={action.label}
               type="button"
               role="menuitem"
-              className="hp-menu-item press"
+              className={`hp-menu-item press${action.tone === 'danger' ? ' hp-menu-item-danger' : ''}`}
+              disabled={action.disabled}
               onClick={() => {
                 close(false);
                 action.onSelect();

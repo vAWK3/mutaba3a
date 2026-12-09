@@ -143,6 +143,8 @@ export type AppEnv = {
      * phone switch to projects together, and /v1/expense-groups* answers 410 GONE_USE_PROJECTS.
      */
     projectsV2: boolean;
+    /** MUT-1589 (app-shell.ts, from DOCUMENT_ACTIONS): /v1/me names `document_actions` in features. */
+    documentActions: boolean;
     /**
      * MUT-1606 (app-shell.ts, from BUSINESS_DETAILS, ADR-488): /v1/me names `business_details`; payment accounts and
      * profiles take and return the transfer details and the transfer answer. Off, those fields are refused (422 FEATURE_OFF) and absent.

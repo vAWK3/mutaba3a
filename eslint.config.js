@@ -169,6 +169,14 @@ export default defineConfig([
     },
   },
   {
+    // MUT-1610: pdf.js is about 1.2 MB; only its lazy loader may import it, so no page pulls it into the first load.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/hosted/components/pdf/**', 'src/**/__tests__/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { patterns: [{ regex: '^pdfjs-dist(/|$)', message: 'Load pdf.js through src/hosted/components/pdf/loadPdfjs.ts (a lazy chunk, MUT-1610).' }] }],
+    },
+  },
+  {
     // Review F7: the shared library may import the SDK's types, never the SDK.
     files: ['src/lib/analytics/**/*.{ts,tsx}'],
     ignores: ['src/lib/analytics/**/__tests__/**'],

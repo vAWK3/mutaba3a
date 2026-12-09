@@ -462,9 +462,9 @@
         "status": "Status",
         "settledOf": "{settled} of {gross} settled",
         "settlement": {
-          "OPEN": "Open",
+          "OPEN": "Unpaid",
           "PARTLY_PAID": "Partly paid",
-          "PAID": "Settled",
+          "PAID": "Paid",
           "CANCELLED": "Cancelled by credit note"
         }
       }
@@ -842,7 +842,8 @@
         "TAX_INVOICE_RECEIPT": "Issue a tax invoice-receipt for this payment",
         "issued": "Document {number} issued.",
         "held": "The document wasn't issued yet. It is waiting in To issue.",
-        "failed": "The document couldn't be issued, so it is waiting in To issue."
+        "failed": "The document couldn't be issued, so it is waiting in To issue.",
+        "show": "Show"
       }
     },
     "settleClient": {
@@ -4352,7 +4353,7 @@
         "status": {
           "UNPAID": "Unpaid",
           "PARTLY_PAID": "Partly paid",
-          "PAID": "Settled",
+          "PAID": "Paid",
           "CANCELLED": "Cancelled"
         },
         "covered": "{covered} of {gross}",
@@ -4394,6 +4395,42 @@
           "ON_PAYMENT": "A tax invoice-receipt for each payment.",
           "NO_DOCUMENT": "No documents for this client."
         }
+      },
+      "state": {
+        "UNPAID": "Unpaid",
+        "PARTLY_PAID": "Partly paid",
+        "PAID": "Paid",
+        "CANCELLED": "Cancelled",
+        "CANCELLED_BY_CREDIT_NOTE": "Cancelled by credit note",
+        "CREDIT_NOTE": "Credit note",
+        "overdueOne": "Overdue · {days} day",
+        "overdueMany": "Overdue · {days} days",
+        "overdueTwo": "Overdue · {days} days",
+        "overdueFew": "Overdue · {days} days"
+      },
+      "line": {
+        "owed": "Still owed {amount}",
+        "owedOf": "Still owed {amount} of {gross}",
+        "due": "Due {date}"
+      },
+      "delivery": {
+        "SENT": "Sent · {when} · {to}",
+        "SHARED": "Shared · {when}",
+        "NOT_SENT": "Not sent"
+      },
+      "facts": {
+        "delivery": "Delivery"
+      },
+      "pdf": {
+        "label": "{document} PDF"
+      },
+      "action": {
+        "actions": "Actions",
+        "recordPayment": "Record payment",
+        "download": "Download",
+        "print": "Print",
+        "send": "Send",
+        "sendAgain": "Send again"
       }
     },
     "home": {
@@ -7093,6 +7130,10 @@
         "choose": "Choose one",
         "save": "Save"
       }
+    },
+    "pdfPages": {
+      "failed": "The PDF didn't load.",
+      "retry": "Retry"
     }
   }
 }

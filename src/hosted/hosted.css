@@ -3328,3 +3328,51 @@ div.hp-msg-row-main { cursor: default; }
 .hp-desk-hint { font-size: var(--text-label); }
 .hp-msg-number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; min-inline-size: 3ch; }
 .hp-number-input { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* MUT-1610: an issued document's pages drawn on the page; the paper stays white in both themes. */
+.hp-pdf { display: grid; gap: var(--space-3); cursor: pointer; direction: ltr; }
+.hp-pdf:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 2px; }
+.hp-pdf-page canvas { display: block; background: #fff; border-radius: var(--radius-sm, 4px); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+.hp-pdf-skeleton { background: #fff; border-radius: var(--radius-sm, 4px); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); animation: hp-pdf-pulse 1.4s ease-in-out infinite; }
+.hp-pdf-failed { cursor: default; justify-items: start; padding: var(--space-4); border: 1px solid var(--divider); border-radius: var(--radius-md, 8px); }
+.hp-pdf-title { margin: 0; font-weight: 600; }
+@keyframes hp-pdf-pulse { 50% { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .hp-pdf-skeleton { animation: none; } }
+
+/* MUT-1589 (layout B): the issued document page, PDF first beside a sticky rail from 760 px. */
+.hp-issued-doc-b { max-width: 1100px; }
+.hp-issued-doc-layout { display: grid; gap: var(--space-4); }
+.hp-issued-doc-rail { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+.hp-issued-doc-main { min-width: 0; }
+@media (min-width: 760px) {
+  .hp-issued-doc-layout { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; }
+  .hp-issued-doc-main { order: 1; }
+  .hp-issued-doc-rail { order: 2; position: sticky; top: var(--space-4); }
+}
+.hp-issued-line { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0; }
+.hp-issued-line > span + span::before { content: "·"; margin-inline-end: var(--space-2); color: var(--muted); }
+.hp-issued-line-changed { animation: saved-flash-fade 1.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .hp-issued-line-changed { animation-duration: 150ms; } }
+.hp-issued-doc-b .hp-issued-facts { grid-template-columns: 1fr; }
+
+/* MUT-1590 (layout B): the bar pinned to the bottom of the issued document's page. Solid at rest; translucent only
+   while the page scrolls under it (the status line out of view); solid again under reduced transparency or more contrast. */
+.hp-issued-bar { position: sticky; bottom: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom)); background: var(--surface); border-block-start: 1px solid var(--divider); transition: background-color 150ms linear; }
+.hp-issued-bar--scrolled { background: color-mix(in srgb, var(--surface) 80%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .hp-issued-bar--scrolled { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-motion: reduce) { .hp-issued-bar { transition: none; } }
+.hp-issued-bar-end { display: flex; gap: var(--space-2); align-items: center; margin-inline-start: auto; min-width: 0; }
+.hp-issued-bar-menu { position: relative; }
+.hp-issued-bar .btn { min-height: 44px; }
+.hp-issued-bar-chip { display: none; align-items: center; gap: var(--space-2); min-width: 0; animation: hp-popover-in 150ms linear; }
+.hp-issued-bar-owed { display: none; }
+@media (max-width: 759px) {
+  .hp-issued-bar-chip { display: inline-flex; }
+  .hp-issued-bar-end { flex: 1; justify-content: flex-end; }
+  .hp-issued-bar-main { flex: 1; }
+}
+@media (min-width: 480px) and (max-width: 759px) { .hp-issued-bar-owed { display: inline; } }
+@media (prefers-reduced-motion: reduce) { .hp-issued-bar-chip { animation: none; } }
+.hp-menu-up { bottom: calc(100% + var(--space-2)); inset-inline-end: 0; min-width: 200px; transform-origin: bottom; }
+.hp-menu-item-danger { color: var(--error); }
+.hp-menu-item:disabled { opacity: 0.5; cursor: default; }

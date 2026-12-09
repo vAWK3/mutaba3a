@@ -463,9 +463,9 @@
         "status": "מצב",
         "settledOf": "שולם {settled} מתוך {gross}",
         "settlement": {
-          "OPEN": "פתוח",
+          "OPEN": "לא שולם",
           "PARTLY_PAID": "שולם חלקית",
-          "PAID": "מסולק",
+          "PAID": "שולם",
           "CANCELLED": "בוטל בחשבונית זיכוי"
         }
       }
@@ -844,7 +844,8 @@
         "TAX_INVOICE_RECEIPT": "הפקת חשבונית מס קבלה לתשלום הזה",
         "issued": "המסמך {number} הופק.",
         "held": "המסמך טרם הופק. הוא ממתין ב«להפקה».",
-        "failed": "לא ניתן היה להפיק את המסמך, לכן הוא ממתין ב«להפקה»."
+        "failed": "לא ניתן היה להפיק את המסמך, לכן הוא ממתין ב«להפקה».",
+        "show": "הצגה"
       }
     },
     "settleClient": {
@@ -4457,7 +4458,7 @@
         "status": {
           "UNPAID": "לא שולמה",
           "PARTLY_PAID": "שולמה חלקית",
-          "PAID": "מסולקת",
+          "PAID": "שולם",
           "CANCELLED": "בוטלה"
         },
         "covered": "{covered} מתוך {gross}",
@@ -4499,6 +4500,42 @@
           "ON_PAYMENT": "חשבונית מס קבלה לכל תשלום.",
           "NO_DOCUMENT": "אין מסמכים ללקוח הזה."
         }
+      },
+      "state": {
+        "UNPAID": "לא שולם",
+        "PARTLY_PAID": "שולם חלקית",
+        "PAID": "שולם",
+        "CANCELLED": "בוטל",
+        "CANCELLED_BY_CREDIT_NOTE": "בוטל בחשבונית זיכוי",
+        "CREDIT_NOTE": "חשבונית זיכוי",
+        "overdueOne": "באיחור של {days} יום",
+        "overdueMany": "באיחור של {days} ימים",
+        "overdueTwo": "באיחור של {days} ימים",
+        "overdueFew": "באיחור של {days} ימים"
+      },
+      "line": {
+        "owed": "נותר לשלם {amount}",
+        "owedOf": "נותר לשלם {amount} מתוך {gross}",
+        "due": "לתשלום עד {date}"
+      },
+      "delivery": {
+        "SENT": "נשלח · {when} · {to}",
+        "SHARED": "שותף · {when}",
+        "NOT_SENT": "לא נשלח"
+      },
+      "facts": {
+        "delivery": "משלוח"
+      },
+      "pdf": {
+        "label": "קובץ PDF של {document}"
+      },
+      "action": {
+        "actions": "פעולות",
+        "recordPayment": "רישום תשלום",
+        "download": "הורדה",
+        "print": "הדפסה",
+        "send": "שליחה",
+        "sendAgain": "שליחה חוזרת"
       }
     },
     "home": {
@@ -7230,6 +7267,10 @@
         "choose": "בחרו אחד",
         "save": "שמירה"
       }
+    },
+    "pdfPages": {
+      "failed": "ה-PDF לא נטען.",
+      "retry": "ניסיון חוזר"
     }
   }
 }

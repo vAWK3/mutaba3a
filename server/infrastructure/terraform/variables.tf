@@ -723,6 +723,12 @@ variable "support_desk" {
   default     = false
 }
 
+variable "document_actions" {
+  description = "MUT-1589 (epic MUT-1584): sets DOCUMENT_ACTIONS=true: `document_actions` in /v1/me features, so the portal and the phone show the issued document's new page (the PDF as the page, a status line, the bottom action bar). false (default) = today's page."
+  type        = bool
+  default     = false
+}
+
 variable "business_details" {
   description = "MUT-1606 (plan mut-1580-1578, ADR-488): sets BUSINESS_DETAILS=true: `business_details` in /v1/me features; profiles take and return customersPayByTransfer (and a new one its printed transferAccount); bank accounts take and return their transfer details and the print mark. Needs the mut1606 migration. false (default) = those fields are refused (422 FEATURE_OFF) and absent. Turn on with the portal and phone tickets (MUT-1578, MUT-1580, MUT-1608, MUT-1609)."
   type        = bool

@@ -977,6 +977,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1589 (epic MUT-1584): the issued document's new page; off = /v1/me does not name document_actions.
+        dynamic "env" {
+          for_each = var.document_actions ? { DOCUMENT_ACTIONS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1406 (ADR-474): a business profile's tax identity; off = its routes answer 404 and /v1/me says nothing of it.
         dynamic "env" {
           for_each = var.client_identity ? { CLIENT_IDENTITY = "true" } : {}

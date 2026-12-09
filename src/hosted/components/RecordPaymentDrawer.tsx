@@ -39,11 +39,13 @@ export interface RecordPaymentDrawerProps {
   onClose: () => void;
   /** Called after a successful settle, before the drawer closes; the page decides where focus goes (re-review A1). */
   onSettled: (result: SettleReceivableResponse) => void;
+  /** MUT-1591: the issued document's page: the toast then offers Show for the document just issued. */
+  onShowIssued?: (documentId: string) => void;
 }
 
 const FORM_ID = 'hosted-settle-form';
 
-export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled }: RecordPaymentDrawerProps) {
+export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled, onShowIssued }: RecordPaymentDrawerProps) {
   const { t, language } = useLanguage();
   const query = useReceivable(profile.id, receivableId);
   const receivable = query.data;
@@ -92,6 +94,7 @@ export function RecordPaymentDrawer({ profile, receivableId, onClose, onSettled 
             amount={amount}
             onAmountChange={setTypedAmount}
             onSettled={onSettled}
+            onShowIssued={onShowIssued}
             reread={() => void query.refetch()}
           />
         )}
@@ -107,11 +110,12 @@ interface SettleFormProps {
   amount: string;
   onAmountChange: (amount: string) => void;
   onSettled: (result: SettleReceivableResponse) => void;
+  onShowIssued: ((documentId: string) => void) | undefined;
   reread: () => void;
 }
 
 /** One mount per receivable; a re-read updates its outstanding in place and keeps the typed amount and errors. */
-function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, reread }: SettleFormProps) {
+function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, onShowIssued, reread }: SettleFormProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const attempt = useAttemptKey();
@@ -176,7 +180,9 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, re
       void trackPortal('payment_recorded', { currency, entries: 1, surface: 'portal' });
       const shown = money(parsed.canonical);
       const saved = client ? t('hosted.settle.saved', { amount: shown, client: isolate(client) }) : t('hosted.settle.savedNoClient', { amount: shown });
-      showToast(issueNote(result, saved), { tone: 'info' });
+      const issue = 'issue' in result ? (result as SettleAndIssueResponse).issue : null;
+      const issuedDocument = issue?.status === 'issued' ? issue.document : null;
+      showToast(issueNote(result, saved), { tone: 'info', ...(issuedDocument && onShowIssued ? { action: { label: t('hosted.settle.issue.show'), onAction: () => onShowIssued(issuedDocument.id) } } : {}) });
       onSettled(result);
     } catch (error) {
       const mapped = mapSettleError(error);
