@@ -25,6 +25,7 @@ MTB3A (Arabic **متابعة**; English is always "MTB3A", ADR-173) tracks who o
 ### Non-negotiable rules
 - **Drawer-first:** no "create pages". Adding and editing happen in drawers over the page.
 - **Arabic first, right to left** (ADR-077): every surface opens in Arabic until the person chooses. All user-facing text goes through i18n keys; the portal is Arabic, English and Hebrew (ADR-354).
+- **Arabic copy goes through `docs/i18n/arabic-copy.md`**: any Arabic a person reads (landing, guides, portal, phone app, store listings, release notes, mail) is written or reviewed with the `arabic-copy-pass` skill (routes official, UI, marketing and support text to the right Arabic skills; MSA), and `/slopmonster` for the English side. Draft until Basel or a native reviewer approves.
 - **Money keeps its currency** (ADR-004): store the original amount in minor units with its currency, total per currency by default, and when converting, show the base currency and the rate's source and date.
 - **Owed** is income not yet fully paid; overdue is owed past its due date. Paying keeps the income's own date; the payment carries its own.
 - **UI work** follows `DESIGN.md` (which component, colour role and type style each portal pattern uses).
@@ -333,6 +334,7 @@ Before considering ANY task complete:
 □ Clean code principles followed
 □ Env vars externalized
 □ i18n keys used
+□ Arabic copy passed `docs/i18n/arabic-copy.md` (English: /slopmonster)
 □ Component registry updated
 □ Design doc created (new features)
 □ TDD followed

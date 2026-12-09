@@ -1,5 +1,5 @@
 {
-  "version": "2.59.0",
+  "version": "2.62.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -367,7 +367,56 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1441: the person tapped Income, Expenses or Customers on the phone's Capture bar. The keypad slot is Capture itself and counts nothing.",
       "properties": {
-        "destination": { "type": "enum", "values": ["income", "expenses", "customers"], "description": "Which bar item was tapped." }
+        "destination": { "type": "enum", "values": ["income", "expenses", "customers"], "description": "Which bar item was tapped." },
+        "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "MUT-1537 (contract 2.60.0): the kind of Capture's recording profile when the bar item was tapped; signed_out when nobody is signed in. Additive: `destination` keeps its values." }
+      }
+    },
+    "page_profile_switched": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person changed the profile of a browsing page with its profile chip. Never sent when the page starts on Capture's profile by itself. Never a profile name or id.",
+      "properties": {
+        "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries"], "description": "The page whose profile changed: Income, Expenses, Customers or the entries sheet." },
+        "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "The kind of the profile the page changed to." }
+      }
+    },
+    "entries_sheet_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person opened the entries sheet (What you logged) on the phone's Capture. Once per opening.",
+      "properties": {
+        "from": { "type": "enum", "values": ["strip_tap", "strip_drag", "deep_link", "grabber"], "description": "How it opened: a tap on the Last saved strip, a drag up on it, a link to /capture?sheet=entries, or (MUT-1536, contract 2.61.0) a tap on the Capture bar's grabber, which opens the entries as a page until the sheet ships." }
+      }
+    },
+    "expenses_place_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1567 (epic MUT-1530, contract 2.62.0): the person tapped a row of the Expenses page's places block. Once per tap. Never a count or an amount.",
+      "properties": {
+        "place": { "type": "enum", "values": ["to_review", "books_check", "needs_receipt", "bills"], "description": "Which row was tapped." }
+      }
+    },
+    "customer_statement_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1568 (contract 2.62.0): the customer page's share button opened Send statement. Once per opening.",
+      "properties": {}
+    },
+    "business_profile_prompt_action": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person tapped the action on the business-profile prompt Customers shows while the profile is personal.",
+      "properties": {
+        "action": { "type": "enum", "values": ["switch", "create"], "description": "Switch to an existing business profile, or create one." }
+      }
+    },
+    "invoice_inbox_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person opened the invoice inbox (invoices from POS and ERP waiting for approval) on the phone. Once per opening.",
+      "properties": {
+        "from": { "type": "enum", "values": ["strip", "chip", "share"], "description": "The door: the inbox strip, Income's From your system chip, or a file shared into the app. The retired 3-dots menu has no value." }
+      }
+    },
+    "issue_document_started": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person tapped Income's Issue document action on the phone to start a new document. Once per tap; nothing about the document.",
+      "properties": {
+        "from": { "type": "enum", "values": ["income_page"], "description": "Where issuing started. One value today." }
       }
     },
     "special_sheet_opened": {
@@ -911,7 +960,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1077 (epic MUT-1067): the receipts-by-email drawer or sheet was opened. Never an address.",
       "properties": {
-        "from": { "type": "enum", "values": ["strip", "menu", "settings", "client_books"], "description": "The door: the Receipts strip, the Capture add menu, You › Account, or an accountant's client book." }
+        "from": { "type": "enum", "values": ["strip", "menu", "settings", "client_books"], "description": "The door: the Receipts strip (`strip`; on the phone's Expenses page it was retired by MUT-1567, kept for history), the Capture add menu (`menu`, retired with the 3-dots menu in MUT-1533; kept for history), You › Account › Ways to log (`settings`), or an accountant's client book." }
       }
     },
     "receipt_email_address_copied": {

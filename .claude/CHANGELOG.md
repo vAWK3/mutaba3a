@@ -9,6 +9,39 @@
 - Tickets: MUT-1537 (events), MUT-1535 (More), MUT-1531, MUT-1532, MUT-1536, MUT-1538, MUT-1533; build order in plan.md §3.
 **Files:** `.claude/designs/mut-1530/*`, `.claude/DECISIONS.md`, `.claude/CHANGELOG.md`.
 
+## 2026-12-09 — Clutter round events in the contract (MUT-1566, contract 2.62.0)
+**Why:** MUT-1534's Expenses places block and customer-page statement button send events; the contract names them before any phone branch does.
+- Adds `expenses_place_opened {place: to_review | books_check | needs_receipt | bills}` and `customer_statement_opened` (phone only, no counts or amounts). `receipt_email_sheet_opened.from` `strip` is marked retired on the phone's Expenses page (kept for history). Version 2.62.0, sha pinned. No server, portal or API change.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
+## 2026-12-09 — The Capture bar's grabber in the contract (MUT-1536, contract 2.61.0)
+**Why:** MUT-1536 puts a grabber on the phone's Capture bar that opens the entries (What you logged) as a page until MUT-1538's sheet ships.
+- `entries_sheet_opened.from` gains `grabber`. Version 2.61.0, sha pinned. No server, portal or API change.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
+## 2026-12-09 — Arabic pass: guides, help pages, phone app, store listings
+**Why:** second step of the Arabic copy standard; Basel asked for all surfaces before today's release.
+- Guides 2 strings, help pages 4, phone `app_ar.arb` 69, store listings 3. Report, held items and open decisions: `docs/i18n/arabic-pass-2026-12-09.md`. Terms, partner terms and privacy untouched.
+- Phone repo (same session): `app_localizations_ar.dart` regenerated, `assets/guides/guides.json` rebuilt, test and QA-feature literals updated.
+- Files: `src/content/guides/share-a-bank-text.json`, `src/content/help/pages/*.json` (4), `docs/i18n/*`.
+## 2026-12-09 — Landing Arabic pass applied
+**Why:** first surface of the Arabic copy standard; Basel approved applying it.
+- `ar/landing.json`: 18 strings (dashes, calques, «بعرض» sentences, «الأنسب لك» → «موصى به», Malafat band). Privacy and terms untouched (MUT-732 branch). Pass file: `docs/i18n/landing-ar-pass-2026-12-09.md`.
+- Tests: `PricingSection`, `LandingPage` assertions follow the new wording; 41 landing and i18n files pass.
+- Files: `src/lib/i18n/translations/ar/landing.json`, `src/pages/landing/__tests__/{PricingSection,LandingPage}.test.tsx`.
+## 2026-12-09 — Arabic copy standard (all surfaces)
+**Why:** Basel added an Arabic copywriting skill; all Arabic a person reads now goes through one pass, English through `/slopmonster`.
+- New `docs/i18n/arabic-copy.md`: the pass (`arabic-copy-pass` skill: routing by content type, Arabic slop patterns and checker, MSA, RTL QA, draft until approved) and the surface rollout order: landing, guides, portal, phone app, store listings.
+- `CLAUDE.md`: non-negotiable rule and checklist line. Outside the repo: epic-ops release-scribe and housekeeper, and the release skill, use the same split.
+- No code change; existing Arabic copy is not rewritten yet.
+- Files: `docs/i18n/arabic-copy.md`, `CLAUDE.md`.
+## 2026-12-09 — Phone navigation events (MUT-1537, epic MUT-1530, contract 2.60.0)
+**Why:** the MUT-1530 phone tickets send these events, and a phone event must be in `events.json` before its branch merges.
+- `nav_bar_opened` gains `profile_kind` (personal | business | firm | signed_out); `destination` unchanged.
+- New (ios, android): `page_profile_switched {page, profile_kind}`, `entries_sheet_opened {from: strip_tap|strip_drag|deep_link}`, `business_profile_prompt_action {action: switch|create}`, `invoice_inbox_opened {from: strip|chip|share}`, `issue_document_started {from: income_page}` (no issuing-start event existed).
+- `receipt_email_sheet_opened.from`: `menu` described as retired, kept for history. No `ways` value: Ways to log's tile already sends `settings`.
+- Test: `analytics-taxonomy.test.ts` emitters and the 2.60.0 sha. No API, schema or UI change.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
 ## 2026-12-08 — Tips link their guides per surface (MUT-1522, epic MUT-1222)
 **Why:** every tip had `guideId: null`, so no tip offered Show me how although guides now exist for two of them.
 - `FEATURE_CATALOG` takes `guides` per surface instead of one `guideId`; the API sends a surface only a guide that surface has. Phone: scan → `scan-a-receipt`, bank texts → `share-a-bank-text`. Portal scan tip has none until MUT-1523; the phone's portal tip none until MUT-1524.

@@ -24,7 +24,7 @@ No identifiers, names or numbers in any event (ADR-090 strict guard).
 
 ## v1
 1. A profile's **tax identity**: legal name, trade name, business type (licensed dealer, exempt dealer, company, partnership, nonprofit), income-tax track (regular, small business; company implied), ח.פ. / ת.ז. (sealed), withholding file, VAT file if different. One source of truth that invoicing setup and VAT periods read (MUT-1406, ADR-474).
-2. Setup asks the business type once (portal and phone), with Later → a Books check finding and one prompt on existing profiles (MUT-1409, phone ticket).
+2. Setup asks the business type and, for individual dealers, the income-tax track as an explained step (Basel, 2026-12-08) (portal and phone), with Later → a Books check finding and one prompt on existing profiles (MUT-1409, phone ticket).
 3. The accountant edits; the owner is told what changed; an owner's change of a registration field shows the accountant "Changed by the client" on that field until they open the client (MUT-1410). No approve step (Basel, 2026-12-08).
 4. Accountant client numbers and private notes, ranges as a per-accountant setting with the meeting's ranges as default (MUT-1407).
 5. Search clients by any name or number, folding Arabic and Hebrew spelling and digits, on the desk and the Who step (MUT-1408, phone ticket).
