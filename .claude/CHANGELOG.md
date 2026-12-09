@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Arabic pass: guides, help pages, phone app, store listings
+**Why:** second step of the Arabic copy standard; Basel asked for all surfaces before today's release.
+- Guides 2 strings, help pages 4, phone `app_ar.arb` 69, store listings 3. Report, held items and open decisions: `docs/i18n/arabic-pass-2026-12-09.md`. Terms, partner terms and privacy untouched.
+- Phone repo (same session): `app_localizations_ar.dart` regenerated, `assets/guides/guides.json` rebuilt, test and QA-feature literals updated.
+- Files: `src/content/guides/share-a-bank-text.json`, `src/content/help/pages/*.json` (4), `docs/i18n/*`.
 ## 2026-12-09 — Landing Arabic pass applied
 **Why:** first surface of the Arabic copy standard; Basel approved applying it.
 - `ar/landing.json`: 18 strings (dashes, calques, «بعرض» sentences, «الأنسب لك» → «موصى به», Malafat band). Privacy and terms untouched (MUT-732 branch). Pass file: `docs/i18n/landing-ar-pass-2026-12-09.md`.

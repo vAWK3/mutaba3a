@@ -10,7 +10,7 @@ Not touched: `privacyPolicy.*` (53), `terms.*`, `partnerTerms.*`. Official and l
 
 ## Decisions for Basel
 
-1. **زبون or عميل.** The portal uses زبون/زبائن (115 times) and عميل/عملاء (59); the landing mixes them (زبون ×3, عميل/عملاء ×10). One word per product. Hebrew has a glossary (`he-glossary.md`); Arabic has none. Suggest: pick the word, then add `docs/i18n/ar-glossary.md` and a lint like `i18n:glossary`.
+1. **زبون / عميل:** not a decision, a rule (MUT-1433, phone changelog): زبون = a business's customer, عميل = an accountant's client or Malafat's. The mix on the landing follows it (the Malafat band says العميل). An Arabic glossary and lint (like Hebrew's) do not exist yet.
 2. **Official document names**, which the landing quotes and the portal also uses: «فاتورة ضريبية»، «إشعار دائن»، «فاتورة ضريبية/إيصال»، «رقم التخصيص». They agree with the portal, but I could not check them against the Tax Authority's Arabic pages (the Arabic/MENA tax skills do not cover Israel). `[verify on official source]`, ideally with the accountant review (MUT-698).
 3. «برامج الاشتراك» for plans matches the portal (19 uses; «باقة» appears twice there). Keep unless you want «باقات» everywhere.
 
