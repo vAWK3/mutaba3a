@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Arabic copy standard (all surfaces)
+**Why:** Basel added an Arabic copywriting skill; all Arabic a person reads now goes through one pass, English through `/slopmonster`.
+- New `docs/i18n/arabic-copy.md`: the pass (`arabic-copy-pass` skill: routing by content type, Arabic slop patterns and checker, MSA, RTL QA, draft until approved) and the surface rollout order: landing, guides, portal, phone app, store listings.
+- `CLAUDE.md`: non-negotiable rule and checklist line. Outside the repo: epic-ops release-scribe and housekeeper, and the release skill, use the same split.
+- No code change; existing Arabic copy is not rewritten yet.
+- Files: `docs/i18n/arabic-copy.md`, `CLAUDE.md`.
 ## 2026-12-09 — Phone navigation events (MUT-1537, epic MUT-1530, contract 2.60.0)
 **Why:** the MUT-1530 phone tickets send these events, and a phone event must be in `events.json` before its branch merges.
 - `nav_bar_opened` gains `profile_kind` (personal | business | firm | signed_out); `destination` unchanged.
