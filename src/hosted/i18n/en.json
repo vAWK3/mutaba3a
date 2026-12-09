@@ -7093,6 +7093,10 @@
         "choose": "Choose one",
         "save": "Save"
       }
+    },
+    "pdfPages": {
+      "failed": "The PDF didn't load.",
+      "retry": "Retry"
     }
   }
 }
