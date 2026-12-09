@@ -125,6 +125,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/TaxIdentityForm.tsx': { auto: 1, ltr: 2 }, // MUT-1409: the legal and trade name inputs (D); the number inputs and the masked ID stay left to right in any direction
   'src/hosted/components/BusinessTypePrompt.tsx': { auto: 1 }, // MUT-1409: the profile's name on the Home card (D)
   'src/hosted/components/TimezoneChoice.tsx': { ltr: 2 }, // timezone select and readout (MUT-368: shared by New profile and signup)
+  'src/hosted/components/TransferDetailsFields.tsx': { ltr: 3, auto: 2 }, // MUT-1578: branch, account number and IBAN run left to right; the other bank's name and the holder follow the text
+  'src/hosted/components/TransferGroup.tsx': { ltr: 2, auto: 1 }, // MUT-1578: the printed account's digits and the last-4 field run left to right; an other bank's name follows the text
   'src/hosted/pages/views/DocumentsList.tsx': { ltr: 1 }, // invoice number
   'src/hosted/pages/views/DocumentsDuePage.tsx': { auto: 1 }, // MUT-660: the client's name heading a group
   'src/hosted/pages/home/PeriodCard.tsx': { auto: 1 }, // MUT-604: a profile's name
