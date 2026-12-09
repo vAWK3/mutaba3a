@@ -3498,6 +3498,26 @@ model IssuedDocumentCopy {
   @@map("issued_document_copies")
 }
 
+/// MUT-1435: what became of a SEND copy that MTB3A emailed. Mutable (the copy row is INSERT-only): PENDING -> SENT (the
+/// provider took it) -> DELIVERED | BOUNCED from its webhook; FAILED when it never left. One row per copy; attempts counts
+/// the sends (a retry after FAILED sends again). No foreign key: kept with the document (7 years), deleted with it.
+model IssuedDocumentDelivery {
+  documentId        String   @db.Uuid
+  copyIndex         Int
+  organizationId    String   @db.Uuid
+  /// PENDING | SENT | DELIVERED | BOUNCED | FAILED
+  state             String   @db.VarChar(10)
+  providerMessageId String?  @db.VarChar(128)
+  attempts          Int      @default(1)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime
+
+  @@id([documentId, copyIndex])
+  @@index([providerMessageId])
+  @@index([organizationId])
+  @@map("issued_document_deliveries")
+}
+
 /// MUT-1184 (§18ב): a customer's consent to receive documents digitally, one row per statement, never updated or
 /// deleted (a trigger); withdrawing is a new row. No foreign keys: kept with the issued documents (7 years). The
 /// contact is an E.164 phone or a lowercased email; a walk-in buyer's consent has customerId null.

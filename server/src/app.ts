@@ -188,6 +188,7 @@ import { PORTAL_ROUTES, type PortalRouteDependencies } from './routes/portal-rou
 import { billRoutes } from './routes/bills.js';
 import { vatSummaryRoutes } from './routes/vat-summary.js';
 import { logoPrints, renderIssuedDocumentPdf } from './issuing/pdf/render.js';
+import { DOCUMENT_SEND_POLICY } from './issuing/send.js';
 import { renderStatementPdf } from './statements/pdf/render.js';
 import { STATEMENT_LINK_CREATE_POLICY, STATEMENT_LINK_VIEW_IP_POLICY } from './statements/links.js';
 import { statementRoutes } from './routes/statements.js';
@@ -525,6 +526,10 @@ export interface AppDependencies {
   projectsV2?: boolean;
   /** MUT-1589 (DOCUMENT_ACTIONS): `document_actions` in /v1/me features. Absent = off. */
   documentActions?: boolean;
+  /** MUT-1435 (DOCUMENT_SEND): sending an issued document by email, and `document_send` in /v1/me features. Absent = off. */
+  documentSend?: boolean;
+  /** MUT-1435: the budget of document sends per profile (tests); default 60 an hour. */
+  documentSendLimiter?: RateLimiter;
   /**
    * MUT-1606 (BUSINESS_DETAILS, ADR-488): the business's printed receiving account and "customers pay by transfer":
    * `business_details` in /v1/me features. Absent = off: the new fields are refused (422 FEATURE_OFF) and never returned.
@@ -754,7 +759,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const invoiceInboxOn = Boolean(deps.invoiceInbox && deps.receiptReading && deps.attachments);
   const invoiceCopiesOn = invoiceInboxOn && (deps.invoiceCopies ?? false);
   const scanOn = deps.attachmentScan ?? false;
-  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, businessDetails: deps.businessDetails ?? false, accountantPlan, partnerProgram: partnerProgram.on });
+  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, businessDetails: deps.businessDetails ?? false, accountantPlan, partnerProgram: partnerProgram.on });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const supportEvents = deps.supportEvents ?? loggedSupportEvents(deps.logger);
@@ -1118,6 +1123,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     logger: deps.logger,
     // MUT-507: where the invoice inbox is mounted (below, under the same condition).
     issuedElsewhereLinks: Boolean(deps.invoiceInbox && deps.receiptReading && deps.attachments),
+    // MUT-1435: the mailer, the pepper that signs links and where they point; sending itself is dark behind DOCUMENT_SEND.
+    documentSend: { enabled: deps.documentSend ?? false, mailer, pepper: sessions.pepper, linkOrigin: sessions.portalOrigin ?? null, limiter: deps.documentSendLimiter ?? new SlidingWindowRateLimiter(DOCUMENT_SEND_POLICY.perProfilePerHour, 3_600_000) },
     // MUT-571/572: hosted only, like the PDF.
     taxAuthority: deps.taxAuthority ? { ...deps.taxAuthority, store, alerts: securityAlerts } : null,
     manualAllocationUrl: deps.manualAllocationUrl ?? null,

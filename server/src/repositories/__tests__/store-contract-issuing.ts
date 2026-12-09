@@ -334,7 +334,7 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       const inline = await store.issuing.recordSend(w.a.id, doc.id, { ...send, consent: { ...statement, requestKey: 'consent-1' } }, at(11));
       expect(inline).toMatchObject({ kind: 'recorded', copyIndex: 0 });
       // The same key replays: no second copy, no second consent.
-      expect(await store.issuing.recordSend(w.a.id, doc.id, { ...send, consent: { ...statement, requestKey: 'consent-2' } }, at(12))).toEqual(inline);
+      expect(await store.issuing.recordSend(w.a.id, doc.id, { ...send, consent: { ...statement, requestKey: 'consent-2' } }, at(12))).toEqual({ ...inline, replayed: true });
       expect(await store.issuing.consentHistory(w.a.id, { contactKind: 'EMAIL', contact: 'dana@example.com' })).toHaveLength(1);
       // A later send needs no inline consent; a withdrawal blocks it again.
       expect(await store.issuing.recordSend(w.a.id, doc.id, { ...send, requestKey: 'send-2' }, at(13))).toMatchObject({ kind: 'recorded', copyIndex: 1 });

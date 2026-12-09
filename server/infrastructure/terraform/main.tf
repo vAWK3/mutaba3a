@@ -985,6 +985,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1435 (epic MUT-1400): send an issued document to a customer by email; off = the send route answers 404 and /v1/me does not name document_send.
+        dynamic "env" {
+          for_each = var.document_send ? { DOCUMENT_SEND = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1406 (ADR-474): a business profile's tax identity; off = its routes answer 404 and /v1/me says nothing of it.
         dynamic "env" {
           for_each = var.client_identity ? { CLIENT_IDENTITY = "true" } : {}
