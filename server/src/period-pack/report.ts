@@ -1,5 +1,5 @@
 import { formatMoney, type Currency } from '../money.js';
-import { EXPENSE_COLUMNS, INCOME_COLUMNS, PAYMENT_METHOD_LABELS, REFUND_NOTE, SHEET_NAMES, SOURCE_LABELS, SUMMARY_COLUMNS, SUMMARY_LABELS, VAT_TREATMENT_LABELS, headersOf, type Column, type Lang } from './columns.js';
+import { ACTIVITY_LABELS, EXPENSE_COLUMNS, INCOME_COLUMNS, PAYMENT_METHOD_LABELS, REFUND_NOTE, SHEET_NAMES, SOURCE_LABELS, SUMMARY_COLUMNS, SUMMARY_LABELS, VAT_TREATMENT_LABELS, headersOf, type Column, type Lang } from './columns.js';
 import type { PeriodRows } from './rows.js';
 import { dateSerial, dateTimeSerial, moneyCell, writeXlsx, type Cell, type Sheet } from './xlsx.js';
 
@@ -134,6 +134,7 @@ function summarySheet(rows: PeriodRows, profileName: string): Sheet {
     [label('profile'), profileName],
     [label('from'), range.from ? { serial: dateSerial(range.from), fmt: 'date' } : label('firstRecord')],
     [label('to'), { serial: dateSerial(range.to), fmt: 'date' }],
+    ...(rows.activity ? [[label('activity'), ACTIVITY_LABELS[rows.activity][lang]] as Cell[]] : []),
     [label('generatedAt'), { serial: dateTimeSerial(rows.asOf, rows.organization.timezone), fmt: 'datetime' }],
     [],
   ];

@@ -3176,6 +3176,13 @@ enum BusinessType {
   NONPROFIT
 }
 
+/// MUT-1416 (epic MUT-1401, ADR-492): the line of business a business profile works in (the glossary's "Line of business").
+/// Goods businesses are out in v1. The directives choose the bookkeeping appendix by it; the ledger's chart template will read it.
+enum ProfileActivity {
+  SERVICES
+  LIBERAL_PROFESSION
+}
+
 /// MUT-1406: how the business's income is taxed. COMPANY only (and always) for a company; a nonprofit has none.
 enum IncomeTaxTrack {
   REGULAR
@@ -3192,6 +3199,8 @@ model ProfileTaxIdentity {
   tradeName             String?         @db.VarChar(200)
   businessType          BusinessType?
   incomeTaxTrack        IncomeTaxTrack?
+  /// MUT-1416: the line of business. Never asked at setup; Services until changed in Business details.
+  activity              ProfileActivity @default(SERVICES)
   /// ח.פ. (or a nonprofit's or partnership's number): 9 digits with the check digit. A business identifier, kept plain.
   companyNumber         String?         @db.VarChar(9)
   /// ת.ז., sealed (PROFILE_PII_KEY, context mutaba3a/profile-pii/v1). Never logged, never in an audit row or analytics.

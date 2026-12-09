@@ -1,4 +1,4 @@
-import { BUSINESS_TYPES, INCOME_TAX_TRACKS, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
+import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
 import { PLAN_NAMES } from './billing/plans.js';
 import { OPT_OUT_MAILS } from './email/unsubscribe.js';
@@ -1556,6 +1556,8 @@ export const HandoverOfferSchema = z
 export const BusinessTypeSchema = z.enum(BUSINESS_TYPES).openapi('BusinessType');
 /** MUT-1406: how the business's income is taxed. COMPANY only (and always) for a company; a nonprofit has none. */
 export const IncomeTaxTrackSchema = z.enum(INCOME_TAX_TRACKS).openapi('IncomeTaxTrack');
+/** MUT-1416 (epic MUT-1401): the line of business of a business profile. Services unless changed; it changes no document set. */
+export const ProfileActivitySchema = z.enum(PROFILE_ACTIVITIES).openapi('ProfileActivity');
 /** MUT-1406: where a business profile's tax identity stands: never asked or skipped, Later chosen, answered (the business type and, for a licensed or exempt dealer, the income-tax track). */
 export const TaxIdentityStateSchema = z.enum(['MISSING', 'LATER', 'ANSWERED']).openapi('TaxIdentityState');
 
@@ -1878,6 +1880,7 @@ export const ClientIdentitySchema = z
     legalName: z.string().nullable(),
     tradeName: z.string().nullable(),
     businessType: BusinessTypeSchema.nullable(),
+    activity: ProfileActivitySchema,
     companyNumber: z.string().nullable(),
     idLast4: z.string().nullable(),
     withholdingFileNumber: z.string().nullable(),

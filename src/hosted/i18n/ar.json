@@ -7635,6 +7635,11 @@
       "hide": "إخفاء",
       "reload": "إعادة التحميل",
       "offline": "غير متصل",
+      "activity": {
+        "label": "مجال العمل",
+        "SERVICES": "خدمات",
+        "LIBERAL_PROFESSION": "مهنة حرة"
+      },
       "types": {
         "LICENSED": "مشتغل مرخّص",
         "EXEMPT": "مشتغل معفى",

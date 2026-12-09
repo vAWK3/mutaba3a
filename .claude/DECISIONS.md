@@ -9347,3 +9347,18 @@ Basel, 2026-12-09 (session mini-crm-83, Epic Inbox `mut-1580-1209192606`, option
 **Consequences:** API minor bump (API 1.344.0-mut1606). The hosted records export carries the new columns (the person's own data, as every other field). The full number of one account per profile is now customer data at rest in Postgres, protected like the rest of the row (Cloud SQL encryption at rest, role projection, no logs). MUT-1607 snapshots `issuer.transfer` on the document; MUT-1578/1580/1608/1609 build the screens (layout A).
 
 **Alternatives rejected:** full details on any BANK account (Basel chose the printed one only); a separate bank-details model (ADR-482's accounts already are the business's accounts); asking on each invoice and never saving (Basel's option B); encrypting the number with TokenBox (it is printed on every document the business sends; the sealed-ID pattern of ADR-474 is for numbers that are not).
+
+## ADR-489: A business profile's line of business: a separate answer from its business type, Services by default, never asked at setup (MUT-1416, epic MUT-1401), 2026-12-09
+Planner design 2026-12-08 (`.claude/designs/mut-1401/activity.md` A1-A5), Basel's calls of 2026-12-08: "services first; no goods businesses", "MTB3A keeps double-entry books for everyone", and the label "Line of business / مجال العمل / תחום פעילות" (option A; never "type").
+
+**Decision:**
+1. **Two answers per business profile.** The business type (licensed, exempt, company, partnership, nonprofit: ADR-474) keeps setting the document set and VAT periods. The line of business (`activity`) is what the business does; the directives pick the bookkeeping appendix by it (§2(ב)) and the ledger's chart template (MUT-1279) will read it. It sets nothing else in v1.
+2. **Values:** `ProfileActivity` = `SERVICES` (default) | `LIBERAL_PROFESSION` (מקצוע חופשי). Goods businesses (retail, wholesale: delivery notes, inventory, nameless retail receipts) are out (Basel); the enum is extensible.
+3. **Storage:** `profile_tax_identities.activity`, NOT NULL, default SERVICES (migration `20261209210000_mut1416_line_of_business`, additive; existing rows become SERVICES). It is a registration field: tracked in `fieldChanges` (OWNER | ACCOUNTANT) and so in the "Changed by your accountant" marker and the owner mail's field names. Personal profiles have no tax identity, so no activity.
+4. **API:** `activity` on `GET/PUT /v1/profiles/{id}/tax-identity` and the accountant's `/v1/clients/{id}/tax-identity` (absent keeps; it cannot be cleared; an unknown value is 422), and on the desk row's `identity`. Behind `CLIENT_IDENTITY` like the rest of the tax identity. API 1.345.0-mut1416.
+5. **Never asked at setup:** no prompt, no Books check finding (nothing is missing when the default fits). Changed in Business details (one select) by the owner or the accountant.
+6. **No change to the document set, the Income steps or VAT periods.** A test pins what each business type issues. "Double entry required" is not derived from it.
+7. **Export:** the period report's Summary carries a "Line of business" line (own downloads, CLIENT_IDENTITY on; not on share-link downloads).
+8. **Analytics:** `tax_identity_answered` gains `field` (business_type | activity), contract 2.65.0.
+
+**Alternatives rejected:** asking it at setup (breaks "nothing to set up"); folding it into the business type (a lawyer can be a licensed dealer or a company); deriving it from the issuer's documents (a services business issues the same ones).

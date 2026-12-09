@@ -1,4 +1,4 @@
-import { REGISTRATION_FIELDS, type BusinessType, type FieldChanges, type RegistrationField } from '../tax-identity/business-type.js';
+import { REGISTRATION_FIELDS, type BusinessType, type FieldChanges, type ProfileActivity, type RegistrationField } from '../tax-identity/business-type.js';
 import type { TaxIdentityRecord } from '../tax-identity/records.js';
 import { categoryOf, numberOutOfRange, type NumberingRanges } from './numbering.js';
 import type { ClientRecord } from './records.js';
@@ -11,6 +11,8 @@ export interface ClientIdentityView {
   legalName: string | null;
   tradeName: string | null;
   businessType: BusinessType | null;
+  /** MUT-1416: the line of business. */
+  activity: ProfileActivity;
   companyNumber: string | null;
   idLast4: string | null;
   withholdingFileNumber: string | null;
@@ -54,6 +56,7 @@ export function clientRecordFieldsOf(record: ClientRecord | undefined, identity:
           legalName: identity.legalName,
           tradeName: identity.tradeName,
           businessType: identity.businessType,
+          activity: identity.activity,
           companyNumber: identity.companyNumber,
           idLast4: identity.idNumberLast4,
           withholdingFileNumber: identity.withholdingFileNumber,

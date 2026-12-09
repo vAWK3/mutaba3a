@@ -3,6 +3,16 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — A business profile's line of business, server + portal (MUT-1416, epic MUT-1401, ADR-489, API 1.345.0-mut1416, contract 2.65.0)
+**Why:** the directives pick the bookkeeping appendix by main activity and the accountant and the ledger's chart template need it; the business type (legal and VAT form) is a different answer.
+- `profile_tax_identities.activity` (`ProfileActivity` SERVICES | LIBERAL_PROFESSION, default SERVICES); migration `20261209210000_mut1416_line_of_business` (additive). Registration field in `fieldChanges`, the owner's changed marker and the owner mail (`activity` label in ar/en/he).
+- `tax-identity/`: `PROFILE_ACTIVITIES`, plan-write, service, schemas; both repositories; the desk's `ClientIdentity.activity`; OpenAPI + `schema.d.ts` regenerated.
+- Period report Summary: a "Line of business" line (`period-pack/rows.ts`, `report.ts`, `columns.ts`), own downloads with CLIENT_IDENTITY on.
+- Portal: `TaxIdentityForm` gets one select "Line of business" (`taxIdentity.activity.*` in ar/en/he, ar/he drafts for the copy pass); `tax_identity_answered` gains `field` (events.json 2.65.0, pinned).
+- QA: `portal.profiles.business-details-activity` (feature + spec); `qa/support/identityStub.ts` carries it.
+- Tests: `routes-tax-identity-activity.test.ts` (default, owner, accountant, setup, flag, document set pinned), store contract, `report-activity.test.ts`, `BusinessType.test.tsx`, `taxIdentityRules.test.ts`.
+- Re-pin note: MUT-1578 also takes contract 2.65.0 and a minor API bump; whichever merges second renumbers (events.json, the pinned hash, `API_VERSION`).
+
 ## 2026-12-09 — Suite green after the MUT-1584 merge (fix/mut-1584-suite)
 **Why:** three test files failed on mac-main after the issued-document-page epic merged.
 - `eslint.config.js`: MUT-1610's pdf.js guard sat in its own `@typescript-eslint/no-restricted-imports` block that later blocks (Sentry SDK, portal) replaced, so the Sentry guard was lost under `src/pages/landing` and `src/components` (hosted-lint) and the pdf guard never applied in the portal. `PDFJS_PATTERN` (type imports allowed) is now part of each page-covering block; `src/hosted/components/pdf/**` gets its own block without it.

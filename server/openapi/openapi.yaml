@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.344.0-mut1606
+  version: 1.345.0-mut1416
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2764,6 +2764,8 @@ components:
                   nullable: true
                 businessType:
                   $ref: "#/components/schemas/BusinessType"
+                activity:
+                  $ref: "#/components/schemas/ProfileActivity"
                 companyNumber:
                   type: string
                   nullable: true
@@ -2780,6 +2782,7 @@ components:
                     enum:
                       - businessType
                       - incomeTaxTrack
+                      - activity
                       - legalName
                       - companyNumber
                       - idNumber
@@ -2790,6 +2793,7 @@ components:
                 - legalName
                 - tradeName
                 - businessType
+                - activity
                 - companyNumber
                 - idLast4
                 - withholdingFileNumber
@@ -2854,6 +2858,11 @@ components:
         - PARTNERSHIP
         - NONPROFIT
         - null
+    ProfileActivity:
+      type: string
+      enum:
+        - SERVICES
+        - LIBERAL_PROFESSION
     ClientContact:
       type: object
       properties:
@@ -30769,6 +30778,8 @@ components:
           allOf:
             - $ref: "#/components/schemas/IncomeTaxTrack"
             - nullable: true
+        activity:
+          $ref: "#/components/schemas/ProfileActivity"
         companyNumber:
           type: string
           nullable: true
@@ -30829,6 +30840,7 @@ components:
         - tradeName
         - businessType
         - incomeTaxTrack
+        - activity
         - companyNumber
         - idNumber
         - withholdingFileNumber
@@ -30844,6 +30856,7 @@ components:
       enum:
         - businessType
         - incomeTaxTrack
+        - activity
         - legalName
         - companyNumber
         - idNumber
@@ -30873,6 +30886,10 @@ components:
             - COMPANY
             - null
           description: A company’s is COMPANY (set for it); a nonprofit has none; others REGULAR or SMALL_BUSINESS.
+        activity:
+          allOf:
+            - $ref: "#/components/schemas/ProfileActivity"
+            - description: "MUT-1416: the line of business (Services, Liberal profession). Absent keeps it; it cannot be cleared. Changes no document set."
         companyNumber:
           type: string
           nullable: true
