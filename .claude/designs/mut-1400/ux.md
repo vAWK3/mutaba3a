@@ -9,7 +9,7 @@ His words: "what's مؤكد? don't add unnecessary shit … clear vision and acc
 - **The desk is B's table, read-only:** number, client, type, ID / company number, withholding file and phone as columns. No inline editing.
 - **A row opens a drawer with the key info and one button, Full details.** Editing happens only in Full details.
 - **There is no confirm step.** Gone: Confirm, Confirmed / To confirm, the stamp, the confirm toast, the queue, the filter chips. The accountant edits and saves. The owner gets one notice per change. A client's own change to a registration field shows «غيّره العميل» on that field until the accountant has opened that client.
-- **Cut:** the disabled SMS row (it gave nothing to act on), the "matched field" chip where the matching column is already visible (the cell is highlighted instead), the question-form label "What are you registered as?" (now the plain noun "Business type"), and the income-tax track at setup.
+- **Cut:** the disabled SMS row (it gave nothing to act on), the "matched field" chip where the matching column is already visible (the cell is highlighted instead), the question-form label "What are you registered as?" (now the plain noun "Business type"), (the income-tax track was cut here, then restored by Basel on 2026-12-08 as its own explained step; see F6).
 
 ## 1. Information architecture
 
@@ -18,7 +18,7 @@ His words: "what's مؤكد? don't add unnecessary shit … clear vision and acc
 | Object | ar | en | he |
 |---|---|---|---|
 | Accountant's client | عميل | Client | לקוח |
-| Business's own customer | زبون (rename owned by MUT-1433) | Customer | לקוח |
+| Business's own customer | زبون (rename owned by MUT-1433) | Customer | לקוח (Basel 2026-12-08: לקוח for both; desk stays כרטסות לקוחות) |
 | Client books (desk) | دفاتر العملاء | Client books | כרטסות לקוחות |
 | Full details (one client) | التفاصيل كاملة | Full details | כל הפרטים |
 | Business details (owner, per profile) | تفاصيل المصلحة | Business details | פרטי העסק |
@@ -97,7 +97,7 @@ Only registration fields mark (legal name, type, track, ID / company number, wit
 A textarea in Full details that saves on blur. The lock icon's label is "Only you".
 
 ### F6 Setup: business type
-New profile (portal drawer, phone screen): Name, Personal | Business, then for Business the heading "Business type" with five radio rows. The footer reads Later · Create, and Create needs a type or Later. Later → a Books check finding "Business type not set · Set". The track is not asked here: Exempt defaults to Small business, everything else to Regular, and the accountant or owner changes it in details.
+New profile (portal drawer, phone screen): Name, Personal | Business, then for Business the heading "Business type" with five radio rows. The footer reads Later · Create, and Create needs a type or Later. Later → a Books check finding "Business type not set · Set". **Income tax track step (Basel, 2026-12-08):** when the type is Licensed dealer or Exempt dealer, the next step is "Income tax track" with two options, each with one plain line (copy deck `tax.track.*.line`); it must be answered: no default, no Later on this step (Later on the type skips it). Company forces Company; Partnership and Nonprofit skip it. Existing business profiles get the same step inside their one-time prompt. The accountant can still set it on Full details; owners change it in Business details. No art (moments pass: README in state/claude-design/MUT-1400-income-tax-track/); phone haptic `selectionClick` when an option fills.
 
 ### F7 Existing business profiles
 A Home card appears once (moments engine), with the profile name, "Business type", five chips and Later. Later → the Books check finding.
@@ -150,7 +150,10 @@ Edges: an invalid email keeps Send disabled; a failure shows the banner "Not sen
 | tax.type | نوع المصلحة | Business type | סוג העסק |
 | tax.track | مسار ضريبة الدخل | Income tax track | מסלול מס הכנסה |
 | tax.track.REGULAR / SMALL | عادي / صاحب مصلحة صغيرة | Regular / Small business | רגיל / בעל עסק זעיר |
-| tax.companyNo / idNo | رقم الشركة (ח.פ.) / رقم الهوية | Company number (ח.פ.) / ID number | ח.פ. / מספר זהות |
+| tax.companyNo / idNo | رقم الشركة (ח.פ.) / رقم الهوية (ת.ז.) | Company number (ח.פ.) / ID number (ת.ז.) | מספר חברה (ח.פ.) / מספר זהות (ת.ז.) |
+| tax.vatOrCompany (the one combined field, Basel 2026-12-08) | رقم المشتغل أو رقم الشركة | VAT file or company number | מספר עוסק או ח.פ. |
+| tax.track.REGULAR.line | ضريبة على الربح بعد المصاريف · تقرير سنوي كامل | Tax on profit after expenses · full annual report | מס על הרווח אחרי הוצאות · דוח שנתי מלא |
+| tax.track.SMALL.line ({cap}, {share} from the pack) | دخل حتى {cap} في السنة، بلا موظفين · ضريبة على {share} منه، بلا تقرير سنوي كامل | Up to {cap} a year, no employees · taxed on {share} of it, no full annual report | מחזור עד {cap} בשנה, בלי עובדים · מס על {share} ממנו, בלי דוח שנתי מלא |
 | tax.withholding | ملف الخصومات | Withholding file | תיק ניכויים |
 | tax.vat / diffVat | ملف ضريبة القيمة المضافة / ملف ضريبة مختلف | VAT file / Different VAT file | תיק מע״מ / תיק מע״מ שונה |
 | tax.changedByAccountant | غيّره المحاسب | Changed by your accountant | שונה ע״י רואה החשבון |
@@ -158,7 +161,7 @@ Edges: an invalid email keeps Send disabled; a failure shows the banner "Not sen
 | setup.later | لاحقًا | Later | אחר כך |
 | check.typeMissing | نوع المصلحة غير محدد · حدّد | Business type not set · Set | סוג העסק לא הוגדר · הגדרה |
 | customer.details | التفاصيل | Details | פרטים |
-| customer.idOrCompany | رقم الهوية أو الشركة | ID or company number | ת.ז. או ח.פ. |
+| customer.idOrCompany → tax.vatOrCompany | رقم المشتغل أو رقم الشركة | VAT file or company number | מספר עוסק או ח.פ. |
 | customer.noEmail | لا بريد بعد | No email yet | אין דוא״ל עדיין |
 | send.title | أرسل بالبريد | Send by email | שליחה במייל |
 | send.to / go | إلى / أرسل | To / Send | אל / שליחה |
@@ -176,7 +179,7 @@ Dates use the day, the Levantine month and a 24-hour time (`getLocale`, `CLOCK_2
 4. **The matching cell lights up instead of adding a chip** (fewer elements; Grouping & mapping).
 5. **One notice per change for the owner**, and a field label until it has been seen (Utility: feedback only where it earns its place).
 6. **Offline: search works, Save and Send are disabled** (honest status; no false dates).
-7. **One setup question with a plain noun label; no track at setup** (no self-declaration forms; Basel's rule).
+7. **Setup asks Business type, then, for individual dealers, the Income tax track with one plain line per option** (Basel, 2026-12-08: "ask at setup … an onboarding moment for it explaining and making them choose"). Overrides the earlier "no track at setup" choice.
 8. **No SMS row until there is an SMS** (Purpose: decide what not to build).
 
 ## 7. /apple-design pass (findings → changes in the wireframe)
