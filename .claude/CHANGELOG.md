@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Tax Authority setup step: three illustrated steps (MUT-1581)
+**Why:** a customer found the last setup step's copy long. The paragraph is replaced by three numbered steps, each with its picture.
+- `TaxAuthorityStep` shows `hosted.invoicing.taxAuthority.steps.{connect,signIn,back}` (1 Connect, 2 Sign in on the Tax Authority's site, 3 Come back here) beside the existing Claude Design scenes `guide-tax-1`, `guide-tax-2`, `guide-tax-4` (RTL drawings picked by `Scene`); `connectBody` removed in en/ar/he; the expired line stays above the steps; the guide button and Later/Next are unchanged. No new art, events or flows.
+- Copy awaits Basel's approval: `~/Work/tools/epic-ops/state/review/mut-1581-tax-authority-steps.md`; merged without QA on his word.
+- Files: `src/hosted/pages/invoicing/InvoicingSteps.tsx`, `src/hosted/hosted.css`, `src/hosted/i18n/{en,ar,he}.json`, `src/hosted/pages/invoicing/__tests__/InvoicingSteps.test.tsx`.
+
 ## 2026-12-09 — "View the PDF" shows the PDF in a new tab instead of downloading (MUT-1583)
 **Why:** View the PDF on an issued document (and Client books invoices) saved the file like Download the original.
 - `viewPdfInTab` in `issuedQueries.ts`: opens the tab inside the click (popup-blocker safe) with the document title, direction and the existing "Loading..." label; fills it with a full-screen PDF frame after the fetch; a failed fetch closes the tab and the callers' existing error toast shows; the blob URL is revoked 60 s after the tab's load event. A blocked tab falls back to saving the file. "Download the original", the draft PDF and the statement PDF still use `openPdf`.

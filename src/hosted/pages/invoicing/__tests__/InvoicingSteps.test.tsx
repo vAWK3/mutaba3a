@@ -250,6 +250,17 @@ describe('the Tax Authority step (MUT-571 follow-ups)', () => {
     wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />, 'ar');
     expect(await screen.findByTestId('tax-authority-returned')).toHaveTextContent('لم تتم الموافقة على الربط');
   });
+
+  it('before connecting it shows three numbered steps, no paragraph (MUT-1581)', async () => {
+    cleanup();
+    window.history.replaceState(null, '', '/');
+    api.taxStatus.mockResolvedValue({ state: 'none', connectedAt: null, until: null, environment: null });
+    wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />);
+    const steps = await screen.findByTestId('tax-authority-steps');
+    const items = Array.from(steps.querySelectorAll('li')).map((li) => li.textContent);
+    expect(items).toEqual(["Connect", "Sign in on the Tax Authority's site", 'Come back here']);
+    expect(await screen.findAllByTestId('tax-authority-connect')).not.toHaveLength(0);
+  });
 });
 
 /**

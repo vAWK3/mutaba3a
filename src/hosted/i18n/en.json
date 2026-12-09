@@ -4192,7 +4192,11 @@
       },
       "taxAuthority": {
         "status": "When needed",
-        "connectBody": "Connect this profile to receive allocation numbers.",
+        "steps": {
+          "connect": "Connect",
+          "signIn": "Sign in on the Tax Authority's site",
+          "back": "Come back here"
+        },
         "connect": "Connect to the Tax Authority",
         "connected": "Connected to the Tax Authority until {until}.",
         "expired": "The connection to the Tax Authority has ended. Connect again to keep receiving allocation numbers.",
