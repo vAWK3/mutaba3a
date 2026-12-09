@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.344.0-mut1606
+  version: 1.345.0-mut1607
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -14869,6 +14869,26 @@ components:
               - key
       required:
         - styles
+    DueSuggestion:
+      type: object
+      properties:
+        days:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Days after the document date; null when there is nothing to suggest.
+        source:
+          type: string
+          enum:
+            - CUSTOMER
+            - PROFILE
+            - TERMS
+            - NONE
+          description: "CUSTOMER: this customer's last invoice or payment request. PROFILE: the profile's last. TERMS: the legacy payment-terms default. NONE."
+      required:
+        - days
+        - source
+      description: "MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607."
     IssuingRules:
       type: object
       properties:
@@ -15330,6 +15350,40 @@ components:
           type: string
           nullable: true
           maxLength: 1000
+        transfer:
+          type: object
+          nullable: true
+          properties:
+            paymentAccountId:
+              type: string
+              format: uuid
+              description: A live BANK account of the profile.
+            iban:
+              type: boolean
+              description: "Print the IBAN too. Omitted: yes on an English document, when the account has one."
+            details:
+              type: object
+              properties:
+                branchCode:
+                  type: string
+                  nullable: true
+                  maxLength: 10
+                accountNumber:
+                  type: string
+                  nullable: true
+                  maxLength: 40
+                holderName:
+                  type: string
+                  nullable: true
+                  maxLength: 80
+                iban:
+                  type: string
+                  nullable: true
+                  maxLength: 50
+              description: "For an account that is not the one printed on invoices: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. The number must end with the account's last 4 digits."
+          required:
+            - paymentAccountId
+          description: "MUT-1607 (ADR-488, BUSINESS_DETAILS; 422 VALIDATION_FAILED reason FEATURE_OFF while off): the account this tax invoice or payment request asks to be paid into. Omitted: the profile's printed account when its customers pay by transfer (older clients land here); null: none. Frozen on the document at issue (`issuer.transfer`). 422 reason TRANSFER_ACCOUNT_INVALID (not a live bank account of the profile, or no details), TRANSFER_DETAILS_REQUIRED, DETAILS_NOT_NEEDED, TRANSFER_NOT_FOR_TYPE (any other type, receipts included), and the bank-detail checks (BANK_DETAILS_INVALID, IBAN_INVALID, IBAN_MISMATCH, TAIL_MISMATCH, never echoing a value). Since 1.345.0-mut1607."
         withoutAllocation:
           type: object
           properties:
@@ -15701,6 +15755,11 @@ components:
         jurisdictionPackVersion:
           type: string
           description: "MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742."
+        printedDueDate:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed's live due date."
         displayNumber:
           type: string
           description: "The number as shown: PR-0007 for a payment request, the plain number otherwise"
@@ -15739,6 +15798,7 @@ components:
         - coreVersion
         - jurisdiction
         - jurisdictionPackVersion
+        - printedDueDate
         - displayNumber
         - paymentRequest
       description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
@@ -46152,6 +46212,56 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IssuingStyles"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/due-suggestion:
+    get:
+      tags:
+        - Issuing
+      summary: The due date a new invoice starts with (MUT-1607)
+      description: "Days after the document date: the last one used for this customer on a tax invoice or payment request, else the profile's last, else the legacy payment-terms default, else null. Read-only."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: The invoice's customer; without one, the profile's last due offset.
+          required: false
+          description: The invoice's customer; without one, the profile's last due offset.
+          name: customerId
+          in: query
+      responses:
+        "200":
+          description: The suggestion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DueSuggestion"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

@@ -2292,6 +2292,12 @@ export class MemoryLedgerStore implements LedgerStore {
       const d = this.issuedDocMap.get(id);
       return d && d.organizationId === organizationId ? cloneIssued(d) : null;
     },
+    dueHistory: async (organizationId, customerId, limit) =>
+      [...this.issuedDocMap.values()]
+        .filter((d) => d.organizationId === organizationId && (d.docType === 'TAX_INVOICE' || d.docType === 'PAYMENT_REQUEST') && (customerId === null || d.customerId === customerId))
+        .sort((a, b) => b.issuedAt.getTime() - a.issuedAt.getTime() || (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((d) => ({ documentDate: d.documentDate, dueDate: d.dueDate ?? null, receivableDueDate: (d.dueDate ?? null) === null && d.receivableId ? (this.recs.get(d.receivableId)?.dueDate ?? null) : null })),
     moneyDocumentOn: async (organizationId, paymentId, shareOf) => {
       const d = [...this.issuedDocMap.values()]
         .filter((x) => x.organizationId === organizationId && x.paymentId === paymentId && (x.docType === 'RECEIPT' || x.docType === 'TAX_INVOICE_RECEIPT') && (shareOf === undefined || x.shareReceivableId === shareOf))
@@ -2844,6 +2850,7 @@ export class MemoryLedgerStore implements LedgerStore {
       jurisdictionPackVersion: input.jurisdictionPackVersion,
       createdByUserId: input.createdByUserId,
       requestKey: input.requestKey,
+      dueDate: input.dueDate,
       lines: composed.lines.map((l) => ({
         index: l.index,
         description: l.description.trim(),
