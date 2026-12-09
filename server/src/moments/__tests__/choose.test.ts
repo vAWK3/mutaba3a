@@ -25,6 +25,13 @@ describe('chooseMoment', () => {
     expect(choose([cand('tip.bank_texts', 2), cand('tip.scan', 2)]).moment?.id).toBe('tip.scan');
   });
 
+  it('MUT-1528: after a save the invoice offer comes before an older voice card; the voice card waits for another slot', () => {
+    const candidates = [cand('tip.voice', 9), cand('tip.issue_offer', 1)];
+    expect(choose(candidates, { slot: 'after_save' }).moment?.id).toBe('tip.issue_offer');
+    expect(choose(candidates, { slot: 'idle' }).moment?.id).toBe('tip.voice');
+    expect(choose([cand('tip.voice', 9)], { slot: 'after_save' }).moment?.id).toBe('tip.voice');
+  });
+
   it('AC3: required comes with the budget spent; discovery does not; service is never refused by the week', () => {
     const events = [shown('ask.rhythm', 30), shown('ask.daily_checkin', 60)];
     expect(choose([cand('tip.scan')], { events }).moment).toBeNull();
