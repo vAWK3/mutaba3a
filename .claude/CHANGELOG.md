@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Tax Authority step's Later leaves setup (MUT-1579)
+**Why:** with details and numbering done, Later/Next on the last step fell back to the same step, so nothing happened (also on the Starter plan's upgrade view, same handler).
+- `afterTaxAuthority(steps)` in `setupSteps.ts`: a required step still to do, else null; the page then goes to the profile home (`/p/:profileId`).
+- Tests: `InvoicingSteps.test.tsx` (required done → leaves; required todo → that step; Later calls onDone on a plan with the connection and on Starter).
+- Files: `src/hosted/pages/invoicing/{InvoicingSetupPage.tsx,setupSteps.ts,__tests__/InvoicingSteps.test.tsx}`.
+
 ## 2026-12-09 — Phone guide bundle pin moved after the Arabic copy pass (MUT-1572)
 **Why:** the copy pass (f6d215a38) changed phone guides without moving the sha256 pins, so `phone-guides.test.ts` and the phone's `guide_bundle_test.dart` failed on main.
 - Both pins set to e0034878…f2b4c7 (the phone's `assets/guides/guides.json` already matched the regenerated bundle byte for byte). `docs/i18n/arabic-copy.md` step 7: re-copy and re-pin whenever a phone guide changes.

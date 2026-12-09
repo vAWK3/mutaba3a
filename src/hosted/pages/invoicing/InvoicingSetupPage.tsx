@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Link, Navigate } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
 import { ApiError, type HostedProfile, type IssuerDetails, type IssuingSetup } from '../../api/client';
@@ -15,7 +15,7 @@ import { GuideButton } from '../../components/GuideButton';
 import { IssuesElsewhereSection } from './IssuesElsewhereSection';
 import { Letterhead } from './Letterhead';
 import { UniformFileExport } from './UniformFileExport';
-import { DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type PaperModel, type SetupStep } from './setupSteps';
+import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type PaperModel, type SetupStep } from './setupSteps';
 
 /**
  * MUT-646: You › Profiles › Invoicing (round 3, variant 2). First visit: three cards on what issuing means, then the
@@ -133,6 +133,7 @@ function paperOf(issuer: IssuerDetails | null, logoUrl: string | null, nextNumbe
 
 function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: HostedProfile; setup: IssuingSetup; issuer: IssuerDetails | null; owner: boolean; initialStep?: SetupStep }) {
   const t = useT();
+  const navigate = useNavigate();
   const writable = useWritableFor(profile) && owner;
   const counters = useIssuingCounters(profile.id);
   const logoUrl = useIssuerLogoUrl(profile.id, setup.hasLogo);
@@ -177,7 +178,12 @@ function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: Ho
         ) : current === 'numbering' ? (
           <NumberingStep {...stepProps} answered={setup.steps.numbering === 'done'} counters={counters.data} />
         ) : (
-          <TaxAuthorityStep profileId={profile.id} onDone={() => go(SETUP_STEPS.find((step) => setup.steps[step] === 'todo' && REQUIRED_STEPS.has(step)) ?? 'taxAuthority')} />
+          <TaxAuthorityStep profileId={profile.id} onDone={() => {
+            const next = afterTaxAuthority(setup.steps);
+            if (next) go(next);
+            else void navigate({ to: `/p/${profile.id}` });
+          }}
+          />
         )}
       </section>
     </div>
