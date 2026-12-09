@@ -144,6 +144,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.58.0': '4d0ff7ec0ed5e78c72645545d2dd254d81fe4614becd656b822376827dc1b635',
   // MUT-1408 (epic MUT-1400): client_search_used (matched_field, place), portal; on top of 2.58.0 (MUT-1209/1220 and MUT-1409's 2.57.0).
   '2.59.0': '2d3913eb6121f9e84446511b220d67a40329098fdc9b92ac8836306a16e15e9f',
+  // MUT-1537 (epic MUT-1530): nav_bar_opened gains profile_kind; page_profile_switched, entries_sheet_opened, business_profile_prompt_action, invoice_inbox_opened, issue_document_started (phone); receipt_email_sheet_opened `menu` marked retired.
+  '2.60.0': '52881784a3c444e07e79f13fa6699a871964a04ab8ef88879eb0a9656f2f7046',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -332,6 +334,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       income_view_opened: ['portal', 'ios', 'android'],
       nav_bar_opened: ['ios', 'android'],
       special_sheet_opened: ['ios', 'android'],
+      // MUT-1537 (contract 2.60.0): the MUT-1530 navigation round.
+      page_profile_switched: ['ios', 'android'],
+      entries_sheet_opened: ['ios', 'android'],
+      business_profile_prompt_action: ['ios', 'android'],
+      invoice_inbox_opened: ['ios', 'android'],
+      issue_document_started: ['ios', 'android'],
       expense_view_opened: ['portal'],
       expense_paid_answered: ['portal', 'ios', 'android'],
       bill_term_days_changed: ['portal', 'ios', 'android'],

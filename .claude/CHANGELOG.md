@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Phone navigation events (MUT-1537, epic MUT-1530, contract 2.60.0)
+**Why:** the MUT-1530 phone tickets send these events, and a phone event must be in `events.json` before its branch merges.
+- `nav_bar_opened` gains `profile_kind` (personal | business | firm | signed_out); `destination` unchanged.
+- New (ios, android): `page_profile_switched {page, profile_kind}`, `entries_sheet_opened {from: strip_tap|strip_drag|deep_link}`, `business_profile_prompt_action {action: switch|create}`, `invoice_inbox_opened {from: strip|chip|share}`, `issue_document_started {from: income_page}` (no issuing-start event existed).
+- `receipt_email_sheet_opened.from`: `menu` described as retired, kept for history. No `ways` value: Ways to log's tile already sends `settings`.
+- Test: `analytics-taxonomy.test.ts` emitters and the 2.60.0 sha. No API, schema or UI change.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
 ## 2026-12-08 — Tips link their guides per surface (MUT-1522, epic MUT-1222)
 **Why:** every tip had `guideId: null`, so no tip offered Show me how although guides now exist for two of them.
 - `FEATURE_CATALOG` takes `guides` per surface instead of one `guideId`; the API sends a surface only a guide that surface has. Phone: scan → `scan-a-receipt`, bank texts → `share-a-bank-text`. Portal scan tip has none until MUT-1523; the phone's portal tip none until MUT-1524.
