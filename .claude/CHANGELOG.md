@@ -764,6 +764,12 @@ Why: the Tax Authority's software registration form needs the Hebrew name in Heb
 
 ---
 
+## 2026-12-04 — Analytics contract 2.63.0 (numbered 2.36.0 before main moved on): eight unmetered-feature events, before any code sends them (MUT-1256, brief MUT-1255) — TESTED (unit)
+**Why:** the operator wants to see which features are used and which are not. The usage ledger covers metered actions only, and PostHog had no event for currency exchange, expense groups, bills, invoicing setup, language, the home view, connect approval or two-step sign-in.
+- `docs/analytics/events.json` 2.36.0 (portal only): `conversion_recorded` (from_currency, to_currency), `expense_group_created`, `bill_created` (currency), `invoicing_setup_completed`, `language_changed` (to), `home_view_changed` (view), `connect_approved`, `two_factor_enabled`. No emitter yet: MUT-1256 sends them with `trackPortal` from each drawer. The Flutter copy is unaffected (no phone emitters).
+- `scripts/__tests__/analytics-taxonomy.test.ts`: the 2.63.0 hash row and the emitters list.
+- Design brief for the tab itself: `.claude/designs/operator-feature-adoption.md` (approved 2026-12-04: active = any recorded use, per payer, no drill-down; nothing built).
+- Outside the repo: PostHog dashboards "MTB3A feature usage" and "MTB3A pilot and billing" (project Mutaba3a); Sentry uptime monitors for the API and the website, created disabled (no free uptime seat).
 ## 2026-12-04 — Pilot end on the portal: Home line, recap card, Choose a plan (MUT-1106, epic MUT-1101)
 **Why:** the portal half of the pilot's last month (ADR-388), behind the server's PILOT_END (no `pilotRecap` key = nothing shows). Portal only; no API or schema change.
 - Home line (`PilotEndLine.tsx`, in `LandingNotices`): from 30 days "Pilot · ends <date>" with Choose a plan, butter from 7 days, "tomorrow"/"today" on the last days, "Pilot ended · Starter on <date>" in the grace; Hide for 3 days (this device, `localStorage`) except in the last 3 days and the grace. A co-owner sees the date and "Managed by <creator>" (read from /v1/me; no pay button).

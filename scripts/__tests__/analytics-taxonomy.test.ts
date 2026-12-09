@@ -150,6 +150,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.61.0': '045ee83a6178f4e2a2310fd97a17f0472061d7b1cd2b2922a5501a003576d929',
   // MUT-1566 (epic MUT-1530/MUT-1534): expenses_place_opened (place), customer_statement_opened (phone); receipt_email_sheet_opened `strip` marked retired on the phone's Expenses page.
   '2.62.0': '89554f651b9f27632c828fd984c8f57d637a5291a124e2bb8cb168b612d1679f',
+  // MUT-1256 (was 2.36.0 on this branch; renumbered twice as main moved on): conversion_recorded, expense_group_created, bill_created, invoicing_setup_completed, language_changed, home_view_changed, connect_approved, two_factor_enabled (portal only), before any code sends them.
+  '2.63.0': '385b4bfd52b612ae3530c634a1ff67660c6ca50352541abaa177add77b2cdfe8',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -397,6 +399,15 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       handover_declined: ['portal', 'ios', 'android'],
       handover_accepted: ['portal', 'ios', 'android'],
       profile_handed_over: ['portal', 'ios', 'android'],
+      // MUT-1256: features nothing else counted (portal only).
+      conversion_recorded: ['portal'],
+      expense_group_created: ['portal'],
+      bill_created: ['portal'],
+      invoicing_setup_completed: ['portal'],
+      language_changed: ['portal'],
+      home_view_changed: ['portal'],
+      connect_approved: ['portal'],
+      two_factor_enabled: ['portal'],
       pricing_viewed: ['landing', 'portal'],
       pricing_period_switched: ['landing', 'portal'],
       pricing_plan_chosen: ['landing', 'portal'],
