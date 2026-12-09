@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -9,7 +9,7 @@ import { DefaultsStep, DetailsStep, LOGO_MAX_BYTES, LogoStep, NumberingStep, Tax
 import { MeProvider } from '../../../session/me';
 import { me as meOf } from '../../../__tests__/harness';
 import { Letterhead } from '../Letterhead';
-import { endsSoon, wholeNumber, type PaperModel } from '../setupSteps';
+import { afterTaxAuthority, endsSoon, wholeNumber, type PaperModel } from '../setupSteps';
 
 const api = vi.hoisted(() => ({ identity: vi.fn(), lookup: vi.fn(), saveIssuer: vi.fn(), saveDefaults: vi.fn(), numbering: vi.fn(), saveLogo: vi.fn(), removeLogo: vi.fn(), taxStatus: vi.fn(), taxConnect: vi.fn(), taxDisconnect: vi.fn() }));
 const drawers = vi.hoisted(() => ({ openBilling: vi.fn(), openTwoFactor: vi.fn(), openGuide: vi.fn() }));
@@ -363,5 +363,32 @@ describe('the Tax Authority step opens its guide (MUT-679)', () => {
     api.taxStatus.mockResolvedValue({ ...NONE, plan: ALLOWED });
     wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />, 'ar');
     expect(await screen.findByRole('button', { name: 'كيف أربط؟' })).toBeVisible();
+  });
+});
+
+/** MUT-1579: Later on the last step used to fall back to the same step once the required ones were done. */
+describe('leaving the Tax Authority step (MUT-1579)', () => {
+  const DONE = { details: 'done', logo: 'todo', defaults: 'todo', numbering: 'done', taxAuthority: 'todo' };
+
+  it('with the required steps done there is nowhere to go on in setup: the page leaves', () => {
+    expect(afterTaxAuthority(DONE)).toBeNull();
+  });
+
+  it('a required step still to do is where it goes', () => {
+    expect(afterTaxAuthority({ ...DONE, numbering: 'todo' })).toBe('numbering');
+    expect(afterTaxAuthority({ ...DONE, details: 'todo', numbering: 'todo' })).toBe('details');
+  });
+
+  it('Later hands over to the page on a plan with the connection and on Starter', async () => {
+    for (const plan of [{ allowed: true, nextPlan: null }, { allowed: false, nextPlan: 'solo' }]) {
+      api.taxStatus.mockResolvedValue({ state: 'none', connectedAt: null, until: null, environment: null, plan });
+      const onDone = vi.fn();
+      wrap(<TaxAuthorityStep profileId="p1" onDone={onDone} />);
+      await waitFor(() => expect(screen.getByTestId(plan.allowed ? 'tax-authority-connect' : 'tax-authority-step')).toBeInTheDocument());
+      if (!plan.allowed) await waitFor(() => expect(screen.getByTestId('tax-authority-step')).toHaveAttribute('data-plan-allowed', 'false'));
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Later' }));
+      expect(onDone).toHaveBeenCalledTimes(1);
+      cleanup();
+    }
   });
 });
