@@ -2214,6 +2214,9 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-setup-form { display: grid; gap: var(--space-3); }
 .hp-setup-label { font-size: var(--text-label); font-weight: var(--weight-medium); }
 .hp-setup-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.hp-ta-steps { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; counter-reset: ta; }
+.hp-ta-steps li { display: flex; align-items: center; gap: var(--space-3); counter-increment: ta; }
+.hp-ta-steps li::before { content: counter(ta); flex: none; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%; display: grid; place-items: center; background: var(--m-field-bg); color: var(--m-primary); font-weight: 600; }
 .hp-setup-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .hp-setup-failed { display: grid; gap: var(--space-3); justify-items: start; }
 .hp-setup-card-art { display: block; margin-block-end: var(--space-3); }

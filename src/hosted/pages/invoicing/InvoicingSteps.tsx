@@ -20,6 +20,7 @@ import { TwoFactorIssuingPrompt } from '../../twoFactor/TwoFactorIssuingPrompt';
 import { isTwoFactorRefusal } from '../../twoFactor/twoFactor';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { GuideButton } from '../../components/GuideButton';
+import { Scene, type SceneName } from '../../components/Scene';
 
 /** MUT-660: the documents preference choices, in the order the client page offers them. */
 const DOCUMENTS_PREFERENCES: readonly DocumentsPreference[] = ['TAX_INVOICE_FIRST', 'PAYMENT_REQUEST_FIRST', 'ON_PAYMENT', 'NO_DOCUMENT'];
@@ -455,6 +456,13 @@ export function NumberingStep({ profileId, answered, counters, onPreview, onDone
  * (Billing) instead of Connect, and a kept connection (`suspended`) can still be disconnected. No explanatory lines
  * (Basel, 2026-11-26): only the actions. A PLAN_LIMIT on Connect (the plan changed meanwhile) reads the status again.
  */
+/** MUT-1581: the three steps of connecting, each with its Claude Design scene from the Tax Authority guide. */
+const CONNECT_STEPS: readonly { key: 'connect' | 'signIn' | 'back'; scene: SceneName }[] = [
+  { key: 'connect', scene: 'guide-tax-1' },
+  { key: 'signIn', scene: 'guide-tax-2' },
+  { key: 'back', scene: 'guide-tax-4' },
+];
+
 export function TaxAuthorityStep({ profileId, onDone }: { profileId: string; onDone: () => void }) {
   const t = useT();
   const { language } = useLanguage();
@@ -502,7 +510,17 @@ export function TaxAuthorityStep({ profileId, onDone }: { profileId: string; onD
           {t('hosted.invoicing.taxAuthority.connected', { until })}
         </p>
       ) : (
-        <p>{t(state === 'expired' ? 'hosted.invoicing.taxAuthority.expired' : 'hosted.invoicing.taxAuthority.connectBody')}</p>
+        <>
+          {state === 'expired' && <p>{t('hosted.invoicing.taxAuthority.expired')}</p>}
+          <ol className="hp-ta-steps" data-testid="tax-authority-steps">
+            {CONNECT_STEPS.map((step) => (
+              <li key={step.key}>
+                <Scene name={step.scene} size={72} />
+                <span>{t(`hosted.invoicing.taxAuthority.steps.${step.key}`)}</span>
+              </li>
+            ))}
+          </ol>
+        </>
       )}
       {(returned === 'failed' || returned === 'refused') && state !== 'connected' && (
         <p className="input-error-message" role="alert" data-testid="tax-authority-returned">
