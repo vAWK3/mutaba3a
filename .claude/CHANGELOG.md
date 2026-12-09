@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — The Capture bar's grabber in the contract (MUT-1536, contract 2.61.0)
+**Why:** MUT-1536 puts a grabber on the phone's Capture bar that opens the entries (What you logged) as a page until MUT-1538's sheet ships.
+- `entries_sheet_opened.from` gains `grabber`. Version 2.61.0, sha pinned. No server, portal or API change.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
 ## 2026-12-09 — Arabic pass: guides, help pages, phone app, store listings
 **Why:** second step of the Arabic copy standard; Basel asked for all surfaces before today's release.
 - Guides 2 strings, help pages 4, phone `app_ar.arb` 69, store listings 3. Report, held items and open decisions: `docs/i18n/arabic-pass-2026-12-09.md`. Terms, partner terms and privacy untouched.

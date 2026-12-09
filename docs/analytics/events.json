@@ -1,5 +1,5 @@
 {
-  "version": "2.60.0",
+  "version": "2.61.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -383,7 +383,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person opened the entries sheet (What you logged) on the phone's Capture. Once per opening.",
       "properties": {
-        "from": { "type": "enum", "values": ["strip_tap", "strip_drag", "deep_link"], "description": "How it opened: a tap on the Last saved strip, a drag up on it, or a link to /capture?sheet=entries." }
+        "from": { "type": "enum", "values": ["strip_tap", "strip_drag", "deep_link", "grabber"], "description": "How it opened: a tap on the Last saved strip, a drag up on it, a link to /capture?sheet=entries, or (MUT-1536, contract 2.61.0) a tap on the Capture bar's grabber, which opens the entries as a page until the sheet ships." }
       }
     },
     "business_profile_prompt_action": {

@@ -146,6 +146,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.59.0': '2d3913eb6121f9e84446511b220d67a40329098fdc9b92ac8836306a16e15e9f',
   // MUT-1537 (epic MUT-1530): nav_bar_opened gains profile_kind; page_profile_switched, entries_sheet_opened, business_profile_prompt_action, invoice_inbox_opened, issue_document_started (phone); receipt_email_sheet_opened `menu` marked retired.
   '2.60.0': '52881784a3c444e07e79f13fa6699a871964a04ab8ef88879eb0a9656f2f7046',
+  // MUT-1536: entries_sheet_opened.from gains grabber (the Capture bar's grabber opens the entries page).
+  '2.61.0': '045ee83a6178f4e2a2310fd97a17f0472061d7b1cd2b2922a5501a003576d929',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
