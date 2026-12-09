@@ -130,8 +130,9 @@ test('signed out, a crash sends nothing and the reporting code never loads', { t
     await page.goto('/');
     const sections = page.getByRole('navigation', { name: 'Sections' });
     await expect(sections).toBeVisible();
-    await sections.getByRole('link', { name: 'Received' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
+    await sections.getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 
   await step('Something on the page throws an error nobody catches', async () => {
@@ -169,9 +170,9 @@ test('a page that crashes shows a translated card in its place; the navigation s
     await expect.poll(() => crashReports.events().length, { timeout: 15_000 }).toBe(1);
   });
 
-  await step('Go to Received: it opens normally', async () => {
-    await page.getByRole('navigation', { name: SECTIONS.ar }).getByRole('link', { name: 'المستلَم' }).click();
+  await step('Go to Expenses: it opens normally', async () => {
+    await page.getByRole('navigation', { name: SECTIONS.ar }).getByRole('link', { name: 'المصاريف' }).click();
     await expect(card).toHaveCount(0);
-    await expect(page.getByRole('heading', { level: 1, name: 'الداخل' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'المصاريف' })).toBeVisible();
   });
 });

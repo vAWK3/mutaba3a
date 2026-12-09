@@ -13,7 +13,7 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
   const unique = () => Math.random().toString(36).slice(2, 10);
   const T0 = new Date(Date.UTC(2032, 0, 1 + Math.floor(Math.random() * 200), 9, 0, 0));
   const plus = (minutes: number) => new Date(T0.getTime() + minutes * 60_000);
-  const counts: RunCounts = { byRule: { R1: 0, R2: 0, R3: 0, R4: 0, R5: 1, R6: 0, R7: 0 }, exact: 1, suggested: 0, fxSkipped: 0 };
+  const counts: RunCounts = { byRule: { R1: 0, R2: 0, R3: 0, R4: 0, R5: 1, R6: 0, R7: 0, R9: 0 }, exact: 1, suggested: 0, fxSkipped: 0 };
 
   async function profile(store: LedgerStore) {
     const { user, personalOrganization } = await store.users.create({

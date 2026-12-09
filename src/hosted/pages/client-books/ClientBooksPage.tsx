@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { SearchInput } from '../../../components/filters/SearchInput';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { Language } from '../../../lib/i18n/types';
 import { api, type AccountantClientWithStats, type ClientRowWithPlan } from '../../api/client';
-import { trackPortal } from '../../analytics/portalAnalytics';
+import { trackClientSearch, trackPortal } from '../../analytics/portalAnalytics';
+import { useOnline } from '../../data/useOnline';
+import { clientIdentityOn } from '../../data/taxIdentityRules';
 import { AccountantPlanOffer, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
 import { ProblemText } from '../../components/PeriodDownloads';
 import { downloadProblem, notePressed, submitDownload, takeRefusedDownload, type DownloadProblem } from '../../data/periodDownload';
@@ -16,7 +18,7 @@ import { QueryView, Skeleton } from '../../components/QueryView';
 import { Scene } from '../../components/Scene';
 import { useAccountantCustomers } from '../../data/accountantCustomersQueries';
 import { activatingIds, activationMarks, clearActivating } from '../../data/activating';
-import { useClientBooks, useRemoveClientBook } from '../../data/clientBooksQueries';
+import { useClientBooks, useClientIdLookup, useRemoveClientBook } from '../../data/clientBooksQueries';
 import type { DeskSearch } from '../../data/filters';
 import { PageHeader } from '../views/shared';
 import { AddCustomerDrawer } from './AddCustomerDrawer';
@@ -37,10 +39,11 @@ import { VatBadge } from './VatBadge';
 import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import { useTp } from '../../../lib/i18n/plural';
 import { allVatConfirmed, FILING_FILTERS, filingCounts, lastFiledWords, matchesFiling, matchesVatFilter, vatDueWords, vatFilterCounts, vatPeriodWords, VAT_FILTERS, type ClientVat, type FilingFilter, type VatFilter } from './vatPeriodRules';
-import { buildDeskRows, edgeOf, filterCounts, matchesDeskFilter, matchesDeskRow, nextActionOf, pillOf, sortByUrgency, type DeskFilter, type DeskRow, type Pill } from './deskRules';
+import { buildDeskRows, edgeOf, filterCounts, matchDeskRow, matchesDeskFilter, nextActionOf, pillOf, sortByUrgency, type DeskFilter, type DeskRow, type Pill } from './deskRules';
 import { ClientContactDrawer } from './ClientContactDrawer';
 import { DeskList } from './DeskList';
-import { CountCell } from './DeskCells';
+import { CountCell, Lit, MatchHint } from './DeskCells';
+import { fullIdQuery, matchedFieldEvent, matchedValue, type MatchField } from './clientSearch';
 import { PAYROLL_FEATURE, monthCount, monthName } from '../employees/employeeRules';
 import { useMonthStatus } from '../../data/payrollQueries';
 import { addMonths, isAccountantRole, monthOfDate, periodLabel } from './clientBooksRules';
@@ -76,6 +79,7 @@ export function ClientBooksPage() {
   const isPhone = useMediaQuery(PHONE_QUERY);
   const [today] = useState(() => new Date());
   const me = useMe();
+  const identityOn = clientIdentityOn(me);
   const summary = clientBooksOf(me);
   const [subscribing, setSubscribing] = useState(false);
 
@@ -196,7 +200,7 @@ export function ClientBooksPage() {
       <PageHeader title={t('hosted.clientBooks.title')}>
         {!partnerView && !messagesView && rows.length > 0 && (
           <div className="hp-search">
-            <SearchInput value={query} onChange={setQuery} placeholder={t('hosted.clientBooks.search')} />
+            <SearchInput value={query} onChange={setQuery} placeholder={t(identityOn ? 'hosted.desk.search' : 'hosted.clientBooks.search')} />
           </div>
         )}
         {!partnerView && messagesOn && (
@@ -350,19 +354,57 @@ function dueLine(pill: Pill, due: string | null, language: Language, t: (key: st
   return words ? { text: words, late: false } : null;
 }
 
+/** How long a search rests before it is counted (one `client_search_used` per settled search). */
+const SEARCH_SETTLE_MS = 800;
+/** The columns the table shows today carry the name, owner, email and phone; any other matched value is shown under the name. */
+const ON_COLUMN: ReadonlySet<MatchField> = new Set(['name', 'ownerName', 'email']);
+function hintOf(row: DeskRow, field: MatchField | undefined): string | null {
+  if (!field || ON_COLUMN.has(field) || !row.client) return null;
+  return matchedValue(row.client, field);
+}
+
 function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPhone, now, onContact, onVat, onSubscribe, onOpen }: TableProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
+  // MUT-1408: a full ID number no loaded row holds goes to the server's digest lookup (asked once, online only).
+  const online = useOnline();
+  const idQuery = fullIdQuery(query);
+  const localHit = useMemo(() => items.some((row) => matchDeskRow(row, query) !== null), [items, query]);
+  const lookup = useClientIdLookup(idQuery !== null && !localHit && online ? idQuery : null);
+  const idHits = useMemo(() => new Set((lookup.data?.items ?? []).map((client) => client.profileId)), [lookup.data]);
+  const matchOf = useMemo(() => {
+    const out = new Map<string, MatchField>();
+    for (const row of items) {
+      const field = matchDeskRow(row, query) ?? (row.client && idHits.has(row.client.profileId) ? ('idLookup' as const) : null);
+      if (field) out.set(row.key, field);
+    }
+    return out;
+  }, [items, query, idHits]);
   const rows = useMemo(() => {
     const shown = items.filter(
       (row) =>
         matchesDeskFilter(row, filter) &&
-        matchesDeskRow(row, query) &&
+        matchOf.has(row.key) &&
         (vatFilter === 'all' || matchesVatFilter(row.client ? vatBy?.get(row.client.profileId) : undefined, vatFilter)) &&
         (filing === 'all' || matchesFiling(row.client ? vatBy?.get(row.client.profileId) : undefined, filing)),
     );
     return sortByUrgency(shown, vatBy, now);
-  }, [items, query, filter, vatBy, vatFilter, filing, now]);
+  }, [items, matchOf, filter, vatBy, vatFilter, filing, now]);
+  const searched = query.trim() !== '';
+  const lookingUp = idQuery !== null && !localHit && online && lookup.isFetching;
+  const idOffline = idQuery !== null && !localHit && !online;
+  // One count per settled search: the field of the top row that matched, never the query.
+  const reported = useRef<string | null>(null);
+  const topField = rows.length > 0 ? matchOf.get(rows[0]!.key) : undefined;
+  useEffect(() => {
+    if (!searched || !topField || lookingUp) return;
+    const timer = window.setTimeout(() => {
+      if (reported.current === query) return;
+      reported.current = query;
+      trackClientSearch(matchedFieldEvent(topField), 'desk');
+    }, SEARCH_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [searched, query, topField, lookingUp]);
   const itemOf = (row: DeskRow) => (row.client ? vatBy?.get(row.client.profileId) : undefined);
   // MUT-996: the payslip column, where payroll is on for this accountant and at least one client has an employee that month
   const payrollOn = useMe().user.features.includes(PAYROLL_FEATURE);
@@ -381,16 +423,23 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
           <>
             {row.client && row.state !== 'ended' && !needsPlan(row.client) ? (
               <Link to="/client-books/$profileId" params={{ profileId: row.client.profileId }} aria-label={t('hosted.clientBooks.open', { profile: row.name })}>
-                <bdi dir="auto">{row.name}</bdi>
+                <Lit on={matchOf.get(row.key) === 'name'}>
+                  <bdi dir="auto">{row.name}</bdi>
+                </Lit>
               </Link>
             ) : (
-              <bdi dir="auto">{row.name}</bdi>
+              <Lit on={matchOf.get(row.key) === 'name'}>
+                <bdi dir="auto">{row.name}</bdi>
+              </Lit>
             )}
             {row.ownerName && row.ownerName !== row.name && (
               <div className="hp-muted">
-                <bdi dir="auto">{row.ownerName}</bdi>
+                <Lit on={matchOf.get(row.key) === 'ownerName'}>
+                  <bdi dir="auto">{row.ownerName}</bdi>
+                </Lit>
               </div>
             )}
+            {searched && row.client && <MatchHint value={hintOf(row, matchOf.get(row.key))} />}
             {(row.customer || row.state === 'ended') && (
               <div>
                 <DeskBadge state={row.state} />
@@ -420,7 +469,13 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
           const phone = client?.ownerPhone ?? client?.contactPhone ?? null;
           return (
             <>
-              {email ? <bdi dir="ltr">{email}</bdi> : <span className="hp-muted">—</span>}
+              {email ? (
+                <Lit on={matchOf.get(row.key) === 'email'}>
+                  <bdi dir="ltr">{email}</bdi>
+                </Lit>
+              ) : (
+                <span className="hp-muted">—</span>
+              )}
               {client &&
                 (phone ? (
                   <div>
@@ -549,10 +604,10 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tp` follows `t`; `itemOf` closes over `vatBy`
-    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips],
+    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips, matchOf, searched],
   );
-  if (rows.length === 0) return <p className="hp-muted">{query.trim() ? t('hosted.clientBooks.searchEmpty', { query: query.trim() }) : t('hosted.desk.noMatch')}</p>;
-  if (isPhone) return <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} payslips={payslips} />;
+  if (rows.length === 0) return <p className="hp-muted" role="status">{lookingUp ? t('hosted.desk.lookingUp') : idOffline ? t('hosted.taxIdentity.offline') : query.trim() ? t('hosted.clientBooks.searchEmpty', { query: query.trim() }) : t('hosted.desk.noMatch')}</p>;
+  if (isPhone) return <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} payslips={payslips} hints={new Map(rows.map((row) => [row.key, searched ? hintOf(row, matchOf.get(row.key)) : null]))} />;
   return (
     <HostedTable
       columns={columns}

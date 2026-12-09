@@ -1,4 +1,5 @@
 import { IdNumberVault } from '../payroll/id-number.js';
+import { profileIdVault } from '../pii/sealed-id.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
@@ -78,6 +79,13 @@ const EXPENSE_OPERATIONS = [
   // MUT-503: to another of the person's profiles.
   'POST /v1/receipts/{receiptId}/move',
   'DELETE /v1/receipts/{receiptId}',
+  // MUT-1472 (ADR-482): the profile's cards and bank accounts, and a vendor's last payment ("As last time").
+  'GET /v1/payment-accounts',
+  'GET /v1/payment-accounts/{paymentAccountId}',
+  'POST /v1/payment-accounts',
+  'PATCH /v1/payment-accounts/{paymentAccountId}',
+  'DELETE /v1/payment-accounts/{paymentAccountId}',
+  'GET /v1/vendors/{vendorId}/last-payment',
 ];
 
 /** MUT-65: personal-profile income capture — session-only (Malafat has its own richer payment/allocation routes). */
@@ -91,7 +99,9 @@ const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v
 /** MUT-791: a statement read is the person's own expense data: sessions only, never an API key. */
 const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices',
   // MUT-1135: Confirm, Undo and Needs receipt.
-  'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo', 'GET /v1/expenses/needs-receipt', 'POST /v1/expenses/{expenseId}/receipt-waived',
+  'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo',
+  // MUT-1472: which card or bank account the statement is from.
+  'PATCH /v1/bank-statements/reads/{readId}', 'GET /v1/expenses/needs-receipt', 'POST /v1/expenses/{expenseId}/receipt-waived',
   // MUT-1060 (ADR-432): the books check reads the person's own expenses and receipts: sessions only, never an API key.
   'POST /v1/books-check/runs', 'GET /v1/books-check/latest', 'GET /v1/books-check/counts',
   // MUT-1061: an upload batch's summary.
@@ -120,6 +130,8 @@ const INCOME_INVOICE_OPERATIONS = [
   'GET /v1/invoice-copies/emails',
 ];
 
+/** MUT-1456 (ADR-475): bring back, delete and entries are a person's; PATCH and archive stay open to the key too. */
+const PROJECT_PERSON_OPERATIONS = ['POST /v1/projects/{projectId}/unarchive', 'DELETE /v1/projects/{projectId}', 'POST /v1/projects/{projectId}/entries', 'DELETE /v1/projects/{projectId}/entries'];
 const CONVERSION_OPERATIONS = ['POST /v1/conversions', 'GET /v1/conversions', 'GET /v1/conversions/{conversionId}', 'PATCH /v1/conversions/{conversionId}', 'DELETE /v1/conversions/{conversionId}'];
 /** MUT-308 (ADR-360): a firm's bills and bill payments — sessions and device sessions only (PERSON), never a key or Malafat. */
 const BILL_OPERATIONS = [
@@ -132,6 +144,8 @@ const BILL_OPERATIONS = [
   'POST /v1/bill-payments',
   'GET /v1/bill-payments/{billPaymentId}',
   'POST /v1/bill-payments/{billPaymentId}/reverse',
+  // MUT-1468: an expense that was not paid yet made a bill (bills:write).
+  'POST /v1/expenses/{expenseId}/make-bill',
   'GET /v1/summaries/payables',
   // MUT-313: the VAT summary reads bills and expenses, so it is session-only.
   'GET /v1/summaries/vat',
@@ -331,6 +345,22 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-994: the desk's month status and MUT-997's ID match (accountant only).
   'GET /v1/clients/payroll/month-status',
   'POST /v1/clients/{profileId}/payroll/match-ids',
+  // MUT-1406 (ADR-474): a business profile's tax identity, the owner's door (session-only, the profile named in the path).
+  'GET /v1/profiles/{profileId}/tax-identity',
+  'PUT /v1/profiles/{profileId}/tax-identity',
+  'GET /v1/profiles/{profileId}/tax-identity/id-number',
+  'POST /v1/profiles/{profileId}/tax-identity/later',
+  'POST /v1/profiles/{profileId}/tax-identity/seen',
+  // MUT-1407: an accountant's client numbering and record (session-only, the client named in the path).
+  'GET /v1/clients/numbering',
+  'PUT /v1/clients/numbering',
+  'GET /v1/clients/{profileId}/next-number',
+  'PUT /v1/clients/{profileId}/record',
+  // MUT-1410: the accountant's door to a client's tax identity (session-only, the client named in the path).
+  'GET /v1/clients/{profileId}/tax-identity',
+  'PUT /v1/clients/{profileId}/tax-identity',
+  'GET /v1/clients/{profileId}/tax-identity/id-number',
+  'POST /v1/clients/{profileId}/tax-identity/seen',
 ];
 
 /** MUT-560 (ADR-247): an owner's share links — session-only, no X-Mutaba3a-Profile. */
@@ -462,6 +492,7 @@ const OPERATOR_OPERATIONS = [
   'DELETE /v1/operator/support/saved-replies/{id}',
   'GET /v1/operator/support/settings',
   'PUT /v1/operator/support/settings',
+  'GET /v1/operator/support/metrics',
   'GET /v1/operator/support/name',
   'PUT /v1/operator/support/name',
   // MUT-1244: an AI draft of a reply (404 while SUPPORT_AI_DRAFTS_ENABLED is off).
@@ -660,6 +691,13 @@ const SESSION_OPERATIONS = [
   // MUT-65: a session may now create a customer or a project on its own personal profile.
   'POST /v1/customers',
   'POST /v1/projects',
+  // MUT-1456 (ADR-475): a person changes, archives, brings back and deletes a project, and puts entries on it.
+  'PATCH /v1/projects/{projectId}',
+  'POST /v1/projects/{projectId}/archive',
+  'POST /v1/projects/{projectId}/unarchive',
+  'DELETE /v1/projects/{projectId}',
+  'POST /v1/projects/{projectId}/entries',
+  'DELETE /v1/projects/{projectId}/entries',
   // MUT-642: and update a customer on a profile it writes (the VAT number and address issuing needs).
   'PATCH /v1/customers/{customerId}',
   // MUT-642: the company/nonprofit lookup (hosted only).
@@ -761,6 +799,8 @@ beforeAll(async () => {
     accountantMessages: true,
     // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.
     payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long') },
+    // MUT-1406: and the tax identity (CLIENT_IDENTITY), whose routes otherwise answer 404 first.
+    clientIdentity: { vault: profileIdVault('route-security-profile-key-32-characters!', 'route-security-pepper-32-characters-long') },
     // MUT-1060: the books check, so its doors are tested like the rest.
     booksCheck: { fx: null },
     partnerProgram: { on: true, attributeProvisioned: true, attributePilot: true },
@@ -942,7 +982,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every session-only operation', async () => {
     const sessionOnly = operations.filter((o) => accepts(o, 'session') && !accepts(o, 'apiKey'));
-    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
+    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of sessionOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);
@@ -952,7 +992,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every device-session-only operation (MUT-64)', async () => {
     const deviceOnly = operations.filter((o) => accepts(o, 'deviceSession') && !accepts(o, 'apiKey'));
-    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
+    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of deviceOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);

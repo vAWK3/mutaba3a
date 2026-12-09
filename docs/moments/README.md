@@ -67,7 +67,7 @@ feature the person has not used**. A discovery moment with a `ladder` in the cat
 | Field | Meaning |
 |---|---|
 | `after` | prerequisites, all must hold: `<fact>>=<n>` or `<fact><=<n>` over `entries` (manual expenses, ever), `phoneEntries` (money entries from the phone's capture surfaces, ever), `periodsClosed` (closed months and done VAT periods; the phone's `periodReviewedOnPhone` counts as one), `vatPeriodDueInDays` (days to the nearest records-due date; no VAT period = never holds) |
-| `usedWhen` | the feature that means they already use it, so it is never tipped: `scan` (a receipt is filed), `bankTexts` (an expense was shared in), `portal` (a browser session exists), `accountantAccess` (an invite or grant exists), `widgets` (a widget, quick action or Siri entry exists) |
+| `usedWhen` | the feature that means they already use it, so it is never tipped: `scan` (a receipt is filed), `bankTexts` (an expense was shared in), `portal` (a browser session exists), `accountantAccess` (an invite or grant exists), `widgets` (a widget, quick action or Siri entry exists), `malafat` (a Malafat binding on their profile, or a Malafat identity linked to them), `coOwners` (another member on a profile of theirs, or a co-owner invite sent on it), `taxAuthority` (a Tax Authority connection on their profile), `claude` (an OAuth grant of their own agent, live or revoked), `invoicing` (a document issued on their profile) |
 
 Rungs are in catalog order. The ladder only picks which feature tip is next (at most one is eligible); the budget, the
 Tips level and the discovery spacing still decide whether any shows. Under `MOMENTS_ENGINE` both `GET /v1/me/moments/next`
@@ -83,6 +83,29 @@ the catalog's ladder stays):
 `order` lists rungs to put first (the others follow in catalog order); `rungs` replaces one rung's `after` and/or `usedWhen`
 (`null` clears it). Only moments that already carry a `ladder` may be named. A new feature tip is a catalog entry with its
 `ladder`, a `FEATURE_CATALOG` row naming its `momentId`, and its trigger in `prompts/feature-catalog.ts`.
+
+## The catalog tips (MUT-1209, catalog 1.6.0)
+
+Six more feature tips, copy in `docs/reminders/copy-deck.md` `## tips` (the portal shows the title, the body and Show me how
+when the server names a guide). They come **only through `GET /v1/me/moments/next` with `MOMENTS_ENGINE` on**
+(`momentsOnly` in `FEATURE_CATALOG`): the legacy `GET /v1/me/prompts/next`, and `next` with the engine off, keep to scan,
+bank texts and portal, the ids older apps know. Each tip: its trigger (`eligible` in `prompts/feature-catalog.ts`), then
+the ladder's prerequisite (`after`), then not used (`usedWhen`, also checked in the trigger), then the budget.
+
+| Moment | Surfaces | Trigger | Ladder `after` | Guide | Goal |
+|---|---|---|---|---|---|
+| `tip.widgets` | phone | none beyond not used | `phoneEntries>=3` | none | `moment_accepted` |
+| `tip.malafat` | phone, portal | owns a Business profile | `entries>=5` | none | `moment_accepted` |
+| `tip.co_owners` | phone, portal | owns a Business profile, and `OWNER_INVITES` is on | `entries>=5` | `add-a-co-owner` | `moment_accepted` |
+| `tip.tax_authority` | phone, portal | the Get started Tax Authority step is offered (server configured, plan allows) and not done, and the card is not showing it | `entries>=5` | `tax-authority` | `moment_accepted` |
+| `tip.claude` | phone, portal | the Get started Claude step is offered (`agent_access`) and not done, and the card is not showing it | `periodsClosed>=1` | `connect-claude` | `moment_accepted` |
+| `tip.invoicing` | phone, portal | a profile is set up to issue (the Get started invoicing step is done) | `entries>=5` | `issue-first-invoice` | `document_issued` |
+
+`tip.voice` (phone only) is the phone's voice card (Add to Siri, a spoken preview): a `client` moment, detector
+`voice_onboarding`, group `capture`, goal `moment_accepted`; the phone decides when it is due.
+
+Only `tip.invoicing` has a goal measured from the product's data; the others count Show me how, so Operator > Moments shows
+no holdout comparison for them.
 
 ## The invite-your-accountant offer (MUT-609)
 

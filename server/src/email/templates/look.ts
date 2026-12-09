@@ -159,6 +159,13 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'accountant-trial-ended': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   // MUT-1233: the monthly product news; the existing email art only (no new picture).
   'product-news': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-1374: the support desk's mail; the existing art only (acknowledgement and reply: email; the operators' alerts: the clock).
+  'support-received': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  'support-reply': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  'support-alert-p1': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
+  'support-nudge': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
+  // MUT-1246: Monday's numbers, a week on the calendar.
+  'support-weekly': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-1212: a window on a day; the existing calendar art only.
   'move-notice': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.
@@ -167,6 +174,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'tax-authority-reconnect': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-734: a plan change on a day. Header: Claude Design, 2026-11-27.
   'plan-change-scheduled': { mood: 'trial', header: 'plan-change-scheduled', chip: 'calendar' },
+  // MUT-1410: the accountant changed the business details; the existing art only (no new picture).
+  'tax-identity-changed': { mood: 'hello', header: 'spot-email', chip: 'edit' },
 };
 
 export function isCustomerTemplate(template: MailTemplateId): template is CustomerTemplateId {

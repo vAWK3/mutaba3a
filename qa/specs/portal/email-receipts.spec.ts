@@ -317,3 +317,39 @@ test('A receipt from email carries one icon that says where it came from and ope
     await expect(page.getByTestId('receipt-original-email-open')).toHaveCount(0);
   });
 });
+
+/** MUT-1419: the ways to log an expense, on the empty Expenses page and as the first step of New expense. */
+test('An empty Expenses page and a new expense show every way to log: type it, scan with the phone, send by email', { tag: '@portal.expenses.empty-ways' }, async ({ page, step }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const api = new ReceiptEmailApi({ emptyList: true });
+  const ways = page.getByRole('list', { name: 'Ways to log an expense' });
+
+  await step('Open Expenses with nothing logged: three ways, the QR beside the phone one, the address with Copy', async () => {
+    await api.open(page, `/p/${PROFILE}/expenses?view=receipts`);
+    await expect(ways.getByRole('listitem')).toHaveCount(3);
+    await expect(ways.getByTestId('way-scan').locator('.hp-way-qr svg')).toBeVisible();
+    await expect(ways.getByLabel('Receipts address')).toHaveValue(ADDRESS);
+    await expect(ways.getByRole('button', { name: 'Copy' })).toBeVisible();
+  });
+
+  await step('Choose Type it: the Record expense drawer opens on its form', async () => {
+    await ways.getByTestId('way-type').click();
+    const drawer = page.getByRole('dialog', { name: 'Record expense' });
+    await expect(drawer.getByLabel('Amount')).toBeVisible();
+  });
+
+  await step('Close it and start a new expense again: it starts on the three ways, and Type it continues into the form', async () => {
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    const drawer = page.getByRole('dialog', { name: 'Record expense' });
+    await expect(drawer.getByTestId('way-scan')).toBeVisible();
+    await drawer.getByTestId('way-type').click();
+    await expect(drawer.getByLabel('Amount')).toBeVisible();
+  });
+
+  await step('At phone width the phone way is not offered', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('way-scan')).toHaveCount(0);
+  });
+});

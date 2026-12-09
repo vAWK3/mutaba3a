@@ -18,7 +18,7 @@ test('Drop a tax invoice, watch it read, open it beside the original and approve
 
   await step('Open Income › Invoices', async () => {
     await api.open(page);
-    await expect(page.getByRole('navigation', { name: 'Income sections' }).getByRole('link', { name: 'Invoices' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Invoices' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText('Nothing to review')).toBeVisible();
   });
 
@@ -41,7 +41,7 @@ test('Drop a tax invoice, watch it read, open it beside the original and approve
   await step('Approve and next: added as Owed, and the count drops', async () => {
     await drawer(page).getByRole('button', { name: 'Approve and next' }).click();
     await expect(page.getByTestId('toast-live').getByText('Added as Owed')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Invoices', exact: true })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: /^Invoices/ })).toBeVisible();
     expect(approveBodies(api)[0]?.items?.[0]).toMatchObject({ action: 'add' });
   });
 });
@@ -295,9 +295,9 @@ test('While the business issues its invoices elsewhere, Home shows Invoices to r
   await step('Choose Income: it opens on Invoices, whose tab comes first, before Owed', async () => {
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
     await expect(page).toHaveURL(new RegExp(`${INVOICES}$`));
-    const tabs = page.getByRole('navigation', { name: 'Income sections' }).getByRole('link');
+    const tabs = page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab'); // MUT-1413: Income's views are tabs
     await expect(tabs.first()).toHaveText(/^Invoices · \d+$/);
-    await expect(tabs.first()).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
     await expect(tabs.nth(1)).toHaveText('Owed');
   });
 });

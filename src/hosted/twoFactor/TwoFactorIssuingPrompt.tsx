@@ -1,6 +1,6 @@
 import { Button } from '../../components/ui/Button';
 import { useT } from '../../lib/i18n/core';
-import { AlertIcon } from '../components/Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { useMeOrNull } from '../session/me';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 import { setupRequiredOf } from './twoFactor';
@@ -29,14 +29,14 @@ function Prompt({ enrolled }: { enrolled: boolean }) {
   if (enrolled) {
     return (
       <div className="hp-banner hp-banner-warning" role="alert" data-testid="two-factor-issuing-prompt">
-        <AlertIcon />
+        <ErrorIcon className="hp-banner-icon" />
         <span>{t('hosted.twoFactor.issuing.signInAgain')}</span>
       </div>
     );
   }
   return (
     <div className="hp-banner hp-banner-warning hp-two-factor-prompt" role="alert" data-testid="two-factor-issuing-prompt">
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <div>
         <p>
           <b>{t('hosted.twoFactor.issuing.title')}</b>

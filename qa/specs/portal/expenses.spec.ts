@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test';
 import { test, expect, type Step } from '../../support/qa';
 import { OFFICE_A, OFFICE_B, customer, office, type StubProfile } from '../../support/portal';
 import { switchLanguage } from '../../support/you';
-import { FakeApi, STORAGE, apiError, category, ceilingOf, daysAfter, expense, project, todayInJerusalem } from '../../support/portalApi';
+import { stubBill } from '../../support/billsApi';
+import { FakeApi, STORAGE, apiError, category, ceilingOf, daysAfter, expense, libraryReceipt, project, todayInJerusalem } from '../../support/portalApi';
 
 /**
  * Expenses in the portal (MUT-44): the list, the Record/Edit expense drawer and
@@ -42,7 +43,6 @@ async function saveExpenseAndOpenMoment(page: Page, step: Step, profile: StubPro
 
 async function confirmMoment(page: Page, step: Step) {
   await step('Confirm the save', async () => {
-    await page.getByTestId('save-moment-confirm').click();
     await expect(page.getByRole('dialog', { name: 'Record expense' })).toHaveCount(0);
   });
 }
@@ -933,6 +933,7 @@ test('On a firm, picking a vendor fills its last currency and VAT; a typed amoun
 
   await step('With an amount typed first, picking Bezeq keeps the currency and fills only the VAT', async () => {
     await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await drawer.getByLabel('Amount').click(); // the fixture chooses Type it when the ways step blocks it
     const before = await drawer.getByLabel(/^Currency/).inputValue();
     await drawer.getByLabel('Amount').fill('20');
     await pick('Bezeq');
@@ -1009,6 +1010,7 @@ test('A read-only profile can\'t take the expense; a non-owner, or a person with
     const olive = dialog.getByRole('radio', { name: /Olive Translations/ });
     await expect(olive).toHaveAttribute('aria-disabled', 'true');
     await expect(olive).toContainText("Read-only until it's paid");
+    await olive.scrollIntoViewIfNeeded();
     await olive.click({ force: true });
     await expect(olive).toHaveAttribute('aria-checked', 'false');
     expect(api.calls('GET', /^\/v1\/expenses\/[^/]+\/move-preview$/)).toHaveLength(0);
@@ -1034,3 +1036,103 @@ test('A read-only profile can\'t take the expense; a non-owner, or a person with
     await expect(drawer.getByRole('button', { name: 'Move', exact: true })).toHaveCount(0);
   });
 });
+
+test('Bills and Needs receipt narrow by Supplier and Date, kept in the address', { tag: '@portal.expenses.filters-supplier-date' }, async ({ page, step }) => {
+  const business = { ...office(OFFICE_A, 'Nour Studio'), bills: true };
+  const today = todayInJerusalem();
+  const first = stubBill(1, today);
+  const second = { ...stubBill(2, today), vendor: 'Bezeq' };
+  const api = new FakeApi({ profiles: [business], bills: [first, second] });
+
+  await step('Open Bills with two open bills from two suppliers', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?view=bills`);
+    await expect(page.getByRole('table', { name: 'Bills' }).getByRole('row')).toHaveCount(3);
+  });
+
+  await step('Choose one Supplier', async () => {
+    await page.getByLabel('Supplier').selectOption('Bezeq');
+    await expect(page).toHaveURL(/supplier=Bezeq/);
+    await expect(page.getByRole('table', { name: 'Bills' }).getByRole('row')).toHaveCount(2);
+  });
+
+  await step('Open Needs receipt with a Date range ending in the year 2000', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses?view=needs&to=2000-01-01`);
+    await expect(page.getByTestId('needs-receipt-row')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Clear' }).click();
+    await expect(page).not.toHaveURL(/to=/);
+  });
+});
+
+const PAID_FIRM = { ...office(OFFICE_A, 'Nour Studio'), firm: true, role: 'OWNER' as const };
+const paidQuestion = (page: Page) => page.getByRole('group', { name: 'How was it paid?' });
+
+test('A scan under review is answered Card and approved with it', { tag: '@portal.expenses.paid-how-review' }, async ({ page, step }) => {
+  const today = todayInJerusalem();
+  const read = {
+    readerVersion: 'phone-1.4',
+    date: { value: today, source: 'qr', confidence: 0.98 },
+    totalMinor: { value: '4500', source: 'qr', confidence: 0.98 },
+    currency: { value: 'ILS', source: 'qr', confidence: 0.98 },
+    vendorName: { value: 'Super-Pharm', source: 'qr', confidence: 0.95 },
+  };
+  const scan = libraryReceipt(1, { filename: 'slip.jpg', suggested: read, receivedOn: today });
+  const api = new FakeApi({ profiles: [PAID_FIRM], categories: [office_], receipts: [scan] });
+
+  await step('Open a To-review receipt on a business profile', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses/receipts/${scan.id}`);
+    await expect(paidQuestion(page)).toBeVisible();
+  });
+  await step('Choose Card under How was it paid?', async () => {
+    await page.getByLabel('Category').selectOption({ label: 'Office supplies' });
+    await paidQuestion(page).getByRole('button', { name: 'Card' }).click();
+    await expect(paidQuestion(page).getByRole('button', { name: 'Card' })).toHaveAttribute('aria-pressed', 'true');
+  });
+  await step('Approve and file', async () => {
+    await page.getByRole('button', { name: 'Approve and file' }).click();
+    await expect.poll(() => api.calls('POST', new RegExp(`/receipts/${scan.id}/approve$`)).length).toBe(1);
+    expect(api.last('POST', new RegExp(`/receipts/${scan.id}/approve$`))?.body).toMatchObject({ paidWith: 'CARD' });
+  });
+});
+
+test('Log expense answered Not paid yet becomes a bill due in 30 days', { tag: '@portal.expenses.not-paid-bill' }, async ({ page, step }) => {
+  const today = todayInJerusalem();
+  const api = new FakeApi({ profiles: [PAID_FIRM], categories: [office_] });
+
+  await step('Open Log expense on a business profile and type a vendor, an amount and a category', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`);
+    const drawer = page.getByRole('dialog', { name: 'Record expense' });
+    await drawer.getByLabel(/^Vendor(?!['’])/).fill('Bezeq');
+    await drawer.getByPlaceholder('0.00').fill('230');
+    await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
+  });
+  await step('Choose Not paid yet', async () => {
+    await paidQuestion(page).getByRole('button', { name: 'Not paid yet' }).click();
+    await expect(paidQuestion(page).getByLabel('Due date')).toHaveValue(daysAfter(today, 30));
+  });
+  await step('Save', async () => {
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => api.calls('POST', /\/v1\/expenses\/[^/]+\/make-bill$/).length).toBe(1);
+    expect(api.last('POST', /\/make-bill$/)?.body).toEqual({ dueDate: daysAfter(today, 30) });
+  });
+  await step('Open Bills', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses?view=bills`);
+    await expect(page.getByRole('table', { name: 'Bills' }).getByRole('row').filter({ hasText: 'Bezeq' })).toContainText('₪230.00');
+  });
+});
+
+test('Saving with no answer keeps the expense unanswered', { tag: '@portal.expenses.paid-later' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [PAID_FIRM], categories: [office_] });
+
+  await step('Open Log expense on a business profile and type an amount and a category', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`);
+    const drawer = page.getByRole('dialog', { name: 'Record expense' });
+    await drawer.getByPlaceholder('0.00').fill('12.50');
+    await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
+  });
+  await step('Leave How was it paid? empty and Save', async () => {
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => api.calls('POST', '/v1/expenses').length).toBe(1);
+    expect(api.last('POST', '/v1/expenses')?.body).not.toHaveProperty('paidWith');
+  });
+});
+

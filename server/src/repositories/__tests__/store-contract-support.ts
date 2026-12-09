@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { closureDeadline, GRACE_MS } from '../../accounts/closure.js';
 import type { LedgerStore } from '../ports.js';
 import type { NewSupportMessage, NewSupportThread, SupportSettingsInput, SupportThreadRecord } from '../../support/records.js';
 import { defaultSupportSettings, type SupportSettingsRecord } from '../../support/settings.js';
@@ -157,6 +158,47 @@ export function describeSupportStoreContract(name: string, makeStore: () => Prom
       expect((await store.support.staffNames([op.user.id]))[0]!.supportName).toBe('Sami');
       await store.support.setSupportName(op.user.id, null);
       expect((await store.support.staffNames([op.user.id]))[0]!.supportName).toBeNull();
+    });
+
+    it('metricRows (MUT-1246): threads opened, outcomes closed and staff replies inside [from, to), no text', async () => {
+      const store = await makeStore();
+      // A window no other suite or earlier run writes to (a year of its own per run), so counts are exact on a shared
+      // database: a fixed year kept the rows of every earlier test:db run inside the window.
+      const year = 2100 + Math.floor(Math.random() * 7000);
+      const day = (d: number, h = 8) => new Date(Date.UTC(year, 2, d, h));
+      const mk = async (over: Partial<NewSupportThread>) => (await store.support.createThread({ thread: thread({ requesterEmail: `m-${unique()}@example.test`, ...over }), message: message({ createdAt: over.createdAt ?? day(3) }) })).thread;
+      const a = await mk({ createdAt: day(3), category: 'signin', priority: 'P1', channel: 'ios', replyBy: day(3, 12) });
+      await mk({ createdAt: day(4), channel: 'email' });
+      await mk({ createdAt: day(2, 23) }); // before the window
+      await mk({ createdAt: day(5) }); // at the window's end: excluded
+      await store.support.appendMessage({ threadId: a.id, message: message({ authorKind: 'staff', kind: 'reply', createdAt: day(3, 9) }), patch: { firstReplyAt: day(3, 9) } });
+      await store.support.appendMessage({ threadId: a.id, message: message({ authorKind: 'staff', kind: 'note', createdAt: day(3, 9) }), patch: {} });
+      await store.support.updateThread(a.id, { status: 'closed', outcome: 'guide', closedAt: day(4) }, day(4));
+      const rows = await store.support.metricRows({ from: day(3, 0), to: day(5, 0) });
+      expect(rows.opened).toHaveLength(2);
+      expect(rows.opened.find((t) => t.category === 'signin')).toEqual({ createdAt: day(3), channel: 'ios', category: 'signin', priority: 'P1', replyBy: day(3, 12), firstReplyAt: day(3, 9) });
+      expect(rows.closedOutcomes).toEqual(['guide']);
+      expect(rows.staffReplies).toBe(1);
+    });
+
+    it('closing an account deletes its threads and the ones asked from its address, any case; other people\'s stay (M3)', async () => {
+      const store = await makeStore();
+      const { user } = await person(store);
+      const other = await person(store);
+      const own = await store.support.createThread({ thread: thread({ userId: user.id }), message: message() });
+      const byMail = await store.support.createThread({ thread: thread({ requesterEmail: user.email.toUpperCase(), unverifiedSender: true }), message: message() });
+      const kept = await store.support.createThread({ thread: thread({ requesterEmail: other.user.email }), message: message() });
+      const keptAccount = await store.support.createThread({ thread: thread({ userId: other.user.id }), message: message() });
+      const session = await store.sessions.create({ userId: user.id, tokenDigest: unique().padEnd(64, '0'), kind: 'cookie', at: at(0), idleExpiresAt: at(60), absoluteExpiresAt: at(60), userAgent: null });
+      await store.users.requestClosure({ userId: user.id, at: at(0), deleteAfter: closureDeadline(at(0)), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
+      const due = new Date(at(0).getTime() + GRACE_MS + 1000);
+      await store.accountPurge.claim(user.id, due);
+      await store.accountPurge.purge(user.id, due);
+      expect(await store.support.getThread(own.thread.id)).toBeNull();
+      expect(await store.support.getThread(byMail.thread.id)).toBeNull();
+      expect(await store.support.messages(byMail.thread.id, { includeNotes: true })).toEqual([]);
+      expect(await store.support.getThread(kept.thread.id)).not.toBeNull();
+      expect(await store.support.getThread(keptAccount.thread.id)).not.toBeNull();
     });
   });
 }

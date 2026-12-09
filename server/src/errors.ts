@@ -194,6 +194,11 @@ export const ERROR_CODES = {
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */
   SETUP_LINK_UNUSABLE: 410,
   /**
+   * MUT-1456 (ADR-475): /v1/expense-groups* while PROJECTS_V2 is on: groups became projects. `details.projects` maps
+   * each of the profile's group ids to its project id; phone builds before projects show "Update the app".
+   */
+  GONE_USE_PROJECTS: 410,
+  /**
    * MUT-1297 (ADR-458 decision 5): the inbound webhook, for mail to a copies address that is unknown, turned off or
    * replaced (or INVOICE_COPIES off). Nothing is stored; the Worker refuses the mail at SMTP (550), so the sending system
    * tells its user.

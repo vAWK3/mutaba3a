@@ -30,6 +30,8 @@ function toThread(row: SupportThread): SupportThreadRecord {
     nudgedAt: row.nudgedAt,
     lateNudgedAt: row.lateNudgedAt,
     incidentLink: row.incidentLink,
+    replyTokenHash: row.replyTokenHash,
+    unverifiedSender: row.unverifiedSender,
     closedAt: row.closedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -44,6 +46,7 @@ const toMessage = (row: SupportMessage): SupportMessageRecord => ({
   kind: row.kind,
   body: row.body,
   draftUsed: row.draftUsed,
+  externalId: row.externalId,
   createdAt: row.createdAt,
 });
 
@@ -93,6 +96,21 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
         })
       ).map(toThread),
 
+    // MUT-1464 (ADR-479): one EXISTS, threads by the person (support_threads_userId_lastMessageAt_idx) then each thread's messages (support_messages_threadId_createdAt_idx).
+    hasUnreadReply: async (userId) => {
+      const [row] = await db().$queryRaw<Array<{ unread: boolean }>>`
+        SELECT EXISTS (
+          SELECT 1 FROM "support_threads" t
+          WHERE t."userId" = ${userId}::uuid
+            AND EXISTS (
+              SELECT 1 FROM "support_messages" m
+              WHERE m."threadId" = t."id" AND m."authorKind" = 'staff' AND m."kind" = 'reply'
+                AND (t."personSeenAt" IS NULL OR m."createdAt" > t."personSeenAt")
+            )
+        ) AS "unread"`;
+      return row?.unread ?? false;
+    },
+
     queue: async ({ ownerId, unassigned, priority, statuses, limit, after }) =>
       (
         await db().supportThread.findMany({
@@ -118,6 +136,13 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
         const thread = await tx.supportThread.update({ where: { id: threadId }, data: patchData(patch, message.createdAt) });
         return { thread: toThread(thread), message: toMessage(created) };
       }),
+
+    byReplyTokenHash: async (hash) => {
+      const row = await db().supportThread.findUnique({ where: { replyTokenHash: hash } });
+      return row ? toThread(row) : null;
+    },
+
+    externalIdSeen: async (externalId) => (await db().supportMessage.count({ where: { externalId } })) > 0,
 
     updateThread: async (id, patch, at) => {
       const { count } = await db().supportThread.updateMany({ where: { id }, data: patchData(patch, at) as Prisma.SupportThreadUncheckedUpdateManyInput });
@@ -161,5 +186,29 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
     setSupportName: async (userId, name) => {
       await db().user.updateMany({ where: { id: userId }, data: { supportName: name } });
     },
+
+    operators: async () =>
+      (await db().user.findMany({ where: { operatorAt: { not: null }, status: 'ACTIVE' }, select: { id: true, email: true, locale: true }, orderBy: { email: 'asc' } })).map((u) => ({ userId: u.id, email: u.email, locale: u.locale as UserLocale })),
+
+    nudgeCandidates: async () => (await db().supportThread.findMany({ where: { status: 'open', OR: [{ nudgedAt: null }, { lateNudgedAt: null }] }, orderBy: [{ replyBy: 'asc' }, { id: 'asc' }] })).map(toThread),
+
+    claimNudge: async ({ threadId, stage, at }) => {
+      if (stage === 'due_soon') return (await db().supportThread.updateMany({ where: { id: threadId, status: 'open', nudgedAt: null }, data: { nudgedAt: at } })).count > 0;
+      const claimed = (await db().supportThread.updateMany({ where: { id: threadId, status: 'open', lateNudgedAt: null }, data: { lateNudgedAt: at } })).count > 0;
+      if (claimed) await db().supportThread.updateMany({ where: { id: threadId, nudgedAt: null }, data: { nudgedAt: at } });
+      return claimed;
+    },
+
+    metricRows: async ({ from, to }) => {
+      const range = { gte: from, lt: to };
+      const [opened, closed, staffReplies] = await Promise.all([
+        db().supportThread.findMany({ where: { createdAt: range }, select: { createdAt: true, channel: true, category: true, priority: true, replyBy: true, firstReplyAt: true } }),
+        db().supportThread.findMany({ where: { status: 'closed', closedAt: range, outcome: { not: null } }, select: { outcome: true } }),
+        db().supportMessage.count({ where: { kind: 'reply', authorKind: 'staff', createdAt: range } }),
+      ]);
+      return { opened, closedOutcomes: closed.flatMap((t) => (t.outcome ? [t.outcome] : [])), staffReplies };
+    },
+
+    purgeBefore: async (cutoff) => (await db().supportThread.deleteMany({ where: { lastMessageAt: { lt: cutoff } } })).count,
   };
 }

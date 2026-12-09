@@ -1,3 +1,4 @@
+import { billTermDaysOf } from './bills/term-days.js';
 import { approvalRequired } from './expenses/approval.js';
 import { maskApiKey } from './auth/api-key.js';
 import { addressOf } from './organization-address.js';
@@ -6,7 +7,7 @@ import { firmRoleOf } from './auth/firm-roles.js';
 import { incomeCaptureRulesFor } from './income/compose.js';
 import { profileOwnersOf } from './co-owners.js';
 import { ownerCapOf, ownerInvitesOf } from './co-owner-invites.js';
-import { canCoOwn, ownsProfile, profileOwnerOf, profileTypeOf } from './personal-profile.js';
+import { canCoOwn, isBusinessProfile, ownsProfile, profileOwnerOf, profileTypeOf } from './personal-profile.js';
 import type { IsoDate } from './dates.js';
 import { formatMoney, SUPPORTED_CURRENCIES, type Currency } from './money.js';
 import { windowEnd } from './expenses/groups.js';
@@ -23,6 +24,8 @@ import { billOutstanding, billPaymentState, daysOverdue } from './bills/state.js
 import type { PayablesCurrency } from './bills/aging.js';
 import { scanReporting } from './attachments/scan/flag.js';
 import type {
+  PaymentAccountRecord,
+  PaymentAccountSummary,
   OwnerInviteRecord,
   IssuedDocumentLineRecord,
   IssuedDocumentRecord,
@@ -132,7 +135,8 @@ export function hostedProfileFor(
     // MUT-65: per-organization, not a constant — three rows' access depend on whether a Malafat writer of record feeds this profile (not on isPersonalDefault).
     // MUT-305 (ADR-099 D1): and on the caller's firm role, through the same derivation requireScope and the store guard use.
     // MUT-712: money on a Malafat firm follows the membership role.
-    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, sessionAccessFor(row.domain, writerOfRecord, role, membership?.role ?? null)])),
+    // MUT-1448 (ADR-480): bills are on business profiles only, so a Personal profile publishes `bills: none` (its routes answer 409 NOT_A_BUSINESS).
+    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, row.domain === 'bills' && !isBusinessProfile(organization) ? 'none' : sessionAccessFor(row.domain, writerOfRecord, role, membership?.role ?? null)])),
     // MUT-61: the same rules POST /v1/income enforces, so the app reads them instead of inferring them.
     // MUT-305: a role without capture (a firm SUBMITTER) records no income, so the app offers none.
     income: incomeRulesFor(writerOfRecord, role, membership?.role ?? null),
@@ -167,6 +171,8 @@ export function hostedProfileFor(
     hasLogo,
     // MUT-1296 (ADR-457): one fact for every member and accountant view; only ever true on a BUSINESS profile.
     issuesInvoicesElsewhere: profileTypeOf(organization) === 'BUSINESS' && organization.issuesInvoicesElsewhere === true,
+    // MUT-1468: the default "due in" days of a new bill.
+    billTermDays: billTermDaysOf(organization),
   };
 }
 
@@ -258,10 +264,13 @@ export function serializeProject(p: ProjectRecord, reference?: ExternalReference
     id: p.id,
     customerId: p.customerId,
     name: p.name,
-    currency: p.currency as 'ILS' | 'USD' | 'EUR',
+    currency: p.currency as Currency | null,
     vatTreatment: p.vatTreatment,
     status: p.status,
     archivedAt: iso(p.archivedAt),
+    startOn: p.startOn,
+    endOn: p.endOn,
+    notes: p.notes,
     externalReference: serializeReference(reference),
     version: p.version,
     createdAt: p.createdAt.toISOString(),
@@ -462,7 +471,7 @@ export function paymentOriginWire(origin: PaymentOrigin): PaymentOriginWire {
   return origin === 'CAPTURE' ? 'capture' : origin === 'ISSUED_DOCUMENT' ? 'issued_document' : 'integration';
 }
 
-export function serializePayment(p: PaymentRecord, allocations: Array<ReturnType<typeof serializeAllocation>>, replacedByPaymentId: string | null, capturedBy: CapturedBy | null, refundedMinor = 0n, hasDocument?: boolean) {
+export function serializePayment(p: PaymentRecord, allocations: Array<ReturnType<typeof serializeAllocation>>, replacedByPaymentId: string | null, capturedBy: CapturedBy | null, refundedMinor = 0n, hasDocument?: boolean, accounts?: ReadonlyMap<string, PaymentAccountSummary>) {
   return {
     id: p.id,
     number: p.number,
@@ -481,6 +490,9 @@ export function serializePayment(p: PaymentRecord, allocations: Array<ReturnType
     allocationState: allocationStateOf(p),
     receivedOn: p.receivedOn,
     method: p.method,
+    // MUT-1472: the bank account it went into; the summary only where the route loaded the profile's accounts.
+    paymentAccountId: p.paymentAccountId ?? null,
+    ...(accounts ? { paymentAccount: namedAccount(p.paymentAccountId, accounts) } : {}),
     reference: p.reference,
     receiptNumber: p.receiptNumber,
     notForInvoice: p.notForInvoice,
@@ -653,6 +665,8 @@ export function vendorDefaults(v: VendorRecord, withVat: boolean) {
 export interface ExpenseContext {
   /** The profile has firm features (`/v1/me` `firm`): the forms that record VAT and the allocation number are theirs. */
   firm: boolean;
+  /** MUT-1472: the profile's payment accounts (archived too); when present, each expense carries its account's summary. */
+  accounts?: ReadonlyMap<string, PaymentAccountSummary>;
 }
 
 export function expenseContextOf(organization: Pick<Organization, 'firmEnabledAt'>): ExpenseContext {
@@ -686,6 +700,11 @@ export function serializeExpense(e: ExpenseRecord, context: ExpenseContext) {
     decidedAt: iso(e.decidedAt ?? null),
     // MUT-308 (D7): "From bill …"; a device's records never carry the link (B308-16).
     postedBy: e.billPaymentId && e.billId ? { billId: e.billId, billPaymentId: e.billPaymentId } : null,
+    // MUT-1468: null = not answered; a bill posting carries its payment's method (bills/posting.ts).
+    paidWith: e.paidWith ?? null,
+    // MUT-1472: the card or bank account that paid; the summary only where the route loaded the profile's accounts.
+    paymentAccountId: e.paymentAccountId ?? null,
+    ...(context.accounts ? { paymentAccount: namedAccount(e.paymentAccountId, context.accounts) } : {}),
     version: e.version,
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
@@ -759,6 +778,35 @@ export function serializeExpenseCategory(c: ExpenseCategoryRecord & { presetKey:
   return { ...(expenseCount === undefined ? {} : { expenseCount }), id: c.id, name: c.name, presetKey: c.presetKey, color: c.color, archived: c.archivedAt !== null, version: c.version, createdAt: c.createdAt.toISOString(), updatedAt: c.updatedAt.toISOString() };
 }
 
+// ---- MUT-1472 (ADR-482): payment accounts ----------------------------------------
+
+export function serializePaymentAccount(a: PaymentAccountRecord) {
+  return {
+    id: a.id,
+    kind: a.kind,
+    label: a.label,
+    tail: a.tail,
+    bankCode: a.bankCode,
+    currency: a.currency as Currency | null,
+    isDefault: a.isDefault,
+    archived: a.archivedAt !== null,
+    version: a.version,
+    createdAt: a.createdAt.toISOString(),
+    updatedAt: a.updatedAt.toISOString(),
+  };
+}
+
+/** What a row that names an account shows of it. */
+export function paymentAccountSummaryOf(a: Pick<PaymentAccountRecord, 'id' | 'kind' | 'tail' | 'label'>): PaymentAccountSummary {
+  return { id: a.id, kind: a.kind, tail: a.tail, label: a.label };
+}
+
+/** The account a row names, from the profile's accounts (archived too); null when it names none. */
+export function namedAccount(id: string | null | undefined, accounts: ReadonlyMap<string, PaymentAccountSummary> | undefined): PaymentAccountSummary | null {
+  if (!id) return null;
+  return accounts?.get(id) ?? null;
+}
+
 // ---- MUT-65: personal profile income capture --------------------------------
 
 /** POST /v1/income's response envelope: one shape for Received (a Payment) or Owed (a Receivable). */
@@ -784,6 +832,8 @@ export function serializeIncomeEntry(entry: { kind: 'received'; payment: Payment
       reversalReason: p.reversalReason,
       reversalReasonCode: p.reversalReasonCode as CreditReasonCode | null,
       credited: null,
+      // MUT-1472: the bank account it went into.
+      paymentAccountId: p.paymentAccountId ?? null,
     };
   }
   const r = entry.receivable;
@@ -1006,6 +1056,7 @@ export function serializeBill(b: BillRecord, today: IsoDate, receiptIds: readonl
     daysOverdue: days,
     title: b.title,
     reference: b.reference,
+    allocationNumber: b.allocationNumber ?? null,
     notes: b.notes,
     categoryId: b.categoryId,
     receiptIds: [...receiptIds],
@@ -1032,7 +1083,7 @@ export function serializeBillPaymentOnBill(entry: { allocation: BillAllocationRe
 }
 
 /** A bill payment with its allocations. */
-export function serializeBillPayment(view: BillPaymentView) {
+export function serializeBillPayment(view: BillPaymentView, accounts?: ReadonlyMap<string, PaymentAccountSummary>) {
   const { payment, allocations } = view;
   const currency = payment.currency as Currency;
   const money = (minor: bigint) => formatMoney({ minor, currency });
@@ -1044,6 +1095,9 @@ export function serializeBillPayment(view: BillPaymentView) {
     amount: money(payment.amountMinor),
     paidOn: payment.paidOn,
     method: payment.method,
+    // MUT-1472: the card or bank account it was paid from.
+    paymentAccountId: payment.paymentAccountId ?? null,
+    ...(accounts ? { paymentAccount: namedAccount(payment.paymentAccountId, accounts) } : {}),
     reference: payment.reference,
     notes: payment.notes,
     status: payment.status,

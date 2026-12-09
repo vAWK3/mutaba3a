@@ -46,7 +46,7 @@ export type BillingPanel =
    */
   | { kind: 'accountantTrial'; plan: string; lastDay: string; daysLeft: number; lastDays: boolean; from: string | null }
   /** MUT-753 (ADR-330): the pilot ended lately; `onStarter`: the person landed on Starter, else read-only. */
-  | { kind: 'pilotEnded'; endedAt: string; onStarter: boolean }
+  | { kind: 'pilotEnded'; endedAt: string; onStarter: boolean; /** MUT-1106 (PILOT_END): the 7-day grace, the grant's tier kept until `graceEndsAt`. */ grace?: { endsAt: string } }
   | { kind: 'none' };
 
 export interface BillingView {
@@ -103,7 +103,8 @@ function pilotPanel(billing: BillingOverview, now: Date): { panel: BillingPanel;
   const pilot = billingPilotOf(billing);
   if (!pilot) return null;
   const left = daysLeft(pilot.endsAt, now);
-  return { panel: { kind: 'pilot', endsAt: pilot.endsAt, daysLeft: left, lastDays: left <= PILOT_LAST_DAYS, thenStarter: billing.starter != null }, action: null };
+  // MUT-1106 (PILOT_END on: `stage` is present): the tester may choose a plan from the panel; otherwise no Subscribe inside the pilot.
+  return { panel: { kind: 'pilot', endsAt: pilot.endsAt, daysLeft: left, lastDays: left <= PILOT_LAST_DAYS, thenStarter: billing.starter != null }, action: pilot.stage !== undefined && pilot.stage !== null ? 'subscribe' : null };
 }
 
 /** MUT-1353: GET /v1/billing `accountantTrial`, typed (the generated union carries `unknown` for the null branch). */
@@ -131,6 +132,8 @@ const ENDED_OVER: ReadonlySet<BillingPanel['kind']> = new Set(['starter', 'none'
 
 function pilotEndedPanel(billing: BillingOverview, from: { panel: BillingPanel; action: BillingAction | null }): { panel: BillingPanel; action: BillingAction | null } {
   const ended = billingPilotEndedOf(billing);
+  // MUT-1106: in the grace the grant's tier is still active, so the panel would read "covered"; it says the pilot ended and offers a plan.
+  if (ended?.stage === 'grace' && ended.graceEndsAt) return { panel: { kind: 'pilotEnded', endedAt: ended.endedAt, onStarter: false, grace: { endsAt: ended.graceEndsAt } }, action: 'subscribe' };
   if (!ended || !ENDED_OVER.has(from.panel.kind)) return from;
   return { panel: { kind: 'pilotEnded', endedAt: ended.endedAt, onStarter: from.panel.kind === 'starter' }, action: from.action };
 }

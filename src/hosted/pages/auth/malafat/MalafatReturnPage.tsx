@@ -5,7 +5,7 @@ import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/brow
 import { useLanguage, useT } from '../../../../lib/i18n/core';
 import { Select } from '../../../../components/ui/Input';
 import { api, ApiError, type MalafatSignInState, type Me, type TwoFactorChallenge } from '../../../api/client';
-import { AlertIcon } from '../../../components/Icons';
+import { ErrorIcon } from '../../../../components/icons/generated';
 import { MalafatMark } from '../../../components/MalafatMark';
 import { TimezoneChoice } from '../../../components/TimezoneChoice';
 import { DEFAULT_HOSTED_CURRENCY, HOSTED_CURRENCIES, type HostedCurrency } from '../../../format/currencies';
@@ -112,7 +112,7 @@ function MalafatFailed({ failure }: { failure: Failure }) {
           <span>{t('hosted.malafatSignIn.button')}</span>
         </h1>
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(`hosted.malafatSignIn.error.${failure}`)}</span>
         </div>
         <Link to="/sign-in" className="btn btn-secondary btn-md hp-block">

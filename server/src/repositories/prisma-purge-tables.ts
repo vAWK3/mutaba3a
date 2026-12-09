@@ -47,6 +47,8 @@ export const PURGE_PROFILE_TABLES = [
   'fee_proposals',
   'conversions',
   'expense_groups',
+  // MUT-1456: which project each group became (no foreign keys).
+  'mut1456_group_project_map',
   'entitlement_grants',
   'payment_counters',
   // MUT-478
@@ -67,6 +69,8 @@ export const PURGE_PROFILE_TABLES = [
   'external_invoices',
   // MUT-571: the profile's Tax Authority tokens go with it (nothing issued depends on them).
   'tax_authority_connections',
+  // MUT-1321: a period's uniform-file sends (metadata only), purged with the profile.
+  'uniform_file_transmissions',
   // MUT-735 (ADR-281): the deleted profile's usage events (the person's own, on any profile, go by subjectKey too).
   'usage_events',
   // MUT-782 (ADR-343): the profile's chosen VAT period and each announced period's state.
@@ -80,12 +84,19 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-994: the payslips (before the employees they name; also ON DELETE CASCADE).
   'payslips',
   'employees',
+  // MUT-1406 (ADR-474): the business profile's tax identity (also ON DELETE CASCADE).
+  'profile_tax_identities',
+  // MUT-1407: every accountant's number, notes and identity-seen stamp for the deleted profile (also ON DELETE CASCADE).
+  'accountant_client_records',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
   'bank_statement_reads',
   // MUT-792: the rows the profile took from statements, as hashed keys (also ON DELETE CASCADE).
   'bank_statement_row_keys',
   // MUT-1135: the profile's statement Confirms (after expenses, which point at them; also ON DELETE CASCADE).
   'bank_statement_confirms',
+  // MUT-1472: the profile's cards and bank accounts, after everything that names one (expenses, payments, bill payments,
+  // statement reads and Confirms; the foreign keys are RESTRICT).
+  'payment_accounts',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
   'receipt_email_senders',
   // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files
@@ -194,6 +205,7 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'consent_answers.userId': 'delete',
   // MUT-1240: the person's support threads go with them (their messages cascade; also ON DELETE CASCADE). Threads an
   // operator owned, and the replies they wrote, stay without their id (SET NULL).
+  // M3 (epic MUT-1238 security review): threads whose requesterEmail is the person's address go too (prisma.ts purge).
   'support_threads.userId': 'delete',
   'support_threads.ownerId': 'anonymize',
   'support_messages.authorUserId': 'anonymize',
@@ -236,6 +248,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'webauthn_challenges.userId': 'delete',
   // MUT-559: the person's grants as an accountant go with them; invites they sent as an owner lose their name.
   'accountant_grants.accountantUserId': 'delete',
+  'accountant_client_records.accountantUserId': 'delete',
+  'accountant_numbering_ranges.accountantUserId': 'delete',
   'accountant_grants.invitedByUserId': 'anonymize',
   // MUT-306: firm invitations the person sent or decided stay with the firm, without their name.
   'firm_invitations.invitedByUserId': 'anonymize',
@@ -291,4 +305,10 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'employee_upload_links.createdByUserId',
   // MUT-994: the accountant who filed a payslip; a plain id.
   'payslips.uploadedByUserId',
+  // MUT-1406: who first gave a business profile's type; a plain id.
+  'profile_tax_identities.answeredByUserId',
+  // MUT-1472: who added a card or bank account; a plain id.
+  'payment_accounts.createdByUserId',
+  // MUT-1321: who sent a period's uniform files; a plain id, no foreign key.
+  'uniform_file_transmissions.createdByUserId',
 ] as const;

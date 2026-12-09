@@ -1,6 +1,7 @@
 import { isIsoDate, type IsoDate } from '../dates.js';
 import { formatMoney, type Currency } from '../money.js';
-import type { StatementChoiceRecord, StatementConfirmCounts, StatementConfirmEntry } from '../repositories/ports.js';
+import type { PaymentAccountKind, StatementChoiceRecord, StatementConfirmCounts, StatementConfirmEntry } from '../repositories/ports.js';
+import { paidWithForAccount } from '../payment-accounts/rules.js';
 import { rowKeyHash, type RowResult } from './suggest.js';
 import type { StatementReading } from './types.js';
 
@@ -34,6 +35,12 @@ export interface ConfirmPlanOptions {
   /** Malafat feeds this profile's income: a statement row can't become one. */
   malafat: boolean;
   requestId: string | null;
+  /**
+   * MUT-1472 (ADR-482): the account the statement is from. Its expense rows are paid with the statement's kind (a card
+   * statement's by CARD, a bank statement's by BANK) and name the account; income rows name it when it is a bank
+   * account (money in lands in one). Absent: an older caller, nothing changes.
+   */
+  account?: { kind: PaymentAccountKind | null; id: string | null };
 }
 
 /** One row of the reading, signed or not. */
@@ -119,7 +126,10 @@ export function planConfirm(
       entries.push({
         kind: 'income',
         rowKeySha256,
-        income: { customerId, projectId: null, currency: row.currency, amountMinor: row.amountMinor, receivedOn: occurredOn, method: 'BANK', notes: textOf(row, choice), requestId: options.requestId },
+        income: {
+          customerId, projectId: null, currency: row.currency, amountMinor: row.amountMinor, receivedOn: occurredOn, method: 'BANK', notes: textOf(row, choice), requestId: options.requestId,
+          ...(options.account?.id && options.account.kind === 'BANK' ? { paymentAccountId: options.account.id } : {}),
+        },
       });
       counts.addedIncome += 1;
       continue;
@@ -146,6 +156,8 @@ export function planConfirm(
         netMinor: null,
         vatMinor: null,
         allocationNumber: null,
+        ...(options.account?.kind ? { paidWith: paidWithForAccount(options.account.kind) } : {}),
+        ...(options.account?.id ? { paymentAccountId: options.account.id } : {}),
       },
     });
     counts.addedExpense += 1;

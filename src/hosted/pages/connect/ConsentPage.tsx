@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
 import { api, ApiError, type Schemas } from '../../api/client';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { useIsLocalMode } from '../../session/mode';
 import { AuthLayout } from '../auth/AuthLayout';
 import { CheckingSession } from '../auth/BootScreens';
@@ -101,7 +101,7 @@ function ConsentRequest({ requestId }: { requestId: string }) {
         </ul>
         {failed && (
           <div className="hp-banner hp-banner-error" role="alert">
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>{t('hosted.auth.unreachable')}</span>
           </div>
         )}
@@ -123,7 +123,7 @@ function TrustLine({ client }: { client: Schemas['OAuthAuthorizationRequest']['c
   if (client.trust === 'UNVERIFIED') {
     return (
       <div className="hp-banner hp-banner-warning" role="note">
-        <AlertIcon />
+        <ErrorIcon className="hp-banner-icon" />
         <span>
           {t('hosted.consent.trust.UNVERIFIED')}{' '}
           <bdi dir="ltr">{client.redirectHost}</bdi>

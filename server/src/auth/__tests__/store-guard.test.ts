@@ -432,13 +432,23 @@ describe('STORE_ACCESS', () => {
       'statementLinks.recordOpen',
       // MUT-1240 (ADR-470): the support queue, audited reads, saved replies, settings writes and support names: the
       // operator console's desk on the base store.
+      'support.byReplyTokenHash',
+      'support.claimNudge',
       'support.claimView',
       'support.createSavedReply',
       'support.deleteSavedReply',
+      'support.externalIdSeen',
+      'support.metricRows',
+      'support.nudgeCandidates',
+      'support.operators',
+      'support.purgeBefore',
       'support.queue',
       'support.saveSettings',
       'support.savedReplies',
       'support.setSupportName',
+      // MUT-1406: the one-off ID backfill is a job on the store beneath the guard.
+      'taxIdentities.listIdBackfill',
+      'taxIdentities.setBackfilledId',
       // MUT-1151: the operator's list of issuers still without two-step sign-in.
       'twoFactor.issuingOwnersWithoutTwoFactor',
       // MUT-710: expired two-step challenges, pruned by the server's timer.

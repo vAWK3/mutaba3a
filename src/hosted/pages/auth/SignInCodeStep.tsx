@@ -3,7 +3,7 @@ import { useLanguage, useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { api, ApiError, type Me } from '../../api/client';
 import { countPublicPage } from '../../analytics/portalAnalytics';
-import { AlertIcon, InfoIcon } from '../../components/Icons';
+import { ErrorIcon, InfoIcon } from '../../../components/icons/generated';
 import { TurnstileWidget } from '../../components/turnstile/TurnstileWidget';
 import { useTurnstile } from '../../components/turnstile/useTurnstile';
 import { reportBoundaryError } from '../../observability/errorReporting';
@@ -174,14 +174,14 @@ export function SignInCodeStep({ email, onSignedIn, onUnderReview, onUsePassword
 
       {resent && !refusal && !askBanner && (
         <div className="hp-banner hp-banner-info" role="status">
-          <InfoIcon />
+          <InfoIcon className="hp-banner-icon" />
           <span>{t('hosted.signInCode.resent')}</span>
         </div>
       )}
 
       {(refusal || askBanner) && (
         <div className="hp-banner hp-banner-error" role="alert" id={bannerId}>
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>
             {refusal?.kind === 'wrong' && tp('hosted.signInCode.wrong', refusal.triesLeft)}
             {refusal?.kind === 'expired' && t('hosted.signInCode.expired')}

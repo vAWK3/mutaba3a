@@ -53,22 +53,22 @@ export function inboxPortal(path: string, world: InboxWorld = {}) {
   return { api, ...renderPortal(path) };
 }
 
-const tabs = () => screen.findByRole('navigation', { name: 'Income sections' });
+const tabs = () => screen.findByRole('tablist', { name: 'Income sections' });
 
 describe('the Invoices tab (AC1, 1a)', () => {
   it("shows Owed and Invoices · N on an owner's Business profile, on both pages", async () => {
     const { user, router } = inboxPortal(OWED);
     const nav = await tabs();
-    expect(within(nav).getByRole('link', { name: 'Owed' })).toHaveAttribute('aria-current', 'page');
-    const invoices = await within(nav).findByRole('link', { name: 'Invoices · 9' });
+    expect(within(nav).getByRole('tab', { name: 'Owed' })).toHaveAttribute('aria-selected', 'true');
+    const invoices = await within(nav).findByRole('tab', { name: 'Invoices · 9' });
     await user.click(invoices);
     await waitFor(() => expect(locationOf(router)).toBe(INVOICES));
-    expect(within(await tabs()).getByRole('link', { name: 'Invoices · 9' })).toHaveAttribute('aria-current', 'page');
+    expect(within(await tabs()).getByRole('tab', { name: 'Invoices · 9' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('says only Invoices when nothing waits', async () => {
     inboxPortal(OWED, { counts: () => ok({ toReview: 0, reading: 0 }) });
-    expect(within(await tabs()).getByRole('link', { name: 'Invoices' })).toBeInTheDocument();
+    expect(await within(await tabs()).findByRole('tab', { name: 'Invoices' })).toBeInTheDocument();
   });
 
   it.each<[string, InboxWorld]>([
@@ -77,11 +77,11 @@ describe('the Invoices tab (AC1, 1a)', () => {
     ['a person without the feature', { features: [] }],
     ['the switch off (404)', { counts: () => fail(404, 'NOT_FOUND') }],
     ['a refused profile (403)', { counts: () => fail(403, 'FORBIDDEN', { reason: 'PROFILE_KIND_NOT_ALLOWED' }) }],
-  ])('has no tab for %s, and the link goes back to Owed', async (_name, world) => {
+  ])('has no Invoices tab for %s, and the link goes back to Owed', async (_name, world) => {
     const { router } = inboxPortal(INVOICES, world);
     await waitFor(() => expect(locationOf(router)).toBe(OWED));
     await screen.findByRole('heading', { name: 'Income' });
-    expect(screen.queryByRole('navigation', { name: 'Income sections' })).toBeNull();
+    expect(within(await tabs()).queryByRole('tab', { name: /^Invoices/ })).toBeNull();
   });
 
   it('asks nothing on a Personal profile', async () => {
@@ -92,17 +92,17 @@ describe('the Invoices tab (AC1, 1a)', () => {
 
   it('keeps the tab, without a number, when the counts fail for another reason', async () => {
     inboxPortal(OWED, { counts: () => fail(500, 'UNKNOWN') });
-    expect(within(await tabs()).getByRole('link', { name: 'Invoices' })).toBeInTheDocument();
+    expect(await within(await tabs()).findByRole('tab', { name: 'Invoices' })).toBeInTheDocument();
   });
 });
 
 describe('MUT-1296: Invoices first while the profile issues its invoices elsewhere (P11, S5)', () => {
-  const names = (nav: HTMLElement) => within(nav).getAllByRole('link').map((a) => a.textContent);
+  const names = (nav: HTMLElement) => within(nav).getAllByRole('tab').map((a) => a.textContent);
 
   it('switch on + inbox: Invoices · N then Owed, and the pill’s Income opens on Invoices', async () => {
     inboxPortal(OWED, { profile: { issuesInvoicesElsewhere: true } });
     const nav = await tabs();
-    await waitFor(() => expect(names(nav)).toEqual(['Invoices · 9', 'Owed']));
+    await waitFor(() => expect(names(nav)).toEqual(['Invoices · 9', 'Owed', 'Received', 'Documents']));
     const sections = screen.getByRole('navigation', { name: 'Sections' });
     expect(within(sections).getByRole('link', { name: 'Income' })).toHaveAttribute('href', INVOICES);
   });
@@ -110,14 +110,14 @@ describe('MUT-1296: Invoices first while the profile issues its invoices elsewhe
   it('switch off: Owed then Invoices, and Income opens on Owed', async () => {
     inboxPortal(OWED);
     const nav = await tabs();
-    await waitFor(() => expect(names(nav)).toEqual(['Owed', 'Invoices · 9']));
+    await waitFor(() => expect(names(nav)).toEqual(['Owed', 'Invoices · 9', 'Received', 'Documents']));
     expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Income' })).toHaveAttribute('href', OWED);
   });
 
-  it('switch on without the inbox: no tabs, Income opens on Owed', async () => {
+  it('switch on without the inbox: no Invoices tab, Income opens on Owed', async () => {
     inboxPortal(OWED, { profile: { issuesInvoicesElsewhere: true }, features: [] });
     await screen.findByRole('heading', { name: 'Income' });
-    expect(screen.queryByRole('navigation', { name: 'Income sections' })).toBeNull();
+    expect(names(await tabs())).toEqual(['Owed', 'Received', 'Documents']);
     expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Income' })).toHaveAttribute('href', OWED);
   });
 });

@@ -4,6 +4,7 @@ import { actorOf, lazyPostingOf, requireScope, sessionAuth, type AppEnv } from '
 import { assertIsoDate, parseAmount, todayFor, validationError } from '../agreements/compose.js';
 import { postDueItems } from '../agreements/posting.js';
 import { ApiError } from '../errors.js';
+import { accountSummaries, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import { applyRequestKey, idempotent, paymentRequestKey } from '../idempotency.js';
 import { writeRefusal } from '../auth/writability.js';
 import { assertNoInvoiceDocument } from '../payments/document-guard.js';
@@ -12,7 +13,7 @@ import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { checkCredit, splitCredit } from '../payments/credit.js';
 import { InsufficientCapacity, LockConflict } from '../repositories/memory.js';
-import type { AllocationRecord, LedgerStore, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { AllocationRecord, LedgerStore, PaymentAccountSummary, PaymentMethod, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
 import { validateAllocations } from '../payments/allocate.js';
 import { splitsByEntry } from '../issuing/documents-due.js';
 import { allocationFailure } from '../payments/allocation-error.js';
@@ -53,7 +54,7 @@ export async function settleOwed(
       const earlier = clientRequestKey ? await store.payments.findByClientRequestKey(organization.id, clientRequestKey) : null;
       if (earlier) {
         const allocations = (await store.payments.listAllocations(organization.id, earlier.id)).map((a) => serializeAllocation(a, receivable, currency, today));
-        return { receivable: serializeReceivable(receivable, today), payment: serializePayment(earlier, allocations, null, { userId: user.id, displayName: user.displayName }), earlier: true };
+        return { receivable: serializeReceivable(receivable, today), payment: serializePayment(earlier, allocations, null, { userId: user.id, displayName: user.displayName }, 0n, undefined, await accountsOf(store, organization.id, earlier)), earlier: true };
       }
       const outstanding = receivable.deletedAt ? 0n : outstandingMinor(receivable);
       if (outstanding <= 0n) throw validationError('RECEIVABLE_NOT_OPEN', 'Nothing is outstanding on this receivable');
@@ -63,20 +64,24 @@ export async function settleOwed(
         throw validationError('ALLOCATION_EXCEEDS_OUTSTANDING', 'The amount exceeds what is outstanding on this receivable', { outstanding: formatMoney({ minor: outstanding, currency }) });
       }
       const paidAt = body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today;
+      const method = body.method ?? 'CASH';
+      // MUT-1476 (ADR-482): the bank account it went into; absent takes the BANK default for a card or bank payment.
+      const paymentAccountId = (await resolvePaymentAccount(store, organization.id, 'income', method, body.paymentAccountId, { defaultWhenAbsent: true })) ?? null;
       const created = await recordSettle(store, c, {
         customerId: receivable.customerId,
         projectId: receivable.projectId,
         currency,
         receivedOn: paidAt,
-        method: body.method ?? 'CASH',
+        method,
         captureSource: body.captureSource ?? null,
         allocations: [{ receivableId: receivable.id, amountMinor }],
         clientRequestKey,
+        paymentAccountId,
       }, { receivableId: receivable.id });
       const settled = created.receivables[0];
       if (!settled) throw new ApiError('INTERNAL', 'The receivable vanished mid-settle');
       const allocationViews = created.allocations.map((a) => serializeAllocation(a, settled, currency, today));
-      return { receivable: serializeReceivable(settled, today), payment: serializePayment(created.payment, allocationViews, null, { userId: user.id, displayName: user.displayName }), earlier: false };
+      return { receivable: serializeReceivable(settled, today), payment: serializePayment(created.payment, allocationViews, null, { userId: user.id, displayName: user.displayName }, 0n, undefined, await accountsOf(store, organization.id, created.payment)), earlier: false };
 }
 
 /**
@@ -88,7 +93,7 @@ export async function settleOwed(
 async function recordSettle(
   store: LedgerStore,
   c: Context<AppEnv>,
-  input: { customerId: string; projectId: string | null; currency: Currency; receivedOn: string; method: 'CASH' | 'BANK'; captureSource: string | null; allocations: Array<{ receivableId: string; amountMinor: bigint }>; clientRequestKey: string | null },
+  input: { customerId: string; projectId: string | null; currency: Currency; receivedOn: string; method: PaymentMethod; captureSource: string | null; allocations: Array<{ receivableId: string; amountMinor: bigint }>; clientRequestKey: string | null; paymentAccountId: string | null },
   auditMetadata: { receivableId: string } | { receivableIds: string[]; entries: number },
 ): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[]; receivables: ReceivableRecord[] }> {
   const { organization, user } = sessionAuth(c);
@@ -116,6 +121,7 @@ async function recordSettle(
         origin: 'CAPTURE',
         captureSource: input.captureSource,
         allocations: input.allocations,
+        ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
         clientRequestKey: input.clientRequestKey,
       },
       now,
@@ -134,6 +140,13 @@ async function recordSettle(
   await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.recorded', entityType: 'payment', entityId: created.payment.id, metadata, requestId });
   await auditSettled(store, c, created.payment.id, receivables);
   return { ...created, receivables };
+}
+
+const NO_ACCOUNTS: ReadonlyMap<string, PaymentAccountSummary> = new Map();
+
+/** MUT-1476: the profile's accounts, read only when the payment names one, so its answer carries the account summary. */
+async function accountsOf(store: LedgerStore, organizationId: string, payment: PaymentRecord): Promise<ReadonlyMap<string, PaymentAccountSummary>> {
+  return payment.paymentAccountId ? accountSummaries(store, organizationId) : NO_ACCOUNTS;
 }
 
 /** The person's `receivable.settled` for each entry a payment of theirs paid in full (settle, lump sum, apply). */
@@ -168,7 +181,7 @@ export async function applyReceived(
   store: LedgerStore,
   c: Context<AppEnv>,
   paymentId: string,
-  body: { allocations: Array<{ receivableId: string; amount: string }> },
+  body: { allocations: Array<{ receivableId: string; amount: string }>; paymentAccountId?: string | null | undefined },
 ): Promise<{ payment: ReturnType<typeof serializePayment>; receivables: ReceivableRecord[]; documented: boolean; inShares: boolean; earlier: boolean }> {
   const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
   const now = c.get('now')();
@@ -184,7 +197,7 @@ export async function applyReceived(
     const byId = new Map(receivables.map((r) => [r.id, r]));
     const live = await store.payments.listAllocations(organization.id, current.id);
     const views = live.map((a) => serializeAllocation(a, byId.get(a.receivableId) ?? null, currency, today));
-    return { payment: serializePayment(current, views, null, { userId: user.id, displayName: user.displayName }), inShares: splitsByEntry({ origin: current.origin, amountMinor: current.amountMinor, allocations: live }) };
+    return { payment: serializePayment(current, views, null, { userId: user.id, displayName: user.displayName }, 0n, undefined, await accountsOf(store, organization.id, current)), inShares: splitsByEntry({ origin: current.origin, amountMinor: current.amountMinor, allocations: live }) };
   };
 
   const clientRequestKey = applyRequestKey(c);
@@ -215,6 +228,9 @@ export async function applyReceived(
     if (withRequest) throw new ApiError('CONFLICT', 'This money already has its document, and this entry has a payment request', { reason: 'HAS_DOCUMENT', documentId: document.id, docType: document.docType, number: document.number, receivableId: withRequest.id });
   }
 
+  // MUT-1476 (ADR-482): the account the money went into, checked before anything is written; absent keeps what it has.
+  const namedAccount = body.paymentAccountId === undefined ? undefined : ((await resolvePaymentAccount(store, organization.id, 'income', payment.method, body.paymentAccountId, { defaultWhenAbsent: false })) ?? null);
+
   let applied;
   try {
     applied = await store.payments.allocate(organization.id, payment.id, checked.value.allocations, now, clientRequestKey);
@@ -224,6 +240,13 @@ export async function applyReceived(
     throw err;
   }
   if (!applied) throw notFound();
+  if (namedAccount !== undefined && namedAccount !== (applied.payment.paymentAccountId ?? null)) {
+    const set = await store.payments.setPaymentAccount(organization.id, payment.id, user.id, applied.payment.version, namedAccount, now, false);
+    if (set.kind === 'not_found') throw notFound();
+    if (set.kind === 'stale') throw new ApiError('CONFLICT', 'The payment changed while applying; re-read and retry', { reason: 'VERSION_MISMATCH' });
+    applied = { ...applied, payment: set.record };
+    await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.account_set', entityType: 'payment', entityId: payment.id, metadata: { named: namedAccount !== null, version: set.record.version }, requestId: c.get('requestId') });
+  }
   const after = await store.receivables.getByIds(organization.id, ids);
   const byId = new Map(after.map((r) => [r.id, r]));
   const receivables = ids.flatMap((id) => byId.get(id) ?? []);
@@ -253,16 +276,16 @@ export async function applyReceived(
 export async function settleOwedBatch(
   store: LedgerStore,
   c: Context<AppEnv>,
-  body: { customerId: string; currency: Currency; allocations: Array<{ receivableId: string; amount: string }>; paidAt?: string | undefined; method?: 'CASH' | 'BANK' | undefined; captureSource?: string | undefined },
+  body: { customerId: string; currency: Currency; allocations: Array<{ receivableId: string; amount: string }>; paidAt?: string | undefined; method?: PaymentMethod | undefined; captureSource?: string | undefined; paymentAccountId?: string | null | undefined },
 ): Promise<{ payment: ReturnType<typeof serializePayment>; receivables: ReceivableRecord[]; earlier: boolean }> {
   const { organization, user } = sessionAuth(c);
   const today = todayFor(organization, c.get('now')());
   const { currency } = body;
   const ids = body.allocations.map((a) => a.receivableId);
-  const view = (payment: PaymentRecord, allocations: readonly AllocationRecord[], receivables: readonly ReceivableRecord[]) => {
+  const view = async (payment: PaymentRecord, allocations: readonly AllocationRecord[], receivables: readonly ReceivableRecord[]) => {
     const byId = new Map(receivables.map((r) => [r.id, r]));
     const views = allocations.map((a) => serializeAllocation(a, byId.get(a.receivableId) ?? null, currency, today));
-    return serializePayment(payment, views, null, { userId: user.id, displayName: user.displayName });
+    return serializePayment(payment, views, null, { userId: user.id, displayName: user.displayName }, 0n, undefined, await accountsOf(store, organization.id, payment));
   };
 
   const clientRequestKey = paymentRequestKey(c);
@@ -271,7 +294,7 @@ export async function settleOwedBatch(
     const allocations = await store.payments.listAllocations(organization.id, earlier.id);
     const receivables = await store.receivables.getByIds(organization.id, allocations.map((a) => a.receivableId));
     const byId = new Map(receivables.map((r) => [r.id, r]));
-    return { payment: view(earlier, allocations, receivables), receivables: allocations.flatMap((a) => byId.get(a.receivableId) ?? []), earlier: true };
+    return { payment: await view(earlier, allocations, receivables), receivables: allocations.flatMap((a) => byId.get(a.receivableId) ?? []), earlier: true };
   }
 
   const owed = await recordedOwedOf(store, organization.id, body.customerId, ids);
@@ -282,13 +305,16 @@ export async function settleOwedBatch(
   const paidAt = body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today;
   const matters = new Set(owed.map((r) => r.projectId));
   const [only] = matters;
+  const method = body.method ?? 'CASH';
+  // MUT-1476 (ADR-482): the bank account it went into; absent takes the BANK default for a card or bank payment.
+  const paymentAccountId = (await resolvePaymentAccount(store, organization.id, 'income', method, body.paymentAccountId, { defaultWhenAbsent: true })) ?? null;
   const created = await recordSettle(
     store,
     c,
-    { customerId: body.customerId, projectId: matters.size === 1 ? (only ?? null) : null, currency, receivedOn: paidAt, method: body.method ?? 'CASH', captureSource: body.captureSource ?? null, allocations: checked.value.allocations, clientRequestKey },
+    { customerId: body.customerId, projectId: matters.size === 1 ? (only ?? null) : null, currency, receivedOn: paidAt, method, captureSource: body.captureSource ?? null, allocations: checked.value.allocations, clientRequestKey, paymentAccountId },
     { receivableIds: ids, entries: ids.length },
   );
-  return { payment: view(created.payment, created.allocations, created.receivables), receivables: created.receivables, earlier: false };
+  return { payment: await view(created.payment, created.allocations, created.receivables), receivables: created.receivables, earlier: false };
 }
 
 /** /v1/receivables — what is owed, with statuses computed in the organization timezone (M3 brief §2.3). */

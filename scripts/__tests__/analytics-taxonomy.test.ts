@@ -120,8 +120,38 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.46.0': '97b9825af63031e8413cede24cb6107bdeffaa656038a7efef5e0c3130548dd3',
   // MUT-672: the guide enum lists the twelve guides promoted from the drafts (every portal or phone guide).
   '2.47.0': 'd4ba5eedf44b85c264db91b4e486686280b5f99ca4758473b70990033823daaa',
-  // MUT-1256 (was 2.36.0 on this branch; renumbered after main reached 2.47.0): conversion_recorded, expense_group_created, bill_created, invoicing_setup_completed, language_changed, home_view_changed, connect_approved, two_factor_enabled (portal only), before any code sends them.
-  '2.48.0': 'fcc01a228e420f8946191aaf8606c3a9b9cfcd579a0cb8922cea5c37cfadb256',
+  // MUT-1413 (epic MUT-1404): income_view_opened (portal): the view Income opened on.
+  '2.48.0': 'c1d98c156d30280478c58d40e82c90a21920f4d0ce5de83c1eb57ee2593c4399',
+  // MUT-1418 (epic MUT-1404): expense_view_opened (portal): the view Expenses opened on.
+  '2.49.0': '717059bffdd8b058ff601866691a08ca0f87dfa2ef289cae10aaf82c158219a0',
+  // MUT-1432 (epic MUT-1404): empty_guide_shown, empty_guide_opened, empty_guide_hidden (portal); guide_opened gains source.
+  '2.50.0': '060b6de79267aacb1fc3f5abf00faf9f25fd2f6de03993f956b1cd541aa57007',
+  // MUT-1384 (epic MUT-1238): support_ask_opened, support_message_sent and support_reply_seen (portal and phone).
+  '2.51.0': '5d78a17cb0d3b321e9ae8d80acee91116c29894600313a78faec261f4556f47a',
+  // MUT-1423 (epic MUT-1402): bill_receipt_asked, bill_receipt_added and bill_receipt_later (portal); expense_view_opened gains filter.
+  '2.52.0': '575bfbd12d4cdfd9b6b0071b8755389953655de14c1193a85a02f523141bf18e',
+  // MUT-1420 (epic MUT-1402): expense_paid_answered (answer, source) and bill_term_days_changed (days), portal.
+  '2.53.0': '39425ef213dfe7834866c6c24c7b0f39a3f05b9522b0780d0930f23513e3322e',
+  // MUT-1473 (epic MUT-1402): payment_account_added (kind, source) and payment_account_picked (kind, surface, preselected), portal.
+  '2.54.0': '263f5781a36fbb328627e15a09817ee94f77c283a51fe68f4dd928904e3566d5',
+  // MUT-1469/1470/1474 (epic MUT-1402): the phone sends the bill receipt (how: scan | upload), paid answer, bill due days and payment account events too.
+  '2.55.0': '695dc6297fec60d044192e0cb0c6a93eefe3bdf4199374ac2dabad7f61ad3bd1',
+  // MUT-1475/1477 (epic MUT-1402): expense_paid_answered.source gains quick, payment_account_picked.place gains keypad (phone).
+  '2.56.0': '2164775db53ead6120c561babb546477c24cd0eb6c16d9191e1f2e3b90489694',
+  // MUT-1409 (epic MUT-1400): tax_identity_answered (business_type, at) and tax_identity_later (at), portal; the ask.business_type moment id.
+  '2.57.0': 'b8073fc1ba6bdfaf38d8524c55f07c2d9ba3c22a05a50be4227ec0de31a274ac',
+  // MUT-1220/1209 (epic MUT-1222): voice_onboarding_opened, voice_preview_played, voice_add_to_siri_tapped, voice_card_dismissed (phone); moment gains tip_voice and the six catalog tips, prompt_shown/prompt_answered tip gains them too. On top of 2.57.0 (MUT-1409), so the moment enum also keeps ask_business_type.
+  '2.58.0': '4d0ff7ec0ed5e78c72645545d2dd254d81fe4614becd656b822376827dc1b635',
+  // MUT-1408 (epic MUT-1400): client_search_used (matched_field, place), portal; on top of 2.58.0 (MUT-1209/1220 and MUT-1409's 2.57.0).
+  '2.59.0': '2d3913eb6121f9e84446511b220d67a40329098fdc9b92ac8836306a16e15e9f',
+  // MUT-1537 (epic MUT-1530): nav_bar_opened gains profile_kind; page_profile_switched, entries_sheet_opened, business_profile_prompt_action, invoice_inbox_opened, issue_document_started (phone); receipt_email_sheet_opened `menu` marked retired.
+  '2.60.0': '52881784a3c444e07e79f13fa6699a871964a04ab8ef88879eb0a9656f2f7046',
+  // MUT-1536: entries_sheet_opened.from gains grabber (the Capture bar's grabber opens the entries page).
+  '2.61.0': '045ee83a6178f4e2a2310fd97a17f0472061d7b1cd2b2922a5501a003576d929',
+  // MUT-1566 (epic MUT-1530/MUT-1534): expenses_place_opened (place), customer_statement_opened (phone); receipt_email_sheet_opened `strip` marked retired on the phone's Expenses page.
+  '2.62.0': '89554f651b9f27632c828fd984c8f57d637a5291a124e2bb8cb168b612d1679f',
+  // MUT-1256 (was 2.36.0 on this branch; renumbered twice as main moved on): conversion_recorded, expense_group_created, bill_created, invoicing_setup_completed, language_changed, home_view_changed, connect_approved, two_factor_enabled (portal only), before any code sends them.
+  '2.63.0': '385b4bfd52b612ae3530c634a1ff67660c6ca50352541abaa177add77b2cdfe8',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -307,6 +337,32 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       client_created: ['ios', 'android'],
       income_recorded: ['portal', 'ios', 'android'],
       expense_recorded: ['portal', 'ios', 'android'],
+      income_view_opened: ['portal', 'ios', 'android'],
+      nav_bar_opened: ['ios', 'android'],
+      special_sheet_opened: ['ios', 'android'],
+      // MUT-1537 (contract 2.60.0): the MUT-1530 navigation round.
+      page_profile_switched: ['ios', 'android'],
+      entries_sheet_opened: ['ios', 'android'],
+      business_profile_prompt_action: ['ios', 'android'],
+      invoice_inbox_opened: ['ios', 'android'],
+      issue_document_started: ['ios', 'android'],
+      // MUT-1566 (contract 2.62.0): the MUT-1534 clutter round.
+      expenses_place_opened: ['ios', 'android'],
+      customer_statement_opened: ['ios', 'android'],
+      expense_view_opened: ['portal'],
+      expense_paid_answered: ['portal', 'ios', 'android'],
+      bill_term_days_changed: ['portal', 'ios', 'android'],
+      payment_account_added: ['portal', 'ios', 'android'],
+      payment_account_picked: ['portal', 'ios', 'android'],
+      client_search_used: ['portal'],
+      tax_identity_answered: ['portal'],
+      tax_identity_later: ['portal'],
+      bill_receipt_asked: ['portal', 'ios', 'android'],
+      bill_receipt_added: ['portal', 'ios', 'android'],
+      bill_receipt_later: ['portal', 'ios', 'android'],
+      empty_guide_shown: ['portal'],
+      empty_guide_opened: ['portal'],
+      empty_guide_hidden: ['portal'],
       // MUT-307: an owner or bookkeeper decided a waiting expense (portal only).
       expense_decided: ['portal'],
       // MUT-312: the month close (portal only).
@@ -425,6 +481,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       tips_level_changed: ['portal', 'ios', 'android'],
       // MUT-1135 (epic MUT-790): a statement's Confirm, its Undo, and No receipt (MUT-793/794/795 send them).
       statement_confirmed: ['portal', 'ios', 'android'],
+      // MUT-1384 (epic MUT-1238): the support desk's three client events.
+      support_ask_opened: ['portal', 'ios', 'android'],
+      support_message_sent: ['portal', 'ios', 'android'],
+      support_reply_seen: ['portal', 'ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
       receipt_email_address_copied: ['portal', 'ios', 'android'],
       receipt_email_sender_added: ['portal', 'ios', 'android'],
@@ -433,6 +493,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1297: the invoice copies address copied (place) and switched (on).
       invoice_copies_address_copied: ['portal', 'ios', 'android'],
       invoice_copies_switched: ['portal', 'ios', 'android'],
+      // MUT-1220 (contract 2.58.0): the phone's voice card and Talk to MTB3A screen.
+      voice_onboarding_opened: ['ios', 'android'],
+      voice_preview_played: ['ios', 'android'],
+      voice_add_to_siri_tapped: ['ios', 'android'],
+      voice_card_dismissed: ['ios', 'android'],
       // MUT-995 (contract 2.26.0): payroll.
       payroll_employee_added: ['portal', 'ios', 'android'],
       payroll_employee_ended: ['portal', 'ios', 'android'],
@@ -484,7 +549,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('pilot_converted')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
     expect(shape('pilot_dropped_to_starter')).toEqual({ cohort: cohorts });
     // MUT-674: a guide file's id with dashes as underscores (snake_case, like every enum value), one per portal guide.
-    expect(shape('guide_opened')).toEqual({ guide: GUIDE_VALUES });
+    expect(shape('guide_opened')).toEqual({ guide: GUIDE_VALUES, source: ['empty_page'] });
     expect(shape('guide_finished')).toEqual({ guide: GUIDE_VALUES });
   });
 

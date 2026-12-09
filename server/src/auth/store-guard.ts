@@ -225,6 +225,7 @@ export const STORE_ACCESS: StoreAccess = {
     createThread: 'sessionOnly',
     getThread: 'sessionOnly',
     listMine: 'sessionOnly',
+    hasUnreadReply: 'sessionOnly',
     queue: 'operator',
     messages: 'sessionOnly',
     appendMessage: 'sessionOnly',
@@ -237,6 +238,16 @@ export const STORE_ACCESS: StoreAccess = {
     deleteSavedReply: 'operator',
     staffNames: 'sessionOnly',
     setSupportName: 'operator',
+    // MUT-1374: the alerts' recipients, the nudge sweep and the retention purge are the job's (unguarded base store).
+    operators: 'operator',
+    nudgeCandidates: 'operator',
+    claimNudge: 'operator',
+    purgeBefore: 'operator',
+    // MUT-1242: the inbound mail job's lookups (the unguarded base store).
+    byReplyTokenHash: 'operator',
+    externalIdSeen: 'operator',
+    // MUT-1246: the support numbers read counts across people (the operator's and the weekly job's, on the unguarded base store).
+    metricRows: 'operator',
   },
   productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
@@ -333,6 +344,14 @@ export const STORE_ACCESS: StoreAccess = {
     archive: { write: 'projects' },
     countActiveByCustomer: 'read',
     hasPostedActivity: 'read',
+    // MUT-1456 (ADR-475)
+    findActiveByName: 'read',
+    unarchive: { write: 'projects' },
+    entryCounts: 'read',
+    remove: { write: 'projects' },
+    // Moving entries is an expenses write (a submitter moves their own expenses onto a no-customer project); the route
+    // asks payments:write first when the call names an Owed or a Received.
+    setEntries: { write: 'expenses' },
   },
   // Links customers and projects alike (import); the two rows have the same columns.
   externalReferences: { link: { write: 'customers' }, findByExternalId: 'read', findByExternalIds: 'read', findByEntities: 'read' },
@@ -395,12 +414,15 @@ export const STORE_ACCESS: StoreAccess = {
     findByClientRequestKey: 'read',
     // MUT-1135: Needs invoice (where invoicing is off) reads the statement's income.
     statementIncomeWithoutInvoice: 'read',
+    statementIncomeWithoutInvoiceCounts: 'read',
     allocationsByRequestKey: 'read',
     // MUT-61: the capture row's entire write surface — a person's own unallocated Received and its undo.
     capture: { write: 'capture' },
     undoCapture: { write: 'capture' },
     // MUT-223: re-dating a person's own capture (a settle payment included: settle writes origin CAPTURE).
     redateCapture: { write: 'capture' },
+    // MUT-1472: which bank account a captured payment went into; the same write as its date.
+    setPaymentAccount: { write: 'capture' },
     setReceiptNumber: { write: 'payments' },
     linkCustomer: { write: 'payments' },
   },
@@ -428,7 +450,12 @@ export const STORE_ACCESS: StoreAccess = {
     moveToProfile: { write: 'expenses' },
     // MUT-1135: Needs receipt reads like the list; "No receipt" is a write (an accountant reads, never marks).
     needsReceipt: { read: 'expenses' },
+    needsReceiptCounts: { read: 'expenses' },
     setReceiptWaived: { write: 'expenses' },
+    // MUT-1468: how it was paid, a change of the expense (outside the month close; the route decides).
+    setPaidWith: { write: 'expenses' },
+    // MUT-1472: "As last time", a read of the vendor's newest payment answer.
+    lastPaymentForVendor: { read: 'expenses' },
   },
   // MUT-267 (ADR-094): groups are part of the expenses domain — same session-only scopes, nothing an API key may read.
   expenseGroups: {
@@ -440,12 +467,23 @@ export const STORE_ACCESS: StoreAccess = {
     setOverride: { write: 'expenses' },
     clearOverride: { write: 'expenses' },
     overridesForExpense: { read: 'expenses' },
+    projectMap: { read: 'expenses' },
   },
   expenseCategories: {
     create: { write: 'expenses' },
     getById: { read: 'expenses' },
     list: { read: 'expenses' },
     seed: { write: 'expenses' },
+    update: { write: 'expenses' },
+  },
+  // MUT-1472 (ADR-482): a profile's cards and bank accounts are expense data. Owners and bookkeepers add and change them;
+  // accountants and firm submitters read (a submitter picks one, firm-roles.ts SUBMITTER_REFUSED_WRITES).
+  paymentAccounts: {
+    create: { write: 'expenses' },
+    getById: { read: 'expenses' },
+    list: { read: 'expenses' },
+    defaultFor: { read: 'expenses' },
+    findByTail: { read: 'expenses' },
     update: { write: 'expenses' },
   },
   // MUT-254: vendors are expense data — session-only; Malafat's API key never reads or writes them (MUT-298 D1).
@@ -776,6 +814,8 @@ export const STORE_ACCESS: StoreAccess = {
    */
   bills: {
     create: { write: 'bills' },
+    // MUT-1468: an expense made a bill (it also deletes the expense, under the bills write: SUBMITTER none).
+    createFromExpense: { write: 'bills' },
     getById: { read: 'bills' },
     list: { read: 'bills' },
     openBills: { read: 'bills' },
@@ -890,6 +930,31 @@ export const STORE_ACCESS: StoreAccess = {
     claimForPurge: 'operator',
     listFileKeys: 'operator',
     purgeEmployee: 'operator',
+  },
+  // MUT-1406 (epic MUT-1400, ADR-474): a business profile's tax identity. Session only, whoever's door: the owner's
+  // (/v1/profiles/{id}/tax-identity, ownedProfileOf) and the accountant's (MUT-1410) check who may act before any call.
+  // The ID backfill is a job on the store beneath the guard (no person), refused under every guard.
+  taxIdentities: {
+    get: 'sessionOnly',
+    // MUT-1407: the accountant's client list reads its rows' identities in one call.
+    listOf: 'sessionOnly',
+    // /v1/me's taxIdentityState: two stamps per profile the person is in, under whatever guard reads Me.
+    statesOf: 'read',
+    put: 'sessionOnly',
+    markLater: 'sessionOnly',
+    markOwnerSeen: 'sessionOnly',
+    listIdBackfill: 'operator',
+    setBackfilledId: 'operator',
+  },
+  // MUT-1407 (epic MUT-1400, ADR-474): an accountant's client numbers, notes and ranges. Session only; the routes check the
+  // ACTIVE grant (clientReadable) before any call. markIdentitySeen is MUT-1410's.
+  clientRecords: {
+    get: 'sessionOnly',
+    listFor: 'sessionOnly',
+    put: 'sessionOnly',
+    markIdentitySeen: 'sessionOnly',
+    rangesOf: 'sessionOnly',
+    setRanges: 'sessionOnly',
   },
   // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
   // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).
@@ -1075,6 +1140,8 @@ export const STORE_ACCESS: StoreAccess = {
     priorRowKeys: { read: 'expenses' },
     recordRowKeys: { write: 'expenses' },
     accountTails: { read: 'expenses' },
+    // MUT-1472: which card or bank account the statement is from.
+    setPaymentAccount: { write: 'expenses' },
     // MUT-1135: Confirm and Undo write the books from a statement; an accountant reads, never confirms.
     confirm: { write: 'expenses' },
     confirmOf: { read: 'expenses' },

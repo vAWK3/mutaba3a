@@ -1081,3 +1081,56 @@ test('Applying part of the money leaves the rest unapplied, and the pill shrinks
     await expect(page.getByTestId('toast-live')).toHaveText(/Applied · .*900\.00.* · 1 entry/);
   });
 });
+
+// ---- MUT-1413: Income is one page with views ----
+
+test('Income is one page: Owed, Received, To issue and Documents are its views, the old addresses redirect, and an Owed row offers Issue', { tag: '@portal.income.views' }, async ({ page, step }) => {
+  const C1 = customer(0).id;
+  const owed = receivable(1, { customerId: C1, gross: '900.00' });
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 2,
+    invoicing: 'ready',
+    receivables: [owed],
+    payments: [payment(1, { customerId: C1, amount: '500.00' })],
+    documentsDue: [{ kind: 'RECEIPT', entry: { kind: 'received', id: 'e0000000-0000-4000-8000-000000000002', number: 'PAY-2026-0002' }, customerId: C1, amount: '500.00', date: '2026-12-01' }],
+  });
+  const chips = page.getByRole('tablist', { name: 'Income sections' });
+
+  await step('Open Income: Owed first, with the owed entry and Issue as its next step', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
+    await expect(chips.getByRole('tab').first()).toHaveText('Owed');
+    await expect(chips.getByRole('tab', { name: 'Owed' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId(`issue-from-${owed.id}`)).toHaveAttribute('data-next-step', 'issue');
+  });
+
+  await step('Choose Received, To issue and Documents: each is a view of the same page', async () => {
+    await chips.getByRole('tab', { name: 'Received' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=received$`));
+    await expect(page.getByRole('table', { name: 'Money in' })).toBeVisible();
+    await chips.getByRole('tab', { name: 'To issue' }).click();
+    await expect(page).toHaveURL(/view=to-issue/);
+    await expect(page.getByTestId(/^due-row-/)).toHaveCount(1);
+    await chips.getByRole('tab', { name: 'Documents' }).click();
+    await expect(page).toHaveURL(/view=documents/);
+    await expect(page.getByRole('heading', { name: 'Issued documents' })).toBeVisible();
+    await chips.getByRole('tab', { name: 'Owed' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed$`));
+  });
+
+  await step('The old addresses land on their view, keeping the filter', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments?status=POSTED`);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?(?=.*view=received)(?=.*status=POSTED)`));
+    await api.open(page, `/p/${OFFICE_A}/receivables?status=SETTLED`);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?status=SETTLED$`));
+    await api.open(page, `/p/${OFFICE_A}/documents/to-issue`);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=to-issue$`));
+  });
+
+  await step('Choose Issue on the Owed row: the issue drawer opens for that client', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+    await page.getByTestId(`issue-from-${owed.id}`).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+});

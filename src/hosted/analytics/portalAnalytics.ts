@@ -26,7 +26,8 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
-export type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent;
+export type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent;
+
 /** MUT-1062 (contract 2.39.0, epic MUT-1055): the books check on the portal. Never an amount, a vendor, a document number or a hash. */
 /**
  * MUT-1334 (epic MUT-1331): the Receipts page. `receipts_filtered` (booleans per filter and the sort; never a
@@ -37,6 +38,13 @@ export type ReceiptsLibraryEvent = 'receipts_filtered' | 'receipts_selected_down
 export type AccountantTrialEvent = 'desk_trial_given' | 'desk_trial_changed' | 'billing_accountant_trial_viewed';
 export function trackReceipts(event: ReceiptsLibraryEvent, properties: Record<string, string | number | boolean> = {}): void {
   void trackPortal(event, properties);
+}
+/** MUT-1409 (epic MUT-1400, contract 2.57.0): the business type answered at setup, from the Home prompt or in Business details, or put off. Never a number or a name. */
+export type TaxIdentityEvent = 'tax_identity_answered' | 'tax_identity_later';
+/** MUT-1408 (contract 2.58.0): the desk or the Who step's search found a client. Which field matched, never the query. */
+export type ClientSearchEvent = 'client_search_used';
+export function trackClientSearch(matchedField: string, place: 'desk' | 'who'): void {
+  void trackPortal('client_search_used', { matched_field: matchedField, place });
 }
 export type BooksCheckEvent =
   | 'books_check_run'
@@ -99,6 +107,8 @@ export type BillingOfferEvent = 'billing_offer_shown' | 'billing_checkout_starte
 
 /** MUT-674 (contract 2.15.0): a guide's drawer opened, and Done pressed at its foot. Each carries only the guide's id. */
 export type GuideEvent = 'guide_opened' | 'guide_finished';
+/** MUT-1432 (contract 2.50.0): the empty page's guide row. `page` and `guide` are the contract's enum values (guide ids with dashes as underscores); never an amount or a name. */
+export type EmptyGuideEvent = 'empty_guide_shown' | 'empty_guide_opened' | 'empty_guide_hidden';
 /** MUT-1226 (contract 2.38.0): a moment from the arbiter fully on screen for 1 s (`moment`, `moment_class`, `channel`, `slot`), and answered (`moment`, `answer`). */
 export type MomentEvent = 'moment_shown' | 'moment_answered' | 'tips_level_changed';
 /** MUT-611 (contract 2.22.0): the one feature prompt shown (`id`), and answered (`id`, `answer`). */
@@ -566,9 +576,32 @@ export function trackSaveMoment(kind: 'expense' | 'income', outcome: SaveMomentO
 }
 
 /** MUT-674: counts a guide event (anonymous, opt-in); `guide` is the guide file's id. Once per opening is the drawer's, which owns what an opening is. */
+/**
+ * MUT-1384 (contract 2.51.0, epic MUT-1238): Ask for help opened (`door`), a question accepted (`door`, `category`,
+ * `has_context`), and a thread with an unread team reply opened. Never the text, the email or an id.
+ */
+export type SupportEvent = 'support_ask_opened' | 'support_message_sent' | 'support_reply_seen';
+export function trackSupport(event: SupportEvent, properties: Record<string, string | boolean> = {}): void {
+  void trackPortal(event, properties);
+}
+
 export function trackGuide(event: GuideEvent, guide: string): void {
   // The contract's enum values are snake_case, so a guide's id goes with its dashes as underscores.
-  void trackPortal(event, { guide: guide.replaceAll('-', '_') });
+  // MUT-1432: an opening from an empty page's guide row says so, once (`guide_opened` carries `source: 'empty_page'`).
+  const source = event === 'guide_opened' && pendingGuideSource === guide ? { source: 'empty_page' } : {};
+  if (event === 'guide_opened') pendingGuideSource = null;
+  void trackPortal(event, { guide: guide.replaceAll('-', '_'), ...source });
+}
+
+let pendingGuideSource: string | null = null;
+/** MUT-1432: the next `guide_opened` for `guide` came from an empty page's guide row. */
+export function markGuideFromEmptyPage(guide: string): void {
+  pendingGuideSource = guide;
+}
+
+/** MUT-1432: counts an empty page guide row event (opt-in, anonymous). */
+export function trackEmptyGuide(event: EmptyGuideEvent, page: string, guide?: string): void {
+  void trackPortal(event, guide ? { page, guide: guide.replaceAll('-', '_') } : { page });
 }
 
 /** MUT-611: counts a feature prompt event; `tip` is the catalog id with its capitals as underscores (the contract's enum values). Once per showing is the banner's. */

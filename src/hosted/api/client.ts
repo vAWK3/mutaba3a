@@ -1,4 +1,5 @@
 import type { components, paths } from './schema';
+import { recordRequestId } from '../support/requestIds';
 import type { LocalBackend } from '../session/localBackendContract';
 import type { ServerErrorCode } from './serverErrorCodes';
 import { currentMode, setMode, setUnhintedMode } from '../session/mode';
@@ -204,6 +205,14 @@ export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
 export type Bill = Schemas['Bill'];
 export type BillDetail = Schemas['BillDetail'];
 export type BillPayment = Schemas['BillPayment'];
+export type PaymentAccount = Schemas['PaymentAccount'];
+export type PaymentAccountKind = Schemas['PaymentAccountKind'];
+export type CreatePaymentAccountRequest = Schemas['CreatePaymentAccountRequest'];
+export type UpdatePaymentAccountRequest = Schemas['UpdatePaymentAccountRequest'];
+export type UpdateStatementReadRequest = Schemas['UpdateStatementReadRequest'];
+export type VendorLastPayment = Schemas['VendorLastPayment'];
+export type MakeBillFromExpenseRequest = Schemas['MakeBillFromExpenseRequest'];
+export type RecordedBillPayment = Schemas['RecordedBillPayment'];
 export type CreateBillRequest = Schemas['CreateBillRequest'];
 export type UpdateBillRequest = Schemas['UpdateBillRequest'];
 export type CreateBillPaymentRequest = Schemas['CreateBillPaymentRequest'];
@@ -323,6 +332,12 @@ export type ApplyPaymentResponse = Schemas['ApplyPaymentResponse'];
 export type SettleAndIssueResponse = Schemas['SettleAndIssueResponse'];
 export type ProfileType = Schemas['ProfileType'];
 export type CreateProfileRequest = Schemas['CreateProfileRequest'];
+/** MUT-1409 (epic MUT-1400, ADR-474): a business profile's tax identity, through the owner's door. */
+export type TaxIdentity = Schemas['TaxIdentity'];
+export type UpdateTaxIdentityRequest = Schemas['UpdateTaxIdentityRequest'];
+export type BusinessType = NonNullable<Schemas['BusinessType']>;
+export type IncomeTaxTrack = Schemas['IncomeTaxTrack'];
+export type TaxIdentityField = Schemas['TaxIdentityField'];
 export type UpdateProfileRequest = Schemas['UpdateProfileRequest'];
 export type UpdateProfileResponse = Schemas['UpdateProfileResponse'];
 export type ProfileTypeChange = Schemas['ProfileTypeChange'];
@@ -624,7 +639,8 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
 // MUT-618: asking for an emailed sign-in code is the server's: the in-page backend has no mailer.
 // MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
 // MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
-const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify)(\/|\?|$)/;
+// MUT-1384 (ADR-470 §8): a signed-out question goes to the server, never the in-page backend.
+const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
 /**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
@@ -758,6 +774,8 @@ async function toApiError(response: Response): Promise<ApiError> {
   if (!error || typeof error.code !== 'string') {
     return new ApiError(response.status, 'UNKNOWN', `HTTP ${response.status}`, null, null, retryAfter(response, null));
   }
+  // MUT-1384 (AC5): the last failed calls' ids, for a support question's context pack.
+  if (typeof error.requestId === 'string') recordRequestId(error.requestId);
   return new ApiError(
     response.status,
     error.code as ServerErrorCode,
@@ -1079,6 +1097,8 @@ export const api = {
   /** MUT-1152 (MUT-1151): every security alert up to `through` (the newest shown one's `at`) leaves Me. Idempotent. */
   securityAlertsSeen: (through: string) => request<void>('POST', '/v1/me/security-alerts/seen', { body: { through } }),
   answerFeaturePrompt: (key: string, answer: 'accept' | 'stop') => request<Schemas['PromptState']>('POST', `/v1/me/prompts/${encodeURIComponent(key)}/answer`, { body: { answer } }),
+  /** MUT-1432: Hide (`stop`) or its Undo on an empty page's guide row, `emptyGuide.<page>`. */
+  answerEmptyGuide: (key: string, answer: 'stop' | 'undo') => request<Schemas['PromptState']>('POST', `/v1/me/prompts/${encodeURIComponent(key)}/answer`, { body: { answer } }),
   /** Dismiss the card for good, on every device; idempotent, so no Idempotency-Key. The steps stay listed for the hub. */
   dismissGetStarted: () => request<Schemas['GetStarted']>('POST', '/v1/me/get-started/dismiss'),
   /** MUT-1075: the address, your addresses and this month's count; `profileId` (an accountant's client) shows only that profile's. 404: receipts by email is off for you. */
@@ -1298,6 +1318,16 @@ export const api = {
     request<Expense>('POST', '/v1/expenses', { profileId, body, idempotencyKey, keepalive }),
   updateExpense: (profileId: string, expenseId: string, body: UpdateExpenseRequest, version: string) =>
     request<Expense>('PATCH', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId, body, ifMatchVersion: version }),
+  // MUT-1472 (ADR-482): the profile's cards and bank accounts (last 4 digits only), and how a vendor was paid last.
+  paymentAccounts: (profileId: string) => request<Schemas['PaymentAccountList']>('GET', '/v1/payment-accounts', { profileId }),
+  createPaymentAccount: (profileId: string, body: CreatePaymentAccountRequest, idempotencyKey: string) =>
+    request<PaymentAccount>('POST', '/v1/payment-accounts', { profileId, body, idempotencyKey }),
+  updatePaymentAccount: (profileId: string, accountId: string, body: UpdatePaymentAccountRequest, version: number) =>
+    request<PaymentAccount>('PATCH', `/v1/payment-accounts/${encodeURIComponent(accountId)}`, { profileId, body, ifMatchVersion: String(version) }),
+  vendorLastPayment: (profileId: string, vendorId: string) => request<VendorLastPayment>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}/last-payment`, { profileId }),
+  /** MUT-1468: an expense that was not paid yet becomes a bill, atomically (the expense is deleted, its receipts move). */
+  makeBill: (profileId: string, expenseId: string, body: MakeBillFromExpenseRequest, version: string, idempotencyKey: string) =>
+    request<Bill>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/make-bill`, { profileId, body, ifMatchVersion: version, idempotencyKey }),
   deleteExpense: (profileId: string, expenseId: string) =>
     request<void>('DELETE', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId }),
   /** MUT-307: an owner or bookkeeper approves or rejects a waiting expense (If-Match; a reason to reject). */
@@ -1450,6 +1480,9 @@ export const api = {
   // Bank statements (MUT-793 over MUT-791/792/1135): a 404 on the list is the server with BANK_STATEMENTS off, which is how the portal learns it is off.
   statements: (profileId: string) => request<StatementList>('GET', '/v1/bank-statements/reads', { profileId }),
   statement: (profileId: string, readId: string) => request<StatementRead>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
+  /** MUT-1472: link the statement's card or bank account, or add it from the suggestion and link it. */
+  updateStatementRead: (profileId: string, readId: string, body: UpdateStatementReadRequest) =>
+    request<StatementRead>('PATCH', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId, body }),
   uploadStatement: (profileId: string, file: File) => request<StatementRead>('POST', '/v1/bank-statements/reads', { profileId, file }),
   saveStatementChoices: (profileId: string, readId: string, body: StatementChoicesRequest, version: number) =>
     request<StatementRead>('PUT', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/choices`, { profileId, body, ifMatchVersion: String(version) }),
@@ -1457,7 +1490,8 @@ export const api = {
     request<StatementConfirmResult>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm`, { profileId, idempotencyKey }),
   undoStatement: (profileId: string, readId: string) => request<StatementRead>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm/undo`, { profileId }),
   deleteStatement: (profileId: string, readId: string) => request<void>('DELETE', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
-  needsReceipt: (profileId: string) => request<NeedsReceiptPage>('GET', '/v1/expenses/needs-receipt', { profileId, query: { limit: 100 } }),
+  needsReceipt: (profileId: string, cursor?: string) =>
+    request<NeedsReceiptPage>('GET', '/v1/expenses/needs-receipt', { profileId, query: { limit: 100, ...(cursor ? { cursor } : {}) } }),
   setReceiptWaived: (profileId: string, expenseId: string, waived: boolean) =>
     request<Schemas['ReceiptWaivedResponse']>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/receipt-waived`, { profileId, body: { waived } }),
 
@@ -1470,7 +1504,7 @@ export const api = {
     request<Bill>('PATCH', `/v1/bills/${encodeURIComponent(billId)}`, { profileId, body, ifMatchVersion: version }),
   deleteBill: (profileId: string, billId: string) => request<void>('DELETE', `/v1/bills/${encodeURIComponent(billId)}`, { profileId }),
   recordBillPayment: (profileId: string, body: CreateBillPaymentRequest, idempotencyKey: string) =>
-    request<BillPayment>('POST', '/v1/bill-payments', { profileId, body, idempotencyKey }),
+    request<RecordedBillPayment>('POST', '/v1/bill-payments', { profileId, body, idempotencyKey }),
   reverseBillPayment: (profileId: string, billPaymentId: string, reason: string, idempotencyKey: string) =>
     request<BillPayment>('POST', `/v1/bill-payments/${encodeURIComponent(billPaymentId)}/reverse`, { profileId, body: { reason }, idempotencyKey }),
   payablesSummary: (profileId: string) => request<PayablesSummary>('GET', '/v1/summaries/payables', { profileId }),
@@ -1509,6 +1543,13 @@ export const api = {
     request<HostedProfile>('POST', '/v1/profiles', { body, idempotencyKey }),
   updateProfile: (profileId: string, body: UpdateProfileRequest, version: number) =>
     request<UpdateProfileResponse>('PATCH', `/v1/profiles/${encodeURIComponent(profileId)}`, { body, ifMatchVersion: String(version) }),
+  // MUT-1409 (MUT-1406): the tax identity of a business profile. PUT sends If-Match only once something is saved (version > 0).
+  taxIdentity: (profileId: string, signal?: AbortSignal) => request<TaxIdentity>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity`, { signal }),
+  updateTaxIdentity: (profileId: string, body: UpdateTaxIdentityRequest, version: number) =>
+    request<TaxIdentity>('PUT', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity`, { body, ...(version > 0 ? { ifMatchVersion: String(version) } : {}) }),
+  taxIdentityIdNumber: (profileId: string) => request<Schemas['TaxIdentityIdNumber']>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/id-number`),
+  taxIdentityLater: (profileId: string) => request<TaxIdentity>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/later`),
+  taxIdentitySeen: (profileId: string) => request<void>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/seen`),
   profileTypeChangePreview: (profileId: string, to: ProfileType) =>
     request<ProfileTypeChange>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/type-change`, { query: { to } }),
   // MUT-300: the owner asks for firm features; idempotent on the server, attempt-scoped key like create.
@@ -1593,6 +1634,8 @@ export const api = {
   signupFromOwnerInvite: (body: OwnerInviteSignupRequest) => request<OwnerInviteSignup>('POST', '/v1/owner-invites/signup', { body }),
   // MUT-562 (MUT-575, ADR-249): the accountant's client books, with this month's stats; DELETE removes an ended one.
   clientBooks: (signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal }),
+  // MUT-1408: the readable clients whose profile holds this full ID number (8 or 9 digits; a digest match on the server, 30 a minute).
+  clientBooksWithId: (idNumber: string, signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal, query: { idNumber } }),
   removeClientBook: (profileId: string) => request<void>('DELETE', `/v1/clients/${encodeURIComponent(profileId)}`),
   // MUT-762 (desk v2): the accountant's own phone note for a client, and the person's own phone. Both answer 422 VALIDATION_FAILED for a bad number.
   setClientContactPhone: (profileId: string, contactPhone: string | null) =>

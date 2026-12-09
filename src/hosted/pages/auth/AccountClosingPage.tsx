@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { api, type Me } from '../../api/client';
 import { LanguageSwitch, Wordmark } from '../../components/Brand';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { useToast } from '../../components/Toast';
 import { closingDayLabel } from '../../data/closeAccount';
 import { ME_KEY } from '../../session/me';
@@ -54,7 +54,7 @@ export function AccountClosingPage({ me }: { me: Me }) {
           <p>{t('hosted.closeAccount.closingNothingYet')}</p>
           {failed && (
             <div className="hp-banner hp-banner-error" role="alert">
-              <AlertIcon />
+              <ErrorIcon className="hp-banner-icon" />
               <span>{t('hosted.auth.unreachable')}</span>
             </div>
           )}

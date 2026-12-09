@@ -7,7 +7,7 @@ import { useAttemptKey } from '../data/attemptKey';
 import { CATEGORIES_LIST, CATEGORIES_NEW } from '../data/filters';
 import { useAllExpenseCategories, useCreateExpenseCategory, useUpdateExpenseCategory } from '../data/expenseQueries';
 import { Drawer } from './Drawer';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { InPlaceConfirm, useConfirmStep } from './InPlaceConfirm';
 import { QueryView } from './QueryView';
 
@@ -99,7 +99,7 @@ function CategoryList({ profileId, items, onEdit, onNew }: { profileId: string; 
     <>
       {restoreFailed && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t('hosted.categories.errors.failed')}</span>
         </div>
       )}
@@ -234,7 +234,7 @@ function CategoryPane({ profileId, category, onDone, onClose }: { profileId: str
     >
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(`hosted.categories.errors.${banner}`)}</span>
         </div>
       )}

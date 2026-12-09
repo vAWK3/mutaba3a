@@ -1,5 +1,5 @@
 {
-  "version": "1.5.0",
+  "version": "1.7.0",
   "classes": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"],
   "moments": [
     { "id": "gate.update_forced", "class": "required", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "update_forced" }, "goal": "moment_accepted", "goalWindowDays": 7 },
@@ -34,8 +34,16 @@
     { "id": "ask.passkey", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "client", "detector": "passkey_suggestion" }, "group": "security", "goal": "passkey_added", "goalWindowDays": 14 },
     { "id": "ask.second_way_in", "class": "discovery", "surfaces": ["portal"], "interrupting": true, "source": { "kind": "client", "detector": "second_way_in" }, "group": "security", "goal": "passkey_added", "goalWindowDays": 14 },
     { "id": "tip.issue_offer", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "issue_offer" }, "group": "invoicing", "goal": "document_issued", "goalWindowDays": 14 },
+    { "id": "tip.voice", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "voice_onboarding" }, "group": "capture", "goal": "moment_accepted", "goalWindowDays": 14 },
+    { "id": "tip.widgets", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.widgets", "scope": "user" }, "group": "capture", "goal": "moment_accepted", "goalWindowDays": 14, "expiryDays": 45, "ladder": { "after": ["phoneEntries>=3"], "usedWhen": "widgets" } },
+    { "id": "tip.malafat", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.malafat", "scope": "user" }, "group": "integrations", "goal": "moment_accepted", "goalWindowDays": 14, "expiryDays": 45, "ladder": { "after": ["entries>=5"], "usedWhen": "malafat" } },
+    { "id": "tip.co_owners", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.co-owners", "scope": "user" }, "group": "accountant", "goal": "moment_accepted", "goalWindowDays": 14, "expiryDays": 45, "ladder": { "after": ["entries>=5"], "usedWhen": "coOwners" } },
+    { "id": "tip.tax_authority", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.tax-authority", "scope": "user" }, "group": "invoicing", "goal": "moment_accepted", "goalWindowDays": 14, "expiryDays": 45, "ladder": { "after": ["entries>=5"], "usedWhen": "taxAuthority" } },
+    { "id": "tip.claude", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.claude", "scope": "user" }, "group": "integrations", "goal": "moment_accepted", "goalWindowDays": 14, "expiryDays": 45, "ladder": { "after": ["periodsClosed>=1"], "usedWhen": "claude" } },
+    { "id": "tip.invoicing", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.invoicing", "scope": "user" }, "group": "invoicing", "goal": "document_issued", "goalWindowDays": 14, "expiryDays": 45, "ladder": { "after": ["entries>=5"], "usedWhen": "invoicing" } },
 
     { "id": "ask.invite_accountant", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "prompt", "key": "inviteAccountant", "scope": "profile" }, "group": "accountant", "goal": "accountant_invited", "goalWindowDays": 14 },
+    { "id": "ask.business_type", "class": "discovery", "surfaces": ["portal"], "interrupting": true, "source": { "kind": "client", "detector": "business_type_missing" }, "group": "profile", "goal": "moment_accepted", "goalWindowDays": 14 },
     { "id": "notice.trial", "class": "commercial", "surfaces": ["portal"], "interrupting": true, "source": { "kind": "client", "detector": "trial" }, "group": "plans", "goal": "moment_accepted", "goalWindowDays": 14 }
   ]
 }

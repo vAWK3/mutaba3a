@@ -42,7 +42,7 @@ export const PLACEHOLDER_SCENE: SceneArtName = 'empty-state';
  * `bill-paid` (MUT-309): the paper rises, the stamp lands and the check draws, done by 600 ms; reduced motion fades the
  * still in. A page tunes the drop-in with `--scene-drop-distance`, `--scene-drop-duration` and `--scene-drop-ease`.
  */
-export type SceneMotion = 'drop-in' | 'plan-upgraded' | 'gift-month' | 'bill-paid' | 'none';
+export type SceneMotion = 'drop-in' | 'plan-upgraded' | 'gift-month' | 'bill-paid' | 'support-sent' | 'none';
 
 function isDrawn(name: string): name is SceneArtName {
   return Object.hasOwn(SCENE_ART, name);

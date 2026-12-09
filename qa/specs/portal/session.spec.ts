@@ -36,7 +36,7 @@ test('A signed-out link goes through sign-in and lands where it pointed', { tag:
   await step('Open a link to recorded payments while signed out', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments?status=POSTED`);
     await expect(page).toHaveURL(/\/sign-in\?next=/);
-    expect(new URL(page.url()).searchParams.get('next')).toBe(`/p/${OFFICE_A}/payments?status=POSTED`);
+    expect(new URL(page.url()).searchParams.get('next')).toBe(`/p/${OFFICE_A}/owed?view=received&status=POSTED`); // MUT-1413: /payments is a view of Income
   });
 
   await step('Sign in', async () => {
@@ -45,7 +45,7 @@ test('A signed-out link goes through sign-in and lands where it pointed', { tag:
   });
 
   await step('Land on the recorded payments the link pointed at', async () => {
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/payments\\?status=POSTED$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=received&status=POSTED$`));
     await expect(page.getByRole('tab', { name: 'Recorded' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('table', { name: 'Money in' })).toContainText('PAY-0001');
   });
@@ -116,7 +116,7 @@ test('Signing out in one tab signs the other tab out at once', { tag: '@portal.s
   await step('Open Payments in this tab and the Owed list in another', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
     await expect(page.getByRole('table', { name: 'Money in' })).toContainText('PAY-0001');
-    await api.open(other, `/p/${OFFICE_A}/receivables?status=SETTLED`);
+    await api.open(other, `/p/${OFFICE_A}/owed?status=SETTLED`);
     await expect(other.getByRole('table', { name: 'Owed' })).toBeVisible();
   });
 
@@ -141,7 +141,7 @@ test('A session that expires mid-use goes to sign-in and returns to the same vie
 
   await step('Open the Owed list signed in', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 
   await step('The session expires on the server; choose Settled', async () => {
@@ -154,12 +154,12 @@ test('A session that expires mid-use goes to sign-in and returns to the same vie
     await expect(page.getByRole('note')).toHaveText("You've been signed out. Sign in again to continue.");
     const url = new URL(page.url());
     expect(url.searchParams.get('reason')).toBe('expired');
-    expect(url.searchParams.get('next')).toBe(`/p/${OFFICE_A}/receivables?status=SETTLED`);
+    expect(url.searchParams.get('next')).toBe(`/p/${OFFICE_A}/owed?status=SETTLED`);
   });
 
   await step('Sign in: back on settled receivables', async () => {
     await signIn(page);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/receivables\\?status=SETTLED$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?status=SETTLED$`));
     await expect(page.getByRole('table', { name: 'Owed' })).toContainText('Settled');
   });
 });

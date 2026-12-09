@@ -10,7 +10,7 @@ import { profileKey, ME_KEY, useMe } from '../session/me';
 import { withProfileLeft } from '../data/profileQueries';
 import { useLostAccess } from '../session/lostAccess';
 import { Drawer } from './Drawer';
-import { LockIcon } from './Icons';
+import { LockIcon } from '../../components/icons/generated';
 import { ProfileBanner } from './ProfileBanner';
 import { ProfileEditForm } from './ProfileEditForm';
 import { ProfileKindLine } from './ProfileKindLine';
@@ -162,7 +162,7 @@ function ProfileRow({ profile, viewerId, open, onEdit }: { profile: HostedProfil
           <ProfileKindLine profile={profile} viewerId={viewerId} />
         ) : editability.reason === 'MALAFAT' ? (
           <span className="hp-option-sub hp-profile-row-reason">
-            <LockIcon />
+            <LockIcon className="hp-banner-icon" />
             {t('hosted.profiles.readOnly.malafat')}
           </span>
         ) : null}

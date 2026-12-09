@@ -258,28 +258,21 @@
           "coOwned": "مشترك",
           "personal": "شخصي",
           "member": "عضو"
-        }
+        },
+        "firm": "المكتب"
       },
       "attention": "رد جديد"
     },
     "destinations": {
       "home": "الرئيسية",
       "income": "الدخل",
-      "received": "المستلَم",
-      "spent": "المصروف",
-      "clients": "الزبائن",
-      "firm": "المكتب"
+      "expenses": "المصاريف",
+      "customers": "الزبائن"
     },
     "deeper": {
       "label": "المزيد في {destination}",
       "receivables": {
         "label": "المستحق"
-      },
-      "conversions": {
-        "label": "صرف العملات"
-      },
-      "documents": {
-        "label": "المستندات"
       }
     },
     "you": {
@@ -516,7 +509,9 @@
       },
       "method": {
         "CASH": "نقداً",
-        "BANK": "تحويل بنكي"
+        "BANK": "تحويل بنكي",
+        "CARD": "بطاقة",
+        "CHEQUE": "شيك"
       },
       "receivedFrom": "استُلمت من",
       "receivedTo": "استُلمت حتى",
@@ -716,6 +711,24 @@
           "gone": "هذا المصروف لم يعد هنا. ربما نُقل أو حُذف.",
           "failed": "تعذّر نقل المصروف. تحقّق من اتصالك وحاول مجددًا."
         }
+      },
+      "views": {
+        "label": "عروض المصاريف",
+        "review": "للمراجعة",
+        "bills": "فواتير",
+        "receipts": "إيصالات",
+        "needs": "ينقصها إيصال"
+      },
+      "layout": {
+        "label": "العرض",
+        "list": "قائمة",
+        "grid": "شبكة"
+      },
+      "ways": {
+        "type": "اكتبه",
+        "scan": "امسحه بالهاتف",
+        "email": "أرسله بالبريد",
+        "label": "طرق تسجيل مصروف"
       }
     },
     "conversions": {
@@ -1024,7 +1037,8 @@
         "network": "تعذّر الوصول إلى متابعة. لم يُحفظ شيء. حاول مجدداً.",
         "generic": "حدث خطأ. لم يُحفظ شيء.",
         "changedByOwner": "غيّر مالك آخر أو جهاز آخر هذا الملف. أعد التحميل لرؤية آخر نسخة، ثم احفظ مجدداً.",
-        "coOwned": "يبقى الملف الذي تشترك فيه مع مالكين آخرين ملف أعمال."
+        "coOwned": "يبقى الملف الذي تشترك فيه مع مالكين آخرين ملف أعمال.",
+        "billTermDays": "من 0 إلى 365"
       },
       "firm": {
         "title": "استخدم هذا الملف لمكتب",
@@ -1118,7 +1132,8 @@
           "profileLimit": "لديك أكبر عدد من الملفات يمكن لشخص واحد امتلاكه."
         }
       },
-      "shared": "مشترك مع {names}"
+      "shared": "مشترك مع {names}",
+      "billTermDays": "تُستحق الفواتير بعد (أيام)"
     },
     "usage": {
       "toggle": "مشاركة إحصاءات الاستخدام"
@@ -1169,7 +1184,6 @@
     "groups": {
       "sectionsLabel": "صفحات المصاريف",
       "tabExpenses": "المصاريف",
-      "tabGroups": "المجموعات",
       "tabReceipts": "الإيصالات",
       "tabReceiptsCount": "الإيصالات · {count} للمراجعة",
       "new": "مجموعة جديدة",
@@ -1372,7 +1386,8 @@
         "R3": "لا مصروف مطابق",
         "R4": "لا إيصال",
         "same": "المبلغ نفسه",
-        "close": "المبلغ قريب"
+        "close": "المبلغ قريب",
+        "R9": "نوع المصلحة غير محدد"
       },
       "act": {
         "R1": "احذف النسخة",
@@ -1384,7 +1399,8 @@
         "R7a": "اعتمد {b}",
         "R7c": "اختر فئة",
         "R7v": "اختر المورّد",
-        "R7vat": "أضف ض.ق.م"
+        "R7vat": "أضف ض.ق.م",
+        "R9": "حدّد"
       },
       "dismiss": "تجاهل",
       "notMatch": "ليست مطابقة",
@@ -1878,6 +1894,72 @@
         "addCard": "أضف بطاقة",
         "hide": "إخفاء لمدة 3 أيام",
         "offer": "خصم 50% على الاشتراك السنوي حتى {date}"
+      },
+      "pilotEnd": {
+        "label": "التجربة",
+        "line": {
+          "ends": "التجربة · تنتهي {date}",
+          "daysLeft": {
+            "zero": "بقي {count} يوم · تنتهي {date}",
+            "one": "بقي يوم واحد · تنتهي {date}",
+            "two": "بقي يومان · تنتهي {date}",
+            "few": "بقيت {count} أيام · تنتهي {date}",
+            "many": "بقي {count} يومًا · تنتهي {date}",
+            "other": "بقي {count} يوم · تنتهي {date}"
+          },
+          "tomorrow": "تنتهي التجربة غدًا",
+          "today": "تنتهي التجربة اليوم",
+          "grace": "انتهت التجربة · البداية من {date}"
+        },
+        "choose": "اختيار البرنامج",
+        "view": "عرض الاشتراك",
+        "hide": "إخفاء لمدة 3 أيام",
+        "managedBy": "يديره {name}",
+        "recap": {
+          "title": "تجربتك",
+          "transactions": {
+            "zero": "{count} حركة مسجّلة",
+            "one": "حركة واحدة مسجّلة",
+            "two": "حركتان مسجّلتان",
+            "few": "{count} حركات مسجّلة",
+            "many": "{count} حركة مسجّلة",
+            "other": "{count} حركة مسجّلة"
+          },
+          "allocations": {
+            "zero": "{count} رقم تخصيص",
+            "one": "رقم تخصيص واحد",
+            "two": "رقما تخصيص",
+            "few": "{count} أرقام تخصيص",
+            "many": "{count} رقم تخصيص",
+            "other": "{count} رقم تخصيص"
+          },
+          "hours": {
+            "zero": "نحو {count} ساعة وُفّرت",
+            "one": "نحو ساعة وُفّرت",
+            "two": "نحو ساعتين وُفّرتا",
+            "few": "نحو {count} ساعات وُفّرت",
+            "many": "نحو {count} ساعة وُفّرت",
+            "other": "نحو {count} ساعة وُفّرت"
+          },
+          "minutes": {
+            "zero": "نحو {count} دقيقة وُفّرت",
+            "one": "نحو دقيقة وُفّرت",
+            "two": "نحو دقيقتين وُفّرتا",
+            "few": "نحو {count} دقائق وُفّرت",
+            "many": "نحو {count} دقيقة وُفّرت",
+            "other": "نحو {count} دقيقة وُفّرت"
+          }
+        },
+        "starter": {
+          "title": "على برنامج البداية",
+          "allocation_api": "أرقام التخصيص يدويًا",
+          "businesses": "{used} ملفات تجارية ← {cap}",
+          "partners": "{used} شركاء ← {cap}",
+          "documents": "{used} مستندًا في الشهر ← {cap}",
+          "scans": "{used} مسحًا في الشهر ← {cap}",
+          "ai_reads": "{used} قراءة بالذكاء الاصطناعي في الشهر ← {cap}",
+          "kept": "لن يُحذف أي شيء."
+        }
       },
       "gate": {
         "label": "برنامج اشتراكك",
@@ -2629,6 +2711,11 @@
       "copied": "تم النسخ",
       "failed": "تعذّر النسخ. حدّد العنوان وانسخه بنفسك."
     },
+    "emptyGuide": {
+      "hide": "إخفاء الدليل",
+      "hidden": "أُخفي",
+      "undo": "تراجع"
+    },
     "guide": {
       "open": "الدليل",
       "done": "تم",
@@ -2765,7 +2852,9 @@
         "partners": "الشركاء",
         "pilotEnding": "تجارب تنتهي",
         "moments": "اللحظات",
-        "productNews": "أخبار المنتج"
+        "productNews": "أخبار المنتج",
+        "support": "الرسائل",
+        "supportCount": "الرسائل · {count}"
       },
       "moments": {
         "listLabel": "اللحظات",
@@ -3419,6 +3508,121 @@
           "mailer-off": "البريد متوقف",
           "bad-month": "شهر غير صالح",
           "none": "لم يُرسل شيء"
+        }
+      },
+      "support": {
+        "filterLabel": "عرض",
+        "filter": {
+          "all": "الكل",
+          "mine": "لي",
+          "unassigned": "بلا مسؤول",
+          "p1": "P1"
+        },
+        "closedFilter": "المغلقة",
+        "empty": "لا شيء هنا.",
+        "listLabel": "الرسائل",
+        "unassigned": "بلا مسؤول",
+        "replyBy": "الرد حتى {when}",
+        "late": "متأخرة {hours} س {minutes} د",
+        "left": "باقي {hours} س {minutes} د",
+        "closedWith": "مغلقة · {outcome}",
+        "status": {
+          "open": "مفتوحة",
+          "waiting_on_person": "بانتظار الشخص",
+          "closed": "مغلقة"
+        },
+        "outcome": {
+          "product_fix": "أُصلح في المنتج",
+          "guide": "كُتب دليل",
+          "answer": "أُجيب"
+        },
+        "thread": "رسالة",
+        "facts": "التفاصيل",
+        "statusLabel": "الحالة",
+        "replyByLabel": "الرد حتى",
+        "owner": "المسؤول",
+        "take": "خذها",
+        "unassign": "اتركها",
+        "priority": "الأولوية",
+        "notSaved": "لم يُحفظ.",
+        "unverified": "المرسل غير مؤكَّد",
+        "incident": "إجراء الحوادث",
+        "conversation": "المحادثة",
+        "system": "النظام",
+        "note": "ملاحظة",
+        "write": "كتابة",
+        "reply": "ردّ",
+        "savedReplies": "ردود محفوظة",
+        "message": "الرسالة",
+        "send": "إرسال",
+        "addNote": "أضف ملاحظة",
+        "notSent": "لم تُرسل.",
+        "sent": "أُرسلت في التطبيق وبالبريد",
+        "closeAsk": "إغلاق…",
+        "howEnded": "كيف انتهت؟",
+        "closeConfirm": "أغلق الرسالة",
+        "reopen": "أعد فتحها",
+        "context": "السياق",
+        "contextRemoved": "أزالها الشخص",
+        "ctx": {
+          "route": "الشاشة",
+          "screen": "اسم الشاشة",
+          "plan": "الخطة",
+          "locale": "اللغة",
+          "platform": "المنصة",
+          "appVersion": "رقم الإصدار",
+          "lastErrorId": "الخطأ",
+          "lastRequestIds": "الطلبات",
+          "guideId": "الدليل"
+        },
+        "account": "الحساب",
+        "name": "الاسم",
+        "email": "البريد",
+        "created": "أُنشئ",
+        "profiles": "الملفات",
+        "openAccount": "افتح الحساب",
+        "lang": {
+          "ar": "العربية",
+          "en": "الإنجليزية",
+          "he": "العبرية"
+        },
+        "removeReply": "احذف {title}",
+        "remove": "احذف",
+        "replyTitle": "العنوان",
+        "add": "أضف",
+        "settings": {
+          "title": "إعدادات الدعم",
+          "days": "أيام العمل",
+          "start": "يبدأ",
+          "end": "ينتهي",
+          "holidays": "العطل",
+          "replyName": "الاسم على الردود",
+          "name": {
+            "team": "الفريق",
+            "first_name": "الاسم الأول",
+            "full_name": "الاسم الكامل"
+          },
+          "cost": "كلفة الساعة (₪)",
+          "save": "احفظ",
+          "saved": "حُفظ"
+        },
+        "yourName": "اسمك على الردود",
+        "yourNameSave": "احفظ",
+        "draft": {
+          "button": "مسودة",
+          "pending": "جارٍ كتابة المسودة…",
+          "limited": "مسودة واحدة في الدقيقة.",
+          "failed": "المسودة غير متاحة. حاول مرة أخرى.",
+          "refusedAs": "لا مسودة: {reason}.",
+          "sources": "المصادر:",
+          "refused": {
+            "money_amount": "مبالغ",
+            "tax_advice": "نصيحة ضريبية",
+            "refund": "استرداد",
+            "account_change": "تغيير في الحساب",
+            "legal": "سؤال قانوني",
+            "no_source": "لا دليل يغطيها"
+          }
         }
       }
     },
@@ -5193,7 +5397,9 @@
           "window": "لم يعد ممكنًا تغيير تجارب البرنامج التجريبي.",
           "otherGrant": "فترة مجانية أخرى تغطي هذا العميل."
         }
-      }
+      },
+      "search": "اسم، رقم، هوية أو هاتف",
+      "lookingUp": "نبحث برقم الهوية…"
     },
     "accountantChannel": {
       "code": {
@@ -5392,7 +5598,10 @@
         "reference": "المرجع",
         "leftAfter": "المتبقي بعد هذه الدفعة",
         "submit": "تسجيل دفعة",
-        "recorded": "سُجّلت الدفعة · المتبقي {amount}"
+        "recorded": "سُجّلت الدفعة · المتبقي {amount}",
+        "receipt": "الإيصال",
+        "receiptChoose": "رفع",
+        "receiptRemove": "إزالة"
       },
       "edit": {
         "action": "تعديل",
@@ -6413,6 +6622,7 @@
         "many": "ينقص {count} إيصالًا",
         "other": "ينقص {count} إيصال"
       },
+      "needsReceiptPer": "إيصالات ناقصة: {counts}",
       "select": {
         "all": "تحديد الكل",
         "row": "تحديد السطر",
@@ -6934,7 +7144,10 @@
         "label": "أقسام الدخل",
         "owed": "المستحق",
         "invoices": "الفواتير",
-        "invoicesCount": "الفواتير · {count}"
+        "invoicesCount": "الفواتير · {count}",
+        "received": "المستلَم",
+        "toIssue": "للإصدار",
+        "documents": "المستندات"
       },
       "view": {
         "label": "عرض",
@@ -7224,6 +7437,202 @@
         "not_accepted": "لم تُقبل"
       },
       "item": "فاتورة {number}"
+    },
+    "special": {
+      "label": "ميزات خاصة",
+      "exchange": {
+        "name": "صرف العملات",
+        "sub": "سجّل صرف عملة بسعر البنك"
+      },
+      "groups": {
+        "name": "المجموعات",
+        "sub": "اجمع مصاريف رحلة أو مشروع في مكان واحد"
+      }
+    },
+    "support": {
+      "team": "دعم متابعة",
+      "ask": {
+        "title": "اطلب المساعدة",
+        "topic": "عن شو بدك تسأل؟",
+        "message": "رسالتك",
+        "placeholder": "اكتب رسالتك",
+        "email": "بريدك الإلكتروني",
+        "emailInvalid": "تحقّق من البريد",
+        "changeTopic": "غيّر الموضوع",
+        "back": "رجوع",
+        "send": "إرسال",
+        "sending": "جارٍ الإرسال"
+      },
+      "cat": {
+        "signin": "الدخول للحساب",
+        "money": "مبالغ لا تبدو صحيحة",
+        "tax_authority": "سلطة الضرائب",
+        "security": "أمان الحساب",
+        "how_to": "كيف أعمل…",
+        "billing": "الاشتراك والدفع",
+        "idea": "فكرة أو اقتراح",
+        "other": "شيء آخر"
+      },
+      "context": {
+        "line": "مرفق: الشاشة والخطة ورقم الإصدار",
+        "lineGuide": "مرفق: الدليل والشاشة والخطة ورقم الإصدار",
+        "lineError": "مرفق: الشاشة والخطأ والخطة ورقم الإصدار",
+        "lineSignedOut": "مرفق: اللغة ورقم الإصدار",
+        "remove": "إزالة",
+        "removed": "لا شيء مرفق",
+        "undo": "تراجع",
+        "detailsTitle": "ما يُرسل مع رسالتك",
+        "detail": {
+          "screen": "الشاشة",
+          "plan": "الخطة",
+          "version": "رقم الإصدار",
+          "error": "الخطأ",
+          "guide": "الدليل",
+          "language": "اللغة"
+        }
+      },
+      "received": {
+        "title": "وصلتنا رسالتك",
+        "replyBy": "الرد حتى {when}",
+        "byEmail": "بالبريد إلى {email}",
+        "questions": "أسئلتك",
+        "done": "تم"
+      },
+      "when": {
+        "today": "اليوم {time}",
+        "tomorrow": "بكرا {time}",
+        "weekday": "{day} {time}",
+        "date": "{day} {time}",
+        "yesterday": "أمس"
+      },
+      "err": {
+        "send": "لم تُرسل.",
+        "offline": "لم تُرسل. أنت غير متصل.",
+        "retry": "أعد المحاولة",
+        "rate": "رسائل كثيرة. حاول الساعة {time}",
+        "turnstile": "فشل التحقق. حاول مرة أخرى",
+        "body": "اكتب رسالتك",
+        "load": "تعذّر التحميل."
+      },
+      "questions": {
+        "title": "أسئلتك",
+        "more": "المزيد",
+        "unread": "ردّ جديد"
+      },
+      "state": {
+        "replied": "ردّ دعم متابعة",
+        "repliedBy": "ردّ {name}",
+        "closed": "مغلقة"
+      },
+      "thread": {
+        "reply": "ردّ",
+        "askAgain": "اسأل من جديد",
+        "you": "أنت"
+      },
+      "system": {
+        "attachmentDropped": "المرفقات لا تُحفظ مع الرسائل."
+      },
+      "banner": {
+        "ask": "اطلب المساعدة",
+        "saveFailed": "لم يُحفظ."
+      }
+    },
+    "listFilters": {
+      "supplier": "المورّد",
+      "from": "من",
+      "to": "إلى",
+      "clear": "مسح",
+      "none": "—"
+    },
+    "paidHow": {
+      "question": "كيف دُفعت؟",
+      "unpaid": "لم تُدفع بعد",
+      "nowBill": "صارت فاتورة · تستحق في {date}",
+      "errors": {
+        "generic": "تعذّر تحويلها إلى فاتورة",
+        "NOT_A_BUSINESS": "الفواتير للملفات التجارية",
+        "FROM_STATEMENT": "دُفعت عبر كشف حساب",
+        "LINKED_TO_CUSTOMER": "ليس للفاتورة زبون",
+        "MONTH_CLOSED": "هذا الشهر مُغلق",
+        "VENDOR_REQUIRED": "أضف المورّد أولاً",
+        "DUE_BEFORE_ISSUE": "الاستحقاق قبل تاريخ الفاتورة"
+      },
+      "asLast": "مثل المرة الماضية"
+    },
+    "paymentAccounts": {
+      "card": "بطاقة",
+      "account": "حساب",
+      "addCard": "إضافة بطاقة",
+      "addBank": "إضافة حساب",
+      "add": "إضافة",
+      "last4": "آخر 4 أرقام",
+      "bankCode": "رمز البنك",
+      "name": "الاسم",
+      "change": "تغيير",
+      "default": "الافتراضية",
+      "edit": "تعديل",
+      "archive": "أرشفة",
+      "asLast": "مثل المرة الماضية",
+      "intoWord": "إلى",
+      "errors": {
+        "tail": "آخر 4 أرقام فقط",
+        "labelNumber": "آخر 4 أرقام فقط",
+        "label": "حتى 40 حرفًا",
+        "bankCode": "من 1 إلى 3 أرقام",
+        "duplicate": "مضاف مسبقًا",
+        "generic": "تعذّر الحفظ"
+      },
+      "whichCard": "أي بطاقة؟",
+      "whichAccount": "أي حساب؟",
+      "oneOfMine": "إحدى بطاقاتي"
+    },
+    "taxIdentity": {
+      "title": "تفاصيل المصلحة",
+      "type": "نوع المصلحة",
+      "later": "لاحقًا",
+      "show": "إظهار",
+      "hide": "إخفاء",
+      "reload": "إعادة التحميل",
+      "offline": "غير متصل",
+      "types": {
+        "LICENSED": "مشتغل مرخّص",
+        "EXEMPT": "مشتغل معفى",
+        "COMPANY": "شركة",
+        "PARTNERSHIP": "شراكة",
+        "NONPROFIT": "جمعية"
+      },
+      "track": {
+        "title": "مسار ضريبة الدخل",
+        "REGULAR": "عادي",
+        "REGULAR_line": "ضريبة على الربح بعد المصاريف · تقرير سنوي كامل",
+        "SMALL_BUSINESS": "صاحب مصلحة صغيرة",
+        "SMALL_BUSINESS_line": "دخل صغير، بلا موظفين · بلا تقرير سنوي كامل",
+        "COMPANY": "شركة"
+      },
+      "legalName": "الاسم القانوني",
+      "tradeName": "الاسم التجاري",
+      "companyNumber": "رقم الشركة (ח.פ.)",
+      "idNumber": "رقم الهوية",
+      "withholdingFile": "ملف الخصومات",
+      "vatFile": "ملف ضريبة القيمة المضافة",
+      "diffVat": "ملف ضريبة مختلف",
+      "vatOrCompany": "رقم المشتغل أو رقم الشركة",
+      "changedByAccountant": "غيّره المحاسب",
+      "notSaved": "لم يُحفَظ.",
+      "changedElsewhere": "تغيّر في مكان آخر.",
+      "saved": "تم الحفظ",
+      "errors": {
+        "TAX_ID_INVALID": "رقم غير صحيح",
+        "ID_NUMBER_INVALID": "رقم هوية غير صحيح",
+        "WITHHOLDING_FILE_INVALID": "9 أرقام",
+        "FIELD_NOT_FOR_TYPE": "لا يناسب نوع المصلحة",
+        "ISSUER_FIELD_REQUIRED": "مطلوب للفوترة",
+        "unusual": "يبدأ عادةً بالرقم 9"
+      },
+      "prompt": {
+        "choose": "اختر واحدًا",
+        "save": "حفظ"
+      }
     }
   }
 }

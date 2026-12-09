@@ -61,7 +61,7 @@ describe('the card ⋯ menu (MUT-503 DR5)', () => {
     const menu = screen.getByRole('menu');
     expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Open', 'Move to profile…']);
     await user.click(within(menu).getByRole('menuitem', { name: 'Move to profile…' }));
-    expect(locationOf(router)).toBe(`${gallery}?move=${R1}`);
+    expect(locationOf(router)).toBe(`/p/${ORG_B}/expenses?view=review&move=${R1}`);
     expect(await screen.findByRole('dialog', { name: 'Move receipt' })).toBeInTheDocument();
   });
 
@@ -89,7 +89,7 @@ describe('the card ⋯ menu (MUT-503 DR5)', () => {
     const menu = screen.getByRole('menu');
     expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Open', 'Move with its expense…']);
     await user.click(within(menu).getByRole('menuitem', { name: 'Move with its expense…' }));
-    expect(locationOf(router)).toBe(`${gallery}?status=filed&moveExpense=e0000000-0000-4000-8000-000000000001`);
+    expect(locationOf(router)).toBe(`/p/${ORG_B}/expenses?view=review&status=filed&moveExpense=e0000000-0000-4000-8000-000000000001`);
   });
 
   it('on a profile the person doesn\'t own, a Filed card offers no Move with its expense (MUT-589, Basel 2026-11-12)', async () => {
@@ -132,7 +132,7 @@ describe('the Move drawer (MUT-503 DR3, DR6, AC2)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Move to Noor Design Studio' }));
     expect(await screen.findByText('Moved to Noor Design Studio')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Move receipt' })).toBeNull());
-    expect(locationOf(router)).toBe(gallery);
+    expect(locationOf(router)).toBe(`/p/${ORG_B}/expenses?view=review`);
     await waitFor(() => expect(api.calls.filter((c) => c.method === 'GET' && c.url.pathname === '/v1/receipts/counts' && c.headers.get('X-Mutaba3a-Profile') === ORG_B).length).toBeGreaterThan(1));
     await user.click(screen.getByRole('button', { name: 'Open' }));
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses/receipts/${R1}`));

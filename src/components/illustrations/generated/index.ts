@@ -255,6 +255,8 @@ import { StatementLayoutClientRtlScene } from './StatementLayoutClientRtlScene';
 import { StatementLayoutClientSelectedRtlScene } from './StatementLayoutClientSelectedRtlScene';
 import { StatementLayoutClientSelectedScene } from './StatementLayoutClientSelectedScene';
 import { StatementLayoutClientScene } from './StatementLayoutClientScene';
+import { SupportSentRtlScene } from './SupportSentRtlScene';
+import { SupportSentScene } from './SupportSentScene';
 import { TipInviteAccountantRtlScene } from './TipInviteAccountantRtlScene';
 import { TipInviteAccountantScene } from './TipInviteAccountantScene';
 import { TipScanRtlScene } from './TipScanRtlScene';
@@ -517,6 +519,8 @@ export const SCENE_ART = {
   'statement-layout-client-selected-rtl': StatementLayoutClientSelectedRtlScene,
   'statement-layout-client-selected': StatementLayoutClientSelectedScene,
   'statement-layout-client': StatementLayoutClientScene,
+  'support-sent-rtl': SupportSentRtlScene,
+  'support-sent': SupportSentScene,
   'tip-invite-accountant-rtl': TipInviteAccountantRtlScene,
   'tip-invite-accountant': TipInviteAccountantScene,
   'tip-scan-rtl': TipScanRtlScene,

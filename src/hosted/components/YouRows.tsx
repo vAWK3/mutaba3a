@@ -38,13 +38,15 @@ interface RowButtonProps {
   tone?: 'danger' | 'action';
   /** MUT-1389: a profile row in the chip's sheet, which the arrow keys walk. */
   profileRow?: boolean;
+  /** MUT-1384: a row's own state class (an unread question is bold). */
+  className?: string;
 }
 
-export function RowButton({ label, sub, lead, tail, onClick, disabled, inert, current, tone, profileRow }: RowButtonProps) {
+export function RowButton({ label, sub, lead, tail, onClick, disabled, inert, current, tone, profileRow, className }: RowButtonProps) {
   return (
     <button
       type="button"
-      className={`hp-you-row press${tone ? ` hp-you-row--${tone}` : ''}`}
+      className={`hp-you-row press${tone ? ` hp-you-row--${tone}` : ''}${className ? ` ${className}` : ''}`}
       aria-current={current || undefined}
       aria-disabled={inert || undefined}
       data-profile-row={profileRow || undefined}

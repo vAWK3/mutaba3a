@@ -11,7 +11,7 @@ import { basisPointsToPercent } from '../../lib/expenseVat';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
 import { Drawer } from '../Drawer';
-import { AlertIcon } from '../Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { InPlaceConfirm, useConfirmStep } from '../InPlaceConfirm';
 import { Scene } from '../Scene';
 import { useToast } from '../Toast';
@@ -60,7 +60,7 @@ export function BillDrawer({ profile, billId, pane, canWrite, readOnly, onPane, 
     return (
       <Drawer title={t('hosted.bills.tab')} onClose={onClose} closeLabel={t('common.close')}>
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(gone ? 'hosted.bills.errors.gone' : 'hosted.bills.errors.unreachable')}</span>
         </div>
         {!gone && (
@@ -216,7 +216,7 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, paidSp
       {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(banner)}</span>
         </div>
       )}

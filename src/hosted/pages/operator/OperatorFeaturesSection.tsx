@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { api, ApiError, apiErrorReason, type OperatorAccount } from '../../api/client';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { RowGroup, RowSwitch } from '../../components/YouRows';
 import { patchOperatorAccount } from '../../data/operatorQueries';
 import { formatInstant } from '../../format/dates';
@@ -107,7 +107,7 @@ function FeatureRow({ account, feature, stepUpUntil }: { account: OperatorAccoun
 function Refusal({ text }: { text: string }) {
   return (
     <div className="hp-banner hp-banner-error" role="alert">
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <span>{text}</span>
     </div>
   );

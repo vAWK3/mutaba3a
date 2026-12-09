@@ -122,6 +122,8 @@ export type AppEnv = {
     ownerInvites: boolean;
     /** MUT-992 (app-shell.ts, from PAYROLL): whether /v1/me names `payroll` in features for an owner or an accountant. */
     payroll: boolean;
+    /** MUT-1406 (app-shell.ts, from CLIENT_IDENTITY): whether /v1/me carries `taxIdentityState` and `client_identity`. */
+    clientIdentity: boolean;
     /** MUT-1060 (app-shell.ts, from BOOKS_CHECK): whether /v1/me carries `booksCheck`. */
     booksCheck: boolean;
     /** MUT-1224 (app-shell.ts, from MOMENTS_ENGINE): whether /v1/me names `moments` in features (clients use the arbiter). */
@@ -136,6 +138,11 @@ export type AppEnv = {
     invoiceCopies: boolean;
     /** MUT-1240 (app-shell.ts, from SUPPORT_DESK_ENABLED): /v1/me names `support` in features. */
     supportDesk: boolean;
+    /**
+     * MUT-1456 (app-shell.ts, from PROJECTS_V2, ADR-475): /v1/me names `projects_v2` in features, so the portal and the
+     * phone switch to projects together, and /v1/expense-groups* answers 410 GONE_USE_PROJECTS.
+     */
+    projectsV2: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */

@@ -84,7 +84,7 @@ test('Needs receipt lists entries from a statement; No receipt takes one off wit
     await expect(group).toContainText('SUPER-PHARM');
     await expect(group).not.toContainText('45');
     await group.getByRole('link', { name: /See all|Needs receipt/ }).first().click();
-    await expect(page).toHaveURL(/\/expenses\/needs-receipt$/);
+    await expect(page).toHaveURL(/\/expenses\?view=needs$/);
   });
 
   await step('No receipt removes the entry and Undo brings it back', async () => {
@@ -101,7 +101,7 @@ test('With statements off on the server, Spent has no Statements tab', { tag: '@
   const api = new StatementsApi({ off: true });
   await step('Open Spent', async () => {
     await api.open(page, SPENT);
-    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Expenses' })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Receipts' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Statements' })).toHaveCount(0);
   });
 });

@@ -28,6 +28,8 @@ export interface ApiShellDependencies {
   ownerInvites?: boolean;
   /** MUT-992 (PAYROLL): whether /v1/me may name `payroll` in features. Absent = off (the portal's local mode). */
   payroll?: boolean;
+  /** MUT-1406 (CLIENT_IDENTITY): whether /v1/me carries `taxIdentityState` and `client_identity`. Absent = off (the portal's local mode). */
+  clientIdentity?: boolean;
   /** MUT-1060 (BOOKS_CHECK): whether /v1/me carries `booksCheck`. Absent = off (the portal's local mode). */
   booksCheck?: boolean;
   /** MUT-1224 (MOMENTS_ENGINE): whether /v1/me names `moments` in features. Absent = off (the portal's local mode). */
@@ -38,6 +40,8 @@ export interface ApiShellDependencies {
   invoiceCopies?: boolean;
   /** MUT-1240 (SUPPORT_DESK_ENABLED): whether /v1/me names `support` in features. Absent = off (the portal's local mode). */
   supportDesk?: boolean;
+  /** MUT-1456 (PROJECTS_V2): projects replace expense groups for the clients. */
+  projectsV2?: boolean;
   /** MUT-565 (ACCOUNTANT_PLAN): the client-books cap. Absent = off, no cap. */
   accountantPlan?: AccountantPlanConfig;
   /** MUT-710 (D10, TWO_FACTOR_ISSUING_GATE_ENABLED): whether issuing needs two-step sign-in. Absent = off. */
@@ -104,11 +108,13 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('accountantAccess', deps.accountantAccess ?? false);
     c.set('ownerInvites', deps.ownerInvites ?? false);
     c.set('payroll', deps.payroll ?? false);
+    c.set('clientIdentity', deps.clientIdentity ?? false);
     c.set('booksCheck', deps.booksCheck ?? false);
     c.set('moments', deps.moments ?? false);
     c.set('invoiceInbox', deps.invoiceInbox ?? 'off');
     c.set('invoiceCopies', deps.invoiceCopies ?? false);
     c.set('supportDesk', deps.supportDesk ?? false);
+    c.set('projectsV2', deps.projectsV2 ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);
     // MUT-447 (review): a handled failure inside a partial answer is logged and reported like an unhandled one, so it
     // leaves a trace even where the reporter is a no-op (local mode, tests).

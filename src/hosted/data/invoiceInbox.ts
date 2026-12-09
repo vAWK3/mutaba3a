@@ -436,7 +436,7 @@ export function entryLinkOf(profileId: string, outcome: IncomeInvoice['outcome']
   if (!outcome) return null;
   if (outcome.receiptId) return { to: `/p/${profileId}/expenses/receipts/${outcome.receiptId}`, search: {} };
   const owedFirst = outcome.action === 'credit' || docType === 'TAX_INVOICE' || docType === 'CREDIT_NOTE' || !outcome.paymentId;
-  if (owedFirst && outcome.receivableId) return { to: `/p/${profileId}/receivables`, search: { income: outcome.receivableId } };
-  if (outcome.paymentId) return { to: `/p/${profileId}/payments`, search: { payment: outcome.paymentId } };
+  if (owedFirst && outcome.receivableId) return { to: `/p/${profileId}/owed`, search: { income: outcome.receivableId } };
+  if (outcome.paymentId) return { to: `/p/${profileId}/owed`, search: { view: 'received', payment: outcome.paymentId } };
   return null;
 }

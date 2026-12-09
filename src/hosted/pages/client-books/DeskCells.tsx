@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Badge, type BadgeVariant } from '../../../components/ui/Badge';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { Pill, PillKind } from './deskRules';
@@ -16,6 +17,21 @@ export function DeskPill({ pill }: { pill: Pill }) {
       {t(`hosted.desk.pill.${pill.kind}`, { count: pill.days ?? 0 })}
     </Badge>
   );
+}
+
+/** MUT-1408: the matched value under a client's name, for a field with no column of its own (never repeats a column that is lit). */
+export function MatchHint({ value }: { value: string | null }) {
+  if (!value) return null;
+  return (
+    <div className="hp-muted hp-desk-hint" data-testid="desk-match-hint">
+      <bdi dir="auto">{value}</bdi>
+    </div>
+  );
+}
+
+/** MUT-1408: a cell's text, lit when the search matched this field. */
+export function Lit({ on, children }: { on: boolean; children: ReactNode }) {
+  return on ? <mark className="hp-desk-hit">{children}</mark> : <>{children}</>;
 }
 
 /** A count in a number column: a dot for none, so only real numbers draw the eye. */

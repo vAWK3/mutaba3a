@@ -2,6 +2,8 @@ import { addDays, isIsoDate, todayIn, type IsoDate } from '../dates.js';
 import { prefetchRates, type FxHistoryDeps, type FxPair } from '../fx-history.js';
 import { SUPPORTED_CURRENCIES, type Currency } from '../money.js';
 import type { BooksCheckSnapshotRows, ExpenseReceiptRecord, LedgerStore, Organization } from '../repositories/ports.js';
+import { isBusinessProfile } from '../personal-profile.js';
+import { taxIdentityStateOf } from '../tax-identity/service.js';
 import { monthsBack } from './rules/r4-no-receipt.js';
 import type { SnapExpense, SnapReceipt, Snapshot } from './types.js';
 
@@ -58,10 +60,8 @@ export function snapReceipt(r: ExpenseReceiptRecord): SnapReceipt {
   };
 }
 
-/** A business profile (R4, R7's VAT): not a person's personal profile. */
-export function isBusinessProfile(organization: Organization): boolean {
-  return organization.personalOwnerUserId === null && organization.profileType !== 'PERSONAL';
-}
+/** A business profile (R4, R7's VAT): personal-profile.ts's rule, re-exported where the Books check always read it. */
+export { isBusinessProfile };
 
 export function boundsFor(today: IsoDate, now: Date) {
   const expensesFrom = monthsBack(today, SNAPSHOT_MONTHS);
@@ -89,7 +89,7 @@ export function widenBounds(bounds: ReturnType<typeof boundsFor>, receipts: Read
 }
 
 /** The pure snapshot from the rows (no FX yet): exported so the fixtures and the real-data check build it the same way. */
-export function snapshotFromRows(organization: Organization, rows: BooksCheckSnapshotRows, today: IsoDate, dismissals: ReadonlyArray<{ subjectKey: string; dataFingerprint: string }>): Snapshot {
+export function snapshotFromRows(organization: Organization, rows: BooksCheckSnapshotRows, today: IsoDate, dismissals: ReadonlyArray<{ subjectKey: string; dataFingerprint: string }>, taxIdentityOpen = false): Snapshot {
   const receipts = rows.receipts.map(snapReceipt);
   const receiptIdsByExpense = new Map<string, string[]>();
   for (const r of receipts) if (r.expenseId) receiptIdsByExpense.set(r.expenseId, [...(receiptIdsByExpense.get(r.expenseId) ?? []), r.id]);
@@ -113,6 +113,7 @@ export function snapshotFromRows(organization: Organization, rows: BooksCheckSna
   return {
     organizationId: organization.id,
     business: isBusinessProfile(organization),
+    taxIdentityOpen,
     today,
     receipts,
     expenses,
@@ -139,19 +140,26 @@ export function fxPairsNeeded(snapshot: Snapshot): FxPair[] {
   return [...pairs.values()];
 }
 
+/** MUT-1409 (R9): CLIENT_IDENTITY on and the business profile's type is still Later or unasked (the state /v1/me shows). */
+async function taxIdentityOpenOf(taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null, organization: Organization): Promise<boolean> {
+  if (!taxIdentities || !isBusinessProfile(organization)) return false;
+  const state = (await taxIdentities.statesOf([organization.id])).get(organization.id);
+  return taxIdentityStateOf(state) !== 'ANSWERED';
+}
+
 export interface LoadedSnapshot {
   snapshot: Snapshot;
   fxSkipped: number;
 }
 
 /** Reads the profile, then fetches its FX pairs (when `fx` is given) before the engine runs. */
-export async function loadSnapshot(store: Pick<LedgerStore, 'booksCheck'>, organization: Organization, now: Date, fx: FxHistoryDeps | null): Promise<LoadedSnapshot> {
+export async function loadSnapshot(store: Pick<LedgerStore, 'booksCheck'>, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null): Promise<LoadedSnapshot> {
   const today = todayIn(organization.timezone, now);
   const bounds = boundsFor(today, now);
   const [first, dismissals] = await Promise.all([store.booksCheck.snapshot(organization.id, bounds), store.booksCheck.dismissals(organization.id)]);
   const wider = widenBounds(bounds, first.receipts.map(snapReceipt));
   const rows = wider === bounds ? first : await store.booksCheck.snapshot(organization.id, wider);
-  const snapshot = snapshotFromRows(organization, rows, today, dismissals);
+  const snapshot = snapshotFromRows(organization, rows, today, dismissals, await taxIdentityOpenOf(taxIdentities, organization));
   const pairs = fxPairsNeeded(snapshot);
   if (!fx || pairs.length === 0) return { snapshot, fxSkipped: fx ? 0 : pairs.length };
   const { rates, missing } = await prefetchRates(fx, pairs);

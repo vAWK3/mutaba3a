@@ -2,7 +2,7 @@ import { z } from '@hono/zod-openapi';
 import { SUPPORT_BODY_MAX } from '../support/service.js';
 import { SUPPORT_CATEGORIES, SUPPORT_PRIORITIES } from '../support/priority.js';
 import { SUPPORT_CHANNELS, SUPPORT_OUTCOMES, SUPPORT_STATUSES } from '../support/records.js';
-import { SUPPORT_REPLY_NAMES } from '../support/settings.js';
+import { SUPPORT_REPLY_NAMES, SUPPORT_RETENTION_FLOOR_MONTHS } from '../support/settings.js';
 
 /** MUT-1240 (epic MUT-1238, ADR-470): the support desk's request and response shapes. */
 const Category = z.enum(SUPPORT_CATEGORIES).openapi('SupportCategory');
@@ -95,6 +95,7 @@ const OperatorThreadSummary = {
   firstReplyAt: Iso.nullable(),
   lastMessageAt: Iso,
   incidentLink: z.string().nullable(),
+  unverifiedSender: z.boolean().openapi({ description: 'MUT-1242: opened by mail whose sender did not match the thread its reply address belongs to. Additive since 1.330.0-mut1242.' }),
   createdAt: Iso,
 };
 
@@ -145,7 +146,7 @@ export const SupportSettingsSchema = z
     endMinute: minuteOfDay,
     holidays: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(366),
     replyName: z.enum(SUPPORT_REPLY_NAMES).openapi({ description: '`team` (default): people see the team’s name on every staff reply; `first_name` / `full_name`: the staff member’s.' }),
-    retentionMonths: z.number().int().min(1).max(120).openapi({ description: 'Threads are kept this many months after their last message (default 24).' }),
+    retentionMonths: z.number().int().min(SUPPORT_RETENTION_FLOOR_MONTHS).max(120).openapi({ description: `Threads are kept this many months after their last message (default 24, at least ${SUPPORT_RETENTION_FLOOR_MONTHS}).` }),
     screenshotRetentionMonths: z.number().int().min(1).max(120).openapi({ description: 'Screenshots on a thread are kept this many months (default 12).' }),
     hourlyCostMinor: z.number().int().min(0).max(10_000_000),
     updatedAt: Iso.nullable(),
@@ -181,3 +182,45 @@ export const SupportDraftSchema = z
     locale: z.enum(['ar', 'en', 'he']),
   })
   .openapi('SupportDraft');
+
+/** MUT-1246 (ADR-478): the support numbers. Counts, percentages and minutes only: no message text, no name, no address. */
+const LocalDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const SupportMetricsQuerySchema = z.object({
+  from: LocalDate.optional().openapi({ param: { name: 'from', in: 'query' }, description: 'First local day (the desk’s time zone), included. Default: 27 days before `to`.' }),
+  to: LocalDate.optional().openapi({ param: { name: 'to', in: 'query' }, description: 'Last local day, included. Default: today.' }),
+});
+
+export const SupportMetricsSchema = z
+  .object({
+    from: LocalDate,
+    to: LocalDate,
+    timezone: z.string(),
+    opened: z.object({
+      total: z.number().int(),
+      byChannel: z.record(Channel, z.number().int()),
+      byCategory: z.record(Category, z.number().int()),
+    }),
+    firstReply: z.object({
+      measured: z.number().int().openapi({ description: 'Threads opened in the range that were answered or are past their reply-by time.' }),
+      withinPromise: z.number().int(),
+      withinPromisePercent: z.number().int().nullable(),
+    }),
+    p1MedianFirstReplyWorkingMinutes: z.number().int().nullable(),
+    p1Answered: z.number().int(),
+    outcomes: z.record(Outcome, z.number().int()).openapi({ description: 'Threads closed in the range, by outcome.' }),
+    topCategories: z.array(z.object({ category: Category, count: z.number().int() })).max(10),
+    activeCustomerMonths: z.number().openapi({ description: 'Active customers (payers holding a usage counter, as Operator › Usage counts them) summed over the range’s months, each weighted by its days in the range.' }),
+    threadsPerActiveCustomerPerMonth: z.number().nullable(),
+    staff: z.object({
+      replies: z.number().int(),
+      minutesPerReply: z.number().int().openapi({ description: 'A fixed 10 until time tracking exists.' }),
+      minutes: z.number().int(),
+      basis: z.literal('fixed_per_reply'),
+      hourlyCostMinor: z.number().int(),
+      costPerActiveCustomerMinor: z.number().int().nullable().openapi({ description: 'Agorot per active customer per month.' }),
+    }),
+  })
+  .openapi('SupportMetrics');
+
+/** What the weekly job did: the week it covered and how many operators it mailed. */
+export const SupportWeeklySummarySchema = z.object({ from: LocalDate, to: LocalDate, operators: z.number().int(), sent: z.number().int() }).openapi('SupportWeeklySummary');

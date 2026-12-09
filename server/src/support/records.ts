@@ -34,6 +34,10 @@ export interface SupportThreadRecord {
   nudgedAt: Date | null;
   lateNudgedAt: Date | null;
   incidentLink: string | null;
+  /** MUT-1242 (ADR-477): the SHA-256 of the reply token the latest staff reply mail carries; null = none valid. */
+  replyTokenHash: string | null;
+  /** MUT-1242: opened by mail whose From did not match the thread its token belongs to. */
+  unverifiedSender: boolean;
   closedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -47,14 +51,16 @@ export interface SupportMessageRecord {
   kind: SupportMessageKind;
   body: string;
   draftUsed: boolean;
+  /** MUT-1242: the Message-ID of the mail it came from (unique); null for everything written in the app. */
+  externalId: string | null;
   createdAt: Date;
 }
 
-export type NewSupportThread = Omit<SupportThreadRecord, 'id' | 'updatedAt' | 'firstReplyAt' | 'personSeenAt' | 'nudgedAt' | 'lateNudgedAt' | 'closedAt' | 'outcome' | 'ownerId' | 'status'>;
-export type NewSupportMessage = Omit<SupportMessageRecord, 'id' | 'threadId'>;
+export type NewSupportThread = Omit<SupportThreadRecord, 'id' | 'updatedAt' | 'firstReplyAt' | 'personSeenAt' | 'nudgedAt' | 'lateNudgedAt' | 'closedAt' | 'outcome' | 'ownerId' | 'status' | 'replyTokenHash' | 'unverifiedSender'> & { unverifiedSender?: boolean };
+export type NewSupportMessage = Omit<SupportMessageRecord, 'id' | 'threadId' | 'externalId'> & { externalId?: string | null };
 
 /** The thread fields a write may change (absent = unchanged; null = cleared). */
-export type SupportThreadPatch = Partial<Pick<SupportThreadRecord, 'status' | 'outcome' | 'ownerId' | 'priority' | 'replyBy' | 'firstReplyAt' | 'lastMessageAt' | 'personSeenAt' | 'nudgedAt' | 'lateNudgedAt' | 'closedAt'>>;
+export type SupportThreadPatch = Partial<Pick<SupportThreadRecord, 'status' | 'outcome' | 'ownerId' | 'priority' | 'replyBy' | 'firstReplyAt' | 'lastMessageAt' | 'personSeenAt' | 'nudgedAt' | 'lateNudgedAt' | 'closedAt' | 'replyTokenHash'>>;
 
 export interface SupportQueueFilter {
   /** Only threads this operator owns. */
@@ -82,6 +88,34 @@ export interface SupportStaffName {
   email: string;
 }
 
+/** MUT-1374: an operator the desk's alerts reach (an ACTIVE account with the operator mark). */
+export interface SupportOperator {
+  userId: string;
+  email: string;
+  locale: UserLocale;
+}
+
+export type SupportNudgeStage = 'due_soon' | 'late';
+
+/**
+ * MUT-1246 (ADR-478): what the support numbers read: dates, priorities and counts. No id, no text, no address, no name.
+ * `opened` = threads created in the range; `closedOutcomes` = the outcome of each thread closed in it; `staffReplies` =
+ * the staff `reply` messages (never a note) written in it.
+ */
+export interface SupportMetricThread {
+  createdAt: Date;
+  channel: SupportChannel;
+  category: SupportCategory;
+  priority: SupportPriorityLevel;
+  replyBy: Date;
+  firstReplyAt: Date | null;
+}
+export interface SupportMetricRows {
+  opened: SupportMetricThread[];
+  closedOutcomes: SupportOutcome[];
+  staffReplies: number;
+}
+
 export type SupportSettingsInput = Omit<SupportSettingsRecord, 'updatedAt'>;
 
 export interface SupportRepository {
@@ -89,6 +123,8 @@ export interface SupportRepository {
   getThread(id: string): Promise<SupportThreadRecord | null>;
   /** A person's own threads, latest message first; keyset after (lastMessageAt, id). */
   listMine(input: { userId: string; limit: number; after: { lastMessageAt: Date; id: string } | null }): Promise<SupportThreadRecord[]>;
+  /** MUT-1464 (ADR-479): true when any of the person's threads has a staff `reply` (never a note) after their last `personSeenAt`: one query. */
+  hasUnreadReply(userId: string): Promise<boolean>;
   /** The staff queue: reply-by ascending, then id. */
   queue(filter: SupportQueueFilter): Promise<SupportThreadRecord[]>;
   /** Oldest first. Without `includeNotes`, staff notes are left out (the person's view). */
@@ -106,4 +142,22 @@ export interface SupportRepository {
   /** The names staff replies show (plan D2). Unknown ids are left out. */
   staffNames(userIds: readonly string[]): Promise<SupportStaffName[]>;
   setSupportName(userId: string, name: string | null): Promise<void>;
+  /** MUT-1374: who the P1 alerts and unowned nudges go to. Sorted by email. */
+  operators(): Promise<SupportOperator[]>;
+  /** MUT-1374: open threads not yet nudged at one of the two stages (the sweep decides which, by the clock). */
+  nudgeCandidates(): Promise<SupportThreadRecord[]>;
+  /**
+   * MUT-1374: marks the stage's nudge sent, once: true for the one caller that found it unmarked on a still-open thread
+   * (`nudged_at`, `late_nudged_at`; a late claim also sets `nudged_at` when it was empty, so a late thread never gets a
+   * due-soon nudge after). Two overlapping runs never both nudge.
+   */
+  claimNudge(input: { threadId: string; stage: SupportNudgeStage; at: Date }): Promise<boolean>;
+  /** MUT-1242: the thread whose latest staff reply mail carries the token with this SHA-256, or null. */
+  byReplyTokenHash(hash: string): Promise<SupportThreadRecord | null>;
+  /** MUT-1242: whether a message from this Message-ID is already stored. */
+  externalIdSeen(externalId: string): Promise<boolean>;
+  /** MUT-1246: the support numbers' rows for the instants [from, to). */
+  metricRows(range: { from: Date; to: Date }): Promise<SupportMetricRows>;
+  /** MUT-1374: deletes the threads whose last message is older than `cutoff` (strictly), with their messages. Returns the count. */
+  purgeBefore(cutoff: Date): Promise<number>;
 }

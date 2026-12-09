@@ -4,7 +4,7 @@ import { useLanguage, useT } from '../../../lib/i18n/core';
 import { BlockingDialog } from '../../../components/ui/BlockingDialog';
 import { ApiError, api, type Me } from '../../api/client';
 import { LanguageSwitch, Wordmark } from '../../components/Brand';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { ME_KEY } from '../../session/me';
 import { useSignOut } from '../../session/useSignOut';
 import { SUPPORT_EMAIL, TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from '../../terms';
@@ -101,7 +101,7 @@ function TermsUpdateStep({ version: current, heading }: { version: string; headi
       <p className="hp-setup-lead">{t('hosted.terms.lead')}</p>
       {problem && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(problem === 'changed' ? 'hosted.terms.changed' : problem === 'signOutFailed' ? 'hosted.auth.signOutFailed' : 'hosted.terms.failed')}</span>
         </div>
       )}

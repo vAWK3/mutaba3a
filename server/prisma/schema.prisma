@@ -153,6 +153,10 @@ enum ReceivableStatus {
 enum PaymentMethod {
   CASH
   BANK
+  /// MUT-1448 (ADR-480): a card payment; additive.
+  CARD
+  /// MUT-1448 (ADR-480): a cheque; its details (number, bank, branch, maturity) arrive with MUT-1443.
+  CHEQUE
 }
 
 enum PaymentStatus {
@@ -229,6 +233,8 @@ model Organization {
   /// MUT-1296 (ADR-457): the business issues its invoices in another system (POS/ERP): no Issue offers, no To issue,
   /// the invoice inbox first. Only ever true on a BUSINESS profile (CHECK, raw SQL). Set by an owner or co-owner.
   issuesInvoicesElsewhere Boolean    @default(false)
+  /// MUT-1468 (epic MUT-1402): a new bill's due date defaults to its date plus these days. CHECK 0..365 (raw SQL).
+  billTermDays            Int        @default(30)
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
 
@@ -251,6 +257,8 @@ model Organization {
 
   expenses              Expense[]
   expenseCategories     ExpenseCategory[]
+  /// MUT-1472 (ADR-482): the profile's cards and bank accounts.
+  paymentAccounts       PaymentAccount[]
   vendors               Vendor[]
   vendorNames           VendorName[]
   expenseReceipts       ExpenseReceipt[]
@@ -276,6 +284,10 @@ model Organization {
   /// MUT-782 (ADR-343): the accountant's chosen VAT period kind, and each announced period's reminder state.
   vatPeriodSetting   VatPeriodSetting?
   vatPeriodRecords   VatPeriodRecord[]
+  /// MUT-1406 (ADR-474): a business profile's tax identity (ON DELETE CASCADE); personal profiles have none.
+  taxIdentity        ProfileTaxIdentity?
+  /// MUT-1407: each accountant's number, notes and identity-seen stamp for this profile.
+  accountantClientRecords AccountantClientRecord[]
   /// MUT-992: the business's employees and their checklist items (ON DELETE CASCADE).
   employees          Employee[]
   employeeChecklistItems EmployeeChecklistItem[]
@@ -520,6 +532,9 @@ model User {
   /// MUT-980 (epic MUT-977): the accountant's own message templates and their one setting (the office name).
   accountantMessageTemplates AccountantMessageTemplate[]
   accountantMessageSettings  AccountantMessageSettings?
+  /// MUT-1407 (epic MUT-1400): the accountant's client numbers, private notes and numbering ranges.
+  accountantClientRecords    AccountantClientRecord[]
+  accountantNumberingRanges  AccountantNumberingRange[]
   /// MUT-981 (epic MUT-977): the sends an accountant made, the messages they wrote and received, and the mutes on both sides.
   accountantMessageSends     AccountantMessageSend[]
   accountantMessagesWritten  AccountantMessage[]     @relation("AccountantMessageAuthor")
@@ -1215,6 +1230,7 @@ model Project {
   id             String        @id @default(uuid()) @db.Uuid
   organizationId String        @db.Uuid
   organization   Organization  @relation(fields: [organizationId], references: [id])
+  /// MUT-1456 (ADR-475): becomes optional with the projects_v2 data migration (branch feature/mut-1456-projects-full).
   customerId     String        @db.Uuid
   customer       Customer      @relation(fields: [customerId], references: [id])
   name           String
@@ -1223,6 +1239,10 @@ model Project {
   vatTreatment   VatTreatment?
   status         EntityStatus  @default(ACTIVE)
   archivedAt     DateTime?
+  /// MUT-1456: calendar dates (YYYY-MM-DD), for the person only; no entry joins by date.
+  startOn        String?       @db.VarChar(10)
+  endOn          String?       @db.VarChar(10)
+  notes          String?
   version        Int           @default(1)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @default(now())
@@ -1234,7 +1254,20 @@ model Project {
 
   @@index([organizationId, customerId])
   @@index([organizationId, createdAt, id])
+  /// MUT-1456: the partial list index projects_active_list_idx is raw SQL in the migration (Prisma can't express a partial index).
   @@map("projects")
+}
+
+/// MUT-1456 (ADR-475): which project each expense group became. Read by the 410 answer of /v1/expense-groups* and
+/// by MUT-1460, which drops it with the group tables. No foreign keys: it outlives the groups.
+model GroupProjectMap {
+  groupId        String   @id @db.Uuid
+  projectId      String   @db.Uuid
+  organizationId String   @db.Uuid
+  migratedAt     DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("mut1456_group_project_map")
 }
 
 /// How an external system names one of our entities. Unique per
@@ -1533,6 +1566,9 @@ model Payment {
   /// MUT-1135 (epic MUT-790): the statement Confirm that recorded this Received (captureSource 'statement'); Undo
   /// reverses exactly these. No foreign key: a payment outlives everything about the statement.
   statementConfirmId String?       @db.Uuid
+  /// MUT-1472 (ADR-482): the bank account the money went into (card income settles into one). RESTRICT: accounts are archived, never deleted.
+  paymentAccountId   String?         @db.Uuid
+  paymentAccount     PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
 
   allocations PaymentAllocation[]
 
@@ -1828,6 +1864,11 @@ model Expense {
   statementLinkConfirmId String?               @db.Uuid
   /// MUT-1135: "No receipt": the person said this expense has none; it leaves Needs receipt.
   receiptWaived          Boolean               @default(false)
+  /// MUT-1468 (epic MUT-1402): how it was paid; null = not answered. A bill payment's expense carries the payment's method.
+  paidWith               PaymentMethod?
+  /// MUT-1472 (ADR-482): the card or bank account that paid; its kind matches paidWith (rules.ts). RESTRICT: accounts are archived.
+  paymentAccountId       String?               @db.Uuid
+  paymentAccount         PaymentAccount?       @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
   /// MUT-307 (firm-books §5): only APPROVED rows count in money totals. PENDING and REJECTED rows list with their state.
   approval           ExpenseApproval  @default(APPROVED)
   /// MUT-307: who approved or rejected it, and when; null on a row nobody decided (no FK: a decision outlives the account).
@@ -2136,6 +2177,8 @@ model Bill {
   title              String?
   /// The vendor's own invoice number.
   reference          String?          @db.VarChar(120)
+  /// MUT-1468: the supplier invoice's allocation number (מספר הקצאה), nine digits (CHECK, raw SQL); copied onto what its payments post.
+  allocationNumber   String?          @db.VarChar(9)
   notes              String?
   categoryId         String?          @db.Uuid
   category           ExpenseCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -2190,6 +2233,9 @@ model BillPayment {
   version          Int           @default(1)
   createdAt        DateTime
   updatedAt        DateTime
+  /// MUT-1472 (ADR-482): the card or bank account it was paid from; its posted expenses carry it too.
+  paymentAccountId String?         @db.Uuid
+  paymentAccount   PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
 
   allocations    BillAllocation[]
   postedExpenses Expense[]
@@ -3118,6 +3164,94 @@ enum DealerType {
   NONPROFIT
 }
 
+/// MUT-1406 (ADR-474 d1): what a business profile is registered as. PARTNERSHIP is read as LICENSED by issuing and VAT
+/// periods (`dealerTypeOf`); issuer details keep the four dealer types.
+enum BusinessType {
+  LICENSED
+  EXEMPT
+  COMPANY
+  PARTNERSHIP
+  NONPROFIT
+}
+
+/// MUT-1406: how the business's income is taxed. COMPANY only (and always) for a company; a nonprofit has none.
+enum IncomeTaxTrack {
+  REGULAR
+  SMALL_BUSINESS
+  COMPANY
+}
+
+/// MUT-1406 (ADR-474): a business profile's tax identity, the source of truth for its business type and legal name
+/// (issuer details mirror both, written in the same transaction). One row per business profile, created on first write.
+model ProfileTaxIdentity {
+  organizationId        String          @id @db.Uuid
+  organization          Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  legalName             String?         @db.VarChar(200)
+  tradeName             String?         @db.VarChar(200)
+  businessType          BusinessType?
+  incomeTaxTrack        IncomeTaxTrack?
+  /// ח.פ. (or a nonprofit's or partnership's number): 9 digits with the check digit. A business identifier, kept plain.
+  companyNumber         String?         @db.VarChar(9)
+  /// ת.ז., sealed (PROFILE_PII_KEY, context mutaba3a/profile-pii/v1). Never logged, never in an audit row or analytics.
+  idNumberSealed        String?
+  /// HMAC-SHA256 of the number (session pepper, context profile-id): the exact search by ID.
+  idNumberDigest        String?         @db.VarChar(64)
+  idNumberLast4         String?         @db.VarChar(4)
+  /// תיק ניכויים: 9 digits.
+  withholdingFileNumber String?         @db.VarChar(9)
+  /// The VAT file number, when it differs from the company or ID number.
+  vatFileNumber         String?         @db.VarChar(9)
+  /// Per registration field, its last change: { field: { at, by: OWNER | ACCOUNTANT } }. The trade name is not tracked.
+  fieldChanges          Json            @default("{}")
+  /// When the business type was first given, and by whom (a plain id, PURGE_UNKEYED_USER_COLUMNS).
+  answeredAt            DateTime?
+  answeredByUserId      String?         @db.Uuid
+  /// The owner chose Later on the business-type question.
+  laterAt               DateTime?
+  /// The owner last opened Business details: an accountant's change after this is marked for them (MUT-1406 AC 11).
+  ownerSeenAt           DateTime?
+  version               Int             @default(1)
+  createdAt             DateTime
+  updatedAt             DateTime
+
+  @@index([idNumberDigest])
+  @@map("profile_tax_identities")
+}
+
+/// MUT-1407 (epic MUT-1400, ADR-474): what one accountant keeps about one client book. The number is unique per accountant
+/// (partial unique index in the migration: NULL numbers repeat). Notes are private to the accountant: never logged, never audited.
+model AccountantClientRecord {
+  accountantUserId String       @db.Uuid
+  accountant       User         @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  clientNumber     Int?
+  notes            String?      @db.VarChar(2000)
+  /// MUT-1410: when the accountant last opened the client's identity.
+  identitySeenAt   DateTime?
+  version          Int          @default(1)
+  createdAt        DateTime
+  updatedAt        DateTime
+
+  @@id([accountantUserId, organizationId])
+  @@index([organizationId])
+  @@map("accountant_client_records")
+}
+
+/// MUT-1407: an accountant's own numbering range for one category (COMPANY, LICENSED, EXEMPT, PARTNERSHIP, NONPROFIT,
+/// OTHER). Absent rows use the jurisdiction pack's defaults; saving the ranges writes all six.
+model AccountantNumberingRange {
+  accountantUserId String   @db.Uuid
+  accountant       User     @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  category         String   @db.VarChar(16)
+  rangeStart       Int
+  rangeEnd         Int
+  updatedAt        DateTime
+
+  @@id([accountantUserId, category])
+  @@map("accountant_numbering_ranges")
+}
+
 /// The business details printed on a profile's documents; snapshotted onto each document at issue.
 model IssuerDetails {
   organizationId             String              @id @db.Uuid
@@ -3648,6 +3782,9 @@ model BankStatementRead {
   /// MUT-1135: the Confirm that wrote it to the books, while CONFIRMED (cleared by Undo).
   confirmId        String?      @db.Uuid
   confirmedAt      DateTime?
+  /// MUT-1472 (ADR-482): the card or bank account this statement is from (linked by kind + last 4 digits, or chosen).
+  paymentAccountId String?          @db.Uuid
+  paymentAccount   PaymentAccount?  @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
   /// MUT-792: the person's per-row choices; deleted with the read.
   choices          BankStatementChoice[]
 
@@ -3724,6 +3861,9 @@ model BankStatementConfirm {
   confirmedAt       DateTime
   /// Set by Undo; the entries it made are gone (expenses deleted, income reversed).
   undoneAt          DateTime?
+  /// MUT-1472 (ADR-482): the account the statement is from; the expense rows it wrote carry it too.
+  paymentAccountId  String?         @db.Uuid
+  paymentAccount    PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
   expenses          Expense[]
 
   @@index([organizationId, readId])
@@ -4648,8 +4788,10 @@ model SupportThread {
   personSeenAt   DateTime?
   nudgedAt       DateTime?
   lateNudgedAt   DateTime?
-  /// MUT-1242 (S3): the SHA-256 of the reply-by-email token; unused until then.
+  /// MUT-1242 (S3, ADR-477): the SHA-256 of the reply-by-email token the latest staff reply mail carries.
   replyTokenHash String?         @unique @db.VarChar(64)
+  /// MUT-1242: opened by mail whose From did not match the thread its token belongs to.
+  unverifiedSender Boolean       @default(false)
   incidentLink   String?         @db.VarChar(300)
   closedAt       DateTime?
   createdAt      DateTime
@@ -4676,6 +4818,8 @@ model SupportMessage {
   kind         SupportMessageKind
   body         String
   draftUsed    Boolean            @default(false)
+  /// MUT-1242: the Message-ID of the mail this message came from; never stored twice.
+  externalId   String?            @unique @db.VarChar(300)
   createdAt    DateTime
 
   thread SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
@@ -4728,4 +4872,41 @@ model SupportSettings {
   updatedAt       DateTime
 
   @@map("support_settings")
+}
+
+/// MUT-1472 (epic MUT-1402, ADR-482): a card or a bank account.
+enum PaymentAccountKind {
+  CARD
+  BANK
+}
+
+/// MUT-1472 (epic MUT-1402, ADR-482): one of a profile's cards or bank accounts, known only by its last 4 digits (never a
+/// full number, expiry or CVV). Archived, never deleted: rows that name it keep reading its tail. Raw-SQL CHECKs: tail is
+/// 4 digits, bankCode only on BANK. Partial unique indexes (raw SQL): one live (kind, bankCode, tail) per profile, one
+/// live default per kind. Customer data: never logged.
+model PaymentAccount {
+  id              String             @id @default(uuid()) @db.Uuid
+  organizationId  String             @db.Uuid
+  organization    Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind            PaymentAccountKind
+  label           String?            @db.VarChar(40)
+  tail            String             @db.Char(4)
+  bankCode        String?            @db.VarChar(3)
+  currency        String?            @db.VarChar(3)
+  isDefault       Boolean            @default(false)
+  archivedAt      DateTime?
+  /// Who added it; a plain id (anonymized on account deletion).
+  createdByUserId String?            @db.Uuid
+  version         Int                @default(1)
+  createdAt       DateTime
+  updatedAt       DateTime
+
+  expenses          Expense[]
+  payments          Payment[]
+  billPayments      BillPayment[]
+  statementReads    BankStatementRead[]
+  statementConfirms BankStatementConfirm[]
+
+  @@index([organizationId, kind, createdAt, id])
+  @@map("payment_accounts")
 }

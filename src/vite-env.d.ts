@@ -20,6 +20,8 @@ declare const __PORTAL_URL__: string;
 declare const __HOSTED_OFFER_URL__: string;
 /** MUT-324: the landing's /terms; portal build only (read through a typeof guard, ADR-076). */
 declare const __TERMS_URL__: string;
+/** MUT-1419: the landing's /get page the ways-to-log QR points to; portal build only (typeof guard, ADR-076). */
+declare const __GET_APP_URL__: string;
 /** MUT-368: the portal's Turnstile site key (public); Cloudflare's always-pass test key outside production. */
 declare const __TURNSTILE_SITE_KEY__: string;
 /** MUT-115: the passkey relying-party ID (vite.config.ts passkeyRpId); "" = no passkeys; absent in Vitest. */

@@ -75,9 +75,9 @@ describe('S2 boot unreachable', () => {
 describe('S3 sign in', () => {
   it('sends a 401 from /v1/me to /sign-in with next, focused on email, with no signup or reset affordance', async () => {
     stubApi({ 'GET /v1/me': () => fail(401, 'UNAUTHENTICATED') });
-    const { router, container } = renderPortal('/p/abc/receivables');
+    const { router, container } = renderPortal('/p/abc/owed');
     const email = await screen.findByLabelText('Email');
-    expect(locationOf(router)).toBe('/sign-in?next=%2Fp%2Fabc%2Freceivables');
+    expect(locationOf(router)).toBe('/sign-in?next=%2Fp%2Fabc%2Fowed');
     expect(email).toHaveFocus();
     expect(email).toHaveAttribute('autocomplete', 'username');
     expect(email).toHaveAttribute('dir', 'ltr');
@@ -108,8 +108,8 @@ describe('S3 sign in', () => {
 
   it('redirects to next when a session already exists', async () => {
     signedIn();
-    const { router } = renderPortal(`/sign-in?next=${encodeURIComponent(`/p/${ORG_A}/payments`)}`);
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/payments`));
+    const { router } = renderPortal(`/sign-in?next=${encodeURIComponent(`/p/${ORG_A}/owed`)}`);
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/owed`));
   });
 });
 
@@ -239,7 +239,7 @@ describe('S8 cannot reach (sign-in)', () => {
 
 describe('S9/S10 arrival notes', () => {
   it('reason=expired notes it and returns to next after sign-in', async () => {
-    const target = `/p/${ORG_A}/receivables`;
+    const target = `/p/${ORG_A}/owed`;
     const { user, router } = await onSignIn({ 'POST /v1/sessions': () => ok(me(), 201) }, `/sign-in?next=${encodeURIComponent(target)}&reason=expired`);
     expect(screen.getByRole('note')).toHaveTextContent("You've been signed out. Sign in again to continue.");
     await submit(user);
@@ -249,7 +249,7 @@ describe('S9/S10 arrival notes', () => {
   it('reason=signed_out notes it and drops next', async () => {
     const { user, router } = await onSignIn(
       { 'POST /v1/sessions': () => ok(me(), 201) },
-      `/sign-in?next=${encodeURIComponent(`/p/${ORG_A}/payments`)}&reason=signed_out`,
+      `/sign-in?next=${encodeURIComponent(`/p/${ORG_A}/owed`)}&reason=signed_out`,
     );
     expect(screen.getByRole('note')).toHaveTextContent("You've signed out.");
     await submit(user);
@@ -296,13 +296,13 @@ describe('S12 profile unavailable', () => {
       'GET /v1/me': () => ok(++meCalls === 1 ? me() : me([profile({ id: ORG_B, name: 'Other firm' })])),
       'GET /v1/receivables': () => fail(404, 'NOT_FOUND'),
     });
-    renderPortal(`/p/${ORG_A}/receivables`);
+    renderPortal(`/p/${ORG_A}/owed`);
     expect(await screen.findByText("This profile isn't available")).toBeInTheDocument();
   });
 
   it('keeps an ordinary not-found when the profile is still listed', async () => {
     signedIn({ 'GET /v1/receivables': () => fail(404, 'NOT_FOUND') });
-    renderPortal(`/p/${ORG_A}/receivables`);
+    renderPortal(`/p/${ORG_A}/owed`);
     expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach MTB3A right now");
     expect(screen.queryByText("This profile isn't available")).toBeNull();
   });
@@ -354,7 +354,7 @@ describe('E1 session ends mid-use', () => {
       'GET /v1/me': () => (fail401 ? fail(401, 'SESSION_EXPIRED') : ok(me())),
       'GET /v1/receivables': () => (fail401 ? fail(401, 'SESSION_EXPIRED') : ok({ items: [], nextCursor: null })),
     });
-    const { router, queryClient } = renderPortal(`/p/${ORG_A}/receivables`);
+    const { router, queryClient } = renderPortal(`/p/${ORG_A}/owed`);
     await screen.findByText('Nothing is owed on this profile right now');
     fail401 = true;
     const seenOnSignIn: number[] = [];
@@ -364,7 +364,7 @@ describe('E1 session ends mid-use', () => {
     await act(() => queryClient.invalidateQueries({ queryKey: ['p'] }));
     expect(await screen.findByText("You've been signed out. Sign in again to continue.")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/sign-in');
-    expect(router.state.location.search).toEqual({ next: `/p/${ORG_A}/receivables`, reason: 'expired' });
+    expect(router.state.location.search).toEqual({ next: `/p/${ORG_A}/owed`, reason: 'expired' });
     expect(seenOnSignIn.every((n) => n === 0)).toBe(true);
     unsubscribe();
   });

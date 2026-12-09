@@ -4,7 +4,7 @@ import type { ApiError } from '../errors.js';
 import { defaultPack } from '../jurisdictions/index.js';
 import type { Currency } from '../money.js';
 import { ForeignKeyViolation } from '../repositories/memory.js';
-import type { CreateExpenseInput, ExpenseRecord, LedgerStore, UpdateExpensePatch, VendorLearning, VendorVat } from '../repositories/ports.js';
+import type { CreateExpenseInput, ExpenseRecord, LedgerStore, PaymentMethod, UpdateExpensePatch, VendorLearning, VendorVat } from '../repositories/ports.js';
 import type { VendorDetails } from '../schemas.js';
 import { expenseVat, storedExpenseVat, type ExpenseVatInput } from './vat.js';
 
@@ -56,23 +56,29 @@ export interface Links {
  * A client and matter link inside the profile. A project alone brings its
  * customer; both must agree. Archived ones may be linked (an old expense on a
  * closed matter). The currency is never compared: an ILS fee on a USD matter
- * stays ILS.
+ * stays ILS. MUT-1456 (ADR-475): a project with no customer keeps the entry's
+ * own customer, if it names one.
  */
 export async function resolveLinks(store: LedgerStore, organizationId: string, requested: Links): Promise<Links> {
   if (requested.projectId) {
     const project = await store.projects.getById(organizationId, requested.projectId);
     if (!project) throw validationError('PROJECT_NOT_FOUND', 'No such project in this profile', { field: 'projectId' });
+    if (project.customerId === null) {
+      return { customerId: requested.customerId ? await existingCustomer(store, organizationId, requested.customerId) : null, projectId: project.id };
+    }
     if (requested.customerId && requested.customerId !== project.customerId) {
       throw validationError('PROJECT_CUSTOMER_MISMATCH', 'The project belongs to another client', { field: 'customerId' });
     }
     return { customerId: project.customerId, projectId: project.id };
   }
-  if (requested.customerId) {
-    const customer = await store.customers.getById(organizationId, requested.customerId);
-    if (!customer) throw validationError('CUSTOMER_NOT_FOUND', 'No such client in this profile', { field: 'customerId' });
-    return { customerId: customer.id, projectId: null };
-  }
+  if (requested.customerId) return { customerId: await existingCustomer(store, organizationId, requested.customerId), projectId: null };
   return { customerId: null, projectId: null };
+}
+
+async function existingCustomer(store: LedgerStore, organizationId: string, customerId: string): Promise<string> {
+  const customer = await store.customers.getById(organizationId, customerId);
+  if (!customer) throw validationError('CUSTOMER_NOT_FOUND', 'No such client in this profile', { field: 'customerId' });
+  return customer.id;
 }
 
 /** The links a PATCH asks for, merged with the row's: a new project brings its own client unless one is named. */
@@ -125,6 +131,8 @@ export interface ExpenseCreateBody {
   allocationNumber?: string | null | undefined;
   /** MUT-1059: the printed time, `HH:MM`; absent or null records none. */
   occurredTime?: string | null | undefined;
+  /** MUT-1468: how it was paid; absent or null records no answer. */
+  paidWith?: PaymentMethod | null | undefined;
 }
 
 /**
@@ -139,7 +147,7 @@ export async function prepareExpenseCreate(store: LedgerStore, organizationId: s
   const vat = expenseVat(amountMinor, body.vat);
   const allocationNumber = body.allocationNumber == null ? null : defaultPack().expense.normalizeAllocationNumber(body.allocationNumber);
   if (body.categoryId) await assertCategoryChoosable(store, organizationId, body.categoryId);
-  return { organizationId, occurredOn, amountMinor, currency: body.currency, title: body.title ?? null, vendor: body.vendor ?? null, categoryId: body.categoryId ?? null, ...links, notes: body.notes ?? null, createdByUserId, ...(body.captureSource ? { captureSource: body.captureSource } : {}), ...vat, allocationNumber, ...(body.occurredTime ? { occurredTime: body.occurredTime } : {}) };
+  return { organizationId, occurredOn, amountMinor, currency: body.currency, title: body.title ?? null, vendor: body.vendor ?? null, categoryId: body.categoryId ?? null, ...links, notes: body.notes ?? null, createdByUserId, ...(body.captureSource ? { captureSource: body.captureSource } : {}), ...vat, allocationNumber, ...(body.occurredTime ? { occurredTime: body.occurredTime } : {}), ...(body.paidWith ? { paidWith: body.paidWith } : {}) };
 }
 
 /**
@@ -162,7 +170,7 @@ export async function prepareExpenseCreate(store: LedgerStore, organizationId: s
  *
  * MUT-557: `allocationNumber` absent keeps it, null clears it, a string is normalized (422 ALLOCATION_NUMBER_INVALID).
  */
-export function expensePatch(existing: ExpenseRecord, today: IsoDate, body: { occurredOn?: string | undefined; amount?: string | undefined; currency?: Currency | undefined; title?: string | null | undefined; vendor?: string | null | undefined; categoryId?: string | null | undefined; notes?: string | null | undefined; vat?: ExpenseVatInput | null | undefined; allocationNumber?: string | null | undefined; occurredTime?: string | null | undefined }): UpdateExpensePatch {
+export function expensePatch(existing: ExpenseRecord, today: IsoDate, body: { occurredOn?: string | undefined; amount?: string | undefined; currency?: Currency | undefined; title?: string | null | undefined; vendor?: string | null | undefined; categoryId?: string | null | undefined; notes?: string | null | undefined; vat?: ExpenseVatInput | null | undefined; allocationNumber?: string | null | undefined; occurredTime?: string | null | undefined; paidWith?: PaymentMethod | null | undefined }): UpdateExpensePatch {
   if (body.currency !== undefined && body.amount === undefined) {
     throw validationError('AMOUNT_REQUIRED', 'currency can only change together with amount', { field: 'amount' });
   }
@@ -175,6 +183,8 @@ export function expensePatch(existing: ExpenseRecord, today: IsoDate, body: { oc
   if (body.vendor !== undefined) patch.vendor = body.vendor;
   if (body.categoryId !== undefined) patch.categoryId = body.categoryId;
   if (body.notes !== undefined) patch.notes = body.notes;
+  // MUT-1468: how it was paid; null clears the answer.
+  if (body.paidWith !== undefined) patch.paidWith = body.paidWith;
   if (body.allocationNumber !== undefined) patch.allocationNumber = body.allocationNumber === null ? null : defaultPack().expense.normalizeAllocationNumber(body.allocationNumber);
   // MUT-1059: the time belongs to the printed date; a new date without a new time leaves none behind.
   if (body.occurredTime !== undefined) patch.occurredTime = body.occurredTime;

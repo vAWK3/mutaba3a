@@ -79,6 +79,10 @@ export interface StubClient {
   receiptsCantClaim?: number;
   /** The issued invoices the owner's `invoicing` feature lets the accountant read; absent = the read answers 404. */
   invoices?: StubInvoice[];
+  /** MUT-1408 (CLIENT_IDENTITY on): the accountant's number for this client and its tax identity as the desk row carries them; `idNumber` is the full number the digest lookup finds. */
+  clientNumber?: number | null;
+  identity?: { legalName: string | null; tradeName: string | null; businessType: string | null; companyNumber: string | null; idLast4: string | null; withholdingFileNumber: string | null; changedByClient?: string[] } | null;
+  idNumber?: string;
   /** MUT-799: a firm client's payables as GET /v1/summaries/payables answers; absent = 409 (not a firm). */
   payables?: { currency: string; outstanding: string; overdue: string }[];
 }
@@ -257,6 +261,7 @@ export class ClientBooksApi {
       invoicesSince: ended ? null : (c.invoicesSince ?? 0),
       receiptsSince: ended ? null : (c.receiptsSince ?? 0),
       receiptsCantClaim: ended ? null : (c.receiptsCantClaim ?? 0),
+      ...(c.identity === undefined ? {} : { clientNumber: c.clientNumber ?? null, identity: c.identity === null ? null : { changedByClient: [], ...c.identity } }),
     };
   }
 
@@ -338,7 +343,11 @@ export class ClientBooksApi {
     // MUT-783: the desk's VAT periods
     if (path.startsWith('/v1/clients/') && path.includes('vat-period')) return this.vatRoute(method, path, body);
     // The desk
-    if (key === 'GET /v1/clients') return json({ items: this.clients.map((c) => this.deskRow(c)) });
+    if (key === 'GET /v1/clients') {
+      const asked = (this.log.at(-1) as { query?: URLSearchParams } | undefined)?.query?.get('idNumber');
+      const rows = asked ? this.clients.filter((c) => c.idNumber === asked) : this.clients;
+      return json({ items: rows.map((c) => this.deskRow(c)) });
+    }
     if (method === 'PATCH' && path.startsWith('/v1/clients/')) {
       const id = path.split('/').at(-1);
       const client = this.clients.find((c) => c.profileId === id && c.status === 'active');

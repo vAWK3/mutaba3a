@@ -1,11 +1,11 @@
 import type { IsoDate } from '../dates.js';
-import type { BillRecord, CreateExpenseInput } from '../repositories/ports.js';
+import type { BillRecord, CreateExpenseInput, PaymentMethod } from '../repositories/ports.js';
 import { billVatShare } from './vat-share.js';
 
 /**
  * MUT-308 (B308-7, firm-books B5/D7/D9): the expense one allocation of a bill payment posts. Same day as the payment,
  * the allocated amount in the bill's currency, the bill's vendor (typed and linked), category and title, and the
- * payment's VAT share. The expense is what counts as spend; the bill never does. Pure: both stores call it in the
+ * payment's VAT share, and (MUT-1468) the payment's method as how it was paid and the bill's allocation number. The expense is what counts as spend; the bill never does. Pure: both stores call it in the
  * payment's transaction.
  */
 export interface PostedExpenseInput extends CreateExpenseInput {
@@ -27,6 +27,10 @@ export interface PostingInput {
   /** The VAT live (POSTED) payments already carried for this bill. */
   vatPostedBeforeMinor: bigint;
   createdByUserId: string;
+  /** MUT-1468: the payment's method, kept on the expense as how it was paid. */
+  method: PaymentMethod;
+  /** MUT-1472: the card or bank account it was paid from; its expenses carry it. */
+  paymentAccountId?: string | null;
 }
 
 export function postingFor(input: PostingInput): Posting {
@@ -52,7 +56,10 @@ export function postingFor(input: PostingInput): Posting {
       vatRateBasisPoints: hasVat ? bill.vatRateBasisPoints : null,
       netMinor: vatMinor === null ? null : amountMinor - vatMinor,
       vatMinor,
-      allocationNumber: null,
+      // MUT-1468: an expense made into a bill brings its allocation number; every payment's expense carries it.
+      allocationNumber: bill.allocationNumber ?? null,
+      paidWith: input.method,
+      paymentAccountId: input.paymentAccountId ?? null,
       billPaymentId: input.billPaymentId,
       billId: bill.id,
     },

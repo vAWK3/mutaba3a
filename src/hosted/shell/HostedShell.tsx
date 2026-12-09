@@ -8,8 +8,7 @@ import { MomentsProvider } from '../moments/MomentsProvider';
 import { UsageAskMoment } from '../moments/UsageAskMoment';
 import { setReporterUser } from '../observability/errorReporting';
 import type { HostedProfile } from '../api/client';
-import { ChartIcon } from '../components/Icons';
-import { ClientBooksIcon, HomeIcon } from '../../components/icons/generated';
+import { ClientBooksIcon, HomeIcon, InsightsIcon } from '../../components/icons/generated';
 import { useInboxWhileElsewhere } from '../data/incomeInvoiceQueries';
 import { billingGateOf } from '../data/trialPrompt';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
@@ -25,14 +24,16 @@ import { SaveMomentHost } from '../components/SaveMoment/SaveMoment';
 import { TipSaveCardHost } from '../moments/TipCard';
 import { PilotMilestones } from './PilotMilestones';
 import { ProfileChip } from './ProfileChip';
+import { SpecialCorner } from './SpecialCorner';
+import { specialItems } from './specialItems';
 import { ProfileSheet } from './ProfileSheet';
 import { YouIsland } from './YouIsland';
 import { backOf, isYouPath, sectionOf } from './youRoutes';
 
 /**
  * `HostedShell` (hosted-portal.md §7.1, MUT-426): no sidebar and no header bar. Three glass objects float over the
- * page: the Reports corner icon (MUT-424 eng D2), the pill with home and the four destinations (MUT-424, ADR-192: Owed,
- * Paid, Spent, Clients; everything else one level in; MUT-657 put home first) and the You island (the profile, and the way to the You page). DOM
+ * page: the Reports corner icon (MUT-424 eng D2), the pill with home and the four destinations (MUT-424, ADR-192, MUT-1430 ADR-486: Home, Income,
+ * Expenses, Customers; everything else one level in or in the ✦ Special menu; MUT-657 put home first) and the You island (the profile, and the way to the You page). DOM
  * order is their reading order on both layouts, so the keyboard meets Reports, the tabs, then the island. One DOM for
  * every width: CSS puts the pill at the top on a desktop and at the bottom on a phone. The page still scrolls the
  * document, and reserves the chrome's space, so nothing is hidden at rest. There is no "+ Add" menu: the one create
@@ -73,6 +74,8 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   const lit = destinationOf(pathname);
   // MUT-361: a LOCKED profile has one page (ProfileLayout's LockedScreen), so no sections to move between.
   const sections = profile !== null && billingGateOf(me, profile) !== 'locked';
+  // MUT-1430: the ✦ Special corner beside Reports, while some row applies to the role
+  const special = sections && profile !== null && specialItems(profile).length > 0;
   // MUT-562 (13246): the Client books corner while any client is listed (active, or ended and not yet removed)
   const onDesk = pathname === CLIENT_BOOKS_PATH || pathname.startsWith(`${CLIENT_BOOKS_PATH}/`);
   // The corner is the accountant role's, with or without a client yet (the phone's tab does the same); a grant alone does not open the desk.
@@ -106,13 +109,14 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
             aria-label={t('hosted.reports.title')}
             aria-current={onGlance || sectionOf(pathname) === 'reports' ? 'page' : undefined}
           >
-            <ChartIcon />
+            <InsightsIcon className="hp-chart-icon" size={18} />
           </Link>
         )}
+        {special && <SpecialCorner profile={profile} />}
         {clientBooks && (
           <Link
             to={CLIENT_BOOKS_PATH}
-            className={`hp-client-books-corner hp-glass press${sections ? '' : ' hp-corner-first'}`}
+            className={`hp-client-books-corner hp-glass press${sections ? (special ? ' hp-corner-slot-2' : '') : ' hp-corner-first'}`}
             aria-label={t('hosted.clientBooks.corner')}
             aria-current={onDesk ? 'page' : undefined}
           >

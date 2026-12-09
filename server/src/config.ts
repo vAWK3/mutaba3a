@@ -129,6 +129,11 @@ const envSchema = z.object({
    */
   PAYROLL_PII_KEY: secret('PAYROLL_PII_KEY').optional(),
   /**
+   * MUT-1406 (ADR-474 d3): seals business profiles' ID numbers (the tax identity, AES-256-GCM). Outside production and
+   * staging, derived from the session pepper when unset; required there while CLIENT_IDENTITY is on.
+   */
+  PROFILE_PII_KEY: secret('PROFILE_PII_KEY').optional(),
+  /**
    * MUT-710 (ADR-274 D4): seals two-step sign-in's authenticator secrets (AES-256-GCM) and keys its recovery-code digests.
    * Required on production and staging with no fallback (Terraform generates it, two_factor.tf); elsewhere derived
    * from the session pepper when unset.
@@ -217,6 +222,11 @@ const envSchema = z.object({
    * set it at release, once Solo can be bought through Checkout with `trial: true`).
    */
   SOLO_TRIAL_OFFER_SINCE: z.string().datetime().transform((v) => new Date(v)).optional(),
+  /**
+   * MUT-1448 (ADR-480): Needs receipt lists direct expenses (not a statement's, not a bill payment's) entered at or after
+   * this instant, so old cash expenses never flood it. Set once at release; unset = no direct expense is listed.
+   */
+  NEEDS_RECEIPT_SINCE: z.string().datetime().transform((v) => new Date(v)).optional(),
   /**
    * MUT-702 Part B (ADR-288): Solo, Business and Firm on sale through Checkout (GET /v1/billing `plans`, and Starter's
    * limit refusals offer the upgrade). Only exactly "true" turns it on. Off: only the legacy Freelancer Checkout, as
@@ -415,6 +425,24 @@ const envSchema = z.object({
    */
   SUPPORT_DESK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1511 (epic MUT-1238, security review H2): the desk's intake caps (support/limits.ts). New threads per person (by
+   * account, or by verified address for mail), P1 operator alerts per requester, mail per verified sender, mail from
+   * unverified senders for the whole desk, and acknowledgements for the whole desk.
+   */
+  SUPPORT_THREADS_PER_PERSON_PER_HOUR: z.coerce.number().int().min(1).max(100).default(5),
+  SUPPORT_THREADS_PER_PERSON_PER_DAY: z.coerce.number().int().min(1).max(500).default(20),
+  SUPPORT_P1_ALERTS_PER_REQUESTER_PER_HOUR: z.coerce.number().int().min(1).max(20).default(1),
+  SUPPORT_MAIL_PER_SENDER_PER_HOUR: z.coerce.number().int().min(1).max(100).default(10),
+  SUPPORT_UNVERIFIED_MAIL_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(30),
+  SUPPORT_ACKS_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(100),
+  /**
+   * MUT-1456 (epic MUT-1404, ADR-475): projects replace expense groups for the clients. On, /v1/me names `projects_v2`
+   * in features (the portal and the phone switch together) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. Off
+   * (the default): projects act exactly as before. Never on before the projects_v2 data migration (branch
+   * feature/mut-1456-projects-full) is released: Postgres still needs a customer and a currency on every project.
+   */
+  PROJECTS_V2: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1244 (ADR-471): AI drafts of support replies for staff (POST /v1/operator/support/threads/{id}/draft). Off (the
    * default) = 404. On, it calls Claude through the receipt reader's provider settings (RECEIPT_AI_PROVIDER with
    * RECEIPT_AI_ANTHROPIC_API_KEY, or VERTEX_PROJECT), independent of RECEIPT_AI itself.
@@ -473,6 +501,8 @@ const envSchema = z.object({
   BOOKS_CHECK_PUBLIC: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-992 (epic MUT-989, ADR-395): payroll (employees, their documents). Off: every payroll route answers 404. */
   PAYROLL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1406 (epic MUT-1400, ADR-474): a business profile's tax identity. Off: its routes answer 404 and /v1/me says nothing of it. */
+  CLIENT_IDENTITY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-603 (epic MUT-601, plan TD-11): the phone and portal reminders. Read by the apps from period-status
    * `reminderDefaults.flags.reminders`; off (the default, until the privacy policy MUT-616 is approved) the apps plan none.
@@ -658,6 +688,10 @@ const envSchema = z.object({
    * release builds, QA, e2e); `true` = report from any environment, only to check the integration.
    */
   SENTRY_ENABLED: z.enum(['true', 'false']).optional(),
+  /** MUT-1018: the Mutaba3a PostHog project key (`phc_…`, public) for the server's `receipt_ai_read`. Unset = nothing is sent. */
+  POSTHOG_PROJECT_KEY: z.string().regex(/^phc_[A-Za-z0-9]{20,}$/, 'must be a PostHog project key, phc_…').optional(),
+  /** ADR-236: `false` forces PostHog off even in production; `true` forces it on anywhere, only to check the integration. */
+  POSTHOG_ENABLED: z.enum(['true', 'false']).optional(),
   /**
    * MUT-359 (ADR-159 §5): which transport sends mail. `noop` (default) sends nothing; `log` and `memory` are for
    * development and tests only (refused in production, D14); `resend` needs every RESEND_/MAIL_ value below.
@@ -927,6 +961,9 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
       for (const name of ['TAX_AUTHORITY_BASE_URL', 'TAX_AUTHORITY_FILES_BASE_URL', 'TAX_AUTHORITY_SOFTWARE_NUMBER', 'TAX_AUTHORITY_TOKEN_KEY'] as const) if (!config[name]) refuse(name, 'the production Tax Authority takes no sandbox defaults: set it');
     }
     if ((config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.TAX_AUTHORITY_TOKEN_KEY) refuse('TAX_AUTHORITY_TOKEN_KEY', `stored tokens need their own key on ${config.NODE_ENV}`);
+  }
+  if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
+    refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
   if (config.PAYROLL && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PAYROLL_PII_KEY) {
     refuse('PAYROLL_PII_KEY', `employees' ID numbers need their own key on ${config.NODE_ENV}`);

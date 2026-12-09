@@ -1,7 +1,6 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { roleNotPermitted } from '../auth/firm-roles.js';
-import { assertNotPostedByBill } from '../bills/posted.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { isIsoDate, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
@@ -14,15 +13,17 @@ import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, notFoundResponse, validationResponse } from './shared.js';
 
 /**
- * MUT-1135 (epic MUT-790): what a statement's Confirm left to finish.
+ * MUT-1135 (epic MUT-790): what a statement's Confirm left to finish; MUT-1448 (ADR-480): every paid expense still
+ * missing its proof of payment.
  *
- *   GET  /v1/expenses/needs-receipt             expenses made from a statement with no receipt and not marked "No receipt",
- *                                               by statement month; where invoicing is off, also its income with no invoice
+ *   GET  /v1/expenses/needs-receipt             paid expenses with no receipt and not marked "No receipt" (a statement's,
+ *                                               a bill payment's, a direct one entered since NEEDS_RECEIPT_SINCE), by
+ *                                               month; where invoicing is off, also a statement's income with no invoice
  *   POST /v1/expenses/{expenseId}/receipt-waived  sets or clears "No receipt"
  *
  * A receipt attached through the receipts path (MUT-436, `target {kind:'expense'}`) or matched later takes the row off
- * by the query itself. Mounted only with BANK_STATEMENTS, and before the expenses routes so `needs-receipt` is never
- * read as an expense id. Signed in only. A firm's submitter has neither; an accountant reads, never marks.
+ * by the query itself. Mounted whatever BANK_STATEMENTS says (MUT-1448), before the expenses routes so `needs-receipt`
+ * is never read as an expense id. Signed in only. A firm's submitter has neither; an accountant reads, never marks.
  */
 
 const MAX_PAGE = 100;
@@ -47,13 +48,20 @@ const NeedsInvoiceItemSchema = z
 
 const NeedsReceiptResponseSchema = z
   .object({
-    groups: z.array(z.object({ statementMonth: z.string().openapi({ description: 'YYYY-MM of the statement.' }), items: z.array(ExpenseSchema) })).openapi({
-      description: 'Newest statement month first; within one, newest date first. A month may continue on the next page.',
+    groups: z.array(z.object({ statementMonth: z.string().openapi({ description: 'YYYY-MM: the statement\'s month for a statement\'s expense, else (since 1.330.0-mut1448) the month of the expense\'s date.' }), items: z.array(ExpenseSchema) })).openapi({
+      description: 'Newest month first; within one, newest date first. A month may continue on the next page.',
     }),
     needsInvoice: z.array(NeedsInvoiceItemSchema).nullable().openapi({
-      description: 'Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only). Null where invoicing is on (its To issue lists them) and on later pages.',
+      description: 'Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only; the real total is in `counts`). Null where invoicing is on (its To issue lists them) and on later pages.',
     }),
     nextCursor: z.string().nullable(),
+    counts: z
+      .object({
+        receipts: z.number().int().openapi({ description: 'Every paid expense still needing a receipt, all pages.' }),
+        invoices: z.number().int().openapi({ description: 'Every statement income with no invoice, all pages; 0 where invoicing is on.' }),
+        byCurrency: z.array(z.object({ currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']), count: z.number().int() })).openapi({ description: 'Receipts and invoices together, per currency, the most first. Identical on every page.' }),
+      })
+      .openapi({ description: 'The real totals (MUT-1402), not the size of this page. Read the first page for the count. Since 1.342.0-mut1402.' }),
   })
   .openapi('NeedsReceiptPage');
 
@@ -87,7 +95,21 @@ function grouped(items: readonly NeedsReceiptItem[], serialize: (item: NeedsRece
   return groups;
 }
 
-export function needsReceiptRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
+const sum = (counts: ReadonlyArray<{ count: number }>) => counts.reduce((n, x) => n + x.count, 0);
+
+/** Merges per-currency counts: the most first, ties by code. */
+function tallyCounts(counts: ReadonlyArray<{ currency: string; count: number }>): Array<{ currency: string; count: number }> {
+  const merged = new Map<string, number>();
+  for (const { currency, count } of counts) merged.set(currency, (merged.get(currency) ?? 0) + count);
+  return [...merged].map(([currency, count]) => ({ currency, count })).sort((x, y) => y.count - x.count || (x.currency < y.currency ? -1 : 1));
+}
+
+export interface NeedsReceiptOptions {
+  /** MUT-1448 (NEEDS_RECEIPT_SINCE): direct expenses entered from this instant are listed; null = none are. */
+  directSince: Date | null;
+}
+
+export function needsReceiptRoutes(store: LedgerStore, options: NeedsReceiptOptions = { directSince: null }): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   function assertRole(c: Context<AppEnv>): void {
@@ -100,9 +122,9 @@ export function needsReceiptRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       method: 'get',
       path: '/v1/expenses/needs-receipt',
       tags: ['Expenses'],
-      summary: 'Expenses from a statement that still need a receipt (MUT-1135)',
+      summary: 'Paid expenses that still need a receipt (MUT-1135, MUT-1448)',
       description:
-        'Expenses a statement’s Confirm made, with no receipt and not marked No receipt, grouped by statement month (newest first). Attaching a receipt (MUT-436 `target {kind:\'expense\'}`) or a receipt matched later takes a row off. ' +
+        'Paid expenses with no receipt attached and not marked No receipt, grouped by month (newest first): those a statement’s Confirm made, those a bill payment posted (the bill’s own document never counts), and (since 1.330.0-mut1448) direct expenses entered since the switch date. Rejected expenses never list. Attaching a receipt (MUT-436 `target {kind:\'expense\'}`) or a receipt matched later takes a row off. ' +
         'Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
@@ -114,14 +136,18 @@ export function needsReceiptRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization } = sessionAuth(c);
       const q = c.req.valid('query');
       const cursor = q.cursor ? decodeCursor(q.cursor) : null;
-      const page = await store.expenses.needsReceipt(organization.id, { limit: q.limit ?? 50, cursor });
+      const page = await store.expenses.needsReceipt(organization.id, { limit: q.limit ?? 50, cursor }, { directSince: options.directSince });
       const context = expenseContextOf(organization);
       const firstPage = cursor === null;
       // MUT-1296 (Q9): also while the profile issues its invoices in another system: that money needs one from there.
       const listsInvoices = organization.issuesInvoicesElsewhere === true || !(await invoicingOn(store, organization, c.get('invoicingForAll') ?? false));
       const income = firstPage && listsInvoices ? await store.payments.statementIncomeWithoutInvoice(organization.id, MAX_PAGE) : null;
+      const receiptCounts = await store.expenses.needsReceiptCounts(organization.id, { directSince: options.directSince });
+      const incomeCounts = listsInvoices ? await store.payments.statementIncomeWithoutInvoiceCounts(organization.id) : [];
+      const byCurrency = tallyCounts([...receiptCounts, ...incomeCounts]);
       return c.json(
         {
+          counts: { receipts: sum(receiptCounts), invoices: sum(incomeCounts), byCurrency: byCurrency.map((x) => ({ currency: x.currency as Currency, count: x.count })) },
           groups: grouped(page.items, (item) => serializeExpense(item.expense, context)),
           needsInvoice: income
             ? income.map(({ payment: p, statementMonth }) => ({
@@ -150,7 +176,7 @@ export function needsReceiptRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       summary: 'Mark an expense No receipt, or clear the mark (MUT-1135)',
       description:
         '`{waived: true}` takes the expense off Needs receipt; `false` puts it back. The same value again changes nothing (the version stays). An expense marked No receipt can no longer be undone with its statement’s Confirm. ' +
-        '409 POSTED_BY_BILL for an expense a bill payment posted. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.',
+        'A bill payment’s expense may be marked too (since 1.330.0-mut1448: the mark is not money, so ADR-360 d3 still holds). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.',
       security: PERSON,
       middleware: [requireScope('expenses:write')] as const,
       request: { params: z.object({ expenseId: z.string().uuid() }), body: { required: true, content: { 'application/json': { schema: WaiveRequestSchema } } } },
@@ -163,8 +189,8 @@ export function needsReceiptRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { waived } = c.req.valid('json');
       const expense = await store.expenses.getById(organization.id, expenseId);
       if (!expense) throw new ApiError('NOT_FOUND', 'No such expense');
-      // A bill payment's expense is read-only (MUT-308): it changes only through its payment.
-      assertNotPostedByBill(expense);
+      // MUT-1448 (ADR-480): a bill payment's expense is read-only in money (MUT-308), but "No receipt" is not money, so
+      // it may be marked like any other paid expense on Needs receipt.
       const result = await store.expenses.setReceiptWaived(organization.id, expenseId, waived, c.get('now')());
       if (!result) throw new ApiError('NOT_FOUND', 'No such expense');
       if (result.changed) {

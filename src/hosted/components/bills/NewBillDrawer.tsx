@@ -6,8 +6,9 @@ import { useAttemptKey } from '../../data/attemptKey';
 import { useCreateBill } from '../../data/billQueries';
 import { todayInZone } from '../../format/dates';
 import { Drawer } from '../Drawer';
-import { AlertIcon } from '../Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { useToast } from '../Toast';
+import { termDaysOf } from '../../data/billRules';
 import { BillFields } from '../billForm/BillFields';
 import { createBillBody, emptyBillValues, useBillForm, type BillFormValues } from '../billForm/billForm';
 import { billRefusal, endsAttempt } from './billApiErrors';
@@ -25,7 +26,7 @@ export function NewBillDrawer({ profile, onClose, onCreated }: { profile: Hosted
   const showToast = useToast();
   const attempt = useAttemptKey();
   const create = useCreateBill(profile.id);
-  const [initial] = useState(() => emptyBillValues(todayInZone(profile.timezone), profile.defaultCurrency));
+  const [initial] = useState(() => emptyBillValues(todayInZone(profile.timezone), profile.defaultCurrency, termDaysOf(profile)));
   const form = useBillForm(initial);
   const [banner, setBanner] = useState<string | null>(null);
   const [closedMonth, setClosedMonth] = useState<string | null>(null);
@@ -71,7 +72,7 @@ export function NewBillDrawer({ profile, onClose, onCreated }: { profile: Hosted
       {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(banner)}</span>
         </div>
       )}

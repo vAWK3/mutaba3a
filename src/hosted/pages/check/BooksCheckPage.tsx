@@ -1,12 +1,11 @@
 import { Link, Navigate } from '@tanstack/react-router';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Skeleton, Unreachable } from '../../components/QueryView';
-import { SectionTabs } from '../../components/SectionTabs';
 import { useBooksCheckAccess, useBooksCheckEnabled } from '../../data/booksCheckQueries';
 import { isClientGone, useClientBooks } from '../../data/clientBooksQueries';
 import { useProfile, useWriteGate } from '../../session/me';
 import { isEnded } from '../client-books/clientBooksRules';
-import { useExpensesTabs } from '../views/ExpenseGroupsList';
+import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader } from '../views/shared';
 import { BooksCheck } from './BooksCheck';
 
@@ -17,15 +16,14 @@ import { BooksCheck } from './BooksCheck';
 export function BooksCheckPage() {
   const profile = useProfile();
   const { t } = useLanguage();
-  const tabs = useExpensesTabs();
   const enabled = useBooksCheckEnabled(profile);
   const { writable } = useWriteGate();
   const receipts = `/p/${profile.id}/expenses/receipts`;
   if (!enabled) return <Navigate to={receipts} replace />;
   return (
     <>
-      <PageHeader title={t('hosted.destinations.spent')} />
-      <SectionTabs {...tabs} />
+      <PageHeader title={t('hosted.destinations.expenses')} />
+      <ExpensesNav active={null} />
       <BooksCheck profileId={profile.id} readOnly={!writable} leaveTo={receipts} />
     </>
   );

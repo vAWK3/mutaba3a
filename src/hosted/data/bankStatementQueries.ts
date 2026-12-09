@@ -1,11 +1,12 @@
 import { useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, apiErrorReason, type StatementChoicesRequest, type StatementListItem, type StatementRead } from '../api/client';
+import { ApiError, api, apiErrorReason, type StatementChoicesRequest, type StatementListItem, type StatementRead, type UpdateStatementReadRequest } from '../api/client';
 import { useLanguage } from '../../lib/i18n/core';
 import { profileKey } from '../session/me';
 import { useAttemptKey } from './attemptKey';
 import { invalidateExpenses } from './expenseQueries';
 import { uploadExpenseReceipt } from './receiptUpload';
+import { fetchAllNeedsReceipt } from './needsReceiptPages';
 import { applyOptimistic } from './statementReview';
 
 /**
@@ -63,6 +64,18 @@ export function useStatement(profileId: string, readId: string) {
     refetchOnWindowFocus: false,
     retry: (failures, error) => !(error instanceof ApiError && error.status === 404) && failures < 2,
     refetchInterval: (query) => (query.state.data?.status === 'PENDING' && query.state.status !== 'error' ? STATEMENT_POLL_MS : false),
+  });
+}
+
+/** MUT-1473: link the statement to one of the profile's accounts, or add the suggested one and link it. */
+export function useLinkStatementAccount(profileId: string, readId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: UpdateStatementReadRequest) => api.updateStatementRead(profileId, readId, body),
+    onSuccess: (read) => {
+      queryClient.setQueryData(statementsKey(profileId, 'one', readId), read);
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'payment-accounts') });
+    },
   });
 }
 
@@ -168,21 +181,15 @@ export function useDeleteStatement(profileId: string) {
   });
 }
 
-/** MUT-794: the expenses a statement made that still lack a receipt, by statement month, and the income that lacks an invoice. */
+/** MUT-794: the expenses a statement made that still lack a receipt, by statement month, and the income that lacks an invoice (MUT-1402: every page; the counts are the server's totals). */
 export function useNeedsReceipt(profileId: string, enabled = true) {
   return useQuery({
     queryKey: needsReceiptKey(profileId),
-    queryFn: () => api.needsReceipt(profileId),
+    queryFn: () => fetchAllNeedsReceipt((cursor) => api.needsReceipt(profileId, cursor)),
     enabled,
     staleTime: LIST_STALE_MS,
     retry: (failures, error) => !isOffError(error) && failures < 2,
   });
-}
-
-/** How many entries wait for a receipt (or an invoice) on the first page: the Home group's and the tab's number. */
-export function needsCountOf(page: { groups: { items: unknown[] }[]; needsInvoice: unknown[] | null } | undefined): number {
-  if (!page) return 0;
-  return page.groups.reduce((n, g) => n + g.items.length, 0) + (page.needsInvoice?.length ?? 0);
 }
 
 /** Attach a file to the existing expense (MUT-436 path): it leaves the list because the server's query drops it, no new entry. */

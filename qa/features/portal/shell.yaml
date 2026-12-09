@@ -12,12 +12,13 @@ paths:
   - src/hosted/shell/HostedShell.tsx
   - src/hosted/shell/YouIsland.tsx
   - src/hosted/shell/usePopover.ts
+  - src/hosted/shell/specialItems.ts
 features:
   - id: navigate
-    title: Signed in, the portal opens on home for the first profile (MUT-657); Owed (owed, overdue, proposed, overdue clients first, per currency, at /owed) and the other destinations are one click away from the pill, and عربي turns it right to left
+    title: Signed in, the portal opens on home for the first profile (MUT-657); Income (its Owed view, with owed, overdue and proposed per currency, at /owed) and the other destinations are one click away from the pill, and عربي turns it right to left
     tier: core # the portal is unusable for everyone signed in if this breaks
     paths:
-      - src/hosted/pages/views/OverviewPage.tsx
+      - src/hosted/pages/income/OwedStrip.tsx
       - src/hosted/session/AuthGate.tsx
       # MUT-424: which destination a page lights
       - src/hosted/shell/destinations.ts
@@ -28,34 +29,34 @@ features:
     steps:
       - Sign in and open the portal at /
       - Open Owed from the pill, read the overview, then switch it to USD
-      - Visit home and each of the four destinations from the pill
-      - Open You › App, choose عربي, then go to Currency exchange through Received
+      - Visit Home and each destination in the pill
+      - Open You › App, choose عربي, then go to Currency exchange through the ✦ menu
     expect:
       - / lands on the first profile's home, with Home lit first in the pill
-      - Owed opens at /owed with the ILS strip (Owed 4,500.00, Overdue 1,200.00, Proposed 800.00), an As of line, and the overdue client first
+      - Income opens at /owed with the ILS strip (Owed 4,500.00, Overdue 1,200.00, Proposed 800.00) and an As of line
       - USD shows the USD block and puts currency=USD in the URL
-      - The pill holds exactly Home, Income, Received, Spent and Clients; each page's heading is its tab's word and its link is aria-current
+      - The pill holds exactly Home, Income, Expenses and Customers; each page's heading is its tab's word and its link is aria-current
       - The page turns rtl with the Arabic destination names
       - Every profile call carried X-Mutaba3a-Profile for that profile
       - A screenshot of the shell is attached in English and in Arabic, for spacing review
-  - id: one-level-in
-    title: From Income, Received and Clients, the Owed list, Currency exchange and Documents are one link away, each lights its destination and links back to it (MUT-424)
+  - id: special-menu
+    title: The ✦ Special corner beside Reports opens a menu, not a page, with Currency exchange and Groups; Escape closes it back onto the corner, and Currency exchange opens its page (MUT-1430)
     tier: secondary
+    tickets: [MUT-1430]
     paths:
-      - src/hosted/components/DeeperLinks.tsx
-      - src/hosted/pages/views/ReceivablesList.tsx
+      - src/hosted/shell/SpecialCorner.tsx
+      - src/hosted/shell/specialItems.ts
+      - src/components/icons/generated/SpecialIcon.tsx
       - src/hosted/pages/views/ConversionsList.tsx
-      - src/hosted/pages/views/DocumentsList.tsx
     steps:
-      - Open Owed, then the Owed list from the row at the bottom, then go back from the page's own link
-      - Open Received, then Currency exchange, then go back
-      - Open Clients, then Documents, then go back
-      - Choose عربي and open a link straight to the Owed list
+      - Open Expenses and press the ✦ corner
+      - Read the rows, then press Escape
+      - Press ✦ again and choose Currency exchange
     expect:
-      - Each row opens its page at the URL it always had, titled with its own name, with its destination still aria-current
-      - Each page's back link returns to its destination
-      - In Arabic, a deep link to the Owed list lights المستحق and its back link reads المستحق
-      - A screenshot of the Owed list in Arabic is attached
+      - The corner is a menu button; the URL gains ?special=1 and no /special page exists
+      - The menu lists Currency exchange and Groups, each with a name and one line
+      - Escape closes the menu and focus is back on the corner
+      - Currency exchange opens at /conversions, titled Currency exchange, with no pill item lit
   - id: switch-profile
     title: The profile chip's sheet lists each profile with its mark, switching keeps the section (MUT-1389), and a profile not on the account says so
     tier: secondary

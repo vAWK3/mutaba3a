@@ -151,6 +151,30 @@ export const parseExpenseDrawer = (raw: Raw): ExpenseDrawerSearch =>
 export type ExpensesPageSearch = ExpenseFilters & ExpenseDrawerSearch;
 export const parseExpensesPage = (raw: Raw): ExpensesPageSearch => ({ ...parseExpenses(raw), ...parseExpenseDrawer(raw) });
 
+/**
+ * MUT-1418: Expenses, one page at `/expenses` with `?view=review|bills|receipts|needs`. No key opens To review while
+ * receipts wait, else Receipts. Receipts is the expenses list, `?layout=grid` its receipts gallery (MUT-1331). Each view
+ * keeps the search of the list it was: the gallery's, the bills', the expenses' with their drawers.
+ */
+export const EXPENSE_VIEWS = ['review', 'bills', 'receipts', 'needs'] as const;
+export type ExpenseView = (typeof EXPENSE_VIEWS)[number];
+export const EXPENSE_LAYOUTS = ['grid'] as const;
+
+export type ExpensesViewSearch = { view?: ExpenseView; layout?: 'grid' } & ExpensesPageSearch & ReceiptsPageSearch & BillsPageSearch;
+export function parseExpensesViewPage(raw: Raw): ExpensesViewSearch {
+  const view = oneOf(raw.view, EXPENSE_VIEWS);
+  const layout = oneOf(raw.layout, EXPENSE_LAYOUTS);
+  const own =
+    view === 'bills'
+      ? parseBillsPage(raw)
+      : view === 'review' || layout === 'grid'
+        ? parseReceiptsPage(raw)
+        : view === 'needs'
+          ? parseSupplierDate(raw)
+          : { ...parseExpensesPage(raw), ...parseReceiptsPage(raw) };
+  return compact({ view, layout: view === 'receipts' || view === undefined ? layout : undefined, ...own }) as ExpensesViewSearch;
+}
+
 export interface ConversionFilters {
   currency?: Currency;
   from?: string;
@@ -284,7 +308,7 @@ export const parseReceiptReview = (raw: Raw): ReceiptReviewSearch =>
  */
 export const BILL_PANES = ['pay', 'edit'] as const;
 export type BillPane = (typeof BILL_PANES)[number];
-export interface BillsPageSearch {
+export interface BillsPageSearch extends SupplierDateFilters {
   status?: BillFilter;
   currency?: Currency;
   bill?: string;
@@ -298,7 +322,21 @@ export const parseBillsPage = (raw: Raw): BillsPageSearch =>
     bill: id(raw.bill),
     billPane: oneOf(raw.billPane, BILL_PANES),
     newBill: one(raw.newBill),
+    ...parseSupplierDate(raw),
   });
+
+/**
+ * MUT-1423: the Supplier and Date (from–to) filters Bills and Needs receipt share, kept in the URL. `supplier` is the
+ * supplier's name as the row shows it; Date is the bill's due date on Bills and the expense's date on Needs receipt.
+ */
+export interface SupplierDateFilters {
+  supplier?: string;
+  from?: string;
+  to?: string;
+}
+export const parseSupplierDate = (raw: Raw): SupplierDateFilters =>
+  compact({ supplier: typeof raw.supplier === 'string' && raw.supplier.trim() ? raw.supplier.trim().slice(0, 120) : undefined, from: day(raw.from), to: day(raw.to) });
+export type NeedsPageSearch = SupplierDateFilters;
 
 export const INCOME_KINDS = ['received', 'owed'] as const;
 
@@ -336,6 +374,24 @@ export const parseReceivablesPage = (raw: Raw): ReceivablesPageSearch => ({ ...p
 
 export type PaymentsPageSearch = PaymentFilters & IncomeDrawerSearch;
 export const parsePaymentsPage = (raw: Raw): PaymentsPageSearch => ({ ...parsePayments(raw), ...parseIncomeDrawer(raw) });
+
+/**
+ * MUT-1413: Income is one page at `/owed` and its views are `?view=`. Owed (the default, so it has no key) · Received ·
+ * To issue · Documents. Owed and Received keep their own list filters (their `status` words differ), the other two have
+ * none, and every view carries the income drawers.
+ */
+export const INCOME_VIEWS = ['owed', 'received', 'to-issue', 'documents'] as const;
+export type IncomeView = (typeof INCOME_VIEWS)[number];
+export const DEFAULT_INCOME_VIEW: IncomeView = 'owed';
+
+export type IncomePageSearch = IncomeDrawerSearch & { view?: Exclude<IncomeView, 'owed'> } & Omit<ReceivableFilters, 'status'> &
+  Omit<PaymentFilters, 'status'> & { status?: ReceivableStatusFilter | PaymentStatusFilter };
+export const parseIncomeView = (raw: Raw): IncomeView => oneOf(raw.view, INCOME_VIEWS) ?? DEFAULT_INCOME_VIEW;
+export function parseIncomePage(raw: Raw): IncomePageSearch {
+  const view = parseIncomeView(raw);
+  const own = view === 'owed' ? parseReceivables(raw) : view === 'received' ? parsePayments(raw) : {};
+  return compact({ view: view === DEFAULT_INCOME_VIEW ? undefined : view, ...own, ...parseIncomeDrawer(raw) }) as IncomePageSearch;
+}
 
 /** Splits a page's search into the list's filters and the drawer state, so the list never sees the latter. */
 export function splitIncomeDrawer<T extends IncomeDrawerSearch>(search: T): { filters: Omit<T, keyof IncomeDrawerSearch>; drawer: IncomeDrawerSearch } {
@@ -411,11 +467,15 @@ export function isStaleAnchor(error: unknown): boolean {
 export interface ProfileDrawerSearch {
   /** MUT-1389: the profile chip's sheet (`?profiles=1`); what the old You › Profiles address redirects to. */
   profiles?: true | 1;
+  /** MUT-1430: the ✦ Special corner's menu (`?special=1`), so Back closes it. The menu is not a page. */
+  special?: true | 1;
   newProfile?: true;
   manageProfiles?: true;
   editProfile?: string;
   /** MUT-604: the accountant's schedule drawer of one profile (`?schedule=<profileId>`). */
   schedule?: string;
+  /** MUT-1409: the business profile's Business details drawer (`?businessDetails=<profileId>`). */
+  businessDetails?: string;
   /** MUT-964: the expense category editor: `1` the list, `new` the New category pane, a category id its Edit pane. */
   categories?: string;
   /** MUT-237: the account menu's Change password drawer. Named here, not a separate registry, because this is the
@@ -447,6 +507,17 @@ export interface ProfileDrawerSearch {
   /** MUT-674: a guide in its drawer (`?guide=tax-authority`), on any page, signed in or out. The id is a guide file's name. */
   guide?: string;
   /**
+   * MUT-1384 (alternative 2, "Ask on the page"): Ask for help in its drawer over any page (`?ask=help|guide|error`),
+   * signed in where the server has support on, and signed out on the sign-in page. `askGuide` is the guide it came from,
+   * `askError` the failed request's id, `askCategory` a topic chosen before it opened (a guide's How do I…, Ask again).
+   */
+  ask?: 'help' | 'guide' | 'error';
+  askGuide?: string;
+  askError?: string;
+  askCategory?: SupportCategoryKey;
+  /** MUT-1384: one of the person's support threads in its drawer (`?thread=<id>`), over any page; the mail's link lands here. */
+  thread?: string;
+  /**
    * MUT-362 DR2: the Subscribe step inside the Billing drawer, deep-linkable (MUT-361's locked screen opens it).
    * MUT-418: `welcome`, the first-run "Your 14-day free trial has started" step.
    */
@@ -462,8 +533,16 @@ export interface ProfileDrawerSearch {
    * is back from its card form, so the past-due invoice is paid on the new card.
    */
   portal?: 'returned' | 'card';
+  /** MUT-1106: the pilot-end mail (or WhatsApp link) that opened the portal, `?pilot_mail=<stage>`; counted once, never acted on. */
+  pilot_mail?: 'd30' | 'd14' | 'd7' | 'd1' | 'end' | 'grace_over';
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'thread'] as const;
+
+/** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
+const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
+type SupportCategoryKey = (typeof SUPPORT_CATEGORY_KEYS)[number];
+/** A server request id (`req_…` or a uuid): letters, digits, `_` and `-`, at most 100. Never shown, only sent back in a question. */
+const requestId = (value: unknown): string | undefined => (typeof value === 'string' && /^[\w-]{1,100}$/.test(value) ? value : undefined);
 
 /** MUT-674: a guide id is a lower-case slug (a guide file's name). Whether a guide with that id exists is the drawer's to say. */
 const guideId = (value: unknown): string | undefined => (typeof value === 'string' && GUIDE_ID_SHAPE.test(value) ? value : undefined);
@@ -520,10 +599,12 @@ const categoriesPane = (value: unknown): string | undefined => (value === true |
 export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
   compact({
     profiles: flag(raw.profiles),
+    special: flag(raw.special),
     newProfile: flag(raw.newProfile),
     manageProfiles: flag(raw.manageProfiles),
     editProfile: id(raw.editProfile),
     schedule: id(raw.schedule),
+    businessDetails: id(raw.businessDetails),
     categories: categoriesPane(raw.categories),
     changePassword: flag(raw.changePassword),
     yourData: flag(raw.yourData),
@@ -538,11 +619,17 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     emailReceipts: flag(raw.emailReceipts),
     pilotWelcome: flag(raw.pilotWelcome),
     guide: guideId(raw.guide),
+    ask: raw.ask === 'help' || raw.ask === 'guide' || raw.ask === 'error' ? raw.ask : undefined,
+    askGuide: guideId(raw.askGuide),
+    askError: requestId(raw.askError),
+    askCategory: SUPPORT_CATEGORY_KEYS.find((key) => key === raw.askCategory),
+    thread: id(raw.thread),
     step: raw.step === 'subscribe' || raw.step === 'welcome' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,
     billingPlan: raw.billingPlan === 'starter' || raw.billingPlan === 'solo' || raw.billingPlan === 'business' || raw.billingPlan === 'firm' ? raw.billingPlan : undefined,
     billingInterval: raw.billingInterval === 'month' || raw.billingInterval === 'year' ? raw.billingInterval : undefined,
     checkout: raw.checkout === 'success' || raw.checkout === 'cancelled' ? raw.checkout : undefined,
     portal: raw.portal === 'returned' || raw.portal === 'card' ? raw.portal : undefined,
+    pilot_mail: raw.pilot_mail === 'd30' || raw.pilot_mail === 'd14' || raw.pilot_mail === 'd7' || raw.pilot_mail === 'd1' || raw.pilot_mail === 'end' || raw.pilot_mail === 'grace_over' ? raw.pilot_mail : undefined,
   });
 
 /** A page's search without the shell's keys, so no list ever sees them. */

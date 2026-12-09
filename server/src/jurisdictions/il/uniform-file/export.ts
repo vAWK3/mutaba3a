@@ -1,4 +1,4 @@
-import type { IssuedDocumentRecord } from '../../../repositories/ports.js';
+import type { IssuedDocumentRecord, PaymentMethod } from '../../../repositories/ports.js';
 import { roundHalfUpDiv } from '../../../vat.js';
 import { ISSUED_DOC_TYPES, type DealerType, type IssuedDocType } from '../../../issuing/types.js';
 import { IL_DOC_TYPE_CODES as DOC_TYPE_CODES } from '../documents.js';
@@ -44,7 +44,7 @@ const SKU_WIDTH = 20;
 const TRANSACTION_SERVICE = 1;
 const TRANSACTION_SALE = 2;
 /** D120 1306: 1 cash, 2 cheque, 3 credit card, 4 bank transfer. */
-const PAYMENT_CODES = { CASH: 1, BANK: 4 } as const;
+const PAYMENT_CODES = { CASH: 1, BANK: 4, CHEQUE: 2, CARD: 3 } as const satisfies Record<PaymentMethod, number>;
 
 export type UniformFileDocument = Pick<
   IssuedDocumentRecord,

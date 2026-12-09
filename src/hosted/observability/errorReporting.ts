@@ -132,6 +132,14 @@ export function setReporterUser(id: string | null): void {
   reporter?.setUser(id);
 }
 
+/**
+ * MUT-1384 (AC5): Sentry's last event id for a support question's context pack. Through the gate: null whenever the SDK
+ * isn't running (a dev or QA build, signed out, the chunk not loaded), so nothing is ever loaded for it.
+ */
+export function lastReportedEventId(): string | null {
+  return reporter?.lastEventId() ?? null;
+}
+
 export function resetErrorReportingForTests(): void {
   if (started) {
     window.removeEventListener('error', onError);

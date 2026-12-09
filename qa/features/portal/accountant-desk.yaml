@@ -13,6 +13,7 @@ paths:
   - src/hosted/components/CodeReveal.tsx
   - src/hosted/data/billingPlans.ts
   - src/hosted/data/clientBooksQueries.ts
+  - src/lib/text/**
   - src/hosted/components/PhoneForm.tsx
   - src/hosted/format/phone.ts
   # MUT-1353 (epic MUT-1351): the trial's day helpers.
@@ -169,3 +170,40 @@ features:
       - The drawer shows "Free trial · Business" and "Trial until <date>" with Change length
       - The box shows the days, "Up to 60 · Started <date>", and the new last day as typed; Save sends PUT /v1/accountant/customers/<id>/trial { days }
       - More than the cap says "1 to 60 days" and sends nothing
+  - id: desk-search-number
+    title: The accountant types a client number and the desk shows that one row, the matched value under the name (MUT-1408)
+    tier: secondary
+    tickets: [MUT-1408]
+    paths:
+      - src/hosted/pages/client-books/clientSearch.ts
+      - src/hosted/pages/client-books/deskRules.ts
+    steps:
+      - Open the desk with two clients that have numbers
+      - Type 204 in the search box
+    expect:
+      - The search box reads "Name, number, ID or phone"
+      - One row stays, and its matched value (204) shows under the client's name
+  - id: desk-search-arabic-variant
+    title: Typing احمد finds the client whose name is أحمد, and the matched cell is lit (MUT-1408)
+    tier: secondary
+    tickets: [MUT-1408]
+    paths:
+      - src/lib/text/searchFold.ts
+      - src/hosted/pages/client-books/clientSearch.ts
+    steps:
+      - Open the desk and type احمد
+    expect:
+      - The client whose owner is أحمد حداد stays, with that name highlighted
+  - id: desk-search-full-id
+    title: A full ת.ז. no loaded row holds is looked up on the server and its client's row is shown (MUT-1408)
+    tier: secondary
+    tickets: [MUT-1408]
+    paths:
+      - src/hosted/data/clientBooksQueries.ts
+      - src/hosted/pages/client-books/ClientBooksPage.tsx
+    steps:
+      - Open the desk and type a full 9-digit ID number
+    expect:
+      - GET /v1/clients?idNumber= goes with the digits and the client holding it shows
+      - A number nobody holds reads "No client book matches …"
+

@@ -1,6 +1,7 @@
 import { storeZip } from './storeZip';
 import fs from 'node:fs';
 import { BooksCheckStub, type BooksCheckSeed } from './booksCheckStub';
+import { IdentityStub, type StubIdentity } from './identityStub';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shouldAsk, type ConsentRuleEntry } from '../../server/src/consent/rules';
@@ -525,6 +526,8 @@ export interface FakeApiSeed {
   handoverOffers?: Array<{ inviteId: string; profileId: string; profileName: string; fromName: string | null; fromEmail: string | null; expiresAt: string }>;
   /** MUT-309: the firm's vendor bills (qa/support/billsApi.ts); none when absent, and every bills route still answers. */
   bills?: StubBill[];
+  /** MUT-1472: the profile's cards and bank accounts (last 4 digits only); none when absent. */
+  paymentAccounts?: StubPaymentAccount[];
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
   vatPeriod?: StubVatPeriod;
   /**
@@ -599,6 +602,8 @@ export interface FakeApiSeed {
   receipts?: StubLibraryReceipt[];
   /** MUT-1062: the books check, with what a check finds (qa/support/booksCheckStub.ts). */
   booksCheck?: BooksCheckSeed;
+  /** MUT-1409 (CLIENT_IDENTITY on): each profile's tax identity as seeded (qa/support/identityStub.ts); {} = on, nothing answered yet. */
+  identity?: Record<string, Partial<StubIdentity>>;
   /** MUT-260: vendors already saved on the profile (as earlier expenses would have), with their last category. */
   vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub }[];
   /**
@@ -639,9 +644,12 @@ export interface FakeApiSeed {
   /**
    * MUT-611: the feature prompt (GET /v1/me/prompts/next?surface=portal). The scan prompt is offered while 5 or more of the
    * seeded `expenses` stand without a receipt (the stub's expenses carry none) and until it is answered; `guideId` is the
-   * guide Show me how opens (null = none).
+   * guide Show me how opens (null = none). MUT-1209: with the moments arbiter, `momentId` and `key` name another catalog tip
+   * (`tip.co_owners`, `feature.co-owners`) offered in the scan tip's place under the same rule (the legacy route stays scan).
    */
-  featurePrompt?: { guideId: string | null };
+  featurePrompt?: { guideId: string | null; momentId?: string; key?: string };
+  /** MUT-1432: the empty pages whose guide row the person already hid (`income`, `expenses`, `reports`). */
+  emptyGuideStopped?: string[];
   /**
    * MUT-1226 (ADR-443): the moments arbiter is on (`/v1/me` features names `moments`). GET /v1/me/moments/next answers as the
    * server's arbiter does in miniature: the due ask of highest class, skipping `exclude`, anything answered, and anything
@@ -651,6 +659,11 @@ export interface FakeApiSeed {
    * the ask, once.
    */
   moments?: boolean;
+  /**
+   * MUT-1384: the support desk is on (`/v1/me` features names `support`, `supportUnread` is sent) with these threads.
+   * Each thread's messages are the person's (`you`) and the team's (`staff`); `unread` is a team reply not yet seen.
+   */
+  support?: { threads?: SupportSeedThread[] };
   /**
    * MUT-1248: which slot the scan tip is due in (default both). `after_save` leaves Home idle quiet, so a spec can save an
    * expense and see the card. Tips Off (the seeded reminders' `tipsLevel`) and a tip answered `fewer_like_this` (until its
@@ -1077,6 +1090,8 @@ export class FakeApi {
   closure: { requestedAt: string; deleteAfter: string } | null;
   /** MUT-1062: the books check (BOOKS_CHECK on); absent = off, /v1/me carries no `booksCheck` and every /v1/books-check call answers 404. */
   readonly booksCheck: BooksCheckStub | null;
+  /** MUT-1409: the tax identity routes (CLIENT_IDENTITY on); absent = off, /v1/me names no `client_identity` and the routes answer 404. */
+  readonly identity: IdentityStub | null;
   /** MUT-260: the receipts library; null = off (404). */
   readonly libraryReceipts: StubLibraryReceipt[] | null;
   /** MUT-561: accountants per profile; null = accountant access off on this server. */
@@ -1101,8 +1116,12 @@ export class FakeApi {
   private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; productNews: boolean; monthlySummary: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-611: the feature prompt's guide and the answer the person gave (null = still due). */
-  private readonly featurePrompt: { guideId: string | null; answer: string | null } | null;
+  private readonly featurePrompt: { guideId: string | null; answer: string | null; momentId: string; key: string } | null;
+  /** MUT-1432: the empty pages whose guide row is hidden (prompt key `emptyGuide.<page>`). */
+  private readonly emptyGuideStopped: Set<string>;
   private readonly momentsOn: boolean;
+  /** MUT-1384: the desk's threads, newest last message first when listed; null = the desk is off. */
+  private readonly support: { threads: SupportSeedThread[] } | null;
   private readonly tipSlot: 'after_save' | 'idle' | 'both';
   /** MUT-609: the invite offer's slot and the answer it was given (null = still due). */
   private readonly inviteOffer: { slot: 'after_save' | 'idle' | 'both'; answer: string | null } | null;
@@ -1125,9 +1144,12 @@ export class FakeApi {
   vatPeriod: StubVatPeriod | null;
   /** MUT-309: bills, bill payments and payables. */
   private readonly billsFake: FakeBills;
+  /** MUT-1472: the profile's payment accounts. */
+  private readonly accounts: Required<StubPaymentAccount>[];
 
   constructor(seed: FakeApiSeed) {
     this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
+    this.identity = seed.identity ? new IdentityStub(seed.identity) : null;
     // MUT-1053/1054: a fix moves the library the way the server does: a match files the receipt, a copy leaves, Undo reverses both.
     if (this.booksCheck) {
       const removed = new Map<string, StubLibraryReceipt>();
@@ -1191,6 +1213,7 @@ export class FakeApi {
     this.termsAccepted = seed.termsAccepted ?? true;
     this.closure = seed.closure ?? null;
     this.libraryReceipts = seed.receipts ? [...seed.receipts] : null;
+    this.accounts = (seed.paymentAccounts ?? []).map((a) => ({ bankCode: null, isDefault: false, archived: false, ...a }));
     this.billsFake = new FakeBills(seed.bills ?? [], {
       today: this.today,
       postExpense: (x) => {
@@ -1229,8 +1252,10 @@ export class FakeApi {
     this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
     this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, productNews: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
-    this.featurePrompt = seed.featurePrompt ? { guideId: seed.featurePrompt.guideId, answer: null } : null;
+    this.emptyGuideStopped = new Set(seed.emptyGuideStopped ?? []);
+    this.featurePrompt = seed.featurePrompt ? { guideId: seed.featurePrompt.guideId, answer: null, momentId: seed.featurePrompt.momentId ?? 'tip.scan', key: seed.featurePrompt.key ?? 'feature.scan' } : null;
     this.momentsOn = seed.moments ?? false;
+    this.support = seed.support ? { threads: (seed.support.threads ?? []).map((t) => ({ ...t, messages: [...t.messages] })) } : null;
     this.tipSlot = seed.tipSlot ?? 'both';
     this.inviteOffer = seed.inviteOffer ? { slot: seed.inviteOffer.slot ?? 'idle', answer: null } : null;
     this.countryLocked = seed.countryLocked ?? false;
@@ -1328,6 +1353,58 @@ export class FakeApi {
     if (this.setupLink) this.setupLink = { ...this.setupLink, state };
   }
 
+  /** MUT-1384: the person's side of the desk (MUT-1240): list, open, read, write, seen. 404 while the desk is off. */
+  private supportAnswer(method: string, threadId: string | undefined, sub: string | undefined, body: Json | null) {
+    if (!this.support) return notFound();
+    const threads = this.support.threads;
+    const view = (t: SupportSeedThread) => ({ id: t.id, category: t.category, status: t.status, replyBy: t.replyBy, firstReplyAt: null, lastMessageAt: t.lastMessageAt, unread: t.unread, createdAt: t.createdAt });
+    const replyBy = new Date(Date.now() + 24 * 3_600_000).toISOString();
+    if (!threadId && method === 'GET') {
+      const listed = [...threads].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
+      return json({ threads: listed.map((t) => ({ ...view(t), preview: t.messages.find((m) => m.from === 'you')?.body.slice(0, 120) ?? '' })), nextCursor: null });
+    }
+    if (!threadId && method === 'POST') {
+      const asked = body as { category: SupportSeedThread['category']; body: string };
+      const at = new Date().toISOString();
+      const thread: SupportSeedThread = { id: crypto.randomUUID(), category: asked.category, status: 'open', replyBy, unread: false, createdAt: at, lastMessageAt: at, messages: [{ id: 'm-1', from: 'you', staffName: null, fromTeam: false, body: asked.body, createdAt: at }] };
+      threads.push(thread);
+      return json({ ...view(thread), messages: thread.messages }, 201);
+    }
+    const thread = threads.find((t) => t.id === threadId);
+    if (!thread) return notFound();
+    if (!sub && method === 'GET') return json({ ...view(thread), messages: thread.messages });
+    if (sub === 'seen' && method === 'POST') {
+      thread.unread = false;
+      return { status: 204, body: '' };
+    }
+    if (sub === 'messages' && method === 'POST') {
+      const at = new Date().toISOString();
+      thread.messages.push({ id: `m-${thread.messages.length + 1}`, from: 'you', staffName: null, fromTeam: false, body: String((body as { body?: string }).body ?? ''), createdAt: at });
+      thread.status = 'open';
+      thread.replyBy = replyBy;
+      thread.lastMessageAt = at;
+      return json({ ...view(thread), messages: thread.messages }, 201);
+    }
+    return notFound();
+  }
+
+  /** MUT-1384: the team replies on a thread (the operator console, in the QA server's stead); the person hasn't seen it. */
+  supportReply(threadId: string, body: string, staffName: string | null = null) {
+    const thread = this.support?.threads.find((t) => t.id === threadId);
+    if (!thread) throw new Error(`No support thread ${threadId}`);
+    const at = new Date().toISOString();
+    thread.messages.push({ id: `m-${thread.messages.length + 1}`, from: 'staff', staffName, fromTeam: staffName === null, body, createdAt: at });
+    thread.status = 'waiting_on_person';
+    thread.unread = true;
+    thread.lastMessageAt = at;
+  }
+
+  /** MUT-1384: the team closed a thread. */
+  supportClose(threadId: string) {
+    const thread = this.support?.threads.find((t) => t.id === threadId);
+    if (thread) thread.status = 'closed';
+  }
+
   /** The next request matching method + path gets this answer instead (then normal service resumes). */
   once(method: string, path: RegExp, answer: OnceAnswer): void {
     this.onceQueue.push({ method, path, answer });
@@ -1369,7 +1446,9 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : [])] },
+      // MUT-1464: present only while the desk is on
+      ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
       ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
@@ -1383,7 +1462,9 @@ export class FakeApi {
       ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2) } } : {}),
       profiles: body.profiles.map((p) => {
         const state = this.profiles.find((s) => s.stub.id === p.id);
-        const withState = state ? { ...p, defaultCurrency: state.defaultCurrency, version: state.version } : p;
+        const base = state ? { ...p, defaultCurrency: state.defaultCurrency, version: state.version } : p;
+        // MUT-1409: this map is the last word on `profiles`, so the tax identity's answer-state is added here.
+        const withState = this.identity && base.type === 'BUSINESS' && base.owned ? { ...base, taxIdentityState: this.identity.stateOf(base.id) } : base;
         if (this.paid && withState.owned) return { ...withState, billing: this.paidBilling(withState.id) };
         return this.starter && withState.owned ? { ...withState, billing: this.starterBilling(withState.id) } : withState;
       }),
@@ -1464,12 +1545,12 @@ export class FakeApi {
         if (event.answer === 'undo') {
           // MUT-1248: Fewer like this taken back: the moment is due again.
           this.momentsAnswered.delete(String(event.momentId));
-          if (event.momentId === 'tip.scan' && this.featurePrompt) this.featurePrompt.answer = null;
+          if (event.momentId === this.featurePrompt?.momentId) this.featurePrompt.answer = null;
           continue;
         }
         this.momentsAnswered.add(String(event.momentId));
         if (event.momentId === 'ask.invite_accountant' && this.inviteOffer) this.inviteOffer.answer = String(event.answer);
-        if (event.momentId === 'tip.scan' && this.featurePrompt) this.featurePrompt.answer = String(event.answer);
+        if (event.momentId === this.featurePrompt?.momentId) this.featurePrompt.answer = String(event.answer);
         if (event.momentId === 'ask.daily_checkin' && this.checkin) {
           this.checkin.timesShown += 1;
           this.checkin.offerDue = false;
@@ -1490,7 +1571,7 @@ export class FakeApi {
       const ordered: Array<{ id: string; due: boolean; class: string; source: Record<string, unknown>; payload: Record<string, unknown> }> = [
         { id: 'consent.usage_analytics', due: consentDue, class: 'consent', source: { kind: 'consent', consentId: 'usage_analytics' }, payload: {} },
         { id: 'ask.daily_checkin', due: checkinDue, class: 'service', source: { kind: 'prompt', key: 'dailyCheckin', scope: 'user' }, payload: {} },
-        { id: 'tip.scan', due: tipDue, class: 'discovery', source: { kind: 'prompt', key: 'feature.scan', scope: 'user' }, payload: { guideId: this.featurePrompt?.guideId ?? null } },
+        { id: this.featurePrompt?.momentId ?? 'tip.scan', due: tipDue, class: 'discovery', source: { kind: 'prompt', key: this.featurePrompt?.key ?? 'feature.scan', scope: 'user' }, payload: { guideId: this.featurePrompt?.guideId ?? null } },
         { id: 'ask.invite_accountant', due: inviteDue, class: 'discovery', source: { kind: 'prompt', key: 'inviteAccountant', scope: 'profile' }, payload: { profileId: inviteProfile } },
       ];
       const entryIsApp = (query.get('entry') ?? 'app') === 'app';
@@ -1862,6 +1943,7 @@ export class FakeApi {
       }
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
+    if (resource === 'support' && id === 'threads') return this.supportAnswer(method, sub, subId, e.body);
     // MUT-676: the Get started steps and the person's Hide.
     if (resource === 'me' && id === 'consents' && sub === 'usage_analytics') return this.consentAnswer(method, e.body);
     if (resource === 'me' && id === 'consents' && sub === 'receipt_ai') return this.agreementAnswer(method, e.body);
@@ -1882,10 +1964,23 @@ export class FakeApi {
     }
     // MUT-1226: the moments arbiter (next, events).
     if (this.momentsOn && resource === 'me' && id === 'moments') return this.momentsAnswer(method, sub, query, e.body);
+    // MUT-1432: the empty page's guide row: Hide is a stop on `emptyGuide.<page>`, Undo clears it.
+    if (resource === 'me' && id === 'prompts' && method === 'GET' && !sub) {
+      const prompts = Object.fromEntries([...this.emptyGuideStopped].map((page) => [`emptyGuide.${page}`, { timesShown: 1, hiddenUntil: null, lastAnswer: 'stop', stoppedAt: '2026-12-08T09:00:00.000Z', due: false }]));
+      return json({ prompts });
+    }
+    if (resource === 'me' && id === 'prompts' && method === 'POST' && typeof sub === 'string' && sub.startsWith('emptyGuide.')) {
+      const page = sub.slice('emptyGuide.'.length);
+      const answer = String((e.body as { answer?: unknown } | null)?.answer);
+      if (answer === 'stop') this.emptyGuideStopped.add(page);
+      else this.emptyGuideStopped.delete(page);
+      return json({ timesShown: 1, hiddenUntil: null, lastAnswer: answer, stoppedAt: answer === 'stop' ? '2026-12-08T09:00:00.000Z' : null, due: answer !== 'stop' });
+    }
     // MUT-611: the one feature prompt and its answer.
     if (resource === 'me' && id === 'prompts' && this.featurePrompt) {
       if (method === 'GET' && sub === 'next') {
-        const due = this.featurePrompt.answer === null && this.expenses.filter((x) => !(x as { receipts?: unknown[] }).receipts?.length).length >= 5;
+        // MUT-1209: the catalog tips come only through the arbiter; this route keeps to scan.
+        const due = this.featurePrompt.key === 'feature.scan' && this.featurePrompt.answer === null && this.expenses.filter((x) => !(x as { receipts?: unknown[] }).receipts?.length).length >= 5;
         return json({ prompt: due ? { id: 'scan', key: 'feature.scan', guideId: this.featurePrompt.guideId } : null });
       }
       if (method === 'POST' && sub === 'feature.scan') {
@@ -1979,9 +2074,13 @@ export class FakeApi {
     }
     if (resource === 'me' && id === 'password' && method === 'POST') return this.changePasswordAnswer(e.body as { currentPassword?: string; newPassword?: string } | null);
 
+    if (this.identity && resource === 'profiles' && id && sub === 'tax-identity') return this.identity.answer(e, id, subId);
     if (resource === 'profiles') return this.profileAnswer(e, id, sub, subId);
     if (resource === 'owner-invites') return this.ownerInviteAnswer(e, id, sub);
     if (resource === 'period-downloads') return this.periodDownloadAnswer(e, id, q);
+
+    // MUT-1472: payment accounts, the last 4 digits only.
+    if (resource === 'payment-accounts') return this.paymentAccountAnswer(e, id);
 
     // MUT-309: bills, bill payments and payables (qa/support/billsApi.ts).
     if (resource === 'bills' || resource === 'bill-payments' || (resource === 'summaries' && id === 'payables')) {
@@ -2970,6 +3069,7 @@ export class FakeApi {
       // MUT-1296: as the server, true needs a Business profile (422 there; the portal never sends it otherwise).
       const stub: StubProfile = { id: this.nextId(0x7), name: body.name, type: body.type, owned: true, writerOfRecord: null, ...(body.type === 'BUSINESS' && body.issuesInvoicesElsewhere ? { issuesInvoicesElsewhere: true } : {}) };
       this.profiles.unshift({ stub, defaultCurrency: body.defaultCurrency ?? 'ILS', version: 1 });
+      this.identity?.create(stub.id, (e.body as { taxIdentity?: Parameters<IdentityStub['create']>[1] }).taxIdentity);
       return json(this.me().profiles[0], 201);
     }
     if (!state) return notFound();
@@ -2998,13 +3098,13 @@ export class FakeApi {
     }
     if (e.method === 'PATCH') {
       if (e.headers['if-match'] !== String(state.version)) return conflict('VERSION_MISMATCH');
-      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL'; issuesInvoicesElsewhere?: boolean };
+      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL'; issuesInvoicesElsewhere?: boolean; billTermDays?: number };
       const typeChanged = body.type !== undefined && body.type !== state.stub.type;
       const nextType = body.type ?? state.stub.type;
       // MUT-1296: only a Business profile issues elsewhere (409 NOT_BUSINESS); leaving Business clears it.
       if (body.issuesInvoicesElsewhere === true && nextType !== 'BUSINESS') return conflict('NOT_BUSINESS');
       const elsewhere = nextType === 'BUSINESS' && (body.issuesInvoicesElsewhere ?? state.stub.issuesInvoicesElsewhere === true);
-      state.stub = { ...state.stub, name: body.name ?? state.stub.name, type: nextType, issuesInvoicesElsewhere: elsewhere };
+      state.stub = { ...state.stub, name: body.name ?? state.stub.name, type: nextType, issuesInvoicesElsewhere: elsewhere, ...(body.billTermDays !== undefined ? { billTermDays: body.billTermDays } : {}) };
       state.defaultCurrency = body.defaultCurrency ?? state.defaultCurrency;
       state.version += 1;
       const profile = this.me().profiles.find((p) => p.id === id);
@@ -3263,8 +3363,48 @@ export class FakeApi {
     return json({ items });
   }
 
+  private paymentAccountAnswer(e: Logged, id?: string) {
+    const wire = (a: Required<StubPaymentAccount>) => ({ ...a, currency: 'ILS', version: 1, createdAt: STAMP, updatedAt: STAMP });
+    const refuse = (reason: string) => json({ error: { code: 'VALIDATION_FAILED', message: reason, details: { reason } } }, 422);
+    if (!id && e.method === 'GET') return json({ items: this.accounts.filter((a) => !a.archived && (!e.query.get('kind') || a.kind === e.query.get('kind'))).map(wire) });
+    if (!id && e.method === 'POST') {
+      const b = e.body as { kind: 'CARD' | 'BANK'; tail: string; label?: string | null; bankCode?: string | null; isDefault?: boolean };
+      if (!/^\d{4}$/.test(b.tail)) return refuse(/^\d{5,}$/.test(b.tail) ? 'LOOKS_LIKE_ACCOUNT_NUMBER' : 'TAIL_INVALID');
+      if (/\d{5,}/.test((b.label ?? '').replace(/[\s.-]/g, ''))) return refuse('LOOKS_LIKE_ACCOUNT_NUMBER');
+      if (this.accounts.some((a) => a.kind === b.kind && a.tail === b.tail && !a.archived)) return json({ error: { code: 'CONFLICT', message: 'DUPLICATE_ACCOUNT', details: { reason: 'DUPLICATE_ACCOUNT' } } }, 409);
+      const first = !this.accounts.some((a) => a.kind === b.kind && !a.archived);
+      const made: Required<StubPaymentAccount> = { id: this.nextId(0xa), kind: b.kind, label: b.label ?? null, tail: b.tail, bankCode: b.bankCode ?? null, isDefault: first || b.isDefault === true, archived: false };
+      if (made.isDefault) for (const a of this.accounts) if (a.kind === b.kind) a.isDefault = false;
+      this.accounts.push(made);
+      return json(wire(made), 201);
+    }
+    const found = this.accounts.find((a) => a.id === id);
+    if (!found) return notFound();
+    if (e.method === 'PATCH') {
+      const b = e.body as { label?: string | null; isDefault?: boolean; archived?: boolean };
+      if (b.label !== undefined) found.label = b.label;
+      if (b.isDefault) for (const a of this.accounts) if (a.kind === found.kind) a.isDefault = a === found;
+      if (b.archived !== undefined) {
+        found.archived = b.archived;
+        if (b.archived) found.isDefault = false;
+      }
+      return json(wire(found));
+    }
+    return notFound();
+  }
+
   private expenseAnswer(e: Logged, id?: string, sub?: string, subId?: string, action?: string) {
     const q = (key: string) => e.query.get(key) ?? undefined;
+    // MUT-1423: the paid expenses a bill payment posted that have no receipt yet (the server's needs-receipt list, MUT-1448).
+    if (id === 'needs-receipt' && e.method === 'GET') {
+      const items = this.expenses.filter((x) => x.postedBy?.billPaymentId && !x.receipts.some((r) => r.status === 'READY'));
+      const groups = items.length > 0 ? [{ statementMonth: items[0]!.occurredOn.slice(0, 7), items: items.map(listed) }] : [];
+      // MUT-1402: the server's real totals, per currency, beside the first page (`counts`).
+      const byCurrency = [...items.reduce((m, x) => m.set(x.currency, (m.get(x.currency) ?? 0) + 1), new Map<string, number>())]
+        .map(([currency, count]) => ({ currency: currency as Currency, count }))
+        .sort((a, b) => b.count - a.count || a.currency.localeCompare(b.currency));
+      return json({ groups, needsInvoice: null, nextCursor: null, counts: { receipts: items.length, invoices: 0, byCurrency } });
+    }
     if (!id) {
       if (e.method === 'GET') {
         const groupId = q('groupId');
@@ -3295,6 +3435,11 @@ export class FakeApi {
     }
     const found = this.expenses.find((x) => x.id === id && (!x.profileId || x.profileId === e.headers['x-mutaba3a-profile']));
     if (!found) return notFound();
+    if (sub === 'make-bill' && e.method === 'POST') {
+      if (e.headers['if-match'] !== String(found.version)) return conflict('VERSION_MISMATCH');
+      const b = this.billsFake.makeBill(found, String((e.body as { dueDate: string }).dueDate));
+      return b;
+    }
     if (sub === 'move-preview' && e.method === 'GET') return this.expenseMoveAnswer(found, e.headers['x-mutaba3a-profile'], e.query.get('profileId') ?? '', null);
     if (sub === 'move' && e.method === 'POST') {
       const b = e.body as { profileId: string; expectedVersion: number };
@@ -3504,6 +3649,18 @@ function listed(item: StubExpense) {
   return copy;
 }
 
+/** MUT-1384: a support thread the QA server holds. */
+export interface SupportSeedThread {
+  id: string;
+  category: 'signin' | 'money' | 'tax_authority' | 'security' | 'how_to' | 'billing' | 'idea' | 'other';
+  status: 'open' | 'waiting_on_person' | 'closed';
+  replyBy: string;
+  unread: boolean;
+  createdAt: string;
+  lastMessageAt: string;
+  messages: { id: string; from: 'you' | 'staff' | 'system'; staffName: string | null; fromTeam: boolean; body: string; createdAt: string }[];
+}
+
 function json(body: unknown, status = 200) {
   return { status, contentType: 'application/json', body: JSON.stringify(body) };
 }
@@ -3524,6 +3681,17 @@ function conflict(reason: string) {
 }
 
 /** A server refusal in the API's error envelope. */
+/** MUT-1472: a card or bank account, as GET /v1/payment-accounts answers it. */
+export interface StubPaymentAccount {
+  id: string;
+  kind: 'CARD' | 'BANK';
+  label: string | null;
+  tail: string;
+  bankCode?: string | null;
+  isDefault?: boolean;
+  archived?: boolean;
+}
+
 export function apiError(status: number, code: string, details: Json = {}): OnceAnswer {
   return { status, body: { error: { code, message: code, details } } };
 }

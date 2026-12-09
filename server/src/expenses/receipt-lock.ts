@@ -15,17 +15,24 @@ export async function assertReceiptExpenseWritable(
   organization: Organization,
   role: FirmRole | null,
   expenseId: string | null,
+  mode: ReceiptChange = 'remove',
 ): Promise<ExpenseRecord | null> {
   if (!expenseId) return null;
   const expense = await store.expenses.getById(organization.id, expenseId);
   if (!expense) return null;
-  assertExpenseHoldsReceipts(expense, organization, role);
+  assertExpenseHoldsReceipts(expense, organization, role, mode);
   return expense;
 }
 
+/**
+ * MUT-1448 (ADR-480, amends ADR-461): a receipt may be *attached* to a bill payment's expense, the one write ADR-360 d3
+ * allows on it besides reversal (paying a bill asks for its קבלה). Taking a receipt off one stays refused.
+ */
+export type ReceiptChange = 'attach' | 'remove';
+
 /** The same checks on an expense already read. */
-export function assertExpenseHoldsReceipts(expense: ExpenseRecord, organization: Organization, role: FirmRole | null): void {
-  assertNotPostedByBill(expense);
+export function assertExpenseHoldsReceipts(expense: ExpenseRecord, organization: Organization, role: FirmRole | null, mode: ReceiptChange = 'remove'): void {
+  if (mode === 'remove') assertNotPostedByBill(expense);
   assertSubmitterMayChange(expense, role, organization);
   assertOpenPeriod(organization.closedThroughMonth ?? null, [expense.occurredOn]);
 }

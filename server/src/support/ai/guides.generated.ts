@@ -11,43 +11,50 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     ],
     "title": {
       "ar": "دعوة المحاسب",
-      "en": "Invite your accountant"
+      "en": "Invite your accountant",
+      "he": "הזמנת רואה החשבון"
     },
     "lead": {
       "ar": "يستطيع محاسبك قراءة ملفك، ولا يستطيع تغيير شيء.",
-      "en": "Your accountant can read your profile. They can't change anything."
+      "en": "Your accountant can read your profile. They can't change anything.",
+      "he": "רואה החשבון שלכם יכול לקרוא את הפרופיל שלכם, ולא יכול לשנות דבר."
     },
     "hero": "guide-accountant-hero",
     "steps": [
       {
         "text": {
           "ar": "في ملفك افتح «شارك مع محاسبك» واضغط «دعوة بالبريد».",
-          "en": "On your profile, open Share with your accountant and press Invite by email."
+          "en": "On your profile, open Share with your accountant and press Invite by email.",
+          "he": "בפרופיל שלכם פתחו «שיתוף עם רואה החשבון» ולחצו «הזמנה בדוא״ל»."
         },
         "scene": "guide-accountant-1"
       },
       {
         "text": {
           "ar": "يصله بريد ويقبل الدعوة.",
-          "en": "They get an email and accept."
+          "en": "They get an email and accept.",
+          "he": "הוא מקבל הודעה בדוא״ל ומאשר את ההזמנה."
         },
         "scene": "guide-accountant-2"
       },
       {
         "text": {
           "ar": "يرى المصاريف والدخل والإيصالات في هذا الملف.",
-          "en": "They see this profile's expenses, income and receipts."
+          "en": "They see this profile's expenses, income and receipts.",
+          "he": "הוא רואה את ההוצאות, ההכנסות והקבלות של הפרופיל הזה."
         },
         "scene": "guide-accountant-3"
       }
     ],
     "note": {
       "ar": "يمكنك إيقاف وصوله في أي وقت. وفي الصفحة نفسها ينزّل لك «تنزيل فترة» تقرير Excel والإيصالات في ملف مضغوط. ويتيح «إنشاء رابط برمز» مشاركة فترة دون دعوة: الرمز من 4 إلى 8 أرقام، فأرسله في رسالة منفصلة عن الرابط، ويُقفل الرابط بعد 5 رموز خاطئة.",
-      "en": "You can stop their access at any time. On the same page, Download a period gives you the Excel report and the receipts as a zip. Create a link with a PIN shares a period without an invite: the PIN is 4 to 8 digits, send it separately from the link, and the link locks after 5 wrong PINs."
+      "en": "You can stop their access at any time. On the same page, Download a period gives you the Excel report and the receipts as a zip. Create a link with a PIN shares a period without an invite: the PIN is 4 to 8 digits, send it separately from the link, and the link locks after 5 wrong PINs.",
+      "he": "אפשר להפסיק את הגישה שלו בכל עת. באותו עמוד, «הורדת תקופה» מוריד לכם דוח Excel והקבלות בקובץ דחוס. «יצירת קישור עם PIN» משתף תקופה בלי הזמנה: הקוד הוא בין 4 ל-8 ספרות, שלחו אותו בהודעה נפרדת מהקישור, והקישור ננעל אחרי 5 קודים שגויים."
     },
     "ifStuck": {
       "ar": "تبقى الدعوة سارية 14 يومًا. إن انتهت فأرسل دعوة جديدة.",
-      "en": "The invite lasts 14 days. If it expires, invite again."
+      "en": "The invite lasts 14 days. If it expires, invite again.",
+      "he": "ההזמנה בתוקף 14 יום. אם פגה, שלחו הזמנה חדשה."
     }
   },
   {
@@ -58,43 +65,50 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     ],
     "title": {
       "ar": "إضافة شريك مالك",
-      "en": "Add a co-owner"
+      "en": "Add a co-owner",
+      "he": "הוספת שותף בעלים"
     },
     "lead": {
       "ar": "يرى شريكك الملف ويديره معك.",
-      "en": "A partner sees the profile and manages it with you."
+      "en": "A partner sees the profile and manages it with you.",
+      "he": "שותף שלכם רואה את הפרופיל ומנהל אותו איתכם."
     },
     "hero": "guide-coowner-hero",
     "steps": [
       {
         "text": {
           "ar": "افتح ملفك من «أنت» ثم «الملفات» وابحث عن «المالكون».",
-          "en": "Open your profile from You, then Profiles, and find Owners."
+          "en": "Open your profile from You, then Profiles, and find Owners.",
+          "he": "פתחו את הפרופיל שלכם מ«אתם», ואז «פרופילים», ומצאו «בעלים»."
         },
         "scene": "guide-coowner-1"
       },
       {
         "text": {
           "ar": "اضغط «دعوة شريك»، واكتب البريد الإلكتروني لشريكك، ثم اضغط «إرسال الدعوة».",
-          "en": "Press Invite a partner, type the Partner's email and press Send invitation."
+          "en": "Press Invite a partner, type the Partner's email and press Send invitation.",
+          "he": "לחצו «הזמנה לשותפות», הזינו את הדוא״ל של השותף, ואז לחצו «שליחת ההזמנה»."
         },
         "scene": "guide-coowner-2"
       },
       {
         "text": {
           "ar": "يفتح الشريك الدعوة من بريده ويضغط «قبول»، أو «إنشاء الحساب والانضمام» إن لم يكن لديه حساب.",
-          "en": "They open the invitation from their email and press Accept, or Create account and join if they have no account."
+          "en": "They open the invitation from their email and press Accept, or Create account and join if they have no account.",
+          "he": "השותף פותח את ההזמנה מהדוא״ל ולוחץ «אישור», או «יצירת חשבון והצטרפות» אם אין לו חשבון."
         },
         "scene": "guide-coowner-3"
       }
     ],
     "note": {
       "ar": "وحده المالك الرئيسي يدعو ويزيل وينقل الملكية.",
-      "en": "Only the main owner can invite, remove or hand over."
+      "en": "Only the main owner can invite, remove or hand over.",
+      "he": "רק הבעלים הראשי מזמין, מסיר ומעביר בעלות."
     },
     "ifStuck": {
       "ar": "تنتهي الدعوة في التاريخ المعروض. اضغط «دعوة مجددًا» لإرسال دعوة جديدة.",
-      "en": "An invitation ends on the date shown. Press Invite again to send a new one."
+      "en": "An invitation ends on the date shown. Press Invite again to send a new one.",
+      "he": "ההזמנה מסתיימת בתאריך המוצג. לחצו «הזמנה מחדש» כדי לשלוח הזמנה חדשה."
     }
   },
   {
@@ -106,50 +120,58 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     ],
     "title": {
       "ar": "افحص دفاترك بعد رفع دفعة",
-      "en": "Check your books after a batch upload"
+      "en": "Check your books after a batch upload",
+      "he": "בדיקת הספרים אחרי העלאה"
     },
     "lead": {
       "ar": "بعد رفع دفعة من الإيصالات، يجد «فحص الدفاتر» النسخ المكررة والإيصالات التي تخص مصاريف مسجّلة، وتصحّحها من قائمة واحدة.",
-      "en": "After a batch of receipts, Books check finds copies and receipts for expenses you already recorded, and you fix them from one list."
+      "en": "After a batch of receipts, Books check finds copies and receipts for expenses you already recorded, and you fix them from one list.",
+      "he": "אחרי העלאת קבוצת קבלות, «בדיקת הספרים» מוצאת העתקים וקבלות להוצאות שכבר רשמתם, ותקנו אותם מרשימה אחת."
     },
     "hero": "guide-bookscheck-hero",
     "steps": [
       {
         "text": {
           "ar": "ارفع دفعة من الإيصالات. حين تنتهي قراءتها يظهر شريط في «الإيصالات» فاضغط «اعرض».",
-          "en": "Upload a batch of receipts. When they have been read, a bar appears on Receipts: press View."
+          "en": "Upload a batch of receipts. When they have been read, a bar appears on Receipts: press View.",
+          "he": "העלו קבוצת קבלות. כשנקראו, מופיע פס ב«קבלות»: לחצו «צפייה»."
         },
         "scene": "guide-bookscheck-1"
       },
       {
         "text": {
           "ar": "اضغط «صحّح التامة» لتصحيح كل المطابقات التامة معًا.",
-          "en": "Press Fix exact to apply every exact match at once."
+          "en": "Press Fix exact to apply every exact match at once.",
+          "he": "לחצו «תיקון מדויק» כדי לתקן את כל ההתאמות המדויקות יחד."
         },
         "scene": "guide-bookscheck-2"
       },
       {
         "text": {
           "ar": "في كل صف من «تحتاج إليك» اختر الإجراء المعروض، أو اضغط «تجاهل».",
-          "en": "On each row under Need you, choose the action shown, or press Dismiss."
+          "en": "On each row under Need you, choose the action shown, or press Dismiss.",
+          "he": "בכל שורה תחת «לטיפול» בחרו את הפעולה המוצגת, או לחצו «הסתרה»."
         },
         "scene": "guide-bookscheck-3"
       },
       {
         "text": {
           "ar": "لم يعجبك ما تغيّر؟ اضغط «تراجع» في الإشعار.",
-          "en": "Not what you wanted? Press Undo in the notice."
+          "en": "Not what you wanted? Press Undo in the notice.",
+          "he": "לא מוצאים את מה ששונה? לחצו «ביטול פעולה» בהודעה."
         },
         "scene": "guide-bookscheck-4"
       }
     ],
     "note": {
       "ar": "ما تجاهلته تجده في «المتجاهَلة» أسفل القائمة، ومنها «استعِد».",
-      "en": "What you dismissed is under Dismissed at the bottom, with Restore."
+      "en": "What you dismissed is under Dismissed at the bottom, with Restore.",
+      "he": "מה שהסתרתם נמצא תחת «הוסתר» בתחתית הרשימה, ומשם אפשר «שחזור»."
     },
     "ifStuck": {
       "ar": "إن لم يظهر الشريط فاضغط «افحص الآن» في «فحص الدفاتر». وفي برنامج «البداية» ترى الأعداد فقط.",
-      "en": "If the bar does not appear, press Check now in Books check. On the free plan you see counts only."
+      "en": "If the bar does not appear, press Check now in Books check. On the free plan you see counts only.",
+      "he": "אם הפס לא מופיע, לחצו «בדיקה עכשיו» ב«בדיקת הספרים». בתוכנית «ההתחלה» רואים רק ספירות."
     }
   },
   {
@@ -160,11 +182,13 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     ],
     "title": {
       "ar": "ربط Claude",
-      "en": "Connect your Claude"
+      "en": "Connect your Claude",
+      "he": "חיבור Claude"
     },
     "lead": {
       "ar": "يستطيع Claude الخاص بك قراءة سجلاتك، وإضافة المصروفات عندما توافق عليها في المحادثة.",
-      "en": "Your own Claude can read your records and, when you approve it in the chat, add expenses."
+      "en": "Your own Claude can read your records and, when you approve it in the chat, add expenses.",
+      "he": "ה-Claude שלכם יכול לקרוא את הרשומות שלכם, ולהוסיף הוצאות כשתאשרו בשיחה."
     },
     "availability": "on-request",
     "hero": "guide-claude-hero",
@@ -172,39 +196,45 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       {
         "text": {
           "ar": "افتح «ربط Claude» تحت «أنت» وانسخ عنوان MCP.",
-          "en": "Open Connect Claude under You and copy the MCP address."
+          "en": "Open Connect Claude under You and copy the MCP address.",
+          "he": "פתחו «חיבור Claude» תחת «אתם» והעתיקו את כתובת ה-MCP."
         },
         "scene": "guide-claude-1"
       },
       {
         "text": {
           "ar": "في Claude.ai: الإعدادات › الموصلات › إضافة موصل مخصص، ثم الصق العنوان.",
-          "en": "In Claude.ai: Settings › Connectors › Add custom connector, then paste the address."
+          "en": "In Claude.ai: Settings › Connectors › Add custom connector, then paste the address.",
+          "he": "ב-Claude.ai: הגדרות › מחברים › הוספת מחבר מותאם, ואז הדביקו את הכתובת."
         },
         "scene": "guide-claude-2"
       },
       {
         "text": {
           "ar": "في صفحة «متابعة» اضغط «السماح».",
-          "en": "On the MTB3A page, press Allow."
+          "en": "On the MTB3A page, press Allow.",
+          "he": "בעמוד של MTB3A לחצו «אישור»."
         },
         "scene": "guide-claude-3"
       },
       {
         "text": {
           "ar": "اطلب من Claude تسجيل إيصال.",
-          "en": "Ask Claude to log a receipt."
+          "en": "Ask Claude to log a receipt.",
+          "he": "בקשו מ-Claude לרשום קבלה."
         },
         "scene": "guide-claude-4"
       }
     ],
     "note": {
       "ar": "يسألك Claude أين يُدرج كل إيصال، وتوافق في المحادثة.",
-      "en": "Claude asks where to file each one, and you approve it in the chat."
+      "en": "Claude asks where to file each one, and you approve it in the chat.",
+      "he": "Claude שואל היכן לשייך כל קבלה, ואתם מאשרים בשיחה."
     },
     "ifStuck": {
       "ar": "يمكنك فصله في أي وقت من «ربط Claude» بزر «فصل». وإن ظهرت عبارة «ربط Claude غير مفعّل لحسابك» فاطلب ذلك من دعم متابعة.",
-      "en": "You can disconnect it at any time from Connect Claude with Disconnect. If it says Connecting Claude isn't turned on for your account, ask MTB3A support."
+      "en": "You can disconnect it at any time from Connect Claude with Disconnect. If it says Connecting Claude isn't turned on for your account, ask MTB3A support.",
+      "he": "אפשר לנתק בכל עת מ«חיבור Claude» בכפתור «ניתוק». אם מופיעה «חיבור Claude לא מופעל בחשבונכם», בקשו זאת מתמיכת MTB3A."
     }
   },
   {
@@ -216,50 +246,58 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     ],
     "title": {
       "ar": "التحويل بين العملات",
-      "en": "Convert between currencies"
+      "en": "Convert between currencies",
+      "he": "המרת מטבע"
     },
     "lead": {
       "ar": "سجّل ما حوّلته من عملة إلى أخرى فتعرض «متابعة» السعر الذي حصلت عليه.",
-      "en": "Log money you exchanged from one currency to another and MTB3A shows the rate you got."
+      "en": "Log money you exchanged from one currency to another and MTB3A shows the rate you got.",
+      "he": "רשמו כסף שהמרתם ממטבע אחד לאחר, וMTB3A מציג את השער שקיבלתם."
     },
     "hero": "guide-convert-hero",
     "steps": [
       {
         "text": {
           "ar": "في شاشة التسجيل اضغط السهم بجوار «مصروف» و«دخل» ثم اختر «تحويل».",
-          "en": "On Capture, press the arrow next to Expense and Income, then choose Convert."
+          "en": "On Capture, press the arrow next to Expense and Income, then choose Convert.",
+          "he": "במסך הרישום לחצו על החץ שליד «הוצאה» ו«הכנסה», ואז בחרו «המרה»."
         },
         "scene": "guide-convert-1"
       },
       {
         "text": {
           "ar": "اضغط «من» واكتب المبلغ الذي حوّلته، واختر عملته.",
-          "en": "Select From, type the amount you exchanged and pick its currency."
+          "en": "Select From, type the amount you exchanged and pick its currency.",
+          "he": "לחצו «מ-», הזינו את הסכום שהמרתם, ובחרו את המטבע שלו."
         },
         "scene": "guide-convert-2"
       },
       {
         "text": {
           "ar": "اضغط «إلى» واكتب المبلغ الذي استلمته، واختر عملته.",
-          "en": "Select To, type the amount you received and pick its currency."
+          "en": "Select To, type the amount you received and pick its currency.",
+          "he": "לחצו «ל-», הזינו את הסכום שקיבלתם, ובחרו את המטבע שלו."
         },
         "scene": "guide-convert-3"
       },
       {
         "text": {
           "ar": "اضغط «حفظ».",
-          "en": "Press Save."
+          "en": "Press Save.",
+          "he": "לחצו «שמירה»."
         },
         "scene": "guide-convert-4"
       }
     ],
     "note": {
       "ar": "على الويب: «المستلَم» ثم «صرف العملات» ثم «تسجيل عملية صرف».",
-      "en": "On the web: Received, then Currency exchange, then Log exchange."
+      "en": "On the web: Received, then Currency exchange, then Log exchange.",
+      "he": "באתר: «התקבל», ואז «החלפת מטבע», ואז «רישום החלפת מטבע»."
     },
     "ifStuck": {
       "ar": "إن ظهرت «اختر عملتين مختلفتين» فغيّر إحدى العملتين. لتعديل عملية صرف سابقة افتحها من القائمة.",
-      "en": "If it says Pick two different currencies, change one of them. To fix an earlier exchange, open it from the list."
+      "en": "If it says Pick two different currencies, change one of them. To fix an earlier exchange, open it from the list.",
+      "he": "אם מופיעה «בחרו שני מטבעות שונים», שנו את אחד המטבעות. לתיקון החלפה קודמת, פתחו אותה מהרשימה."
     }
   },
   {
@@ -319,11 +357,13 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     ],
     "title": {
       "ar": "فواتير أصدرتها في نظام آخر",
-      "en": "Invoices issued in another system"
+      "en": "Invoices issued in another system",
+      "he": "חשבוניות שהפקתם במערכת אחרת"
     },
     "lead": {
       "ar": "أضف فواتيرك من نظام آخر كدخل بعد أن تعتمد كل واحدة.",
-      "en": "Add invoices from another system as income once you approve each one."
+      "en": "Add invoices from another system as income once you approve each one.",
+      "he": "הוסיפו חשבוניות ממערכת אחרת כהכנסה, אחרי שתאשרו כל אחת מהן."
     },
     "availability": "on-request",
     "hero": "guide-elsewhere-hero",
@@ -331,39 +371,45 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       {
         "text": {
           "ar": "افتح «الدخل» واختر «الفواتير».",
-          "en": "Open Income and select Invoices."
+          "en": "Open Income and select Invoices.",
+          "he": "פתחו «הכנסות» ובחרו «חשבוניות»."
         },
         "scene": "guide-elsewhere-1"
       },
       {
         "text": {
           "ar": "أفلِت ملفات الفواتير، أو اضغط «اختر ملفات».",
-          "en": "Drop your invoice files, or press Choose files."
+          "en": "Drop your invoice files, or press Choose files.",
+          "he": "גררו את קבצי החשבוניות לכאן, או לחצו «בחירת קבצים»."
         },
         "scene": "guide-elsewhere-2"
       },
       {
         "text": {
           "ar": "تحت «للمراجعة» افتح كل صف وراجع ما قُرئ.",
-          "en": "Under To review, open each row and check what was read."
+          "en": "Under To review, open each row and check what was read.",
+          "he": "תחת «לבדיקה» פתחו כל שורה ובדקו מה נקרא."
         },
         "scene": "guide-elsewhere-3"
       },
       {
         "text": {
           "ar": "اضغط «اعتمِد والتالي».",
-          "en": "Press Approve and next."
+          "en": "Press Approve and next.",
+          "he": "לחצו «אישור והבאה»."
         },
         "scene": "guide-elsewhere-4"
       }
     ],
     "note": {
       "ar": "تُصدر كل فواتيرك خارج «متابعة»؟ تحت «أنت» افتح «الفوترة» وفعّل «نُصدر الفواتير في نظام آخر».",
-      "en": "Issue all your invoices elsewhere? Under You, open Invoicing and turn on We issue invoices in another system."
+      "en": "Issue all your invoices elsewhere? Under You, open Invoicing and turn on We issue invoices in another system.",
+      "he": "את כל החשבוניות שלכם אתם מפיקים מחוץ ל-MTB3A? תחת «אתם» פתחו «הפקת מסמכים» והפעילו «אנחנו מפיקים חשבוניות במערכת אחרת»."
     },
     "ifStuck": {
       "ar": "الصف الذي يطابق قيدًا في «المستحق» أو «المستلَم» يعرض «إرفاق والتالي». والفاتورة الموجودة مسبقًا عليها «مكرّرة».",
-      "en": "A row that matches an Owed or Received entry offers Attach and next. An invoice already here is marked Duplicate."
+      "en": "A row that matches an Owed or Received entry offers Attach and next. An invoice already here is marked Duplicate.",
+      "he": "שורה שתואמת רשומה ב«חובות פתוחים» או ב«התקבל» מציגה «צירוף והבאה». חשבונית שכבר קיימת מסומנת «קובץ כפול»."
     }
   },
   {
@@ -375,11 +421,13 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     ],
     "title": {
       "ar": "إصدار أول فاتورة",
-      "en": "Issue your first invoice"
+      "en": "Issue your first invoice",
+      "he": "הפקת החשבונית הראשונה"
     },
     "lead": {
       "ar": "أصدِر أول مستند من «متابعة».",
-      "en": "Issue your first document from MTB3A."
+      "en": "Issue your first document from MTB3A.",
+      "he": "הפיקו את המסמך הראשון שלכם מ-MTB3A."
     },
     "availability": "on-request",
     "hero": "guide-invoice-hero",
@@ -387,39 +435,45 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       {
         "text": {
           "ar": "افتح «الفوترة» في ملفك وأكمِل الإعداد.",
-          "en": "Open Invoicing on your profile and finish the setup."
+          "en": "Open Invoicing on your profile and finish the setup.",
+          "he": "פתחו «הפקת מסמכים» בפרופיל שלכם, והשלימו את ההגדרה."
         },
         "scene": "guide-invoice-1"
       },
       {
         "text": {
           "ar": "اضغط «إصدار مستند».",
-          "en": "Press Issue a document."
+          "en": "Press Issue a document.",
+          "he": "לחצו «הפקת מסמך»."
         },
         "scene": "guide-invoice-2"
       },
       {
         "text": {
           "ar": "اختر الزبون ونوع المستند ثم أضِف البنود.",
-          "en": "Choose the client and the document type, then add the lines."
+          "en": "Choose the client and the document type, then add the lines.",
+          "he": "בחרו את הלקוח וסוג המסמך, ואז הוסיפו את השורות."
         },
         "scene": "guide-invoice-3"
       },
       {
         "text": {
           "ar": "راجع المجاميع ثم أصدِر المستند.",
-          "en": "Check the totals and issue."
+          "en": "Check the totals and issue.",
+          "he": "בדקו את הסכומים, ואז הפיקו את המסמך."
         },
         "scene": "guide-invoice-4"
       }
     ],
     "note": {
       "ar": "لا يمكن تعديل المستند بعد إصداره، وتُصحَّح الفاتورة الضريبية بإشعار دائن.",
-      "en": "An issued document can't be edited. A tax invoice is corrected with a credit note."
+      "en": "An issued document can't be edited. A tax invoice is corrected with a credit note.",
+      "he": "מסמך שהופק אי אפשר לערוך. חשבונית מס מתוקנת בחשבונית זיכוי."
     },
     "ifStuck": {
       "ar": "إن طُلب رقم تخصيص فراجع «الربط بسلطة الضرائب». وإن تعذّر الإصدار فأكمِل إعداد الفوترة.",
-      "en": "If it asks for an allocation number, see Connect to the Tax Authority. If issuing is blocked, finish the invoicing setup."
+      "en": "If it asks for an allocation number, see Connect to the Tax Authority. If issuing is blocked, finish the invoicing setup.",
+      "he": "אם מבקשים מספר הקצאה, ראו «חיבור לרשות המסים». אם ההפקה נחסמה, השלימו את הגדרת הפקת המסמכים."
     }
   },
   {
@@ -431,50 +485,58 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     ],
     "title": {
       "ar": "المستحق والدفعات",
-      "en": "Owed and payments"
+      "en": "Owed and payments",
+      "he": "חובות פתוחים ותשלומים"
     },
     "lead": {
       "ar": "المستحق دخل سجّلته ولم يُدفع لك كاملًا. سجّل كل دفعة عليه حين تصل.",
-      "en": "Owed is income you recorded and have not been paid in full. Record each payment on it when it arrives."
+      "en": "Owed is income you recorded and have not been paid in full. Record each payment on it when it arrives.",
+      "he": "חוב פתוח הוא הכנסה שרשמתם ושלא שולמה לכם במלואה. רשמו כל תשלום עליה כשהוא מגיע."
     },
     "hero": "guide-owed-hero",
     "steps": [
       {
         "text": {
           "ar": "افتح قيد الزبون في «المستحق».",
-          "en": "Open the client's entry in Owed."
+          "en": "Open the client's entry in Owed.",
+          "he": "פתחו את רשומת הלקוח ב«חובות פתוחים»."
         },
         "scene": "guide-owed-1"
       },
       {
         "text": {
           "ar": "اضغط «تسجيل دفعة».",
-          "en": "Press Record payment."
+          "en": "Press Record payment.",
+          "he": "לחצו «רישום תשלום»."
         },
         "scene": "guide-owed-2"
       },
       {
         "text": {
           "ar": "راجع المبلغ والتاريخ واختر طريقة الدفع. اكتب مبلغًا أقل لتسجّل دفعة جزئية.",
-          "en": "Check the amount and the date, and choose the method. Type less to record a part payment."
+          "en": "Check the amount and the date, and choose the method. Type less to record a part payment.",
+          "he": "בדקו את הסכום והתאריך, ובחרו את אמצעי התשלום. הקלידו סכום קטן יותר כדי לרשום תשלום חלקי."
         },
         "scene": "guide-owed-3"
       },
       {
         "text": {
           "ar": "اضغط «تسجيل دفعة». يصبح القيد «مسدَّد» أو «مدفوع جزئياً».",
-          "en": "Press Record payment. The entry shows Settled or Partly paid."
+          "en": "Press Record payment. The entry shows Settled or Partly paid.",
+          "he": "לחצו «רישום תשלום». הרשומה תציג «מסולק» או «שולמה חלקית»."
         },
         "scene": "guide-owed-4"
       }
     ],
     "note": {
       "ar": "لتسديد عدة قيود بتحويل واحد افتح الزبون واضغط «تسجيل دفعة».",
-      "en": "To cover several entries with one transfer, open the client and press Record payment."
+      "en": "To cover several entries with one transfer, open the client and press Record payment.",
+      "he": "לסילוק כמה רשומות בהעברה אחת, פתחו את הלקוח ולחצו «רישום תשלום»."
     },
     "ifStuck": {
       "ar": "إن سجّلت دفعة بالخطأ فافتحها واضغط «عكس الدفعة» واكتب السبب. الدفعة التي صدر لها إيصال لا تُعكس: أصدِر إشعارًا دائنًا أولًا.",
-      "en": "If you recorded a payment by mistake, open it, press Reverse payment and write the reason. A payment with a receipt can't be reversed: issue a credit note first."
+      "en": "If you recorded a payment by mistake, open it, press Reverse payment and write the reason. A payment with a receipt can't be reversed: issue a credit note first.",
+      "he": "אם רשמתם תשלום בטעות, פתחו אותו, לחצו «היפוך תשלום» וכתבו את הסיבה. תשלום שיש לו קבלה אי אפשר להפוך: הפיקו קודם חשבונית זיכוי."
     }
   },
   {
@@ -485,11 +547,13 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     ],
     "title": {
       "ar": "الإيصالات بالبريد",
-      "en": "Receipts by email"
+      "en": "Receipts by email",
+      "he": "קבלות בדוא״ל"
     },
     "lead": {
       "ar": "أعِد توجيه إيصالاتك من بريدك إلى «متابعة» فتصل إلى «للمراجعة».",
-      "en": "Forward your receipts from your email to MTB3A and they land in To review."
+      "en": "Forward your receipts from your email to MTB3A and they land in To review.",
+      "he": "העבירו קבלות מהדוא״ל שלכם ל-MTB3A, והן יגיעו ל«לבדיקה»."
     },
     "availability": "on-request",
     "hero": "guide-emailin-hero",
@@ -497,32 +561,37 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       {
         "text": {
           "ar": "في صفحة «الإيصالات» افتح «الإيصالات بالبريد» وانسخ «عنوان الإيصالات».",
-          "en": "On the Receipts page, open Receipts by email and copy the Receipts address."
+          "en": "On the Receipts page, open Receipts by email and copy the Receipts address.",
+          "he": "בעמוד «קבלות» פתחו «קבלות בדוא״ל» והעתיקו את «כתובת לקבלות»."
         },
         "scene": "guide-emailin-1"
       },
       {
         "text": {
           "ar": "أعِد توجيه إيصال من عنوان موثَّق إلى عنوان الإيصالات. وإن طلب Gmail تأكيد إعادة التوجيه فاضغط «أكِّد في Gmail».",
-          "en": "Forward a receipt from a verified address to the Receipts address. If Gmail asks to confirm forwarding, press Confirm in Gmail."
+          "en": "Forward a receipt from a verified address to the Receipts address. If Gmail asks to confirm forwarding, press Confirm in Gmail.",
+          "he": "העבירו קבלה מכתובת מאומתת אל כתובת הקבלות. אם Gmail מבקש לאשר את ההעברה, לחצו «אישור ב-Gmail»."
         },
         "scene": "guide-emailin-2"
       },
       {
         "text": {
           "ar": "افتح «للمراجعة»، وراجع الإيصال الذي وصل وأدرِجه.",
-          "en": "Open To review, check the receipt that arrived and file it."
+          "en": "Open To review, check the receipt that arrived and file it.",
+          "he": "פתחו «לבדיקה», בדקו את הקבלה שהגיעה והוסיפו אותה."
         },
         "scene": "guide-emailin-3"
       }
     ],
     "note": {
       "ar": "ترسل من عنوان آخر؟ اضغط «أضف عنوانًا» ثم افتح الرابط الذي نرسله إليه.",
-      "en": "Sending from another address? Press Add address, then open the link we send to it."
+      "en": "Sending from another address? Press Add address, then open the link we send to it.",
+      "he": "שולחים מכתובת אחרת? לחצו «הוספת כתובת», ואז פתחו את הקישור שנשלח אליה."
     },
     "ifStuck": {
       "ar": "إن ظهرت «بانتظار التأكيد» فوثّق العنوان أولًا ثم أعد الإرسال من Gmail. وإن ظهرت «اكتمل حدّ هذا الشهر» فتبقى الرسالة بانتظار التاريخ المعروض. وتعني «لا إيصال فيها» أن شيئًا لم يُضَف.",
-      "en": "If a row says Waiting for confirmation, verify the address first, then resend from Gmail. If it says This month's limit is reached, the email waits until the date shown. No receipt in it means nothing was added."
+      "en": "If a row says Waiting for confirmation, verify the address first, then resend from Gmail. If it says This month's limit is reached, the email waits until the date shown. No receipt in it means nothing was added.",
+      "he": "אם שורה מציגה «ממתין לאישור», אמתו קודם את הכתובת, ואז שלחו שוב מ-Gmail. אם מופיע «הגעתם למכסת החודש», ההודעה ממתינה עד התאריך המוצג. «אין קבלה בה» פירושו שלא נוסף דבר."
     }
   },
   {
@@ -534,50 +603,58 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     ],
     "title": {
       "ar": "تسجيل الدخل والمصروفات",
-      "en": "Record income and expenses"
+      "en": "Record income and expenses",
+      "he": "רישום הכנסות והוצאות"
     },
     "lead": {
       "ar": "سجّل ما دخل وما خرج. لكل قيد مبلغ وعملة وتاريخ.",
-      "en": "Log money that came in and money that went out. Each entry has an amount, a currency and a date."
+      "en": "Log money that came in and money that went out. Each entry has an amount, a currency and a date.",
+      "he": "רשמו מה נכנס ומה יצא. לכל רשומה יש סכום, מטבע ותאריך."
     },
     "hero": "guide-record-hero",
     "steps": [
       {
         "text": {
           "ar": "افتح شاشة التسجيل واختر «مصروف» أو «دخل».",
-          "en": "Open Capture and choose Expense or Income."
+          "en": "Open Capture and choose Expense or Income.",
+          "he": "פתחו את מסך הרישום ובחרו «הוצאה» או «הכנסה»."
         },
         "scene": "guide-record-1"
       },
       {
         "text": {
           "ar": "اكتب المبلغ على لوحة الأرقام. اسحب لتغيير العملة.",
-          "en": "Type the amount on the keypad. Swipe to change the currency."
+          "en": "Type the amount on the keypad. Swipe to change the currency.",
+          "he": "הקלידו את הסכום על לוח המספרים. החליקו כדי לשנות את המטבע."
         },
         "scene": "guide-record-2"
       },
       {
         "text": {
           "ar": "اختر فئة للمصروف، أو «مستلم» أو «مستحق» للدخل. المستحق يحتاج إلى زبون.",
-          "en": "Pick a category for an expense, or Received or Owed for income. Owed needs a client."
+          "en": "Pick a category for an expense, or Received or Owed for income. Owed needs a client.",
+          "he": "בחרו קטגוריה להוצאה, או «התקבל» או «חובות פתוחים» להכנסה. חוב פתוח דורש לקוח."
         },
         "scene": "guide-record-3"
       },
       {
         "text": {
           "ar": "اضغط «حفظ».",
-          "en": "Press Save."
+          "en": "Press Save.",
+          "he": "לחצו «שמירה»."
         },
         "scene": "guide-record-4"
       }
     ],
     "note": {
       "ar": "لإضافة تاريخ أو ملاحظة أو إيصال استخدم «تودّ إضافة شيء؟» بعد الحفظ.",
-      "en": "To add a date, note or receipt, use Anything to add? after saving."
+      "en": "To add a date, note or receipt, use Anything to add? after saving.",
+      "he": "כדי להוסיף תאריך, הערה או קבלה, השתמשו ב«להוסיף משהו?» אחרי השמירה."
     },
     "ifStuck": {
       "ar": "على الويب: «المصروف» ثم «تسجيل مصروف»، أو «المستلَم» ثم «+ إضافة دخل». الدخل المستلم يأخذ تاريخ اليوم أو ما قبله. وإن أخطأت فاضغط «تراجع» خلال ثوانٍ لإلغاء الحفظ.",
-      "en": "On the web: Spent, then Record expense, or Received, then + Add income. Received income takes today's date or an earlier one. Press Undo within a few seconds to take back a save."
+      "en": "On the web: Spent, then Record expense, or Received, then + Add income. Received income takes today's date or an earlier one. Press Undo within a few seconds to take back a save.",
+      "he": "באתר: «הוצאות» ואז «רישום הוצאה», או «התקבל» ואז «הוספת הכנסה». הכנסה שהתקבלה מקבלת את תאריך היום או תאריך מוקדם יותר. אם טעיתם, לחצו «ביטול פעולה» תוך שניות כדי לבטל את השמירה."
     }
   },
   {
@@ -643,43 +720,50 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     ],
     "title": {
       "ar": "اعرف كم تبقّى لك",
-      "en": "See what you kept"
+      "en": "See what you kept",
+      "he": "לראות כמה נשאר לכם"
     },
     "lead": {
       "ar": "تجمع التقارير ما تبقّى لك في كل ملفاتك للفترة التي تختارها.",
-      "en": "Reports adds up what you kept across all your profiles for the period you choose."
+      "en": "Reports adds up what you kept across all your profiles for the period you choose.",
+      "he": "הדוחות מסכמים מה נשאר לכם בכל הפרופילים שלכם לתקופה שתבחרו."
     },
     "hero": "guide-glance-hero",
     "steps": [
       {
         "text": {
           "ar": "اضغط «التقارير».",
-          "en": "Press Reports."
+          "en": "Press Reports.",
+          "he": "לחצו «דוחות»."
         },
         "scene": "guide-glance-1"
       },
       {
         "text": {
           "ar": "اختر «أسبوع» أو «شهر» أو «سنة»، وانتقل بين الفترات بالسهمين.",
-          "en": "Choose Week, Month or Year, and move between periods with the arrows."
+          "en": "Choose Week, Month or Year, and move between periods with the arrows.",
+          "he": "בחרו «שבוע», «חודש» או «שנה», ועברו בין התקופות בחצים."
         },
         "scene": "guide-glance-2"
       },
       {
         "text": {
           "ar": "اقرأ «تبقّى لك» أو «صافي الأعمال»، ثم صف كل ملف و«ما زال مستحقًا لك».",
-          "en": "Read Kept or Business net, then each profile's row and Still owed to you."
+          "en": "Read Kept or Business net, then each profile's row and Still owed to you.",
+          "he": "קראו את «נשאר» או «נטו העסק», ואז את השורה של כל פרופיל ואת «עדיין חוב פתוח לכם»."
         },
         "scene": "guide-glance-3"
       }
     ],
     "note": {
       "ar": "الرقم الذي قبله ≈ محوَّل بسعر اليوم. اضغط عليه لترى المبالغ الدقيقة بكل عملة.",
-      "en": "A figure with ≈ is converted at today's rate. Press it to see the exact amounts in each currency."
+      "en": "A figure with ≈ is converted at today's rate. Press it to see the exact amounts in each currency.",
+      "he": "מספר שלפניו ≈ הומר לפי שער היום. לחצו עליו כדי לראות את הסכומים המדויקים בכל מטבע."
     },
     "ifStuck": {
       "ar": "إن لم يدخل ملف في المجموع فيذكر صفّه السبب: «مقفل · الاشتراك» أو «تعذّر التحميل».",
-      "en": "If a profile is not in the total, its row says why: Locked · billing or Couldn't load."
+      "en": "If a profile is not in the total, its row says why: Locked · billing or Couldn't load.",
+      "he": "אם פרופיל לא נכלל בסך, השורה שלו מסבירה למה: «נעול · מנוי» או «לא ניתן לטעון»."
     }
   },
   {
@@ -690,50 +774,58 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     ],
     "title": {
       "ar": "اعرف أين ذهب مالك ومن دفع",
-      "en": "See where your money went and who paid"
+      "en": "See where your money went and who paid",
+      "he": "לראות לאן הלך הכסף ומי שילם"
     },
     "lead": {
       "ar": "يعرض تقرير الملف المصروفات حسب الفئة والزبائن الذين دفعوا في الفترة.",
-      "en": "A profile's report shows spending by category and the clients who paid in the period."
+      "en": "A profile's report shows spending by category and the clients who paid in the period.",
+      "he": "דוח הפרופיל מציג הוצאות לפי קטגוריה, ואת הלקוחות ששילמו בתקופה."
     },
     "hero": "guide-reports-hero",
     "steps": [
       {
         "text": {
           "ar": "اضغط «التقارير» ثم اضغط صف الملف.",
-          "en": "Press Reports, then press the profile's row."
+          "en": "Press Reports, then press the profile's row.",
+          "he": "לחצו «דוחות», ואז לחצו על השורה של הפרופיל."
         },
         "scene": "guide-reports-1"
       },
       {
         "text": {
           "ar": "اختر «أسبوع» أو «شهر» أو «سنة».",
-          "en": "Choose Week, Month or Year."
+          "en": "Choose Week, Month or Year.",
+          "he": "בחרו «שבוע», «חודש» או «שנה»."
         },
         "scene": "guide-reports-2"
       },
       {
         "text": {
           "ar": "تحت «أين ذهب المال» اقرأ الفئات. الفئة الأكثر تغيّرًا عليها «أكبر تغيّر».",
-          "en": "Under Where it went, read the categories. The one that changed most is marked biggest change."
+          "en": "Under Where it went, read the categories. The one that changed most is marked biggest change.",
+          "he": "תחת «לאן הלך הכסף» קראו את הקטגוריות. הקטגוריה שהשתנתה הכי הרבה מסומנת «השינוי הגדול ביותר»."
         },
         "scene": "guide-reports-3"
       },
       {
         "text": {
           "ar": "تحت «من دفع» اقرأ الزبائن والمدة التي يدفعون فيها عادةً.",
-          "en": "Under Who paid, read the clients and how long they typically take."
+          "en": "Under Who paid, read the clients and how long they typically take.",
+          "he": "תחת «מי שילם» קראו את הלקוחות ואת הזמן שבו הם נוהגים לשלם."
         },
         "scene": "guide-reports-4"
       }
     ],
     "note": {
       "ar": "اضغط «كل الملفات» لجمع ملفاتك في تقرير واحد.",
-      "en": "Press All profiles to combine your profiles in one report."
+      "en": "Press All profiles to combine your profiles in one report.",
+      "he": "לחצו «כל הפרופילים» כדי לאחד את הפרופילים שלכם בדוח אחד."
     },
     "ifStuck": {
       "ar": "إن ظهرت «تبدأ تقاريرك مع أول دفعة أو مصروف» فسجّل أولًا دفعة أو مصروفًا.",
-      "en": "If it says Your reports start with your first payment or expense, log one first."
+      "en": "If it says Your reports start with your first payment or expense, log one first.",
+      "he": "אם מופיע «הדוחות שלכם מתחילים עם התשלום או ההוצאה הראשונים», רשמו קודם תשלום או הוצאה אחת."
     }
   },
   {
@@ -798,7 +890,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "lead": {
       "ar": "تحتاج بعض الفواتير إلى رقم تخصيص من سلطة الضرائب. اربط ملفك بها وستطلب «متابعة» الرقم نيابةً عنك.",
       "en": "Some invoices need an allocation number from the Tax Authority. Connect and MTB3A requests it for you.",
-      "he": "חלק מהחשבוניות דורשות מספר הקצאה מרשות המסים. מתחברים, ו-MTB3A מבקשת את המספר עבור העסק."
+      "he": "חלק מהחשבוניות דורשות מספר הקצאה מרשות המסים. חברו את הפרופיל, וMTB3A יבקש את המספר בשמכם."
     },
     "availability": "on-request",
     "hero": "guide-tax-hero",
@@ -807,7 +899,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
         "text": {
           "ar": "افتح «الفوترة» في ملفك واضغط «الربط بسلطة الضرائب».",
           "en": "Open Invoicing on your profile and press Connect to the Tax Authority.",
-          "he": "פותחים את «הפקת מסמכים» בפרופיל ולוחצים על «חיבור לרשות המסים»."
+          "he": "פתחו «הפקת מסמכים» בפרופיל שלכם, ולחצו «חיבור לרשות המסים»."
         },
         "scene": "guide-tax-1"
       },
@@ -815,7 +907,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
         "text": {
           "ar": "سجّل الدخول إلى المنطقة الشخصية في سلطة الضرائب بحسابك أنت.",
           "en": "Sign in to the Tax Authority personal area with your own account.",
-          "he": "נכנסים לאזור האישי של רשות המסים עם החשבון האישי."
+          "he": "היכנסו לאזור האישי ברשות המסים עם החשבון שלכם."
         },
         "scene": "guide-tax-2"
       },
@@ -823,7 +915,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
         "text": {
           "ar": "وافق على وصول «متابعة».",
           "en": "Approve MTB3A's access.",
-          "he": "מאשרים את הגישה של MTB3A."
+          "he": "אשרו את הגישה של MTB3A."
         },
         "scene": "guide-tax-3"
       },
@@ -831,7 +923,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
         "text": {
           "ar": "عند عودتك إلى «متابعة» تظهر في «الفوترة» عبارة «مرتبط بسلطة الضرائب حتى» مع تاريخ.",
           "en": "Back in MTB3A, Invoicing shows “Connected to the Tax Authority until” and a date.",
-          "he": "בחזרה ב-MTB3A מופיע ב«הפקת מסמכים» המשפט «מחובר לרשות המסים עד» עם תאריך."
+          "he": "כשתחזרו ל-MTB3A, תופיע ב«הפקת מסמכים» הודעה «מחובר לרשות המסים עד» עם תאריך."
         },
         "scene": "guide-tax-4"
       }
@@ -839,12 +931,12 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "note": {
       "ar": "أعد الربط كل 90 يومًا. قبل انتهائه تظهر عبارة «ينتهي الربط بسلطة الضرائب في» مع تاريخ وزر «إعادة الربط».",
       "en": "Reconnect every 90 days. Before it ends, a notice says “The connection to the Tax Authority ends on” a date, with Connect again.",
-      "he": "מחברים מחדש כל 90 יום. לפני שהחיבור מסתיים מופיעה הודעה עם תאריך הסיום וכפתור לחיבור מחדש."
+      "he": "חברו מחדש כל 90 יום. לפני שהחיבור מסתיים תופיע הודעה «החיבור לרשות המסים מסתיים ב-» עם תאריך, וכפתור «חיבור מחדש»."
     },
     "ifStuck": {
       "ar": "إن انتهى الربط أو لم تتم الموافقة، اضغط «إعادة الربط». ويمكنك دائمًا طلب الرقم من موقع سلطة الضرائب وإدخاله في الفاتورة.",
       "en": "If the connection ends or isn't approved, press Connect again. You can also request the number on the Tax Authority's site and enter it on the invoice.",
-      "he": "אם החיבור הסתיים או שלא אושר, לוחצים שוב על «חיבור לרשות המסים». אפשר תמיד לבקש את המספר באתר רשות המסים ולהזין אותו בחשבונית."
+      "he": "אם החיבור הסתיים או לא אושר, לחצו «חיבור מחדש». אפשר גם לבקש את המספר מאתר רשות המסים ולהזין אותו בחשבונית."
     },
     "source": {
       "url": "https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page",

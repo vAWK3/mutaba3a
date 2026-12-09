@@ -218,6 +218,9 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   const group = await store.expenseGroups.create({ organizationId: org, name: 'Amman trip', startOn: '2026-10-01', endOn: '2026-10-05', notes: null, createdByUserId: user.id }, AT);
   await store.expenseGroups.setOverride(org, group.id, expense.id, 'excluded', AT);
 
+  // projs (MUT-1456): a project with no customer, dates and notes (the memory store takes one; Postgres does with projects_v2).
+  await store.projects.create({ organizationId: org, customerId: null, name: 'Jordan trip', currency: null, startOn: '2026-10-01', endOn: '2026-10-05', notes: 'Amman' }, AT);
+
   // inbox: a captured, not yet filed entry
   await store.inboxEntries.create({ userId: user.id, kind: 'EXPENSE', amountMinor: 1_200n, currency: 'ILS', occurredOn: '2026-10-04', note: 'Parking', captureSource: null }, AT);
 
@@ -235,6 +238,11 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
     const credited = await store.issuing.issue(issue('CREDIT_NOTE', paid.document.id, { mode: 'REFUND', refundedOn: '2026-10-04', method: 'BANK', reference }), AT);
     if (credited.kind !== 'issued' || !credited.document.refundId) throw new Error('the fixture credit note wrote no refund');
   }
+
+  // paymentAccounts (MUT-1472): a labelled card, and an archived bank account with its bank code, added by nobody known
+  await store.paymentAccounts.create({ organizationId: org, kind: 'CARD', label: 'Isracard', tail: '4417', bankCode: null, currency: 'ILS', isDefault: true, createdByUserId: user.id }, AT);
+  const bank = await store.paymentAccounts.create({ organizationId: org, kind: 'BANK', label: null, tail: '0042', bankCode: '12', currency: null, isDefault: false, createdByUserId: null }, AT);
+  await store.paymentAccounts.update(org, bank.id, bank.version, { archived: true }, LATER);
 
   await fillEveryNullableField(store, org, user.id, { customer: customer.id, project: project.id, posted: posted.receivable.id, fixed: fixed.agreement.id, retainer: retainer.agreement.id });
   return store;

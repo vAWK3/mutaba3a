@@ -1,3 +1,4 @@
+import { isBusinessProfile, taxIdentityStateOf } from '../tax-identity/service.js';
 import { codeIsOwnWayIn } from '../auth/sign-in-code.js';
 import { PERSON, PERSON_OR_MALAFAT } from './security.js';
 import type { DelegatedVia } from '../auth/delegation.js';
@@ -69,7 +70,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -193,6 +194,10 @@ export async function buildMe(
   invoiceCopiesOn = false,
   /** MUT-1240 (SUPPORT_DESK_ENABLED): `support` in features, so clients show Ask for help. */
   supportOn = false,
+  /** MUT-1456 (PROJECTS_V2, ADR-475): `projects_v2` in features, so the portal and the phone show projects instead of groups. */
+  projectsV2On = false,
+  /** MUT-1406 (CLIENT_IDENTITY): `client_identity` in features and each business profile's `taxIdentityState`. */
+  clientIdentityOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -200,12 +205,14 @@ export async function buildMe(
   // D1): likewise one owners read for every profile the caller owns; the two are independent, so they run together.
   const ownedIds = loaded.filter(({ organization, membership }) => ownsProfile(organization, user.id, membership.role)).map(({ organization }) => organization.id);
   // MUT-646: which profiles have an issuer logo, one read for all of them (hasLogo on each profile).
-  const [billingRead, ownerEntries, logoIds, ownerInviteRows] = await Promise.all([
+  const [billingRead, ownerEntries, logoIds, ownerInviteRows, taxStates] = await Promise.all([
     billingAt ? entitlementsWithFactsFor(store, loaded, billingAt, user.id) : null,
     store.memberships.listOwnersOf(ownedIds),
     store.issuing.logoOrganizationIds(loaded.map(({ organization }) => organization.id)),
     // MUT-1098: one read of the owned profiles' invites, like the owners read.
     ownerInvitesOn ? store.ownerInvites.listFor(ownedIds) : null,
+    // MUT-1406: one read of the business profiles' tax identity stamps.
+    clientIdentityOn ? store.taxIdentities.statesOf(loaded.filter(({ organization }) => isBusinessProfile(organization)).map(({ organization }) => organization.id)) : null,
   ]);
   const invites = ownerInviteRows ? { rows: ownerInviteRows, at: billingAt ?? new Date() } : null;
   const entitlements = billingRead?.entitlements ?? null;
@@ -225,6 +232,7 @@ export async function buildMe(
     return {
       ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, planOwnerCap),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
+      ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
     };
   });
   // MUT-120: the personal membership is created in the same instant as the firm's, so membership order alone ties on a
@@ -275,6 +283,11 @@ export async function buildMe(
   }
   // MUT-1240 (ADR-470): the support desk is open to everyone signed in.
   if (supportOn && !features.includes('support')) features.push('support');
+  // MUT-1464 (ADR-479): the reply dot's source; one EXISTS, and no query at all while the desk is off.
+  const supportUnread = supportOn ? await store.support.hasUnreadReply(user.id) : null;
+  // MUT-1456 (ADR-475): projects replace expense groups for everyone at once.
+  if (projectsV2On && !features.includes('projects_v2')) features.push('projects_v2');
+  if (clientIdentityOn && !features.includes('client_identity')) features.push('client_identity');
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;
@@ -328,6 +341,8 @@ export async function buildMe(
     ...(receiptAi ? { receiptAi } : {}),
     // MUT-1060 (D10): from the same billing read: full when any of the person's profiles is covered by a paid plan.
     ...(booksCheckOn ? { booksCheck: { access: booksCheckMeAccess(billingRead ? [...billingRead.entitlements.values()] : []) } } : {}),
+    // MUT-1464 (ADR-479): present (true or false) only while the desk is on; never in a delegated Me.
+    ...(supportUnread !== null ? { supportUnread } : {}),
     // Optional in the shape so a delegated Me (delegatedMe) leaves it out; never empty while the catalog has a person-scope ask.
     ...(consents.length > 0 ? { consents } : {}),
     // MUT-981: only when there are some (absent = 0); never in a delegated Me.

@@ -84,6 +84,21 @@ describe('profile export pages', () => {
     expect(maps.files!.size).toBe(0);
   });
 
+  it("writes the profile's payment accounts, archived ones too, and nobody else's (MUT-1482)", async () => {
+    const { store, rana, firm, membership } = await twoPeopleOneFirm();
+    const other = (await store.memberships.listByUser(rana.id)).find((m) => m.organizationId !== firm.id)!.organizationId;
+    const card = await store.paymentAccounts.create({ organizationId: firm.id, kind: 'CARD', label: 'Isracard', tail: '4417', bankCode: null, currency: 'ILS', isDefault: true, createdByUserId: rana.id }, AT);
+    const bank = await store.paymentAccounts.create({ organizationId: firm.id, kind: 'BANK', label: null, tail: '0042', bankCode: '12', currency: null, isDefault: false, createdByUserId: null }, AT);
+    await store.paymentAccounts.update(firm.id, bank.id, bank.version, { archived: true }, AT);
+    await store.paymentAccounts.create({ organizationId: other, kind: 'CARD', label: null, tail: '9999', bankCode: null, currency: null, isDefault: false, createdByUserId: null }, AT);
+
+    const maps = await collect(profileExportPages(store, { person: rana, organization: firm, membership }, 1));
+
+    expect([...maps.paymentAccounts!.keys()].sort()).toEqual([card.id, bank.id].sort());
+    expect(maps.paymentAccounts!.get(bank.id)).toMatchObject({ tail: '0042', bankCode: '12' });
+    expect(maps.paymentAccounts!.get(bank.id)!.archivedAt).toBeInstanceOf(Date);
+  });
+
   it('reads at most a page of rows at a time', async () => {
     const { store, rana, firm, membership } = await twoPeopleOneFirm();
     const profilePage = vi.spyOn(store.recordsExport, 'profilePage');

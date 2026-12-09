@@ -15,6 +15,13 @@ paths:
   - src/hosted/data/profileQueries.ts
   - src/hosted/data/profileRules.ts
   - src/hosted/data/useProfileKind.ts
+  - src/hosted/components/BusinessTypeChoice.tsx
+  - src/hosted/components/BusinessTypePrompt.tsx
+  - src/hosted/components/BusinessDetailsDrawer.tsx
+  - src/hosted/components/BusinessDetailsEntryRow.tsx
+  - src/hosted/components/TaxIdentityForm.tsx
+  - src/hosted/data/taxIdentityQueries.ts
+  - src/hosted/data/taxIdentityRules.ts
 features:
   - id: edit
     title: Edit a profile's name and currency in Manage profiles; a change made elsewhere first is refused with Reload, which loads the latest
@@ -267,3 +274,105 @@ features:
       - POST /v1/profiles/{id}/handover goes with {toUserId}; the row reads "Handover to Lina Saleh · Waiting · ends {date}" with Cancel request, and Hand over is gone
       - The receiver's card reads "Basel Sader asks you to take over Sader & Haddad" and "Billing moves to you."
       - Take over sends POST /v1/owner-invites/{id}/accept-handover; your row then reads Main owner, and Leave is gone
+  - id: bill-due-days
+    title: The owner sets Bills due after 45 days and a new bill defaults to it (MUT-1420)
+    tier: secondary
+    tickets: [MUT-1420]
+    paths:
+      - src/hosted/components/ProfileEditForm.tsx
+      - src/hosted/components/billForm/BillFields.tsx
+      - src/hosted/data/billRules.ts
+    steps:
+      - Open a business profile's edit pane and set Bills due after (days) to 45
+      - Save
+      - Open Add bill on a profile that reads bills
+    expect:
+      - The profile is saved with billTermDays 45
+      - The due date is 45 days after the bill date and the chips read On the bill date · 45 days · 60 days
+  - id: profile-create-business-type
+    title: A new business profile asks its business type; Create waits for a choice; a personal profile is never asked (MUT-1409)
+    tier: secondary
+    tickets: [MUT-1409]
+    paths:
+      - src/hosted/components/ProfileCreateDrawer.tsx
+      - src/hosted/components/BusinessTypeChoice.tsx
+    steps:
+      - Open New profile, name it, choose Business
+      - Press Create with no business type
+      - Choose Company and press Create
+      - Open Business details of the new profile
+    expect:
+      - The heading reads Business type with the five types, and no question is asked of a personal profile
+      - Create sends nothing until a type is chosen
+      - POST /v1/profiles carries taxIdentity.businessType COMPANY, and a company is not asked the income tax track
+      - Business details shows Company
+  - id: profile-create-income-tax-track
+    title: A licensed or exempt dealer must also choose the income tax track at setup (MUT-1409)
+    tier: secondary
+    tickets: [MUT-1409]
+    paths:
+      - src/hosted/components/ProfileCreateDrawer.tsx
+      - src/hosted/components/BusinessTypeChoice.tsx
+    steps:
+      - Open New profile, name it, choose Business and Licensed dealer
+      - Press Create before the income tax track is chosen
+      - Choose Small business and press Create
+    expect:
+      - The Income tax track step appears with Regular and Small business, each with one plain line, and no default
+      - Create sends nothing until the track is chosen
+      - POST /v1/profiles carries taxIdentity {businessType LICENSED, incomeTaxTrack SMALL_BUSINESS}
+  - id: profile-create-later
+    title: Later creates the business profile with no answer, and the Books check says the business type is missing (MUT-1409)
+    tier: secondary
+    tickets: [MUT-1409]
+    paths:
+      - src/hosted/components/ProfileCreateDrawer.tsx
+      - src/hosted/data/taxIdentityQueries.ts
+    steps:
+      - Open New profile, name it, choose Business and press Later
+    expect:
+      - The profile is created with no taxIdentity and POST …/tax-identity/later follows
+      - The profile opens, and Business details shows no type chosen
+  - id: business-details-ids
+    title: The owner adds a company number and a withholding file in Business details; the ID number is masked until Show, and a wrong one is refused inline (MUT-1409)
+    tier: secondary
+    tickets: [MUT-1409]
+    paths:
+      - src/hosted/components/BusinessDetailsDrawer.tsx
+      - src/hosted/components/TaxIdentityForm.tsx
+      - src/hosted/data/taxIdentityRules.ts
+    steps:
+      - Open the profile chip's sheet and choose Business details
+      - Type a company number and a withholding file, and press Save
+      - Press Show on the ID number and type a wrong number
+    expect:
+      - Save is disabled until something changed, and PUT sends only the changed fields with If-Match
+      - The ID number reads •••••1234 until Show, which is an audited read
+      - A wrong number reads "Not a valid ID number" under the field and nothing is sent
+  - id: business-details-changed-by-accountant
+    title: A field the accountant changed reads «Changed by your accountant» until the owner opens Business details (MUT-1409)
+    tier: secondary
+    tickets: [MUT-1409]
+    paths:
+      - src/hosted/components/BusinessDetailsDrawer.tsx
+      - src/hosted/data/taxIdentityQueries.ts
+    steps:
+      - Open Business details after the accountant changed the withholding file
+      - Close it and open it again
+    expect:
+      - The label shows beside the withholding file and nowhere else, with no stamp or approve
+      - POST …/tax-identity/seen goes once, and the label is gone the next time
+  - id: business-type-prompt
+    title: An existing business profile with no business type gets one Home card; Later ends it (MUT-1409)
+    tier: secondary
+    tickets: [MUT-1409]
+    paths:
+      - src/hosted/components/BusinessTypePrompt.tsx
+      - src/hosted/moments/portalMoments.ts
+    steps:
+      - Open Home of a business profile that has never answered
+      - Choose Licensed dealer, then Regular, and save
+    expect:
+      - The card shows the profile's name, the business types and Later
+      - The income tax track is asked after a dealer type, and Save sends both
+      - The card is gone afterwards, and tax_identity_answered is counted with at prompt

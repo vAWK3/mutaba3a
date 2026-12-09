@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -635,4 +636,79 @@ export async function runNewsJob(month: string): Promise<{ status: string; reaso
   const res = await fetch(`${origin}/jobs/v1/product-news/send`, { method: 'POST', headers: { 'x-job-token': QA_JOB_TOKEN, 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() }, body: JSON.stringify({ month }) });
   expect(res.status, 'product-news job').toBe(200);
   return (await res.json()) as { status: string; reason: string | null; sent: number };
+}
+
+// ---- MUT-1374 (epic MUT-1238, ADR-476): the support desk's mail and reply-clock sweep ---------------------------------
+
+/** An account the support desk's alerts reach: the operator mark set in the QA database (a real mark needs a passkey, which these flows don't test). */
+export function markOperator(userId: string): void {
+  const { container, database } = liveState();
+  const sql = `UPDATE users SET "operatorAt" = now() WHERE id = '${userId.replace(/[^0-9a-f-]/g, '')}'`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** A person asks for help from inside the app (SUPPORT_DESK_ENABLED is on in the QA API): the thread's id and its reply-by. */
+export async function askSupport(cookie: string, category: string, body: string): Promise<{ id: string; replyBy: string }> {
+  const { origin } = liveState();
+  const res = await fetch(`${origin}/v1/support/threads`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp(), cookie, 'idempotency-key': `qa-support-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` },
+    body: JSON.stringify({ category, body }),
+  });
+  expect(res.status, `ask for help ${await res.clone().text()}`).toBe(201);
+  return (await res.json()) as { id: string; replyBy: string };
+}
+
+/** Moves a thread's reply-by to `minutes` from now in the QA database (no clock route): the sweep then finds it close to its time. */
+export function seedSupportReplyBy(threadId: string, minutes: number): void {
+  const { container, database } = liveState();
+  const sql = `UPDATE support_threads SET "replyBy" = now() + interval '${Number(minutes)} minutes', "nudgedAt" = NULL, "lateNudgedAt" = NULL WHERE id = '${threadId.replace(/[^0-9a-f-]/g, '')}'`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** Runs the support desk's sweep now, as Cloud Scheduler does every ten minutes (the job token). */
+export async function runSupportSweep(): Promise<{ nudgedDueSoon: number; nudgedLate: number; purged: number }> {
+  const { origin } = liveState();
+  const res = await fetch(`${origin}/jobs/v1/support/sweep`, { method: 'POST', headers: { 'x-job-token': QA_JOB_TOKEN, 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() } });
+  expect(res.status, `support sweep ${await res.clone().text()}`).toBe(200);
+  return (await res.json()) as { nudgedDueSoon: number; nudgedLate: number; purged: number };
+}
+
+/** Runs Monday's support numbers job now, as Cloud Scheduler does at 08:00 Jerusalem time (the job token). */
+export async function runSupportWeekly(): Promise<{ from: string; to: string; operators: number; sent: number }> {
+  const { origin } = liveState();
+  const res = await fetch(`${origin}/jobs/v1/support/weekly`, { method: 'POST', headers: { 'x-job-token': QA_JOB_TOKEN, 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() } });
+  expect(res.status, `support weekly ${await res.clone().text()}`).toBe(200);
+  return (await res.json()) as { from: string; to: string; operators: number; sent: number };
+}
+
+// ---- MUT-1242 (epic MUT-1238, ADR-477): reply by email ------------------------------------------------------------------
+
+/**
+ * Gives a thread the reply address a staff reply mail would have carried: the token's SHA-256 in the QA database (an operator's
+ * reply needs a passkey, which these flows don't test). Returns the address the person would answer.
+ */
+export function seedSupportReplyAddress(threadId: string): string {
+  const { container, database } = liveState();
+  const token = randomBytes(16).toString('hex');
+  const sql = `UPDATE support_threads SET "replyTokenHash" = '${createHash('sha256').update(token).digest('hex')}' WHERE id = '${threadId.replace(/[^0-9a-f-]/g, '')}'`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  return `reply+${token}@mtb3a.cloud`;
+}
+
+/** Feeds one mail to the desk through the dev-inbound route (the Worker's door, non-production only): the job's outcome. */
+export async function sendSupportMail(input: { from: string; to: string; body: string; headers?: Record<string, string> }): Promise<{ status: string; outcome?: string }> {
+  const { origin, adminToken } = liveState();
+  const mime = [`From: ${input.from}`, `To: ${input.to}`, 'Subject: Re: Reply from MTB3A support', `Message-ID: <qa-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@mail.example.test>`, ...Object.entries(input.headers ?? {}).map(([k, v]) => `${k}: ${v}`), 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', '', input.body, ''].join('\r\n');
+  const res = await fetch(`${origin}/admin/v1/dev-inbound?to=${encodeURIComponent(input.to)}&from=${encodeURIComponent(input.from)}`, { method: 'POST', headers: { 'x-admin-token': adminToken, 'content-type': 'message/rfc822' }, body: mime });
+  expect(res.status, `dev-inbound ${await res.clone().text()}`).toBe(200);
+  return (await res.json()) as { status: string; outcome?: string };
+}
+
+/** The person's own view of one of their threads. */
+export async function supportThreadOf(cookie: string, threadId: string): Promise<{ status: string; messages: { from: string; body: string }[] }> {
+  const { origin } = liveState();
+  const res = await fetch(`${origin}/v1/support/threads/${threadId}`, { headers: { origin, 'x-forwarded-for': randomIp(), cookie } });
+  expect(res.status, `thread ${await res.clone().text()}`).toBe(200);
+  return (await res.json()) as { status: string; messages: { from: string; body: string }[] };
 }

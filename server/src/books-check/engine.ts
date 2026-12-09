@@ -8,6 +8,7 @@ import { r4Findings } from './rules/r4-no-receipt.js';
 import { matchProbes, probeOf, r5Findings, type ProbeInput, type ProbeResult } from './rules/r5-receipt-expense.js';
 import { r6Findings } from './rules/r6-duplicate-expenses.js';
 import { r7Findings } from './rules/r7-quality.js';
+import { r9Findings } from './rules/r9-tax-identity.js';
 import { RULES, type EngineResult, type Finding, type RunCounts, type Snapshot } from './types.js';
 
 /**
@@ -17,7 +18,7 @@ import { RULES, type EngineResult, type Finding, type RunCounts, type Snapshot }
  *
  * Order: copies (R1) leave the search; receipts of one payment (R2) search as one; each remaining To-review receipt
  * searches the expenses that have no receipt (R5); what nothing covers is R3; expenses no receipt may belong to are R4;
- * then duplicate expenses (R6) and data quality (R7).
+ * then duplicate expenses (R6) and data quality (R7), and R9 (MUT-1409) when the business type is missing.
  */
 export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const receipts = [...snapshot.receipts].sort((a, b) => a.id.localeCompare(b.id));
@@ -68,10 +69,11 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const r4 = snapshot.business ? r4Findings(expenses, snapshot.today, candidateIds) : [];
   const r6 = r6Findings(expenses);
   const r7 = r7Findings(expenses, receiptById, vendorById, snapshot.business);
+  const r9 = r9Findings(snapshot);
 
   let suppressed = 0;
   const findings: Finding[] = [];
-  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7]) {
+  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r9]) {
     const finding = withFingerprint(draft, receiptById, expenseById);
     if (snapshot.dismissals.get(finding.subjectKey) === finding.dataFingerprint) {
       suppressed += 1;

@@ -17,6 +17,8 @@ import { mapSettleError } from './incomeApiErrors';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { amountError, parseIncomeAmount, settleLine } from './incomeForm';
 import { SettleFields, SettleFooter } from './SettleFields';
+import { mayManageAccounts } from '../data/paymentAccountRules';
+import { PaymentAccountLine } from './paymentAccounts/PaymentAccountLine';
 
 /**
  * Record payment against an open Owed entry (MUT-133; POST
@@ -123,6 +125,8 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, re
 
   const [paidAt, setPaidAt] = useState(today);
   const [method, setMethod] = useState<PaymentMethod>('CASH');
+  // MUT-1473: the bank account the money went into.
+  const [accountId, setAccountId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   // MUT-661: one control, on by default, issues this payment's document in the same step. Absent where the client takes
@@ -164,7 +168,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, re
     // figure (now flagged as over) instead of silently showing the new outstanding.
     onAmountChange(amount);
     if (parsed.kind !== 'ok' || line?.tone === 'over' || !paidAt || paidAt > today) return;
-    const body = { amount: parsed.canonical, paidAt, method, ...(offersDocument ? { issue: issueNow } : {}) };
+    const body = { amount: parsed.canonical, paidAt, method, ...(method === 'BANK' && accountId ? { paymentAccountId: accountId } : {}), ...(offersDocument ? { issue: issueNow } : {}) };
     try {
       const result = await (offersDocument ? settleAndIssue : settleOnly).mutateAsync({ receivableId: receivable.id, body, idempotencyKey: attempt.keyFor(body) });
       attempt.succeeded();
@@ -225,6 +229,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, re
         onMethodChange={setMethod}
         document={offersDocument ? { label: documentLabel, checked: issueNow, locked: documentRequired, onChange: setIssueChoice } : null}
       />
+      {method === 'BANK' && <PaymentAccountLine profileId={profile.id} kind="BANK" value={accountId} onChange={setAccountId} canManage={mayManageAccounts(profile)} surface="income" into />}
     </form>
   );
 }

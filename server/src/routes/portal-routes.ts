@@ -21,9 +21,11 @@ import { paymentRoutes } from './payments.js';
 import { profileRoutes } from './profiles.js';
 import { memberRoutes } from './members.js';
 import { monthCloseRoutes } from './month-close.js';
+import { projectEntryRoutes } from './project-entries.js';
 import { projectRoutes } from './projects.js';
 import { receivableRoutes } from './receivables.js';
 import { summaryRoutes } from './summaries.js';
+import { paymentAccountRoutes } from './payment-accounts.js';
 import { vendorRoutes } from './vendors.js';
 
 /**
@@ -80,6 +82,8 @@ export interface PortalRouteDependencies {
 export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => OpenAPIHono<AppEnv>> = [
   (deps) => customerRoutes(deps.store),
   (deps) => projectRoutes(deps.store),
+  // MUT-1456 (ADR-475): put entries on a project, or take them off.
+  (deps) => projectEntryRoutes(deps.store),
   (deps) => receivableRoutes(deps.store),
   (deps) => paymentRoutes(deps.store),
   (deps) => summaryRoutes(deps.store, deps.fxRates, deps.logger ?? null),
@@ -87,6 +91,8 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => expenseRoutes(deps.store, { ...deps.attachments, receiptsLibrary: deps.receiptsLibrary, metering: deps.metering ?? false }),
   (deps) => expenseCategoryRoutes(deps.store),
   (deps) => vendorRoutes(deps.store),
+  // MUT-1472 (ADR-482): the profile's cards and bank accounts, and a vendor's last payment.
+  (deps) => paymentAccountRoutes(deps.store),
   (deps) => incomeRoutes(deps.store),
   (deps) => expenseGroupRoutes(deps.store),
   (deps) => conversionRoutes(deps.store),

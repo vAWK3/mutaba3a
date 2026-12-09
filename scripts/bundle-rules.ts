@@ -317,10 +317,12 @@ export function sitemapLocs(xml: string): string[] {
 /**
  * Text that only PostHog's SDK or our PostHog wiring carries: an ingest or app
  * host, the SDK's persistence class, its cookieless sentinel, or its package
- * name (ADR-090). Matching `posthog.com` hosts, not the bare word, keeps
- * ordinary prose out.
+ * name as a quoted module specifier (ADR-090). Matching `posthog.com` hosts,
+ * not the bare word, and the quoted package name, not prose that names it (the
+ * analytics contract's descriptions ride in the portal entry), keeps ordinary
+ * text out.
  */
-export const POSTHOG_MARKER = /\b(?:[a-z0-9-]+\.)*posthog\.com\b|PostHogPersistence|\$posthog_cookieless|posthog-js/i;
+export const POSTHOG_MARKER = /\b(?:[a-z0-9-]+\.)*posthog\.com\b|PostHogPersistence|\$posthog_cookieless|["'`]posthog-js(?:\/[^"'`]*)?["'`]/i;
 
 /** A static `import … from "x"`, `import "x"` or `export … from "x"`; `import(` (lazy) is never matched. */
 const STATIC_IMPORT = /(?:^|[^\w$.])(?:import|export)\s*(?:[\w$*{}\s,]*?\bfrom\s*)?["']([^"']+)["']/g;

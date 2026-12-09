@@ -10,10 +10,17 @@ const pick = (tree: Tree, key: string): string => key.split('.').reduce<string |
 const EXPECTED: Record<string, [string, string, string]> = {
   // key: [en, ar, he]
   'hosted.destinations.income': ['Income', 'الدخل', 'הכנסות'],
-  'hosted.destinations.received': ['Received', 'المستلَم', 'התקבל'],
+  // MUT-1430 (ADR-486): the pill is Home · Income · Expenses · Customers; Income's tabs and the ✦ menu carry the rest
+  'hosted.destinations.expenses': ['Expenses', 'المصاريف', 'הוצאות'],
+  'hosted.destinations.customers': ['Customers', 'الزبائن', 'לקוחות'],
+  'hosted.invoices.tabs.received': ['Received', 'المستلَم', 'התקבל'],
+  'hosted.invoices.tabs.toIssue': ['To issue', 'للإصدار', 'להפקה'],
+  'hosted.invoices.tabs.documents': ['Documents', 'المستندات', 'מסמכים'],
+  'hosted.special.label': ['Special features', 'ميزات خاصة', 'תכונות מיוחדות'],
+  'hosted.special.groups.name': ['Groups', 'المجموعات', 'קבוצות'],
   'hosted.payments.title': ['Money in', 'الداخل', 'כסף נכנס'],
   'hosted.conversions.title': ['Currency exchange', 'صرف العملات', 'החלפת מטבע'],
-  'hosted.deeper.conversions.label': ['Currency exchange', 'صرف العملات', 'החלפת מטבע'],
+  'hosted.special.exchange.name': ['Currency exchange', 'صرف العملات', 'החלפת מטבע'],
   'hosted.receivables.columns.gross': ['Billed', 'المفوتَر', 'חויב'],
   'hosted.receivables.columns.paid': ['Received', 'المستلَم', 'התקבל'],
   'hosted.client.matterColumns.paid': ['Received', 'المستلَم', 'התקבל'],

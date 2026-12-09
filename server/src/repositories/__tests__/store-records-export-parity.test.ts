@@ -17,7 +17,7 @@ const url = process.env.MUTABA3A_TEST_DATABASE_URL;
 const AT = new Date('2026-10-01T08:00:00.000Z');
 const LATER = new Date('2026-10-05T08:00:00.000Z');
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
-const FIELDS: readonly ProfileExportField[] = ['custs', 'projs', 'refs', 'rates', 'agrs', 'insts', 'charges', 'recs', 'supps', 'versions', 'pays', 'allocs', 'credits', 'counters', 'props', 'exps', 'expCats', 'expReceipts', 'convs', 'expGroups', 'groupMarks', 'vendors', 'vendorNames'];
+const FIELDS: readonly ProfileExportField[] = ['custs', 'projs', 'refs', 'rates', 'agrs', 'insts', 'charges', 'recs', 'supps', 'versions', 'pays', 'allocs', 'credits', 'counters', 'props', 'exps', 'expCats', 'expReceipts', 'convs', 'expGroups', 'groupMarks', 'vendors', 'vendorNames', 'paymentAccounts'];
 
 async function seed(store: LedgerStore) {
   const tag = randomUUID().slice(0, 8);
@@ -79,6 +79,13 @@ async function seed(store: LedgerStore) {
     const group = await store.expenseGroups.create({ organizationId: org, name, startOn: '2026-10-01', endOn: '2026-10-05', notes: null, createdByUserId: user.id }, AT);
     for (const expense of expenses) await store.expenseGroups.setOverride(org, group.id, expense.id, 'excluded', AT);
   }
+  // MUT-1482: a labelled default card and an archived bank account.
+  const card = await store.paymentAccounts.create({ organizationId: org, kind: 'CARD', label: 'Isracard', tail: '4417', bankCode: null, currency: 'ILS', isDefault: true, createdByUserId: user.id }, AT);
+  const bank = await store.paymentAccounts.create({ organizationId: org, kind: 'BANK', label: null, tail: '0042', bankCode: '12', currency: null, isDefault: false, createdByUserId: null }, AT);
+  await store.paymentAccounts.update(org, bank.id, bank.version, { archived: true }, LATER);
+  // MUT-1484: an expense paid by that card, and a payment into the bank account.
+  await store.expenses.create({ organizationId: org, occurredOn: '2026-10-06', amountMinor: 900n, currency: 'ILS', title: 'Coffee', vendor: null, vendorId: null, categoryId: category.id, customerId: null, projectId: null, notes: null, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null, createdByUserId: user.id, paidWith: 'CARD', paymentAccountId: card.id }, AT);
+  await store.payments.create({ organizationId: org, customerId: customer.id, projectId: null, currency: 'ILS', amountMinor: 700n, receivedOn: '2026-10-07', method: 'BANK', reference: 'TR-77', receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: user.id, origin: 'CAPTURE', captureSource: null, paymentAccountId: bank.id, allocations: [] }, LATER);
   for (const note of ['Parking', 'Coffee', 'Fuel']) await store.inboxEntries.create({ userId: user.id, kind: 'EXPENSE', amountMinor: 1_200n, currency: 'ILS', occurredOn: '2026-10-04', note, captureSource: null }, AT);
   return { org, userId: user.id };
 }
@@ -94,11 +101,14 @@ async function readAll(read: (after: string | null) => Promise<{ entries: Array<
   return entries;
 }
 
+const NONE_WHEN_NULL = new Set(['paidWith', 'paymentAccountId']);
+
 /** Keys sorted (the stores build rows in different orders), bigints marked, ids masked. */
 const masked = (value: unknown) =>
   JSON.stringify(value, (_k, v: unknown) => {
     if (typeof v === 'bigint') return `${v}n`;
-    if (v && typeof v === 'object' && !Array.isArray(v)) return Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)));
+    // MUT-1484: the memory store leaves a payment answer or account link off a row that has none; Postgres reads null. Both mean none.
+    if (v && typeof v === 'object' && !Array.isArray(v)) return Object.fromEntries(Object.entries(v).filter(([k, x]) => !(NONE_WHEN_NULL.has(k) && x === null)).sort(([a], [b]) => a.localeCompare(b)));
     return v;
   }).replace(UUID, '<id>').replace(/(mal|export)-[0-9a-f]{8}/g, '$1-<tag>');
 
@@ -136,6 +146,11 @@ if (!url) {
       expect(postgres.out.pays!.rows.filter((row) => row.includes('"reversalReasonCode":"OTHER"'))).toHaveLength(1);
       expect(postgres.out.vendors!.rows).toHaveLength(2);
       expect(postgres.out.vendorNames!.rows).toHaveLength(3);
+      expect(postgres.out.paymentAccounts!.rows).toHaveLength(2);
+      // MUT-1484: the answers and links the file's rows carry, on both stores.
+      expect(postgres.out.exps!.rows.filter((row) => row.includes('"paidWith":"CARD"') && row.includes('"paymentAccountId":"<id>"'))).toHaveLength(1);
+      expect(postgres.out.pays!.rows.filter((row) => row.includes('"method":"BANK"') && row.includes('"paymentAccountId":"<id>"'))).toHaveLength(1);
+      expect(postgres.out.paymentAccounts!.rows.filter((row) => row.includes('"archivedAt"') && !row.includes('"archivedAt":null'))).toHaveLength(1);
     });
 
     it('finds only a READY, undeleted receipt of the profile', async () => {

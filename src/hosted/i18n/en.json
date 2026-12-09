@@ -254,28 +254,21 @@
           "coOwned": "Co-owned",
           "personal": "Personal",
           "member": "Member"
-        }
+        },
+        "firm": "Firm"
       },
       "attention": "New reply"
     },
     "destinations": {
       "home": "Home",
       "income": "Income",
-      "received": "Received",
-      "spent": "Spent",
-      "clients": "Clients",
-      "firm": "Firm"
+      "expenses": "Expenses",
+      "customers": "Customers"
     },
     "deeper": {
       "label": "More in {destination}",
       "receivables": {
         "label": "Owed"
-      },
-      "conversions": {
-        "label": "Currency exchange"
-      },
-      "documents": {
-        "label": "Documents"
       }
     },
     "you": {
@@ -512,7 +505,9 @@
       },
       "method": {
         "CASH": "Cash",
-        "BANK": "Bank transfer"
+        "BANK": "Bank transfer",
+        "CARD": "Card",
+        "CHEQUE": "Cheque"
       },
       "receivedFrom": "Received from",
       "receivedTo": "Received to",
@@ -708,6 +703,24 @@
           "gone": "This expense isn't here any more. It may have been moved or deleted.",
           "failed": "The expense couldn't be moved. Check your connection and try again."
         }
+      },
+      "views": {
+        "label": "Expenses views",
+        "review": "To review",
+        "bills": "Bills",
+        "receipts": "Receipts",
+        "needs": "Needs receipt"
+      },
+      "layout": {
+        "label": "Layout",
+        "list": "List",
+        "grid": "Grid"
+      },
+      "ways": {
+        "type": "Type it",
+        "scan": "Scan with the phone",
+        "email": "Send by email",
+        "label": "Ways to log an expense"
       }
     },
     "conversions": {
@@ -984,7 +997,8 @@
         "network": "Can't reach MTB3A. Nothing was saved. Try again.",
         "generic": "Something went wrong. Nothing was saved.",
         "changedByOwner": "Another owner or device changed this profile. Reload to see the latest, then save again.",
-        "coOwned": "A profile you share with other owners stays Business."
+        "coOwned": "A profile you share with other owners stays Business.",
+        "billTermDays": "0 to 365"
       },
       "firm": {
         "title": "Use this profile for a firm",
@@ -1078,7 +1092,8 @@
           "profileLimit": "You already own as many profiles as one person can."
         }
       },
-      "shared": "Shared with {names}"
+      "shared": "Shared with {names}",
+      "billTermDays": "Bills due after (days)"
     },
     "usage": {
       "toggle": "Share usage counts"
@@ -1129,7 +1144,6 @@
     "groups": {
       "sectionsLabel": "Expenses pages",
       "tabExpenses": "Expenses",
-      "tabGroups": "Groups",
       "tabReceipts": "Receipts",
       "tabReceiptsCount": "Receipts · {count} to review",
       "new": "New group",
@@ -1320,7 +1334,8 @@
         "R3": "No matching expense",
         "R4": "No receipt",
         "same": "Same amount",
-        "close": "Close amount"
+        "close": "Close amount",
+        "R9": "Business type not set"
       },
       "act": {
         "R1": "Delete copy",
@@ -1332,7 +1347,8 @@
         "R7a": "Use {b}",
         "R7c": "Choose category",
         "R7v": "Choose vendor",
-        "R7vat": "Add VAT"
+        "R7vat": "Add VAT",
+        "R9": "Set"
       },
       "dismiss": "Dismiss",
       "notMatch": "Not a match",
@@ -1786,6 +1802,52 @@
         "addCard": "Add a card",
         "hide": "Hide for 3 days",
         "offer": "50% off a yearly plan until {date}"
+      },
+      "pilotEnd": {
+        "label": "Pilot",
+        "line": {
+          "ends": "Pilot · ends {date}",
+          "daysLeft": {
+            "one": "{count} day left · ends {date}",
+            "other": "{count} days left · ends {date}"
+          },
+          "tomorrow": "Pilot ends tomorrow",
+          "today": "Pilot ends today",
+          "grace": "Pilot ended · Starter on {date}"
+        },
+        "choose": "Choose a plan",
+        "view": "View the plan",
+        "hide": "Hide for 3 days",
+        "managedBy": "Managed by {name}",
+        "recap": {
+          "title": "Your pilot",
+          "transactions": {
+            "one": "{count} transaction recorded",
+            "other": "{count} transactions recorded"
+          },
+          "allocations": {
+            "one": "{count} allocation number",
+            "other": "{count} allocation numbers"
+          },
+          "hours": {
+            "one": "about {count} hour saved",
+            "other": "about {count} hours saved"
+          },
+          "minutes": {
+            "one": "about {count} minute saved",
+            "other": "about {count} minutes saved"
+          }
+        },
+        "starter": {
+          "title": "On Starter",
+          "allocation_api": "Allocation numbers by hand",
+          "businesses": "{used} businesses → {cap}",
+          "partners": "{used} partners → {cap}",
+          "documents": "{used} documents a month → {cap}",
+          "scans": "{used} scans a month → {cap}",
+          "ai_reads": "{used} AI reads a month → {cap}",
+          "kept": "Nothing is deleted."
+        }
       },
       "gate": {
         "label": "Your plan",
@@ -2457,6 +2519,11 @@
       "copied": "Copied",
       "failed": "Couldn’t copy. Select the address and copy it yourself."
     },
+    "emptyGuide": {
+      "hide": "Hide guide",
+      "hidden": "Hidden",
+      "undo": "Undo"
+    },
     "guide": {
       "open": "Guide",
       "done": "Done",
@@ -2593,7 +2660,9 @@
         "partners": "Partners",
         "pilotEnding": "Pilot ending",
         "moments": "Moments",
-        "productNews": "Product news"
+        "productNews": "Product news",
+        "support": "Messages",
+        "supportCount": "Messages · {count}"
       },
       "moments": {
         "listLabel": "Moments",
@@ -3227,6 +3296,121 @@
           "mailer-off": "Mail is off",
           "bad-month": "Invalid month",
           "none": "Nothing sent"
+        }
+      },
+      "support": {
+        "filterLabel": "Show",
+        "filter": {
+          "all": "All",
+          "mine": "Mine",
+          "unassigned": "Unassigned",
+          "p1": "P1"
+        },
+        "closedFilter": "Closed",
+        "empty": "Nothing here.",
+        "listLabel": "Messages",
+        "unassigned": "Unassigned",
+        "replyBy": "Reply by {when}",
+        "late": "Late by {hours} h {minutes} m",
+        "left": "{hours} h {minutes} m left",
+        "closedWith": "Closed · {outcome}",
+        "status": {
+          "open": "Open",
+          "waiting_on_person": "Waiting on person",
+          "closed": "Closed"
+        },
+        "outcome": {
+          "product_fix": "Fixed in product",
+          "guide": "Guide written",
+          "answer": "Answered"
+        },
+        "thread": "Message",
+        "facts": "Details",
+        "statusLabel": "Status",
+        "replyByLabel": "Reply by",
+        "owner": "Owner",
+        "take": "Take",
+        "unassign": "Unassign",
+        "priority": "Priority",
+        "notSaved": "Not saved.",
+        "unverified": "Sender not verified",
+        "incident": "Incident procedure",
+        "conversation": "Conversation",
+        "system": "System",
+        "note": "Note",
+        "write": "Write",
+        "reply": "Reply",
+        "savedReplies": "Saved replies",
+        "message": "Message",
+        "send": "Send",
+        "addNote": "Add note",
+        "notSent": "Not sent.",
+        "sent": "Sent in app and by email",
+        "closeAsk": "Close thread…",
+        "howEnded": "How did it end?",
+        "closeConfirm": "Close thread",
+        "reopen": "Reopen",
+        "context": "Context",
+        "contextRemoved": "Removed by the person",
+        "ctx": {
+          "route": "Screen",
+          "screen": "Screen name",
+          "plan": "Plan",
+          "locale": "Language",
+          "platform": "Platform",
+          "appVersion": "App version",
+          "lastErrorId": "Error",
+          "lastRequestIds": "Requests",
+          "guideId": "Guide"
+        },
+        "account": "Account",
+        "name": "Name",
+        "email": "Email",
+        "created": "Created",
+        "profiles": "Profiles",
+        "openAccount": "Open account",
+        "lang": {
+          "ar": "Arabic",
+          "en": "English",
+          "he": "Hebrew"
+        },
+        "removeReply": "Remove {title}",
+        "remove": "Remove",
+        "replyTitle": "Title",
+        "add": "Add",
+        "settings": {
+          "title": "Desk settings",
+          "days": "Working days",
+          "start": "Starts",
+          "end": "Ends",
+          "holidays": "Holidays",
+          "replyName": "Name on replies",
+          "name": {
+            "team": "Team",
+            "first_name": "First name",
+            "full_name": "Full name"
+          },
+          "cost": "Hourly cost (₪)",
+          "save": "Save",
+          "saved": "Saved"
+        },
+        "yourName": "Your name on replies",
+        "yourNameSave": "Save",
+        "draft": {
+          "button": "Draft",
+          "pending": "Drafting…",
+          "limited": "One draft a minute.",
+          "failed": "Draft unavailable. Try again.",
+          "refusedAs": "No draft: {reason}.",
+          "sources": "Sources:",
+          "refused": {
+            "money_amount": "amounts",
+            "tax_advice": "tax advice",
+            "refund": "refunds",
+            "account_change": "account changes",
+            "legal": "legal questions",
+            "no_source": "no guide covers it"
+          }
         }
       }
     },
@@ -4869,7 +5053,9 @@
           "window": "Pilot trials can't be changed any more.",
           "otherGrant": "Another free period covers this client."
         }
-      }
+      },
+      "search": "Name, number, ID or phone",
+      "lookingUp": "Looking up ID…"
     },
     "accountantChannel": {
       "code": {
@@ -5056,7 +5242,10 @@
         "reference": "Reference",
         "leftAfter": "Left after this",
         "submit": "Record payment",
-        "recorded": "Payment recorded · {amount} left"
+        "recorded": "Payment recorded · {amount} left",
+        "receipt": "Receipt",
+        "receiptChoose": "Upload",
+        "receiptRemove": "Remove"
       },
       "edit": {
         "action": "Edit",
@@ -5933,6 +6122,7 @@
         "one": "{count} needs a receipt",
         "other": "{count} need a receipt"
       },
+      "needsReceiptPer": "Need a receipt: {counts}",
       "select": {
         "all": "Select all",
         "row": "Select row",
@@ -6426,7 +6616,10 @@
         "label": "Income sections",
         "owed": "Owed",
         "invoices": "Invoices",
-        "invoicesCount": "Invoices · {count}"
+        "invoicesCount": "Invoices · {count}",
+        "received": "Received",
+        "toIssue": "To issue",
+        "documents": "Documents"
       },
       "view": {
         "label": "Show",
@@ -6700,6 +6893,202 @@
         "not_accepted": "Not accepted"
       },
       "item": "Invoice {number}"
+    },
+    "special": {
+      "label": "Special features",
+      "exchange": {
+        "name": "Currency exchange",
+        "sub": "Log a currency trade at the bank's rate"
+      },
+      "groups": {
+        "name": "Groups",
+        "sub": "Keep a trip's or a project's spending together"
+      }
+    },
+    "support": {
+      "team": "MTB3A support",
+      "ask": {
+        "title": "Ask for help",
+        "topic": "What is it about?",
+        "message": "Your message",
+        "placeholder": "Write your message",
+        "email": "Your email",
+        "emailInvalid": "Check the email",
+        "changeTopic": "Change the topic",
+        "back": "Back",
+        "send": "Send",
+        "sending": "Sending"
+      },
+      "cat": {
+        "signin": "Sign-in",
+        "money": "Money looks wrong",
+        "tax_authority": "Tax Authority",
+        "security": "Account security",
+        "how_to": "How do I…",
+        "billing": "Plan and payment",
+        "idea": "Idea",
+        "other": "Something else"
+      },
+      "context": {
+        "line": "Screen, plan and app version are attached",
+        "lineGuide": "Guide, screen, plan and app version are attached",
+        "lineError": "Screen, error, plan and app version are attached",
+        "lineSignedOut": "Language and app version are attached",
+        "remove": "Remove",
+        "removed": "Nothing attached",
+        "undo": "Undo",
+        "detailsTitle": "What we send with your message",
+        "detail": {
+          "screen": "Screen",
+          "plan": "Plan",
+          "version": "App version",
+          "error": "Error",
+          "guide": "Guide",
+          "language": "Language"
+        }
+      },
+      "received": {
+        "title": "Received",
+        "replyBy": "Reply by {when}",
+        "byEmail": "by email to {email}",
+        "questions": "Your questions",
+        "done": "Done"
+      },
+      "when": {
+        "today": "today {time}",
+        "tomorrow": "tomorrow {time}",
+        "weekday": "{day} {time}",
+        "date": "{day} {time}",
+        "yesterday": "Yesterday"
+      },
+      "err": {
+        "send": "Not sent.",
+        "offline": "Not sent. You're offline.",
+        "retry": "Retry",
+        "rate": "Too many messages. Try again at {time}",
+        "turnstile": "Check failed. Try again",
+        "body": "Write your message",
+        "load": "Couldn't load."
+      },
+      "questions": {
+        "title": "Your questions",
+        "more": "More",
+        "unread": "New reply"
+      },
+      "state": {
+        "replied": "MTB3A support replied",
+        "repliedBy": "{name} replied",
+        "closed": "Closed"
+      },
+      "thread": {
+        "reply": "Reply",
+        "askAgain": "Ask again",
+        "you": "You"
+      },
+      "system": {
+        "attachmentDropped": "Attachments aren't kept."
+      },
+      "banner": {
+        "ask": "Ask for help",
+        "saveFailed": "Not saved."
+      }
+    },
+    "listFilters": {
+      "supplier": "Supplier",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear",
+      "none": "—"
+    },
+    "paidHow": {
+      "question": "How was it paid?",
+      "unpaid": "Not paid yet",
+      "nowBill": "Now a bill · due {date}",
+      "errors": {
+        "generic": "Couldn't make it a bill",
+        "NOT_A_BUSINESS": "Bills are for business profiles",
+        "FROM_STATEMENT": "Paid through a statement",
+        "LINKED_TO_CUSTOMER": "A bill has no customer",
+        "MONTH_CLOSED": "That month is closed",
+        "VENDOR_REQUIRED": "Add a vendor first",
+        "DUE_BEFORE_ISSUE": "Due before the bill date"
+      },
+      "asLast": "As last time"
+    },
+    "paymentAccounts": {
+      "card": "Card",
+      "account": "Account",
+      "addCard": "Add card",
+      "addBank": "Add bank account",
+      "add": "Add",
+      "last4": "Last 4 digits",
+      "bankCode": "Bank code",
+      "name": "Name",
+      "change": "Change",
+      "default": "Default",
+      "edit": "Edit",
+      "archive": "Archive",
+      "asLast": "As last time",
+      "intoWord": "Into",
+      "errors": {
+        "tail": "Only the last 4 digits",
+        "labelNumber": "Only the last 4 digits",
+        "label": "Up to 40 characters",
+        "bankCode": "1 to 3 digits",
+        "duplicate": "Already added",
+        "generic": "Couldn't save"
+      },
+      "whichCard": "Which card?",
+      "whichAccount": "Which account?",
+      "oneOfMine": "One of mine"
+    },
+    "taxIdentity": {
+      "title": "Business details",
+      "type": "Business type",
+      "later": "Later",
+      "show": "Show",
+      "hide": "Hide",
+      "reload": "Reload",
+      "offline": "Offline",
+      "types": {
+        "LICENSED": "Licensed dealer",
+        "EXEMPT": "Exempt dealer",
+        "COMPANY": "Company",
+        "PARTNERSHIP": "Partnership",
+        "NONPROFIT": "Nonprofit"
+      },
+      "track": {
+        "title": "Income tax track",
+        "REGULAR": "Regular",
+        "REGULAR_line": "Tax on profit after expenses · full annual report",
+        "SMALL_BUSINESS": "Small business",
+        "SMALL_BUSINESS_line": "Small income, no employees · no full annual report",
+        "COMPANY": "Company"
+      },
+      "legalName": "Legal name",
+      "tradeName": "Trade name",
+      "companyNumber": "Company number (ח.פ.)",
+      "idNumber": "ID number (ת.ז.)",
+      "withholdingFile": "Withholding file",
+      "vatFile": "VAT file",
+      "diffVat": "Different VAT file number",
+      "vatOrCompany": "VAT file or company number",
+      "changedByAccountant": "Changed by your accountant",
+      "notSaved": "Not saved.",
+      "changedElsewhere": "Changed elsewhere.",
+      "saved": "Saved",
+      "errors": {
+        "TAX_ID_INVALID": "Not a valid number",
+        "ID_NUMBER_INVALID": "Not a valid ID number",
+        "WITHHOLDING_FILE_INVALID": "9 digits",
+        "FIELD_NOT_FOR_TYPE": "Not for this business type",
+        "ISSUER_FIELD_REQUIRED": "Needed for invoicing",
+        "unusual": "Usually starts with 9"
+      },
+      "prompt": {
+        "choose": "Choose one",
+        "save": "Save"
+      }
     }
   }
 }

@@ -175,7 +175,7 @@ function VatRows({ profile, window, currency, currencies, onCurrency, side, onSi
 
   const open = (row: VatRow) => {
     if (row.kind === 'expense') void navigate({ to: `/p/${profile.id}/expenses`, search: { expense: row.id } });
-    if (row.kind === 'bill') void navigate({ to: `/p/${profile.id}/expenses/bills`, search: { bill: row.id } });
+    if (row.kind === 'bill') void navigate({ to: `/p/${profile.id}/expenses`, search: { view: 'bills', bill: row.id } });
   };
 
   return (

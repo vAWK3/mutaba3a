@@ -28,8 +28,12 @@
 
 export const MAX_BYTES = 25 * 1024 * 1024;
 
-/** The recipients mail is sent on for: receipts@ and the copies addresses (keep in step with copies-address.ts). */
-export const ACCEPTED_RECIPIENT = /^(?:receipts|inv-[a-hj-km-np-z2-9]{12})@mtb3a\.cloud$/;
+/**
+ * The recipients mail is sent on for: receipts@, the copies addresses (keep in step with copies-address.ts) and, MUT-1242
+ * (ADR-477), the support desk's `support@` and `reply+<32 hex>@` (keep in step with server/src/support/inbound-address.ts).
+ * The API refuses the desk's two with a 410 while the desk is off.
+ */
+export const ACCEPTED_RECIPIENT = /^(?:receipts|support|inv-[a-hj-km-np-z2-9]{12}|reply\+[0-9a-f]{32})@mtb3a\.cloud$/;
 export const NO_SUCH_ADDRESS = '550 5.1.1 This address does not accept mail';
 
 export function acceptsRecipient(to) {

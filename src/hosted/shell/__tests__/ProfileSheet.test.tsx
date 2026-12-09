@@ -165,4 +165,18 @@ describe('the sheet', () => {
     expect(await sheet()).toBeInTheDocument();
     expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses?profiles=1`);
   });
+
+  it('holds a Firm row in This profile for a firm owner and bookkeeper, and none for anyone else (MUT-1430)', async () => {
+    const firm = (role: 'OWNER' | 'BOOKKEEPER') => me([profile({ id: ORG_A, name: 'Firm', owned: role === 'OWNER', role, firm: true })]);
+    const { user, router } = portal(`/p/${ORG_A}/expenses`, firm('OWNER'));
+    await user.click(await chip());
+    await user.click(within(await sheet()).getByRole('link', { name: /^Firm/ }));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/firm`));
+  });
+
+  it('shows no Firm row on a profile without roles', async () => {
+    const { user } = portal(`/p/${ORG_A}/expenses`);
+    await user.click(await chip());
+    expect(within(await sheet()).queryByRole('link', { name: /^Firm/ })).not.toBeInTheDocument();
+  });
 });

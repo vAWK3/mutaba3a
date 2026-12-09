@@ -262,8 +262,8 @@
     },
     "privacyPolicy": {
       "title": "Privacy Policy",
-      "updated": "Last updated December 6, 2026",
-      "updatedIsrael": "Last updated December 6, 2026",
+      "updated": "Last updated December 8, 2026",
+      "updatedIsrael": "Last updated December 8, 2026",
       "intro": "This policy covers MTB3A's website, its hosted web portal and its iPhone and Android apps. The portal and the apps work the same way: you sign in with an account, and what you enter is saved to MTB3A's servers. It does not cover any other product.",
       "backLink": "Back to the homepage",
       "scope": {
@@ -357,6 +357,10 @@
       "moments": {
         "title": "How we time tips and notices",
         "body": "MTB3A decides when to show you a tip, a question or a notice, and when to send a notification, so it doesn't interrupt you more than it should. To do that, our servers keep a record in your account of each one: which it was, when it was shown, sent or opened, how you answered it, and where (the portal, the iPhone app or the Android app). The record holds no receipt, amount, name or note. We also use the days you open the app and the times you log, as the app already reports them to your account, to pick a quieter moment and to show fewer tips if you ignore them. This stays on our servers: we never sell it, never share it with advertisers, and never send it to PostHog or any other analytics tool, whether or not you share anonymous usage. We keep the record for 13 months and delete it with your account. You can ask for fewer tips or turn them off in Settings and in the portal, and the notifications you turned off stay off."
+      },
+      "support": {
+        "title": "Writing to support",
+        "body": "When you write to us from the app, the portal or by email, we keep your message and our replies in a thread tied to your account. With it we keep a short line about where you were: your plan, language, platform, app version and screen, and the IDs of your last error and last failed requests. The line holds no amount, name or document, and you can remove it before you send. Only our support team reads it. To help us reply faster, the text of a thread and its line are processed by Anthropic's AI model, in whatever region Anthropic uses, to draft a reply that a person checks and sends; your documents are never sent. We keep a thread for 24 months after its last message, then delete it. When your account is deleted, your threads are deleted with it. If you write from an email address that has no account, we keep the thread under that address for the same 24 months."
       }
     },
     "partnerTerms": {

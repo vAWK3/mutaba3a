@@ -1,5 +1,5 @@
 import type { HostedProfile } from '../api/client';
-import { destinationsFor, isSubmitter } from '../data/roleAccess';
+import { destinationsFor, isSubmitter, maySeeFirmPage } from '../data/roleAccess';
 import { destinationOf } from './destinations';
 
 /**
@@ -15,6 +15,8 @@ const PROFILE_SEGMENT = 'p';
 const SECTION_SEGMENT_INDEX = 3; // '' / 'p' / ':id' / section
 /** Reports has no destination (its own corner icon) but every profile has one; a submitter's role has no Reports page. */
 const REPORTS = 'reports';
+const CONVERSIONS = 'conversions';
+const FIRM = 'firm';
 
 export function switchTarget(pathname: string, targetId: string, target: Pick<HostedProfile, 'role'>): string {
   const home = `/p/${targetId}`;
@@ -22,6 +24,12 @@ export function switchTarget(pathname: string, targetId: string, target: Pick<Ho
   if (segments[1] !== PROFILE_SEGMENT) return home;
   const section = segments[SECTION_SEGMENT_INDEX];
   if (!section) return home;
-  const offered = section === REPORTS ? !isSubmitter(target) : destinationsFor(target).some((d) => d.key === destinationOf(`/p/_/${section}`));
-  return offered ? `${home}/${section}` : home;
+  return isOffered(section, target) ? `${home}/${section}` : home;
+}
+
+/** MUT-1430: Reports, Currency exchange (✦ menu) and Firm (chip sheet) light no destination but each has its own rule. */
+function isOffered(section: string, target: Pick<HostedProfile, 'role'>): boolean {
+  if (section === REPORTS || section === CONVERSIONS) return !isSubmitter(target);
+  if (section === FIRM) return maySeeFirmPage(target);
+  return destinationsFor(target).some((d) => d.key === destinationOf(`/p/_/${section}`));
 }

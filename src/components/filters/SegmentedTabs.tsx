@@ -10,7 +10,7 @@ import { cn } from '../../lib/utils';
 export interface SegmentOption<T = string> {
   value: T;
   label: string;
-  count?: number;
+  count?: number | string;
 }
 
 export interface SegmentedTabsProps<T = string> {

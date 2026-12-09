@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useT } from '../../lib/i18n/core';
 import { DrawerFrame } from '../../components/ui/drawer/DrawerFrame';
-import { LockIcon } from './Icons';
+import { LockIcon } from '../../components/icons/generated';
 
 /**
  * The portal's slide-over (MUT-44 design brief §6a point 5). The portal may
@@ -41,7 +41,7 @@ function ReadOnlyDrawerNote() {
   const t = useT();
   return (
     <p className="hp-readonly" role="note">
-      <LockIcon />
+      <LockIcon className="hp-banner-icon" />
       <span>{t('hosted.billing.gate.drawerNote')}</span>
     </p>
   );

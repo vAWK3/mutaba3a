@@ -417,3 +417,105 @@ features:
       - On a profile the person doesn't own the expense drawer has Delete and no Move, and the ?moveExpense link opens no drawer and sends no preview
       - With one profile the expense drawer has Delete and no Move
 
+  - id: views
+    title: Expenses is one page; To review, Bills, Receipts and Needs receipt are its views, Receipts has a List and a Grid layout, and the old Receipts, Bills and Needs receipt addresses land on their view (MUT-1418)
+    tier: secondary
+    tickets: [MUT-1418]
+    paths:
+      - src/hosted/pages/expenses/ExpensesPage.tsx
+      - src/hosted/pages/expenses/ExpensesNav.tsx
+      - src/hosted/pages/expenses/expensesViews.ts
+      - src/hosted/pages/views/ExpensesList.tsx
+      - src/hosted/pages/views/ReceiptsGallery.tsx
+      - src/hosted/pages/views/BillsList.tsx
+      - src/hosted/pages/statements/NeedsReceiptPage.tsx
+      - src/hosted/analytics/expenseViewOpened.ts
+      - src/hosted/data/filters.ts
+    steps:
+      - Open Expenses on a firm profile with two receipts to review, a bill and an expense
+      - Choose Receipts, then Grid, then List, then Bills
+      - Open the old Receipts and Bills addresses
+    expect:
+      - Expenses opens on To review with its count; the chips are To review, Bills, Receipts in that order, one page at /expenses
+      - Receipts lists the expense; Grid shows the receipts gallery with the same receipts, and ?layout=grid in the URL
+      - Bills lists the bill, with Add bill in the header
+      - The old addresses land on /expenses with their view and search kept
+  - id: empty-ways
+    title: An empty Expenses page and the first step of New expense show every way to log, which are typing it, scanning with the phone (a QR code, on a wide screen) and sending by email (the person's address with Copy) (MUT-1419)
+    tier: secondary
+    tickets: [MUT-1419]
+    paths:
+      - src/hosted/components/WaysToLog.tsx
+      - src/hosted/components/waysRules.ts
+      - src/hosted/components/ExpenseDrawer.tsx
+      - src/hosted/pages/views/ExpensesList.tsx
+      - public/get/index.html
+    steps:
+      - Open Expenses on a wide screen with nothing logged
+      - Choose Type it, close the drawer, then choose Record expense
+      - Narrow the window to phone width
+    expect:
+      - Three ways show, titles only, with a QR code on the phone one and the person's receipts address with Copy
+      - Type it opens the New expense form, and a new expense starts on the three ways with Type it continuing into the form
+      - At phone width the phone way is not offered
+  - id: filters-supplier-date
+    title: Bills and Needs receipt narrow by Supplier and Date, kept in the address (MUT-1423)
+    tier: secondary
+    tickets: [MUT-1423]
+    paths:
+      - src/hosted/components/SupplierDateFilters.tsx
+      - src/hosted/data/supplierDateFilter.ts
+      - src/hosted/pages/views/BillsList.tsx
+      - src/hosted/pages/statements/NeedsReceiptPage.tsx
+    steps:
+      - Open Bills with two open bills from two suppliers
+      - Choose one Supplier
+      - Open Needs receipt with a Date range ending in the year 2000
+    expect:
+      - Only that supplier's bill is listed and the address carries supplier=
+      - No row is listed under that range, and Clear removes it from the address
+  # MUT-1420 (epic MUT-1402, ADR-481): "How was it paid?" in the Log expense drawer and the scan review.
+  - id: paid-how-review
+    title: A scan under review is answered Card and approved with it
+    tier: secondary
+    tickets: [MUT-1420]
+    paths:
+      - src/hosted/components/expenseForm/PaidHowRow.tsx
+      - src/hosted/data/paidHow.ts
+      - src/hosted/pages/views/ReceiptReview.tsx
+    steps:
+      - Open a To-review receipt on a business profile
+      - Choose Card under How was it paid?
+      - Approve and file
+    expect:
+      - The approval is sent with paidWith CARD
+      - A personal profile's review has no question
+  - id: not-paid-bill
+    title: Log expense answered Not paid yet becomes a bill due in 30 days
+    tier: secondary
+    tickets: [MUT-1420]
+    paths:
+      - src/hosted/components/expenseForm/PaidHowRow.tsx
+      - src/hosted/components/ExpenseDrawer.tsx
+      - src/hosted/data/paidHow.ts
+    steps:
+      - Open Log expense on a business profile and type a vendor, an amount and a category
+      - Choose Not paid yet
+      - Save
+      - Open Bills
+    expect:
+      - The due date reads 30 days after the expense date before saving
+      - make-bill is sent with that due date, and Bills lists the bill with it
+  - id: paid-later
+    title: Saving with no answer keeps the expense unanswered
+    tier: secondary
+    tickets: [MUT-1420]
+    paths:
+      - src/hosted/components/expenseForm/PaidHowRow.tsx
+      - src/hosted/components/ExpenseDrawer.tsx
+    steps:
+      - Open Log expense on a business profile and type an amount and a category
+      - Leave How was it paid? empty and Save
+    expect:
+      - The expense is created without paidWith
+

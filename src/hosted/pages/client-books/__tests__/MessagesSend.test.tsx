@@ -182,3 +182,27 @@ describe('the Scheduled and Sent lists', () => {
     await waitFor(() => expect(within(screen.getAllByTestId('detail-row')[1]).getByTestId('pill-email')).toHaveTextContent('Email · Sent'));
   });
 });
+
+describe('MUT-1408: the Who step searches the clients it lists', () => {
+  const withIdentity = (over: Partial<AccountantClientWithStats>) => ({ ...book(over.profileId!, over.name!), ...over }) as AccountantClientWithStats;
+
+  it('filters the Pick list by company number, keeps the ticks, and shows the number before the name', async () => {
+    const rana = withIdentity({ profileId: RANA, name: 'Rana', clientNumber: 101, identity: { legalName: 'Rana Ltd', tradeName: null, businessType: 'COMPANY', companyNumber: '515234567', idLast4: null, withholdingFileNumber: null, changedByClient: [] } as never });
+    const lina = withIdentity({ profileId: LINA, name: 'Lina', clientNumber: 204 });
+    const { user } = portal('/client-books?send=1&view=messages', {
+      'GET /v1/me': () => ok({ ...asAccountant(me([profile({ owned: true, isPersonalDefault: true, type: 'personal' })])), user: { ...asAccountant(me([profile({ owned: true, isPersonalDefault: true, type: 'personal' })])).user, features: ['client_identity'] }, clients: [] }),
+      'GET /v1/clients': () => ok({ items: [rana, lina] }),
+    });
+    await user.click(await screen.findByTestId('source-template'));
+    await user.click(screen.getByTestId('send-next'));
+    await user.click(await screen.findByTestId('who-pick'));
+    const lists = await screen.findAllByRole('listitem');
+    expect(lists.some((li) => li.textContent === '101Rana')).toBe(true);
+    await user.click(screen.getByRole('checkbox', { name: /Lina/ }));
+    await user.type(screen.getByPlaceholderText('Name, number, ID or phone'), '515-234');
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: /Lina/ })).toBeNull());
+    expect(screen.getByRole('checkbox', { name: /Rana/ })).not.toBeChecked();
+    await user.clear(screen.getByPlaceholderText('Name, number, ID or phone'));
+    expect(await screen.findByRole('checkbox', { name: /Lina/ })).toBeChecked();
+  });
+});

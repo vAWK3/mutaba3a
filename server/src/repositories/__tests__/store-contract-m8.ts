@@ -19,10 +19,10 @@ export function describeLedgerStoreM8Contract(name: string, makeStore: () => Pro
     return store.projects.create({ organizationId: o.id, customerId: customer.id, name: 'Sale', currency: 'ILS', vatTreatment: null }, at(0));
   }
 
-  const input = (o: Organization, p: { id: string; customerId: string }, amount = 1_000_000n) => ({
+  const input = (o: Organization, p: { id: string; customerId: string | null }, amount = 1_000_000n) => ({
     organizationId: o.id,
     projectId: p.id,
-    customerId: p.customerId,
+    customerId: p.customerId!,
     currency: 'ILS',
     pricingBasis: 'VAT_EXCLUSIVE' as const,
     proposedAmountMinor: amount,
@@ -51,11 +51,11 @@ export function describeLedgerStoreM8Contract(name: string, makeStore: () => Pro
 
   const approval = (id: string, over: Partial<NonNullable<CreateAgreementInput['approveProposal']>> = {}) => ({ id, agreedAmountMinor: 900_000n, approvedOn: '2026-10-10', note: null, ...over });
 
-  function agreementInput(o: Organization, p: { id: string; customerId: string }, approveProposal: CreateAgreementInput['approveProposal'], installments: CreateInstallmentInput[] = [installment()]): CreateAgreementInput {
+  function agreementInput(o: Organization, p: { id: string; customerId: string | null }, approveProposal: CreateAgreementInput['approveProposal'], installments: CreateInstallmentInput[] = [installment()]): CreateAgreementInput {
     return {
       organizationId: o.id,
       projectId: p.id,
-      customerId: p.customerId,
+      customerId: p.customerId!,
       type: 'FIXED',
       currency: 'ILS',
       pricingBasis: 'VAT_EXCLUSIVE',

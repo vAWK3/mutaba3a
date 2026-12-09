@@ -73,6 +73,31 @@ describe('records file', () => {
     expect(refusal(() => decodeRecordsFile(JSON.stringify(file)))).toBe('not-a-records-file');
   });
 
+  it('restores a file older than format 31 that has no paymentAccounts, with the map empty (MUT-1482)', async () => {
+    const snapshot = await seededSnapshot();
+    const file = JSON.parse(encodeRecordsFile(snapshot)) as { formatVersion: number; maps: Record<string, unknown> };
+    delete file.maps.paymentAccounts;
+
+    const decoded = decodeRecordsFile(JSON.stringify({ ...file, formatVersion: 30 }));
+
+    expect(decoded.formatVersion).toBe(LOCAL_FORMAT_VERSION);
+    expect(decoded.maps.paymentAccounts).toEqual(new Map());
+    expect(decoded.maps.custs.size).toBe(1);
+  });
+
+  it('refuses a format 31 file with no paymentAccounts, and any file missing a map its format has (MUT-1482)', async () => {
+    const snapshot = await seededSnapshot();
+    const without = (field: string, formatVersion: number) => {
+      const file = JSON.parse(encodeRecordsFile(snapshot)) as { maps: Record<string, unknown> };
+      delete file.maps[field];
+      return JSON.stringify({ ...file, formatVersion });
+    };
+
+    expect(refusal(() => decodeRecordsFile(without('paymentAccounts', 31)))).toBe('not-a-records-file');
+    expect(refusal(() => decodeRecordsFile(without('refunds', 30)))).toBe('not-a-records-file');
+    expect(refusal(() => decodeRecordsFile(without('custs', 5)))).toBe('not-a-records-file');
+  });
+
   it('refuses a file from a newer format', () => {
     const file = { kind: RECORDS_FILE_KIND, formatVersion: LOCAL_FORMAT_VERSION + 1, savedAt: new Date().toISOString(), maps: {} };
     expect(refusal(() => decodeRecordsFile(JSON.stringify(file)))).toBe('too-new');

@@ -3,6 +3,420 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Clutter round events in the contract (MUT-1566, contract 2.62.0)
+**Why:** MUT-1534's Expenses places block and customer-page statement button send events; the contract names them before any phone branch does.
+- Adds `expenses_place_opened {place: to_review | books_check | needs_receipt | bills}` and `customer_statement_opened` (phone only, no counts or amounts). `receipt_email_sheet_opened.from` `strip` is marked retired on the phone's Expenses page (kept for history). Version 2.62.0, sha pinned. No server, portal or API change.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
+## 2026-12-09 — The Capture bar's grabber in the contract (MUT-1536, contract 2.61.0)
+**Why:** MUT-1536 puts a grabber on the phone's Capture bar that opens the entries (What you logged) as a page until MUT-1538's sheet ships.
+- `entries_sheet_opened.from` gains `grabber`. Version 2.61.0, sha pinned. No server, portal or API change.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
+## 2026-12-09 — Arabic pass: guides, help pages, phone app, store listings
+**Why:** second step of the Arabic copy standard; Basel asked for all surfaces before today's release.
+- Guides 2 strings, help pages 4, phone `app_ar.arb` 69, store listings 3. Report, held items and open decisions: `docs/i18n/arabic-pass-2026-12-09.md`. Terms, partner terms and privacy untouched.
+- Phone repo (same session): `app_localizations_ar.dart` regenerated, `assets/guides/guides.json` rebuilt, test and QA-feature literals updated.
+- Files: `src/content/guides/share-a-bank-text.json`, `src/content/help/pages/*.json` (4), `docs/i18n/*`.
+## 2026-12-09 — Landing Arabic pass applied
+**Why:** first surface of the Arabic copy standard; Basel approved applying it.
+- `ar/landing.json`: 18 strings (dashes, calques, «بعرض» sentences, «الأنسب لك» → «موصى به», Malafat band). Privacy and terms untouched (MUT-732 branch). Pass file: `docs/i18n/landing-ar-pass-2026-12-09.md`.
+- Tests: `PricingSection`, `LandingPage` assertions follow the new wording; 41 landing and i18n files pass.
+- Files: `src/lib/i18n/translations/ar/landing.json`, `src/pages/landing/__tests__/{PricingSection,LandingPage}.test.tsx`.
+## 2026-12-09 — Arabic copy standard (all surfaces)
+**Why:** Basel added an Arabic copywriting skill; all Arabic a person reads now goes through one pass, English through `/slopmonster`.
+- New `docs/i18n/arabic-copy.md`: the pass (`arabic-copy-pass` skill: routing by content type, Arabic slop patterns and checker, MSA, RTL QA, draft until approved) and the surface rollout order: landing, guides, portal, phone app, store listings.
+- `CLAUDE.md`: non-negotiable rule and checklist line. Outside the repo: epic-ops release-scribe and housekeeper, and the release skill, use the same split.
+- No code change; existing Arabic copy is not rewritten yet.
+- Files: `docs/i18n/arabic-copy.md`, `CLAUDE.md`.
+## 2026-12-09 — Phone navigation events (MUT-1537, epic MUT-1530, contract 2.60.0)
+**Why:** the MUT-1530 phone tickets send these events, and a phone event must be in `events.json` before its branch merges.
+- `nav_bar_opened` gains `profile_kind` (personal | business | firm | signed_out); `destination` unchanged.
+- New (ios, android): `page_profile_switched {page, profile_kind}`, `entries_sheet_opened {from: strip_tap|strip_drag|deep_link}`, `business_profile_prompt_action {action: switch|create}`, `invoice_inbox_opened {from: strip|chip|share}`, `issue_document_started {from: income_page}` (no issuing-start event existed).
+- `receipt_email_sheet_opened.from`: `menu` described as retired, kept for history. No `ways` value: Ways to log's tile already sends `settings`.
+- Test: `analytics-taxonomy.test.ts` emitters and the 2.60.0 sha. No API, schema or UI change.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+## 2026-12-08 — Tips link their guides per surface (MUT-1522, epic MUT-1222)
+**Why:** every tip had `guideId: null`, so no tip offered Show me how although guides now exist for two of them.
+- `FEATURE_CATALOG` takes `guides` per surface instead of one `guideId`; the API sends a surface only a guide that surface has. Phone: scan → `scan-a-receipt`, bank texts → `share-a-bank-text`. Portal scan tip has none until MUT-1523; the phone's portal tip none until MUT-1524.
+- Test: every linked guide is a file whose `surfaces` include the surface it is linked for.
+- No API shape change (`guideId` stays), no migration, no events.
+- Files: `server/src/prompts/feature-catalog.ts`, `server/src/prompts/__tests__/feature-catalog.test.ts`.
+## 2026-12-08 — Find a client by any detail on the desk and in the send flow (MUT-1408, epic MUT-1400, API 1.343.0-mut1408, contract 2.59.0)
+**Why:** an accountant knows a client by number, ח.פ., ת.ז., תיק ניכויים or phone as much as by name. Dark behind `client_identity` for the new fields; name search keeps working without it.
+- `src/lib/text/searchFold.ts` + `search-fold.vectors.json`: the one fold (case, Arabic tashkeel/tatweel and letter forms, Hebrew niqqud, final letters and geresh, Arabic-Indic digits; numbers keep digits only, no leading zeros; phones as national digits). The vectors are the contract the Flutter folder (MUT-1438) runs.
+- `clientSearch.ts` `matchClient`: name, owner, legal and trade name, email, client number (prefix), company number and withholding file (anywhere), ID by its last 4, phone; three digits before a number matches; the field the query equals or starts with wins over one that only contains it. The desk lights the matched cell (name, owner, email) and shows the value under the name for a field with no column; the phone list shows it too. «Name, number, ID or phone» is the placeholder only where `client_identity` is on.
+- A typed 8 or 9 digit number no loaded row holds asks `GET /v1/clients?idNumber=` (digest match over the accountant's readable books, 30 a minute per person, 404 with the flag off); offline it reads Offline.
+- The Who step's Pick list gets the same search above it, ticks stay, the client number shows before each name.
+- Analytics 2.59.0: `client_search_used {matched_field, place: desk|who}`, once per settled search, never the query.
+- **Tests:** `searchFold.test` (vectors), `clientSearch.test`, `DeskSearch.test`, `MessagesSend.test` (Who search), server `routes-clients-id-lookup.test`. QA: `desk-search-number`, `desk-search-arabic-variant`, `desk-search-full-id` (accountant-desk), `send-who-search` (accountant-messages); written, not run.
+**Files:** `src/lib/text/*`, `src/hosted/pages/client-books/{clientSearch,deskRules,clientBooksRules,ClientBooksPage,DeskCells,DeskList}.ts*`, `messages/SendFlow.tsx`, `data/clientBooksQueries.ts`, `server/src/routes/accountants.ts`, `schemas.ts`, `app.ts`.
+
+## 2026-12-08 — Release integration (API 0.30.0 / web 0.13.0 / phone 0.8.0): MUT-1409, MUT-1209, MUT-1402, MUT-1408 on one branch
+**Why:** the three branches each took the next API version, and MUT-1409 and MUT-1209 both built moments catalog 1.6.0.
+- API_VERSION in order: 1.340.0-mut1409, 1.341.0-mut1209, 1.342.0-mut1402 (final); route test pins follow; OpenAPI and `schema.d.ts` regenerated.
+- Moments catalog 1.7.0 = MUT-1209's 1.6.0 plus `ask.business_type`; pinned in `scripts/__tests__/moments-catalog.test.ts` (1.6.0 row keeps MUT-1209's sha). `goals.test` lists both sets of not-comparable moments.
+- Analytics contract 2.58.0 carries 2.57.0 (MUT-1409) too; the `moment` enums follow the combined catalog; sha re-pinned.
+- ADRs: MUT-1384's support desk portal ADR-480 → ADR-485; MUT-1430's shell ADR-474 → ADR-486 (both were second users of the number); references updated.
+- `guides.test.ts`: `guide_opened` carries the optional `source` of contract 2.55.0.
+- MUT-1522 (mac-main 5df16a852) merged in: MUT-1209's six tips take `guides` per surface, linked only where the guide file lists the surface (co-owners and Claude portal only; Tax Authority and invoicing portal and phone; widgets and Malafat none). API shape unchanged.
+- Round 2: MUT-1408 on top: API 1.343.0-mut1408 (final), contract 2.59.0 after 2.58.0 (sha re-pinned); no catalog change.
+**Files:** `server/src/app.ts`, `server/src/__tests__/*` (pins), `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `server/src/moments/catalog.json`, `docs/analytics/events.json`, `scripts/__tests__/{moments-catalog,analytics-taxonomy}.test.ts`, `src/content/guides/__tests__/guides.test.ts`, `.claude/DECISIONS.md` and ADR references.
+
+## 2026-12-08 — Needs receipt: real totals and paging (MUT-1402, MUT-1469/1487 QA failure, API 1.342.0-mut1402)
+**Why:** the phone and the portal read the first page of up to 100 and counted its rows, so a profile with 100+ waiting items stuck at 100 and a newly paid bill's expense never showed (QA ios.bills.pay-later, count 100, 101 expected).
+- `GET /v1/expenses/needs-receipt` answers `counts` {receipts, invoices, byCurrency[]}: the real totals over all pages (store `expenses.needsReceiptCounts`, `payments.statementIncomeWithoutInvoiceCounts`), identical on every page. Order was already newest month, newest date first; paging by cursor unchanged. The statement-income list stays the first 100 (its total is in `counts`).
+- Portal: the query follows `nextCursor` (up to 10 pages) and joins a month that continues; the count, the per-currency counts and the Home/tab badges read `counts`.
+- **Tests:** `routes-bills-business.test.ts` (+1), store contract (+counts), `needsReceiptPages.test.ts`, `needsReceiptCounts.test.ts`, `Statements.test.tsx` (+1: 101 over two pages). API_VERSION pinned in the route tests bumped to 1.342.0-mut1402.
+**Files:** `server/src/routes/needs-receipt.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/store-guard.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/{client.ts,schema.d.ts}`, `src/hosted/data/{needsReceiptCounts,needsReceiptPages,bankStatementQueries}.ts`, `src/hosted/pages/{home/HomeTodo,expenses/useExpenseViewFacts,statements/NeedsReceiptPage}.tsx`
+
+## 2026-12-08 — Six catalog tips and the voice moment (MUT-1209, epic MUT-1222; catalog 1.6.0, combined with MUT-1409's as 1.7.0, contract 2.58.0, API 1.341.0-mut1209)
+**Why:** the copy deck has the six feature tips the ladder was waiting for (widgets and Siri, Malafat, co-owners, Tax Authority, Claude, invoicing); the phone's voice card (MUT-1220) needs its moment.
+- `catalog.json` 1.6.0: `tip.voice` (phone, client detector `voice_onboarding`, group capture) and six prompt-sourced discovery tips on the ladder (`feature.widgets|malafat|co-owners|tax-authority|claude|invoicing`, expiry 45 days). sha256 `708dc7f86fdf21fbc2ca35b33491bee5e639945fe3518fc1ceb735d266fc70eb` pinned; the phone's copy must be re-synced.
+- `FEATURE_CATALOG` gains the six with `momentsOnly: true`: only `GET /v1/me/moments/next` with the engine on offers them; the legacy prompt route keeps to the three ids older apps know. Each one's trigger is in `eligible` (table in `docs/moments/README.md`); `FeatureFacts.businessProfiles` and the input's `steps` (all Get started steps) and `ownerInvites` feed them.
+- `USED_FEATURES` and `LadderUsage` (ports, memory, Prisma) gain malafat, coOwners, taxAuthority, claude and invoicing: counts of Malafat bindings and linked identities, other members and co-owner invites, Tax Authority connections, own agent OAuth grants, issued documents. Counts only.
+- `NextPromptResponse.prompt.id` and the product news `features` enum list the nine ids (API 1.341.0-mut1209); OpenAPI and `schema.d.ts` regenerated.
+- Portal: the five portal tips join `PORTAL_SURFACE_MOMENT_IDS` and `PORTAL_MOMENTS` and draw wherever `tip.scan` does (the same card, Show me how opens the guide); `tipIdOf` turns `feature.co-owners` into `coOwners` (the copy key). i18n keys were already in ar/en/he.
+- Analytics contract 2.58.0 pinned (voice events listed in the funnel map).
+- **Tests:** `feature-catalog.test` (each trigger, legacy never), `ladder.test`, `catalog.test`, `goals.test`, `routes-moments-mut1209.test` (Malafat, co-owners with guide, an invite stops it, legacy null), `routes-moments-invite-accountant.test` (excludes the new tips), `store-contract-vat-periods` (new counts, a Tax Authority connection), `portalMoments.test`, `moments-catalog.test`, `analytics-taxonomy.test`.
+**Files:** `server/src/moments/{catalog.json,catalog.ts,ladder.ts,eligibility.ts}`, `server/src/prompts/{feature-catalog,feature-facts}.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/routes/{moments,prompts}.ts`, `server/src/{schemas,app}.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `src/hosted/moments/portalMoments.ts`, `docs/analytics/events.json`, `docs/moments/README.md`, the tests above.
+## 2026-12-08 — Business type at setup, Business details, the Home card and Books check R9 (MUT-1409, epic MUT-1400, API 1.340.0-mut1409, contract 2.57.0)
+**Why:** MTB3A did not know what kind of taxpayer a business profile is. Basel (inbox 2026-12-08): ask the type at setup (the income tax track too, for a licensed or exempt dealer, as the next step), edit both in Business details, one prompt for existing profiles. Dark behind `client_identity` (`/v1/me` features); with it off nothing new shows.
+- **Setup:** the New profile drawer asks «Business type» (five radio rows) for a business profile; a licensed or exempt dealer then also «Income tax track» (Regular / Small business, one plain line each, no figures, no default). Footer: Later · Create (Create needs a choice or Later). Later creates the profile and calls `POST …/tax-identity/later`. The body carries `taxIdentity {businessType, incomeTaxTrack?}`. A company, partnership and nonprofit skip the track.
+- **Business details** (`?businessDetails=<profileId>`, a URL drawer; row «This profile › Business details» on the profile chip's sheet, owners of a business profile only): legal name, trade name, business type, track, company number, ID number (masked •••••1234, Show = the audited read), withholding file, VAT file behind «Different VAT file number». One form (`TaxIdentityForm`) for the owner here and the accountant's Full details (MUT-1412). Inline check digit as the person types, server reasons under the field, an unusual withholding file is a note, conflict → Reload, offline → Save disabled. A field the accountant changed reads «Changed by your accountant» until the drawer is opened (it calls `POST …/seen`; the labels read on open stay until it closes).
+- **Home card** (`BusinessTypePrompt`): an owned business profile still MISSING gets the type (and track) as one card, once; Later or Save ends it. Moments engine: catalog 1.6.0 `ask.business_type` (client detector `business_type_missing`, discovery, portal), `portalMoments`, `MomentsProvider` fact `businessTypeDue`.
+- **Books check R9** (server, ENGINE unchanged otherwise): a business profile whose type is Later or unasked (flag on) gets one SUGGESTED finding `R9:tax-identity`, action `OPEN_BUSINESS_DETAILS`; the portal row says «Business type not set · Set» and opens Business details. R8 stays free for MUT-1362.
+- **Invoicing setup** Details step: where the business type is answered, the dealer-type select is gone and the answer is sent (a partnership as LICENSED), no second question (ADR-474 d2).
+- **Labels:** «Company number (ח.פ.)», «ID number (ת.ז.)»; the old combined label becomes «VAT file or company number» (`hosted.taxIdentity.vatOrCompany`, used by MUT-1411). Hebrew company = חברה.
+- **Analytics 2.57.0:** `tax_identity_answered {business_type, at: setup|prompt|settings}`, `tax_identity_later {at: setup|prompt}`; moment enum gains `ask_business_type`; books check `rule` enum gains `r9`. The Flutter copy of the contract needs the same bump.
+- **Server:** API 1.340.0-mut1409 (OpenAPI: `BooksCheckRule` R9, `BooksCheckAction` OPEN_BUSINESS_DETAILS); no migration, no new env var.
+- **Tests:** `taxIdentityRules.test`, `BusinessType.test.tsx` (setup, track, Later, Business details, conflict), `portalMoments.test` (the new fact), server `r9-tax-identity.test`. QA: `qa/features/portal/profiles.yaml` (six features), `qa/specs/portal/profiles.spec.ts`, `qa/support/identityStub.ts` (written, not run).
+**Files:** `src/hosted/{components/{BusinessTypeChoice,BusinessTypePrompt,BusinessDetailsDrawer,BusinessDetailsEntryRow,TaxIdentityForm,ProfileCreateDrawer,LandingNotices}.tsx,data/{taxIdentityRules,taxIdentityQueries,booksCheckRules,filters}.ts,moments/*,pages/check/BooksCheck.tsx,pages/invoicing/InvoicingSteps.tsx,shell/{ProfileDrawers,ProfileSheet}.tsx,analytics/portalAnalytics.ts,api/client.ts,i18n/*.json}`, `server/src/books-check/*`, `server/src/moments/catalog.*`, `docs/analytics/events.json`.
+
+## 2026-12-08 — Privacy policy: writing to support (MUT-1238, approved by Basel 2026-12-08)
+**Why:** the support desk keeps threads, a context line; the policy must say what, how long, and that it goes with the account before `support_desk` goes on.
+- New section `landing.privacyPolicy.support` (en, ar) after "How we time tips and notices"; "Last updated" is now December 8, 2026. Pinned in `PrivacyPolicyPage.test.tsx`. Hebrew draft on the Review Desk only (the website policy has no Hebrew source).
+- Screenshot sentences dropped until screenshots exist; the AI-draft sentence (Anthropic) stays.
+- Files: `src/lib/i18n/translations/{en,ar}/landing.json`, `src/pages/landing/PrivacyPolicyPage.tsx`, `docs/operations/before-release.md`.
+
+## 2026-12-08 — Support desk security fixes before the switch (MUT-1510, MUT-1511, review M1-M3 and L1, epic MUT-1238)
+**Why:** the security review (`~/Work/tools/epic-ops/state/review/support-desk-security-2026-12-08.md`) found the desk's mail trusted the From header (H1) and nothing capped new threads (H2); Basel 2026-12-08: fix now so the desk goes live in this release.
+- **MUT-1510 (H1):** `support@` and `reply+…@` run the receipts pipeline's identity rule before anything is keyed by sender (`email/inbound/attribute.ts` `verifiedFrom`: Cloudflare's first Authentication-Results, one From, DMARC aligned pass ours and Cloudflare's; `attribute()` shares the same code). Mail that fails it opens a separate "Sender not verified" thread (`unverifiedSender`, `requesterEmail`, never an account: no account summary for staff), never joins a thread, never gets an acknowledgement. `reply+` joins only with the token AND a verified sender that is the requester. dev-inbound (non-production) still trusts the From, as for receipts.
+- **MUT-1511 (H2):** `support/limits.ts`: new threads per person 5 an hour and 20 a day (by account, the app and mail share it; by verified address otherwise), 429 RATE_LIMITED with Retry-After on `POST /v1/support/threads` (the portal's Ask and the phone already show "try again at"); P1 operator alerts 1 an hour per requester (the thread still opens as P1); mail per verified sender 10 an hour; unverified mail 30 an hour for the whole desk; acknowledgements 100 an hour for the whole desk on top of 3 per address. All `SUPPORT_*` env vars (config.ts, defaults above).
+- **M1:** changing `retentionMonths` or `screenshotRetentionMonths` needs a fresh passkey step-up (403 RECENT_SIGN_IN_REQUIRED; other settings don't); retention is at least 6 months (422) and the sweep never purges sooner even with a lower row; every settings change is audited (`support.settings.changed`, changed field names, retention from/to).
+- **M2:** operator reads and writes on a thread with no profile are audited on the operator's own personal profile; saved reply create/delete, settings and the name on replies are audited (`support.saved_reply.created|deleted`, `support.settings.changed`, `support.name.changed`), codes only.
+- **M3:** closing an account also deletes threads whose `requesterEmail` is the person's address (any case), on Postgres and in memory.
+- **L1:** the console queue row shows «Sender not verified».
+- API 1.339.0-mut1511 (429 on `POST /v1/support/threads`, retention minimum 6). No migration. No message text logged; analytics events unchanged.
+- **Tests:** `support-inbound.test.ts` (forged account From, no Cloudflare verdict, forged reply+, unverified ceiling, verified sender caps, shared cap with the app), `support-mail.test.ts` (5/hour, 20/day, per person, P1 once an hour, ack ceiling, sweep floor), `support.test.ts` (M1 step-up/422/audit, M2 audits), `attribute.test.ts` (`verifiedFrom` over the synthetic fixtures), `store-contract-support.ts` (M3 purge, both stores), `OperatorSupportPage.test.tsx` (queue flag).
+**Files:** `server/src/email/inbound/attribute.ts`, `server/src/support/{inbound,limits,notify,service,settings,sweep}.ts`, `server/src/routes/{support,operator-support,support-schemas,receipt-email-inbound}.ts`, `server/src/{app,config,index}.ts`, `server/src/repositories/{prisma,prisma-purge-tables,memory,memory-support}.ts`, `server/.env.example`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `src/hosted/pages/operator/OperatorSupportPage.tsx`, tests above
+## 2026-12-08 — Operator › Messages: Draft a reply (MUT-1386, S5b, epic MUT-1238, portal)
+**Why:** Basel added the AI draft button to this release; `support_ai_drafts` is on in production (MUT-1244 is on mac-main).
+- Draft in the composer toolbar beside Saved replies: `POST /v1/operator/support/threads/{id}/draft`; the text goes into the reply box (under what is already written, never over it) and the composer switches to Reply; nothing is sent by it. The guides it used are listed and open in the guide drawer (`?guide=`). A refusal says why (amounts, tax advice, refunds, account changes, legal, no guide covers it) and adds nothing; 429 says one a minute; other errors say it is unavailable. A 404 (switch off) hides the button for the session (`useDraftsOff`).
+- A reply that started from a draft is sent with `draftUsed: true` (the server counts `support_draft_used`); the mark clears when sent or when the box is emptied.
+- No API change; no client analytics event (the server sends `support_draft_requested` / `support_draft_used`, ADR-471).
+- **Tests:** `OperatorSupportPage.test.tsx` (+4: draft fills and sends with draftUsed, appends under typed text, refusal, 429 then 404 hides). **QA:** `portal-selfservice.support.ai-draft` (draft route answered in the page; the rest live).
+**Files:** `src/hosted/pages/operator/OperatorSupportThread.tsx`, `src/hosted/data/operatorSupportQueries.ts`, `src/hosted/hosted.css`, `src/hosted/i18n/{ar,en,he}.json`, `qa/features/portal-selfservice/support.yaml`, `qa/specs/portal-selfservice/support.spec.ts`
+## 2026-12-08 — Operator › Messages: the support desk in the console (MUT-1385, S1d, epic MUT-1238, portal)
+**Why:** the customer side of the support desk is built; staff could not answer. Basel 2026-12-08: the desk goes live in this release, so the console desk is built now.
+- `/operator/support` (queue) and `/operator/support/$threadId` (the alert and nudge mails' link: the thread as a wide drawer over the queue). `?filter=mine|unassigned|p1`, `?status=closed`, `?settings=1` in the address. A «Messages» tab after Signups, with the count of threads due soon or late.
+- Queue: the server's reply-by order; category, priority, requester, owner, reply-by in the desk's wall clock (`replyByWhen`, shared with MUT-1384), and the server's `dueState` as words beside the colour («1 h 10 m left», «Late by 0 h 40 m»; `operator/supportClock.ts`). Refetched on focus and every minute.
+- Thread: status, reply-by, owner (Take / Unassign), priority (select), the incident procedure on a security thread, «Sender not verified»; the messages as text (never HTML) with staff notes tinted and labelled with the lock; the context pack's allow-listed keys (or «Removed by the person») and the account in brief (plan, created, profiles; link to the account). Composer: Reply / Note, a saved reply inserted in the thread's language to edit (never sent by itself), «Sent in app and by email» (the server's MUT-1374 mail and MUT-1463 push). Close asks the outcome (Fixed in product / Guide written / Answered); Reopen on a closed thread.
+- Desk settings drawer: working days, hours, holidays, the name on replies (team / first / full), hourly cost (₪, `parseAmountInput`), and saved replies (title + ar/en/he; add, remove). Operator › Your settings: your name on replies.
+- No API change, no new analytics event: the console is staff-only, and the staff outcomes are counted by the server's `SupportEvents` and audit rows. No message text is logged anywhere on the client.
+- **Tests:** `OperatorSupportPage.test.tsx` (16: tab count, queue order and states, filters, empty/error, deep link and close, context and account, removed context and signed-out ask, incident link, reply, note with failure and retry, saved reply insert, take/unassign, priority, close with outcome and reopen, settings save, saved replies add/remove), `supportClock.test.ts`, `supportSettings.test.ts`.
+- **QA:** `portal-selfservice.support.{operator-reply, operator-close-outcome, due-soon-flag, p1-security-link}` (live dev API, operator mark seeded, password sign-in).
+**Files:** `src/hosted/pages/operator/{OperatorSupportPage,OperatorSupportThread,OperatorSupportSettings,OperatorLayout,OperatorYouPage}.tsx`, `src/hosted/data/operatorSupportQueries.ts`, `src/hosted/operator/{supportClock,supportSettings,useSupportClockText}.ts`, `src/hosted/router.tsx`, `src/hosted/hosted.css`, `src/hosted/i18n/{ar,en,he}.json`, `src/styles/__tests__/direction.test.ts`, `qa/features/portal-selfservice/support.yaml`, `qa/specs/portal-selfservice/support.spec.ts`
+## 2026-12-08 — Needs receipt counts per currency (MUT-1487, portal)
+**Why:** the count was one number across currencies; money keeps its currency (ADR-004).
+- `needsCountsByCurrency` / `needsCountText` / `useNeedsCountLabels` (`src/hosted/data/needsReceiptCounts.ts`) count the first page's expenses (and the needs-invoice income) per currency, most first: "3 ₪ · 1 $" in several currencies, the plain number in one. Signs come from `Intl` (narrowSymbol), order ties from `HOSTED_CURRENCIES`.
+- The Expenses view chip (`ExpenseViewFacts.needsText`), Home's Needs receipt group (count and screen-reader label `hosted.statements.needsReceiptPer`, ar/en/he) and the Statements page's link use it. `SegmentedTabs` and `HomeGroup` accept a text count.
+- The server's `/v1/expenses/needs-receipt` was already per item with its currency: no API change, no version bump, no new analytics event (nothing new to do on screen).
+- **Tests:** `needsReceiptCounts.test` (none, one, several, order, text), `expensesViews.test` (chip text), `Statements.test` (Home and the tab with ILS+USD, one currency).
+**Files:** `src/hosted/data/needsReceiptCounts.ts`, `src/hosted/pages/{expenses/expensesViews.ts,expenses/useExpenseViewFacts.ts,home/StatementGroups.tsx,home/HomeGroup.tsx,home/HomeTodo.tsx,statements/StatementPage.tsx}`, `src/components/filters/SegmentedTabs.tsx`, `src/hosted/i18n/{ar,en,he}.json`, the three test files.
+## 2026-12-08 — Hosted export keeps how it was paid and which account (MUT-1484, fix)
+**Why:** the Postgres export left `paidWith` and `paymentAccountId` off expenses and `paymentAccountId` off payments, so a hosted Download carried accounts (MUT-1482) but not the rows' links to them, unlike the memory store.
+- `prisma-records-export.ts`: `EXPENSE` selects `paidWith` and `paymentAccountId`, `PAYMENT` selects `paymentAccountId`; the "stays on the server" notes for them are gone.
+- A row with none reads null from Postgres where the memory store leaves the key off; both mean none, so the parity test treats null as absent for these two keys.
+- **Tests:** `store-records-export-parity.test` (expense paid by CARD with an account, payment into a BANK account, memory = Postgres, test:db), `hosted-export-parity.test` (the restored expense keeps `paidWith`); `prisma-records-export-columns.test` holds the new columns to the schema.
+**Files:** `server/src/repositories/prisma-records-export.ts`, the two test files above.
+## 2026-12-08 — Records file download carries payment accounts (MUT-1482, fix)
+**Why:** MUT-1472 (format 31) added the `paymentAccounts` map but not to `SNAPSHOT_FIELDS`, so the hosted Download dropped a profile's cards and bank accounts and `codec.test` failed on mac-main; expenses and payments in the file still named accounts that were not there.
+- `paymentAccounts` joins `SNAPSHOT_FIELDS`; `recordsExport.profilePage` serves it in the memory store and Postgres (`PAYMENT_ACCOUNT` columns, archived ones too); `ProfileExportRecords` gains it.
+- Restoring an older file: `SNAPSHOT_FIELD_SINCE` / `requiredSnapshotFields(formatVersion)` (codec) say which maps a file of that format must carry (vendors 6, refunds 22, paymentAccounts 31); `decodeRecordsFile` no longer refuses a file for a map its format predates, and the local migrations add it empty. A map missing from a file whose format has it is still refused.
+- No API change, no version bump.
+- **Tests:** `codec.test` (passes again), `export.test` (accounts, archived, not another profile's), `store-records-export-parity.test` (memory = Postgres, test:db), `recordsFile.test` (format 30 file restores with an empty map; format 31 without it refused), `hosted-export-parity.test` (Download then Restore returns the accounts and the expense's link resolves).
+**Files:** `server/src/records-file/codec.ts`, `server/src/repositories/{ports,memory,prisma-records-export}.ts`, `src/hosted/local/recordsFile.ts`, the five test files above.
+## 2026-12-08 — The phone's income routes name the bank account (MUT-1476, server part, API 1.338.0-mut1476)
+**Why:** MUT-1472 took `paymentAccountId` on `/v1/income` and `/v1/payments` only, so the phone's Record payment for a customer had no "Into ..." account.
+- `POST /v1/receivables/{id}/settle` and `POST /v1/receivables/settle` accept `paymentAccountId` and the payment answers with it and `paymentAccount`. CARD and BANK name a BANK account (ADR-482), CASH and CHEQUE take none, absent takes the BANK default, null names none; 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND, checked before anything is written. Rules are MUT-1472's `resolvePaymentAccount`, not new ones.
+- `POST /v1/payments/{id}/apply` accepts it too: absent keeps the account the money has, null clears it, an id must fit the payment's method; validated before the allocation, set after it (audit `payment.account_set`).
+- `settle-and-issue` does not take it (its tax-invoice path records the payment through the receipt): the schema omits the key, so it answers 422 instead of ignoring it.
+- No analytics events from the server. The phone's `payment_account_picked` (place `income`) is in contract 2.55.0 and ships with the phone part.
+- Local mode runs these routes unchanged; OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
+- **Tests:** `routes-income-payment-account.test.ts` (settle, lump sum, apply: round trip, defaults, refusals write nothing); the store contract gains a captured-payment-with-account case (memory and Postgres).
+**Files:** `server/src/routes/receivables.ts`, `server/src/schemas.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, the two test files above.
+## 2026-12-08 — Analytics contract 2.56.0: the keypad's paid answer and account (MUT-1475, MUT-1477)
+**Why:** Basel: analytics events are never skipped; the phone's keypad quick log and statement review send them before the phone branch merges.
+- **Contract:** `expense_paid_answered.source` gains `quick` (the keypad's quick log); `payment_account_picked.place` gains `keypad` (`statement` was already there for MUT-1477).
+- **Tests:** `scripts/__tests__/analytics-taxonomy.test.ts` pins 2.56.0. The phone's fixture is a byte copy of `docs/analytics/events.json`.
+**Files:** `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+## 2026-12-08 — Get-the-app URL reads config/hosts.json (MUT-1419, fix)
+**Why:** `GET_APP_URL` hardcoded `https://mtb3a.com/get`, so `no-hardcoded-hosts.test.ts` (MUT-326, ADR-155) failed on mac-main.
+- `GET_APP_URL` is now the landing origin from `config/hosts.json` (via `resolveHosts`) plus `/get`; its test compares against the same derivation.
+**Files:** `src/hosted/components/waysRules.ts`, `src/hosted/components/__tests__/WaysToLog.test.tsx`.
+## 2026-12-08 — Analytics contract 2.55.0: the phone sends the MUT-1402 events (MUT-1469, MUT-1470, MUT-1474)
+**Why:** Basel: analytics events are never skipped. One lineage with the portal's 2.52.0-2.54.0 (`feature/mut-1420-how-was-it-paid`); replaces `feature/mut-1469-analytics-events`.
+- **Contract:** `bill_receipt_asked`, `bill_receipt_added`, `bill_receipt_later`, `expense_paid_answered`, `bill_term_days_changed`, `payment_account_added` and `payment_account_picked` gain emitters `ios` and `android`; `bill_receipt_added.how` gains `scan`.
+- **Tests:** `scripts/__tests__/analytics-taxonomy.test.ts` pins 2.55.0.
+
+## 2026-12-08 — Which card or bank account paid: the account line, its list, Add inline, the statement header, Into on income (MUT-1473, epic MUT-1402, ADR-482)
+**Why:** Basel's pick B and five rules: after Card or Bank transfer one quiet line names the account, added where first needed, no settings page. Built on MUT-1472's API; **this branch includes MUT-1472 (and MUT-1423, MUT-1420) and must merge after them.**
+- **The line** (`PaymentAccountLine`): "Isracard •••• 4417 · Change"; Change lists the kind's accounts (the chosen one marked, Default tag, Edit per row, + Add); Add/Edit (last 4 digits, bank code, name, default, Archive) open in place of the list inside the host form; with none, the line is "+ Add card" / "+ Add bank account". A firm submitter picks and never sees Add or Edit. Pre-chosen: the vendor's last account ("As last time"), else the kind's default, else the only one. The digits are `<bdi dir="ltr">` mono. Pure rules in `data/paymentAccountRules.ts`.
+- **Where:** the How was it paid? row (Log expense, scan review; `paymentAccountId` on create, approve and PATCH only when changed), Record payment of a bill (also defaults to the vendor's last method), income Received and Record payment ("Into Leumi •••• 5521", bank accounts), the statement review header (`StatementAccountLine`: linked, "Card •••• 1234 · Add" which creates and links, "One of mine", "Which card?" when no digits were printed).
+- **Vendor's last answer:** a vendor picked from the saved ones pre-selects its last paid answer in an untouched row ("As last time"; MUT-1420 AC5), saved only with the person's Save.
+- **Analytics 2.54.0:** `payment_account_added {kind, source: inline|statement}`, `payment_account_picked {kind, place, preselected}`. Never the digits or the name.
+- **Deviations:** Add/Edit are inline panels in the form, not a drawer pane (the line is shared by drawers, the review page and the statement header); no card-income method on the income form yet (CARD income is MUT-1401), so Into shows after Bank transfer; statement rows' Paid with column is filled by the server on linking, the portal shows no extra column.
+- **QA:** `portal.accounts.add-card-inline|change|submitter-no-add` (specs written, not run); `vendor-last`, `link-statement`, `card-into-bank` are `manual: true` here and covered by `PaymentAccounts.test.tsx` and `Statements.test.tsx`. Fake API: `paymentAccounts` seed and routes.
+- **Tests:** `PaymentAccounts.test.tsx`, `Statements.test.tsx` (link), `data/__tests__/paymentAccountRules.test.ts`.
+
+## 2026-12-08 — "How was it paid?" in the expense drawer and the scan review; the profile's bill due days (MUT-1420, epic MUT-1402, ADR-481)
+**Why:** an expense was saved with no record of how or whether it was paid (Basel's pick A: ask in the form, one answer, tap again to clear). Stacked on MUT-1423.
+- **The question** (`PaidHowRow`, in `HostedExpenseFields`): Cash · Card · Cheque · Bank transfer, and Not paid yet where bills may be written. Asked on business and firm profiles, never on a personal one, never on an expense a bill payment posted. The four paid answers save `paidWith` (create, approve, PATCH only when changed). No answer saves none (Later). Text choices; no icon.
+- **Not paid yet** shows the due date (expense date + the profile's days, chips On the bill date · N · 60, changeable) and saves a bill: the drawer creates the expense then `POST /v1/expenses/{id}/make-bill` (also on an edit); the scan review's old Expense · Bill switch is replaced by this answer (it opens the bill form, `?as=bill`). A customer on the form refuses at the field; make-bill's refusals (NOT_A_BUSINESS, FROM_STATEMENT, LINKED_TO_CUSTOMER, MONTH_CLOSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE) are worded (`hosted.paidHow.errors.*`).
+- **Due days:** the profile edit pane has "Bills due after (days)" (0 to 365, business profiles, `billTermDays`); the bill forms default and their chips follow it (`termDaysOf`, `termChips`).
+- **Analytics 2.53.0:** `expense_paid_answered {answer, source: scan|manual}`, `bill_term_days_changed {days}`.
+- **Waits for MUT-1472 (not built here, nothing invented):** the vendor's last answer as the pre-selection ("As last time", AC5), the card/bank account line (MUT-1473). **Deviations:** the row sits after the fields (not directly under the date: the shared `ExpenseFormFields` is the local app's too); a paid answer chosen before Not paid yet in the scan review is not carried to the bill form; make-bill on a new expense is two calls (create, then make-bill), so a refusal leaves the saved expense.
+- **Hebrew:** the bill strings say חשבון (MUT-1423).
+- **QA:** `portal.expenses.paid-how-review|not-paid-bill|paid-later`, `portal.profiles.bill-due-days`; `portal.bills.from-receipt` follows the new answer. Fake API: make-bill, `billTermDays`. Specs written, not run.
+- **Tests:** `PaidHow.test.tsx`, `ProfileBillTermDays.test.tsx`, `data/__tests__/paidHow.test.ts`, `Bills.test.tsx` (due days), `BillsElsewhere.test.tsx` (the answer replaces the switch).
+
+## 2026-12-08 — Bills on every business profile; Bills and Needs receipt filters; Record payment takes Card, Cheque and a receipt (MUT-1423, epic MUT-1402)
+**Why:** the two lists "billed, not paid" and "paid, no document" (Bills, Needs receipt) on every business profile, with Supplier and Date filters, and a bill payment that asks for its receipt (Basel's pick A: an optional slot in the form).
+- **Bills on every business profile:** `billsVisible`/`billsWritable` (`src/hosted/data/billRules.ts`) read `profile.access.bills` only, not `profile.firm` (ADR-480).
+- **Record payment** (`BillPayPane`): Bank transfer · Cash · Card · Cheque (`BILL_PAY_METHODS`; a cheque records the method only, MUT-1424); an optional Receipt slot (upload, PDF/JPEG/PNG, checked by `checkReceiptFile`); after the payment posts, the file is filed onto `receiptAsk.expenseIds[0]`; no file leaves the expense on Needs receipt. `RecordedBillPayment` carries `receiptAsk`.
+- **Filters:** Supplier (the suppliers the page names) and Date from/to on Bills (the due date) and Needs receipt (the expense date), in the URL (`supplier`, `from`, `to`; `SupplierDateBar`, `data/supplierDateFilter.ts`). **Deviation:** the server has no supplier-name or date-range filter on `/v1/bills` or needs-receipt, so they narrow the loaded rows (Bills' list pages in by cursor).
+- **Needs receipt** is no longer gated on bank statements (`useExpenseViewFacts`, `NeedsReceiptPage`): the server lists every paid expense without a receipt (MUT-1448). Home's own group still follows statements. **Deviation:** the chip count is one number, not per currency (needs-receipt rows are not currency-grouped).
+- **Hebrew:** an unpaid bill is חשבון in every `hosted.bills.*` string and the desk's overdue count (Basel's rule).
+- **Analytics 2.52.0:** `bill_receipt_asked`, `bill_receipt_added {how: upload}`, `bill_receipt_later`; `expense_view_opened` gains `filter: supplier|date`.
+- **QA:** features `portal.bills.business-profile`, `.pay-card-add-receipt`, `.pay-later`, `portal.expenses.filters-supplier-date`; fake API: `bills` profile flag, CARD/CHEQUE and `receiptAsk` on bill payments, needs-receipt from bill-posted expenses. Specs written, not yet run.
+- **Tests:** `Bills.test.tsx` (visibility, methods, receipt filed / later / refused file, filters, events), `billRules.test.ts`, `supplierDateFilter.test.ts`, taxonomy pin 2.52.0.
+
+## 2026-12-08 — Hebrew on the 13 portal guides (MUT-1454, epic MUT-672)
+**Why:** Basel signed off the Hebrew copy in chat on 2026-12-08 (gate D). Lawyer review is not recorded in this change; the entry relies on Basel's sign-off alone.
+- **Guides:** every portal guide in `src/content/guides/` has a `he` line on each text (title, lead, steps, note, ifStuck). The portal already shows `he` when the language is Hebrew; the website and phone read the same files.
+- **Phone bundle:** `guides.json` sha256 moves to `dff87e90…`; the pin in `scripts/__tests__/phone-guides.test.ts` moved with it. The phone copy in mutaba3a-flutter is NOT updated here: it moves with the phone release.
+- **Not in this change:** the record-income portal steps (MUT-1454 second criterion).
+**Files:** `src/content/guides/*.json` (13), `scripts/__tests__/phone-guides.test.ts`, `src/content/guide-drafts/hebrew/` (removed; its text is now in the live files).
+
+## 2026-12-08 — MUT-1007: the model comparison is run and written up
+**Why:** the spike had no model results. 94 of Basel's own receipts through Haiku 5.5 and Sonnet 5.5; tables and findings in `.claude/designs/mut-1006/spike-results.md` (AI fills about 90% of each field against OCR's 30%, is wrong more often than OCR where OCR answers; Sonnet slightly better). Docs only.
+
+## 2026-12-08 — A business's cards and bank accounts, which one paid, and which one a statement is from (MUT-1472, epic MUT-1402, ADR-482)
+**Why:** Basel, 2026-12-08: a business has several cards and bank accounts; a card payment names the card (its last 4 digits), a transfer names the account it left from (like a cheque's number), and an uploaded statement belongs to one card or account. Builds on MUT-1468's `paidWith`; accounts design B (no settings page; submitters pick but can't add; per profile; "As last time"; card income settles into a bank account; a statement with no digits asks which).
+- **Server:** `PaymentAccount` (`payment_accounts`: kind CARD|BANK, label ≤ 40, tail exactly 4 digits by CHECK, bank code on BANK only, currency, one live default per kind, archived never deleted). `server/src/payment-accounts/` (`rules.ts` pure: `looksLikeAccountNumber`, `checkedTail`, `checkedLabel`, `checkedBankCode`, `accountKindFor`, `assertAccountFits`; `compose.ts`: `resolvePaymentAccount`, `resolveAccountOnChange`, `accountSummaries`); `routes/payment-accounts.ts` (`GET/POST /v1/payment-accounts`, `GET/PATCH/DELETE /v1/payment-accounts/{id}`, `GET /v1/vendors/{vendorId}/last-payment`), domain `expenses`, submitters and accountants read only.
+- **Links:** `paymentAccountId` on expenses (POST/PATCH; a method change with no account moves to the new kind's default; a paidWith+account-only PATCH passes in a closed month), bill payments (their posted expenses carry it), income payments (POST /v1/income, PATCH /v1/income/{id}, PATCH /v1/payments/{id}; CARD and BANK income name a BANK account), statement reads and Confirms. Reads carry `paymentAccount {id, kind, tail, label}` on the owning routes. Moving an expense to another profile drops its account.
+- **Statements:** a read links itself when it finishes and a live account of its kind has its last 4 digits (`job.ts`); otherwise it answers `accountSuggestion {kind, tail|null}`; `PATCH /v1/bank-statements/reads/{readId}` links one (`paymentAccountId`) or adds it from the suggestion (`createAccount`). Confirm writes the rows paid by CARD (card statement) or BANK (bank statement) with the account, and own-transfer detection uses the accounts' tails too.
+- **Security:** last 4 digits only; a label with 5+ digits in a row is 422 `LOOKS_LIKE_ACCOUNT_NUMBER`; no full number, expiry or CVV field exists; tails and labels never reach logs or audit metadata (audits carry kind and field names).
+- **Local mode:** snapshot format 31 (`paymentAccounts` map, migration `addPaymentAccounts`); the routes run signed out.
+- **Migration:** `20261208180000_mut1472_payment_accounts` (additive). API 1.337.0-mut1472.
+- **Tests:** `payment-accounts/__tests__/rules.test.ts`, `routes-payment-accounts.test.ts`, `routes-payment-account-links.test.ts`, `store-contract-payment-accounts.ts` (memory + Prisma), `migration-mut1472.test.ts`, `src/hosted/local/__tests__/paymentAccounts.test.ts`; inventories updated.
+
+## 2026-12-08 — Server PostHog sink for `receipt_ai_read`; spike results written (MUT-1018, MUT-1007, epic MUT-1006)
+**Why:** MUT-1006's success measure needs `receipt_ai_read` in PostHog; the API only logged it. MUT-1007 had no written results.
+- **Server:** `receipts/ai/posthog-events.ts` posts the event to PostHog's EU capture endpoint: outcome, reason, model, filled_count, recheck and `environment`, no person profile, no receipt text (only those fields are copied), failures only warn. `observability/telemetry-gate.ts` `serverPostHogEnabled`: production only, `POSTHOG_ENABLED=false` forces off, `true` forces on, no key is off (ADR-236). `config.ts` `POSTHOG_PROJECT_KEY`, `POSTHOG_ENABLED`; wired as `receiptAiEvents` in `index.ts`.
+- **Terraform:** `posthog_project_key` (default empty) sets `POSTHOG_PROJECT_KEY`. Operator step in before-release.md.
+- **Docs:** `.claude/designs/mut-1006/spike-results.md` (baseline, threshold 0.85, caps 0/100/500/2,000; the Haiku/Sonnet comparison was not run).
+**Files:** `server/src/receipts/ai/posthog-events.ts`, `server/src/observability/telemetry-gate.ts`, `server/src/config.ts`, `server/src/index.ts`, `server/infrastructure/terraform/{main.tf,variables.tf}`, tests `posthog-gate.test.ts`, `posthog-events.test.ts`.
+
+## 2026-12-08 — QA batch: a co-owner's Billing has no Subscribe; pilot specs follow the copy (MUT-1106)
+**Why:** QA from main failed `portal.pilot.pilot-co-owner`: the co-owner's Billing drawer showed Subscribe and the launch-offer line though MUT-1106 says a co-owner sees no plan action.
+- **App:** `BillingDrawer.tsx` renders neither the offer line nor the action while the co-owner's «Managed by» note shows.
+- **Specs:** `pilot-end.spec.ts` clears the 3-day hide before the 5-days step (20 days pass between those steps) and reads the checkout's current "₪445.00 for the first year instead of ₪890.00" line.
+
+## 2026-12-08 — Portal icons come from the set; keypad mirrored; a guard against new inline icons (MUT-1465, epic MUT-1404)
+**Why:** Basel's rule (2026-12-08): every icon is from our own icon set. Stacked on MUT-1432.
+- **Replaced:** `InfoIcon`, `AlertIcon` (now `ErrorIcon`), `LockIcon` and the Reports corner's `ChartIcon` (now `InsightsIcon`) in `src/hosted/components/Icons.tsx` are the set's components in all 76 callers, keeping the `hp-banner-icon` / `hp-chart-icon` classes.
+- **Passkey:** stays as drawn (`PasskeyIcon`, the only glyph left in `Icons.tsx`): the set's `password` is a masked field, not a passkey. **Needs passkey icon (Claude Design).**
+- **Keypad:** `assets/icons/source/keypad.svg` mirrored byte for byte from Claude Design (framed pad, pick C); `KeypadIcon` generated; inventory row in `.claude/designs/mut-335-icon-inventory.md`. The phone wires it in MUT-1441.
+- **Guard:** `src/hosted/__tests__/noInlineIcons.test.ts` fails on any `<svg` under `src/hosted` beyond a listed baseline (counts only go down). Baseline debt: disclosure chevrons, CodeReveal glyphs, SaveMoment check, VatIcons, TipFrame close (Jira tech-debt under MUT-804).
+- **Tests:** whole `src/hosted` suite, `icons:check`, typecheck: green.
+
+## 2026-12-08 — The empty page's one quiet guide row (MUT-1432, epic MUT-1404; help pattern MUT-1445, pick A)
+**Why:** an empty page should offer its guide without a tour or an explainer. Stacked on MUT-1419 (`feature/mut-1419-ways-to-log`).
+- **Component:** `components/emptyGuide/EmptyGuide.tsx` (the `guide` icon at 20 px, the guide's title, a 44 px Hide; hiding collapses it in 200 ms, reduced motion removes it at once, focus moves to the first way to act, Undo in the toast), `useEmptyGuide.ts` (shows only at 760 px and up, list loaded and empty, not hidden, no Tip card in the tab session, Tips not Off behind `HIDE_WHEN_TIPS_OFF`; a page that has had data answers `stop` once), `pageGuides.ts` (Income `issue-first-invoice` while invoicing is on, Expenses `receipts-by-email`, Reports `see-where-your-money-went`, Customers none).
+- **Where:** under the empty Expenses ways (`ExpensesList`), the empty Owed view (`ReceivablesList`, Income) and the Reports first run (`ReportsPage`).
+- **Server:** prompt key family `emptyGuide.(income|expenses|customers|reports)` (`prompts/policy.ts`): `stop` and the new `undo` (clears the stop), never `later`; the answer enums widen (additive, OpenAPI regenerated).
+- **Signed out:** the local backend has no prompt routes, so Hide is kept on the device (`localEmptyGuide.ts`, localStorage `mut-empty-guide`).
+- **Analytics:** `empty_guide_shown {page, guide}`, `empty_guide_opened`, `empty_guide_hidden {page}`; `guide_opened` gains `source: empty_page` (contract 2.50.0).
+- **Words:** `hosted.emptyGuide.{hide,hidden,undo}` (ar إخفاء الدليل · أُخفي · تراجع; he הסתרת המדריך · הוסתר · ביטול פעולה).
+- **Tests:** `EmptyGuide.test.tsx`, `localEmptyGuide.test.ts`, policy tests; release-qa `portal.help.*` (seven, written, not recorded).
+- **Not done:** Income's row follows the Owed view only (Received having records does not yet count as data); Customers has no guide.
+
+## 2026-12-08 — Every way to log an expense on the empty page and in New expense (MUT-1419, epic MUT-1404)
+**Why:** a person did not see all the ways to log. Stacked on MUT-1418.
+- **Component:** `components/WaysToLog.tsx`: Type it, Scan with the phone (a QR of `https://mtb3a.com/get`, 120 px on a white plate, from 760 px wide) and Send by email (the person's receipts address with Copy, where the feature is on); titles only. Icons from the set (`add`, `receipt`, `email-in`). Pure `waysBeyondTyping`.
+- **Where:** the empty Expenses list (nothing waiting in To review) and the first step of New expense (`ExpenseDrawer`, only when something beside typing applies, so a phone-width person without the address goes straight to the form); Type it continues into the form.
+- **Website:** `public/get/index.html` sends an iPhone to the App Store, an Android to Google Play and anything else home (pinned to `download-config` by `get-page.test.ts`). **Needs a web release (`web-v*`) before the QR works.**
+- **Dependency:** `uqr@0.1.3` in the root `package.json` (the server already uses it): run `npm install` in this checkout.
+- **Words:** `hosted.expenses.ways.*` (ar اكتبه · امسحه بالهاتف · أرسله بالبريد; he הקלדה · סריקה בטלפון · שליחה במייל).
+- **Left:** the one quiet guide row (receipts-by-email) under the tiles is MUT-1432's, per the help brief; the plan's `https://mtb3a.com/app` does not redirect per platform (it goes home), hence `/get`.
+- **Tests:** `WaysToLog.test.tsx`, `get-page.test.ts`; release-qa `portal.expenses.empty-ways`.
+
+## 2026-12-08 — Expenses is one page: To review · Bills · Receipts · Needs receipt are views (MUT-1418, epic MUT-1404)
+**Why:** the person thinks of one list of money out. Stacked on MUT-1413 (`feature/mut-1413-income-workspace`), which is stacked on MUT-1430.
+- **Page:** `pages/expenses/ExpensesPage.tsx` at `/p/:id/expenses` with `?view=review|bills|receipts|needs` (no key: To review while receipts wait, else Receipts); Receipts is the expenses list and `?layout=grid` its receipts gallery (MUT-1331: preview, selection, filters, zip unchanged). `ExpensesNav` (chips with counts, List/Grid toggle, then the tabs that stay: Books check, Statements, To approve) replaces `useExpensesTabs` on every Expenses page. Each list keeps its own header and actions (Log expense, Add bill, Upload receipt).
+- **Redirects:** `/expenses/receipts` (to review), `/expenses/bills`, `/expenses/needs-receipt` redirect to their view, search kept; `/expenses/receipts/:id`, groups, statements, approve, check unchanged. Internal bill links point at `/expenses?view=bills&bill=`.
+- **Words:** `hosted.expenses.views.*`, `hosted.expenses.layout.*` (ar للمراجعة · فواتير · إيصالات · ينقصها إيصال; he לבדיקה · חשבונות · קבלות · חסרה קבלה).
+- **Analytics:** `expense_view_opened {view}` (contract 2.49.0, portal).
+- **Not done:** an attached-document column on the expenses list rows (the list shows no receipt; the gallery layout is where receipts show); Bills for every business profile waits for MUT-1448.
+- **Tests:** `expensesViews.test.ts`; release-qa `portal.expenses.views`; unit and QA specs that used the old tabs and addresses updated (QA specs not yet re-recorded).
+
+## 2026-12-08 — One Income workspace: Owed · Received · To issue · Documents are views of one page (MUT-1413, epic MUT-1404)
+**Why:** income, owed and received are the same money at different moments; the accountant wants them on one page with the next step on each row. Stacked on MUT-1430 (`feature/mut-1430-shell`).
+- **Page:** `pages/income/IncomePage.tsx` at `/p/:id/owed` with `?view=received|to-issue|documents` (Owed has no key); chips in `IncomeViewSwitch.tsx` (Invoices stays the inbox's own page, `/owed/invoices`); `OwedStrip.tsx` (the per-currency strip, no client table) above the Owed list. Header: Issue document and Record income.
+- **Redirects:** `/receivables`, `/payments`, `/documents/issued`, `/documents/to-issue` redirect to their view with the search kept (ADR-192 E1). `/documents` (the files) and `/documents/issued/:id` stay.
+- **Next step:** `incomeViews.ts` `nextStepForOwed` / `nextStepForReceived`; the step that moves a row on is its primary button (`data-next-step`), the other buttons stay; a Received whose receipt is due offers Issue receipt (from the To issue list's data).
+- **Removed:** `OverviewPage`, `ReceivablesPage`, `PaymentsPage`, `DeeperLinks`, `incomeTabs.ts` (now `incomeViews.ts`), the Documents header and tabs inside Income.
+- **Analytics:** `income_view_opened {view}` (contract 2.48.0, portal; the phone's emit follows MUT-1441).
+- **Tests:** `incomeViews.test.ts`; release-qa `portal.income.views`; specs that used the old tabs, headings and addresses updated (not yet re-recorded).
+- **QA fix (qa-rejected):** four specs carried old expectations and now match the page: Received's table is named "Money in", Income's chips are tabs (`aria-selected`), the Home See all lands on `/owed?view=to-issue`, a client's back link reads "All clients".
+## 2026-12-08 — How an expense was paid, make-bill, and the profile's bill due days (MUT-1468, epic MUT-1402, ADR-481), API 1.331.0-mut1468
+**Why:** the server side of "How was it paid?" (MUT-1420, pick A): an expense records how it was paid, a logged expense that wasn't paid becomes a bill in one step, and each business profile keeps its own default due days (Basel: 30, owner-editable).
+- **Schema:** migration `20261208160000_mut1468_paid_with_bill_term_days`: `expenses.paidWith` (backfilled from bill payments), `organizations.billTermDays` (default 30, CHECK 0..365), `bills.allocationNumber` (CHECK nine digits).
+- **API:** `paidWith` on POST/PATCH/read of expenses (a paidWith-only PATCH passes the month close); `POST /v1/expenses/{expenseId}/make-bill`; `Bill.allocationNumber`; `HostedProfile.billTermDays` and `PATCH /v1/profiles/{id}` `billTermDays`.
+- **Code:** `server/src/bills/{from-expense,term-days}.ts` (new), `bills/{compose,posting}.ts`, `expenses/compose.ts`, `routes/{bills,expenses,profiles}.ts`, `repositories/{ports,memory,prisma,prisma-records-export}.ts`, `auth/{store-guard,firm-roles}.ts`, `schemas.ts`, `serializers.ts`, `app.ts`; regenerated `openapi.yaml` and `src/hosted/api/schema.d.ts`.
+- **Tests:** `routes-expense-make-bill.test.ts`, `routes-expenses-paid-with.test.ts`, `store-contract-bills-from-expense.ts` (memory + Prisma), `migration-mut1468.test.ts`, `src/hosted/local/__tests__/paidWith.test.ts`; updated `route-security`, `routes-expenses`.
+
+## 2026-12-08 — Bills on every business profile, CARD and CHEQUE, paying a bill asks for its receipt (MUT-1448, epic MUT-1404, ADR-480), API 1.330.0-mut1448
+**Why:** Basel's pick 1 (A): Expenses are bills (payable) and receipts (paid) on every business profile; paying a bill asks for the קבלה; Needs receipt holds what is missing.
+- **Schema:** migration `20261208140000_mut1448_card_cheque_methods` (`PaymentMethod` + `CARD`, `CHEQUE`; additive).
+- **API:** bills on every business profile (Personal: 409 `NOT_A_BUSINESS`; `/v1/me` `access.bills: none` there); `PaymentMethod` CARD/CHEQUE on bill and income payments; issuing refuses a CHEQUE payment line (422 `CHEQUE_DETAILS_REQUIRED`); `POST /v1/bill-payments` answers `receiptAsk.expenseIds`; refile may attach onto a posted expense, and a posted expense may be marked No receipt; Needs receipt lists bill-payment expenses and direct expenses entered since `NEEDS_RECEIPT_SINCE`, grouped by statement month else the expense's month, mounted without `BANK_STATEMENTS`.
+- **Code:** `server/src/bills/compose.ts`, `routes/bills.ts`, `routes/needs-receipt.ts`, `routes/receipts.ts`, `routes/issuing.ts`, `issuing/payment-method.ts` (new), `issuing/pdf/labels.ts`, `jurisdictions/il/uniform-file/{export,journal}.ts`, `period-pack/columns.ts`, `expenses/receipt-lock.ts`, `personal-profile.ts` (`isBusinessProfile`, moved from `books-check/snapshot.ts`), `serializers.ts`, `schemas.ts`, `repositories/{ports,memory,prisma}.ts`, `config.ts`, `index.ts`, `app.ts`; Terraform `needs_receipt_since`; portal labels `hosted.payments.method.CARD/CHEQUE` (ar/en/he) and regenerated `schema.d.ts`.
+- **Tests:** `routes-bills-business.test.ts` (new), `store-contract-statement-confirm.ts` (direct expenses and the switch, memory + Prisma), `migration-mut1448.test.ts`; updated `routes-bills`, `routes-receipts-refile`, `writability-routes`, `accountant-route-matrix`, `routes-expenses`, `routes-m4` and the version pins.
+
+## 2026-12-08 — Portal shell v1: Home · Income · Expenses · Customers, the ✦ Special menu, Firm in the profile chip (MUT-1430, epic MUT-1404)
+**Why:** Basel's shell B (ADR-486): the pill names directions, the rarely used pages move to a corner menu.
+- **Pill:** `DESTINATIONS` is home, income, expenses, customers; `/payments` and `/documents*` light Income, `/conversions` and `/firm*` light none; `destinationsFor` loses Firm. i18n `hosted.destinations.expenses|customers`; `received`, `spent`, `clients`, `firm`, `deeper.conversions|documents` and `groups.tabGroups` removed.
+- **✦ Special:** `shell/SpecialCorner.tsx` (menu button, `?special=1`, roving focus, Escape, outside tap, bottom sheet under 760 px), `shell/specialItems.ts` (Currency exchange, Groups by role), icon `assets/icons/source/special.svg` through `icons:generate`, `.hp-special*` in `hosted.css` (butter pair, 160 ms open, opacity-only under reduced motion), keys `hosted.special.*`.
+- **Income tabs:** `incomeTabsFor` / `useIncomeTabs` (Owed · Invoices · Received · To issue · Documents) on Owed, Invoices and Money in; Clients' Documents row and Money in's Currency exchange row removed; Expenses loses its Groups tab.
+- **Firm:** a row in the chip sheet's This profile (`hosted.shell.chip.firm`).
+- **Tests:** `destinations`, `roleAccess`, `specialItems`, `incomeTabsFor`, `SpecialCorner`, `ProfileSheet` (Firm row), `HostedShell`, `IncomeInvoices`, vocabulary; release-qa `portal.shell.special-menu` and the pill, tab and Groups steps of the specs that used the old pill.
+- **Left:** the Customers page's heading is still «Clients» in English; Accounting file row waits for MUT-1162; the Flutter icon mirror of `special.svg` is the phone repo's.
+
+## 2026-12-08 — Projects (server), partial and dark behind PROJECTS_V2 (MUT-1456, epic MUT-1404, ADR-475), API 1.329.0-mut1456
+**Partial (Basel, 2026-12-08: postpone projects behind a flag, merge what is built).** Off (the default), projects act exactly as before. On main: migration `20261208120000_mut1456_project_fields` (additive only: `projects.startOn/endOn/notes`, empty `mut1456_group_project_map`, `projects_active_list_idx`). Not on main (branch `feature/mut-1456-projects-full`): the nullable customer/currency and groups → projects data migration, the no-customer name index, `projects:migrate-groups`, the local groups step. The list below is the full build; the schema-dependent parts wait for that branch.
+**Why:** Basel's model A: one Project holds income, payments and expenses with or without a customer; expense groups and matters merge into it.
+- **Schema (on main):** `startOn`/`endOn`/`notes`, `mut1456_group_project_map`, `projects_active_list_idx`. **Branch only:** nullable `customerId`/`currency`, `projects_no_customer_name_key`, the groups → projects step.
+- **API:** `POST /v1/projects` customer and currency optional for people; PATCH/archive open to people; new `POST …/unarchive`, `DELETE /v1/projects/{id}`, `POST|DELETE /v1/projects/{id}/entries`; `GET /v1/projects?kind=`; `byCurrency` on `GET /v1/summaries/projects/{id}` (old fields kept); Owed needs a project with a customer; fees need a customer and a currency; `/v1/expense-groups*` → 410 `GONE_USE_PROJECTS` while `PROJECTS_V2` is on; `projects_v2` in `/v1/me` features.
+- **Code:** `server/src/projects/{rules,figures}.ts`, `routes/projects.ts`, `routes/project-entries.ts`, `routes/summaries.ts`, `routes/expense-groups.ts`, `income/compose.ts`, `expenses/compose.ts`, `agreements/compose.ts`, `routes/fee-proposals.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `auth/firm-roles.ts`, `config.ts`, `app.ts`, `app-shell.ts`, `routes/me.ts`, `errors.ts`.
+- **Local mode:** store format 30 (`addProjectFields`: dates and notes, null).
+- **Tests:** `routes-projects-v2.test.ts` (17), `store-contract-projects-v2.ts` (memory + Prisma), local migration test; flag-off tests (`PROJECTS_V2 off: projects act exactly as before`). Branch only: `migration-mut1456.test.ts`, the Prisma contract run.
+## 2026-12-08 — MUT-1186: receipts by email, the Cloudflare side in the frontdoor Terraform stack (receipts@mtb3a.cloud)
+**Why:** MUT-1080's Cloudflare side (Worker, Email Routing, MX/SPF) was deployed by hand. Basel (2026-12-08): the address stays `receipts@mtb3a.cloud` (MUT-1257, own zone); `in.mtb3a.com` is dropped, so the old branch's rename is not ported and the apex mail stays Microsoft 365's.
+- **Added:** `server/infrastructure/frontdoor/inbound_mail.tf`: zone `inbound_mail_domain`, Worker `mtb3a-inbound`, Email Routing (`cloudflare_email_routing_dns`), rule `receipts@` and catch-all to the Worker (it refuses the rest with 550, MUT-1297), `_dmarc` reject. Variables `inbound_mail_enabled` (default false), `inbound_mail_domain` (default null), `inbound_mail_local_part`, `inbound_worker_compatibility_date`. Reads the API stack's `mutaba3a-api-inbound-hmac-secret`. Nothing exists until switched on; no production change by the merge.
+- **Tests:** `frontdoor/tests/inbound_mail.tftest.hcl` (5 runs: off, no receipts domain, no front-door domain, on, staging names); `terraform validate` and the whole frontdoor `terraform test` 18/18, providers mocked. `terraform fmt -check` flags `tests/frontdoor.tftest.hcl`, unchanged from main.
+- **Docs:** `docs/operations/before-release.md` MUT-1186 (imports, plan, apply as `barmajiyatltd@`), `server/DEPLOYMENT.md` 5a token scope (Email Routing Rules: Edit), `production.tfvars.example`, `.claude/INFRA.md`.
+- **Not applied:** no plan or apply was run against real state.
+## 2026-12-08 — The accountant edits a client's tax identity; the owner is told; the owner's changes are marked (MUT-1410, epic MUT-1400, ADR-474 amendment), server, dark
+**Why:** a client may pick the wrong VAT or income-tax status and the accountant knows the right one (meeting 2026-12-07). Basel (2026-12-08): no approve step; the accountant just edits, the owner is told what changed, and an owner's change shows «غيّره العميل» to the accountant until they open the client.
+- **API 1.331.0-mut1410:** `GET/PUT /v1/clients/{profileId}/tax-identity` (the owner's shape plus `changedByClient`; If-Match; the owner's 422 reasons), `GET …/id-number` (audited as the accountant), `POST …/seen` (204). Session only; ACTIVE grant, readable under the Accountant plan (404 / 402); business profiles only; 404 before authentication while `CLIENT_IDENTITY` is off. New schema `ClientTaxIdentity`; OpenAPI and the portal's `schema.d.ts` regenerated.
+- **Mail:** `tax-identity-changed` (ar/en/he, accountant-notices category with its one-click unsubscribe, existing art): one per owner per accountant save that changed something, naming the fields, never a value; link to Business details (`/p/{id}?editProfile={id}`). A no-op save sends nothing; owners' own edits send nothing.
+- **Audit:** `tax_identity.updated` and `tax_identity.id_revealed` with `as: accountant`, field names only.
+- **Code:** `server/src/tax-identity/accountant.ts` (door, serializer), `tax-identity/changed-mail.ts`, `routes/client-tax-identity.ts`; `client-records/service.ts` `clientDoor` now returns the grant; `routes/tax-identity.ts` exports `expectedVersionOf`; `email/ports.ts`, `templates/copy.ts`, `templates/look.ts`, `scripts/mail-preview.ts`. No migration (MUT-1406's `fieldChanges` and MUT-1407's `identitySeenAt` carry it).
+- **Tests:** `__tests__/routes-client-tax-identity.test.ts` (16: who may incl. revoked, owner door, personal profile, 402; rules and If-Match; issuer mirroring; audited ID read; the marker and `seen` per accountant; one mail per changing save, language, mail-off, none for owner edits; audit; flag), mail template tables (en/ar subject, he render, mailer), route security list.
+
+## 2026-12-08 — Accountant client numbers, private notes and numbering ranges (MUT-1407, epic MUT-1400, ADR-474), server, dark
+**Why:** accountants number and find clients by their own number (companies 1xx, licensed 2xx ...) and keep private notes; Basel (2026-12-08): the meeting's ranges are every accountant's default, editable per accountant at profile setup and later; no confirm step.
+- **API 1.328.0-mut1407:** `GET/PUT /v1/clients/numbering` (ranges in force and the defaults; 422 `VALIDATION_FAILED` `details.reason` `RANGE_OVERLAP | RANGE_INVALID`), `GET /v1/clients/{profileId}/next-number` (`{category, proposed}`), `PUT /v1/clients/{profileId}/record` (`{clientNumber?, notes?}`, If-Match; 409 `CONFLICT` `details.reason` `CLIENT_NUMBER_TAKEN` with `heldBy`, or `VERSION_MISMATCH`). `GET /v1/clients` rows gain `clientNumber`, `notes`, `numberOutOfRange`, `recordVersion`, `identitySeenAt`, `identity { legalName, tradeName, businessType, companyNumber, idLast4, withholdingFileNumber, changedByClient[] }` (only while `CLIENT_IDENTITY` is on). The profile's owners never see any of it; audit `client_record.updated` names fields only and is hidden from API-key audit lists.
+- **Store:** migration `20261208120000_mut1407_client_records` (`accountant_client_records` with a partial unique index on (accountant, number), `accountant_numbering_ranges`); `clientRecords` repository (memory and Postgres); `taxIdentities.listOf` (one read for the list); purge catalogue and store guard; pack `clientNumbering.defaults` (Israel).
+- **Rules:** no number is assigned by itself; the card asks `next-number` (one past the highest in the category's range, gaps not refilled, null when full) and saves with `PUT .../record`. A business-type change never renumbers (`numberOutOfRange`). `changedByClient` = the owner's registration-field changes after `identitySeenAt` (MUT-1410 stamps it), else after the accountant took the client on.
+- **Tests:** `client-records/__tests__/{numbering,desk}.test.ts`, `__tests__/routes-client-records.test.ts`, store contract `store-contract-client-records.ts` (memory and Postgres, with the race), route security list, purge catalogue.
+
+## 2026-12-08 — Tax identity follow-up: the income-tax track at setup and in ANSWERED (MUT-1406, ADR-474 d9), server, dark
+**Why:** Basel (inbox, 2026-12-08): ask the income-tax track at setup and in the one-time prompt. MTB3A only asks for the track; it does not do the accounting, so no small-business figures (dropped the same day).
+- **API (still 1.327.0-mut1406, unreleased):** `POST /v1/profiles` `taxIdentity.incomeTaxTrack` (optional; checked by the PUT's rules before the profile is made: 422 `FIELD_NOT_FOR_TYPE`, field `incomeTaxTrack`). `/v1/me` `taxIdentityState` is ANSWERED only when the business type is set and, for LICENSED/EXEMPT, the track too (else LATER or MISSING), so backfilled dealers get the prompt.
+- **Code:** `tax-identity/service.ts` (`taxIdentityStateOf`, `planSetupAnswer`), `records.ts` (`TaxIdentityState` carries type and track), memory and Prisma `statesOf`, `routes/profiles.ts`, `routes/tax-identity.ts`, `schemas.ts`, `tax-identity/schemas.ts`; OpenAPI and `schema.d.ts` regenerated.
+- **Tests:** `tax-identity/__tests__/state.test.ts`, `jurisdictions/il/__tests__/income-tax.test.ts`, pack fixture dated tables, store contract `statesOf`, `routes-tax-identity.test.ts` (state needs the track, setup with a track and the refusals).
+
+## 2026-12-08 — A business profile's tax identity (MUT-1406, epic MUT-1400, ADR-474), server, dark
+**Why:** accountants identify clients by registration numbers (ח.פ., ת.ז., תיק ניכויים) and need one place for the business type that issuing and VAT periods follow.
+- **API 1.327.0-mut1406:** `GET/PUT /v1/profiles/{id}/tax-identity` (owners and co-owners; If-Match; absent keeps, null clears; 422 `TAX_ID_INVALID | ID_NUMBER_INVALID | WITHHOLDING_FILE_INVALID | FIELD_NOT_FOR_TYPE | ISSUER_FIELD_REQUIRED`; warning `WITHHOLDING_FILE_UNUSUAL`), `GET …/id-number` (audited `tax_identity.id_revealed`), `POST …/later`, `POST …/seen`; job `POST /jobs/v1/tax-identity/backfill-ids`; `/v1/me` `profiles[].taxIdentityState` and feature `client_identity`; `POST /v1/profiles` `taxIdentity.businessType`.
+- **Store:** migration `20261208100000_mut1406_tax_identity` (enums `BusinessType`, `IncomeTaxTrack`, table `profile_tax_identities`, backfill from issuer details); `taxIdentities` repository (memory and Postgres); `putIssuer` syncs the identity in the same transaction and the identity write mirrors onto the issuer details; VAT periods read the identity's type first; purge catalogue; store guard.
+- **Shared:** `server/src/pii/sealed-id.ts` (payroll's sealing, parsing and digest moved here; payroll unchanged byte for byte); `jurisdictions/il/withholding-file.ts`; pack `dealer.vatTypeOf` (a partnership as licensed).
+- **Config:** `CLIENT_IDENTITY` (off), `PROFILE_PII_KEY`; Terraform `client_identity`, `client_identity.tf` (the key secret). Ops: `docs/operations/before-release.md` (run the backfill job once after turning it on).
+- **Tests:** `pii/__tests__/sealed-id.test.ts`, `tax-identity/__tests__/plan-write.test.ts`, `__tests__/routes-tax-identity.test.ts`, store contract `store-contract-tax-identities.ts` (memory and Postgres, with the migration backfill), store guard, boundary allowlist.
+## 2026-12-08 — Ask for help, Your questions and the thread in the portal (MUT-1384, epic MUT-1238, ADR-485), contract 2.51.0
+## 2026-12-08 — /v1/self-service says `support` while the desk is on (MUT-1467, epic MUT-1238), API 1.334.0-mut1467
+**Why:** MUT-1384's signed-out Ask (AC16) shows only when the doors say `support: true`; no server sent it, so signed-out people never saw Ask. Must merge before `support_desk` is switched on.
+- `GET /v1/self-service` returns `support: boolean` (required): true only while `SUPPORT_DESK_ENABLED` (`createApp` passes `deps.supportDesk` into the doors' options, as it does `malafatSignIn`); false otherwise.
+- OpenAPI and `src/hosted/api/schema.d.ts` regenerated; `CLOSED_DOORS` carries `support: false`; `useSignedOutSupport` reads the typed field.
+- Tests: `routes-self-service.test.ts` (on, off, absent), `support/__tests__/useSignedOutSupport.test.tsx` (shows on true; hides on false, missing, unreachable, disabled).
+- Files: `server/src/routes/self-service.ts`, `server/src/app.ts`, `server/src/schemas.ts`, `src/hosted/session/selfServiceDoors.ts`, `src/hosted/support/useSignedOutSupport.ts`.
+## 2026-12-08 — The `support_reply` push is sent (MUT-1463, epic MUT-1238, ADR-476 item 10), API 1.335.0-mut1463
+**Why:** the phone's Help (MUT-1241) opens a thread from a push, but the server never sent one (ports.ts: "S2 sends it"). Basel wants the phone to react at once, app open or not.
+- When staff send a reply (not a note) on an account's thread, `SupportNotifier.staffReplied` also calls `PushService.notifyUser(userId, {kind:'support_reply', vars:{category:<index in SUPPORT_CATEGORIES>}, data:{threadId}})`. The push service adds `data.kind`. No text, no moment. Best effort (never fails the reply, mail goes first), silent while `SUPPORT_DESK_ENABLED` is off, nothing for a signed-out thread, nothing for a note; a person with no live phone gets nothing.
+- Files: `server/src/support/notify.ts`, `server/src/push/ports.ts` (comment), `server/src/__tests__/support-mail.test.ts` (4 tests), API version pins, `server/openapi/openapi.yaml` (version only).
+
+## 2026-12-08 — Ask for help, Your questions and the thread in the portal (MUT-1384, epic MUT-1238, ADR-485), contract 2.48.0
+**Why:** the desk's API, mail and reply-by-email were built and dark; nobody could ask from the portal or see an answer. Basel picked alternative 2, "Ask on the page" (wireframes TFCV7xPQEuUJrJPLggiFad).
+- **Drawers over any page:** `?ask=help|guide|error` (+ `askGuide`, `askError`, `askCategory`) opens Ask; `?thread=<id>` opens a thread. Both are shell overlay keys (`data/filters.ts`), mounted by `AccountDrawers` through `support/SupportDrawers.tsx`, opened by `support/useSupportDrawers.ts`.
+- **Ask (`support/AskDrawer.tsx`):** 8 topics in the server's order → chip + message (1–5,000) + context line (Remove / Undo, values on a tap) → Send (`POST /v1/support/threads`, Idempotency-Key kept across Retry, reset when the question changes) → Received (D2 `support-sent(-rtl)`, D3 landing in CSS, «الرد حتى {when}», Your questions / Done). Offline, 5xx, 429 (time from Retry-After) and 422 states. Draft kept per device (`support/draft.ts`).
+- **Context pack (`support/contextPack.ts`, pure):** web, version, route pattern (no ids/query), screen, ≤ 5 request ids (ring fed by `ApiError` in `api/client.ts`), Sentry `lastEventId()` through the gate (`lastReportedEventId`), guide id; profileId when a profile is open; from You › Help the island's `?back=` page.
+- **You › Help:** «اطلب المساعدة» row (D1 `help`/`help-ar` by language), «أسئلتك» (keyset pages of 20, state words, bold + dot when unread, 3 skeleton rows, load error + Retry), then the guides.
+- **Thread (`support/ThreadDrawer.tsx`):** bubbles (team «دعم MTB3A» or `staffName`), `attachment_dropped` line, reply-by while open, composer with a key, «اسأل من جديد» when closed, `seen` once, refetch on focus and every 60 s, a new reply rises 8 px and eases from lavender. 404 → You › Help.
+- **Doors:** `QueryView` load errors (`Unreachable ask`) and the save failures of the expense, income and receipt-review forms (`support/saveFailure.ts` + `SaveFailedBanner`, in place of the toast while the desk is on) and the issue drawer; a guide's «تحتاج مساعدة؟» opens Ask (how_to, guide attached) or stays mail with the desk off.
+- **Reply dot:** You island (default `attention` from `useSupportUnread`, MUT-1464's `/v1/me.supportUnread`) and the Help tab (`SectionTabs` `dot`); 200 ms in, 150 ms out.
+- **`/support/$threadId`:** → first profile's Home `?thread=`, or `/you/help?thread=` without a profile; signed out the gate signs in first.
+- **Signed out (AC16):** the drawer has email + Turnstile (action `support`) and posts `POST /v1/support/public` (added to the client's always-remote list); its doors (sign-in page, local You › Help) show only when `GET /v1/self-service` names `support: true`, which no server sends yet (follow-up).
+- **Analytics:** `support_ask_opened`, `support_message_sent`, `support_reply_seen` (contract 2.51.0, `trackSupport`).
+- **QA:** `qa/features/portal/support.yaml`, `qa/specs/portal/support.spec.ts` (FakeApi `support` seed, `supportReply`, `supportClose`); not recorded yet.
+- **Files:** `src/hosted/support/**`, `YouHelp.tsx`, `YouPage.tsx`, `YouIsland.tsx`, `AccountDrawers.tsx`, `GuideDrawer.tsx`, `QueryView.tsx`, `SectionTabs.tsx`, `YouRows.tsx`, `ExpenseDrawer.tsx`, `IncomeCaptureDrawer.tsx`, `IssueDocumentDrawer.tsx`, `ReceiptReview.tsx`, `SignInPage.tsx`, `router.tsx`, `data/filters.ts`, `api/client.ts`, `observability/*`, `portalAnalytics.ts`, `Scene.tsx`, `useTurnstile.ts`, i18n ar/en/he `hosted.support.*`, `docs/analytics/events.json`, `assets/illustrations/source/support-sent(-rtl).svg`.
+
+## 2026-12-08 — `supportUnread` on /v1/me for the reply dot (MUT-1464, epic MUT-1238, ADR-479), API 1.333.0-mut1464
+**Why:** the portal island and the phone avatar draw one dot; they should not fetch the thread list on every start, focus and resume.
+- **`GET /v1/me`** gains `supportUnread: boolean`: true when any of the person's threads has a staff reply after their last `seen` (the list's `unread` rule; a note never counts). Present only while `SUPPORT_DESK_ENABLED` is on (then always true or false); absent when off, where no query runs; never in a delegated Me. Additive and optional in the OpenAPI shape.
+- **One query:** `SupportRepository.hasUnreadReply(userId)` (memory; Postgres `EXISTS` over `support_threads` by `userId` then `support_messages` by thread), store guard `sessionOnly`. No migration: `support_threads(userId, lastMessageAt)` and `support_messages(threadId, createdAt)` already exist.
+- **Tests:** `__tests__/support.test.ts` (absent and no call while off; false, true after a staff reply, false after `seen` on every thread, one call per /v1/me; a note and another person's reply never count). Version pins moved to 1.333.0-mut1464.
+- **Files:** `server/src/routes/me.ts`, `schemas.ts`, `support/records.ts`, `repositories/{memory,prisma}-support.ts`, `auth/store-guard.ts`, `app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
+
+## 2026-12-08 — Support numbers and the Monday mail, dark (MUT-1246, epic MUT-1238, ADR-478), API 1.332.0-mut1246
+**Why:** Basel sees every week whether the promise was kept and whether support is getting cheaper per customer.
+- **`GET /v1/operator/support/metrics?from&to`** (`routes/operator-support-metrics.ts`, `support/metrics.ts`): threads opened by channel and category, first reply within the promise (%), P1 median first reply in working minutes, threads per active customer per month, the outcome mix of the threads closed in the range, the ten busiest categories, and staff minutes (a fixed 10 per staff reply, `staff.basis`) x `hourlyCostMinor` as a cost per active customer per month. Range = local days in the desk's zone, default the last 28, at most 366. Counts only: no text, no name. Always on like the rest of the operator's desk.
+- **Weekly mail:** `POST /jobs/v1/support/weekly` (job token, 404 while `SUPPORT_DESK_ENABLED` is off) mails every operator `support-weekly` (ar, en, he; the operator's locale) with last Monday-to-Sunday week beside the week before; one per operator and week (key = week's first day). Terraform `google_cloud_scheduler_job.support_weekly` (`mutaba3a-support-weekly`, `0 8 * * 1`, Asia/Jerusalem), counted by `support_desk`.
+- **Storage:** `SupportRepository.metricRows` (memory, Postgres; store guard `operator`). No migration: `support_settings.hourly_cost_minor` (default 6000) and its settings endpoint came with MUT-1240.
+- **Tests:** `support/__tests__/metrics.test.ts` (maths, working-minute median, DST night and week boundary), `__tests__/support-metrics.test.ts` (endpoint, job, mail), template and store-contract cases. QA `portal-selfservice.support.weekly-mail` (lint clean; not recorded).
+- **Files:** `support/metrics.ts`, `support/weekly.ts`, `routes/operator-support-metrics.ts`, `routes/support-sweep.ts`, `email/templates/support-copy.ts`, `email/ports.ts`, `repositories/{memory,prisma}-support.ts`, `infrastructure/terraform/main.tf`, `openapi.yaml`, `src/hosted/api/schema.d.ts`.
+
+## 2026-12-08 — Reply by email: inbound mail joins the right support thread, dark (MUT-1242, epic MUT-1238, ADR-477), API 1.330.0-mut1242
+**Why:** a person who answers a support mail in their mail app should land in the same thread, and mail to `support@` should open one.
+- **Same door as receipts and invoice copies:** the Cloudflare Worker `mtb3a-inbound` (HMAC envelope, webhook, Cloud Task, `dev-inbound`) now also takes `support@mtb3a.cloud` and `reply+<32 hex>@mtb3a.cloud` (`inbound-mail.js` acceptance rule + test). `receipt-email-inbound.ts` routes them to `support/inbound.ts` before the receipts and copies code; while `SUPPORT_DESK_ENABLED` is off the webhook answers 410 (SMTP 550). No second inbound path.
+- **Reply address:** `support-reply` mail carries `Reply-To: reply+<token>@mtb3a.cloud` (128-bit token, only its SHA-256 on `support_threads.replyTokenHash`, a new one per reply mail); reopening a closed thread from the app clears it.
+- **`support/inbound.ts`:** a matching From (the account's address or `requesterEmail`) adds a person message through `personWrites` (reopens, new reply-by); a different From opens a new thread flagged `unverifiedSender` and never touches the original; `support@` from a known account opens a thread under it, from an unknown address with `requesterEmail`; each gets the acknowledgement. A stale token is treated as `support@`.
+- **`support/reply-parser.ts`:** quoted history and signatures cut (Gmail, Outlook, Apple Mail; ar, en, he). Text only; an attachment is dropped and the thread gets one system line (body code `attachment_dropped`). Message-ID stored once (`support_messages.externalId`, unique). Auto-replies and bounces ignored. 10 mails an hour per sender.
+- **API:** operator thread summary gains `unverifiedSender`; webhook and job descriptions mention the desk's addresses.
+- **Migration** `20261208120000_mut1242_support_reply_mail` (additive: `support_threads.unverifiedSender`, `support_messages.externalId` + unique index).
+- **QA:** `portal-selfservice.support.reply-by-email` (not recorded).
+- **Tests:** `reply-parser.test.ts`, `inbound-address.test.ts`, `__tests__/support-inbound.test.ts`, worker test.
+
+## 2026-12-08 — Support desk mail, P1 alerts and the reply-clock sweep, dark (MUT-1374, epic MUT-1238, ADR-476), API 1.327.0-mut1374
+**Why:** a person who asks for help should get an acknowledgement with the reply-by time and an email when staff reply; staff must hear at once about a P1 thread and before a reply goes late; old threads are purged.
+- **Mail:** four templates in ar, en and he (`support-received`, `support-reply`, `support-alert-p1`, `support-nudge`), `email/templates/support-copy.ts`. The acknowledgement names the reply-by day (Levantine months) and the 24-hour Jerusalem time, never the person's text. A reply carries the staff's plain lines, the team's name (or the staff's under `first_name`/`full_name`) and, for a signed-in person, a link to the thread. Alerts carry category, priority, time and a console link, plus the incident procedure on security threads; never message text.
+- **Notifier:** `support/notify.ts` (`createSupportNotifier`), best effort, called after the write by the person, public and operator routes. At most 3 acknowledgements per address per hour, plus the mailer's own caps. Silent while `SUPPORT_DESK_ENABLED` is off.
+- **Push:** `PushKind` `support_alert` (operators: P1, due soon, late; category and stage only) and `support_reply` (copy only; S2 sends it).
+- **Sweep:** `POST /jobs/v1/support/sweep` (job token, 404 while off; `routes/support-sweep.ts`, `support/sweep.ts`): nudges the owner, or every operator when nobody owns the thread, once at due-soon (`nudged_at`) and once at late (`late_nudged_at`); claimed in the store before sending so overlapping runs never double-send; purges threads whose last message is older than `retentionMonths` (24 by default) and logs the counts. New repository methods `operators`, `nudgeCandidates`, `claimNudge`, `purgeBefore` (memory and Postgres; store guard: operator).
+- **Terraform:** Cloud Scheduler job `mutaba3a-support-sweep` every 10 minutes, counted by `support_desk`. No new variable, no migration.
+- **Tests:** `support-mail.test.ts` (ack, 3 an hour, reply, P1 fan-out, sweep idempotency, retention boundary), `support-templates.test.ts`, `support/__tests__/sweep.test.ts`, template fixtures in `templates*.test.ts` and `mailer.test.ts`. QA: `portal-selfservice.support.ack-mail`, `.nudge` (specs written, not yet recorded).
+- **Files:** `server/src/support/{notify,sweep,records,clock}.ts`, `server/src/routes/{support-sweep,support,operator-support}.ts`, `server/src/email/{ports.ts,templates/*}`, `server/src/push/*`, `server/src/repositories/{memory-support,prisma-support}.ts`, `server/src/auth/store-guard.ts`, `server/infrastructure/terraform/main.tf`, `server/openapi/openapi.yaml`, `qa/features/portal-selfservice/support.yaml`.
+## 2026-12-08 — Projects (server), partial and dark behind PROJECTS_V2 (MUT-1456, epic MUT-1404, ADR-475), API 1.329.0-mut1456
+**Partial (Basel, 2026-12-08: postpone projects behind a flag, merge what is built).** Off (the default), projects act exactly as before. On main: migration `20261208120000_mut1456_project_fields` (additive only: `projects.startOn/endOn/notes`, empty `mut1456_group_project_map`, `projects_active_list_idx`). Not on main (branch `feature/mut-1456-projects-full`): the nullable customer/currency and groups → projects data migration, the no-customer name index, `projects:migrate-groups`, the local groups step. The list below is the full build; the schema-dependent parts wait for that branch.
+**Why:** Basel's model A: one Project holds income, payments and expenses with or without a customer; expense groups and matters merge into it.
+- **Schema (on main):** `startOn`/`endOn`/`notes`, `mut1456_group_project_map`, `projects_active_list_idx`. **Branch only:** nullable `customerId`/`currency`, `projects_no_customer_name_key`, the groups → projects step.
+- **API:** `POST /v1/projects` customer and currency optional for people; PATCH/archive open to people; new `POST …/unarchive`, `DELETE /v1/projects/{id}`, `POST|DELETE /v1/projects/{id}/entries`; `GET /v1/projects?kind=`; `byCurrency` on `GET /v1/summaries/projects/{id}` (old fields kept); Owed needs a project with a customer; fees need a customer and a currency; `/v1/expense-groups*` → 410 `GONE_USE_PROJECTS` while `PROJECTS_V2` is on; `projects_v2` in `/v1/me` features.
+- **Code:** `server/src/projects/{rules,figures}.ts`, `routes/projects.ts`, `routes/project-entries.ts`, `routes/summaries.ts`, `routes/expense-groups.ts`, `income/compose.ts`, `expenses/compose.ts`, `agreements/compose.ts`, `routes/fee-proposals.ts`, `repositories/{ports,memory,prisma}.ts`, `auth/store-guard.ts`, `auth/firm-roles.ts`, `config.ts`, `app.ts`, `app-shell.ts`, `routes/me.ts`, `errors.ts`.
+- **Local mode:** store format 30 (`addProjectFields`: dates and notes, null).
+- **Tests:** `routes-projects-v2.test.ts` (17), `store-contract-projects-v2.ts` (memory + Prisma), local migration test; flag-off tests (`PROJECTS_V2 off: projects act exactly as before`). Branch only: `migration-mut1456.test.ts`, the Prisma contract run.
+
 ## 2026-12-08 — Arabic words: عميل for an accountant's client, زبون for a business's customer (MUT-1433, epic MUT-1404)
 **Why:** Basel's rule from the accountant meeting (2026-12-07): accountants have clients, our users have customers. Arabic strings only; no keys or logic changed. English and Hebrew unchanged (Hebrew «לקוח» for both until Basel decides).
 - **Changed:** `src/hosted/i18n/ar.json` (everything outside the accountant-side prefixes), `src/lib/i18n/translations/ar/{clients,common,landing}.json` (hero, clients chapter, phone, businesses FAQ), `content/help/ar/*.md` and `src/content/help/pages/*.json`, `src/content/guides/*.json`, `server/src/support/ai/guides.generated.ts` (regenerated), statements PDF labels, period-pack columns, `statementLinkCopy.ts`, expense preset `client_entertainment` (Arabic name), a users script line; tests and QA specs that read those words. Phone: `app_ar.arb` and `app_localizations_ar.dart` (see the phone CHANGELOG).
@@ -72,7 +486,6 @@
 - **QA:** `portal.guides.promoted-guides-open`, `web-built.help.promoted-guide-pages`; both pass.
 - **Files:** `src/content/guides/*`, `docs/analytics/events.json`, `src/content/help/guidePages.ts`, `src/pages/landing/help/GuideScene.tsx`, `src/hosted/data/getStarted.ts`, `qa/*`, tests.
 
-
 ## 2026-12-07 — The phone's guide bundle (MUT-677, epic MUT-672)
 **Why:** the phone shows the same guides as the portal; its words must come from the shared files, never be copied by hand.
 - **Script:** `scripts/build-phone-guides.ts` (`npm run guides:phone [-- --out <file>]`) reads `src/content/guides/*.json` (never `guide-drafts/`), keeps `surfaces` with `phone`, parses each with `parseGuide`, writes one stable `guides.json` (`{format: 1, guides}` sorted by id) and prints its sha256.
@@ -94,13 +507,11 @@
 - **Pack 3 (same day):** `guide-convert-*`, `guide-glance-*`, `guide-reports-*`, `guide-elsewhere-*` for the MUT-1381..1383 drafts: 19 scenes, `guide-elsewhere-2` and `guide-reports-2` direction-neutral.
 - **Tests:** `guideDrafts.test.ts` takes a `NEUTRAL_SCENES` list (five scenes), like `guides.test.ts`.
 
-
 ## 2026-12-07 — The phone's guide bundle (MUT-677, epic MUT-672)
 **Why:** the phone shows the same guides as the portal; its words must come from the shared files, never be copied by hand.
 - **Script:** `scripts/build-phone-guides.ts` (`npm run guides:phone [-- --out <file>]`) reads `src/content/guides/*.json` (never `guide-drafts/`), keeps `surfaces` with `phone`, parses each with `parseGuide`, writes one stable `guides.json` (`{format: 1, guides}` sorted by id) and prints its sha256.
 - **Pin:** `scripts/__tests__/phone-guides.test.ts` pins the bundle's sha256 and the three live phone guides (tax-authority, issue-first-invoice, accountant-access); the phone keeps a byte-identical copy at `assets/guides/guides.json` with the same pin. A phone guide edit moves both pins and re-copies the file.
 - **Analytics 2.46.0:** `guide_opened` and `guide_finished` are sent by `ios` and `android` too (the phone's guide sheet); `guides.test.ts` checks every phone guide is in the `guide` enum.
-
 
 ## 2026-12-07 — Exports in accounting language: one export terms map (MUT-1206, epic MUT-1201, ADR-426 amendment), server and portal
 **Why:** official output names money in accounting words from one map; in-app text keeps the ordinary words.
@@ -149,7 +560,6 @@
 - `main.tf`: `startup_probe.failure_threshold` 10 -> 40 and `resources.startup_cpu_boost = true` on the `api` service only.
 - No code change. Revert once the cause is known if the longer window is not needed.
 
-
 ## 2026-12-07 — Invoice inbox: a per-person OFF switch that wins while INVOICE_INBOX_FOR_ALL is on (MUT-1339, epic MUT-1294, ADR-466), server + operator console
 **Why:** Basel opens the inbox to everyone at the next release and still wants to switch one person off in the operator panel.
 - New closed-set feature `invoice_inbox_off` (no migration). Held: `/v1/me` drops `invoice_inbox` and `invoice_copies`; `/v1/income-invoices*` and `/v1/invoice-copies*` answer 404 (grant or for-all); email intake refuses the denied owner's mail like an unknown address (550 at the Worker). Items stay stored; removing it restores everything.
@@ -185,7 +595,6 @@
 - Read-only viewers (accountants) and lapsed profiles download; a firm submitter only their own uploads (mint and stream); shares the mint budget and the stream slots; PERIOD_DOWNLOADS off = 404.
 - Code: `period-pack/selection.ts` (rows, caps, paths, file name, index line), `period-pack/ticket.ts` (claims), `period-pack/receipts-zip.ts` (`selectionZip`), `period-pack/index.ts` (`mintSelection`), `period-pack/access.ts` (`uploadsOnlyBy`), `period-pack/columns.ts`, `routes/receipts.ts`, `routes/period-downloads.ts`, `auth/writability.ts`, `billing/gate.ts`, store filter `ids` (memory, Prisma, ports), `schemas.ts` (ticket limit 16 KB), OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
 - Tests: `routes-receipts-zip.test.ts` (21), `period-pack/__tests__/selection.test.ts`, `ticket.test.ts` (+3), store contract (+1).
-
 
 ## 2026-12-06 — Receipt thumbnails made by the server: a PDF's first page and a small image on every card (MUT-1332, epic MUT-1331, ADR-462, closes MUT-840), server + portal card, API 1.321.0-mut1332 — TESTED (QA spec written, not run)
 **Why:** PDF cards showed a "PDF" tile and photo cards loaded the full original (MBs each).
@@ -355,12 +764,29 @@ Why: the Tax Authority's software registration form needs the Hebrew name in Heb
 
 ---
 
-## 2026-12-04 — Analytics contract 2.48.0 (numbered 2.36.0 before main moved on): eight unmetered-feature events, before any code sends them (MUT-1256, brief MUT-1255) — TESTED (unit)
+## 2026-12-04 — Analytics contract 2.63.0 (numbered 2.36.0 before main moved on): eight unmetered-feature events, before any code sends them (MUT-1256, brief MUT-1255) — TESTED (unit)
 **Why:** the operator wants to see which features are used and which are not. The usage ledger covers metered actions only, and PostHog had no event for currency exchange, expense groups, bills, invoicing setup, language, the home view, connect approval or two-step sign-in.
 - `docs/analytics/events.json` 2.36.0 (portal only): `conversion_recorded` (from_currency, to_currency), `expense_group_created`, `bill_created` (currency), `invoicing_setup_completed`, `language_changed` (to), `home_view_changed` (view), `connect_approved`, `two_factor_enabled`. No emitter yet: MUT-1256 sends them with `trackPortal` from each drawer. The Flutter copy is unaffected (no phone emitters).
-- `scripts/__tests__/analytics-taxonomy.test.ts`: the 2.48.0 hash row and the emitters list.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: the 2.63.0 hash row and the emitters list.
 - Design brief for the tab itself: `.claude/designs/operator-feature-adoption.md` (approved 2026-12-04: active = any recorded use, per payer, no drill-down; nothing built).
 - Outside the repo: PostHog dashboards "MTB3A feature usage" and "MTB3A pilot and billing" (project Mutaba3a); Sentry uptime monitors for the API and the website, created disabled (no free uptime seat).
+## 2026-12-04 — Pilot end on the portal: Home line, recap card, Choose a plan (MUT-1106, epic MUT-1101)
+**Why:** the portal half of the pilot's last month (ADR-388), behind the server's PILOT_END (no `pilotRecap` key = nothing shows). Portal only; no API or schema change.
+- Home line (`PilotEndLine.tsx`, in `LandingNotices`): from 30 days "Pilot · ends <date>" with Choose a plan, butter from 7 days, "tomorrow"/"today" on the last days, "Pilot ended · Starter on <date>" in the grace; Hide for 3 days (this device, `localStorage`) except in the last 3 days and the grace. A co-owner sees the date and "Managed by <creator>" (read from /v1/me; no pay button).
+- Billing panel: recap card (`PilotRecapCard.tsx`: transactions, allocation numbers, hours rounded down, only non-zero lines, nothing when nothing was counted; after the end also what Starter drops and "Nothing is deleted."), a Choose a plan button, and the grace headline (`billingView.ts` `pilotEnded.grace`).
+- Choose a plan opens the Subscribe step on the granted plan, Yearly with the pilot offer; `plansOnOffer` keeps a pilot's (or its grace's) granted plan on offer. `?pilot_mail=<stage>` lands on Billing and counts `pilot_end_mail_opened`; mail links with `&step=subscribe` open the same step.
+- Events (contract 2.29.0): `pilot_end_mail_opened`, `pilot_recap_viewed` (`place: panel`), `pilot_checkout_started`, `pilot_converted` (once, from what the Continue remembered in `sessionStorage`). `pilot_dropped_to_starter` is not sent: the server has no first-seen field yet.
+- Copy ar/en/he (`hosted.billing.pilotEnd.*`). Tests: `data/__tests__/pilotEnd.test.ts`, `components/__tests__/PilotEnd.test.tsx`; QA `portal.pilot.pilot-end-banner|pilot-recap|pilot-checkout-entry|pilot-co-owner|pilot-grace` (stubbed API, `qa/specs/portal/pilot-end.spec.ts`).
+## 2026-12-04 — Moments engine, server half: catalog, ledger, budget, arbiter API, switches, Tips level (MUT-1224)
+**Why:** epic MUT-1222: one place decides which ask, tip or celebration a person sees, counted together across phone, portal and push (ADR-441, ADR-442). Dark behind `MOMENTS_ENGINE` (default off); the ledger is written either way.
+- `server/src/moments/`: `catalog.json` + `catalog.ts` (28 moments, boot validation and cross-checks against ADR-383 and ADR-386), `budget.ts` (pure, rolling 7 days, class rules, Tips quota, Fewer like this/Undo), `choose.ts` (pure arbiter), `eligibility.ts`, `ledger.ts`, `settings.ts`, `switches.ts` (60-second cache).
+- Routes: `routes/moments.ts` (`GET /v1/me/moments/next`, `POST /v1/me/moments/events`, `GET /v1/me/moments/push-plan`), `routes/operator-moments.ts` (`GET /v1/operator/moments`, `PUT /v1/operator/moments/{id}`).
+- Prisma: `moment_events`, `moment_switches`, `moment_switch_changes` (migration `20261206010000_mut1224_moments_ledger`); repositories `memory-moments.ts`, `prisma-moments.ts`; purge catalog and the daily usage prune (13 months); store guard classification.
+- Legacy writers: the prompts answer routes, the consent PUT and the daily check-in sweep write ledger rows; legacy `GET /v1/me/prompts/next` honours the budget under the engine.
+- ADR-383: answer `ignored` (any key; 3-day hide, a second ends it). `reminderPrefs.tipsLevel` (more|normal|fewer|off) with the legacy `tips` boolean mapped both ways.
+- Config: `MOMENTS_ENGINE`, `MOMENTS_INAPP_PER_WEEK/DAY`, `MOMENTS_PUSH_PER_WEEK/DAY`, `MOMENTS_ACCOUNTANT_SPENDS`, `MOMENTS_TIPS_*` (Basel's values, 2026-12-04). `/v1/me` names `moments` in features while the engine is on. API 1.300.0-mut1224.
+- Docs: `docs/moments/README.md`; ADR-441, ADR-442.
+- Tests: `moments/__tests__/{budget,catalog,choose,tips-level,ignored-answer}.test.ts`, `__tests__/routes-moments-mut1224.test.ts`, `scripts/__tests__/moments-catalog.test.ts`.
 
 ## 2026-12-06 — Receipts by email: launch prep, nothing applied (MUT-1080, epic MUT-1067, ADR-452)
 **Why:** Basel asked for the launch to be ready to run in three stages. Branch `feature/mut-1080-launch`.
@@ -413,7 +839,6 @@ Why: the Tax Authority's software registration form needs the Hebrew name in Heb
 - `POST /v1/receipts/{id}/approve`: optional `fileWith` (exactly the other documents of an open R2 with `expenseId: null`); 422 NOT_IN_PAIR, 409 BOOKS_CHECK_STALE (finding STALE), 403 PLAN_REQUIRED on counts; response `filedWith`. Undo of the finding unfiles the others and keeps the approve.
 - API 1.310.0-mut1219; OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
 - Files: `server/src/books-check/{subjects,approve-pair,apply,snapshot}.ts`, `server/src/routes/{books-check,receipts}.ts`, `server/src/repositories/{ports,memory,memory-books-check,prisma,prisma-books-check}.ts`, `server/src/auth/{store-guard,firm-roles}.ts`, `server/src/schemas.ts`, `server/src/app.ts`, tests.
-
 
 ## 2026-12-04 — Order emails without an attachment: shop and kind, schema.org markup, one filing per order (MUT-1074, API 1.283.0-mut1074) — PARTIAL, TESTED
 **Why:** AliExpress, Amazon, SHEIN, ASOS, eBay and Next put the total only in the HTML body (epic MUT-1067).
@@ -781,7 +1206,6 @@ Why: the Tax Authority's software registration form needs the Hebrew name in Heb
 **Why:** after a multi-drop, a scan batch or a multi-share, the person should be told "N matched · M need you" without asking.
 - Server: `server/src/books-check/batch.ts` (`maybeStartBatchRun`: ≥3 live READY receipts in the batch, none with an OCR or AI read PENDING; one run per batch; the job asked for on the read queue, checked at once when the ask fails; `sweepBatches` closes batches a missed trigger left open, after the read sweep); `run.ts` split into `beginRun`/`executeRun`; the reader settles a receipt after every ended read (OCR, AI, hash job, or no read needed); `POST /jobs/v1/books-check/run` (Google OIDC, 404 while BOOKS_CHECK is off); `GET /v1/books-check/batches/{batchId}`; repository `getRun`, `findingsOfRun`, `runForBatch`, `batchReceipts`, `settledBatchesWithoutRun`. A batch's run never waits for an on-demand run.
 - Tests: `books-check/__tests__/batch.test.ts` (3 with a failure, 2, two at once, AI pending, the 30-minute give-up, no batch, dead queue), store contract (memory + Postgres), routes (summary, job OIDC, redelivery, off).
-
 
 ## 2026-12-03 — Books check: apply, Fix all exact, Undo, dismiss (MUT-1094, epic MUT-1055, API 1.288.0-mut1094) — TESTED
 **Why:** every finding needs a one-tap fix through the existing rules, the sure ones in one action, and a way back.
@@ -1370,8 +1794,6 @@ Plan `.claude/designs/mut-1006/plan.md` (MUT-1013). Server only, dark: nothing r
 Terraform `receipt_ai.tf`: with `server_ocr_enabled` and `receipt_ai_enabled` (default false) it enables `aiplatform.googleapis.com`, grants the API's service account `roles/aiplatform.user` and nothing else, and sets `RECEIPT_AI`, `VERTEX_PROJECT`, `VERTEX_LOCATION=eu`, `RECEIPT_AI_MODEL`, `RECEIPT_AI_ESCALATION_MODEL` on the API (off: `RECEIPT_AI=false` only). `config.ts` refuses `RECEIPT_AI` without `SERVER_OCR` or `VERTEX_PROJECT`, `RECEIPT_AI_FAKE` and a non-`eu` location on production and staging. The receipt-ocr egress lock is untouched. Operator steps (privacy policy live, Model Garden terms, `terraform plan`, apply) are in `docs/operations/before-release.md`.
 - Files: `server/infrastructure/terraform/{receipt_ai.tf,main.tf,variables.tf,production.tfvars.example,tests/receipt_ai.tftest.hcl}`, `server/src/config.ts`, `server/src/__tests__/config.test.ts`, `server/.env.example`.
 
-
-
 ## 2026-12-02 — E-invoice QR: fixture set, no-log test, bench hit rate (MUT-490)
 The parser and precedence were already on main (6556e3fd6). This adds what the ticket's ACs still lacked.
 - Six synthetic ZATCA / JoFotara QR fixtures (`qr-fixtures.ts`): each reads with `source: 'qr'` and confidence 1, wins over a disagreeing OCR reading, and five non-e-invoice payloads are ignored while OCR still fills.
@@ -1541,7 +1963,6 @@ Plan `.claude/designs/accountant-desk-v2.md` parts A and D (server only; the por
 **Follow-up (same day).** An invoiced record is closed to every role (`assertNoInvoiceDocument`, `issuing.invoiceDocumentOn`); `PUT /v1/payments/{id}/client` links an unsorted payment later; credits, settle, reverse and re-date accept the delegated person token; `canConnectToMalafat` is the one bind-eligibility read (MUT-963 changes it alone).
 **Merge with main (MUT-305 firm roles).** `sessionAccessFor(domain, writer, firmRole, moneyRole)`: the Malafat money base follows the membership role, then MUT-305's role narrows it. ADR renumbered 353 → 367 (main's ADR-353 is MUT-490's). API 1.227.0-mut712.
 **Not done.** `/v1/payments` create, allocations, corrections, agreements, retainers and fee proposals have no person-token variant (the switch stays off until they do); the "Open in Malafat to add client" link and the origin badge wait for MAL-1605 and a `madeIn` field; Owed invoices on Malafat firms wait for MUT-713.
-
 
 ## Format
 
@@ -2793,7 +3214,6 @@ Basel reviewed every user-facing line that explains how the system works instead
 ### Technical
 - Specs and unit tests that asserted the old text were updated (qa/specs, qa/features, src tests); no QA video was recorded.
 
-
 ---
 
 ## [Unreleased] - 2026-11-26 — The landing and its FAQ catch up with the month; Starter copy behind the server's switch (ADR-283, API 1.144.0-landing)
@@ -3052,7 +3472,6 @@ Basel reviewed every user-facing line that explains how the system works instead
 
 ### Changed
 - With the Tax Authority off on a server, a tax invoice that needs an allocation number is refused until one is entered (it used to issue without one).
-
 
 ---
 
@@ -5585,7 +6004,6 @@ shells, so a drill could have read the old project's state. Its first production
 
 ---
 
-
 ## [Unreleased] - 2026-10-24 — The dev server can keep receipts on local disk, so receipt flows run end to end in local QA (MUT-396)
 
 ### Added
@@ -7547,7 +7965,6 @@ The review stopped at its three-cycle limit: these changes passed the full gate 
 
 ---
 
-
 ## [Unreleased] - 2026-10-17 — Analytics decision and event contract (MUT-153, ADR-090)
 
 **Why:** epic MUT-152 adds opt-in, anonymous PostHog analytics to the landing page, the portal and the phone app. Every doc said "no analytics of any kind", and the three surfaces needed one list of what they may send. No SDK ships here.
@@ -8989,7 +9406,6 @@ The review stopped at its three-cycle limit: these changes passed the full gate 
 
 ---
 
-
 ## [Unreleased] - 2026-10-13 — Merge MUT-140 into main: renumbering and a JOD/MUT-94 semantic fix
 
 **Renumbered on merge:** MUT-140's ADR-062 → **ADR-065** and TD-105 → **TD-109**. Main already used both numbers (MUT-94 expense totals; seed-demo re-run).
@@ -9176,7 +9592,6 @@ The review stopped at its three-cycle limit: these changes passed the full gate 
 - `server/src/scripts/users.ts`: exported `adminClient`/`AdminClient`/`UserSummary`/`CliError` so the seed script can reuse the existing admin-API get-or-create pattern instead of duplicating it. No behavior change (existing `users-cli.test.ts` unaffected).
 
 ---
-
 
 ## [Unreleased] - 2026-10-13 — Remove the dead mark-paid income hooks (MUT-98)
 
@@ -10113,7 +10528,6 @@ Owner decision A (2026-10-12) and ADR-049 resolve it. The brief is H2 in `landin
 - Removing the drawer's global `slideIn` keyframe leaves `ProfilePickerModal.css` the only `slideIn`. The two had collided by name.
 
 **Why:** decision R2 of the Apple-design brief. The drawer vanished in one frame on close, and couldn't be dragged or caught.
-
 
 ---
 

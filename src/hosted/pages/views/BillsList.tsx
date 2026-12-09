@@ -10,7 +10,8 @@ import { Scene } from '../../components/Scene';
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { MoneyStatCell, MoneyStrip } from '../../components/MoneyStrip';
 import { Empty, QueryView } from '../../components/QueryView';
-import { SectionTabs } from '../../components/SectionTabs';
+import { SupplierDateBar } from '../../components/SupplierDateFilters';
+import { clearedSupplierDate, hasSupplierDate, matchesSupplierDate, suppliersOf } from '../../data/supplierDateFilter';
 import { useBills, usePayablesSummary } from '../../data/billQueries';
 import { billsVisible, billsWritable, payablesBlock, BILL_FILTERS, type BillFilter } from '../../data/billRules';
 import type { BillPane, BillsPageSearch } from '../../data/filters';
@@ -18,7 +19,7 @@ import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
-import { useExpensesTabs } from './ExpenseGroupsList';
+import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader, ShowMore } from './shared';
 
 /**
@@ -36,13 +37,12 @@ export interface BillsPageProps {
 export function BillsPage({ search, setSearch }: BillsPageProps) {
   const profile = useProfile();
   const { t } = useLanguage();
-  const tabs = useExpensesTabs();
   const local = useIsLocalMode();
   if (!billsVisible(profile, local)) {
     return (
       <>
-        <PageHeader title={t('hosted.destinations.spent')} />
-        <SectionTabs {...tabs} />
+        <PageHeader title={t('hosted.destinations.expenses')} />
+        <ExpensesNav active={'bills'} />
         <Empty title={t('hosted.bills.notHere')} />
       </>
     );
@@ -57,7 +57,6 @@ interface BillRow {
 
 function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: HostedProfile }) {
   const { t, language } = useLanguage();
-  const tabs = useExpensesTabs();
   const { writable } = useWriteGate();
   const canWrite = billsWritable(profile, writable);
   const payables = usePayablesSummary(profile.id, true);
@@ -65,7 +64,11 @@ function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: H
   const list = useBills(profile.id, { status: search.status, currency });
   const today = todayInZone(profile.timezone);
 
-  const rows = useMemo<BillRow[] | undefined>(() => list.data?.map((bill) => ({ id: bill.id, bill })), [list.data]);
+  const suppliers = useMemo(() => suppliersOf((list.data ?? []).map((bill) => ({ supplier: bill.vendor }))), [list.data]);
+  const rows = useMemo<BillRow[] | undefined>(
+    () => list.data?.filter((bill) => matchesSupplierDate({ supplier: bill.vendor, date: bill.dueDate }, search)).map((bill) => ({ id: bill.id, bill })),
+    [list.data, search],
+  );
   const columns = useMemo<Column<BillRow>[]>(
     () => [
       {
@@ -106,8 +109,8 @@ function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: H
 
   return (
     <>
-      <PageHeader title={t('hosted.destinations.spent')}>{addButton}</PageHeader>
-      <SectionTabs {...tabs} />
+      <PageHeader title={t('hosted.destinations.expenses')}>{addButton}</PageHeader>
+      <ExpensesNav active={'bills'} />
       <PayablesStrip summary={payables.data} currency={currency} />
       <div className="hp-strip-row hp-bills-bar">
         <SegmentedTabs<BillFilter> options={BILL_FILTERS.map((value) => ({ value, label: t(`hosted.bills.filter.${value}`) }))} value={filter} onChange={(status) => patch({ status: status === 'open' ? undefined : status })} />
@@ -115,13 +118,14 @@ function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: H
           <SegmentedTabs<Currency> options={currencies.map((value) => ({ value, label: value }))} value={currency} onChange={(next) => patch({ currency: next })} />
         )}
       </div>
+      <SupplierDateBar view="bills" filters={search} suppliers={suppliers} onChange={(next) => setSearch({ ...clearedSupplierDate(search), ...next })} />
       {payables.data && <p className="hp-asof">{t('hosted.overview.asOf', { date: formatDay(payables.data.asOf, language) })}</p>}
       <QueryView
         queries={[list]}
         data={rows}
         isEmpty={(r) => r.length === 0}
         empty={
-          filter === 'open' ? (
+          filter === 'open' && !hasSupplierDate(search) ? (
             <Empty className="hp-bills-empty" art={<Scene name="bills-empty" size={160} motion="drop-in" />} title={t('hosted.bills.empty.title')} action={addButton} />
           ) : (
             <Empty title={t('hosted.bills.empty.filtered')} />

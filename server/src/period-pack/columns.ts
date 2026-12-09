@@ -157,6 +157,9 @@ export const VAT_TREATMENT_LABELS: Readonly<Record<string, Words>> = {
 export const PAYMENT_METHOD_LABELS: Readonly<Record<string, Words>> = {
   CASH: { en: 'Cash', ar: 'نقدًا', he: 'מזומן' },
   BANK: { en: 'Bank', ar: 'تحويل بنكي', he: 'העברה בנקאית' },
+  // MUT-1448 (ADR-480).
+  CARD: { en: 'Card', ar: 'بطاقة', he: 'כרטיס אשראי' },
+  CHEQUE: { en: 'Cheque', ar: 'شيك', he: 'שיק' },
 };
 
 /** MUT-643: the note on a refund's Income row. */

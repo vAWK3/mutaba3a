@@ -63,6 +63,14 @@ export function canConnectToMalafat(organization: Pick<Organization, 'profileTyp
   return profileTypeOf(organization) === null;
 }
 
+/**
+ * A business profile: not a person's Personal profile (a firm, an owned Business profile, an operator's firm). Bills
+ * (MUT-1448) and the Books check's VAT rules (R4, R7) read it.
+ */
+export function isBusinessProfile(organization: Pick<Organization, 'personalOwnerUserId' | 'profileType'>): boolean {
+  return organization.personalOwnerUserId === null && organization.profileType !== 'PERSONAL';
+}
+
 /** MUT-594: a firm whose members Malafat syncs: they are read-only in MTB3A, and partners own it. */
 export function isMalafatFirm(organization: Pick<Organization, 'memberSyncAt'>): boolean {
   return organization.memberSyncAt !== null;

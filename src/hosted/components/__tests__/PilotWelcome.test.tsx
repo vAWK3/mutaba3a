@@ -79,7 +79,7 @@ describe('the pilot Welcome (MUT-755)', () => {
     const { user, router, api } = portal(`/p/${ORG_B}`);
     const dialog = await screen.findByRole('dialog', { name: 'Welcome' });
     await user.click(within(dialog).getByRole('button', { name: 'Start with a receipt' }));
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/expenses/receipts`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/expenses?view=review`));
     expect(api.count('POST /v1/billing/pilot-welcome')).toBe(1);
     expect(screen.queryByRole('dialog', { name: 'Welcome' })).not.toBeInTheDocument();
   });

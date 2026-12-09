@@ -7,6 +7,7 @@ import configFn, {
   DEFAULT_PUBLIC_ORIGIN,
   hostedOfferUrl,
   termsUrl,
+  getAppUrl,
   POSTHOG_CHUNK,
   appVersion,
   netlifyFormsHtml,
@@ -455,6 +456,13 @@ describe('vite.config', () => {
       expect(resolve('web').define).not.toHaveProperty('__TERMS_URL__');
       expect(termsUrl('https://staging.example/')).toBe('https://staging.example/terms');
       expect(() => termsUrl('http://x.example')).toThrow();
+    });
+
+    it('defines the get-the-app page for the portal only, never the hosts file itself (MUT-1419)', () => {
+      expect(resolve('hosted').define?.__GET_APP_URL__).toBe(JSON.stringify(`${DEFAULT_PUBLIC_ORIGIN}/get`));
+      expect(resolve('web').define).not.toHaveProperty('__GET_APP_URL__');
+      expect(getAppUrl('https://staging.example/')).toBe('https://staging.example/get');
+      expect(() => getAppUrl('http://x.example')).toThrow();
     });
 
     it('defaults to the landing origin config/hosts.json names (MUT-326)', () => {

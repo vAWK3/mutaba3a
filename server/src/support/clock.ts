@@ -120,6 +120,12 @@ export function localDateOf(instant: Date, timeZone: string): string {
   return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
 }
 
+/** MUT-1374: the calendar day and the 24-hour "HH:MM" of an instant in the zone (what a mail names as a reply-by). */
+export function localClockOf(instant: Date, timeZone: string): { day: { year: number; month: number; day: number }; time: string } {
+  const p = partsOf(instant.getTime(), timeZone);
+  return { day: { year: p.year, month: p.month, day: p.day }, time: `${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}` };
+}
+
 function weekdayOf(day: string): number {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();

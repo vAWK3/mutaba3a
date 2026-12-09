@@ -107,6 +107,12 @@ variable "sentry_enabled" {
   default     = false
 }
 
+variable "posthog_project_key" {
+  description = "MUT-1018 (ADR-236): the Mutaba3a PostHog project key (phc_..., public) for the API's receipt_ai_read event; sets POSTHOG_PROJECT_KEY. Empty (default) = nothing is sent. The API sends only from production."
+  type        = string
+  default     = ""
+}
+
 variable "receipts_library_enabled" {
   description = "MUT-255/389: sets RECEIPTS_LIBRARY=true on Cloud Run, which mounts the receipts library (/v1/receipts*) and makes deleting an expense keep its receipts To review. MUT-659: true by default, for everyone. Don't turn it off: To-review receipts would stay stored but unseen (DEPLOYMENT.md)."
   type        = bool
@@ -712,7 +718,13 @@ variable "accountant_trials" {
 }
 
 variable "support_desk" {
-  description = "MUT-1240 (epic MUT-1238, ADR-470): sets SUPPORT_DESK_ENABLED=true: people can ask for help from inside MTB3A (/v1/support/*, `support` in /v1/me features) and signed out (POST /v1/support/public, Turnstile). false (default) = those routes answer 404; the operator console's desk stays on so staff can test. Turn on once S1a-S1d are merged and the security review is done."
+  description = "MUT-1240 (epic MUT-1238, ADR-470): sets SUPPORT_DESK_ENABLED=true: people can ask for help from inside MTB3A (/v1/support/*, `support` in /v1/me features) and signed out (POST /v1/support/public, Turnstile). false (default) = those routes answer 404; the operator console's desk stays on so staff can test. MUT-1374: it also creates the 10-minute Cloud Scheduler job for POST /jobs/v1/support/sweep (nudges and retention) and turns on the support mail and pushes. MUT-1246: and the Monday 08:00 (Jerusalem) Cloud Scheduler job for POST /jobs/v1/support/weekly, the support numbers mailed to every operator. Turn on once S1a-S1d are merged and the security review is done."
+  type        = bool
+  default     = false
+}
+
+variable "projects_v2" {
+  description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of expense groups) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. false (default) = groups answer as before. Keep off until the projects_v2 data migration (branch feature/mut-1456-projects-full) is released, then the portal and the phone."
   type        = bool
   default     = false
 }
@@ -755,6 +767,12 @@ variable "accountant_messages" {
 
 variable "payroll" {
   description = "MUT-992 (epic MUT-989, ADR-395, ADR-396): sets PAYROLL=true: owners and their accountants keep employees and their documents. false (default) = every payroll route answers 404. Needs the MUT-992 migrations applied first; PAYROLL_PII_KEY is generated in payroll.tf. Turned on only at the release, on Basel's command (docs/operations/before-release.md, MUT-1000)."
+  type        = bool
+  default     = false
+}
+
+variable "client_identity" {
+  description = "MUT-1406 (epic MUT-1400, ADR-474): sets CLIENT_IDENTITY=true: a business profile's tax identity (names, business type, company and ID numbers, withholding and VAT files) for owners, and /v1/me's taxIdentityState. false (default) = every route answers 404. Needs the MUT-1406 migration applied first and the ID backfill job run once after it (docs/operations/before-release.md); PROFILE_PII_KEY is generated in client_identity.tf. Turned on after QA, on Basel's command."
   type        = bool
   default     = false
 }
@@ -833,6 +851,12 @@ variable "malafat_delegation" {
 
 variable "solo_trial_offer_since" {
   description = "MUT-731 (ADR-284, Basel Q7): accounts created at or after this RFC 3339 instant are offered the one-time 14-day Solo trial in web onboarding (SOLO_TRIAL_OFFER_SINCE). Empty (default) = the step is off, until Solo can be bought (MUT-702 Part B)."
+  type        = string
+  default     = ""
+}
+
+variable "needs_receipt_since" {
+  description = "MUT-1448 (ADR-480): Needs receipt lists direct expenses (not a statement's, not a bill payment's) entered at or after this RFC 3339 instant (NEEDS_RECEIPT_SINCE). Set once at the release that ships MUT-1448. Empty (default) = no direct expense is listed."
   type        = string
   default     = ""
 }

@@ -1,3 +1,4 @@
+import { BUSINESS_TYPES, INCOME_TAX_TRACKS, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
 import { PLAN_NAMES } from './billing/plans.js';
 import { OPT_OUT_MAILS } from './email/unsubscribe.js';
@@ -1551,6 +1552,13 @@ export const HandoverOfferSchema = z
   })
   .openapi('HandoverOffer');
 
+/** MUT-1406 (ADR-474): what a business profile is registered as. PARTNERSHIP issues and files VAT as LICENSED. */
+export const BusinessTypeSchema = z.enum(BUSINESS_TYPES).openapi('BusinessType');
+/** MUT-1406: how the business's income is taxed. COMPANY only (and always) for a company; a nonprofit has none. */
+export const IncomeTaxTrackSchema = z.enum(INCOME_TAX_TRACKS).openapi('IncomeTaxTrack');
+/** MUT-1406: where a business profile's tax identity stands: never asked or skipped, Later chosen, answered (the business type and, for a licensed or exempt dealer, the income-tax track). */
+export const TaxIdentityStateSchema = z.enum(['MISSING', 'LATER', 'ANSWERED']).openapi('TaxIdentityState');
+
 /** One organization the signed-in user may open (hosted-portal.md §6). Local profiles never reach the server. */
 export const HostedProfileSchema = z
   .object({
@@ -1627,6 +1635,17 @@ export const HostedProfileSchema = z
      * /v1/profiles/{id}. Additive since 1.316.0-mut1296.
      */
     issuesInvoicesElsewhere: z.boolean(),
+    /**
+     * MUT-1468 (epic MUT-1402): a new bill's due date defaults to its date plus these days (0..365; 30 unless the owner
+     * changed it). Owners set it with PATCH /v1/profiles/{id} on a Business profile. Additive since 1.331.0-mut1468.
+     */
+    billTermDays: z.number().int().min(0).max(365),
+    /**
+     * MUT-1406 (ADR-474): a business profile's tax identity: MISSING (never answered, or nothing chosen), LATER (the owner
+     * chose Later), ANSWERED (a business type was given). On GET /v1/me only, while CLIENT_IDENTITY is on; absent on
+     * personal profiles and everywhere else. Additive since 1.327.0-mut1406.
+     */
+    taxIdentityState: TaxIdentityStateSchema.optional(),
     /**
      * MUT-358 (ADR-160): whether this profile is entitled, and why. On GET /v1/me (and the sign-in responses) it is
      * always present: null only where billing doesn't apply (the portal's signed-out mode). POST/PATCH /v1/profiles
@@ -1847,6 +1866,19 @@ export const LastFiledPeriodSchema = z
   })
   .openapi('LastFiledPeriod');
 
+/** MUT-1407 (epic MUT-1400): the client's tax identity as a desk row shows it. */
+export const ClientIdentitySchema = z
+  .object({
+    legalName: z.string().nullable(),
+    tradeName: z.string().nullable(),
+    businessType: BusinessTypeSchema.nullable(),
+    companyNumber: z.string().nullable(),
+    idLast4: z.string().nullable(),
+    withholdingFileNumber: z.string().nullable(),
+    changedByClient: z.array(z.enum(REGISTRATION_FIELDS)).openapi({ description: 'Registration fields the client changed after you last opened the client (after you took the client on, when you never did).' }),
+  })
+  .openapi('ClientIdentity');
+
 export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   entriesThisMonth: z.number().int().nonnegative().nullable().openapi({ description: 'Live expenses and received payments dated in the current calendar month, in the profile’s timezone. Null when ended.' }),
   lastActivityAt: z.string().datetime().nullable().openapi({ description: 'When the newest live expense or received payment was logged. Null when ended or when there is none.' }),
@@ -1858,10 +1890,18 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   receiptsSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: live expenses with a ready receipt dated after the end of `lastFiled` (from the start when none). Null for an ended or locked row.' }),
   receiptsCantClaim: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row.' }),
   overdueBills: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-1197: the client’s live OPEN bills past their due date, as of the client’s own today (0 on a profile without bills). Null for an ended or locked row. Additive since 1.294.0-mut1197.' }),
+  clientNumber: z.number().int().nullable().optional().openapi({ description: 'MUT-1407: your number for this client (PUT /v1/clients/{profileId}/record); only you see it. Present only while CLIENT_IDENTITY is on, and for a readable row.' }),
+  notes: z.string().nullable().optional().openapi({ description: 'MUT-1407: your private notes on this client. Same presence as clientNumber.' }),
+  numberOutOfRange: z.boolean().optional().openapi({ description: 'MUT-1407: your number lies outside the range of the client’s current category (its business type changed, or you changed the ranges); the number stays until you save another.' }),
+  recordVersion: z.number().int().min(0).optional().openapi({ description: 'MUT-1407: If-Match for PUT /v1/clients/{profileId}/record; 0 when nothing is saved yet.' }),
+  identitySeenAt: z.string().datetime().nullable().optional().openapi({ description: 'MUT-1407: when you last opened this client’s identity (stamped by MUT-1410); null when never.' }),
+  identity: ClientIdentitySchema.nullable().optional().openapi({ description: 'MUT-1407: the client’s tax identity; null while the profile has none. The ID number only as its last 4.' }),
   viaPartnerLink: z.boolean().openapi({ description: 'MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0.' }),
 }).openapi('AccountantClientWithStats');
 
 export const AccountantClientListSchema = z.object({ items: z.array(AccountantClientWithStatsSchema) }).openapi('AccountantClientList');
+/** MUT-1408: GET /v1/clients?idNumber= (CLIENT_IDENTITY on): the readable clients whose profile holds this ID, matched on its digest. */
+export const ClientBooksQuerySchema = z.object({ idNumber: z.string().regex(/^\d{8,9}$/, 'An ID number is 8 or 9 digits').optional().openapi({ description: 'MUT-1408: only the readable clients whose profile holds this ID number (digest match; 30 a minute per person). Since 1.343.0-mut1408.' }) });
 
 /** MUT-1151 (ADR-420, SHAAM appendix §20): an attack or impersonation attempt told to the person. */
 export const SecurityAlertSchema = z
@@ -2131,6 +2171,12 @@ export const MeSchema = z
      * /v1/books-check/latest. Views show no books-check entry point while this is absent. Additive since 1.286.0-mut1060.
      */
     booksCheck: z.object({ access: z.enum(['full', 'counts']) }).optional(),
+    /**
+     * MUT-1464 (ADR-479): true when any of the person's support threads has a staff reply they have not seen (the same rule as
+     * `unread` in GET /v1/support/threads; a note never counts). Present only while the support desk is on (`support` in features);
+     * absent otherwise and in a delegated Me. Additive since 1.333.0-mut1464.
+     */
+    supportUnread: z.boolean().optional(),
     /** MUT-981: unread messages from the person's accountants; absent when there are none. Additive since 1.266.0-mut981. */
     unreadAccountantMessages: z.number().int().optional(),
     /**
@@ -2180,9 +2226,17 @@ export const CreateProfileRequestSchema = z
     address: OrganizationAddressSchema.optional(),
     /** MUT-1296: the business issues its invoices in another system. True only with `type: 'BUSINESS'`. Additive since 1.316.0-mut1296. */
     issuesInvoicesElsewhere: z.boolean().optional(),
+    /**
+     * MUT-1406 (ADR-474): a BUSINESS profile's business type, asked at setup, and its income-tax track when the person
+     * chose it there (a company's is COMPANY; a nonprofit has none; a track that does not fit the type is 422
+     * VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE, before the profile is made). Refused on a PERSONAL profile;
+     * ignored while CLIENT_IDENTITY is off. Additive since 1.327.0-mut1406.
+     */
+    taxIdentity: z.object({ businessType: BusinessTypeSchema, incomeTaxTrack: IncomeTaxTrackSchema.optional() }).strict().optional(),
   })
   .strict()
   .refine((body) => body.address === undefined || body.type === 'BUSINESS', { message: 'an address belongs to a BUSINESS profile', path: ['address'] })
+  .refine((body) => body.taxIdentity === undefined || body.type === 'BUSINESS', { message: 'a business type belongs to a BUSINESS profile', path: ['taxIdentity'] })
   .refine((body) => body.issuesInvoicesElsewhere !== true || body.type === 'BUSINESS', { message: 'only a BUSINESS profile issues its invoices in another system', path: ['issuesInvoicesElsewhere'] })
   .openapi('CreateProfileRequest');
 
@@ -2194,9 +2248,11 @@ export const UpdateProfileRequestSchema = z
     type: ProfileTypeSchema.optional(),
     /** MUT-1296: the business issues its invoices in another system. BUSINESS profiles only (409 NOT_BUSINESS). Additive since 1.316.0-mut1296. */
     issuesInvoicesElsewhere: z.boolean().optional(),
+    /** MUT-1468: a new bill's default due days, 0..365. BUSINESS profiles only (409 NOT_BUSINESS). Additive since 1.331.0-mut1468. */
+    billTermDays: z.number().int().min(0).max(365).optional(),
   })
   .strict()
-  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere' })
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere, billTermDays' })
   .openapi('UpdateProfileRequest');
 
 export const ProfileIdParamSchema = z.object({ profileId: z.string().uuid().openapi({ param: { name: 'profileId', in: 'path' } }) });
@@ -2955,6 +3011,8 @@ export const SelfServiceDoorsSchema = z
     emailReceipts: z.boolean().optional(),
     /** MUT-1064: the Books check is open to everyone (BOOKS_CHECK and BOOKS_CHECK_PUBLIC), so the website shows its block. Additive since 1.315.0-mut1064. */
     booksCheck: z.boolean().optional(),
+    /** MUT-1467 (ADR-470): the support desk is on (SUPPORT_DESK_ENABLED), so signed-out people can ask for help; the portal shows its signed-out Ask only then. Additive since 1.334.0-mut1467. */
+    support: z.boolean(),
     /**
      * MUT-1045 (ADR-378 §9): the phone must pass the portal's /device-check captcha before a create ask: DEVICE_SIGNUP and
      * DEVICE_SIGNUP_CAPTCHA are both on. Additive since 1.243.0-mut1045; a server without it means no captcha.
@@ -3544,13 +3602,16 @@ export const UpdateCustomerRequestSchema = z
 export const ProjectSchema = z
   .object({
     id: uuid,
-    customerId: uuid,
+    customerId: uuid.nullable().openapi({ description: 'MUT-1456 (ADR-475): null = a project with no customer (expenses and Received only). Never null in the default list (`kind=matters`), which is what Malafat and phone builds before projects read. Nullable since 1.329.0-mut1456.' }),
     name: z.string(),
-    currency: CurrencySchema,
+    currency: CurrencySchema.nullable().openapi({ description: "The fee currency (ADR-218 as amended by ADR-475); null until the project has a customer and fees. A project's figures are per currency (GET /v1/summaries/projects/{projectId} byCurrency). Nullable since 1.329.0-mut1456." }),
     /** Default VAT treatment for this project's items; null inherits the customer's. */
     vatTreatment: VatTreatmentSchema.nullable(),
     status: EntityStatusSchema,
     archivedAt: z.string().datetime().nullable(),
+    startOn: IsoDateSchema.nullable().openapi({ description: 'MUT-1456: informational; no entry joins by date. Additive since 1.329.0-mut1456.' }),
+    endOn: IsoDateSchema.nullable().openapi({ description: 'MUT-1456: informational, never before startOn. Additive since 1.329.0-mut1456.' }),
+    notes: z.string().nullable().openapi({ description: 'MUT-1456. Additive since 1.329.0-mut1456.' }),
     externalReference: ExternalReferenceSchema.nullable(),
     version: z.number().int().min(1),
     createdAt: z.string().datetime(),
@@ -3558,12 +3619,19 @@ export const ProjectSchema = z
   })
   .openapi('Project');
 
+const projectNotes = z.string().max(2000);
+
 export const CreateProjectRequestSchema = z
   .object({
-    customerId: uuid,
+    /** MUT-1456: optional for a person; required with an API key and on a profile Malafat writes (422 CUSTOMER_REQUIRED). */
+    customerId: uuid.optional(),
     name,
-    currency: CurrencySchema,
+    /** MUT-1456: optional; set it when the project has a customer and fees. Required with an API key. */
+    currency: CurrencySchema.optional(),
     vatTreatment: VatTreatmentSchema.optional(),
+    startOn: IsoDateSchema.optional(),
+    endOn: IsoDateSchema.optional(),
+    notes: projectNotes.optional(),
     externalReference: ExternalReferenceSchema.optional(),
   })
   .openapi('CreateProjectRequest');
@@ -3571,12 +3639,41 @@ export const CreateProjectRequestSchema = z
 export const UpdateProjectRequestSchema = z
   .object({
     name: name.optional(),
-    /** Accepted only while the project has no agreement (409 CURRENCY_LOCKED otherwise). */
-    currency: CurrencySchema.optional(),
+    /** Accepted only while the project has no agreement (409 CURRENCY_LOCKED otherwise). null clears it (a person, no fees yet). */
+    currency: CurrencySchema.nullable().optional(),
     vatTreatment: VatTreatmentSchema.nullable().optional(),
+    /** MUT-1456: null clears. */
+    startOn: IsoDateSchema.nullable().optional(),
+    endOn: IsoDateSchema.nullable().optional(),
+    notes: projectNotes.nullable().optional(),
   })
   .strict()
   .openapi('UpdateProjectRequest');
+
+/** MUT-1456 (ADR-475): entries to put on (or take off) a project; at least one id, 500 at most in all. */
+export const ProjectEntriesRequestSchema = z
+  .object({
+    expenseIds: z.array(uuid).max(500).optional(),
+    receivableIds: z.array(uuid).max(500).optional(),
+    paymentIds: z.array(uuid).max(500).optional(),
+  })
+  .strict()
+  .openapi('ProjectEntriesRequest');
+
+export const ProjectEntryChangeSchema = z
+  .object({ kind: z.enum(['expense', 'receivable', 'payment']), id: uuid, fromProjectId: uuid.nullable() })
+  .openapi('ProjectEntryChange');
+
+export const ProjectEntriesAddedSchema = z
+  .object({
+    added: z.number().int().openapi({ description: 'Entries that joined the project (moved ones included); entries already on it are not counted.' }),
+    moved: z.array(ProjectEntryChangeSchema).openapi({ description: 'Entries that were on another project, with that project, so a client can undo by putting them back.' }),
+  })
+  .openapi('ProjectEntriesAdded');
+
+export const ProjectEntriesRemovedSchema = z
+  .object({ removed: z.number().int().openapi({ description: 'Entries taken off the project; ids not on it are ignored.' }) })
+  .openapi('ProjectEntriesRemoved');
 
 const pageQuery = {
   limit: z.coerce.number().int().min(1).max(200).default(50).openapi({ description: 'Page size, 1–200.' }),
@@ -3593,6 +3690,11 @@ export const ListCustomersQuerySchema = z.object({
 export const ListProjectsQuerySchema = z.object({
   ...pageQuery,
   status: EntityStatusSchema.optional(),
+  /**
+   * MUT-1456 (ADR-475): matters (default) = projects with a customer and a currency, the list Malafat and phone builds
+   * before projects read; all = every project; no-customer = only projects with no customer.
+   */
+  kind: z.enum(['matters', 'all', 'no-customer']).default('matters').openapi({ description: 'MUT-1456: matters (default) = projects with a customer and a currency; all; no-customer. Additive since 1.329.0-mut1456.' }),
   customerId: uuid.optional(),
   currency: CurrencySchema.optional(),
   provider: ProviderSchema.default('MALAFAT'),
@@ -3737,6 +3839,8 @@ export const CONFLICT_REASONS = [
   // MUT-308 (ADR-360): bills. NOT_A_FIRM on a profile without firm features; BILL_HAS_PAYMENTS for a paid bill's money
   // or delete; POSTED_BY_BILL (details.billId) for an expense a bill payment posted.
   'NOT_A_FIRM',
+  // MUT-1448 (ADR-480): bills are on every business profile; a Personal profile answers NOT_A_BUSINESS.
+  'NOT_A_BUSINESS',
   'BILL_HAS_PAYMENTS',
   'POSTED_BY_BILL',
   'RECEIPT_NOT_READY',
@@ -4504,7 +4608,19 @@ export const ReconcileResponseSchema = z
 
 // ---- Milestone 4: payments, allocations, reversals, credits, operations ----
 
-export const PaymentMethodSchema = z.enum(['CASH', 'BANK']).openapi('PaymentMethod');
+// MUT-1448 (ADR-480): CARD and CHEQUE join CASH and BANK, for bill payments and income payments. Additive: a client that
+// sends only CASH or BANK is unchanged; a reader must accept a value it does not know. A cheque's own details (number,
+// bank, branch, maturity) arrive with MUT-1443; until then an issued receipt refuses a CHEQUE payment line.
+export const PaymentMethodSchema = z
+  .enum(['CASH', 'BANK', 'CARD', 'CHEQUE'])
+  .openapi('PaymentMethod', { description: 'How money moved. CARD and CHEQUE since 1.330.0-mut1448; readers accept values they do not know.' });
+
+/**
+ * MUT-1468: an expense's payment answer, the same values as PaymentMethod. Inline, not the registered component: a
+ * nullable ref would turn the shared PaymentMethod component itself nullable (the `terms` lesson). A card or account
+ * the payment names will be a sibling field (paymentAccountId), never a value here.
+ */
+const PaidWithSchema = z.enum(PaymentMethodSchema.options);
 
 // ---- MUT-478: the customer statement (ledger card) ----
 
@@ -4699,6 +4815,83 @@ export const AllocationPreviewResponseSchema = z
   })
   .openapi('AllocationPreviewResponse');
 
+// ---- MUT-1472 (epic MUT-1402, ADR-482): a profile's cards and bank accounts ----
+
+export const PaymentAccountKindSchema = z.enum(['CARD', 'BANK']).openapi('PaymentAccountKind', { description: 'MUT-1472: a card, or a bank account. Since 1.337.0-mut1472.' });
+
+const accountTail = z.string().regex(/^\d{4}$/).openapi({ description: 'The last 4 digits, never more.', example: '4417' });
+
+export const PaymentAccountSchema = z
+  .object({
+    id: uuid,
+    kind: PaymentAccountKindSchema,
+    label: z.string().nullable().openapi({ description: 'The person’s name for it (≤ 40, e.g. "Isracard business"); never holds an account number.' }),
+    tail: accountTail,
+    bankCode: z.string().nullable().openapi({ description: 'BANK only: the Israeli bank code (e.g. "12" Hapoalim). Null on a card or when not given.' }),
+    currency: CurrencySchema.nullable(),
+    isDefault: z.boolean().openapi({ description: 'The kind’s default: a new payment by this kind with no account named takes it. At most one per kind.' }),
+    archived: z.boolean().openapi({ description: 'Removed from the picker; rows that name it keep reading it.' }),
+    version: z.number().int(),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .openapi('PaymentAccount', { description: 'MUT-1472: one of the profile’s cards or bank accounts, known only by its last 4 digits (no full number, expiry or CVV exists). Since 1.337.0-mut1472.' });
+
+export const PaymentAccountListSchema = z.object({ items: z.array(PaymentAccountSchema) }).openapi('PaymentAccountList');
+
+/** What an expense, a bill payment, an income payment or a statement read shows of the account it names. */
+export const PaymentAccountSummarySchema = z
+  .object({ id: uuid, kind: PaymentAccountKindSchema, tail: accountTail, label: z.string().nullable() })
+  .openapi('PaymentAccountSummary', { description: 'MUT-1472: the account a row names (archived ones too). Since 1.337.0-mut1472.' });
+
+export const ListPaymentAccountsQuerySchema = z.object({
+  includeArchived: z.enum(['true', 'false']).optional(),
+  kind: PaymentAccountKindSchema.optional(),
+});
+export const PaymentAccountIdParamSchema = z.object({ paymentAccountId: uuid.openapi({ param: { name: 'paymentAccountId', in: 'path' } }) });
+
+/** Long enough that a pasted full number reaches the server's own check (422 LOOKS_LIKE_ACCOUNT_NUMBER), never echoed. */
+const accountTailInput = z.string().max(64).openapi({ description: 'Exactly the last 4 digits. More digits answer 422 VALIDATION_FAILED reason LOOKS_LIKE_ACCOUNT_NUMBER; anything else TAIL_INVALID.', example: '4417' });
+const accountLabelInput = z.string().max(200).openapi({ description: 'Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none.' });
+const bankCodeInput = z.string().max(8).openapi({ description: 'BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none.' });
+
+export const CreatePaymentAccountRequestSchema = z
+  .object({
+    kind: PaymentAccountKindSchema,
+    tail: accountTailInput,
+    label: accountLabelInput.nullable().optional(),
+    bankCode: bankCodeInput.nullable().optional(),
+    currency: CurrencySchema.nullable().optional(),
+    isDefault: z.boolean().optional().openapi({ description: 'True makes it the kind’s default (the earlier default stops being one). The kind’s first account becomes its default when this is absent.' }),
+  })
+  .strict()
+  .openapi('CreatePaymentAccountRequest');
+
+export const UpdatePaymentAccountRequestSchema = z
+  .object({
+    label: accountLabelInput.nullable().optional(),
+    bankCode: bankCodeInput.nullable().optional(),
+    currency: CurrencySchema.nullable().optional(),
+    isDefault: z.boolean().optional(),
+    archived: z.boolean().optional().openapi({ description: 'True archives it (it also stops being the default); false restores it (409 DUPLICATE_ACCOUNT when a live twin exists).' }),
+  })
+  .strict()
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of label, bankCode, currency, isDefault, archived' })
+  .openapi('UpdatePaymentAccountRequest', { description: 'Kind and tail never change: a different card is a new account.' });
+
+/** MUT-1472 (Basel, 2026-12-08, "As last time"): how this vendor was paid last. */
+export const VendorLastPaymentSchema = z
+  .object({
+    paidWith: z.enum(['CASH', 'BANK', 'CARD', 'CHEQUE']).nullable(),
+    paymentAccountId: uuid.nullable().openapi({ description: 'Null when the last answer named no account, or the account is archived now.' }),
+    paymentAccount: PaymentAccountSummarySchema.nullable(),
+  })
+  .openapi('VendorLastPayment', { description: 'MUT-1472: the newest expense (bill payments post one) of this vendor with a payment answer; both null when none. Clients pre-select it before the kind’s default. Since 1.337.0-mut1472.' });
+export const VendorIdPathSchema = z.object({ vendorId: uuid.openapi({ param: { name: 'vendorId', in: 'path' } }) });
+
+/** The field every write that names an account takes. */
+export const paymentAccountIdInput = uuid.nullable().optional();
+
 export const CreatePaymentRequestSchema = z
   .object({
     customerId: uuid,
@@ -4718,6 +4911,7 @@ export const CreatePaymentRequestSchema = z
     replacesPaymentId: uuid.optional(),
     allocations: z.array(AllocationRequestSchema).max(200),
     previewToken: z.string().length(64),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1472: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472.' }),
   })
   .openapi('CreatePaymentRequest');
 
@@ -4750,6 +4944,8 @@ export const PaymentSchema = z
     allocationState: AllocationStateSchema,
     receivedOn: IsoDateSchema,
     method: PaymentMethodSchema,
+    paymentAccountId: uuid.nullable().openapi({ description: 'MUT-1472: the bank account the money went into; null = none named. Since 1.337.0-mut1472.' }),
+    paymentAccount: PaymentAccountSummarySchema.nullable().optional().openapi({ description: 'MUT-1472: that account (archived ones too). Sent by the /v1/payments routes; absent where a payment is embedded in another answer (resolve paymentAccountId from GET /v1/payment-accounts). Since 1.337.0-mut1472.' }),
     reference: z.string().nullable(),
     /** MUT-481: the legal receipt's number; null when none was given, and always on person-made payments. */
     receiptNumber: z.string().nullable(),
@@ -4905,6 +5101,7 @@ export const CreateIncomeRequestSchema = z
     dueDate: IsoDateSchema.optional(),
     /** `received` only; defaults CASH. */
     method: PaymentMethodSchema.optional(),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1472: `received` only: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. Since 1.337.0-mut1472.' }),
     captureSource: CaptureSourceSchema.optional(),
     /** MUT-339 (S4): when the phone saved it; the server keeps it as when it was logged, clamped to the last 48 hours. */
     capturedAt: z.string().datetime({ offset: true }).optional().openapi({ description: 'When the phone saved it (ISO 8601). Kept as when it was logged, clamped to [now − 48 h, now]; absent means now.' }),
@@ -4934,6 +5131,7 @@ export const IncomeResponseSchema = z
     reversalReasonCode: CreditReasonCodeSchema.nullable().optional(),
     /** MUT-453: `owed` only, what was credited off it ("0.00" when nothing); null for `received`. Optional: an Idempotency-Key replay stored before 1.77.0 has none. */
     credited: AmountSchema.nullable().optional(),
+    paymentAccountId: uuid.nullable().optional().openapi({ description: 'MUT-1472: `received` only, the bank account the money went into; null for `owed` or none named. Optional: a replay stored before 1.337.0 has none. Since 1.337.0-mut1472.' }),
   })
   .openapi('IncomeResponse');
 
@@ -4949,10 +5147,24 @@ export const IncomeCaptureResponseSchema = IncomeResponseSchema.extend({
 export const IncomeIdParamSchema = z.object({ incomeId: uuid });
 
 /** MUT-223: date only (amount, client, matter and note edits are out of scope). */
-export const UpdateIncomeRequestSchema = z.object({ occurredOn: IncomeMoneyDateSchema }).strict().openapi('UpdateIncomeRequest');
+export const UpdateIncomeRequestSchema = z
+  .object({
+    occurredOn: IncomeMoneyDateSchema.optional(),
+    paymentAccountId: uuid.nullable().optional().openapi({ description: 'MUT-1472: `received` only: the bank account it went into (null names none); must fit the payment\'s method (422 ACCOUNT_KIND_MISMATCH). Since 1.337.0-mut1472.' }),
+  })
+  .strict()
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send occurredOn or paymentAccountId' })
+  .openapi('UpdateIncomeRequest', { description: 'MUT-223: the date; MUT-1472: the bank account (occurredOn optional since 1.337.0-mut1472).' });
 
 /** MUT-223: date only; allocations are never touched. */
-export const UpdatePaymentRequestSchema = z.object({ receivedOn: PastMoneyDateSchema }).strict().openapi('UpdatePaymentRequest');
+export const UpdatePaymentRequestSchema = z
+  .object({
+    receivedOn: PastMoneyDateSchema.optional(),
+    paymentAccountId: uuid.nullable().optional().openapi({ description: 'MUT-1472: the bank account it went into (null names none); must fit the method (422 ACCOUNT_KIND_MISMATCH). Since 1.337.0-mut1472.' }),
+  })
+  .strict()
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send receivedOn or paymentAccountId' })
+  .openapi('UpdatePaymentRequest', { description: 'MUT-223: the date; MUT-1472: the bank account (receivedOn optional since 1.337.0-mut1472).' });
 
 export const SettleReceivableRequestSchema = z
   .object({
@@ -4962,6 +5174,7 @@ export const SettleReceivableRequestSchema = z
     paidAt: PastMoneyDateSchema.optional(),
     method: PaymentMethodSchema.optional(),
     captureSource: CaptureSourceSchema.optional(),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476.' }),
   })
   .strict()
   .openapi('SettleReceivableRequest');
@@ -4969,7 +5182,7 @@ export const SettleReceivableRequestSchema = z
 export const SettleReceivableResponseSchema = z.object({ receivable: ReceivableSchema, payment: PaymentSchema }).openapi('SettleReceivableResponse');
 
 /** MUT-661 (ADR-280): a payment against an Owed, and (on by default) the document that goes with it in the same step. */
-export const SettleAndIssueRequestSchema = SettleReceivableRequestSchema.extend({
+export const SettleAndIssueRequestSchema = SettleReceivableRequestSchema.omit({ paymentAccountId: true }).extend({
   issue: z.boolean().optional().openapi({ description: 'Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue.' }),
 })
   .strict()
@@ -4989,6 +5202,7 @@ export const SettleBatchRequestSchema = z
     paidAt: PastMoneyDateSchema.optional(),
     method: PaymentMethodSchema.optional(),
     captureSource: CaptureSourceSchema.optional(),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476.' }),
     issue: z.boolean().optional().openapi({ description: 'Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue.' }),
   })
   .strict()
@@ -5223,7 +5437,23 @@ export const CustomerSummarySchema = z
   .object({ customerId: uuid, asOf: IsoDateSchema, lastPaymentOn: IsoDateSchema.nullable(), currencies: z.array(CustomerCurrencySummarySchema) })
   .openapi('CustomerSummary');
 
-export const ProjectSummaryResponseSchema = ProjectSummarySchema.extend({ asOf: IsoDateSchema }).openapi('ProjectSummaryResponse');
+/** MUT-1456 (ADR-475): one currency of a project's figures (projects/figures.ts). */
+export const ProjectCurrencyFiguresSchema = z
+  .object({
+    currency: CurrencySchema,
+    income: AmountSchema.nullable().openapi({ description: 'Billed Owed net of credits, plus the part of its Received no Owed holds; null where the currency has neither (show Expenses only).' }),
+    expenses: AmountSchema.openapi({ description: 'Approved expenses.' }),
+    left: AmountSchema.nullable().openapi({ description: 'income − expenses; null with income.' }),
+    owed: AmountSchema.openapi({ description: 'Owed still outstanding.' }),
+  })
+  .openapi('ProjectCurrencyFigures');
+
+export const ProjectSummaryResponseSchema = ProjectSummarySchema.extend({
+  asOf: IsoDateSchema,
+  byCurrency: z.array(ProjectCurrencyFiguresSchema).optional().openapi({
+    description: 'MUT-1456 (ADR-475): one block per currency the project\'s entries use, sorted by currency, never summed. Only for a person (it counts expenses, which an API key never reads) and only while PROJECTS_V2 is on; absent otherwise. The other figures here stay as they were for Malafat and phone builds before projects, in one currency. Additive since 1.329.0-mut1456.',
+  }),
+}).openapi('ProjectSummaryResponse');
 
 export const SummaryCurrencyQuerySchema = z.object({ currency: CurrencySchema.optional() });
 
@@ -5378,6 +5608,9 @@ export const ExpenseSchema = z
       .object({ billId: uuid, billPaymentId: uuid })
       .nullable()
       .openapi({ description: 'MUT-308 (D7): set when a bill payment posted this expense ("From bill …"). Such an expense is read-only: PATCH, DELETE and move answer 409 CONFLICT, details { reason: POSTED_BY_BILL, billId }; reverse the bill payment instead. Null otherwise. Since 1.222.0-mut665.' }),
+    paidWith: PaidWithSchema.nullable().openapi({ description: "MUT-1468: how it was paid (CASH, BANK, CARD, CHEQUE); null = not answered. A bill payment's expense reads its payment's method. Since 1.331.0-mut1468." }),
+    paymentAccountId: uuid.nullable().openapi({ description: "MUT-1472: the card (CARD) or bank account (BANK) that paid; null = none named. A bill payment's expense reads its payment's; a statement's reads the statement's. Since 1.337.0-mut1472." }),
+    paymentAccount: PaymentAccountSummarySchema.nullable().optional().openapi({ description: 'MUT-1472: that account (archived ones too). Sent by the /v1/expenses routes; absent where an expense is embedded in another answer (resolve paymentAccountId from GET /v1/payment-accounts). Since 1.337.0-mut1472.' }),
     version: z.number().int(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
@@ -5515,11 +5748,11 @@ export const VendorSuggestionListSchema = z.object({ items: z.array(VendorSugges
 /** MUT-303: one receipt as GET /v1/receipts/{id} returns it: the receipt and its vendor's defaults (D6). */
 // ---- MUT-1060 (epic MUT-1055, ADR-432): the books check ----
 
-export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7']).openapi('BooksCheckRule', {
-  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality',
+export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R9']).openapi('BooksCheckRule', {
+  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409)',
 });
 export const BooksCheckActionSchema = z
-  .enum(['DELETE_COPY', 'FILE_TOGETHER', 'REVIEW', 'ADD_RECEIPT', 'FILE_ONTO', 'DELETE_EXTRA', 'SET_FIELD', 'OPEN_EXPENSE'])
+  .enum(['DELETE_COPY', 'FILE_TOGETHER', 'REVIEW', 'ADD_RECEIPT', 'FILE_ONTO', 'DELETE_EXTRA', 'SET_FIELD', 'OPEN_EXPENSE', 'OPEN_BUSINESS_DETAILS'])
   .openapi('BooksCheckAction');
 export const BooksCheckCandidateSchema = z
   .object({ expenseId: z.string().uuid(), score: z.number(), amountMatch: z.enum(['exact', 'conversion', 'notes', 'slip', 'fx']) })
@@ -5611,6 +5844,8 @@ export const CreateExpenseRequestSchema = z
     vat: ExpenseVatInputSchema.nullable().optional().openapi({ description: 'MUT-302: the VAT inside the amount. Absent or null records none. Since 1.92.0-mut302.' }),
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557.' }),
     occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059.' }),
+    paidWith: PaidWithSchema.nullable().optional().openapi({ description: 'MUT-1468: how it was paid. Absent or null records no answer. Since 1.331.0-mut1468.' }),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: "MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH, CHEQUE and no answer take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472." }),
   })
   .strict()
   .openapi('CreateExpenseRequest');
@@ -5644,6 +5879,8 @@ export const UpdateExpenseRequestSchema = z
     vat: ExpenseVatInputSchema.nullable().optional().openapi({ description: 'MUT-302: absent keeps the treatment and rate (re-split when the amount changes); null clears it; an object sets it, split from the amount sent or the row\'s own. Since 1.92.0-mut302.' }),
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent keeps it; null clears it. Since 1.106.0-mut557.' }),
     occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: absent keeps it; null clears it; HH:MM sets it. Since 1.247.0-mut1059.' }),
+    paidWith: PaidWithSchema.nullable().optional().openapi({ description: 'MUT-1468: how it was paid; absent keeps it, null clears it. A PATCH with only paidWith (and paymentAccountId) is accepted in a closed month (it changes no money). Since 1.331.0-mut1468.' }),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: "MUT-1472: absent keeps it (a paidWith change with no account moves to the new kind's default, or none); null clears it; an id must fit paidWith (422 ACCOUNT_KIND_MISMATCH). Since 1.337.0-mut1472." }),
   })
   .strict()
   .openapi('UpdateExpenseRequest');
@@ -7011,7 +7248,7 @@ export const IssueDocumentRequestSchema = z
           'MUT-643 (ADR-276): a credit note reaching past what is still owed into what the client already paid says what happens to that part (the preview\'s `creditNote.paid`). KEEP leaves it with the client as unallocated money; REFUND records it going back (not before the credit note\'s date). Without it such a credit note is 422 ORIGINAL_PAID with `details.paid`. Only on a credit note. Since 1.137.0-mut643.',
       }),
     appliesToDocumentId: uuid.optional().openapi({ description: 'A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted).' }),
-    payment: z.object({ method: z.enum(['CASH', 'BANK']), reference: z.string().max(100).nullable().optional(), receivedOn: IsoDateSchema }).optional().openapi({ description: 'An invoice-receipt or a receipt: how the money came in' }),
+    payment: z.object({ method: PaymentMethodSchema, reference: z.string().max(100).nullable().optional(), receivedOn: IsoDateSchema }).optional().openapi({ description: 'An invoice-receipt or a receipt: how the money came in. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED until a cheque carries its number, bank, branch and maturity date (MUT-1443).' }),
     discount: AmountSchema.optional().openapi({ description: 'A discount on the whole document, in the document\'s terms (VAT included or not)' }),
     pricesIncludeVat: z.boolean().optional().openapi({ description: 'V1-a: whether the prices typed include VAT; default from the business details' }),
     fromEntry: z
@@ -7234,6 +7471,7 @@ export const ApplyPaymentRequestSchema = z
       .min(1)
       .max(200)
       .openapi({ description: 'The entries and how much of the payment goes to each, in the payment’s currency; together no more than what is unallocated (the rest stays unallocated). No entry twice.' }),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into. Absent keeps the one it has; null clears it; an id must fit the payment’s method (422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND), checked before anything is applied. Since 1.338.0-mut1476.' }),
     issue: z.boolean().optional().openapi({ description: 'Issue each entry’s document in the same step (default true, where invoicing is on and the money has no document yet).' }),
   })
   .strict()
@@ -7591,7 +7829,7 @@ export const PromptStateSchema = z
   .object({
     timesShown: z.number().int(),
     hiddenUntil: z.string().datetime().nullable(),
-    lastAnswer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored']).nullable(),
+    lastAnswer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'undo']).nullable(),
     stoppedAt: z.string().datetime().nullable(),
     /** Show it now: not stopped, a show left, and not hidden. */
     due: z.boolean(),
@@ -7619,7 +7857,7 @@ export const NextPromptResponseSchema = z
   .object({
     prompt: z
       .object({
-        id: z.enum(['scan', 'bankTexts', 'portal']).openapi({ description: 'Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only).' }),
+        id: z.enum(FEATURE_PROMPT_IDS).openapi({ description: 'Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only). This route returns only scan, bankTexts and portal; the other ids come through GET /v1/me/moments/next (MUT-1209, since 1.341.0-mut1209).' }),
         key: z.string().openapi({ description: 'The prompt key to answer on POST /v1/me/prompts/{key}/answer: feature.<id>. Show me how = accept, Not now = stop.', example: 'feature.scan' }),
         guideId: z.string().nullable().openapi({ description: 'The guide Show me how opens, when one exists; null = show the tip without Show me how.' }),
       })
@@ -7630,8 +7868,8 @@ export const NextPromptResponseSchema = z
 export const PromptKeyParamSchema = z.object({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'notifications' }) });
 export const ProfilePromptKeyParamSchema = ProfileIdParamSchema.extend({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'inviteAccountant' }) });
 export const AnswerPromptRequestSchema = z
-  .object({ answer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored']) })
-  .openapi('AnswerPromptRequest', { description: 'later hides it for the key\'s days; accept and stop end it; keep, fewer and turn_off answer a back-off line. ignored (MUT-1224, any key): closed without touching it; hides it 3 days without using a show, a second ignored ends it.' });
+  .object({ answer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'undo']) })
+  .openapi('AnswerPromptRequest', { description: 'later hides it for the key\'s days; accept and stop end it; keep, fewer and turn_off answer a back-off line. ignored (MUT-1224, any key): closed without touching it; hides it 3 days without using a show, a second ignored ends it. undo (MUT-1432, emptyGuide.<page> only): clears that key\'s stop.' });
 
 const PeriodCountsSchema = z.object({
   expenses: z.number().int(),
@@ -7751,6 +7989,9 @@ export const DailyCheckinSweepSummarySchema = z
   .object({ looked: z.number().int(), due: z.number().int(), sent: z.number().int(), skipped: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })
   .openapi('DailyCheckinSweepSummary');
 
+/** MUT-1374: what the support desk's sweep did: nudges sent at each stage and threads purged. */
+export const SupportSweepSummarySchema = z.object({ nudgedDueSoon: z.number().int(), nudgedLate: z.number().int(), purged: z.number().int() }).openapi('SupportSweepSummary');
+
 export const VatPeriodSweepSummarySchema = z
   .object({ looked: z.number().int(), announced: z.number().int(), followUps: z.number().int(), digests: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })
   .openapi('VatPeriodSweepSummary');
@@ -7759,7 +8000,7 @@ export const VatPeriodSweepSummarySchema = z
 // ---- MUT-308 (ADR-360): vendor bills, bill payments, payables -------------------------------------------------
 
 const billText = (max: number) => z.string().max(max);
-const BILL_FIRM_ONLY = 'Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.';
+const BILL_BUSINESS_ONLY = 'Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.';
 
 export const BillStatusSchema = z.enum(['OPEN', 'SETTLED']).openapi('BillStatus');
 export const BillPaymentStateSchema = z.enum(['UNPAID', 'PARTIAL', 'SETTLED']).openapi('BillPaymentState');
@@ -7782,6 +8023,7 @@ export const BillSchema = z
     daysOverdue: z.number().int().nonnegative(),
     title: z.string().nullable(),
     reference: z.string().nullable().openapi({ description: 'The vendor\'s own invoice number' }),
+    allocationNumber: z.string().regex(/^\d{9}$/).nullable().openapi({ description: 'MUT-1468: the supplier invoice\'s allocation number (מספר הקצאה), brought by an expense made into this bill; every payment\'s expense carries it. Null = none. Since 1.331.0-mut1468.' }),
     notes: z.string().nullable(),
     categoryId: uuid.nullable(),
     receiptIds: z.array(uuid),
@@ -7834,6 +8076,15 @@ export const CreateBillRequestSchema = z
   .strict()
   .openapi('CreateBillRequest');
 
+/** MUT-1468 (epic MUT-1402): "Not paid yet" on an expense already logged. */
+export const MakeBillFromExpenseRequestSchema = z
+  .object({
+    dueDate: IsoDateSchema.openapi({ description: "On or after the expense's date (422 DUE_BEFORE_ISSUE). Clients default it to the date plus the profile's billTermDays." }),
+    reference: billText(120).nullable().optional().openapi({ description: "The vendor's own invoice number" }),
+  })
+  .strict()
+  .openapi('MakeBillFromExpenseRequest');
+
 export const UpdateBillRequestSchema = z
   .object({
     vendor: billBody.vendor.optional(),
@@ -7881,6 +8132,8 @@ export const BillPaymentSchema = z
     amount: AmountSchema,
     paidOn: IsoDateSchema,
     method: PaymentMethodSchema,
+    paymentAccountId: uuid.nullable().openapi({ description: 'MUT-1472: the card or bank account it was paid from; its expenses carry it. Since 1.337.0-mut1472.' }),
+    paymentAccount: PaymentAccountSummarySchema.nullable().optional().openapi({ description: 'MUT-1472: that account (archived ones too); absent where resolved elsewhere. Since 1.337.0-mut1472.' }),
     reference: z.string().nullable(),
     notes: z.string().nullable(),
     status: PaymentStatusSchema,
@@ -7893,6 +8146,18 @@ export const BillPaymentSchema = z
     updatedAt: z.string().datetime(),
   })
   .openapi('BillPayment');
+
+/** MUT-1448 (ADR-480): what POST /v1/bill-payments answers: the payment, and the posted expenses that still need their receipt. */
+export const RecordedBillPaymentSchema = BillPaymentSchema.extend({
+  receiptAsk: z
+    .object({
+      expenseIds: z.array(uuid).openapi({ description: 'The expenses this payment posted that have no receipt attached and are not marked No receipt. Empty when none.' }),
+    })
+    .openapi({
+      description:
+        'MUT-1448: paying a bill asks for its receipt (קבלה). The client offers Add the receipt (scan, upload, later) for these expenses: attach with the receipts path (target {kind:"expense"}); later leaves them on Needs receipt. The bill\'s own document never counts. Since 1.330.0-mut1448.',
+    }),
+}).openapi('RecordedBillPayment');
 
 export const BillPaymentPageSchema = z.object({ items: z.array(BillPaymentSchema), nextCursor: z.string().nullable() }).openapi('BillPaymentPage');
 
@@ -7911,6 +8176,7 @@ export const CreateBillPaymentRequestSchema = z
       .optional()
       .openapi({ description: 'Where the money goes; must add up to amount. Send this or vendorId (422 ALLOCATIONS_OR_VENDOR)' }),
     vendorId: uuid.optional().openapi({ description: 'Pay this vendor\'s open bills in the currency, oldest due first' }),
+    paymentAccountId: paymentAccountIdInput.openapi({ description: "MUT-1472: the card (CARD) or bank account (BANK) it was paid from. Absent takes the kind's default; null names none; CASH and CHEQUE take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472." }),
   })
   .strict()
   .openapi('CreateBillPaymentRequest');
@@ -7946,7 +8212,7 @@ export const PayablesSummarySchema = z
   })
   .openapi('PayablesSummary');
 
-export const BILLS_DESCRIPTION = BILL_FIRM_ONLY;
+export const BILLS_DESCRIPTION = BILL_BUSINESS_ONLY;
 
 // ---- MUT-580 (epic MUT-579, ADR-374): partner links and referrals ----------------------------------------------------
 

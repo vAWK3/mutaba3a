@@ -14,6 +14,7 @@ import { RecoverPage } from './pages/auth/RecoverPage';
 import { CarryOverPage } from './pages/carry-over/CarryOverPage';
 import { ReceivePage } from './pages/carry-over/ReceivePage';
 import { AuthGate, CaptureRedirect, HomeRedirect, ProfileLayout, RedirectToSignIn } from './session/AuthGate';
+import { SupportLinkRedirect } from './support/SupportLinkRedirect';
 import { useIsLocalMode, useMode } from './session/mode';
 import { WelcomePage } from './pages/auth/WelcomePage';
 import { SessionBridge } from './session/SessionBridge';
@@ -21,8 +22,8 @@ import { useLocalStop } from './session/localStop';
 import { ReloadToContinue } from './pages/auth/BootScreens';
 import { CrashCard } from './components/QueryView';
 import { reportBoundaryError } from './observability/errorReporting';
-import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseInvoicesPage, parseOverview, parseBillsPage, parsePaymentsPage, parseReceiptReview, parseReceiptsPage, parseReceivablesPage, parseReports, pickShellOverlay } from './data/filters';
-import { OverviewPage } from './pages/views/OverviewPage';
+import { legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay } from './data/filters';
+import { IncomePage } from './pages/income/IncomePage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
 import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
 import { HomePage } from './pages/views/HomePage';
@@ -31,26 +32,20 @@ import { GlancePage } from './pages/views/GlancePage';
 import { glanceShellProfile } from './data/verdict';
 import { ClientsPage } from './pages/views/ClientsPage';
 import { ClientDetailPage } from './pages/views/ClientDetailPage';
-import { ReceivablesPage } from './pages/views/ReceivablesList';
-import { PaymentsPage } from './pages/views/PaymentsList';
 import { DocumentsPage } from './pages/views/DocumentsList';
-import { ExpensesPage } from './pages/views/ExpensesList';
+import { ExpensesPage } from './pages/expenses/ExpensesPage';
 import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
-import { ReceiptsGallery } from './pages/views/ReceiptsGallery';
 import { BooksCheckPage, ClientBooksCheckPage } from './pages/check/BooksCheckPage';
-import { NeedsReceiptPage } from './pages/statements/NeedsReceiptPage';
 import { StatementPage } from './pages/statements/StatementPage';
 import { StatementsPage } from './pages/statements/StatementsPage';
-import { BillsPage } from './pages/views/BillsList';
 import { ApprovalQueuePage } from './pages/views/ApprovalQueue';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { YouPage } from './pages/you/YouPage';
 import { InvoicingSetupPage } from './pages/invoicing/InvoicingSetupPage';
 import { parseSetupStepSearch } from './components/setupHint';
-import { IssuedDocumentPage, IssuedDocumentsPage } from './pages/views/IssuedDocuments';
-import { DocumentsDuePage } from './pages/views/DocumentsDuePage';
+import { IssuedDocumentPage } from './pages/views/IssuedDocuments';
 import { EmployeesPage } from './pages/employees/EmployeesPage';
 import { parseEmployeesSearch } from './pages/employees/employeeRules';
 import { SharingPage } from './pages/sharing/SharingPage';
@@ -92,6 +87,8 @@ import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
 import { OperatorPilotEndingPage } from './pages/operator/OperatorPilotEndingPage';
 import { OperatorMomentsPage } from './pages/operator/OperatorMomentsPage';
 import { OperatorProductNews } from './pages/operator/OperatorProductNews';
+import { OperatorSupportPage } from './pages/operator/OperatorSupportPage';
+import type { SupportQueueFilter } from './data/operatorSupportQueries';
 
 /** MUT-757: Accounts' address: the search text and the Pilot filter. */
 function operatorAccountsSearch(q: string, pilot: boolean): { q?: string; pilot?: 1 } {
@@ -279,14 +276,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** Owed's overview (MUT-424), at `/owed` since MUT-657 gave home the bare path. */
-  const overviewRoute = createRoute({
+  /**
+   * MUT-1413: Income, one page at `/owed` (Owed's overview lived here since MUT-657). Owed · Received · To issue ·
+   * Documents are its views, `?view=`; the old addresses below redirect to them.
+   */
+  const incomeRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
     path: '/owed',
-    validateSearch: parseOverview,
-    component: function Overview() {
-      return <OverviewPage filters={omitShellOverlay(overviewRoute.useSearch())} setFilters={useReplaceSearch()} />;
+    validateSearch: parseIncomePage,
+    component: function Income() {
+      return <IncomePage search={omitShellOverlay(incomeRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
 
@@ -336,25 +336,21 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  const receivablesRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/receivables',
-    validateSearch: parseReceivablesPage,
-    component: function Receivables() {
-      return <ReceivablesPage search={omitShellOverlay(receivablesRoute.useSearch())} setSearch={useReplaceSearch()} />;
-    },
-  });
-
-  const paymentsRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/payments',
-    validateSearch: parsePaymentsPage,
-    component: function Payments() {
-      return <PaymentsPage search={omitShellOverlay(paymentsRoute.useSearch())} setSearch={useReplaceSearch()} />;
-    },
-  });
+  /**
+   * MUT-1413 (ADR-192 E1): Receivables, Payments, Issued and To issue are Income's views now. Their old addresses (the phone's
+   * links, mail, bookmarks) go on to the view with the search they came with, no history entry of their own.
+   */
+  const incomeViewRedirect = (path: string, view: IncomeView) =>
+    createRoute({
+      getParentRoute: () => profileRoute,
+      path,
+      beforeLoad: ({ location, params }) => {
+        const raw = location.search as Raw;
+        throw redirect({ to: '/p/$profileId/owed', params, search: { ...pickShellOverlay(raw), ...parseIncomePage({ ...raw, view }) } as never, replace: true });
+      },
+    });
+  const receivablesRoute = incomeViewRedirect('/receivables', 'owed');
+  const paymentsRoute = incomeViewRedirect('/payments', 'received');
 
   const documentsRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -366,16 +362,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** MUT-570: issued documents, a tab of Documents where issuing is on for the profile. */
-  const issuedRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/documents/issued',
-    validateSearch: (raw: Raw) => pickShellOverlay(raw),
-    component: function Issued() {
-      return <IssuedDocumentsPage profile={useProfile()} />;
-    },
-  });
+  /** MUT-570: issued documents, now Income's Documents view (MUT-1413). */
+  const issuedRoute = incomeViewRedirect('/documents/issued', 'documents');
 
   const issuedDocumentRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -388,26 +376,31 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** MUT-660: documents due, a tab of Documents where issuing is on for the profile. */
-  const toIssueRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/documents/to-issue',
-    validateSearch: (raw: Raw) => pickShellOverlay(raw),
-    component: function ToIssue() {
-      return <DocumentsDuePage profile={useProfile()} />;
-    },
-  });
+  /** MUT-660: documents due, now Income's To issue view (MUT-1413). */
+  const toIssueRoute = incomeViewRedirect('/documents/to-issue', 'to-issue');
 
+  /**
+   * MUT-1418: Expenses, one page. To review · Bills · Receipts · Needs receipt are its views, `?view=`; the old Receipts,
+   * Bills and Needs receipt addresses below redirect to them with their search kept (ADR-192 E1).
+   */
   const expensesRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
     path: '/expenses',
-    validateSearch: parseExpensesPage,
+    validateSearch: parseExpensesViewPage,
     component: function Expenses() {
-      return <ExpensesPage filters={omitShellOverlay(expensesRoute.useSearch())} setFilters={useReplaceSearch()} />;
+      return <ExpensesPage search={omitShellOverlay(expensesRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
+  const expenseViewRedirect = (path: string, view: ExpenseView) =>
+    createRoute({
+      getParentRoute: () => profileRoute,
+      path,
+      beforeLoad: ({ location, params }) => {
+        const raw = location.search as Raw;
+        throw redirect({ to: '/p/$profileId/expenses', params, search: { ...pickShellOverlay(raw), ...parseExpensesViewPage({ ...raw, view }) } as never, replace: true });
+      },
+    });
 
   /** Expenses › Groups (MUT-268, 1A): a tab inside Expenses, so the pill's Spent stays lit. */
   const groupsRoute = createRoute({
@@ -432,16 +425,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** Expenses › Receipts (MUT-260 D1): the library's gallery, a tab inside Expenses like Groups. */
-  const receiptsRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/expenses/receipts',
-    validateSearch: parseReceiptsPage,
-    component: function Receipts() {
-      return <ReceiptsGallery search={omitShellOverlay(receiptsRoute.useSearch())} setSearch={useReplaceSearch()} />;
-    },
-  });
+  /** Expenses › Receipts (MUT-260 D1): now Expenses' To review view (MUT-1418). */
+  const receiptsRoute = expenseViewRedirect('/expenses/receipts', 'review');
 
   /** MUT-1062 (epic MUT-1055): Spent › Books check, a tab after Receipts. The page sends the person to Receipts when the check isn't theirs. */
   const booksCheckRoute = createRoute({
@@ -473,16 +458,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** Spent › Bills (MUT-309, ADR-360): a tab inside Expenses like Groups and Receipts, so the pill's Spent stays lit. */
-  const billsRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/expenses/bills',
-    validateSearch: parseBillsPage,
-    component: function Bills() {
-      return <BillsPage search={omitShellOverlay(billsRoute.useSearch())} setSearch={useReplaceSearch()} />;
-    },
-  });
+  /** Spent › Bills (MUT-309, ADR-360): now Expenses' Bills view (MUT-1418). */
+  const billsRoute = expenseViewRedirect('/expenses/bills', 'bills');
 
   /** Spent › Statements and its statement page, and Spent › Needs receipt (MUT-793, MUT-794, epic MUT-790). */
   const statementsRoute = createRoute({
@@ -506,15 +483,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  const needsReceiptRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/expenses/needs-receipt',
-    validateSearch: (raw: Raw) => pickShellOverlay(raw),
-    component: function NeedsReceipt() {
-      return <NeedsReceiptPage />;
-    },
-  });
+  const needsReceiptRoute = expenseViewRedirect('/expenses/needs-receipt', 'needs');
 
   const conversionsRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -646,6 +615,19 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
           <AccountantMessagesPage id={messageRoute.useParams().id} />
         </HostedShell>
       );
+    },
+  });
+
+  /**
+   * MUT-1384 (AC15, ADR-476 §9): the support mail's link. Signed in it opens the person's first profile's Home with the
+   * thread drawer (`?thread=`), or You › Help without a profile; the drawer itself sends an id that isn't theirs to
+   * Your questions. Signed out, the gate signs in first and comes back here.
+   */
+  const supportLinkRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    path: '/support/$threadId',
+    component: function SupportLink() {
+      return <SupportLinkRedirect threadId={supportLinkRoute.useParams().threadId} />;
     },
   });
 
@@ -879,6 +861,57 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: () => <OperatorPage>{() => <OperatorMomentsPage />}</OperatorPage>,
   });
 
+  /**
+   * MUT-1385 (S1d, epic MUT-1238): Operator › Messages, the support desk. `?filter=` (mine, unassigned, p1), `?status=closed`
+   * and `?settings=1` (Desk settings) live in the address; `/operator/support/<id>` (the alert and nudge mails' link)
+   * opens that thread as a drawer over the queue. The desk answers while SUPPORT_DESK_ENABLED is off, so staff can test.
+   */
+  type SupportSearch = { filter?: Exclude<SupportQueueFilter, 'all'>; status?: 'closed'; settings?: 1 };
+  const supportSearch = (search: Record<string, unknown>): SupportSearch => ({
+    ...(search.filter === 'mine' || search.filter === 'unassigned' || search.filter === 'p1' ? { filter: search.filter } : {}),
+    ...(search.status === 'closed' ? { status: 'closed' as const } : {}),
+    ...(search.settings === 1 || search.settings === '1' ? { settings: 1 as const } : {}),
+  });
+  function OperatorSupport({ search, threadId }: { search: SupportSearch; threadId: string | null }) {
+    const navigate = useNavigate();
+    const go = (next: SupportSearch, to: '/operator/support' | null = null) =>
+      void (to || !threadId ? navigate({ to: '/operator/support', search: next }) : navigate({ to: '/operator/support/$threadId', params: { threadId }, search: next }));
+    return (
+      <OperatorPage>
+        {() => (
+          <OperatorSupportPage
+            filter={search.filter ?? 'all'}
+            status={search.status ?? 'active'}
+            threadId={threadId}
+            settingsOpen={search.settings === 1}
+            onFilter={(filter) => go({ ...search, filter: filter === 'all' ? undefined : filter })}
+            onStatus={(status) => go({ ...search, status: status === 'closed' ? 'closed' : undefined })}
+            onSettings={(open) => go({ ...search, settings: open ? 1 : undefined })}
+            onCloseThread={() => go(search, '/operator/support')}
+          />
+        )}
+      </OperatorPage>
+    );
+  }
+  const operatorSupportRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/support',
+    validateSearch: supportSearch,
+    component: function OperatorSupportQueue() {
+      return <OperatorSupport search={operatorSupportRoute.useSearch()} threadId={null} />;
+    },
+  });
+  const operatorSupportThreadRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/support/$threadId',
+    validateSearch: supportSearch,
+    component: function OperatorSupportThreadPage() {
+      return <OperatorSupport search={operatorSupportThreadRoute.useSearch()} threadId={operatorSupportThreadRoute.useParams().threadId} />;
+    },
+  });
+
   /** MUT-1233 (epic MUT-1222): the monthly product-news issues: draft, preview per language, Approve, Send. */
   const operatorProductNewsRoute = createRoute({
     getParentRoute: () => authedRoute,
@@ -918,12 +951,15 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       clientBooksCheckRoute,
       messagesRoute,
       messageRoute,
+      supportLinkRoute,
       operatorRoute,
       operatorUsageRoute,
       operatorPartnersRoute,
       operatorPilotEndingRoute,
       operatorMomentsRoute,
       operatorProductNewsRoute,
+      operatorSupportRoute,
+      operatorSupportThreadRoute,
       operatorSignupsRoute,
       operatorAccountsRoute,
       operatorAccountRoute,
@@ -933,7 +969,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       ...youProfilesRedirects.map((route) => route.noProfile),
       profileRoute.addChildren([
         homeRoute,
-        overviewRoute,
+        incomeRoute,
         invoicesRoute,
         reportsRoute,
         clientsRoute,

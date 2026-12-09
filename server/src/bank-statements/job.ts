@@ -4,6 +4,7 @@ import { OcrReadError, scrubbed, type OcrClient, type OcrReadErrorCode } from '.
 import type { ReadDispatcher } from '../receipts/reading/dispatcher.js';
 import type { BankStatementReadRecord, LedgerStore, StatementWindowRecord } from '../repositories/ports.js';
 import { readStatement } from './read.js';
+import { statementAccountKind } from '../payment-accounts/rules.js';
 
 /**
  * MUT-791: the statement read job. A statement is read two pages at a time (the OCR service's window): each run claims
@@ -135,7 +136,10 @@ export function createStatementReader(options: StatementReaderOptions): Statemen
       }
       const reading = await scrubbed('extract_failed', () => readStatement([...record.windows, window]));
       if (reading.transactions.length + reading.unreadable.length + (reading.undecided?.length ?? 0) > MAX_STATEMENT_ROWS) return done(await fail(record, 'too_many_rows'), { code: 'too_many_rows' });
-      const saved = await scrubbed('store_failed', () => reads.finish(record.id, record.version, { status: 'DONE', result: reading, pagesDone, pagesTotal }, now()));
+      // MUT-1472 (ADR-482): a live account of the reading's kind with its last 4 digits is the statement's account.
+      const kind = statementAccountKind(reading.kind);
+      const account = kind && reading.accountTail ? await scrubbed('store_failed', () => store.paymentAccounts.findByTail(record.organizationId, kind, reading.accountTail!)) : null;
+      const saved = await scrubbed('store_failed', () => reads.finish(record.id, record.version, { status: 'DONE', result: reading, pagesDone, pagesTotal, paymentAccountId: account?.id ?? null }, now()));
       return done(saved === 'saved' ? 'done' : 'none', { pages: pagesDone, rows: reading.transactions.length, unreadable: reading.unreadable.length, undecided: reading.undecided?.length ?? 0, engine });
     } catch (err) {
       const failure = err instanceof OcrReadError ? err : new OcrReadError('unavailable');

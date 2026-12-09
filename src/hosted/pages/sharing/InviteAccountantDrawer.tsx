@@ -6,7 +6,7 @@ import type { AccountantGrant, HostedProfile } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { AccessScopeList } from '../../components/AccessScopeList';
 import { Drawer, ReadOnlyFields } from '../../components/Drawer';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { accountantsKey, refetchAfterRefusal, useInviteAccountant } from '../../data/sharingQueries';
 import { useWritableFor } from '../../session/me';
 import { inviteErrorOf, type Line } from './sharingRules';
@@ -87,7 +87,7 @@ export function InviteAccountantDrawer({ profile, listLimit, onClose, onInvited 
     >
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(banner.key, banner.vars)}</span>
         </div>
       )}

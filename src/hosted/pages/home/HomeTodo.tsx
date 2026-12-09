@@ -20,7 +20,8 @@ import { ToIssueGroup } from './ToIssueGroup';
 import { InvoicesToReviewGroup } from './InvoicesToReviewGroup';
 import { useInboxWhileElsewhere } from '../../data/incomeInvoiceQueries';
 import { NeedsReceiptGroup, StatementToReviewGroup } from './StatementGroups';
-import { needsCountOf, useNeedsReceipt, useStatementsAvailability } from '../../data/bankStatementQueries';
+import { useNeedsReceipt, useStatementsAvailability } from '../../data/bankStatementQueries';
+import { needsCountOf } from '../../data/needsReceiptCounts';
 import { useDocumentsDueCount } from '../../data/documentsDueQueries';
 import { issuesElsewhere, useInvoicingWorthAsking } from '../../data/issuingQueries';
 import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
@@ -157,7 +158,7 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
         {reviewing > 0 && <ToReviewGroup profileId={profile.id} count={reviewing} />}
         {statements.toReview.length > 0 && <StatementToReviewGroup profileId={profile.id} reads={statements.toReview} />}
         {booksCheckCount > 0 && <BooksCheckGroup profileId={profile.id} count={booksCheckCount} />}
-        {needsCount > 0 && <NeedsReceiptGroup profileId={profile.id} count={needsCount} items={needsItems} />}
+        {needsCount > 0 && <NeedsReceiptGroup profileId={profile.id} page={needs.data} items={needsItems} />}
         {overdue > 0 && summary.data && <OverdueGroup profileId={profile.id} count={overdue} clients={overdueClients(summary.data, OVERDUE_SHOWN)} names={names.data} />}
         {billsShown && <BillsDueGroup profileId={profile.id} bills={billsDue} today={today} />}
         {toIssue > 0 && <ToIssueGroup profileId={profile.id} count={toIssue} names={names.data} />}

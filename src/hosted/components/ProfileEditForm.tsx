@@ -8,13 +8,15 @@ import { Select } from '../../components/ui/Input';
 import { useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import type { HostedProfile, ProfileType, ProfileTypeChange, UpdateProfileRequest, UpdateProfileResponse } from '../api/client';
+import { trackPortal } from '../analytics/portalAnalytics';
+import { termDaysOf } from '../data/billRules';
 import { changedFields, isShared, ownsItsRecords, profileEditability } from '../data/profileRules';
 import { fetchTypeChangePreview, useUpdateProfile } from '../data/profileQueries';
 import { HOSTED_CURRENCIES } from '../format/currencies';
 import { ME_KEY, meQuery, useMe } from '../session/me';
 import { billingGateOf } from '../data/trialPrompt';
 import { ReadOnlyFields } from './Drawer';
-import { LockIcon } from './Icons';
+import { LockIcon } from '../../components/icons/generated';
 import { FirmRequestSection } from './FirmRequestSection';
 import { ProfileOwnersSection } from './ProfileOwnersSection';
 import { SharingEntryRow } from './SharingEntryRow';
@@ -57,6 +59,7 @@ const valuesOf = (profile: HostedProfile): EditProfileValues => ({
   name: profile.name,
   defaultCurrency: profile.defaultCurrency,
   type: profile.type ?? 'PERSONAL',
+  ...(profile.type === 'BUSINESS' ? { billTermDays: String(termDaysOf(profile)) } : {}),
 });
 
 const typeLabel = (type: ProfileType) => (type === 'BUSINESS' ? 'hosted.profiles.kind.business' : 'hosted.profiles.kind.personal');
@@ -110,6 +113,7 @@ export function ProfileEditForm({ profile, footerSlot, onSaved, onLeave, onLeftP
   const save = async (patch: UpdateProfileRequest) => {
     try {
       onSaved(await update.mutateAsync({ body: patch, version: opened.version }));
+      if (patch.billTermDays !== undefined) void trackPortal('bill_term_days_changed', { days: patch.billTermDays });
     } catch (error) {
       fail(error);
     }
@@ -210,7 +214,7 @@ export function ProfileEditForm({ profile, footerSlot, onSaved, onLeave, onLeftP
         <ReadOnlyFields readOnly={readOnly}>
         {readOnly && (
           <p className="hp-readonly" role="note">
-            <LockIcon />
+            <LockIcon className="hp-banner-icon" />
             <span>{t(malafatManaged ? 'hosted.profiles.readOnly.malafat' : 'hosted.billing.gate.drawerNote')}</span>
           </p>
         )}
@@ -236,6 +240,16 @@ export function ProfileEditForm({ profile, footerSlot, onSaved, onLeave, onLeftP
             </Select>
             {fieldError('defaultCurrency')}
           </div>
+
+          {opened.type === 'BUSINESS' && values.billTermDays !== undefined && (
+            <div className="form-group">
+              <label className="form-label" htmlFor={`${FORM_ID}-term-days`}>
+                {t('hosted.profiles.billTermDays')}
+              </label>
+              <input id={`${FORM_ID}-term-days`} className="input" inputMode="numeric" dir="ltr" autoComplete="off" aria-invalid={Boolean(formState.errors.billTermDays)} {...register('billTermDays')} />
+              {fieldError('billTermDays')}
+            </div>
+          )}
 
           <dl className="hp-facts">
             <dt>{t('hosted.profiles.timezone')}</dt>

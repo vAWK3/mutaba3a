@@ -29,7 +29,7 @@ export function BillsDueGroup({ profileId, bills, today }: { profileId: string; 
           const late = label?.key === 'hosted.bills.due.late';
           return (
             <li key={bill.id}>
-              <Link to={`/p/${profileId}/expenses/bills`} search={{ bill: bill.id }} dir="auto">
+              <Link to={`/p/${profileId}/expenses`} search={{ view: 'bills', bill: bill.id }} dir="auto">
                 {bill.vendor}
               </Link>
               <span className={late ? 'hp-home-late' : 'hp-home-late-neutral'}>

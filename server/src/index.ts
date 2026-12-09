@@ -2,6 +2,7 @@ import { momentsSettingsFrom } from './moments/settings.js';
 import { trialPilotEndsAtOf } from './billing/accountant-trial.js';
 import { RouteMeter } from './usage/route-meter.js';
 import { IdNumberVault } from './payroll/id-number.js';
+import { profileIdVault } from './pii/sealed-id.js';
 import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
 import { assertPacksFor, HttpTaxAuthorityClient, RegistryLookup, TokenBox } from './jurisdictions/index.js';
 import { AGENT_PERSON_REQUESTS_PER_MINUTE, AGENT_REQUESTS_PER_MINUTE, createApp } from './app.js';
@@ -25,7 +26,8 @@ import { startServer } from './listen.js';
 import { createLogger } from './logger.js';
 import { shutdownAndFlush } from './observability/reporter.js';
 import { apiRelease, createSentryReporter, serverPackageVersion } from './observability/sentry-node.js';
-import { parseTelemetryFlag, SENTRY_ENABLED_FLAG, serverSentryEnabled } from './observability/telemetry-gate.js';
+import { parseTelemetryFlag, POSTHOG_ENABLED_FLAG, SENTRY_ENABLED_FLAG, serverPostHogEnabled, serverSentryEnabled } from './observability/telemetry-gate.js';
+import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
 import { SlidingWindowRateLimiter } from './rate-limit.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
@@ -291,9 +293,13 @@ const routeMeter = new RouteMeter({ sink: (deltas) => store.usage.addRouteUsage(
 const pushService = config.FCM_PROJECT_ID
   ? createPushService({ store, sender: new FcmPushSender({ projectId: config.FCM_PROJECT_ID, account: config.FCM_SERVICE_ACCOUNT_JSON ? parseServiceAccount(config.FCM_SERVICE_ACCOUNT_JSON) : undefined }), logger })
   : DISABLED_PUSH;
+// MUT-1018 (ADR-236): `receipt_ai_read` reaches PostHog only from a production API (POSTHOG_ENABLED overrides); otherwise a log line.
+const posthogKey = config.POSTHOG_PROJECT_KEY;
+const posthogEnabled = serverPostHogEnabled({ runtimeEnv: config.NODE_ENV, flag: parseTelemetryFlag(POSTHOG_ENABLED_FLAG, config.POSTHOG_ENABLED), key: posthogKey });
 const app = createApp({
   store,
   logger,
+  ...(posthogEnabled && posthogKey ? { receiptAiEvents: posthogReceiptAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,
   routeMeter,
   // MUT-710 (ADR-274 D4): its own key on production and staging (config refuses to start without it); elsewhere
@@ -344,6 +350,8 @@ const app = createApp({
     : null,
   // MUT-992: payroll, dark unless PAYROLL; ID numbers sealed with PAYROLL_PII_KEY (dev: derived from the pepper).
   payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
+  // MUT-1406: a business profile's tax identity, dark unless CLIENT_IDENTITY; ID numbers sealed with PROFILE_PII_KEY (dev: derived from the pepper).
+  clientIdentity: config.CLIENT_IDENTITY ? { vault: profileIdVault(config.PROFILE_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.
   emailReceipts: { on: config.EMAIL_RECEIPTS, allPaid: config.EMAIL_RECEIPTS_ALL_PAID },
   // MUT-1224: with MOMENTS_ENGINE the push budget (MOMENTS_PUSH_PER_*) replaces REMINDER_CAP_PER_* in period-status, so old phones plan to it.
@@ -358,6 +366,17 @@ const app = createApp({
   productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
   // MUT-1240 (ADR-470): the support desk's person-facing routes, dark unless SUPPORT_DESK_ENABLED.
   supportDesk: config.SUPPORT_DESK_ENABLED,
+  // MUT-1511: the desk's intake caps.
+  supportLimits: {
+    threadsPerPersonPerHour: config.SUPPORT_THREADS_PER_PERSON_PER_HOUR,
+    threadsPerPersonPerDay: config.SUPPORT_THREADS_PER_PERSON_PER_DAY,
+    p1AlertsPerRequesterPerHour: config.SUPPORT_P1_ALERTS_PER_REQUESTER_PER_HOUR,
+    mailPerSenderPerHour: config.SUPPORT_MAIL_PER_SENDER_PER_HOUR,
+    unverifiedMailPerHour: config.SUPPORT_UNVERIFIED_MAIL_PER_HOUR,
+    acksPerHour: config.SUPPORT_ACKS_PER_HOUR,
+  },
+  // MUT-1456 (ADR-475): projects replace expense groups for the clients, dark unless PROJECTS_V2.
+  projectsV2: config.PROJECTS_V2,
   // MUT-1244 (ADR-471): AI drafts for staff, dark unless SUPPORT_AI_DRAFTS_ENABLED.
   ...(config.SUPPORT_AI_DRAFTS_ENABLED ? { supportDraftModel: new ClaudeSupportDraftModel(claudeMessagesClientFrom(config), config.SUPPORT_AI_MODEL) } : {}),
   // MUT-1073: receipts@mtb3a.cloud's intake; the task rides the read queue, on its own job route.
@@ -389,6 +408,7 @@ const app = createApp({
   invoicingForAll: config.INVOICING_FOR_ALL,
   invoicingJurisdictions: config.INVOICING_JURISDICTIONS,
   soloTrialOfferSince: config.SOLO_TRIAL_OFFER_SINCE ?? null,
+  needsReceiptSince: config.NEEDS_RECEIPT_SINCE ?? null,
   // MUT-702 Part B: the plans on sale; a limit refusal offers the upgrade only while they are.
   planSales: config.PLAN_CHECKOUT,
   planCheckout: config.PLAN_CHECKOUT,

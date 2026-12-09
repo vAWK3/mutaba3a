@@ -7,7 +7,7 @@ import { OAUTH_GRANTS_KEY } from '../data/oauthQueries';
 import { formatInstant } from '../format/dates';
 import { useHasFeature } from '../session/features';
 import { CopyField } from './CopyField';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { Drawer } from './Drawer';
 import { QueryView } from './QueryView';
 import { useToast } from './Toast';
@@ -52,7 +52,7 @@ export function ConnectClaudeDrawer({ onClose }: { onClose: () => void }) {
               <h3 className="hp-connect-heading">{t('hosted.connect.appsTitle')}</h3>
               {failed && (
                 <div className="hp-banner hp-banner-error" role="alert">
-                  <AlertIcon />
+                  <ErrorIcon className="hp-banner-icon" />
                   <span>{t('hosted.connect.revokeFailed')}</span>
                 </div>
               )}
