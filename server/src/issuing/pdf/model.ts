@@ -1,4 +1,5 @@
 import type { IssuedDocumentRecord } from '../../repositories/ports.js';
+import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
 import { CANCELLED_MARK, DOCUMENT_LANGUAGES, documentNumberLabel, PAYMENT_REQUEST_NOTICE, type DocumentLanguage } from '../labels.js';
 import { DOC_TYPE_TITLES, PDF_LABELS, type PdfLabels } from './labels.js';
@@ -58,6 +59,8 @@ export interface PdfViewModel {
   grand: LabelValue;
   pricesIncludeVat: boolean;
   payment: LabelValue[];
+  /** MUT-1607: "pay by transfer to…", the snapshot's account on a tax invoice or payment request; null prints nothing. */
+  transfer: { heading: string; rows: Array<LabelValue & { words: boolean }> } | null;
   notes: string | null;
   footer: string;
 }
@@ -94,6 +97,23 @@ export function formatQuantity(milli: bigint): string {
 
 const percent = (basisPoints: number) => (basisPoints % 100 === 0 ? `${basisPoints / 100}` : (basisPoints / 100).toFixed(2));
 
+/** MUT-1607: the transfer block's rows from the document's own snapshot; missing parts are left out. Receipts never print one (Q6). */
+function transferBlock(doc: IssuedDocumentRecord, language: DocumentLanguage, l: PdfLabels): PdfViewModel['transfer'] {
+  const raw = doc.issuer['transfer'];
+  if ((doc.docType !== 'TAX_INVOICE' && doc.docType !== 'PAYMENT_REQUEST') || typeof raw !== 'object' || raw === null) return null;
+  const t = raw as Record<string, unknown>;
+  const bankCode = str(t['bankCode']);
+  const bank = (bankCode ? israeliBankByCode(bankCode)?.names[language] : undefined) ?? str(t['bankName']) ?? bankCode;
+  const rows: Array<LabelValue & { words: boolean }> = [
+    ...(bank ? [{ label: l.transfer.bank, value: bank, words: true }] : []),
+    ...(str(t['branchCode']) ? [{ label: l.transfer.branch, value: str(t['branchCode']) as string, words: false }] : []),
+    ...(str(t['accountNumber']) ? [{ label: l.transfer.account, value: str(t['accountNumber']) as string, words: false }] : []),
+    ...(str(t['holderName']) ? [{ label: l.transfer.holder, value: str(t['holderName']) as string, words: true }] : []),
+    ...(str(t['iban']) ? [{ label: l.transfer.iban, value: str(t['iban']) as string, words: false }] : []),
+  ];
+  return rows.length ? { heading: l.transfer.heading, rows } : null;
+}
+
 export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: PdfRenderOptions): PdfViewModel {
   const language: DocumentLanguage = (DOCUMENT_LANGUAGES as readonly string[]).includes(doc.language) ? (doc.language as DocumentLanguage) : 'he';
   const l = PDF_LABELS[language];
@@ -104,6 +124,8 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   const customerName = str(customer['name']);
   const customerTax = str(customer['taxId']);
   const meta: LabelValue[] = [{ label: l.date, value: formatDate(doc.documentDate) }];
+  // MUT-1607: a document fact, printed with or without BUSINESS_DETAILS.
+  if (doc.dueDate && (doc.docType === 'TAX_INVOICE' || doc.docType === 'PAYMENT_REQUEST')) meta.push({ label: l.due, value: formatDate(doc.dueDate) });
   if (doc.allocationNumber) meta.push({ label: l.allocation, value: doc.allocationNumber });
   if (options.originalNumber !== null) meta.push({ label: doc.docType === 'CREDIT_NOTE' ? l.creditFor : l.receiptFor, value: String(options.originalNumber) });
   const totals: LabelValue[] = [];
@@ -167,6 +189,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     grand: { label: grandLabel, value: money(doc.grossMinor) },
     pricesIncludeVat: doc.pricesIncludeVat,
     payment,
+    transfer: transferBlock(doc, language, l),
     notes: doc.notes,
     footer: l.footer,
   };

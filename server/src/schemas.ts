@@ -6550,6 +6550,46 @@ export const InboxEntrySchema = z
 export const InboxEntryPageSchema = z.object({ items: z.array(InboxEntrySchema), nextCursor: z.string().nullable() }).openapi('InboxEntryPage');
 
 /** MUT-240: the Capture hub's Recent handle needs an exact count, not a full page. */
+// ---- MUT-1489 (epic MUT-1402): To review, one read model over every intake source -----------------------------------
+
+export const ReviewDirectionSchema = z.enum(['IN', 'OUT', 'UNKNOWN']).openapi('ReviewDirection');
+export const ReviewKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'INVOICE_COPY', 'CHEQUE', 'STATEMENT', 'BATCH', 'ENTRY', 'UNKNOWN']).openapi('ReviewKind');
+
+export const ListReviewQuerySchema = z.object({
+  ...pageQuery,
+  direction: ReviewDirectionSchema.optional().openapi({ description: '`UNKNOWN` lists the rows whose direction is the thing they lack (`missing` has DIRECTION).' }),
+  kind: ReviewKindSchema.optional(),
+});
+
+export const ReviewItemSchema = z
+  .object({
+    id: z.string().openapi({ description: '`<source>:<uuid>`: receipt, invoice, statement or inbox, then the record\'s id. Opaque to clients except as the key of route and confirm.' }),
+    source: z.enum(['SCAN', 'UPLOAD', 'EMAIL', 'SHARE', 'POS', 'STATEMENT', 'CLAUDE', 'CAPTURE']),
+    kind: ReviewKindSchema,
+    direction: ReviewDirectionSchema,
+    profileId: uuid.nullable().openapi({ description: 'Null for a person-level item (an unsorted entry): it shows in every profile the person can file in, missing PROFILE.' }),
+    read: z.object({ party: z.string().nullable(), amountMinor: z.string().nullable(), currency: z.string().nullable(), date: IsoDateSchema.nullable() }).openapi({ description: 'What was read, each part nullable. Money in minor units of `currency` (ADR-004).' }),
+    readState: z.enum(['READING', 'READ', 'FAILED']),
+    missing: z.array(z.enum(['DIRECTION', 'PROFILE', 'AMOUNT', 'DATE', 'NUMBER', 'PARTY', 'PAID_HOW'])).openapi({ description: 'What the row lacks, in the order it shows it: the first is its one chip. Empty = the row confirms as it is.' }),
+    alsoIn: z.object({ profileName: z.string() }).nullable().openapi({ description: 'Reserved for MUT-1363: another profile of the person holds the same file. Null today.' }),
+    rows: z.number().int().nonnegative().nullable().openapi({ description: 'A statement\'s or a batch\'s row count.' }),
+    expiresOn: IsoDateSchema.nullable().openapi({ description: 'A statement read\'s last day; null for the rest.' }),
+    arrivedAt: z.string().datetime(),
+    opens: z.object({ kind: z.enum(['RECEIPT', 'INVOICE_COPY', 'STATEMENT', 'INBOX_ENTRY']), id: uuid }).openapi({ description: 'The existing review the client opens for the row.' }),
+    version: z.number().int().positive().openapi({ description: 'The record\'s version, the If-Match of route and confirm.' }),
+  })
+  .openapi('ReviewItem');
+
+export const ReviewPageSchema = z.object({ items: z.array(ReviewItemSchema), nextCursor: z.string().nullable() }).openapi('ReviewPage');
+
+export const ReviewCountsSchema = z
+  .object({
+    total: z.number().int().nonnegative(),
+    unknownDirection: z.number().int().nonnegative(),
+    byDirection: z.object({ IN: z.number().int().nonnegative(), OUT: z.number().int().nonnegative() }),
+  })
+  .openapi('ReviewCounts');
+
 export const InboxCountSchema = z.object({ count: z.number().int().nonnegative() }).openapi('InboxCount');
 
 export const CreateInboxEntryRequestSchema = z
@@ -7256,6 +7296,15 @@ export const IssuingRulesSchema = z
   })
   .openapi('IssuingRules', { description: 'MUT-743 (ADR-287): what the clients show and ask for in the invoicing setup and the issue drawer, from the issuer’s jurisdiction pack. Since 1.149.0-mut743.' });
 
+/** MUT-1607: the due offset a new invoice starts with. */
+export const DueSuggestionQuerySchema = z.object({ customerId: uuid.optional().openapi({ description: 'The invoice\'s customer; without one, the profile\'s last due offset.' }) });
+export const DueSuggestionSchema = z
+  .object({
+    days: z.number().int().min(0).nullable().openapi({ description: 'Days after the document date; null when there is nothing to suggest.' }),
+    source: z.enum(['CUSTOMER', 'PROFILE', 'TERMS', 'NONE']).openapi({ description: 'CUSTOMER: this customer\'s last invoice or payment request. PROFILE: the profile\'s last. TERMS: the legacy payment-terms default. NONE.' }),
+  })
+  .openapi('DueSuggestion', { description: 'MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607.' });
+
 const SetupStepSchema = z.enum(['done', 'todo', 'later']);
 export const IssuingSetupSchema = z
   .object({
@@ -7317,6 +7366,26 @@ export const IssueDocumentRequestSchema = z
       .optional()
       .openapi({ description: 'I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH).' }),
     notes: z.string().max(1000).nullable().optional(),
+    transfer: z
+      .object({
+        paymentAccountId: uuid.openapi({ description: 'A live BANK account of the profile.' }),
+        iban: z.boolean().optional().openapi({ description: 'Print the IBAN too. Omitted: yes on an English document, when the account has one.' }),
+        details: z
+          .object({
+            branchCode: z.string().max(10).nullable().optional(),
+            accountNumber: z.string().max(40).nullable().optional(),
+            holderName: z.string().max(80).nullable().optional(),
+            iban: z.string().max(50).nullable().optional(),
+          })
+          .optional()
+          .openapi({ description: 'For an account that is not the one printed on invoices: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. The number must end with the account\'s last 4 digits.' }),
+      })
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          'MUT-1607 (ADR-488, BUSINESS_DETAILS; 422 VALIDATION_FAILED reason FEATURE_OFF while off): the account this tax invoice or payment request asks to be paid into. Omitted: the profile\'s printed account when its customers pay by transfer (older clients land here); null: none. Frozen on the document at issue (`issuer.transfer`). 422 reason TRANSFER_ACCOUNT_INVALID (not a live bank account of the profile, or no details), TRANSFER_DETAILS_REQUIRED, DETAILS_NOT_NEEDED, TRANSFER_NOT_FOR_TYPE (any other type, receipts included), and the bank-detail checks (BANK_DETAILS_INVALID, IBAN_INVALID, IBAN_MISMATCH, TAIL_MISMATCH, never echoing a value). Since 1.345.0-mut1607.',
+      }),
     withoutAllocation: z
       .object({ heldKey: z.string().min(8).max(128) })
       .optional()
@@ -7407,6 +7476,7 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   coreVersion: z.string(),
   jurisdiction: z.string().openapi({ description: 'MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742.' }),
   jurisdictionPackVersion: z.string().openapi({ description: 'MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742.' }),
+  printedDueDate: IsoDateSchema.nullable().openapi({ description: 'MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed\'s live due date.' }),
   /** MUT-662 */
   displayNumber: z.string().openapi({ description: 'The number as shown: PR-0007 for a payment request, the plain number otherwise' }),
   paymentRequest: PaymentRequestFactsSchema.nullable().openapi({ description: 'MUT-662: a payment request\'s derived status; null for other types' }),
@@ -7444,7 +7514,44 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   cursor: z.string().optional(),
 });
 export const IssuedDocumentIdParamSchema = z.object({ documentId: uuid });
-export const IssuedCopyRequestSchema = z.object({ channel: z.enum(['DOWNLOAD', 'EMAIL', 'SHARE', 'PRINT']) }).openapi('IssuedCopyRequest');
+// ---- MUT-1184 (§18ב): digital-document consent per customer contact ----
+const ConsentContactInputSchema = z.union([z.object({ phone: z.string().min(1).max(40) }).strict(), z.object({ email: z.string().min(1).max(254) }).strict()]).openapi('ConsentContact', { description: 'A phone (any local or international form) or an email.' });
+const ConsentMethodSchema = z.enum(['ELECTRONIC', 'WRITTEN']);
+const ConsentStatementFields = {
+  givenAt: z.string().datetime().optional().openapi({ description: 'When the customer consented; defaults to now, never in the future.' }),
+  method: ConsentMethodSchema,
+  wordingVersion: z.string().min(1).max(32).openapi({ description: 'The wording version the app showed.' }),
+  source: z.string().min(1).max(16),
+};
+export const InlineConsentSchema = z.object(ConsentStatementFields).strict().openapi('InlineConsent');
+export const RecordDigitalConsentRequestSchema = z
+  .object({ contact: ConsentContactInputSchema, customerId: uuid.optional(), state: z.enum(['GIVEN', 'WITHDRAWN']), ...ConsentStatementFields })
+  .strict()
+  .openapi('RecordDigitalConsentRequest');
+export const DigitalConsentSchema = z
+  .object({
+    id: uuid,
+    customerId: uuid.nullable(),
+    contactKind: z.enum(['PHONE', 'EMAIL']),
+    contact: z.string(),
+    state: z.enum(['GIVEN', 'WITHDRAWN']),
+    givenAt: z.string().datetime(),
+    recordedAt: z.string().datetime(),
+    method: ConsentMethodSchema,
+    wordingVersion: z.string(),
+    source: z.string(),
+  })
+  .openapi('DigitalConsent');
+export const DigitalConsentQuerySchema = z.object({ phone: z.string().max(40).optional(), email: z.string().max(254).optional(), customerId: uuid.optional() });
+export const DigitalConsentsSchema = z
+  .object({ contacts: z.array(z.object({ contactKind: z.enum(['PHONE', 'EMAIL']), contact: z.string(), current: DigitalConsentSchema, history: z.array(DigitalConsentSchema) })) })
+  .openapi('DigitalConsents');
+export const IssuedCopyRequestSchema = z
+  .discriminatedUnion('channel', [
+    z.object({ channel: z.enum(['DOWNLOAD', 'EMAIL', 'SHARE', 'PRINT']) }),
+    z.object({ channel: z.literal('SEND'), recipient: ConsentContactInputSchema, consent: InlineConsentSchema.optional() }),
+  ])
+  .openapi('IssuedCopyRequest', { description: 'MUT-1184: SEND records a copy handed to a recipient (a partner app on the owner\'s session); it needs a GIVEN consent for that contact or an inline one, else 409 DIGITAL_CONSENT_REQUIRED.' });
 export const IssuingGapsSchema = z
   .object({ types: z.array(z.object({ docType: IssuedDocTypeSchema, start: z.number().int(), last: z.number().int(), missing: z.array(z.number().int()) })) })
   .openapi('IssuingGaps');

@@ -21,6 +21,7 @@ import { paymentRoutes } from './payments.js';
 import { profileRoutes } from './profiles.js';
 import { memberRoutes } from './members.js';
 import { monthCloseRoutes } from './month-close.js';
+import { reviewRoutes, type ReviewRouteOptions } from './review.js';
 import { projectEntryRoutes } from './project-entries.js';
 import { projectRoutes } from './projects.js';
 import { receivableRoutes } from './receivables.js';
@@ -77,6 +78,8 @@ export interface PortalRouteDependencies {
    * business that issues elsewhere sees what its approvals linked. Hosted only, set where the inbox is mounted.
    */
   issuedElsewhereLinks?: boolean;
+  /** MUT-1489: which intake sources To review can reach. Absent = none (the signed-out portal: an empty list, zero counts). */
+  review?: ReviewRouteOptions;
 }
 
 export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => OpenAPIHono<AppEnv>> = [
@@ -105,5 +108,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => memberRoutes(deps.store),
   // MUT-312: a firm's month close.
   (deps) => monthCloseRoutes(deps.store),
+  // MUT-1489 (epic MUT-1402): To review, one read model over every intake source; empty and zero signed out.
+  (deps) => reviewRoutes(deps.store, deps.review ?? {}),
   (deps) => meRoutes(deps.store, deps.terms, deps.billing),
 ];

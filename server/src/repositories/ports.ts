@@ -20,6 +20,7 @@ import type { CreditReasonCode } from '../payments/credit.js';
 import type { ShareLinkPeriod } from '../share-links/period.js';
 import type { ComposedDocument } from '../issuing/compose.js';
 import type { DealerType, IssuedDocType } from '../issuing/types.js';
+import type { ConsentContactKind, ConsentState } from '../issuing/consent.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import type { PromptAnswer, PromptPolicy, PromptState } from '../prompts/policy.js';
@@ -7237,6 +7238,34 @@ export interface IssuedPaymentDetails {
   receivedOn: IsoDate;
 }
 
+/** MUT-1184: one row of the digital-document consent log. Never updated or deleted. */
+export interface DigitalConsentRecord {
+  id: string;
+  organizationId: string;
+  customerId: string | null;
+  contactKind: ConsentContactKind;
+  contact: string;
+  state: ConsentState;
+  givenAt: Date;
+  recordedAt: Date;
+  method: 'ELECTRONIC' | 'WRITTEN';
+  wordingVersion: string;
+  source: string;
+  recordedByUserId: string | null;
+  requestKey: string;
+}
+export type DigitalConsentInput = Omit<DigitalConsentRecord, 'id' | 'organizationId' | 'recordedAt'>;
+export interface SendCopyInput {
+  producedByUserId: string;
+  requestKey: string | null;
+  contactKind: ConsentContactKind;
+  /** The normalized recipient. */
+  recipient: string;
+  /** Written with the copy when the contact has no GIVEN consent yet. */
+  consent: DigitalConsentInput | null;
+}
+export type SendCopyResult = { kind: 'recorded'; copyIndex: number; consentId: string } | { kind: 'consent_required' };
+
 export interface IssuedDocumentRecord {
   id: string;
   organizationId: string;
@@ -7278,6 +7307,8 @@ export interface IssuedDocumentRecord {
   jurisdictionPackVersion: string;
   createdByUserId: string;
   requestKey: string;
+  /** MUT-1607: the due date the document prints (tax invoice, payment request); null when none, and before the column. */
+  dueDate: IsoDate | null;
   lines: IssuedDocumentLineRecord[];
 }
 
@@ -7501,6 +7532,12 @@ export interface IssuingRepository {
   issue(input: IssueDocumentInput, at: Date): Promise<IssueResult>;
   getById(organizationId: string, id: string): Promise<IssuedDocumentRecord | null>;
   /**
+   * MUT-1607: the newest tax invoices and payment requests (newest issued first), with the due date each printed and,
+   * for one issued before the column, its Owed's due date; `customerId` null = the whole profile. Read-only, for the
+   * due-date suggestion.
+   */
+  dueHistory(organizationId: string, customerId: string | null, limit: number): Promise<Array<{ documentDate: IsoDate; dueDate: IsoDate | null; receivableDueDate: IsoDate | null }>>;
+  /**
    * MUT-709: the first receipt or invoice-receipt issued for this payment (`IssuedDocument.paymentId`), or null. Only
    * what a refusal names, so any principal that may reverse a payment can ask, with or without issuing access.
    */
@@ -7521,6 +7558,18 @@ export interface IssuingRepository {
   countInRange(organizationId: string, from: IsoDate, to: IsoDate, issuedBy: Date): Promise<number>;
   /** Records one produced copy and returns its index (0 = original); null for an unknown document. */
   recordCopy(organizationId: string, documentId: string, copy: { producedByUserId: string; channel: string; requestKey?: string | null }, at: Date): Promise<{ copyIndex: number } | null>;
+  /**
+   * MUT-1184 (§18ב): a SEND copy to `recipient`, covered by a GIVEN consent for that contact (the contact's latest row) or by
+   * `consent` written in the same transaction. Same request key, person and day: the same copy back (no second consent).
+   * `consent_required` records nothing; null for an unknown document.
+   */
+  recordSend(organizationId: string, documentId: string, send: SendCopyInput, at: Date): Promise<SendCopyResult | null>;
+  /** MUT-1184: records a consent row; the same request key replays the first one. */
+  recordConsent(organizationId: string, input: DigitalConsentInput, at: Date): Promise<{ record: DigitalConsentRecord; replayed: boolean }>;
+  /** MUT-1184: a contact's latest consent row, or null. */
+  latestConsent(organizationId: string, contactKind: ConsentContactKind, contact: string): Promise<DigitalConsentRecord | null>;
+  /** MUT-1184: every row of a contact or of a customer, oldest first. */
+  consentHistory(organizationId: string, filter: { contactKind: ConsentContactKind; contact: string } | { customerId: string }): Promise<DigitalConsentRecord[]>;
   /** MUT-1605: the produced copies of these documents (channel, when), for each document's delivery state; one read for a page. */
   copiesOf(organizationId: string, documentIds: readonly string[]): Promise<Map<string, DeliveryCopy[]>>;
   /** MUT-641: the signed original, or null until it was first produced. */
@@ -9662,6 +9711,13 @@ export interface IncomeInvoiceCounts {
   reading: number;
 }
 
+/** MUT-1489: the To-review copies by direction: a supplier's bill is out, a typed copy in, an untyped one unknown. */
+export interface IncomeInvoiceDirectionCounts {
+  out: number;
+  in: number;
+  unknown: number;
+}
+
 /** A write a person makes on a TO_REVIEW item. `not_reviewable`: it is not To review (any more). */
 export type IncomeInvoiceWriteResult =
   | { kind: 'updated'; record: IncomeInvoiceRecord }
@@ -9766,6 +9822,8 @@ export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
    */
   list(organizationId: string, filter: { status?: IncomeInvoiceStatus | readonly IncomeInvoiceStatus[] }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage>;
   counts(organizationId: string): Promise<IncomeInvoiceCounts>;
+  /** MUT-1489: To-review items by direction, from the effective document type (`edited ?? read`), in one read of three columns. */
+  directionCounts(organizationId: string): Promise<IncomeInvoiceDirectionCounts>;
   /** A person's corrections replace `edited`, only at `expectedVersion` and while TO_REVIEW; the version moves. */
   saveEdited(organizationId: string, id: string, expectedVersion: number, edited: JsonObject, at: Date): Promise<IncomeInvoiceWriteResult>;
   /** TO_REVIEW → DISCARDED; its file goes after `purgeAfter`. The scan stays counted. A second discard answers `updated` again. */

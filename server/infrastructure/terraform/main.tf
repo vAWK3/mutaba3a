@@ -985,6 +985,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1489 (epic MUT-1402): To review, one list and one count over every intake source; off = /v1/review* answers 404 and /v1/me does not name review_inbox.
+        dynamic "env" {
+          for_each = var.review_inbox ? { REVIEW_INBOX = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1406 (ADR-474): a business profile's tax identity; off = its routes answer 404 and /v1/me says nothing of it.
         dynamic "env" {
           for_each = var.client_identity ? { CLIENT_IDENTITY = "true" } : {}

@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.344.0-mut1606
+  version: 1.347.0-mut1489
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1211,6 +1211,8 @@ components:
                 - CONFLICT
                 - PLAN_LIMIT
                 - OPERATION_IN_PROGRESS
+                - DIGITAL_CONSENT_REQUIRED
+                - SEND_FAILED
                 - SIGNUP_REVIEW_RETIRED
                 - GIFT_USED
                 - GIFT_NOT_AVAILABLE
@@ -14869,6 +14871,26 @@ components:
               - key
       required:
         - styles
+    DueSuggestion:
+      type: object
+      properties:
+        days:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Days after the document date; null when there is nothing to suggest.
+        source:
+          type: string
+          enum:
+            - CUSTOMER
+            - PROFILE
+            - TERMS
+            - NONE
+          description: "CUSTOMER: this customer's last invoice or payment request. PROFILE: the profile's last. TERMS: the legacy payment-terms default. NONE."
+      required:
+        - days
+        - source
+      description: "MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607."
     IssuingRules:
       type: object
       properties:
@@ -15330,6 +15352,40 @@ components:
           type: string
           nullable: true
           maxLength: 1000
+        transfer:
+          type: object
+          nullable: true
+          properties:
+            paymentAccountId:
+              type: string
+              format: uuid
+              description: A live BANK account of the profile.
+            iban:
+              type: boolean
+              description: "Print the IBAN too. Omitted: yes on an English document, when the account has one."
+            details:
+              type: object
+              properties:
+                branchCode:
+                  type: string
+                  nullable: true
+                  maxLength: 10
+                accountNumber:
+                  type: string
+                  nullable: true
+                  maxLength: 40
+                holderName:
+                  type: string
+                  nullable: true
+                  maxLength: 80
+                iban:
+                  type: string
+                  nullable: true
+                  maxLength: 50
+              description: "For an account that is not the one printed on invoices: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. The number must end with the account's last 4 digits."
+          required:
+            - paymentAccountId
+          description: "MUT-1607 (ADR-488, BUSINESS_DETAILS; 422 VALIDATION_FAILED reason FEATURE_OFF while off): the account this tax invoice or payment request asks to be paid into. Omitted: the profile's printed account when its customers pay by transfer (older clients land here); null: none. Frozen on the document at issue (`issuer.transfer`). 422 reason TRANSFER_ACCOUNT_INVALID (not a live bank account of the profile, or no details), TRANSFER_DETAILS_REQUIRED, DETAILS_NOT_NEEDED, TRANSFER_NOT_FOR_TYPE (any other type, receipts included), and the bank-detail checks (BANK_DETAILS_INVALID, IBAN_INVALID, IBAN_MISMATCH, TAIL_MISMATCH, never echoing a value). Since 1.345.0-mut1607."
         withoutAllocation:
           type: object
           properties:
@@ -15701,6 +15757,11 @@ components:
         jurisdictionPackVersion:
           type: string
           description: "MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742."
+        printedDueDate:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed's live due date."
         displayNumber:
           type: string
           description: "The number as shown: PR-0007 for a payment request, the plain number otherwise"
@@ -15739,6 +15800,7 @@ components:
         - coreVersion
         - jurisdiction
         - jurisdictionPackVersion
+        - printedDueDate
         - displayNumber
         - paymentRequest
       description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
@@ -15769,17 +15831,79 @@ components:
           nullable: true
           maxLength: 300
     IssuedCopyRequest:
+      oneOf:
+        - type: object
+          properties:
+            channel:
+              type: string
+              enum:
+                - DOWNLOAD
+                - EMAIL
+                - SHARE
+                - PRINT
+          required:
+            - channel
+        - type: object
+          properties:
+            channel:
+              type: string
+              enum:
+                - SEND
+            recipient:
+              $ref: "#/components/schemas/ConsentContact"
+            consent:
+              $ref: "#/components/schemas/InlineConsent"
+          required:
+            - channel
+            - recipient
+      description: "MUT-1184: SEND records a copy handed to a recipient (a partner app on the owner's session); it needs a GIVEN consent for that contact or an inline one, else 409 DIGITAL_CONSENT_REQUIRED."
+    ConsentContact:
+      anyOf:
+        - type: object
+          properties:
+            phone:
+              type: string
+              minLength: 1
+              maxLength: 40
+          required:
+            - phone
+          additionalProperties: false
+        - type: object
+          properties:
+            email:
+              type: string
+              minLength: 1
+              maxLength: 254
+          required:
+            - email
+          additionalProperties: false
+      description: A phone (any local or international form) or an email.
+    InlineConsent:
       type: object
       properties:
-        channel:
+        givenAt:
+          type: string
+          format: date-time
+          description: When the customer consented; defaults to now, never in the future.
+        method:
           type: string
           enum:
-            - DOWNLOAD
-            - EMAIL
-            - SHARE
-            - PRINT
+            - ELECTRONIC
+            - WRITTEN
+        wordingVersion:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: The wording version the app showed.
+        source:
+          type: string
+          minLength: 1
+          maxLength: 16
       required:
-        - channel
+        - method
+        - wordingVersion
+        - source
+      additionalProperties: false
     ExternalInvoiceReading:
       type: object
       properties:
@@ -16507,6 +16631,120 @@ components:
       required:
         - value
       additionalProperties: false
+    DigitalConsent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        contactKind:
+          type: string
+          enum:
+            - PHONE
+            - EMAIL
+        contact:
+          type: string
+        state:
+          type: string
+          enum:
+            - GIVEN
+            - WITHDRAWN
+        givenAt:
+          type: string
+          format: date-time
+        recordedAt:
+          type: string
+          format: date-time
+        method:
+          type: string
+          enum:
+            - ELECTRONIC
+            - WRITTEN
+        wordingVersion:
+          type: string
+        source:
+          type: string
+      required:
+        - id
+        - customerId
+        - contactKind
+        - contact
+        - state
+        - givenAt
+        - recordedAt
+        - method
+        - wordingVersion
+        - source
+    RecordDigitalConsentRequest:
+      type: object
+      properties:
+        contact:
+          $ref: "#/components/schemas/ConsentContact"
+        customerId:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+            - GIVEN
+            - WITHDRAWN
+        givenAt:
+          type: string
+          format: date-time
+          description: When the customer consented; defaults to now, never in the future.
+        method:
+          type: string
+          enum:
+            - ELECTRONIC
+            - WRITTEN
+        wordingVersion:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: The wording version the app showed.
+        source:
+          type: string
+          minLength: 1
+          maxLength: 16
+      required:
+        - contact
+        - state
+        - method
+        - wordingVersion
+        - source
+      additionalProperties: false
+    DigitalConsents:
+      type: object
+      properties:
+        contacts:
+          type: array
+          items:
+            type: object
+            properties:
+              contactKind:
+                type: string
+                enum:
+                  - PHONE
+                  - EMAIL
+              contact:
+                type: string
+              current:
+                $ref: "#/components/schemas/DigitalConsent"
+              history:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DigitalConsent"
+            required:
+              - contactKind
+              - contact
+              - current
+              - history
+      required:
+        - contacts
     FxRatesResponse:
       type: object
       properties:
@@ -16895,6 +17133,189 @@ components:
       required:
         - month
         - reason
+    ReviewPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewItem"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    ReviewItem:
+      type: object
+      properties:
+        id:
+          type: string
+          description: "`<source>:<uuid>`: receipt, invoice, statement or inbox, then the record's id. Opaque to clients except as the key of route and confirm."
+        source:
+          type: string
+          enum:
+            - SCAN
+            - UPLOAD
+            - EMAIL
+            - SHARE
+            - POS
+            - STATEMENT
+            - CLAUDE
+            - CAPTURE
+        kind:
+          $ref: "#/components/schemas/ReviewKind"
+        direction:
+          $ref: "#/components/schemas/ReviewDirection"
+        profileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "Null for a person-level item (an unsorted entry): it shows in every profile the person can file in, missing PROFILE."
+        read:
+          type: object
+          properties:
+            party:
+              type: string
+              nullable: true
+            amountMinor:
+              type: string
+              nullable: true
+            currency:
+              type: string
+              nullable: true
+            date:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - party
+            - amountMinor
+            - currency
+            - date
+          description: What was read, each part nullable. Money in minor units of `currency` (ADR-004).
+        readState:
+          type: string
+          enum:
+            - READING
+            - READ
+            - FAILED
+        missing:
+          type: array
+          items:
+            type: string
+            enum:
+              - DIRECTION
+              - PROFILE
+              - AMOUNT
+              - DATE
+              - NUMBER
+              - PARTY
+              - PAID_HOW
+          description: "What the row lacks, in the order it shows it: the first is its one chip. Empty = the row confirms as it is."
+        alsoIn:
+          type: object
+          nullable: true
+          properties:
+            profileName:
+              type: string
+          required:
+            - profileName
+          description: "Reserved for MUT-1363: another profile of the person holds the same file. Null today."
+        rows:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: A statement's or a batch's row count.
+        expiresOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: A statement read's last day; null for the rest.
+        arrivedAt:
+          type: string
+          format: date-time
+        opens:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - RECEIPT
+                - INVOICE_COPY
+                - STATEMENT
+                - INBOX_ENTRY
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+          description: The existing review the client opens for the row.
+        version:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          description: The record's version, the If-Match of route and confirm.
+      required:
+        - id
+        - source
+        - kind
+        - direction
+        - profileId
+        - read
+        - readState
+        - missing
+        - alsoIn
+        - rows
+        - expiresOn
+        - arrivedAt
+        - opens
+        - version
+    ReviewKind:
+      type: string
+      enum:
+        - RECEIPT
+        - BILL
+        - TAX_INVOICE
+        - INVOICE_COPY
+        - CHEQUE
+        - STATEMENT
+        - BATCH
+        - ENTRY
+        - UNKNOWN
+    ReviewDirection:
+      type: string
+      enum:
+        - IN
+        - OUT
+        - UNKNOWN
+    ReviewCounts:
+      type: object
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        unknownDirection:
+          type: integer
+          minimum: 0
+        byDirection:
+          type: object
+          properties:
+            IN:
+              type: integer
+              minimum: 0
+            OUT:
+              type: integer
+              minimum: 0
+          required:
+            - IN
+            - OUT
+      required:
+        - total
+        - unknownDirection
+        - byDirection
     SignupChoiceRequest:
       type: object
       properties:
@@ -46176,6 +46597,56 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/due-suggestion:
+    get:
+      tags:
+        - Issuing
+      summary: The due date a new invoice starts with (MUT-1607)
+      description: "Days after the document date: the last one used for this customer on a tax invoice or payment request, else the profile's last, else the legacy payment-terms default, else null. Read-only."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: The invoice's customer; without one, the profile's last due offset.
+          required: false
+          description: The invoice's customer; without one, the profile's last due offset.
+          name: customerId
+          in: query
+      responses:
+        "200":
+          description: The suggestion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DueSuggestion"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/issuing/setup:
     get:
       tags:
@@ -46882,8 +47353,8 @@ paths:
     post:
       tags:
         - Issuing
-      summary: Produce a copy of a document as a PDF (download, email, share)
-      description: 'Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original.'
+      summary: Produce a copy of a document as a PDF (download, email, share, send)
+      description: 'Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original. MUT-1184: channel SEND needs a `recipient` and a GIVEN digital-document consent for it (or an inline `consent`), else 409 DIGITAL_CONSENT_REQUIRED and no copy is recorded.'
       security:
         - session: []
         - deviceSession: []
@@ -46932,6 +47403,12 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:
@@ -48378,6 +48855,134 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/document-consents:
+    post:
+      tags:
+        - Issuing
+      summary: Record a customer's consent to receive documents digitally (or its withdrawal)
+      description: "MUT-1184 (§18ב). Append-only: withdrawing is a new row. The contact is normalized (an Israeli phone to E.164, an email lowercased), 422 CONTACT_INVALID otherwise. `givenAt` defaults to now and may not be in the future. The same Idempotency-Key replays the first row. Owners and co-owners. Additive since 1.345.0-mut1184."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordDigitalConsentRequest"
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DigitalConsent"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Issuing
+      summary: Digital-document consents of a contact or a customer
+      description: Pass `phone`, `email` or `customerId`. Each contact comes back with its current state (its latest row) and its history, oldest first. Additive since 1.345.0-mut1184.
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 40
+          required: false
+          name: phone
+          in: query
+        - schema:
+            type: string
+            maxLength: 254
+          required: false
+          name: email
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: customerId
+          in: query
+      responses:
+        "200":
+          description: The contacts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DigitalConsents"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/fx-rates:
     get:
       tags:
@@ -48898,6 +49503,111 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/review:
+    get:
+      tags:
+        - To review
+      summary: Everything waiting before the books, money in and out, newest first
+      description: One list over every intake source (receipts, invoice copies, statement reads, your own unsorted entries), each a row with what was read, what it still lacks (`missing`) and which existing review opens it. Nothing here is money until a person confirms it. `direction=UNKNOWN` lists rows that lack their direction. A source the caller or the deployment has closed contributes nothing. 404 while REVIEW_INBOX is off and for an accountant.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+            description: Page size, 1–200.
+          required: false
+          description: Page size, 1–200.
+          name: limit
+          in: query
+        - schema:
+            type: string
+            description: Opaque `nextCursor` from the previous page.
+          required: false
+          description: Opaque `nextCursor` from the previous page.
+          name: cursor
+          in: query
+        - schema:
+            allOf:
+              - $ref: "#/components/schemas/ReviewDirection"
+              - description: "`UNKNOWN` lists the rows whose direction is the thing they lack (`missing` has DIRECTION)."
+          required: false
+          description: "`UNKNOWN` lists the rows whose direction is the thing they lack (`missing` has DIRECTION)."
+          name: direction
+          in: query
+        - schema:
+            $ref: "#/components/schemas/ReviewKind"
+          required: false
+          name: kind
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewPage"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/review/counts:
+    get:
+      tags:
+        - To review
+      summary: How many items wait To review, in total and by direction
+      description: "One count per source, added: `total`, `unknownDirection` (rows lacking their direction) and `byDirection`. Statement reads count in `total` only: they hold both directions."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewCounts"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
           content:
             application/json:
               schema:
