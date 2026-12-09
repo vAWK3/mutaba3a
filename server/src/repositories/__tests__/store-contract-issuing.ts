@@ -344,6 +344,22 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect((await store.issuing.copiesOf(w.a.id, [doc.id])).get(doc.id)).toMatchObject([{ channel: 'SEND', recipient: 'dana@example.com' }, { channel: 'SEND' }]);
     });
 
+    it('keeps the delivery state of an emailed copy: retry counts, a bounce wins (MUT-1435)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const doc = await w.issued(store, w.issue());
+      expect(await store.issuing.deliveryOf(w.a.id, doc.id, 0)).toBeNull();
+      expect(await store.issuing.saveDelivery(w.a.id, doc.id, 0, { state: 'FAILED' }, at(1))).toMatchObject({ state: 'FAILED', attempts: 1, providerMessageId: null });
+      expect(await store.issuing.saveDelivery(w.a.id, doc.id, 0, { state: 'SENT', providerMessageId: 'msg-1', retry: true }, at(2))).toMatchObject({ state: 'SENT', attempts: 2, providerMessageId: 'msg-1' });
+      expect(await store.issuing.deliveryOf(w.b.id, doc.id, 0)).toBeNull();
+      expect(await store.issuing.applyDeliveryEvent('msg-1', 'DELIVERED', at(3))).toBe(true);
+      expect((await store.issuing.deliveryOf(w.a.id, doc.id, 0))?.state).toBe('DELIVERED');
+      expect(await store.issuing.applyDeliveryEvent('msg-1', 'BOUNCED', at(4))).toBe(true);
+      expect(await store.issuing.applyDeliveryEvent('msg-1', 'DELIVERED', at(5))).toBe(true);
+      expect((await store.issuing.deliveryOf(w.a.id, doc.id, 0))?.state).toBe('BOUNCED');
+      expect(await store.issuing.applyDeliveryEvent('nope', 'BOUNCED', at(6))).toBe(false);
+    });
+
     it('keeps a signed original once: the first kept is what every later call gets (MUT-641)', async () => {
       const store = await makeStore();
       const w = await world(store);

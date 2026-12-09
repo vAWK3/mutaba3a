@@ -2,7 +2,7 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { bodyLimit } from 'hono/body-limit';
 import type { AppEnv } from '../auth/middleware.js';
 import { requestClientIp } from '../auth/sessions.js';
-import { suppressionsFrom } from '../email/resend-webhook.js';
+import { deliveryIntentFrom, suppressionsFrom } from '../email/resend-webhook.js';
 import { verifySvixSignature } from '../email/svix.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
@@ -94,6 +94,9 @@ export function emailWebhookRoutes(options: EmailWebhookRouteOptions): OpenAPIHo
       const intents = suppressionsFrom(event, webhook.fromDomain);
       const eventId = c.req.header('svix-id') ?? 'unknown';
       for (const intent of intents) await store.email.suppress({ ...intent, eventId, at: now });
+      // MUT-1435: a document we mailed to a customer was delivered or bounced (the copy's own state; a bounce clears nothing else).
+      const delivery = deliveryIntentFrom(event, webhook.fromDomain);
+      if (delivery) await store.issuing.applyDeliveryEvent(delivery.messageId, delivery.state, now);
       const type = typeof event === 'object' && event !== null ? String((event as { type?: unknown }).type ?? '') : '';
       if (intents.length > 0) logger.info({ requestId: c.get('requestId'), eventType: type, count: intents.length, reason: intents[0]!.reason }, 'resend webhook: addresses suppressed');
       return c.json({ received: true as const, result: intents.length > 0 ? ('suppressed' as const) : ('ignored' as const) }, 200);

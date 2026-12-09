@@ -1408,7 +1408,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         tags: ['Issuing'],
         summary: 'Send an issued document to a customer by email',
         description:
-          'MUT-1435 (flag DOCUMENT_SEND). Records a SEND copy (the first copy ever produced is the original) covered by the address\'s digital-document consent (MUT-1184): none on record and none inline is 409 DIGITAL_CONSENT_REQUIRED, and nothing is recorded or sent. The mail is in the document\'s language, replies go to the issuer\'s address, the subject names the document and the business and never an amount, and it carries a signed link to the PDF that works for 30 days. A mail the provider did not take leaves the copy recorded as FAILED and answers 502 SEND_FAILED; the same Idempotency-Key sends again, and sends once when it already went out. `saveToCustomer` stores the address on the customer only when it has none. 60 sends an hour per profile. Owners and bookkeepers who may issue; accountants get 403. Metered as DOCUMENT_SENT_EMAIL (no cap). Additive since 1.346.0-mut1435.',
+          'MUT-1435 (flag DOCUMENT_SEND). Records a SEND copy (the first copy ever produced is the original) covered by the address\'s digital-document consent (MUT-1184): none on record and none inline is 409 DIGITAL_CONSENT_REQUIRED, and nothing is recorded or sent. The mail is in the document\'s language, replies go to the issuer\'s address, the subject names the document and the business and never an amount, and it carries a signed link to the PDF that works for 30 days. A mail the provider did not take leaves the copy recorded as FAILED and answers 502 SEND_FAILED; the same Idempotency-Key sends again, and sends once when it already went out. `saveToCustomer` stores the address on the customer only when it has none. 60 sends an hour per profile. Owners and bookkeepers who may issue; accountants get 403. Metered as DOCUMENT_SENT_EMAIL (no cap). Additive since 1.347.0-mut1435.',
         security: PERSON_OR_MALAFAT,
         middleware: [requireScope('issuing:write')] as const,
         request: { headers: IdempotencyHeaderSchema, params: IssuedDocumentIdParamSchema, body: jsonBody(SendIssuedDocumentRequestSchema) },
@@ -1486,7 +1486,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         path: '/v1/document-links/{organizationId}/{documentId}/{copyIndex}/{expires}/{signature}',
         tags: ['Issuing'],
         summary: 'A document a business sent: its PDF',
-        description: 'MUT-1435. Public; the signed path is the credential and works until its expiry (30 days from the send). An unknown, forged or expired link is 404. Additive since 1.346.0-mut1435.',
+        description: 'MUT-1435. Public; the signed path is the credential and works until its expiry (30 days from the send). An unknown, forged or expired link is 404. Additive since 1.347.0-mut1435.',
         security: [],
         request: { params: z.object({ organizationId: z.string().uuid(), documentId: z.string().uuid(), copyIndex: z.coerce.number().int().min(0), expires: z.coerce.number().int().min(0), signature: z.string().min(8).max(64) }) },
         responses: { 200: pdfResponse, ...notFoundResponse, ...signingResponse },

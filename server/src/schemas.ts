@@ -7449,7 +7449,7 @@ export const IssuedDeliverySchema = z
     at: z.string().datetime().nullable().openapi({ description: 'When the latest SENT or SHARED copy was produced; null when NOT_SENT' }),
     channel: z.enum(['EMAIL', 'SHARE']).nullable().openapi({ description: 'EMAIL: sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT' }),
     to: z.string().nullable().openapi({ description: 'The address MTB3A sent it to; null for a share and when NOT_SENT' }),
-    emailState: z.enum(['SENT', 'DELIVERED', 'BOUNCED', 'FAILED']).nullable().openapi({ description: 'MUT-1435: what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.346.0-mut1435.' }),
+    emailState: z.enum(['SENT', 'DELIVERED', 'BOUNCED', 'FAILED']).nullable().openapi({ description: 'MUT-1435: what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435.' }),
   })
   .openapi('IssuedDelivery');
 

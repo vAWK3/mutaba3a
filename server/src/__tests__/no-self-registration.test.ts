@@ -180,6 +180,7 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-1073: the Cloudflare Email Worker's raw mail, HMAC-signed; files receipts for verified senders only, creates no account.
       'POST /v1/email/inbound',
       'POST /v1/email/resend/webhook',
+      'GET /v1/document-links/{organizationId}/{documentId}/{copyIndex}/{expires}/{signature}',
       // MUT-306 (D3, D10): a firm invitation's check, and a new address's account from it (the mailed link proves it).
       'POST /v1/invitations/check',
       'POST /v1/invitations/redeem',
