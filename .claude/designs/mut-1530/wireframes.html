@@ -7,14 +7,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* MUT-1530 wireframes: three whole alternatives (A, B, C) for the phone and iPad bar, the per-page profile pill,
-   the removed 3-dots menu and the Income / Expenses / Customers pages with the Last saved feed. Tokens = MColors. */
+/* MUT-1530, one design on top of Basel's MUT-1536 "MTB3A Bar Pages": the top-bar profile chip as the working
+   switcher, the record-only personal bar, Income / Expenses / Customers pages, the Last saved strip and feed sheet.
+   Tokens = MColors (light and dark). Icons = assets/icons/source only. */
 :root {
   --canvas:#FCF6ED; --surface:#FFFCF7; --line:#E6E2ED; --field:#F4F2FB; --ink:#392F4B; --ink2:#564E68;
   --primary:#795DBA; --primary-hover:#5E439E; --on-primary:#FDF8F0; --lav:#E0D7FF; --lav-ink:#4D387E;
   --mint:#BAEBD4; --mint-ink:#00513E; --rose:#FFCED5; --rose-ink:#742B35; --peach:#FED4B9; --peach-ink:#723300;
   --butter:#F6E8B3; --butter-ink:#67450A; --glass:rgba(255,252,247,.82); --shadow:0 6px 24px rgba(57,47,75,.14);
-  --scrim:rgba(34,27,45,.32); --page:#EFE9F4; --frame:#1c1726; --skel:#ECE7F2;
+  --scrim:rgba(34,27,45,.32); --page:#EFE9F4; --frame:#1c1726; --skel:#ECE7F2; --fill:#5E439E;
   --role-personal:var(--primary); --role-business:var(--mint-ink); --role-firm:var(--peach-ink);
   --sans:"IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,-apple-system,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -25,50 +26,53 @@
   --primary:#BCA9F7; --primary-hover:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
   --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --peach:#5F371B; --peach-ink:#FFCAA5;
   --butter:#57451E; --butter-ink:#F0DE99; --glass:rgba(46,39,60,.84); --shadow:0 6px 24px rgba(0,0,0,.45);
-  --scrim:rgba(0,0,0,.5); --page:#1A1422; --frame:#0d0a12; --skel:#3B334C; color-scheme:dark } }
+  --scrim:rgba(0,0,0,.5); --page:#1A1422; --frame:#0d0a12; --skel:#3B334C; --fill:#BCA9F7; color-scheme:dark } }
 :root[data-theme="dark"] {
   --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
   --primary:#BCA9F7; --primary-hover:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
   --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --peach:#5F371B; --peach-ink:#FFCAA5;
   --butter:#57451E; --butter-ink:#F0DE99; --glass:rgba(46,39,60,.84); --shadow:0 6px 24px rgba(0,0,0,.45);
-  --scrim:rgba(0,0,0,.5); --page:#1A1422; --frame:#0d0a12; --skel:#3B334C; color-scheme:dark }
+  --scrim:rgba(0,0,0,.5); --page:#1A1422; --frame:#0d0a12; --skel:#3B334C; --fill:#BCA9F7; color-scheme:dark }
 * { box-sizing:border-box; }
 html, body { margin:0; }
 body { background:var(--page); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.5; padding:0 16px 48px; }
-button { font:inherit; color:inherit; }
-button:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+button, input { font:inherit; color:inherit; }
+button:focus-visible, input:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
 .wrap { max-width:1500px; margin:0 auto; }
 h1 { font-size:22px; margin:18px 0 2px; letter-spacing:-.01em; }
 .sub { color:var(--ink2); margin:0 0 10px; max-width:90ch; }
 .controls { position:sticky; top:0; z-index:20; background:var(--page); padding:8px 0; display:flex; flex-wrap:wrap; gap:8px 14px; border-bottom:1px solid var(--line); }
-.grp { display:flex; align-items:center; gap:6px; }
+.grp { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .grp > span { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink2); }
 .seg { display:inline-flex; flex-wrap:wrap; background:var(--surface); border:1px solid var(--line); border-radius:999px; padding:2px; }
 .seg button { border:0; background:transparent; color:var(--ink2); padding:4px 10px; border-radius:999px; cursor:pointer; font-size:12.5px; min-height:28px; }
 .seg button[aria-pressed="true"] { background:var(--lav); color:var(--lav-ink); font-weight:600; }
 .main { display:flex; gap:20px; align-items:flex-start; margin-top:16px; flex-wrap:wrap; }
 .stage { flex:1 1 420px; min-width:0; display:flex; justify-content:center; overflow-x:auto; padding-bottom:8px; }
-.panel { flex:1 1 360px; max-width:520px; display:flex; flex-direction:column; gap:12px; min-width:0; }
+.panel { flex:1 1 380px; max-width:560px; display:flex; flex-direction:column; gap:12px; min-width:0; }
 .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:14px; }
-.card h2 { font-size:15px; margin:0 0 6px; }
-.alts { display:flex; flex-direction:column; gap:8px; }
-.alt { text-align:start; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--canvas); cursor:pointer; }
-.alt[aria-pressed="true"] { border-color:var(--primary); box-shadow:0 0 0 2px var(--primary) inset; }
-.alt b { display:block; font-size:14px; }
-.alt p { margin:3px 0 0; font-size:12.5px; color:var(--ink2); }
-.rec { display:inline-block; font-size:11px; padding:0 8px; border-radius:999px; background:var(--mint); color:var(--mint-ink); margin-inline-start:6px; }
-.steps { display:flex; flex-direction:column; gap:4px; margin:0; padding:0; list-style:none; counter-reset:s; }
+.card h2 { font-size:15px; margin:0 0 8px; }
+.choice { border-top:1px solid var(--line); padding:10px 0 4px; display:flex; flex-direction:column; gap:6px; }
+.choice:first-of-type { border-top:0; padding-top:0; }
+.choice b { font-size:13.5px; }
+.choice p { margin:0; font-size:12.5px; color:var(--ink2); }
+.rec { display:inline-block; font-size:10.5px; padding:0 7px; border-radius:999px; background:var(--mint); color:var(--mint-ink); margin-inline-start:4px; vertical-align:1px; }
+.steps { display:flex; flex-direction:column; gap:4px; margin:0; padding:0; list-style:none; }
 .steps button { width:100%; text-align:start; border:1px solid var(--line); background:var(--canvas); border-radius:10px; padding:6px 10px; cursor:pointer; font-size:13px; }
 .steps button[aria-current="true"] { border-color:var(--primary); background:var(--lav); color:var(--lav-ink); }
 .notes { margin:0; padding-inline-start:18px; font-size:13px; color:var(--ink2); }
 .notes li { margin:2px 0; }
+.tw { overflow-x:auto; }
+table.grid { width:100%; border-collapse:collapse; font-size:12.5px; }
+table.grid th, table.grid td { text-align:start; padding:6px 7px; border-bottom:1px solid var(--line); vertical-align:top; }
+table.grid th { color:var(--ink2); font-weight:500; }
 
 /* device */
 .dev-outer { flex:none; position:relative; }
 .dev { position:absolute; top:0; left:0; transform-origin:top left; background:var(--canvas); border:10px solid var(--frame); border-radius:46px; overflow:hidden; color:var(--ink); font-family:var(--sans); }
 .dev.tab { border-radius:30px; border-width:14px; }
 .screen { position:absolute; inset:0; display:flex; flex-direction:column; overflow:hidden; }
-.status { flex:none; display:flex; align-items:flex-end; justify-content:space-between; padding:0 26px 4px; font-size:13px; font-weight:600; font-family:var(--mono); direction:ltr; }
+.status { flex:none; display:flex; align-items:flex-end; padding:0 26px 4px; font-size:13px; font-weight:600; font-family:var(--mono); direction:ltr; }
 .home-ind { position:absolute; bottom:8px; left:0; right:0; margin:auto; width:134px; height:5px; border-radius:3px; background:var(--ink); opacity:.85; z-index:30; }
 .ico { width:24px; height:24px; display:inline-block; flex:none; }
 .ico svg { width:100%; height:100%; display:block; }
@@ -76,103 +80,99 @@ h1 { font-size:22px; margin:18px 0 2px; letter-spacing:-.01em; }
 [dir="rtl"] .mirror { transform:scaleX(-1); }
 .num { font-family:var(--mono); font-variant-numeric:tabular-nums; }
 .dot { width:8px; height:8px; border-radius:50%; flex:none; display:inline-block; }
-.dot.personal { background:var(--role-personal); } .dot.business { background:var(--role-business); } .dot.firm { background:var(--role-firm); } .dot.none { background:var(--line); }
-.need { font-size:10px; color:var(--ink2); opacity:.8; white-space:nowrap; }
+.dot.personal { background:var(--role-personal); } .dot.business { background:var(--role-business); } .dot.firm { background:var(--role-firm); } .dot.none { background:var(--ink2); opacity:.45; }
+
+/* top bar: You island (or back) on the leading edge, the profile chip on the trailing edge */
+.topbar { flex:none; height:52px; display:flex; align-items:center; gap:6px; padding:4px 10px 0; }
+.topbar .sp { flex:1; }
+.island { all:unset; cursor:pointer; width:44px; height:44px; display:grid; place-items:center; }
+.island i { width:32px; height:32px; border-radius:50%; background:var(--lav); color:var(--lav-ink); display:grid; place-items:center; font-style:normal; font-weight:600; font-size:14px; }
+.iconbtn { all:unset; cursor:pointer; width:44px; height:44px; display:grid; place-items:center; color:var(--fill); border-radius:12px; }
+.pchip { all:unset; box-sizing:border-box; cursor:pointer; display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 8px 0 14px; border-radius:22px; font-weight:600; font-size:14.5px; max-width:210px; }
+[dir="rtl"] .pchip { padding:0 14px 0 8px; }
+.pchip .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.pchip .ico { color:var(--ink2); width:20px; height:20px; }
+.pchip.single { cursor:default; padding:0 14px; }
+.pchip[aria-expanded="true"] { box-shadow:0 0 0 2px var(--primary) inset; }
+.glass { background:var(--glass); -webkit-backdrop-filter:blur(18px) saturate(160%); backdrop-filter:blur(18px) saturate(160%); border:1px solid var(--line); box-shadow:var(--shadow); }
 
 /* capture */
-.topbar { flex:none; height:48px; display:flex; align-items:center; gap:6px; padding:4px 8px 0; }
-.avatar { all:unset; cursor:pointer; width:44px; height:44px; display:grid; place-items:center; }
-.avatar i { width:30px; height:30px; border-radius:50%; background:var(--lav); color:var(--lav-ink); display:grid; place-items:center; font-style:normal; font-weight:600; font-size:14px; }
-.amount { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; min-height:0; }
+.cap { flex:1; display:flex; flex-direction:column; min-height:0; }
+.amount { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; min-height:0; }
 .kind { display:inline-flex; background:var(--field); border-radius:999px; padding:3px; }
-.kind button { border:0; background:transparent; padding:5px 14px; border-radius:999px; font-size:13px; color:var(--ink2); cursor:pointer; }
+.kind button { border:0; background:transparent; padding:5px 14px; border-radius:999px; font-size:13px; color:var(--ink2); cursor:pointer; display:inline-flex; align-items:center; gap:4px; }
 .kind button[aria-pressed="true"] { background:var(--surface); color:var(--ink); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.1); }
 .fig { font-family:var(--mono); font-size:56px; font-weight:500; letter-spacing:-.02em; line-height:1; direction:ltr; }
 .fig small { font-size:26px; color:var(--ink2); margin-inline-end:6px; }
-.pill { all:unset; box-sizing:border-box; cursor:pointer; display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:6px 8px 6px 12px; border-radius:18px; background:var(--surface); border:1px solid var(--line); font-weight:600; font-size:15px; max-width:100%; }
-[dir="rtl"] .pill { padding:6px 12px 6px 8px; }
-.pill .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
-.pill .ico { color:var(--ink2); width:20px; height:20px; }
-.pill.single { cursor:default; }
+.shortcuts { flex:none; display:flex; gap:6px; padding:4px 16px 8px; overflow-x:auto; scrollbar-width:none; }
+.shortcuts button { all:unset; cursor:pointer; flex:none; height:34px; padding:0 12px; border-radius:17px; background:var(--field); font-size:13px; display:inline-flex; align-items:center; }
 .keys { flex:none; display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:0 18px; }
-.keys button { border:0; background:transparent; border-radius:14px; font-family:var(--mono); font-size:26px; cursor:pointer; display:grid; place-items:center; }
+.keys button { border:0; background:transparent; border-radius:14px; font-family:var(--mono); font-size:25px; cursor:pointer; display:grid; place-items:center; }
 .keys button:active { background:var(--field); }
-.savebtn { flex:none; margin:8px 18px 0; height:52px; border:0; border-radius:18px; background:var(--primary-hover); color:var(--on-primary); font-weight:600; font-size:16px; cursor:pointer; }
-:root[data-theme="dark"] .savebtn { background:var(--primary); }
-.navwrap { flex:none; position:relative; padding:0 16px 8px; transition:opacity .2s ease-out, transform .2s ease-out; }
-.typing .navwrap, .typing .slot { opacity:0; transform:translateY(12px); pointer-events:none; }
-.slot { flex:none; position:relative; transition:opacity .2s ease-out, transform .2s ease-out; }
-.glass { background:var(--glass); -webkit-backdrop-filter:blur(18px) saturate(160%); backdrop-filter:blur(18px) saturate(160%); border:1px solid var(--line); box-shadow:var(--shadow); }
-.bar { position:relative; height:62px; border-radius:31px; margin:0 auto; transition:width .42s var(--spring); }
+.savebtn { flex:none; margin:8px 18px 0; height:52px; border:0; border-radius:18px; background:var(--fill); color:var(--on-primary); font-weight:600; font-size:16px; cursor:pointer; }
+.slot, .navwrap { flex:none; transition:opacity .2s ease-out, transform .2s ease-out; }
+.typing .slot, .typing .navwrap { opacity:0; transform:translateY(12px); pointer-events:none; }
+.slot { height:52px; padding:4px 16px 4px; }
+.strip { all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center; width:100%; height:44px; touch-action:none; }
+.strip > span { flex:1; height:40px; border-radius:14px; padding:0 14px; display:flex; align-items:center; gap:8px; font-size:13px; min-width:0; }
+.strip .lab { color:var(--ink2); font-size:12px; white-space:nowrap; }
+.strip .w { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.strip .t { color:var(--ink2); font-size:12px; }
+.navwrap { padding:0 16px 8px; }
+.bar { position:relative; height:62px; border-radius:31px; }
 .bi { all:unset; box-sizing:border-box; position:absolute; top:0; height:62px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; color:var(--ink2); cursor:pointer; font-size:11px; transition:left .42s var(--spring), right .42s var(--spring), width .42s var(--spring), opacity .25s ease, transform .42s var(--spring); }
 .bi.on { color:var(--primary); font-weight:600; cursor:default; }
 .bi.gone { opacity:0; transform:scale(.6); pointer-events:none; }
-.bi .lab { white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
-.badge { position:absolute; top:-5px; inset-inline-end:-9px; min-width:17px; height:17px; border-radius:9px; padding:0 4px; background:var(--primary); color:var(--on-primary); font-size:10.5px; font-family:var(--mono); display:grid; place-items:center; font-weight:500; }
+.bi .lab { white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; padding:0 4px; }
 .icowrap { position:relative; display:inline-flex; }
-.fused { border-radius:26px; height:auto; }
-.fused .handle { all:unset; box-sizing:border-box; cursor:pointer; display:flex; flex-direction:column; align-items:stretch; width:100%; padding:6px 18px 4px; border-bottom:1px solid var(--line); }
-.grabber { width:36px; height:5px; border-radius:3px; background:var(--line); margin:0 auto 4px; }
-.lsline { display:flex; align-items:center; gap:8px; font-size:13px; min-width:0; }
-.lsline .w { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.lsline .k { color:var(--ink2); font-size:12px; white-space:nowrap; }
-.lscard { all:unset; box-sizing:border-box; cursor:pointer; position:absolute; inset-inline:16px; bottom:6px; height:44px; border-radius:16px; padding:0 14px; display:flex; align-items:center; }
-.lscap { all:unset; box-sizing:border-box; cursor:pointer; display:flex; justify-content:center; width:100%; height:26px; padding:0 24px; font-size:12px; color:var(--ink2); }
-.lscap .lsline { font-size:12px; }
+.badge { position:absolute; top:-5px; inset-inline-end:-10px; min-width:17px; height:17px; border-radius:9px; padding:0 4px; background:var(--primary); color:var(--on-primary); font-size:10.5px; font-family:var(--mono); display:grid; place-items:center; font-weight:500; }
 
 /* pages */
-.nav { flex:none; height:44px; display:flex; align-items:center; padding:0 6px; gap:4px; }
-.iconbtn { all:unset; cursor:pointer; width:44px; height:44px; display:grid; place-items:center; color:var(--primary-hover); border-radius:12px; }
-:root[data-theme="dark"] .iconbtn { color:var(--primary); }
-.nav .sp { flex:1; }
-.title { font-size:30px; font-weight:700; letter-spacing:-.01em; margin:0; padding:0 16px; line-height:1.2; }
-.under { padding:8px 16px 0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.chips { display:flex; gap:6px; padding:10px 16px 4px; overflow-x:auto; scrollbar-width:none; flex:none; }
-.chip { all:unset; box-sizing:border-box; cursor:pointer; height:34px; padding:0 13px; border-radius:17px; border:1px solid var(--line); background:var(--surface); font-size:13px; white-space:nowrap; display:inline-flex; align-items:center; gap:6px; }
+.title { font-size:30px; font-weight:700; letter-spacing:-.01em; margin:2px 0 0; padding:0 16px; line-height:1.2; }
+.chips { display:flex; gap:6px; padding:10px 16px 4px; overflow-x:auto; scrollbar-width:none; flex:none; align-items:center; }
+.chip { all:unset; box-sizing:border-box; cursor:pointer; flex:none; height:34px; padding:0 13px; border-radius:17px; border:1px solid var(--line); background:var(--surface); font-size:13px; white-space:nowrap; display:inline-flex; align-items:center; gap:6px; }
 .chip[aria-pressed="true"] { background:var(--lav); color:var(--lav-ink); border-color:transparent; font-weight:600; }
 .chip .n { font-family:var(--mono); font-size:11.5px; }
-.chip.act { background:var(--primary-hover); color:var(--on-primary); border-color:transparent; font-weight:600; }
-.chip.prof { height:44px; border-radius:18px; padding:0 12px; font-weight:500; }
-.primarybtn { all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; height:48px; margin:12px 16px 2px; border-radius:16px; background:var(--primary-hover); color:var(--on-primary); font-weight:600; font-size:15px; }
-:root[data-theme="dark"] .primarybtn, :root[data-theme="dark"] .chip.act { background:var(--primary); }
-.list { flex:1; overflow:auto; padding:4px 0 120px; min-height:0; }
+.sepv { flex:none; width:1px; height:20px; background:var(--line); margin:0 4px; }
+.primarybtn { all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; height:48px; margin:12px 16px 2px; border-radius:16px; background:var(--fill); color:var(--on-primary); font-weight:600; font-size:15px; }
+.search { display:flex; align-items:center; gap:8px; margin:10px 16px 0; height:40px; padding:0 12px; border-radius:12px; background:var(--field); color:var(--ink2); }
+.search input { all:unset; flex:1; min-width:0; color:var(--ink); font-size:14.5px; }
+.list { flex:1; overflow:auto; padding:4px 0 40px; min-height:0; }
 .dayh { font-size:12px; color:var(--ink2); padding:12px 16px 4px; font-weight:500; }
 .row { all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center; gap:10px; width:100%; padding:10px 16px; border-bottom:1px solid var(--line); min-height:56px; }
 .row.sel { background:var(--lav); }
 .row .main2 { flex:1; min-width:0; display:flex; flex-direction:column; }
 .row .t1 { font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.row .t2 { font-size:12px; color:var(--ink2); display:flex; gap:6px; align-items:center; }
+.row .t2 { font-size:12px; color:var(--ink2); display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
 .row .amt { font-family:var(--mono); font-size:14.5px; direction:ltr; white-space:nowrap; }
 .amt.in { color:var(--mint-ink); }
 .tag { font-size:11px; padding:1px 7px; border-radius:8px; }
 .tag.due { background:var(--butter); color:var(--butter-ink); } .tag.over { background:var(--rose); color:var(--rose-ink); }
-.strip { all:unset; box-sizing:border-box; cursor:pointer; margin:10px 16px 0; padding:10px 12px; border-radius:14px; background:var(--lav); color:var(--lav-ink); display:flex; align-items:center; gap:10px; font-size:13.5px; font-weight:500; }
-.strip .sp { flex:1; }
 .offline { display:flex; align-items:center; gap:8px; margin:8px 16px 0; padding:8px 12px; border-radius:12px; background:var(--butter); color:var(--butter-ink); font-size:13px; }
-.empty { padding:48px 24px; text-align:center; color:var(--ink2); display:flex; flex-direction:column; align-items:center; gap:12px; }
-.empty b { color:var(--ink); font-size:16px; }
+.empty { padding:48px 24px; text-align:center; color:var(--ink2); display:flex; flex-direction:column; align-items:center; gap:14px; }
+.empty b { color:var(--ink); font-size:16px; font-weight:500; }
 .skel { height:56px; margin:0 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; }
 .skel i { display:block; height:12px; border-radius:6px; background:var(--skel); }
-.floatpill { position:absolute; bottom:26px; left:0; right:0; display:flex; justify-content:center; z-index:6; pointer-events:none; }
-.floatpill .pill { pointer-events:auto; box-shadow:var(--shadow); background:var(--glass); -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); }
-.secondary-btn { all:unset; box-sizing:border-box; cursor:pointer; height:44px; padding:0 18px; border-radius:14px; background:var(--primary-hover); color:var(--on-primary); font-weight:600; display:inline-flex; align-items:center; gap:8px; }
-:root[data-theme="dark"] .secondary-btn { background:var(--primary); }
+.fillbtn { all:unset; box-sizing:border-box; cursor:pointer; height:48px; padding:0 20px; border-radius:16px; background:var(--fill); color:var(--on-primary); font-weight:600; display:inline-flex; align-items:center; gap:8px; }
+.need { font-size:10px; color:var(--ink2); opacity:.8; }
 
 /* overlays */
 .scrim { position:absolute; inset:0; background:var(--scrim); z-index:40; animation:fade .2s ease; }
-.menu { position:absolute; z-index:45; min-width:240px; max-width:300px; background:var(--surface); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:6px 0; animation:pop .16s var(--spring); }
+.scrim.clear { background:transparent; }
+.menu { position:absolute; z-index:45; min-width:250px; max-width:310px; background:var(--surface); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:6px 0; animation:pop .16s var(--spring); }
 .menu button { all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:8px 14px; font-size:14.5px; }
 .menu button:hover { background:var(--field); }
 .menu .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .menu hr { border:0; border-top:1px solid var(--line); margin:4px 0; }
 .menu .cnt { font-family:var(--mono); font-size:12px; background:var(--lav); color:var(--lav-ink); border-radius:9px; padding:0 7px; }
 .menu .ico { color:var(--primary); }
-.sheet { position:absolute; left:0; right:0; bottom:0; z-index:45; background:var(--surface); border-radius:22px 22px 0 0; box-shadow:0 -6px 30px rgba(0,0,0,.18); display:flex; flex-direction:column; transition:height .35s var(--spring); animation:rise .35s var(--spring); }
+.sheet { position:absolute; left:0; right:0; bottom:0; z-index:42; background:var(--surface); border-radius:22px 22px 0 0; box-shadow:0 -6px 30px rgba(0,0,0,.18); display:flex; flex-direction:column; transition:height .35s var(--spring); animation:rise .35s var(--spring); }
 .sheet.form { left:50%; top:50%; bottom:auto; transform:translate(-50%,-50%); width:540px; border-radius:22px; animation:fade .25s ease; }
 .sheet .grabzone { all:unset; cursor:grab; display:block; padding:8px 0 6px; touch-action:none; }
-.sheet .grabzone .grabber { margin:0 auto; }
-.sheet .head { display:flex; align-items:center; gap:10px; padding:0 16px 8px; flex-wrap:wrap; }
-.sheet .head h3 { margin:0; font-size:18px; flex:1; min-width:0; }
+.grabber { display:block; width:36px; height:5px; border-radius:3px; background:var(--line); margin:0 auto; }
+.sheet .head { display:flex; align-items:center; gap:10px; padding:0 12px 8px 18px; }
+[dir="rtl"] .sheet .head { padding:0 18px 8px 12px; }
+.sheet .head h3 { margin:0; font-size:19px; flex:1; min-width:0; }
 .sheet .body { flex:1; overflow:auto; min-height:0; }
 .srow { all:unset; box-sizing:border-box; cursor:pointer; display:flex; gap:12px; align-items:center; width:100%; padding:10px 18px; min-height:60px; }
 .srow .disc { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; background:var(--butter); color:var(--butter-ink); flex:none; }
@@ -181,19 +181,22 @@ h1 { font-size:22px; margin:18px 0 2px; letter-spacing:-.01em; }
 @keyframes fade { from { opacity:0 } to { opacity:1 } }
 @keyframes pop { from { opacity:0; transform:scale(.96) } to { opacity:1; transform:none } }
 @keyframes rise { from { transform:translateY(40%); opacity:.4 } to { transform:none; opacity:1 } }
-.sheet.form { animation:fade .25s ease; }
 
 /* iPad */
 .split { flex:1; display:flex; min-height:0; }
-.pane-list { flex:none; display:flex; flex-direction:column; min-height:0; border-inline-end:1px solid var(--line); position:relative; }
+.pane-list { flex:none; display:flex; flex-direction:column; min-height:0; border-inline-end:1px solid var(--line); }
 .pane-detail { flex:1; padding:28px; display:flex; flex-direction:column; gap:10px; min-width:0; }
 .pane-detail .big { font-family:var(--mono); font-size:40px; direction:ltr; text-align:start; }
-.capbox { width:430px; height:640px; margin:auto; display:flex; flex-direction:column; position:relative; }
-.large-text .row .t1, .large-text .chip, .large-text .title { font-size:1.25em; }
-.large-text .row .t1 { font-size:18px; } .large-text .chip { font-size:16px; height:42px; } .large-text .title { font-size:36px; }
+.home-tab { flex:1; display:flex; align-items:center; justify-content:center; gap:24px; padding:0 24px; min-height:0; }
+.capbox { width:430px; height:640px; display:flex; flex-direction:column; position:relative; flex:none; }
+.feedcard { width:360px; height:640px; border-radius:24px; background:var(--surface); border:1px solid var(--line); display:flex; flex-direction:column; overflow:hidden; flex:none; }
+.feedcard .head { display:flex; align-items:center; gap:8px; padding:12px 10px 6px 16px; }
+[dir="rtl"] .feedcard .head { padding:12px 16px 6px 10px; }
+.feedcard h3 { margin:0; font-size:17px; flex:1; }
+.large-text .row .t1 { font-size:18px; } .large-text .chip { font-size:16px; height:42px; } .large-text .title { font-size:36px; } .large-text .pchip { font-size:17px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .bi, .bar, .navwrap, .slot, .sheet { transition:opacity .2s ease !important; }
+  .bi, .navwrap, .slot, .sheet { transition:opacity .2s ease !important; }
   .menu, .sheet, .scrim { animation:fade .2s ease !important; }
 }
 @media (prefers-reduced-transparency: reduce) { .glass { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; } }
@@ -202,8 +205,8 @@ h1 { font-size:22px; margin:18px 0 2px; letter-spacing:-.01em; }
 </head>
 <body>
 <div class="wrap">
-  <h1>MTB3A phone navigation · MUT-1530</h1>
-  <p class="sub">Three whole alternatives for the personal bar, the per-page profile pill, the removed 3-dots menu and the Income / Expenses / Customers pages with Last saved. Click inside the phone, or use the steps on the right. Seed: سامي, with Personal, استوديو سامي (business, issues documents, gets invoices from its own system) and مكتب الكرمل (firm).</p>
+  <h1>MTB3A Phone Navigation · MUT-1530</h1>
+  <p class="sub">One design on top of Bar Pages (MUT-1536). The profile chip in the top bar is the switcher everywhere; the bar follows Capture's chip; Last saved is the strip above the bar. Click inside the phone or use the walk-through. Seed: سامي, with Personal, استوديو سامي (business, issues documents, gets invoices from its own system) and مكتب الكرمل (firm).</p>
   <div class="controls" id="controls"></div>
   <div class="main">
     <div class="stage" id="stage"></div>
@@ -216,7 +219,7 @@ h1 { font-size:22px; margin:18px 0 2px; letter-spacing:-.01em; }
 
 /* ---------- icons: copied from mutaba3a-flutter assets/icons/source ---------- */
 var SVG_HEAD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
-var NQ = function (cx, cy, r) { return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="currentColor" stroke="none"/>'; };
+function NQ(cx, cy, r) { return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="currentColor" stroke="none"/>'; }
 var ICONS = {
   income: '<path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6M12 6v16"/>' + NQ(12, 2.8, 1.4),
   expense: '<path d="M5 12h10"/>' + NQ(19, 12, 1.6),
@@ -236,112 +239,80 @@ var ICONS = {
   trip: '<rect x="5" y="7" width="14" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>' + NQ(12, 13.5, 1.6),
   offline: '<path d="M7.5 7.6A6 6 0 0 1 17.7 10a4.5 4.5 0 0 1 2.6 7.4M17 19H7a5 5 0 0 1-2.3-9.4"/><path d="M3 3l15.5 15.5"/>' + NQ(20.3, 20.3, 1.5),
   backspace: '<path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7z"/><path d="M11.5 9.5l5 5M16.5 9.5l-2.3 2.3"/>' + NQ(11.9, 14.1, 1.4),
-  'choice-business': '<path d="M3.5 4h17l1.5 5H2z"/><path d="M4 9v11h16V9"/><path d="M10 20v-5h4v5"/>' + NQ(17, 13, 1.5),
-  bill: '<path d="M7 2.5h10a2 2 0 0 1 2 2V13a2 2 0 0 0 0 4v2.5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V17a2 2 0 0 0 0-4V4.5a2 2 0 0 1 2-2z"/><path d="M8.5 7h7M10 10.5h4"/><path d="M9 15h.01M12 15h.01M15 15h.01"/>' + NQ(12, 18.6, 1.5),
-  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>' + NQ(12, 14.5, 1.6)
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/>' + NQ(8.5, 8.5, 1.4),
+  'choice-business': '<path d="M3.5 4h17l1.5 5H2z"/><path d="M4 9v11h16V9"/><path d="M10 20v-5h4v5"/>' + NQ(17, 13, 1.5)
 };
-function ico(name, cls) {
-  return '<span class="ico ' + (cls || '') + '">' + SVG_HEAD + ICONS[name] + '</svg></span>';
-}
+function ico(name, cls) { return '<span class="ico ' + (cls || '') + '">' + SVG_HEAD + ICONS[name] + '</svg></span>'; }
 
-/* ---------- copy (ar / en / he). NEW strings are marked in ux.md ---------- */
+/* ---------- copy (ar / en / he) ---------- */
+function N(ar, en, he) { return { ar: ar, en: en, he: he }; }
 var T = {
-  income: { ar: 'الدخل', en: 'Income', he: 'הכנסות' },
-  expenses: { ar: 'المصاريف', en: 'Expenses', he: 'הוצאות' },
-  customers: { ar: 'الزبائن', en: 'Customers', he: 'לקוחות' },
-  more: { ar: 'المزيد', en: 'More', he: 'עוד' },
-  keypad: { ar: 'لوحة الأرقام', en: 'Keypad', he: 'לוח מספרים' },
-  save: { ar: 'حفظ', en: 'Save', he: 'שמירה' },
-  kOut: { ar: 'مصروف', en: 'Expense', he: 'הוצאה' },
-  kIn: { ar: 'دخل', en: 'Income', he: 'הכנסה' },
-  owed: { ar: 'المستحق', en: 'Owed', he: 'חוב פתוח' },
-  received: { ar: 'المستلَم', en: 'Received', he: 'התקבל' },
-  toIssue: { ar: 'للإصدار', en: 'To issue', he: 'להפקה' },
-  documents: { ar: 'المستندات', en: 'Documents', he: 'מסמכים' },
-  review: { ar: 'للمراجعة', en: 'To review', he: 'לבדיקה' },
-  bills: { ar: 'فواتير', en: 'Bills', he: 'חשבונות' },
-  receipts: { ar: 'إيصالات', en: 'Receipts', he: 'קבלות' },
-  needs: { ar: 'ينقصها إيصال', en: 'Needs receipt', he: 'חסרה קבלה' },
-  issueDoc: { ar: 'إصدار مستند', en: 'Issue a document', he: 'הפקת מסמך' },
-  issueShort: { ar: 'إصدار', en: 'Issue', he: 'הפקה' },
-  fromSystem: { ar: 'من نظامك', en: 'From your system', he: 'מהמערכת שלך' },
-  lastSaved: { ar: 'آخر ما حُفظ', en: 'Last saved', he: 'נשמר לאחרונה' },
-  today: { ar: 'اليوم', en: 'Today', he: 'היום' },
-  yesterday: { ar: 'أمس', en: 'Yesterday', he: 'אתמול' },
-  offline: { ar: 'دون اتصال · يعرض {t}', en: 'Offline · showing {t}', he: 'לא מחובר · מוצג {t}' },
-  emptyProfile: { ar: 'لا شيء في {p} بعد', en: 'Nothing in {p} yet', he: 'עדיין אין כלום ב-{p}' },
-  emptyReview: { ar: 'لا شيء للمراجعة.', en: 'Nothing to review.', he: 'אין מה לבדוק.' },
-  emptyFeed: { ar: 'لا قيود بعد', en: 'Nothing logged yet', he: 'עדיין לא נרשם דבר' },
-  noCustomers: { ar: 'لا زبائن بعد', en: 'No customers yet', he: 'עדיין אין לקוחות' },
-  addCustomer: { ar: 'أضف زبونًا', en: 'Add a customer', he: 'הוספת לקוח' },
-  noCustIn: { ar: 'لا زبائن في {p}', en: 'No customers in {p}', he: 'אין לקוחות ב-{p}' },
-  switchBiz: { ar: 'انتقل إلى ملف تجاري', en: 'Switch to a business profile', he: 'מעבר לפרופיל עסקי' },
-  createBiz: { ar: 'أنشئ ملفًا تجاريًا', en: 'Create a business profile', he: 'יצירת פרופיל עסקי' },
-  account: { ar: 'الحساب', en: 'Account', he: 'חשבון' },
-  profiles: { ar: 'الملفات', en: 'Profiles', he: 'פרופילים' },
-  settings: { ar: 'الإعدادات', en: 'Settings', he: 'הגדרות' },
-  ways: { ar: 'طرق التسجيل', en: 'Ways to log', he: 'דרכי רישום' },
-  shortcuts: { ar: 'الاختصارات', en: 'Shortcuts', he: 'קיצורי דרך' },
-  emailIn: { ar: 'الإيصالات بالبريد', en: 'Receipts by email', he: 'קבלות במייל' },
-  unsorted: { ar: 'غير مصنّف', en: 'Unsorted', he: 'לא מסווג' },
-  thisProfile: { ar: 'هذا الملف', en: 'This profile', he: 'הפרופיל הזה' },
-  exchange: { ar: 'صرف العملات', en: 'Currency exchange', he: 'החלפת מטבע' },
-  exchangeLine: { ar: 'سجّل صرف عملة بسعر البنك', en: "Log a currency trade at the bank's rate", he: 'רישום החלפת מטבע לפי שער הבנק' },
-  groups: { ar: 'المجموعات', en: 'Groups', he: 'קבוצות' },
-  groupsLine: { ar: 'اجمع مصاريف رحلة أو مشروع في مكان واحد', en: "Keep a trip's or a project's spending together", he: 'הוצאות של נסיעה או פרויקט במקום אחד' },
-  due: { ar: 'يستحق {d}', en: 'Due {d}', he: 'לתשלום עד {d}' },
-  overdue: { ar: 'متأخر', en: 'Overdue', he: 'באיחור' },
-  docInvoice: { ar: 'فاتورة ضريبية', en: 'Tax invoice', he: 'חשבונית מס' },
-  docReceipt: { ar: 'إيصال', en: 'Receipt', he: 'קבלה' },
-  docInvRec: { ar: 'فاتورة ضريبية وإيصال', en: 'Tax invoice-receipt', he: 'חשבונית מס קבלה' },
-  docQuote: { ar: 'عرض سعر', en: 'Quote', he: 'הצעת מחיר' },
-  scan: { ar: 'مسح · {t}', en: 'Scan · {t}', he: 'סריקה · {t}' },
-  photo: { ar: 'صورة · {t}', en: 'Photo · {t}', he: 'תמונה · {t}' }
+  income: N('الدخل', 'Income', 'הכנסות'), expenses: N('المصاريف', 'Expenses', 'הוצאות'), customers: N('الزبائن', 'Customers', 'לקוחות'),
+  more: N('المزيد', 'More', 'עוד'), keypad: N('لوحة الأرقام', 'Keypad', 'לוח מספרים'), save: N('حفظ', 'Save', 'שמירה'),
+  kOut: N('مصروف', 'Expense', 'הוצאה'), kIn: N('دخل', 'Income', 'הכנסה'),
+  owed: N('المستحق', 'Owed', 'חוב פתוח'), received: N('المستلَم', 'Received', 'התקבל'), all: N('الكل', 'All', 'הכול'),
+  toIssue: N('للإصدار', 'To issue', 'להפקה'), documents: N('المستندات', 'Documents', 'מסמכים'),
+  fromSystem: N('من نظامك', 'From your system', 'מהמערכת שלך'),
+  review: N('للمراجعة', 'To review', 'לבדיקה'), bills: N('فواتير', 'Bills', 'חשבונות'), receipts: N('إيصالات', 'Receipts', 'קבלות'), needs: N('ينقصها إيصال', 'Needs receipt', 'חסרה קבלה'),
+  issueDoc: N('إصدار مستند', 'Issue a document', 'הפקת מסמך'),
+  lastSaved: N('آخر حفظ', 'Last saved', 'נשמר לאחרונה'),
+  logged: N('ما سجّلته', 'What you logged', 'מה שרשמת'),
+  today: N('اليوم', 'Today', 'היום'), yesterday: N('أمس', 'Yesterday', 'אתמול'),
+  offline: N('دون اتصال · يعرض {t}', 'Offline · showing {t}', 'לא מחובר · מוצג {t}'),
+  emptyProfile: N('لا شيء في {p} بعد', 'Nothing in {p} yet', 'עדיין אין כלום ב-{p}'),
+  emptyReview: N('لا شيء للمراجعة.', 'Nothing to review.', 'אין מה לבדוק.'),
+  emptyFeed: N('لا قيود بعد', 'Nothing logged yet', 'עדיין לא נרשם דבר'),
+  noCustomers: N('لا زبائن بعد', 'No customers yet', 'עדיין אין לקוחות'), addCustomer: N('أضف زبونًا', 'Add a customer', 'הוספת לקוח'),
+  needBiz: N('لإدارة الزبائن تحتاج ملفًا تجاريًا', 'You need a business profile to manage customers', 'לניהול לקוחות צריך פרופיל עסקי'),
+  switchTo: N('انتقل إلى {p}', 'Switch to {p}', 'מעבר ל{p}'),
+  createBiz: N('أنشئ ملفًا تجاريًا', 'Create a business profile', 'יצירת פרופיל עסקי'),
+  searchPh: N('ابحث', 'Search', 'חיפוש'), sortOwed: N('المستحق', 'Owed', 'חוב פתוח'), sortName: N('الاسم', 'Name', 'שם'),
+  nothingOwed: N('لا شيء مستحق', 'Nothing owed', 'אין חוב פתוח'),
+  account: N('الحساب', 'Account', 'חשבון'), profiles: N('الملفات', 'Profiles', 'פרופילים'), settings: N('الإعدادات', 'Settings', 'הגדרות'),
+  ways: N('طرق التسجيل', 'Ways to log', 'דרכי רישום'), shortcuts: N('الاختصارات', 'Shortcuts', 'קיצורי דרך'), emailIn: N('الإيصالات بالبريد', 'Receipts by email', 'קבלות במייל'),
+  unsorted: N('غير مصنّف', 'Unsorted', 'לא מסווג'), thisProfile: N('هذا الملف', 'This profile', 'הפרופיל הזה'),
+  exchange: N('صرف العملات', 'Currency exchange', 'החלפת מטבע'), exchangeLine: N('سجّل صرف عملة بسعر البنك', "Log a currency trade at the bank's rate", 'רישום החלפת מטבע לפי שער הבנק'),
+  groups: N('المجموعات', 'Groups', 'קבוצות'), groupsLine: N('اجمع مصاريف رحلة أو مشروع في مكان واحد', "Keep a trip's or a project's spending together", 'הוצאות של נסיעה או פרויקט במקום אחד'),
+  due: N('يستحق {d}', 'Due {d}', 'לתשלום עד {d}'), overdue: N('متأخر', 'Overdue', 'באיחור'),
+  docInvoice: N('فاتورة ضريبية', 'Tax invoice', 'חשבונית מס'), docReceipt: N('إيصال', 'Receipt', 'קבלה'), docInvRec: N('فاتورة ضريبية وإيصال', 'Tax invoice-receipt', 'חשבונית מס קבלה'), docQuote: N('عرض سعر', 'Quote', 'הצעת מחיר'),
+  scan: N('مسح · {t}', 'Scan · {t}', 'סריקה · {t}'), photo: N('صورة · {t}', 'Photo · {t}', 'תמונה · {t}')
 };
-
-var MONTHS = {
-  ar: { 11: 'تشرين الثاني', 12: 'كانون الأول', 1: 'كانون الثاني' },
-  en: { 11: 'November', 12: 'December', 1: 'January' },
-  he: { 11: 'בנובמבר', 12: 'בדצמבר', 1: 'בינואר' }
-};
-var WEEKDAY = { ar: { 7: 'الإثنين', 8: 'الثلاثاء' }, en: { 7: 'Monday', 8: 'Tuesday' }, he: { 7: 'יום שני', 8: 'יום שלישי' } };
+var MONTHS = { ar: { 11: 'تشرين الثاني', 12: 'كانون الأول', 1: 'كانون الثاني' }, en: { 11: 'November', 12: 'December', 1: 'January' }, he: { 11: 'בנובמבר', 12: 'בדצמבר', 1: 'בינואר' } };
+var WEEKDAY = { ar: { 7: 'الإثنين', 6: 'الأحد', 5: 'السبت', 4: 'الجمعة', 3: 'الخميس', 2: 'الأربعاء', 1: 'الثلاثاء' }, en: { 7: 'Monday', 6: 'Sunday', 5: 'Saturday', 4: 'Friday', 3: 'Thursday', 2: 'Wednesday', 1: 'Tuesday' }, he: { 7: 'יום שני', 6: 'יום ראשון', 5: 'שבת', 4: 'יום שישי', 3: 'יום חמישי', 2: 'יום רביעי', 1: 'יום שלישי' } };
+var SHORTCUTS = [N('قهوة', 'Coffee', 'קפה'), N('مواصلات', 'Taxi', 'מונית'), N('سوبرماركت', 'Supermarket', 'סופרמרקט'), N('اشتراكات', 'Subscriptions', 'מנויים')];
 
 /* ---------- seeded data ---------- */
 var P = {
-  p: { id: 'p', role: 'personal', name: { ar: 'شخصي', en: 'Personal', he: 'אישי' }, issues: false, inbox: 0, bills: false, review: 1 },
-  s: { id: 's', role: 'business', name: { ar: 'استوديو سامي', en: 'Sami Studio', he: 'הסטודיו של סאמי' }, issues: true, inbox: 2, bills: true, review: 3 },
-  f: { id: 'f', role: 'firm', name: { ar: 'مكتب الكرمل', en: 'Carmel Office', he: 'משרד הכרמל' }, issues: false, inbox: 0, bills: true, review: 2 }
+  p: { id: 'p', role: 'personal', name: N('شخصي', 'Personal', 'אישי'), issues: false, inbox: 0, bills: false, review: 1 },
+  s: { id: 's', role: 'business', name: N('استوديو سامي', 'Sami Studio', 'הסטודיו של סאמי'), issues: true, inbox: 2, bills: true, review: 3 },
+  f: { id: 'f', role: 'firm', name: N('مكتب الكرمل', 'Carmel Office', 'משרד הכרמל'), issues: false, inbox: 0, bills: true, review: 2 }
 };
-function N(ar, en, he) { return { ar: ar, en: en, he: he }; }
 var C = {
-  amal: N('مطبعة الأمل', 'Al-Amal Press', 'דפוס אל-אמל'),
-  nour: N('شركة نور للتجارة', 'Nour Trading Co.', 'נור מסחר בע״מ'),
-  zaytoona: N('مقهى الزيتونة', 'Al-Zaytoona Café', 'קפה א-זייתונה'),
-  laila: N('عيادة د. ليلى حداد', 'Dr. Laila Haddad Clinic', 'מרפאת ד״ר ליילה חדאד'),
-  shubban: N('جمعية الشبان', 'Youth Association', 'עמותת הצעירים'),
-  baladiya: N('بلدية الناصرة', 'Nazareth Municipality', 'עיריית נצרת')
+  amal: N('مطبعة الأمل', 'Al-Amal Press', 'דפוס אל-אמל'), nour: N('شركة نور للتجارة', 'Nour Trading Co.', 'נור מסחר בע״מ'),
+  zaytoona: N('مقهى الزيتونة', 'Al-Zaytoona Café', 'קפה א-זייתונה'), laila: N('عيادة د. ليلى حداد', 'Dr. Laila Haddad Clinic', 'מרפאת ד״ר ליילה חדאד'),
+  shubban: N('جمعية الشبان', 'Youth Association', 'עמותת הצעירים'), baladiya: N('بلدية الناصرة', 'Nazareth Municipality', 'עיריית נצרת')
 };
 var FEED0 = [
-  { d: 9, t: '09:14', p: 'p', k: 'out', a: '₪42', w: N('قهوة وفطور', 'Coffee and breakfast', 'קפה וארוחת בוקר') },
-  { d: 9, t: '08:30', p: 's', k: 'in', a: '₪1,200', w: N('تصميم شعار · مطبعة الأمل', 'Logo design · Al-Amal Press', 'עיצוב לוגו · דפוס אל-אמל') },
-  { d: 8, t: '18:05', p: 's', k: 'out', a: '$29', w: N('اشتراك Figma', 'Figma subscription', 'מנוי Figma') },
-  { d: 8, t: '13:40', p: 'p', k: 'out', a: '₪186', w: N('سوبرماركت', 'Supermarket', 'סופרמרקט') },
-  { d: 7, t: '16:20', p: 's', k: 'in', a: '₪3,500', w: N('هوية بصرية · شركة نور للتجارة', 'Brand identity · Nour Trading', 'זהות מותגית · נור מסחר') },
-  { d: 7, t: '11:02', p: 'f', k: 'out', a: '₪64', w: N('مواصلات', 'Taxi', 'מונית') },
-  { d: 7, t: '09:30', p: 'p', k: 'in', a: '₪600', w: N('بيع دراجة مستعملة', 'Sold a used bike', 'מכירת אופניים משומשים') }
+  { day: 9, t: '09:14', p: 'p', k: 'out', a: '₪42', w: N('قهوة وفطور', 'Coffee and breakfast', 'קפה וארוחת בוקר') },
+  { day: 9, t: '08:30', p: 's', k: 'in', a: '₪1,200', w: N('تصميم شعار · مطبعة الأمل', 'Logo design · Al-Amal Press', 'עיצוב לוגו · דפוס אל-אמל') },
+  { day: 8, t: '18:05', p: 's', k: 'out', a: '$29', w: N('اشتراك Figma', 'Figma subscription', 'מנוי Figma') },
+  { day: 8, t: '13:40', p: 'p', k: 'out', a: '₪186', w: N('سوبرماركت', 'Supermarket', 'סופרמרקט') },
+  { day: 7, t: '16:20', p: 's', k: 'in', a: '₪3,500', w: N('هوية بصرية · شركة نور للتجارة', 'Brand identity · Nour Trading', 'זהות מותגית · נור מסחר') },
+  { day: 7, t: '11:02', p: 'f', k: 'out', a: '₪64', w: N('مواصلات', 'Taxi', 'מונית') },
+  { day: 7, t: '09:30', p: 'p', k: 'in', a: '₪600', w: N('بيع دراجة مستعملة', 'Sold a used bike', 'מכירת אופניים משומשים') }
 ];
 var INCOME = {
   s: {
     owed: [
-      { c: C.nour, w: N('هوية بصرية', 'Brand identity', 'זהות מותגית'), a: '₪3,500', tag: 'over' },
-      { c: C.amal, w: N('تصميم شعار', 'Logo design', 'עיצוב לוגו'), a: '₪1,200', tag: 'due', dd: [15, 12] },
-      { c: C.zaytoona, w: N('قائمة طعام', 'Menu design', 'עיצוב תפריט'), a: '$400', tag: 'due', dd: [2, 1] }
+      { c: C.nour, w: N('هوية بصرية', 'Brand identity', 'זהות מותגית'), a: '₪3,500', tag: 'over', day: 2 },
+      { c: C.amal, w: N('تصميم شعار', 'Logo design', 'עיצוב לוגו'), a: '₪1,200', tag: 'due', dd: [15, 12], day: 9 },
+      { c: C.zaytoona, w: N('قائمة طعام', 'Menu design', 'עיצוב תפריט'), a: '$400', tag: 'due', dd: [2, 1], day: 5 }
     ],
     received: [
-      { c: C.nour, w: N('دفعة أولى', 'First payment', 'תשלום ראשון'), a: '₪2,000', day: 7 },
-      { c: C.laila, w: N('لافتة العيادة', 'Clinic sign', 'שלט למרפאה'), a: '₪850', day: 3 }
+      { c: C.nour, w: N('دفعة أولى', 'First payment', 'תשלום ראשון'), a: '₪2,000', day: 7, inc: 1 },
+      { c: C.laila, w: N('لافتة العيادة', 'Clinic sign', 'שלט למרפאה'), a: '₪850', day: 3, inc: 1 }
     ],
-    toIssue: [{ c: C.laila, w: N('لافتة العيادة', 'Clinic sign', 'שלט למרפאה'), a: '₪850', day: 3 }],
+    toIssue: [{ c: C.laila, w: N('لافتة العيادة', 'Clinic sign', 'שלט למרפאה'), a: '₪850', day: 3, inc: 1 }],
     documents: [
       { c: C.amal, w: N('فاتورة ضريبية 1043', 'Tax invoice 1043', 'חשבונית מס 1043'), a: '₪1,200', day: 9 },
       { c: C.nour, w: N('إيصال 0418', 'Receipt 0418', 'קבלה 0418'), a: '₪2,000', day: 7 }
@@ -352,55 +323,50 @@ var INCOME = {
     ]
   },
   f: {
-    owed: [{ c: C.baladiya, w: N('تدقيق سنوي', 'Annual audit', 'ביקורת שנתית'), a: '₪4,800', tag: 'due', dd: [31, 12] }],
-    received: [{ c: C.shubban, w: N('مسك دفاتر تشرين الثاني', 'November bookkeeping', 'הנהלת חשבונות נובמבר'), a: '₪1,500', day: 1 }]
+    owed: [{ c: C.baladiya, w: N('تدقيق سنوي', 'Annual audit', 'ביקורת שנתית'), a: '₪4,800', tag: 'due', dd: [31, 12], day: 4 }],
+    received: [{ c: C.shubban, w: N('مسك دفاتر تشرين الثاني', 'November bookkeeping', 'הנהלת חשבונות נובמבר'), a: '₪1,500', day: 1, inc: 1 }]
   },
-  p: {
-    received: [
-      { w: N('بيع دراجة مستعملة', 'Sold a used bike', 'מכירת אופניים משומשים'), a: '₪600', day: 7 },
-      { w: N('استرداد ضريبة', 'Tax refund', 'החזר מס'), a: '₪340', day: 1 }
-    ]
-  }
+  p: { received: [{ w: N('بيع دراجة مستعملة', 'Sold a used bike', 'מכירת אופניים משומשים'), a: '₪600', day: 7, inc: 1 }, { w: N('استرداد ضريبة', 'Tax refund', 'החזר מס'), a: '₪340', day: 1, inc: 1 }] }
 };
 var EXP = {
   s: {
     review: [{ kind: 'scan', t: '08:52', day: 9 }, { kind: 'photo', t: '19:10', day: 8 }, { kind: 'scan', t: '10:31', day: 7 }],
-    bills: [{ w: N('مطبعة الشرق', 'Al-Sharq Printing', 'דפוס א-שרק'), a: '₪850', tag: 'due', dd: [20, 12] }],
+    bills: [{ w: N('مطبعة الشرق', 'Al-Sharq Printing', 'דפוס א-שרק'), a: '₪850', tag: 'due', dd: [20, 12], day: 6 }],
     receipts: [{ w: N('اشتراك Figma', 'Figma subscription', 'מנוי Figma'), a: '$29', day: 8 }, { w: N('ورق طباعة', 'Printing paper', 'נייר הדפסה'), a: '₪120', day: 5 }],
     needs: [{ w: N('بنزين', 'Fuel', 'דלק'), a: '₪220', day: 4 }]
   },
   p: {
     review: [{ kind: 'scan', t: '07:58', day: 9 }],
-    receipts: [{ w: N('سوبرماركت', 'Supermarket', 'סופרמרקט'), a: '₪186', day: 8 }, { w: N('قهوة وفطور', 'Coffee and breakfast', 'קפה וארוחת בוקר'), a: '₪42', day: 9 }],
+    receipts: [{ w: N('قهوة وفطور', 'Coffee and breakfast', 'קפה וארוחת בוקר'), a: '₪42', day: 9 }, { w: N('سوبرماركت', 'Supermarket', 'סופרמרקט'), a: '₪186', day: 8 }],
     needs: []
   },
   f: {
     review: [{ kind: 'scan', t: '12:20', day: 8 }, { kind: 'photo', t: '11:05', day: 7 }],
-    bills: [{ w: N('شركة الكهرباء', 'Electric company', 'חברת החשמל'), a: '₪1,140', tag: 'due', dd: [18, 12] }],
+    bills: [{ w: N('شركة الكهرباء', 'Electric company', 'חברת החשמל'), a: '₪1,140', tag: 'due', dd: [18, 12], day: 5 }],
     receipts: [{ w: N('مواصلات', 'Taxi', 'מונית'), a: '₪64', day: 7 }],
     needs: []
   }
 };
 var CUST = {
-  s: [{ c: C.nour, a: '₪3,500', tag: 'over' }, { c: C.amal, a: '₪1,200' }, { c: C.zaytoona, a: '$400' }, { c: C.laila }, { c: C.shubban }],
-  f: [{ c: C.baladiya, a: '₪4,800' }, { c: C.shubban }]
+  s: [{ c: C.nour, a: '₪3,500', v: 3500, tag: 'over' }, { c: C.amal, a: '₪1,200', v: 1200, tag: 'due', dd: [15, 12] }, { c: C.zaytoona, a: '$400', v: 1450, tag: 'due', dd: [2, 1] }, { c: C.laila, v: 0 }, { c: C.shubban, v: 0 }],
+  f: [{ c: C.baladiya, a: '₪4,800', v: 4800, tag: 'due', dd: [31, 12] }, { c: C.shubban, v: 0 }]
 };
 
 /* ---------- state ---------- */
 var S = {
-  alt: 'A', lang: 'ar', theme: 'light', mode: 'R', badge: 'All', device: 'phone', state: 'normal', text: 'normal', account: 'full',
-  screen: 'capture', capProf: 's', defProf: 's', cur: 's', mem: {}, view: { income: 'owed', expenses: 'review' },
+  lang: 'ar', theme: 'light', device: 'phone', state: 'normal', text: 'normal', account: 'full',
+  mode: 'R', badge: 'All', submitBar: 'role', personalBar: 'centre',
+  screen: 'capture', capProf: 's', defProf: 's', cur: 's', mem: {}, view: { income: 'owed', expenses: 'review' }, sort: 'owed',
   overlay: null, menuFor: null, sheetProf: 'p', detent: 'medium', sel: 0, kind: 'out', amount: '', via: 'bar', step: 0,
   feed: FEED0.slice(), note: ''
 };
+var hadSaved = false;
 try {
-  var saved = JSON.parse(localStorage.getItem('mut1530wf') || '{}');
-  ['alt', 'lang', 'theme'].forEach(function (k) { if (saved[k]) S[k] = saved[k]; });
+  var saved = JSON.parse(localStorage.getItem('mut1530wf2') || '{}');
+  ['lang', 'theme'].forEach(function (k) { if (saved[k]) { S[k] = saved[k]; hadSaved = true; } });
 } catch (e) { /* sandboxed viewer */ }
-if (!S.theme || S.theme === 'light') {
-  try { if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches && !(saved && saved.theme)) S.theme = 'dark'; } catch (e) {}
-}
-function persist() { try { localStorage.setItem('mut1530wf', JSON.stringify({ alt: S.alt, lang: S.lang, theme: S.theme })); } catch (e) {} }
+try { if (!hadSaved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) S.theme = 'dark'; } catch (e) {}
+function persist() { try { localStorage.setItem('mut1530wf2', JSON.stringify({ lang: S.lang, theme: S.theme })); } catch (e) {} }
 
 /* ---------- helpers ---------- */
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -411,163 +377,163 @@ function tr(key, vars) {
 }
 function L(o) { return o ? (typeof o === 'string' ? o : (o[S.lang] || o.en)) : ''; }
 function money(a) { return '<bdi class="num" dir="ltr">' + esc(a) + '</bdi>'; }
-function dateLabel(day, month) {
-  month = month || 12;
-  if (month === 12 && day === 9) return tr('today');
-  if (month === 12 && day === 8) return tr('yesterday');
-  var m = MONTHS[S.lang][month];
-  var wd = (month === 12 && WEEKDAY[S.lang][day]) ? WEEKDAY[S.lang][day] + (S.lang === 'en' ? ' ' : S.lang === 'he' ? ', ' : ' ') : '';
-  return wd + day + ' ' + m;
+function dateLabel(day) {
+  if (day === 9) return tr('today');
+  if (day === 8) return tr('yesterday');
+  var wd = WEEKDAY[S.lang][day] || '';
+  return (wd ? wd + (S.lang === 'he' ? ', ' : ' ') : '') + day + ' ' + MONTHS[S.lang][12];
 }
 function shortDate(d) { return d[0] + ' ' + MONTHS[S.lang][d[1]]; }
-function profIds() { return S.account === 'full' ? ['p', 's', 'f'] : ['p']; }
+function profIds() { return S.account === 'personal' ? ['p'] : ['p', 's', 'f']; }
 function prof(id) { return P[id] || null; }
 function kindOf(id) { var p = prof(id); return p ? p.role : 'personal'; }
-function isRecordOnly(id) {
-  /* Unsorted (no profile) keeps the default profile's bar; signed out = personal. */
-  if (id === 'u') id = S.defProf;
-  return kindOf(id) === 'personal';
+function isSubmitter(id) { return id === 'f' && S.account === 'submitter'; }
+function realCap() { return S.capProf === 'u' ? S.defProf : S.capProf; }
+function barKind() {
+  var id = realCap();
+  if (isSubmitter(id) && S.submitBar === 'role') return 'submitter';
+  return kindOf(id) === 'personal' ? 'personal' : 'full';
 }
-function dir() { return (S.lang === 'en') ? 'ltr' : 'rtl'; }
+function dir() { return S.lang === 'en' ? 'ltr' : 'rtl'; }
 function dims() {
   switch (S.device) {
-    case 'se': return { w: 375, h: 667, status: 20, home: 0, scale: 1, tab: false };
-    case 'ipadP': return { w: 820, h: 1180, status: 24, home: 20, scale: 0.6, tab: true };
-    case 'ipadL': return { w: 1180, h: 820, status: 24, home: 20, scale: 0.6, tab: true };
-    default: return { w: 393, h: 852, status: 47, home: 34, scale: 1, tab: false };
+    case 'se': return { w: 375, h: 667, status: 20, home: 0, scale: 1, tab: false, key: 42 };
+    case 'ipadP': return { w: 820, h: 1180, status: 24, home: 20, scale: 0.6, tab: true, key: 58 };
+    case 'ipadL': return { w: 1180, h: 820, status: 24, home: 20, scale: 0.6, tab: true, key: 58 };
+    default: return { w: 393, h: 852, status: 47, home: 34, scale: 1, tab: false, key: 50 };
   }
 }
 function reviewCount() {
   if (S.badge === 'All') return profIds().reduce(function (n, id) { return n + P[id].review; }, 0);
-  var id = S.capProf === 'u' ? S.defProf : S.capProf;
-  return P[id] ? P[id].review : 0;
+  return P[realCap()] ? P[realCap()].review : 0;
 }
-function pill(id, act, extraAttrs, single) {
-  var p = prof(id);
-  var one = single || profIds().length < 2;
-  return '<button class="pill' + (one ? ' single' : '') + '" data-act="' + (one ? 'noop' : act) + '" ' + (extraAttrs || '') +
-    ' aria-label="' + esc(L(p.name)) + '"><span class="dot ' + p.role + '"></span><span class="nm">' + esc(L(p.name)) + '</span>' +
-    (one ? '' : ico('expand')) + '</button>';
+function expenseDefault(id) { return P[id].review > 0 ? 'review' : 'all'; }
+
+/* the one shared profile chip: role dot, name, expand; a label when there is nothing to switch to */
+function chipHTML(id, act, anchor, opts) {
+  opts = opts || {};
+  var single = opts.single || profIds().length < 2;
+  var dotCls = id === 'u' ? 'none' : kindOf(id);
+  var name = id === 'u' ? tr('unsorted') : L(P[id].name);
+  var open = (S.overlay === 'menu' && S.menuFor === anchor);
+  return '<button class="pchip glass' + (single ? ' single' : '') + '" data-act="' + (single ? 'noop' : act) + '" data-anchor="' + anchor + '" aria-haspopup="menu" aria-expanded="' + open + '" aria-label="' + esc(name) + '">' +
+    '<span class="dot ' + dotCls + '"></span><span class="nm">' + esc(name) + '</span>' + (single ? '' : ico('expand')) + '</button>';
+}
+function topBar(leading, chip) {
+  var lead = leading === 'island'
+    ? '<button class="island" data-act="account" aria-label="' + esc(tr('account')) + '"><i>' + (S.lang === 'en' ? 'S' : S.lang === 'he' ? 'ס' : 'س') + '</i></button>'
+    : leading === 'back' ? '<button class="iconbtn" data-act="back" aria-label="back">' + ico('back', 'mirror') + '</button>'
+    : leading === 'backAccount' ? '<button class="iconbtn" data-act="account" aria-label="back">' + ico('back', 'mirror') + '</button>' : '';
+  return '<div class="topbar">' + lead + '<span class="sp"></span>' + (chip || '') + '</div>';
 }
 
-/* ---------- bar layouts ---------- */
+/* ---------- bar ---------- */
 var ORDER = ['income', 'expenses', 'keypad', 'customers', 'more'];
-function barLayout(personal) {
-  var full = { income: [0, 20], expenses: [20, 20], keypad: [40, 20], customers: [60, 20], more: [80, 20] };
-  if (!personal) return { items: full, gone: {} };
-  if (S.alt === 'B') return { items: { income: [0, 20], expenses: [20, 20], keypad: [40, 20], customers: [60, 0], more: [60, 40] }, gone: { customers: 1 } };
-  return { items: { income: [0, 25], expenses: [25, 25], keypad: [50, 25], customers: [62.5, 0], more: [75, 25] }, gone: { customers: 1 } };
+function barLayout(kind) {
+  if (kind === 'full') return { income: [0, 20], expenses: [20, 20], keypad: [40, 20], customers: [60, 20], more: [80, 20], gone: {} };
+  if (kind === 'submitter') return { income: [0, 0], expenses: [0, 33.33], keypad: [33.33, 33.34], customers: [66.67, 0], more: [66.67, 33.33], gone: { income: 1, customers: 1 } };
+  if (S.personalBar === 'centre') return { income: [0, 20], expenses: [20, 20], keypad: [40, 20], customers: [60, 0], more: [60, 40], gone: { customers: 1 } };
+  return { income: [0, 25], expenses: [25, 25], keypad: [50, 25], customers: [62.5, 0], more: [75, 25], gone: { customers: 1 } };
 }
 var lastBar = null;
-function barHTML(boxW) {
-  var personal = isRecordOnly(S.capProf);
-  var lay = barLayout(personal);
-  var n = personal ? 4 : 5;
-  var w = S.alt === 'C' ? Math.min(boxW, n * 72) : boxW;
-  var labels = (dims().w >= 360) && S.text !== 'large';
+function barHTML() {
+  var lay = barLayout(barKind());
+  var labels = dims().w >= 360 && S.text !== 'large';
   var side = dir() === 'rtl' ? 'right' : 'left';
   var prev = lastBar && lastBar.side === side ? lastBar : null;
   var cnt = reviewCount();
-  var html = '<div class="bar glass" data-bar style="width:' + (prev ? prev.w : w) + 'px" data-w="' + w + '">';
+  var html = '<div class="bar glass" data-bar>';
   ORDER.forEach(function (id) {
-    var pos = lay.items[id], gone = !!lay.gone[id];
-    var from = prev ? prev.items[id] : pos;
-    var fromGone = prev ? prev.gone[id] : gone;
+    var pos = lay[id], gone = !!lay.gone[id];
+    var from = prev ? prev.lay[id] : pos;
+    var fromGone = prev ? !!prev.lay.gone[id] : gone;
     var iconName = { income: 'income', expenses: 'expense', keypad: 'keypad', customers: 'people', more: 'special' }[id];
     var label = tr(id);
     var inner = '<span class="icowrap">' + ico(iconName) + (id === 'expenses' && cnt > 0 ? '<span class="badge">' + cnt + '</span>' : '') + '</span>' +
       (labels && id !== 'keypad' ? '<span class="lab">' + esc(label) + '</span>' : '');
     var aria = id === 'expenses' && cnt > 0 ? label + ' · ' + tr('review') + ' ' + cnt : label;
-    html += '<button class="bi' + (id === 'keypad' ? ' on' : '') + (fromGone ? ' gone' : '') + '" data-act="' + (id === 'keypad' ? 'noop' : 'bar') + '" data-id="' + id + '"' +
-      ' data-side="' + side + '" data-to="' + pos[0] + ',' + pos[1] + ',' + (gone ? 1 : 0) + '"' +
-      ' style="' + side + ':' + from[0] + '%;width:' + from[1] + '%" aria-label="' + esc(aria) + '"' + (gone ? ' aria-hidden="true" tabindex="-1"' : '') + '>' + inner + '</button>';
+    html += '<button class="bi' + (id === 'keypad' ? ' on' : '') + (fromGone ? ' gone' : '') + '" data-act="' + (id === 'keypad' ? 'noop' : 'bar') + '" data-id="' + id + '" data-side="' + side + '"' +
+      ' data-to="' + pos[0] + ',' + pos[1] + ',' + (gone ? 1 : 0) + '" style="' + side + ':' + from[0] + '%;width:' + from[1] + '%" aria-label="' + esc(aria) + '"' +
+      (gone ? ' aria-hidden="true" tabindex="-1"' : '') + '>' + inner + '</button>';
   });
-  html += '</div>';
-  lastBar = { side: side, w: w, items: lay.items, gone: lay.gone };
-  return html;
+  lastBar = { side: side, lay: lay };
+  return html + '</div>';
 }
 function settleBar(root) {
   var bar = root.querySelector('[data-bar]');
   if (!bar) return;
   void bar.offsetWidth;
-  bar.style.width = bar.getAttribute('data-w') + 'px';
   var items = bar.querySelectorAll('.bi');
   for (var i = 0; i < items.length; i++) {
     var el = items[i], to = el.getAttribute('data-to').split(','), side = el.getAttribute('data-side');
-    el.style[side] = to[0] + '%';
-    el.style.width = to[1] + '%';
+    el.style[side] = to[0] + '%'; el.style.width = to[1] + '%';
     if (to[2] === '1') el.classList.add('gone'); else el.classList.remove('gone');
   }
 }
 
-/* ---------- Last saved ---------- */
+/* ---------- capture ---------- */
+function statusBar(d) { return '<div class="status" style="height:' + d.status + 'px"><span>09:41</span></div>'; }
 function lastEntry() { return S.state === 'empty' ? null : S.feed[0]; }
-function lsLine(e) {
-  return '<span class="lsline"><span class="dot ' + kindOf(e.p) + '"></span><span class="k">' + esc(tr('lastSaved')) + '</span><span class="w">' + esc(L(e.w)) + '</span>' +
-    '<span class="amt' + (e.k === 'in' ? ' in' : '') + '">' + money(e.a) + '</span><span class="k num">' + e.t + '</span></span>';
-}
-function slotHTML() {
+function stripHTML() {
   var e = lastEntry();
-  if (S.alt === 'A') return '<div class="slot" style="height:52px">' + (e ? '<button class="lscard glass" data-act="openFeed" data-swipe="1" aria-label="' + esc(tr('lastSaved')) + '">' + lsLine(e) + '</button>' : '') + '</div>';
-  if (S.alt === 'C') return '<div class="slot" style="height:30px;padding-top:4px">' + (e ? '<button class="lscap" data-act="openFeed" data-swipe="1">' + lsLine(e) + '</button>' : '') + '</div>';
-  return '';
+  /* the room is reserved even before the first save: keypad and Save never move */
+  if (!e) return '<div class="slot"></div>';
+  var aria = tr('lastSaved') + ': ' + L(e.w) + ' ' + e.a + ' ' + e.t;
+  return '<div class="slot"><button class="strip" data-act="openFeed" data-swipe="1" aria-label="' + esc(aria) + '"><span class="glass">' +
+    '<span class="dot ' + kindOf(e.p) + '"></span><span class="lab">' + esc(tr('lastSaved')) + '</span><span class="w">' + esc(L(e.w)) + '</span>' +
+    '<span class="amt' + (e.k === 'in' ? ' in' : '') + '">' + money(e.a) + '</span><span class="t num">' + e.t + '</span></span></button></div>';
 }
-function navHTML(boxW) {
-  var e = lastEntry();
-  if (S.alt === 'B') {
-    var personal = isRecordOnly(S.capProf);
-    var bar = barHTML(boxW);
-    /* B: the peek and the bar are one glass object; the handle row is always there (blank when nothing is saved). */
-    return '<div class="navwrap"><div class="glass fused" style="border-radius:26px;overflow:hidden">' +
-      '<button class="handle" data-act="' + (e ? 'openFeed' : 'noop') + '" data-swipe="1" aria-label="' + esc(tr('lastSaved')) + '"><span class="grabber"></span>' +
-      (e ? lsLine(e) : '<span class="lsline" style="height:19px"></span>') + '</button>' +
-      bar.replace('class="bar glass"', 'class="bar" style-fused="1"') + '</div></div>';
-  }
-  return '<div class="navwrap">' + barHTML(boxW) + '</div>';
-}
-
-/* ---------- screens ---------- */
-function statusBar(d) {
-  return '<div class="status" style="height:' + d.status + 'px">' + (d.status > 30 ? '<span>09:41</span><span></span>' : '<span>09:41</span><span></span>') + '</div>';
-}
-function captureHTML(d) {
-  var keyH = d.tab ? 58 : (S.device === 'se' ? 48 : 60);
+function captureCore(d, withStrip) {
   var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'bk'];
-  var capId = S.capProf;
-  var capP = capId === 'u' ? null : prof(capId);
-  var pillBtn = capP ? pill(capId, 'capMenu', 'data-anchor="cap"', false).replace('pill single', 'pill').replace('data-act="noop"', 'data-act="capMenu"')
-    : '<button class="pill" data-act="capMenu" data-anchor="cap"><span class="dot none"></span><span class="nm">' + esc(tr('unsorted')) + '</span>' + ico('expand') + '</button>';
-  var amt = S.amount || '0';
-  var box = d.tab ? 430 : d.w - 20;
-  var inner =
-    '<div class="topbar"><button class="avatar" data-act="account" aria-label="' + esc(tr('account')) + '"><i>' + (S.lang === 'en' ? 'S' : S.lang === 'he' ? 'ס' : 'س') + '</i></button></div>' +
-    '<div class="amount"><div class="kind" role="group"><button data-act="kind" data-v="out" aria-pressed="' + (S.kind === 'out') + '">' + esc(tr('kOut')) + '</button><button data-act="kind" data-v="in" aria-pressed="' + (S.kind === 'in') + '">' + esc(tr('kIn')) + '</button></div>' +
-    '<div class="fig"><small>₪</small>' + esc(amt) + '</div>' + pillBtn + '</div>' +
+  return '<div class="amount"><div class="kind" role="group">' +
+    '<button data-act="kind" data-v="out" aria-pressed="' + (S.kind === 'out') + '">' + ico('expense', 's18') + esc(tr('kOut')) + '</button>' +
+    '<button data-act="kind" data-v="in" aria-pressed="' + (S.kind === 'in') + '">' + ico('income', 's18') + esc(tr('kIn')) + '</button></div>' +
+    '<div class="fig"><small>₪</small>' + esc(S.amount || '0') + '</div></div>' +
+    '<div class="shortcuts">' + SHORTCUTS.map(function (s) { return '<button data-act="noop">' + esc(L(s)) + '</button>'; }).join('') + '</div>' +
     '<div class="keys">' + keys.map(function (k) {
-      return '<button data-act="key" data-k="' + k + '" style="height:' + keyH + 'px" aria-label="' + (k === 'bk' ? 'delete' : k) + '">' + (k === 'bk' ? ico('backspace', 'mirror') : k) + '</button>';
+      return '<button data-act="key" data-k="' + k + '" style="height:' + d.key + 'px" aria-label="' + (k === 'bk' ? 'delete' : k) + '">' + (k === 'bk' ? ico('backspace', 'mirror') : k) + '</button>';
     }).join('') + '</div>' +
     '<button class="savebtn" data-act="save">' + esc(tr('save')) + '</button>' +
-    '<div style="height:8px"></div>' + slotHTML() + navHTML(box - 32);
-  var cls = S.amount ? ' typing' : '';
-  if (d.tab) return statusBar(d) + '<div style="flex:1;display:flex;align-items:center;justify-content:center"><div class="capbox' + cls + '">' + inner + '</div></div>';
-  return statusBar(d) + '<div class="' + cls.trim() + '" style="flex:1;display:flex;flex-direction:column;min-height:0;padding-bottom:' + d.home + 'px">' + inner + '</div>';
+    (withStrip ? stripHTML() : '<div style="height:12px"></div>') + '<div class="navwrap">' + barHTML() + '</div>';
+}
+function captureHTML(d) {
+  var chip = chipHTML(S.capProf, 'chipMenu', 'cap', { single: false });
+  var typing = S.amount ? ' typing' : '';
+  if (d.tab) {
+    return statusBar(d) + topBar('island', chip) + '<div class="home-tab"><div class="capbox' + typing + '">' + captureCore(d, false) + '</div>' + feedCard() + '</div>';
+  }
+  return statusBar(d) + topBar('island', chip) + '<div class="cap' + typing + '" style="padding-bottom:' + d.home + 'px">' + captureCore(d, true) + '</div>';
+}
+function feedRows(id) {
+  var rows = S.feed.filter(function (e) { return e.p === id; });
+  if (S.state === 'loading') return rowsSkeleton();
+  if (S.state === 'empty' || !rows.length) return emptyHTML(tr('emptyFeed'));
+  return offlineLine() + groupByDay(rows, function (e) {
+    return '<button class="row" data-act="noop"><span class="main2"><span class="t1">' + esc(L(e.w)) + '</span><span class="t2"><span class="num">' + e.t + '</span></span></span><span class="amt' + (e.k === 'in' ? ' in' : '') + '">' + money(e.a) + '</span></button>';
+  });
+}
+function feedCard() {
+  /* iPad: the feed card beside Capture (MUT-968), no strip and no sheet; same chip in its header */
+  return '<div class="feedcard"><div class="head"><h3>' + esc(tr('logged')) + '</h3>' + chipHTML(S.sheetProf, 'feedChip', 'feed') + '</div><div class="list">' + feedRows(S.sheetProf) + '</div></div>';
 }
 
+/* ---------- pages ---------- */
 function rowsSkeleton() {
   var s = '';
-  for (var i = 0; i < 6; i++) s += '<div class="skel"><i style="width:28px;height:28px;border-radius:9px"></i><div style="flex:1;display:flex;flex-direction:column;gap:6px"><i style="width:' + (50 + (i * 13) % 35) + '%"></i><i style="width:30%;height:9px"></i></div><i style="width:54px"></i></div>';
+  for (var i = 0; i < 6; i++) s += '<div class="skel"><div style="flex:1;display:flex;flex-direction:column;gap:6px"><i style="width:' + (50 + (i * 13) % 35) + '%"></i><i style="width:30%;height:9px"></i></div><i style="width:54px"></i></div>';
   return s;
 }
 function offlineLine() { return S.state === 'offline' ? '<div class="offline">' + ico('offline', 's18') + '<span>' + esc(tr('offline', { t: '09:12' })) + '</span></div>' : ''; }
-function rowHTML(i, t1, t2, amt, inc) {
-  return '<button class="row' + (dims().tab && S.sel === i ? ' sel' : '') + '" data-act="row" data-i="' + i + '"><span class="main2"><span class="t1">' + t1 + '</span><span class="t2">' + t2 + '</span></span>' +
-    (amt ? '<span class="amt' + (inc ? ' in' : '') + '">' + money(amt) + '</span>' : '') + '</button>';
-}
 function tagHTML(r) {
   if (r.tag === 'over') return '<span class="tag over">' + esc(tr('overdue')) + '</span>';
   if (r.tag === 'due' && r.dd) return '<span class="tag due">' + esc(tr('due', { d: shortDate(r.dd) })) + '</span>';
   return '';
 }
+function rowHTML(i, t1, t2, amt, inc, extra) {
+  return '<button class="row' + (dims().tab && S.sel === i ? ' sel' : '') + '" data-act="row" data-i="' + i + '"' + (extra || '') + '><span class="main2"><span class="t1">' + t1 + '</span>' + (t2 ? '<span class="t2">' + t2 + '</span>' : '') + '</span>' +
+    (amt ? '<span class="amt' + (inc ? ' in' : '') + '">' + money(amt) + '</span>' : '') + '</button>';
+}
+function byDayDesc(rows) { return rows.slice().sort(function (a, b) { return (b.day || 0) - (a.day || 0); }); }
 function groupByDay(rows, render) {
   var out = '', last = null;
   rows.forEach(function (r, i) {
@@ -577,113 +543,109 @@ function groupByDay(rows, render) {
   return out;
 }
 function emptyHTML(title, action) {
-  return '<div class="empty"><b>' + esc(title) + '</b>' + (action ? '<button class="secondary-btn" data-act="noop">' + esc(action) + '</button>' : '') + '</div>';
+  return '<div class="empty"><b>' + esc(title) + '</b>' + (action ? '<button class="fillbtn" data-act="noop">' + ico('add', 's20') + esc(action) + '</button>' : '') + '</div>';
 }
-
 function incomeViews(p) {
   if (p.role === 'personal') return [];
-  var v = ['owed', 'received'];
-  if (p.issues) v.push('toIssue', 'documents');
+  var v = ['owed', 'received', 'all'];
+  if (p.issues) v.push('|', 'toIssue', 'documents');
+  if (p.inbox && p.role === 'business') v.push('inbox');
   return v;
 }
-function expenseViews(p) {
-  var v = ['review'];
-  if (p.bills) v.push('bills');
-  v.push('receipts', 'needs');
-  return v;
-}
-function currentRows() {
+function expenseViews(p) { var v = ['all', 'review']; if (p.bills) v.push('bills'); v.push('receipts', 'needs'); return v; }
+function pageRows() {
   var p = prof(S.cur);
   if (S.screen === 'income') {
     var data = INCOME[p.id] || {};
-    if (p.role === 'personal') return { rows: data.received || [], inc: true };
+    if (p.role === 'personal') return { rows: byDayDesc(data.received || []), view: 'received' };
     var v = incomeViews(p).indexOf(S.view.income) >= 0 ? S.view.income : 'owed';
-    if (S.view.income === 'inbox' && p.inbox) v = 'inbox';
-    return { rows: data[v] || [], inc: v !== 'documents', view: v };
+    if (v === 'all') return { rows: byDayDesc((data.owed || []).concat(data.received || [])), view: v };
+    return { rows: v === 'owed' ? (data.owed || []) : byDayDesc(data[v] || []), view: v };
   }
   if (S.screen === 'expenses') {
-    var ev = expenseViews(p).indexOf(S.view.expenses) >= 0 ? S.view.expenses : 'review';
-    return { rows: (EXP[p.id] || {})[ev] || [], view: ev };
+    var d2 = EXP[p.id] || {};
+    var ev = expenseViews(p).indexOf(S.view.expenses) >= 0 ? S.view.expenses : 'all';
+    if (ev === 'all') return { rows: byDayDesc([].concat(d2.review || [], d2.bills || [], d2.receipts || [], d2.needs || [])), view: ev };
+    return { rows: byDayDesc(d2[ev] || []), view: ev };
   }
-  if (S.screen === 'customers') return { rows: CUST[p.id] || [] };
+  if (S.screen === 'customers') {
+    var rows = (CUST[p.id] || []).slice();
+    rows.sort(S.sort === 'name' ? function (a, b) { return L(a.c).localeCompare(L(b.c), S.lang); } : function (a, b) { return b.v - a.v; });
+    return { rows: rows };
+  }
   return { rows: [] };
 }
-
-function profileSwitcher(where) {
-  /* A: pill under the title. B: the pill plus one-tap chips for the other profiles. C: floating pill at the bottom. */
-  if (S.alt === 'A') return '<div class="under">' + pill(S.cur, 'pagePill', 'data-anchor="page"') + '</div>';
-  if (S.alt === 'B') {
-    var others = profIds().filter(function (id) { return id !== S.cur; });
-    if (where === 'customers') others = others.filter(function (id) { return kindOf(id) !== 'personal'; });
-    return '<div class="chips" style="padding-top:8px">' + pill(S.cur, 'pagePill', 'data-anchor="page"') +
-      others.map(function (id) { return '<button class="chip prof" data-act="pagePick" data-p="' + id + '"><span class="dot ' + kindOf(id) + '"></span>' + esc(L(P[id].name)) +
-        (where === 'expenses' && P[id].review ? ' <span class="n">' + P[id].review + '</span>' : '') + '</button>'; }).join('') + '</div>';
-  }
-  return '';
+function countFor(p, v) {
+  /* counts only where action waits */
+  if (v === 'toIssue') return (INCOME[p.id] && INCOME[p.id].toIssue || []).length;
+  if (v === 'inbox') return p.inbox;
+  if (v === 'review') return p.review;
+  if (v === 'needs') return (EXP[p.id] && EXP[p.id].needs || []).length;
+  return 0;
 }
-
+function chipsHTML(p) {
+  var views = S.screen === 'income' ? incomeViews(p) : expenseViews(p);
+  if (!views.length) return '';
+  var cur = pageRows().view;
+  return '<div class="chips">' + views.map(function (v) {
+    if (v === '|') return '<span class="sepv" aria-hidden="true"></span>';
+    var n = countFor(p, v);
+    var label = v === 'inbox' ? ico('inbox', 's18') + esc(tr('fromSystem')) : esc(tr(v));
+    return '<button class="chip" data-act="view" data-v="' + v + '" aria-pressed="' + (cur === v) + '">' + label + (n ? ' <span class="n">' + n + '</span>' : '') + '</button>';
+  }).join('') + '</div>';
+}
+function listHTML(p) {
+  var cr = pageRows();
+  if (S.state === 'loading') return rowsSkeleton();
+  if (S.state === 'empty' || !cr.rows.length) {
+    if (S.screen === 'customers') return emptyHTML(tr('noCustomers'), tr('addCustomer'));
+    if (S.screen === 'expenses' && cr.view === 'review') return emptyHTML(tr('emptyReview'));
+    return emptyHTML(tr('emptyProfile', { p: L(p.name) }));
+  }
+  if (S.screen === 'customers') {
+    return cr.rows.map(function (r, i) {
+      return rowHTML(i, esc(L(r.c)), r.a ? tagHTML(r) : esc(tr('nothingOwed')), r.a || '', false, ' data-name="' + esc(L(r.c).toLowerCase()) + '"');
+    }).join('');
+  }
+  if (S.screen === 'income' && cr.view === 'owed') {
+    return cr.rows.map(function (r, i) { return rowHTML(i, esc(L(r.c)), esc(L(r.w)) + ' ' + tagHTML(r), r.a, false); }).join('');
+  }
+  return groupByDay(cr.rows, function (r, i) {
+    var t1 = r.kind ? esc(tr(r.kind, { t: r.t })) : esc(r.c ? L(r.c) : L(r.w));
+    var t2 = r.c ? esc(L(r.w)) + (r.tag ? ' ' + tagHTML(r) : '') : (r.tag ? tagHTML(r) : '');
+    return rowHTML(i, t1, t2, r.a || '', !!r.inc);
+  });
+}
 function pageHTML(d) {
   var p = prof(S.cur);
-  var title = tr(S.screen);
-  var nav = '<div class="nav"><button class="iconbtn" data-act="back" aria-label="back">' + ico('back', 'mirror') + '</button><span class="sp"></span>' +
-    (S.alt === 'C' && S.screen === 'income' && p.issues ? '<button class="iconbtn" data-act="issue" aria-label="' + esc(tr('issueDoc')) + '">' + ico('add') + '</button>' : '') + '</div>';
-  var head = '<h2 class="title">' + esc(title) + '</h2>' + profileSwitcher(S.screen);
+  var chipIds = S.screen === 'customers' ? profIds().filter(function (id) { return kindOf(id) !== 'personal'; }) : profIds();
+  var chip = chipHTML(S.cur, 'chipMenu', 'page', { single: chipIds.length < 2 && chipIds.indexOf(S.cur) >= 0 });
+  var title = '<h2 class="title">' + esc(tr(S.screen)) + '</h2>';
 
   if (S.screen === 'customers' && p.role === 'personal') {
-    var hasBiz = profIds().some(function (id) { return kindOf(id) !== 'personal'; });
-    return nav + '<h2 class="title">' + esc(title) + '</h2>' +
-      '<div class="empty" style="flex:1;justify-content:center"><b>' + esc(tr('noCustIn', { p: L(p.name) })) + '</b>' +
-      '<button class="secondary-btn" data-act="' + (hasBiz ? 'switchBiz' : 'createBiz') + '">' + ico('choice-business', 's20') + esc(tr(hasBiz ? 'switchBiz' : 'createBiz')) + '</button></div>';
+    var biz = profIds().filter(function (id) { return kindOf(id) !== 'personal'; })[0];
+    return statusBar(d) + topBar('back', chip) + title +
+      '<div class="empty" style="flex:1;justify-content:center"><b>' + esc(tr('needBiz')) + '</b>' +
+      (biz ? '<button class="fillbtn" data-act="switchBiz" data-p="' + biz + '">' + esc(tr('switchTo', { p: L(P[biz].name) })) + '</button>'
+           : '<button class="fillbtn" data-act="createBiz">' + ico('add', 's20') + esc(tr('createBiz')) + '</button>') + '</div>';
   }
-
-  var chips = '';
-  if (S.screen === 'income') {
-    var views = incomeViews(p);
-    var cur = currentRows().view;
-    var items = [];
-    if (S.alt === 'B' && p.issues) items.push('<button class="chip act" data-act="issue">' + ico('add', 's18') + esc(tr('issueShort')) + '</button>');
-    views.forEach(function (v) { items.push('<button class="chip" data-act="view" data-v="' + v + '" aria-pressed="' + (cur === v) + '">' + esc(tr(v)) + '</button>'); });
-    if (p.inbox && p.role === 'business') items.push('<button class="chip" data-act="view" data-v="inbox" aria-pressed="' + (cur === 'inbox') + '">' + ico('inbox', 's18') + esc(tr('fromSystem')) + ' <span class="n">' + p.inbox + '</span></button>');
-    if (items.length) chips = '<div class="chips">' + items.join('') + '</div>';
-    if (S.alt === 'A' && p.issues) chips = '<button class="primarybtn" data-act="issue">' + esc(tr('issueDoc')) + '</button>' + chips;
-  } else if (S.screen === 'expenses') {
-    var ev = currentRows().view;
-    chips = '<div class="chips">' + expenseViews(p).map(function (v) {
-      var n = v === 'review' ? p.review : 0;
-      return '<button class="chip" data-act="view" data-v="' + v + '" aria-pressed="' + (ev === v) + '">' + esc(tr(v)) + (n ? ' <span class="n">' + n + '</span>' : '') + '</button>';
-    }).join('') + '</div>';
-  }
-
-  var list;
-  var cr = currentRows();
-  if (S.state === 'loading') list = rowsSkeleton();
-  else if (S.state === 'empty' || !cr.rows.length) {
-    if (S.screen === 'customers') list = emptyHTML(tr('noCustomers'), tr('addCustomer'));
-    else if (S.screen === 'expenses' && cr.view === 'review') list = emptyHTML(tr('emptyReview'));
-    else list = emptyHTML(tr('emptyProfile', { p: L(p.name) }));
-  } else if (S.screen === 'income') {
-    var ordered = cr.view === 'owed' ? cr.rows : cr.rows;
-    list = (cr.view === 'owed') ? cr.rows.map(function (r, i) { return rowHTML(i, esc(L(r.c)), esc(L(r.w)) + ' ' + tagHTML(r), r.a, false); }).join('')
-      : groupByDay(ordered, function (r, i) { return rowHTML(i, esc(r.c ? L(r.c) : L(r.w)), r.c ? esc(L(r.w)) : '', r.a, cr.view !== 'documents' && cr.view !== 'inbox'); });
-  } else if (S.screen === 'expenses') {
-    list = cr.view === 'review'
-      ? groupByDay(cr.rows, function (r, i) { return rowHTML(i, esc(tr(r.kind, { t: r.t })), '', '', false); })
-      : cr.view === 'bills' ? cr.rows.map(function (r, i) { return rowHTML(i, esc(L(r.w)), tagHTML(r), r.a, false); }).join('')
-      : groupByDay(cr.rows, function (r, i) { return rowHTML(i, esc(L(r.w)), '', r.a, false); });
-  } else {
-    list = cr.rows.map(function (r, i) { return rowHTML(i, esc(L(r.c)), r.a ? esc(tr('owed')) + ' ' + money(r.a) + ' ' + tagHTML(r) : '', '', false); }).join('');
-  }
-  var floatP = S.alt === 'C' ? '<div class="floatpill">' + pill(S.cur, 'pagePill', 'data-anchor="page"') + '</div>' : '';
-  var listCol = head + chips + offlineLine() + '<div class="list">' + list + '</div>' + floatP;
-
+  var head = title;
+  if (S.screen === 'income' && p.issues) head += '<button class="primarybtn" data-act="issue">' + esc(tr('issueDoc')) + '</button>';
+  if (S.screen === 'customers') {
+    head += '<label class="search">' + ico('search', 's20') + '<input data-search type="search" placeholder="' + esc(tr('searchPh')) + '" aria-label="' + esc(tr('searchPh')) + '"></label>' +
+      '<div class="chips"><button class="chip" data-act="sort" data-v="owed" aria-pressed="' + (S.sort === 'owed') + '">' + esc(tr('sortOwed')) + '</button>' +
+      '<button class="chip" data-act="sort" data-v="name" aria-pressed="' + (S.sort === 'name') + '">' + esc(tr('sortName')) + '</button></div>';
+  } else head += chipsHTML(p);
+  var listCol = head + offlineLine() + '<div class="list">' + listHTML(p) + '</div>';
   if (d.tab) {
     var lw = d.w >= 1000 ? 380 : 300;
-    return statusBar(d) + nav + '<div class="split"><div class="pane-list" style="width:' + lw + 'px">' + listCol + '</div><div class="pane-detail">' + detailHTML(cr) + '</div></div>';
+    return statusBar(d) + topBar('back', chip) + '<div class="split"><div class="pane-list" style="width:' + lw + 'px">' + listCol + '</div><div class="pane-detail">' + detailHTML() + '</div></div>';
   }
-  return statusBar(d) + nav + '<div style="flex:1;display:flex;flex-direction:column;min-height:0;position:relative">' + listCol + '</div>';
+  return statusBar(d) + topBar('back', chip) + '<div style="flex:1;display:flex;flex-direction:column;min-height:0;padding-bottom:' + d.home + 'px">' + listCol + '</div>';
 }
-function detailHTML(cr) {
+function detailHTML() {
   if (S.state !== 'normal' && S.state !== 'offline') return '';
+  var cr = pageRows();
   var r = cr.rows[S.sel] || cr.rows[0];
   if (!r) return '';
   var p = prof(S.cur);
@@ -694,182 +656,175 @@ function detailHTML(cr) {
     (r.day ? '<div style="color:var(--ink2)">' + esc(dateLabel(r.day)) + '</div>' : '');
 }
 function accountHTML(d) {
-  return statusBar(d) + '<div class="nav"><button class="iconbtn" data-act="back" aria-label="back">' + ico('back', 'mirror') + '</button></div>' +
-    '<h2 class="title">' + esc(tr('account')) + '</h2><div style="height:12px"></div>' +
+  /* You pages are the person's: no profile chip (ADR-472) */
+  return statusBar(d) + topBar('back') + '<h2 class="title">' + esc(tr('account')) + '</h2><div style="height:12px"></div>' +
     '<div class="row" style="cursor:default;opacity:.55"><span class="main2"><span class="t1">' + esc(tr('profiles')) + '</span></span>' + ico('chevron', 'mirror s20') + '</div>' +
     '<button class="row" data-act="ways"><span class="main2"><span class="t1">' + esc(tr('ways')) + '</span></span>' + ico('chevron', 'mirror s20') + '</button>' +
     '<div class="row" style="cursor:default;opacity:.55"><span class="main2"><span class="t1">' + esc(tr('settings')) + '</span></span>' + ico('chevron', 'mirror s20') + '</div>';
 }
 function waysHTML(d) {
-  return statusBar(d) + '<div class="nav"><button class="iconbtn" data-act="account" aria-label="back">' + ico('back', 'mirror') + '</button></div>' +
-    '<h2 class="title">' + esc(tr('ways')) + '</h2><div style="height:12px"></div>' +
+  return statusBar(d) + topBar('backAccount') + '<h2 class="title">' + esc(tr('ways')) + '</h2><div style="height:12px"></div>' +
     '<div class="row" style="cursor:default">' + ico('pin') + '<span class="main2"><span class="t1">' + esc(tr('shortcuts')) + '</span></span>' + ico('chevron', 'mirror s20') + '</div>' +
-    '<button class="row sel" data-act="noop">' + ico('email-in') + '<span class="main2"><span class="t1">' + esc(tr('emailIn')) + '</span><span class="t2"><bdi class="num" dir="ltr">sami.k7@in.mtb3a.com</bdi></span></span>' + ico('chevron', 'mirror s20') + '</button>';
+    (S.account === 'personal' && false ? '' : '<button class="row sel" data-act="noop">' + ico('email-in') + '<span class="main2"><span class="t1">' + esc(tr('emailIn')) + '</span><span class="t2"><bdi class="num" dir="ltr">sami.k7@in.mtb3a.com</bdi></span></span>' + ico('chevron', 'mirror s20') + '</button>');
 }
 
 /* ---------- overlays ---------- */
 function menuHTML() {
-  var items = '', isCap = S.overlay === 'capMenu';
-  var ids = profIds();
+  var isCap = S.menuFor === 'cap';
   var target = isCap ? S.capProf : (S.menuFor === 'feed' ? S.sheetProf : S.cur);
-  if (!isCap && S.screen === 'customers' && S.menuFor !== 'feed') ids = ids.filter(function (id) { return kindOf(id) !== 'personal'; });
-  ids.forEach(function (id) {
-    var cnt = (!isCap && S.screen === 'expenses' && S.menuFor !== 'feed' && P[id].review) ? '<span class="cnt">' + P[id].review + '</span>' : '';
-    items += '<button data-act="' + (isCap ? 'capPick' : 'pagePick') + '" data-p="' + id + '"><span class="dot ' + kindOf(id) + '"></span><span class="nm">' + esc(L(P[id].name)) + '</span>' + cnt +
+  var ids = profIds();
+  if (S.menuFor === 'page' && S.screen === 'customers') ids = ids.filter(function (id) { return kindOf(id) !== 'personal'; });
+  var showCounts = S.menuFor === 'page' && S.screen === 'expenses';
+  var items = ids.map(function (id) {
+    var cnt = showCounts && P[id].review ? '<span class="cnt">' + P[id].review + '</span>' : '';
+    return '<button data-act="pick" data-p="' + id + '"><span class="dot ' + kindOf(id) + '"></span><span class="nm">' + esc(L(P[id].name)) + '</span>' + cnt +
       (id === target ? ico('check', 's18') : '<span class="ico s18"></span>') + '</button>';
-  });
+  }).join('');
   if (isCap) {
-    items += '<hr><button data-act="capPick" data-p="u"><span class="dot none"></span><span class="nm">' + esc(tr('unsorted')) + '</span>' + (target === 'u' ? ico('check', 's18') : '') + '</button>';
+    items += '<hr><button data-act="pick" data-p="u"><span class="dot none"></span><span class="nm">' + esc(tr('unsorted')) + '</span>' + (target === 'u' ? ico('check', 's18') : '<span class="ico s18"></span>') + '</button>';
     if (target !== 'u') items += '<hr><button data-act="noop">' + ico('settings', 's18') + '<span class="nm">' + esc(tr('thisProfile')) + '</span></button>';
   }
-  return '<div class="scrim" style="background:transparent" data-act="close"></div><div class="menu" data-menu>' + items + '</div>';
+  return '<div class="scrim clear" data-act="close"></div><div class="menu" role="menu" data-menu>' + items + '</div>';
 }
-function feedHTML(d) {
-  var rows = S.feed.filter(function (e) { return e.p === S.sheetProf; });
-  var body;
-  if (S.state === 'loading') body = rowsSkeleton();
-  else if (S.state === 'empty' || !rows.length) body = emptyHTML(tr('emptyFeed'));
-  else body = offlineLine() + groupByDay(rows, function (e, i) {
-    return '<button class="row" data-act="noop"><span class="main2"><span class="t1">' + esc(L(e.w)) + '</span><span class="t2"><span class="num">' + e.t + '</span></span></span><span class="amt' + (e.k === 'in' ? ' in' : '') + '">' + money(e.a) + '</span></button>';
-  });
-  var h = d.tab ? Math.round(d.h * 0.7) : Math.round(d.h * (S.detent === 'large' ? 0.92 : 0.56));
-  var head = '<div class="head"><h3>' + esc(tr('lastSaved')) + '</h3>' + pill(S.sheetProf, 'feedPill', 'data-anchor="feed"') + '</div>';
-  return '<div class="scrim" data-act="close"></div><div class="sheet' + (d.tab ? ' form' : '') + '" data-sheet style="height:' + h + 'px">' +
-    '<button class="grabzone" data-act="detent" data-grab="1" aria-label="' + esc(tr('lastSaved')) + '"><span class="grabber"></span></button>' + head + '<div class="body">' + body + '</div></div>';
+function feedSheetHTML(d) {
+  var h = Math.round(d.h * (S.detent === 'large' ? 0.92 : 0.56));
+  return '<div class="scrim" data-act="close"></div><div class="sheet" data-sheet style="height:' + h + 'px">' +
+    '<button class="grabzone" data-act="detent" data-grab="1" aria-label="' + esc(tr('logged')) + '"><span class="grabber"></span></button>' +
+    '<div class="head"><h3>' + esc(tr('logged')) + '</h3>' + chipHTML(S.sheetProf, 'feedChip', 'feed') + '</div><div class="body">' + feedRows(S.sheetProf) + '</div></div>';
 }
 function moreHTML(d) {
-  return '<div class="scrim" data-act="close"></div><div class="sheet' + (d.tab ? ' form' : '') + '" style="height:auto">' +
-    '<span class="grabzone"><span class="grabber"></span></span>' +
+  return '<div class="scrim" data-act="close"></div><div class="sheet' + (d.tab ? ' form' : '') + '" style="height:auto"><span class="grabzone"><span class="grabber"></span></span>' +
     '<button class="srow" data-act="noop"><span class="disc">' + ico('convert') + '</span><span class="tt"><span>' + esc(tr('exchange')) + '</span><small>' + esc(tr('exchangeLine')) + '</small></span></button>' +
-    (kindOf(S.capProf === 'u' ? S.defProf : S.capProf) ? '<button class="srow" data-act="noop"><span class="disc">' + ico('trip') + '</span><span class="tt"><span>' + esc(tr('groups')) + '</span><small>' + esc(tr('groupsLine')) + '</small></span></button>' : '') +
+    (isSubmitter(realCap()) ? '' : '<button class="srow" data-act="noop"><span class="disc">' + ico('trip') + '</span><span class="tt"><span>' + esc(tr('groups')) + '</span><small>' + esc(tr('groupsLine')) + '</small></span></button>') +
     '<div style="height:' + (d.home + 12) + 'px"></div></div>';
 }
 function issueHTML(d) {
-  var rows = ['docInvoice', 'docReceipt', 'docInvRec', 'docQuote'];
-  return '<div class="scrim" data-act="close"></div><div class="sheet' + (d.tab ? ' form' : '') + '" style="height:auto">' +
-    '<span class="grabzone"><span class="grabber"></span></span><div class="head"><h3>' + esc(tr('issueDoc')) + '</h3></div>' +
-    rows.map(function (k) { return '<button class="srow" data-act="close"><span class="tt"><span>' + esc(tr(k)) + '</span></span>' + ico('chevron', 'mirror s20') + '</button>'; }).join('') +
+  return '<div class="scrim" data-act="close"></div><div class="sheet' + (d.tab ? ' form' : '') + '" style="height:auto"><span class="grabzone"><span class="grabber"></span></span>' +
+    '<div class="head"><h3>' + esc(tr('issueDoc')) + '</h3></div>' +
+    ['docInvoice', 'docReceipt', 'docInvRec', 'docQuote'].map(function (k) { return '<button class="srow" data-act="close"><span class="tt"><span>' + esc(tr(k)) + '</span></span>' + ico('chevron', 'mirror s20') + '</button>'; }).join('') +
     '<div style="height:' + (d.home + 12) + 'px"></div></div>';
 }
 
 /* ---------- panel ---------- */
-var ALTS = {
-  A: { name: 'A · Title carries the profile', thesis: 'Each page names whose list it is right under its title; the bar shows only what the profile can do and re-spreads when it changes.',
-    best: 'Reading: the title and the pill read as one sentence ("Income · Sami Studio"). Issue is the obvious primary action.',
-    cost: 'On a personal profile the keypad moves from the centre to slot 3 of 4. A floating card needs a 52pt slot above the bar (tight on SE).',
-    learns: 'Monzo (the list names its account in the header), Morning (New document leads income), Maps (peek grows into a sheet).',
-    principle: 'Wayfinding (where am I), Simplicity (one primary action).' },
-  B: { name: 'B · Keypad never moves', thesis: 'Capture is the home and its keypad is the anchor: it stays dead centre on every profile, and the Last saved peek is part of the bar itself.',
-    best: 'The hundredth visit: thumb memory never breaks, even when the bar flips between business and personal at every return to Capture. Smallest vertical cost (SE).',
-    cost: 'An asymmetric bar on personal (a wide More). Issue as a chip is quieter than a button. A chip row grows with many profiles.',
-    learns: 'Revolut (the bar shows only what the account can do), Apple Music (the mini player fused above the tab bar), Monzo (account chips).',
-    principle: 'Spatial consistency, Familiarity (same thing, same place), Fewest decisions (one-tap switch).' },
-  C: { name: 'C · Thumb-first', thesis: 'Everything a thumb needs is at the bottom: the bar hugs its items, the page pill floats where the bar sits, Issue is a quiet + in the nav bar.',
-    best: 'One-handed use on the big phone; the switcher is always within reach while scrolling a long list.',
-    cost: 'The pill covers the last row of a list; the page title says the page but not the profile; Issue is one tap deeper (an action sheet). A shorter bar reads as a different object on personal.',
-    learns: 'Safari (bottom bar), Wise (avatar switch), PayPal business (+ for invoicing).',
-    principle: 'Flexibility (one-handed reach), Agency.' }
-};
-var STEPS = [
-  ['Capture · Sami Studio (business bar, no 3-dots)', function () { goCapture('s'); }],
-  ['Capture · switch to Personal (bar changes)', function () { goCapture('s'); S.overlay = 'capMenu'; }],
-  ['Capture · Personal picked', function () { goCapture('p'); }],
-  ['Income · business', function () { goCapture('s'); openPage('income'); }],
-  ['Income · personal', function () { goCapture('p'); openPage('income'); }],
-  ['Expenses · business', function () { goCapture('s'); openPage('expenses'); }],
-  ['Expenses · pill menu with To review per profile', function () { goCapture('p'); openPage('expenses'); S.overlay = 'pillMenu'; S.menuFor = 'page'; }],
-  ['Customers · business', function () { goCapture('s'); openPage('customers'); }],
-  ['Last saved on Capture', function () { goCapture('s'); }],
-  ['Feed sheet (Last saved pulled up)', function () { goCapture('s'); openFeed(); }],
-  ['Deep link: Customers on Personal', function () { goCapture('s'); S.screen = 'customers'; S.cur = 'p'; S.via = 'link'; }],
-  ['Account › Ways to log (Receipts by email)', function () { goCapture('s'); S.screen = 'ways'; }],
-  ['More sheet', function () { goCapture('s'); S.overlay = 'more'; }]
-];
-function goCapture(p) { S.screen = 'capture'; S.capProf = p; S.overlay = null; S.amount = ''; S.sel = 0; S.note = ''; }
+function goCapture(p) { S.screen = 'capture'; S.capProf = p; S.overlay = null; S.menuFor = null; S.amount = ''; S.sel = 0; S.note = ''; S.sheetProf = p === 'u' ? S.defProf : p; }
 function openPage(page) {
-  var start = S.capProf === 'u' ? S.defProf : S.capProf;
+  var start = realCap();
   if (S.mode === 'M' && S.mem[page]) start = S.mem[page];
-  if (page === 'customers' && kindOf(start) === 'personal') {
-    var biz = profIds().filter(function (id) { return kindOf(id) !== 'personal'; })[0];
-    if (biz) start = biz;
-  }
-  S.screen = page; S.cur = start; S.overlay = null; S.sel = 0; S.via = 'bar';
+  S.screen = page; S.cur = start; S.overlay = null; S.menuFor = null; S.sel = 0; S.via = 'bar';
+  if (page === 'expenses') S.view.expenses = expenseDefault(start);
+  if (page === 'income') S.view.income = 'owed';
 }
-function openFeed() { var e = S.feed[0]; S.sheetProf = e ? e.p : S.capProf; S.overlay = 'feed'; S.detent = 'medium'; }
-
+function openFeed() { var e = lastEntry(); S.sheetProf = e ? e.p : realCap(); S.overlay = 'feed'; S.detent = 'medium'; S.menuFor = null; }
+var STEPS = [
+  ['Capture · Sami Studio: chip = recording profile, no 3-dots', function () { goCapture('s'); }],
+  ['Capture · the chip\'s profile list', function () { goCapture('s'); S.overlay = 'menu'; S.menuFor = 'cap'; }],
+  ['Capture · Personal picked: record-only bar', function () { goCapture('p'); }],
+  ['Capture · typing: strip and bar step aside', function () { goCapture('p'); S.amount = '42'; }],
+  ['Last saved strip → ما سجّلته sheet', function () { goCapture('s'); openFeed(); }],
+  ['Sheet · its own chip', function () { goCapture('s'); openFeed(); S.overlay = 'menu'; S.menuFor = 'feed'; S.feedUnder = true; }],
+  ['Income · Sami Studio: Issue + chips', function () { goCapture('s'); openPage('income'); }],
+  ['Income · Personal: received by date', function () { goCapture('p'); openPage('income'); }],
+  ['Expenses · Sami Studio: opens on To review', function () { goCapture('s'); openPage('expenses'); }],
+  ['Expenses · chip list with To review per profile', function () { goCapture('p'); openPage('expenses'); S.overlay = 'menu'; S.menuFor = 'page'; }],
+  ['Customers · Sami Studio: search, Owed / Name', function () { goCapture('s'); openPage('customers'); }],
+  ['Deep link · Customers on Personal', function () { goCapture('s'); S.screen = 'customers'; S.cur = 'p'; S.via = 'link'; }],
+  ['Capture · Carmel Office as a submitter', function () { S.account = 'submitter'; S.mem = {}; goCapture('f'); }],
+  ['Account › Ways to log: Receipts by email', function () { goCapture(S.defProf); S.screen = 'ways'; }],
+  ['More sheet', function () { goCapture(S.defProf); S.overlay = 'more'; }]
+];
+var CHANGED = [
+  ['Profile chip in the top bar, display only', 'The working switcher on Capture, on every page and in the sheet\'s header: Personal first, role dot, check; Capture adds Unsorted and This profile', 'Basel 2026-12-09 (decision 1): one switcher, where people already look'],
+  ['Capture\'s profile pill under the amount (app today)', 'Removed: the top-bar chip is Capture\'s recording profile', 'Decision 1; overrides the MUT-629 memory "no profile pill in the header"'],
+  ['One bar for every profile', 'Personal (and signed out) bar is record-only: Income · Expenses · keypad · More, keypad centred, More wide; Customers gone', 'Decision 1; keypad stays put (choice d)'],
+  ['No firm-submitter case', 'Submitter bar: Expenses · keypad · More (choice c)', 'A submitter can\'t open Income or Customers today: dead doors'],
+  ['✦ Special', 'More / المزيد / עוד, special icon until MUT-1535', 'Decision 4'],
+  ['Glyphs ↓ ↑ # ☺ ✦ ⌕ ‹ ⌫', 'Our SVGs: expense, income, keypad, people, special, search, back, backspace', 'Icons only from our set'],
+  ['Income: no issue action', 'Issue a document: filled button at the head, issuing profiles only', 'The 3-dots menu goes; issuing lives with money in'],
+  ['Income chips end at Documents', '+ «من نظامك» chip with its count (business-owned, gets invoices from its own POS/ERP)', 'Home for the invoice inbox from the 3-dots; avoids «الفواتير» vs «فواتير» (Bills)'],
+  ['Income chips on every profile', 'Personal Income has no chips: received entries by date', 'Personal profiles never owe, issue or hold documents'],
+  ['Bills chip always', 'Bills only where the profile can see bills', 'Same rule as today\'s menu (canSeeBills)'],
+  ['Top bar 3-dots (Issue, Documents, Invoices, Bills, From email)', 'Removed; each item has a named home; From email → Account › Ways to log', 'MUT-1533'],
+  ['Strip 40pt tall', '40pt glass line inside a 44pt tap area; room reserved', '44pt targets (apple-design pass)'],
+  ['Personal Customers art placeholder', 'Dropped: one line and one button', 'Minimal copy; no placeholder art'],
+  ['Chip on every screen', 'Not on Account and Ways to log', 'You pages are the person\'s, not a profile\'s (ADR-472)']
+];
+var APPLE = [
+  ['Spatial consistency', 'A four-equal personal bar moves the keypad off centre, and Capture resets to the default profile on every return, so the bar would flip often', 'Keypad stays dead centre on every profile; More takes the freed width (choice d)'],
+  ['Wayfinding', 'The page title says what, the chip says whose; both in the first line the eye reads', 'Chip on the trailing edge of the top bar on Capture, pages and the sheet header'],
+  ['Familiarity', 'One chip, one menu, everywhere', 'Same component, same order (Personal first), same check'],
+  ['Anchored motion', 'The menu must come from and return to its chip', 'Menu scales from the chip\'s edge (160 ms); sheet rises from the strip and goes back to it'],
+  ['Interruptibility', 'The sheet must follow the finger and snap by velocity', 'Grabber drag with projected snap to medium, large or closed; a swipe up on the strip opens it'],
+  ['Calm', 'Counts everywhere would shout', 'Counts only where action waits: To review, Needs receipt, To issue, From your system; never totals on Capture'],
+  ['Accessibility', 'The 40pt strip is under 44pt; Largest text breaks the bar', '44pt hit area around the strip; bar labels drop to icons at large text or under 360pt'],
+  ['Materials', 'Strip and bar are both glass; stacked light glass loses legibility', 'Two separate glass objects with a gap, never one on the other; solid under Reduce Transparency'],
+  ['Reduced motion', 'The bar re-layout and the sheet rise are motion', 'Opacity cross-fades only under Reduce Motion']
+];
 function notes() {
   var n = [];
   var capName = S.capProf === 'u' ? tr('unsorted') : L(P[S.capProf].name);
   if (S.screen === 'capture') {
-    n.push('Capture\'s profile: ' + capName + (isRecordOnly(S.capProf) ? ' → record-only bar (no Customers).' : ' → full bar.'));
-    n.push('No 3-dots in the top bar: Issue → Income, Issued documents → Documents chip, Invoices → Income «' + T.fromSystem[S.lang] + '», Bills → Expenses, From email → Account › Ways to log.');
-    n.push('Expenses badge (' + S.badge + '): ' + reviewCount() + (S.badge === 'All' ? ' across every profile.' : ' on ' + capName + ' only.'));
-    n.push('Type a digit: the bar and the Last saved peek step aside (as today); keypad and Save never move. Coming back from a page resets Capture to the default profile (Sami Studio).');
+    n.push('Capture\'s chip: ' + capName + ' → bar: ' + { full: 'full set', personal: 'record-only (no Customers)', submitter: 'submitter (Expenses · keypad · More)' }[barKind()] + '.');
+    n.push('Expenses badge (' + S.badge + '): ' + reviewCount() + '.');
+    n.push('No 3-dots. Returning from a page resets Capture to the default profile (MUT-629).');
+    if (dims().tab) n.push('iPad: the feed card sits beside Capture (MUT-968); no strip, no sheet.');
   } else if (S.screen === 'income' || S.screen === 'expenses' || S.screen === 'customers') {
-    n.push('Opened ' + (S.via === 'link' ? 'by a deep link, on the profile it names.' : 'from the bar on ' + L(P[S.cur].name) + (S.mode === 'R' ? ' (R: resets to Capture\'s profile each time).' : ' (M: remembers the last pick per page).')));
-    if (S.screen === 'income' && P[S.cur].role === 'personal') n.push('Personal: no Owed, To issue or Documents; its received entries by date.');
-    if (S.screen === 'customers' && P[S.cur].role === 'personal') n.push('Personal has no Customers. Account toggle "Personal only" shows Create instead of Switch.');
-    if (S.screen === 'expenses') n.push('The pill menu shows each profile\'s To review count, so a tap lands where the work is.');
-  } else if (S.screen === 'ways') {
-    n.push('The menu row "From email" is gone; this tile is its home (receipt_email_sheet_opened from: "ways").');
-  }
+    n.push(S.via === 'link' ? 'Opened by a deep link, on the profile it names.' : 'Opened from the bar on ' + L(P[S.cur].name) + (S.mode === 'R' ? ' (R: Capture\'s profile every time).' : ' (M: the page\'s last pick).'));
+    if (S.screen === 'expenses') n.push('Opens on To review when something waits, else All. The chip\'s list shows each profile\'s To review count.');
+    if (S.screen === 'customers') n.push('Customers\' chip lists business and firm profiles only.');
+  } else if (S.screen === 'ways') n.push('Receipts by email: the 3-dots row\'s new home (receipt_email_sheet_opened from "ways").');
   if (S.note) n.push(S.note);
   return n;
 }
-
+function seg(key, opts) {
+  return '<div class="seg" role="group">' + opts.map(function (o) {
+    return '<button data-act="ctl" data-g="' + key + '" data-v="' + o[0] + '" aria-pressed="' + (S[key] === o[0]) + '">' + o[1] + '</button>';
+  }).join('') + '</div>';
+}
 function controlsHTML() {
-  function seg(label, key, opts) {
-    return '<div class="grp"><span>' + label + '</span><div class="seg" role="group">' + opts.map(function (o) {
-      return '<button data-act="ctl" data-g="' + key + '" data-v="' + o[0] + '" aria-pressed="' + (S[key] === o[0]) + '">' + o[1] + '</button>';
-    }).join('') + '</div></div>';
-  }
-  return seg('Alt', 'alt', [['A', 'A'], ['B', 'B'], ['C', 'C']]) +
-    seg('Device', 'device', [['phone', 'iPhone 16'], ['se', 'iPhone SE'], ['ipadP', 'iPad ↕'], ['ipadL', 'iPad ↔']]) +
-    seg('Lang', 'lang', [['ar', 'عربي'], ['en', 'EN'], ['he', 'עב']]) +
-    seg('Theme', 'theme', [['light', 'Light'], ['dark', 'Dark']]) +
-    seg('Pages', 'mode', [['R', 'R reset'], ['M', 'M remember']]) +
-    seg('Badge', 'badge', [['All', 'All'], ['Shown', 'Shown']]) +
-    seg('State', 'state', [['normal', 'Normal'], ['empty', 'Empty'], ['loading', 'Loading'], ['offline', 'Offline']]) +
-    seg('Text', 'text', [['normal', 'Default'], ['large', 'Largest']]) +
-    seg('Account', 'account', [['full', 'Sami (3 profiles)'], ['personal', 'Personal only']]);
+  function g(label, key, opts) { return '<div class="grp"><span>' + label + '</span>' + seg(key, opts) + '</div>'; }
+  return g('Device', 'device', [['phone', 'iPhone 16'], ['se', 'iPhone SE'], ['ipadP', 'iPad ↕'], ['ipadL', 'iPad ↔']]) +
+    g('Lang', 'lang', [['ar', 'عربي'], ['en', 'EN'], ['he', 'עב']]) +
+    g('Theme', 'theme', [['light', 'Light'], ['dark', 'Dark']]) +
+    g('State', 'state', [['normal', 'Normal'], ['empty', 'Empty'], ['loading', 'Loading'], ['offline', 'Offline']]) +
+    g('Text', 'text', [['normal', 'Default'], ['large', 'Largest']]) +
+    g('Account', 'account', [['full', 'Sami (3 profiles)'], ['personal', 'Personal only'], ['submitter', 'Carmel Office submitter']]);
+}
+function table(rows, heads) {
+  return '<div class="tw"><table class="grid"><thead><tr>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
 }
 function panelHTML() {
-  var alts = Object.keys(ALTS).map(function (k) {
-    var a = ALTS[k];
-    return '<button class="alt" data-act="ctl" data-g="alt" data-v="' + k + '" aria-pressed="' + (S.alt === k) + '"><b>' + esc(a.name) + (k === 'B' ? '<span class="rec">recommended</span>' : '') + '</b>' +
-      '<p>' + esc(a.thesis) + '</p>' + (S.alt === k ? '<p><b style="display:inline">Best at:</b> ' + esc(a.best) + '</p><p><b style="display:inline">Costs:</b> ' + esc(a.cost) + '</p><p><b style="display:inline">Learns from:</b> ' + esc(a.learns) + '</p><p><b style="display:inline">Principle:</b> ' + esc(a.principle) + '</p>' : '') + '</button>';
-  }).join('');
+  var choices =
+    '<div class="choice"><b>(a) A page opened from the bar starts on…</b>' + seg('mode', [['R', 'R · Capture\'s profile <span class="rec">recommended</span>'], ['M', 'M · its last pick']]) + '<p>R: predictable, fewest decisions; a visit keeps its pick through drill-ins; a link opens on the profile it names.</p></div>' +
+    '<div class="choice"><b>(b) Expenses badge counts…</b>' + seg('badge', [['All', 'All profiles <span class="rec">recommended</span>'], ['Shown', 'Capture\'s profile']]) + '<p>All: work waiting anywhere shows from Capture; the chip\'s list says where.</p></div>' +
+    '<div class="choice"><b>(c) Firm submitter\'s bar</b>' + seg('submitBar', [['role', 'Expenses · keypad · More <span class="rec">recommended</span>'], ['full', 'Full firm set']]) + '<p>Try it with Account → Carmel Office submitter.</p></div>' +
+    '<div class="choice"><b>(d) Personal bar</b>' + seg('personalBar', [['centre', 'Keypad centred, More wide <span class="rec">recommended</span>'], ['equal', 'Four equal items']]) + '<p>Switch Capture\'s chip between a business and Personal to watch it.</p></div>' +
+    '<div class="choice"><b>(e) Confirm the feed</b><p>The Last saved strip above the bar, option 1 in Bar Pages (the one you remember as C). Shown here as the only treatment.</p></div>';
   var steps = STEPS.map(function (s, i) { return '<li><button data-act="step" data-i="' + i + '" aria-current="' + (S.step === i) + '">' + (i + 1) + '. ' + esc(s[0]) + '</button></li>'; }).join('');
-  return '<div class="card"><h2>Alternatives</h2><div class="alts">' + alts + '</div></div>' +
-    '<div class="card"><h2>Walk through</h2><ol class="steps">' + steps + '</ol></div>' +
-    '<div class="card"><h2>This screen</h2><ul class="notes">' + notes().map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+  return '<div class="card"><h2>Choices for Basel</h2>' + choices + '</div>' +
+    '<div class="card"><h2>Walk-through</h2><ol class="steps">' + steps + '</ol></div>' +
+    '<div class="card"><h2>This screen</h2><ul class="notes">' + notes().map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' +
+    '<div class="card"><h2>Changed against Bar Pages</h2>' + table(CHANGED, ['Bar Pages had', 'Now', 'Why']) + '</div>' +
+    '<div class="card"><h2>apple-design pass</h2>' + table(APPLE, ['Principle', 'Finding', 'Change']) + '</div>';
 }
 
 /* ---------- render ---------- */
-var stage = document.getElementById('stage');
-var panel = document.getElementById('panel');
-var controls = document.getElementById('controls');
+var stage = document.getElementById('stage'), panel = document.getElementById('panel'), controls = document.getElementById('controls');
 function render() {
   document.documentElement.setAttribute('data-theme', S.theme);
-  if (S.account === 'personal') { if (S.capProf !== 'u') S.capProf = 'p'; S.defProf = 'p'; if (S.screen !== 'customers') S.cur = 'p'; }
+  if (S.account === 'personal') { S.defProf = 'p'; if (S.capProf !== 'u') S.capProf = 'p'; if (S.cur !== 'p') S.cur = 'p'; S.sheetProf = 'p'; }
   else S.defProf = 's';
   controls.innerHTML = controlsHTML();
   panel.innerHTML = panelHTML();
   var d = dims();
-  var body;
-  if (S.screen === 'capture') body = captureHTML(d);
-  else if (S.screen === 'account') body = accountHTML(d);
-  else if (S.screen === 'ways') body = waysHTML(d);
-  else body = pageHTML(d);
-  if (S.screen !== 'capture') lastBar = lastBar; // keep the bar's last shape for the next Capture render
+  var body = S.screen === 'capture' ? captureHTML(d) : S.screen === 'account' ? accountHTML(d) : S.screen === 'ways' ? waysHTML(d) : pageHTML(d);
   var ov = '';
-  if (S.overlay === 'capMenu' || S.overlay === 'pillMenu') ov = menuHTML();
-  else if (S.overlay === 'feed') ov = feedHTML(d);
+  if (S.overlay === 'feed' && !d.tab) ov = feedSheetHTML(d);
+  else if (S.overlay === 'menu') ov = (S.menuFor === 'feed' && !d.tab ? feedSheetHTML(d) : '') + menuHTML();
   else if (S.overlay === 'more') ov = moreHTML(d);
   else if (S.overlay === 'issue') ov = issueHTML(d);
-  var lang = S.lang === 'en' ? 'en' : S.lang;
-  stage.innerHTML = '<div class="dev-outer" style="width:' + Math.round(d.w * d.scale + 20) + 'px;height:' + Math.round(d.h * d.scale + 20) + 'px">' +
-    '<div class="dev' + (d.tab ? ' tab' : '') + (S.text === 'large' ? ' large-text' : '') + '" lang="' + lang + '" dir="' + dir() + '" style="width:' + (d.w + 20) + 'px;height:' + (d.h + 20) + 'px;transform:scale(' + d.scale + ')">' +
+  stage.innerHTML = '<div class="dev-outer" style="width:' + Math.round((d.w + 20) * d.scale) + 'px;height:' + Math.round((d.h + 20) * d.scale) + 'px">' +
+    '<div class="dev' + (d.tab ? ' tab' : '') + (S.text === 'large' ? ' large-text' : '') + '" lang="' + S.lang + '" dir="' + dir() + '" style="width:' + (d.w + 20) + 'px;height:' + (d.h + 20) + 'px;transform:scale(' + d.scale + ')">' +
     '<div class="screen" data-screen>' + body + ov + (d.home ? '<span class="home-ind"></span>' : '') + '</div></div></div>';
   settleBar(stage);
   anchorMenu(d);
@@ -877,55 +832,53 @@ function render() {
 function anchorMenu(d) {
   var menu = stage.querySelector('[data-menu]');
   if (!menu) return;
-  var key = S.overlay === 'capMenu' ? 'cap' : (S.menuFor === 'feed' ? 'feed' : 'page');
-  var a = stage.querySelector('[data-anchor="' + key + '"]');
-  var scr = stage.querySelector('[data-screen]');
+  var anchors = stage.querySelectorAll('[data-anchor="' + S.menuFor + '"]');
+  var a = anchors[anchors.length - 1], scr = stage.querySelector('[data-screen]');
   if (!a || !scr) return;
   var r = a.getBoundingClientRect(), sr = scr.getBoundingClientRect(), sc = d.scale || 1;
-  var top = (r.bottom - sr.top) / sc + 4;
-  var startEdge = dir() === 'rtl' ? (sr.right - r.right) / sc : (r.left - sr.left) / sc;
-  var side = dir() === 'rtl' ? 'right' : 'left';
-  if (S.alt === 'C' && key === 'page') { menu.style.bottom = ((sr.bottom - r.top) / sc + 6) + 'px'; menu.style.transformOrigin = 'bottom'; }
-  else { menu.style.top = top + 'px'; menu.style.transformOrigin = 'top'; }
-  menu.style[side] = Math.max(8, startEdge) + 'px';
+  /* the chip sits on the trailing edge: the menu hangs from that edge */
+  var trailSide = dir() === 'rtl' ? 'left' : 'right';
+  var edge = dir() === 'rtl' ? (r.left - sr.left) / sc : (sr.right - r.right) / sc;
+  menu.style.top = ((r.bottom - sr.top) / sc + 6) + 'px';
+  menu.style[trailSide] = Math.max(8, edge) + 'px';
+  menu.style.transformOrigin = 'top ' + trailSide;
 }
 
 /* ---------- events ---------- */
 document.addEventListener('click', function (ev) {
-  var el = ev.target.closest ? ev.target.closest('[data-act]') : null;
+  var el = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
   if (!el) return;
   if (el.getAttribute('data-swiped') === '1') { el.removeAttribute('data-swiped'); return; }
-  var act = el.getAttribute('data-act');
-  var v = el.getAttribute('data-v');
+  var act = el.getAttribute('data-act'), v = el.getAttribute('data-v');
   switch (act) {
     case 'ctl':
-      S[el.getAttribute('data-g')] = v;
-      if (el.getAttribute('data-g') === 'account') { S.capProf = v === 'personal' ? 'p' : 's'; S.cur = S.capProf; S.mem = {}; }
+      var g = el.getAttribute('data-g');
+      S[g] = v;
+      if (g === 'account') { S.mem = {}; goCapture(v === 'personal' ? 'p' : 's'); }
       persist(); break;
     case 'step': S.step = +el.getAttribute('data-i'); STEPS[S.step][1](); break;
-    case 'capMenu': S.overlay = 'capMenu'; break;
-    case 'capPick': S.capProf = el.getAttribute('data-p'); S.overlay = null; break;
-    case 'bar':
-      var id = el.getAttribute('data-id');
-      if (id === 'more') S.overlay = 'more'; else openPage(id);
-      break;
-    case 'back': goCapture(S.defProf); break;
-    case 'pagePill': S.overlay = 'pillMenu'; S.menuFor = 'page'; break;
-    case 'feedPill': S.overlay = 'pillMenu'; S.menuFor = 'feed'; break;
-    case 'pagePick':
+    case 'chipMenu': S.overlay = 'menu'; S.menuFor = S.screen === 'capture' ? 'cap' : 'page'; break;
+    case 'feedChip': S.overlay = 'menu'; S.menuFor = 'feed'; break;
+    case 'pick':
       var p = el.getAttribute('data-p');
-      if (S.menuFor === 'feed' && S.overlay === 'pillMenu') { S.sheetProf = p; S.overlay = 'feed'; }
-      else { S.cur = p; S.sel = 0; if (S.mode === 'M') S.mem[S.screen] = p; S.overlay = null; }
-      S.menuFor = S.overlay === 'feed' ? S.menuFor : null;
-      break;
+      if (S.menuFor === 'cap') { S.capProf = p; S.overlay = null; }
+      else if (S.menuFor === 'feed') { S.sheetProf = p; S.overlay = dims().tab ? null : 'feed'; }
+      else {
+        S.cur = p; S.sel = 0; S.overlay = null; S.via = 'bar';
+        if (S.mode === 'M') S.mem[S.screen] = p;
+        if (S.screen === 'expenses') S.view.expenses = expenseDefault(p);
+      }
+      S.menuFor = null; break;
+    case 'bar': var id = el.getAttribute('data-id'); if (id === 'more') S.overlay = 'more'; else openPage(id); break;
+    case 'back': goCapture(S.defProf); break;
     case 'view': S.view[S.screen] = v; S.sel = 0; break;
+    case 'sort': S.sort = v; break;
     case 'issue': S.overlay = 'issue'; break;
     case 'openFeed': openFeed(); break;
     case 'detent': S.detent = S.detent === 'medium' ? 'large' : 'medium'; break;
     case 'close':
-      if (S.overlay === 'pillMenu' && S.menuFor === 'feed') { S.overlay = 'feed'; S.menuFor = null; }
-      else { S.overlay = null; S.menuFor = null; }
-      break;
+      if (S.overlay === 'menu' && S.menuFor === 'feed' && !dims().tab) S.overlay = 'feed'; else S.overlay = null;
+      S.menuFor = null; break;
     case 'account': S.screen = 'account'; S.overlay = null; break;
     case 'ways': S.screen = 'ways'; break;
     case 'row': S.sel = +el.getAttribute('data-i'); break;
@@ -937,26 +890,30 @@ document.addEventListener('click', function (ev) {
       break;
     case 'save':
       if (!S.amount) break;
-      var pid = S.capProf === 'u' ? S.defProf : S.capProf;
-      S.feed.unshift({ d: 9, day: 9, t: '09:41', p: pid, k: S.kind, a: '₪' + S.amount, w: S.kind === 'in' ? T.kIn : T.kOut });
+      S.feed.unshift({ day: 9, t: '09:41', p: realCap(), k: S.kind, a: '₪' + S.amount, w: S.kind === 'in' ? T.kIn : T.kOut });
       S.amount = ''; break;
-    case 'switchBiz': S.cur = 's'; S.note = 'Switched: Customers now shows Sami Studio.'; break;
-    case 'createBiz': S.note = 'Opens Account › Profiles › new business profile (existing flow).'; break;
+    case 'switchBiz': S.cur = el.getAttribute('data-p'); S.via = 'bar'; S.note = 'Switched: the page stays on Customers.'; break;
+    case 'createBiz': S.note = 'Opens the existing new-profile flow (Account › Profiles).'; break;
     default: return;
   }
   render();
 });
-FEED0.forEach(function (e) { e.day = e.d; });
+document.addEventListener('input', function (ev) {
+  if (!ev.target || !ev.target.hasAttribute || !ev.target.hasAttribute('data-search')) return;
+  var q = ev.target.value.trim().toLowerCase();
+  var rows = stage.querySelectorAll('.row[data-name]');
+  for (var i = 0; i < rows.length; i++) rows[i].style.display = !q || rows[i].getAttribute('data-name').indexOf(q) >= 0 ? '' : 'none';
+});
 
-/* swipe up on the Last saved peek opens the sheet; drag the sheet's grabber between detents */
+/* swipe up on the strip opens the sheet; the grabber drags between detents */
 var drag = null;
 document.addEventListener('pointerdown', function (ev) {
-  var sw = ev.target.closest ? ev.target.closest('[data-swipe]') : null;
-  var gr = ev.target.closest ? ev.target.closest('[data-grab]') : null;
+  if (!ev.target || !ev.target.closest) return;
+  var sw = ev.target.closest('[data-swipe]'), gr = ev.target.closest('[data-grab]');
   if (sw) drag = { kind: 'peek', y: ev.clientY, el: sw };
   else if (gr) {
     var sheet = stage.querySelector('[data-sheet]');
-    if (!sheet || sheet.classList.contains('form')) return;
+    if (!sheet) return;
     drag = { kind: 'sheet', y: ev.clientY, h: sheet.offsetHeight, el: gr, sheet: sheet, t: Date.now(), lastY: ev.clientY, v: 0 };
     sheet.style.transition = 'none';
     try { gr.setPointerCapture(ev.pointerId); } catch (e) {}
@@ -966,26 +923,22 @@ document.addEventListener('pointermove', function (ev) {
   if (!drag || drag.kind !== 'sheet') return;
   var now = Date.now(), dt = Math.max(1, now - drag.t);
   drag.v = (drag.lastY - ev.clientY) / dt * 1000; drag.t = now; drag.lastY = ev.clientY;
-  drag.sheet.style.height = Math.max(60, drag.h + (drag.y - ev.clientY)) + 'px';
+  drag.sheet.style.height = Math.max(60, drag.h + (drag.y - ev.clientY) / (dims().scale || 1)) + 'px';
 });
 document.addEventListener('pointerup', function (ev) {
   if (!drag) return;
   var d = dims();
   if (drag.kind === 'peek') {
     if (drag.y - ev.clientY > 24) { drag.el.setAttribute('data-swiped', '1'); openFeed(); render(); }
-  } else {
-    var moved = Math.abs(drag.y - ev.clientY) > 8;
-    if (moved) {
-      drag.el.setAttribute('data-swiped', '1');
-      var proj = drag.sheet.offsetHeight + (drag.v / 1000) * 0.998 / (1 - 0.998) * 0.15;
-      var med = d.h * 0.56, lg = d.h * 0.92;
-      var targets = [[0, 'close'], [med, 'medium'], [lg, 'large']];
-      var best = targets.reduce(function (a, b) { return Math.abs(b[0] - proj) < Math.abs(a[0] - proj) ? b : a; });
-      drag.sheet.style.transition = '';
-      if (best[1] === 'close') S.overlay = null; else S.detent = best[1];
-      render();
-    } else drag.sheet.style.transition = '';
-  }
+  } else if (Math.abs(drag.y - ev.clientY) > 8) {
+    drag.el.setAttribute('data-swiped', '1');
+    var proj = drag.sheet.offsetHeight + (drag.v / 1000) * 0.998 / (1 - 0.998) * 0.15;
+    var targets = [[0, 'close'], [d.h * 0.56, 'medium'], [d.h * 0.92, 'large']];
+    var best = targets.reduce(function (a, b) { return Math.abs(b[0] - proj) < Math.abs(a[0] - proj) ? b : a; });
+    drag.sheet.style.transition = '';
+    if (best[1] === 'close') S.overlay = null; else S.detent = best[1];
+    render();
+  } else drag.sheet.style.transition = '';
   drag = null;
 });
 

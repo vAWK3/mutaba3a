@@ -23,9 +23,39 @@ No API or schema change. No portal change.
 5. Icons come from `assets/icons/source` only; a slot with no fitting icon is left out and marked
    "needs <name> icon".
 
-**Open, in the pick item:** (a) alternative A/B/C; (b) a page resets to Capture's profile on open
-(R, recommended) or remembers its last pick (M); (c) the Expenses badge counts all profiles (All,
-recommended, keeps D3 of 2026-11-20) or only the bar's profile (Shown).
+## 1b. Revision 2 (Basel, 2026-12-09 afternoon), these win over anything below
+
+The base is Basel's MUT-1536 wireframe "MTB3A Bar Pages"
+(https://claude.ai/artifact/SGjp81ZaQ1TkhRsbaWRem7), which round 1 missed. Round 1's three
+alternatives (A/B/C, https://claude.ai/artifact/XnRdAQZbxCWr3bJ31dC985) are superseded by one design.
+
+1. **The profile switcher is in the top bar, as on the portal.** The profile chip sits on the trailing
+   edge of the top bar (top-right in English, top-left in Arabic and Hebrew; the You island or Back
+   is on the leading edge). It is on Capture, on every page (Income, Expenses, Customers) and in the
+   entries sheet's header. It is the working switcher: a tap opens the profile list. On Capture it
+   *is* Capture's recording profile, so the pill under the amount (MUT-629) goes; this overrides the
+   2026-11-20 "no profile pill in the header" rule. On pages it is that page's own switcher. The pill
+   under the title, the chip row and the floating bottom pill were dropped.
+2. **The feed treatment was picked already** (MUT-1536, Bar Pages option 1): a "Last saved" strip
+   between Save and the bar; tap or swipe up opens the feed as a sheet. Its room is always reserved
+   (blank before the first save) and the keypad keys shrink to fit, so Save never moves. Round 1's
+   fused-to-bar and caption variants were dropped because the pick was made. The fused version
+   differed only in being one glass object with the bar; nothing about it needs a new pick. Basel
+   remembers the pick as "C", so the inbox item asks him to confirm that this strip is what he meant.
+3. **iPad keeps the feed card beside Capture** (MUT-968), so it gets no strip and no sheet. Pages are
+   list | detail with the chip in the top bar.
+4. **Chips follow Bar Pages.** Income: Owed · Received · All | To issue · Documents, plus From your
+   system where the inbox exists; it opens on Owed. Expenses: All · To review · Bills · Receipts ·
+   Needs receipt; it opens on To review when something waits, else All. Customers: search, then sort by
+   Owed / Name.
+5. Issue document stays a filled primary button at the head of Income on issuing profiles.
+
+**Still open for Basel (one decision item):** (a) R reset (recommended) or M remember; (b) Expenses
+badge All (recommended, keeps D3) or Shown; (c) the firm submitter's bar: Expenses · keypad · More
+(recommended) or the full firm set; (d) the personal bar layout: keypad stays centred with a wide
+More (recommended) or four equal items; (e) confirm the feed strip is the pick he remembers as "C".
+
+~~**Open, in the pick item:** (a) alternative A/B/C; (b) R or M; (c) badge All or Shown.~~ (superseded)
 
 ## 2. Code facts (read from mac-main 188f5707)
 
@@ -96,10 +126,12 @@ Already planned in its description; untouched by this round.
   expenses, keypad, more]. Keep Income on personal when `rules.received` (the income page then
   shows Received only).
 - `CaptureNavBar` watches `captureControllerProvider.select((d) => d.target.profileId)` and auth,
-  maps the result to items, and lays them out per the picked alternative. The relayout animates
+  maps the result to items, and lays them out per choice (d): keypad centred with a wide More (recommended) or four equal items. The relayout animates
   with the bar's existing 200 ms ease-out (a fade under Reduce Motion), and the keypad and Save never
   move vertically.
 - `nav_bar_opened` gains `profile_kind`.
+- Firm submitter (`profile.isSubmitter`), choice (c): recommended [expenses, keypad, more]; otherwise
+  the full firm set. `barItemsFor` takes the role; a table test covers both until Basel answers.
 - **Tests:** unit tests for `kindOf` (built-in personal, owned Personal, co-owned Business, firm,
   Malafat-linked, signed out) and `barItemsFor`. Widget tests: switching Capture's profile changes
   the bar in the same frame; personal shows no `customersKey`; signed out shows no Customers; labels
@@ -123,12 +155,19 @@ Already planned in its description; untouched by this round.
   `activeProfileIdProvider` fallback chain). `openPage(ref, page, {String? profileId})`: under R it
   sets the pick to `profileId ?? Capture's target`; under M it does so only when there is no valid
   pick. Deep links and notifications pass the profile they name.
-- `presentation/widgets/profile_switch_pill.dart` (new): `ProfileSwitchPill({required ProfilePage
-  page, bool Function(HostedProfile)? eligible, Widget Function(HostedProfile)? trailing})`. It is a
-  generalised `ActiveProfilePill` (role dot, name, chevron, anchored menu, Personal first). It
-  replaces `ActiveProfilePill` everywhere and the old class is deleted. `eligible` hides profiles a page
-  can't show (Customers: business and firm only). `trailing` carries the To review count per
-  profile in Expenses (badge option All). It sends `page_profile_switched`.
+- `presentation/widgets/profile_chip.dart` (new): `ProfileChip({required ProfileScope scope, bool
+  Function(HostedProfile)? eligible, Widget Function(HostedProfile)? trailing})`, the **top-bar
+  switcher** (revision 2). `ProfileScope` is either `capture` (reads and writes Capture's target,
+  with Unsorted and This profile in its menu) or `page(ProfilePage)`. One widget replaces Capture's
+  `ProfilePill` (under the amount, removed) and `ActiveProfilePill` (deleted). It has the role dot,
+  name and chevron, an anchored menu with Personal first and a check on the current one, and a 44 pt
+  target. It sits on the trailing edge of `CaptureTopBar` (where `InvoicingMenuButton` was; MUT-1533
+  deletes that button) and of each page's top bar, and in the entries sheet's header. `eligible` hides
+  profiles a page can't show (Customers: business and firm only). `trailing` carries the To review
+  count per profile in Expenses (badge option All). On a page it sends `page_profile_switched`.
+  Capture's switch keeps today's target-change rules (what it clears).
+- Capture layout: removing the under-amount pill frees its row. It is not reused for anything, so
+  the amount stays where it is. A position test pins the amount, the keypad and Save.
 - Retire `activeProfileIdProvider` and `receiptsProfileIdProvider`: every reader moves to
   `pageProfileIdProvider(<its page>)`. Grep both names; the 3-dots menu reader goes away in MUT-1533.
   `pickedActiveProfileIdProvider` and `storedDefaultProfileIdProvider` stay as the default source.
@@ -140,7 +179,8 @@ Already planned in its description; untouched by this round.
   menu order, eligibility, trailing counts, RTL, semantics ("Profile: Sami Studio, button").
 - **QA:** `ios.shell.page-profile`: from Capture on Business open Income and see Business; switch to
   Personal in the pill; go back and switch Capture to Personal; open Income again and see the profile
-  per R or M. iPad: the pill in the list pane header.
+  per R or M. On Capture: switch the top chip to Personal and see the bar change (with MUT-1531).
+  iPad: the chip in the top bar over the split.
 
 ### MUT-1536: Income, Expenses and Customers pages
 - **Build:** sonnet. **Size:** M (iPhone + iPad flows on one simulator build each).
@@ -148,13 +188,22 @@ Already planned in its description; untouched by this round.
   stays reviewable. **Amended (Basel 2026-12-09):** Customers is not on the personal bar; the
   personal Customers state (Switch / Create a business profile) is reached only by deep links and
   old routes.
-- New screens under `presentation/screens/pages/`: `income_page.dart` (reuses `IncomePane`'s body;
-  the chips come from `IncomePane`, with Owed hidden and To issue and Documents hidden when the page's
-  profile does not issue), `expenses_page.dart` (reuses the Receipts list as the Receipts chip; the
-  To review chip lists what Receipts' To review lists today until MUT-1492 fills it; Bills chip when
-  `canSeeBills`; Needs receipt from the existing missing-receipt filter), `customers_page.dart`
-  (reuses `CustomersPane`; on a personal page profile it shows the business-profile state). Each has
-  a large title and the `ProfileSwitchPill`, and on iPad sits in `ListDetailSplit`.
+- **Base wireframe: Basel's "MTB3A Bar Pages"** (https://claude.ai/artifact/SGjp81ZaQ1TkhRsbaWRem7),
+  as revised in the MUT-1530 wireframe (round 2).
+- New screens under `presentation/screens/pages/`:
+  - `income_page.dart` reuses `IncomePane`'s body. Chips: Owed · Received · All | To issue ·
+    Documents. It opens on Owed. A personal profile gets no Owed, To issue or Documents. Issue
+    document is a filled primary button at the head of the page on issuing profiles (MUT-1533).
+  - `expenses_page.dart`. Chips: All · To review · Bills · Receipts · Needs receipt. It opens on To
+    review when something waits, else All. Receipts reuses the Receipts list. To review is what
+    Receipts' To review lists today, until MUT-1492. Bills shows where `canSeeBills`. Needs receipt
+    uses the existing missing-receipt filter.
+  - `customers_page.dart` reuses `CustomersPane`, with a search field and Owed / Name sort chips. On
+    a personal page profile it shows the business-profile line and one button: Switch to <business>,
+    else Create.
+- Each page has a large title (the bar's word) and a top bar with Back on the leading edge and the
+  `ProfileChip(scope: page(...))` on the trailing edge. On iPad it sits in `ListDetailSplit`. Counts
+  show only where action waits.
 - Routes: add `/capture/income`, `/capture/expenses`, `/capture/customers` (+ `/:customerId`).
   Redirects in `app_router.dart`: `/capture/recent?segment=income` goes to Income,
   `?segment=clients` to Customers, and `/capture/receipts` to Expenses. Old customer routes map to
@@ -171,15 +220,20 @@ Already planned in its description; untouched by this round.
 
 ### MUT-1538: Last saved strip and entries sheet on Capture (new)
 - **Build:** sonnet. **Size:** M. **Depends on:** MUT-1536.
-- A strip above the bar (or fused to it, per the pick) that shows the last saved entry: amount, what,
-  profile dot, 24 h time. It never moves the keypad or Save: it takes space already reserved
-  (`CaptureNavBar.reserved` grows by the strip's height only if the layout pass proves Save stays
-  still on the SE at the largest text; otherwise the strip hides at large text and the sheet stays
-  reachable from the drag handle).
-- Tap or drag up opens the entries sheet (`DraggableScrollableSheet` with medium and large detents;
-  a ~540 pt form sheet on iPad) holding today's Recent feed body (`RecentSplit` slivers) with its own
-  `ProfileSwitchPill(page: entries)`. Corrections (row actions, move, edit, redate) work as they do
-  in Recent today.
+- **The picked treatment** (MUT-1536, Bar Pages option 1): a 40 pt glass "Last saved" strip between
+  Save and the bar. It shows the last saved entry (label, what, amount, profile dot, 24 h time). Its
+  room is always reserved (blank before the first save), so it never moves anything after launch. The
+  keypad keys shrink to fit (about 58 to 50 pt on iPhone 16, 42 pt on SE; key targets stay at least
+  44 pt wide). `CaptureNavBar.reserved` grows by the strip, and the key height comes from the
+  remaining space. The strip hides with the bar while an amount is being typed. At the largest text
+  the strip keeps one line (what is truncated first).
+- Tap or drag up opens the entries sheet (`DraggableScrollableSheet` with medium and large detents)
+  titled ما سجّلته / What you logged / מה שרשמת. It holds today's Recent feed body (`RecentSplit`
+  slivers) with `ProfileChip(scope: page(entries))` in its header, starting on the profile of the
+  entry the strip shows. Corrections (row actions, move, edit, redate) work as they do in Recent
+  today.
+- **iPad:** no strip and no sheet. Home keeps the feed card beside Capture (MUT-968). The card gets
+  the same `ProfileChip` header.
 - `/capture/recent` and `mutaba3a://recent` go to `/capture?sheet=entries`. The Recent screen class
   is removed once nothing routes to it.
 - Sends `entries_sheet_opened {from}`. Haptics come from the moments pass.

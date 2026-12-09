@@ -1,246 +1,298 @@
-# MUT-1530 UX: phone and iPad navigation per profile kind
+# MUT-1530 UX: phone and iPad navigation per profile kind (one design)
 
-epic-ops ux-architect, 2026-12-09, for the planner (plan-mut-1530). Covers MUT-1531 (personal bar), MUT-1532
-(per-page profile pill), MUT-1533 (remove the 3-dots menu), MUT-1536 (Income, Expenses and Customers pages;
-Last saved strip and feed sheet). Wireframes: `wireframes.html` (A/B/C, iPhone 16, iPhone SE, iPad portrait and
-landscape, ar/en/he, light/dark, R/M, badge All/Shown, states, largest text, "Personal only" account).
-Inputs: `research.md`, `../nav-shell/plan.md` (rev. 3 words), DESIGN.md, MColors, the phone code listed in the brief.
+epic-ops ux-architect, 2026-12-09 (revision 2), for the planner (plan-mut-1530). Covers MUT-1531 (personal bar),
+MUT-1532 (profile switcher), MUT-1533 (remove the 3-dots menu) and MUT-1536 (Income, Expenses and Customers pages;
+Last saved strip and feed sheet). It is built on Basel's MUT-1536 wireframe **"MTB3A Bar Pages"** and his decisions
+of 2026-12-09. Wireframes: `wireframes.html`, one design with the open choices as toggles (iPhone 16, iPhone SE,
+iPad portrait and landscape; ar/en/he; light/dark; states; Largest text; accounts Sami / Personal only / Carmel
+Office submitter).
 
-Basel's decisions of 2026-12-09 are fixed here and not reopened. Two questions stay open (§7).
+**Memory override:** the profile chip in Capture's top bar overrides the MUT-629 memory "no profile pill in the
+header", by Basel's word of 2026-12-09 (decision 1). Capture's old profile pill under the amount is removed.
 
 ## 1. Information architecture
+
+### Top bar (every screen except the You pages)
+- **Leading edge:** the You island (avatar) on Capture; the back button on pages.
+- **Trailing edge:** the **profile chip** (role dot, name, expand icon). It sits top-right in English and top-left in
+  Arabic and Hebrew. It is the working switcher:
+  - on Capture it **is** Capture's recording profile, and it decides the bar;
+  - on each page it is that page's own switcher;
+  - the feed sheet (phone) and the feed card (iPad) carry the same chip in their header.
+- **The chip's list:** Personal first, role dot, a check on the current profile. On Capture it also lists
+  Unsorted and This profile. On Expenses each row shows that profile's To review count. On Customers it lists
+  business and firm profiles only.
+- **One profile only:** the chip is a plain label (no expand icon, not tappable).
+- **No chip on the You pages** (Account, Ways to log): they belong to the person, not a profile (ADR-472).
+- **No 3-dots anywhere.**
 
 ### Objects and names
 
 | Object | ar | en | he | Phone | iPad |
 |---|---|---|---|---|---|
-| Capture (home, keypad) | لوحة الأرقام (a11y) | Keypad | לוח מספרים | home; centre of the bar, lit | keypad box 430×640, bar under it |
-| Capture's profile (recording profile) | — (the profile's name) | — | — | pill under the amount; resets to the default on every return | same |
-| Income page | الدخل | Income | הכנסות | bar, 1st | bar; list \| detail split |
-| Owed / Received / To issue / Documents | المستحق / المستلَم / للإصدار / المستندات | Owed / Received / To issue / Documents | חוב פתוח / התקבל / להפקה / מסמכים | Income chips (To issue, Documents only where the profile issues; none on personal) | same, in the list pane |
-| Invoices from the business's own POS/ERP (invoice inbox) | **من نظامك** (new) | **From your system** (new) | **מהמערכת שלך** (new) | Income chip with count (business-owned, non-firm, `receivesInvoices`) | same |
-| Issue a document | إصدار مستند | Issue a document | הפקת מסמך | Income's primary action (A button / B chip «إصدار» / C nav +) on profiles that issue | same |
-| Expenses page | المصاريف | Expenses | הוצאות | bar, 2nd, To review badge | bar; split |
-| To review / Bills / Receipts / Needs receipt | للمراجعة / فواتير / إيصالات / ينقصها إيصال | To review / Bills / Receipts / Needs receipt | לבדיקה / חשבונות / קבלות / חסרה קבלה | Expenses chips (Bills only where `canSeeBills`) | same |
-| Customers page | الزبائن | Customers | לקוחות | bar, 4th, business and firm only | bar; split, row → customer screen in the detail pane |
-| More (was Special features) | المزيد | More | עוד | bar, 5th (special icon until MUT-1535) → sheet: Currency exchange, Groups | same, sheet capped at 540 |
-| Last saved (feed peek) | آخر ما حُفظ | Last saved | נשמר לאחרונה | on Capture above/in the bar → pull-up sheet, mixed entries by day | form sheet ~540pt |
-| Profile pill (one shared component) | the profile's name | | | under the title (A), first of a chip row (B), floating at the bottom (C); also in the feed sheet | same |
-| Ways to log › Receipts by email | طرق التسجيل › الإيصالات بالبريد | Ways to log › Receipts by email | דרכי רישום › קבלות במייל | Account › Ways to log (exists) | same |
+| Capture | (keypad: لوحة الأرقام) | Keypad | לוח מספרים | Home: kind toggle, amount, shortcut chips, keypad, Save, Last saved strip, bar | Keypad box 430×640 with the feed card beside it (MUT-968); no strip, no sheet |
+| Profile chip | the profile's name | | | Top bar, trailing edge | Same |
+| Income | الدخل | Income | הכנסות | Bar, 1st | Bar; list \| detail |
+| Income chips | المستحق · المستلَم · الكل \| للإصدار · المستندات · من نظامك | Owed · Received · All \| To issue · Documents · From your system | חוב פתוח · התקבל · הכול \| להפקה · מסמכים · מהמערכת שלך | Opens on Owed. To issue and Documents only on profiles that issue. From your system only on business-owned profiles that get invoices from their own POS/ERP. Personal: no chips | Same |
+| Issue a document | إصدار مستند | Issue a document | הפקת מסמך | Filled button at the head of Income, issuing profiles only | Same |
+| Expenses | المصاريف | Expenses | הוצאות | Bar, 2nd, with the To review badge | Bar; split |
+| Expenses chips | الكل · للمراجعة · فواتير · إيصالات · ينقصها إيصال | All · To review · Bills · Receipts · Needs receipt | הכול · לבדיקה · חשבונות · קבלות · חסרה קבלה | Opens on To review when something waits, else All. Bills only where the profile can see bills | Same |
+| Customers | الزبائن | Customers | לקוחות | Bar, 4th, business and firm only. Search, sort chips Owed / Name, rows (name, owed amount or "Nothing owed", a tag) | Same; a row opens the customer screen in the detail pane |
+| More | المزيد | More | עוד | Bar, 5th (special icon until MUT-1535) → sheet: Currency exchange, Groups | Same |
+| Last saved strip | آخر حفظ | Last saved | נשמר לאחרונה | 40pt glass line in a 44pt tap area between Save and the bar; its room is always reserved | — |
+| Feed sheet / card | ما سجّلته | What you logged | מה שרשמת | Bottom sheet from the strip: medium and large detents, day headers, its own chip | Feed card beside Capture |
+| Ways to log › Receipts by email | طرق التسجيل › الإيصالات بالبريد | Ways to log › Receipts by email | דרכי רישום › קבלות במייל | Account › Ways to log (exists) | Same |
 
-Reports, the Unsorted inbox, reminders and the accountant desk stay cross-profile and are untouched.
+Reports, the Unsorted inbox, reminders and the accountant desk stay cross-profile and are not touched.
 
-### The bar per profile kind
+### The bar follows Capture's chip
 
-| Capture's profile | Bar (reading order) |
+| Capture's chip | Bar (reading order) |
 |---|---|
-| Business, firm (bookkeeper/owner) | Income · Expenses · [keypad] · Customers · More |
-| Personal, signed out | Income · Expenses · [keypad] · More (no Customers; A spreads four equally, B keeps the keypad centred with a wide More, C shortens the bar to four) |
-| Unsorted | the default profile's bar (no profile yet, so the bar doesn't change shape for a "file it later" entry) |
-| Personal with no income rules (`incomeRules.received` false) | recommend: Expenses · [keypad] · More; Income hidden like Customers (nothing to show; the server refuses income there). Flagged for the planner, not drawn |
+| Business; firm owner or bookkeeper | Income · Expenses · [keypad] · Customers · More |
+| Personal; signed out | Income · Expenses · [keypad, centred] · More (wide) (choice d) |
+| Firm submitter | Expenses · [keypad] · More (choice c) |
+| Unsorted | the default profile's bar |
+| Personal with no income rules | recommend: Expenses · [keypad] · More (not drawn; for the planner) |
+
+The keypad is lit and stays dead centre in every recommended layout. The bar changes shape with the standard spring,
+and only cross-fades under Reduce Motion. Under 360pt or at Largest text the labels drop to icons (as today).
 
 ### Old entry points → new homes
 
 | Today | New home |
 |---|---|
-| Capture top bar ⋯ › Issue a document | Income › primary action (issuing profiles only) |
-| ⋯ › Issued documents | Income › Documents chip |
-| ⋯ › الفواتير (invoice inbox) | Income › «من نظامك» chip (count when > 0; always present on profiles that receive them, so history at 0 stays reachable) |
-| ⋯ › Bills | Expenses › Bills chip |
-| ⋯ › From email | Account › Ways to log › Receipts by email (row removed; `receipt_email_sheet_opened` from `ways`) |
-| ⋯ button itself | removed (`InvoicingMenuButton` deleted; `capture-more-*` keys retired in QA) |
-| Bar Income → `/capture/recent?segment=income` | `/capture/income` (new page) |
-| Bar Customers → `/capture/recent?segment=customers` | `/capture/customers` (new page) |
-| Bar Expenses → `/capture/receipts` | Expenses page (Receipts screen reused as its To review / Receipts views) |
-| Recent's Entries / Income / Customers segment bar | removed |
-| `mutaba3a://recent`, `/capture/recent` | Capture with the feed sheet open (medium detent) |
-| `/capture/recent?segment=income|customers` (old links, widgets) | redirect to the Income / Customers page |
-| Universal links `/p/:id/owed`, `/payments`, `/clients*`, `/expenses*` | the page on profile `:id` (deep link names the profile, so it wins over R/M) |
-| Customers deep link on a personal profile | one line + Switch to a business profile / Create a business profile |
+| Profile pill under Capture's amount | The top-bar chip on Capture |
+| ⋯ › Issue a document | Income › Issue a document (issuing profiles) |
+| ⋯ › Issued documents | Income › Documents |
+| ⋯ › الفواتير (invoice inbox) | Income › «من نظامك» chip with its count |
+| ⋯ › Bills | Expenses › Bills |
+| ⋯ › From email | Account › Ways to log › Receipts by email (`receipt_email_sheet_opened` from `ways`) |
+| Bar Income / Customers → Recent segments | Their own pages (`/capture/income`, `/capture/customers`) |
+| Bar Expenses → `/capture/receipts` | The Expenses page (the receipts screens reused as its views) |
+| Recent's Entries / Income / Customers switch | Removed |
+| `mutaba3a://recent`, `/capture/recent` | Capture with the feed sheet open at medium (iPad: Capture with the feed card) |
+| `/capture/recent?segment=income\|customers` | Redirect to the Income / Customers page |
+| Universal links `/p/:id/owed`, `/payments`, `/clients*`, `/expenses*` | The page on profile `:id`: a link that names a profile wins over R/M |
+| Customers link on a personal profile | One line and one button (§3, flow 7) |
 
 ## 2. Journeys
 
-**Two-hat owner, first time after the update.** Opens on Capture, Sami Studio. The ⋯ is gone; the bar is the
-same five. Taps Income: the page is titled الدخل with «استوديو سامي» in the pill, Issue a document at the head,
-Owed first. That is where "issue" now lives; no lesson needed because Income is where money in lives (Morning,
-PayPal business). Back on Capture, logs a coffee on Personal: picks Personal in Capture's pill after typing the
-amount. The bar is hidden while typing, so the change of shape is seen once, on Save, as the bar returns.
+**Two-hat owner, first day.**
+- Capture opens on Sami Studio. The chip at the top names the profile, and the 3-dots is gone.
+- They type ₪42 for a coffee, tap the chip and pick Personal. The bar was hidden while they typed; on Save it comes
+  back in the personal shape. The strip then reads "آخر حفظ · قهوة · ₪42 · 09:14".
+- Taps Income: the title is الدخل, the chip says Sami Studio, Issue a document leads the page, and it opens on Owed.
 
-**Same person, hundredth time.** Morning: three entries, mixed profiles. The Last saved peek shows the last one
-with its profile dot and 24-hour time. Mid-day: Expenses badge says 4; opens Expenses on the bar's profile; the
-pill menu shows «استوديو سامي 3 · مكتب الكرمل 1», one tap lands on the profile with the work. Evening: pulls up
-Last saved to check the day, switches the sheet's pill to see the studio's entries.
+**Same person, the hundredth time.**
+- The keypad is always in the same spot, so the thumb lands without looking.
+- The Expenses badge says 6. The chip's list shows Sami Studio 3 · Carmel Office 2 · Personal 1, so one tap lands
+  where the work waits.
+- In the evening they pull up the strip to see "What you logged", and switch the sheet's chip to look at another
+  profile.
 
-**Personal-only person (salary, household).** Never sees Customers or issuing anywhere. Bar: Income · Expenses ·
-keypad · More. Income lists what came in by date with no chips. Expenses: To review · Receipts · Needs receipt.
-Every page pill is a plain label (one profile: no chevron, not tappable). Nothing greyed, nothing to explain.
+**Personal-only person.**
+- Bar: Income · Expenses · keypad · More. They never see Customers or issuing.
+- Every chip is a plain label. Income lists money in by date; Expenses shows its chips without Bills.
 
-**Accountant / firm member.** Firm profile keeps the full bar. Expenses shows Bills. Income shows Owed and
-Received, no To issue/Documents unless the firm profile issues.
+**Firm submitter (Carmel Office).**
+- Bar: Expenses · keypad · More. Expenses works as for everyone.
+- Income and Customers links show the "you need" pattern with Switch.
 
 ## 3. Flows and edges
 
-1. **Switch Capture's profile → bar changes.** Pill → menu (profiles personal first, Unsorted, This profile) →
-   pick. Bar re-lays out with the standard spring (MMotion.spring, 420 ms; opacity only under Reduce Motion).
-   Selection haptic on pick (exists). The keypad item stays lit.
-2. **Open a page from the bar.** R: page opens on Capture's profile (Unsorted → default profile). M: on the page's
-   last pick, or Capture's profile the first time. Customers never opens on a personal profile from the bar
-   (the item isn't there). Inside one visit, drilling into a row and back keeps the pick.
-3. **Switch a page's profile.** Pill → anchored menu (from the pill, returns to it) → pick → the list swaps
-   (cross-fade, no slide). Expenses' menu shows each profile's To review count. The pick never touches Capture's
-   profile or another page.
-4. **Issue.** Income (issuing profile) → primary action → the existing issue flow's type step (A, B) or an action
-   sheet of the types (C) → existing flow. Personal: no entry anywhere.
-5. **Last saved.** After Save, the peek shows the new entry (amount, what, profile dot, 24h time). Tap or swipe up
-   → sheet at the medium detent; drag the grabber to large or down to close (velocity-projected snap). The sheet
-   opens on the profile of the entry the peek shows (see §6 D7), with its own pill.
-6. **Deep link `mutaba3a://recent`.** Capture, feed sheet open at medium, on Capture's default profile.
-7. **Customers on personal (deep link, old route).** Title الزبائن, one line «لا زبائن في شخصي», one action:
-   Switch to a business profile (has one → the page switches to the first business profile, stays on Customers) or
-   Create a business profile (none → existing new-profile flow).
+1. **Switch Capture's profile.** Tap the chip; the list opens anchored to it (160 ms scale from the chip's edge);
+   pick a profile. A selection haptic fires and the bar changes shape. Coming back from any page resets Capture to
+   the default profile (MUT-629).
+2. **Open a page from the bar.**
+   - R (recommended): the page opens on Capture's profile; Unsorted → the default profile.
+   - M: the page opens on its last pick.
+   - Either way, a visit keeps its pick through drill-ins and back.
+   - Expenses picks its first view: To review when something waits, else All.
+3. **Switch a page's profile.** Tap the page's chip and pick. Only that page changes: Capture's profile and the
+   other pages keep theirs.
+4. **Issue.** Income → Issue a document → the existing flow's document-type step. Personal profiles have no entry.
+5. **Last saved → What you logged.**
+   - Tap or swipe up the strip: the sheet rises from it to the medium detent.
+   - Drag the grabber to large, or down to close; the snap is projected from the drag's speed.
+   - The sheet opens on the profile of the entry the strip shows, so the entry tapped is first. Its own chip
+     switches it.
+   - The strip and the bar step aside while an amount is typed; the strip's room stays reserved, so the keypad and
+     Save never move.
+6. **`mutaba3a://recent`** opens Capture with the sheet at medium, on the default profile.
+7. **Customers on a personal profile** (deep link or an old route only):
+   - one line: «لإدارة الزبائن تحتاج ملفًا تجاريًا»;
+   - one primary button: «انتقل إلى {business}», which keeps the page on Customers and switches its chip, or, with
+     no business profile, «+ أنشئ ملفًا تجاريًا», which opens the existing new-profile flow.
 
 Edges:
-- **Signed out:** local mode = personal: record-only bar; pages have one profile (pill is a label); no Customers,
-  no issuing; Receipts by email is a paid, signed-in feature and doesn't show.
-- **Offline:** pages keep the cached list with the existing line «دون اتصال · يعرض 09:12»; switching the pill to a
-  profile never loaded shows «You're offline.» (existing `recentOfflineNotLoaded`). Issue is disabled offline as
-  today. The badge keeps its last count. The feed sheet shows cached entries with the same line.
-- **Profile deleted or access lost while a page is open:** the page falls back to Capture's default profile with a
-  toast (existing profile-gone copy); if no profile fits the page (Customers with only personal left), it shows the
-  Customers-on-personal state. M memory for that profile is dropped.
-- **Firm submitter** (Expenses-only role): the bar follows its role, not the firm kind: Expenses · [keypad] · More
-  (no Income, no Customers). Income/Customers deep links show the same one-line pattern with Switch. **Flag for
-  the planner:** Basel's rule says "firm keeps today's set"; today a submitter already has a dead Income/Customers.
-  Recommend the role rule; needs his word if he reads "firm" literally.
-- **A profile with no income rules:** Income hidden on its bar (table in §1); Capture's income kind can't target it
-  (existing rule in `ProfilePill`).
-- **Notification / deep link naming a profile:** always opens on that profile, R or M.
-- **One profile only:** every pill is a plain label (dot + name, no chevron).
-- **Unsorted on Capture:** bar keeps the default profile's shape; pages open on the default profile.
-- **Largest Dynamic Type / under 360pt:** bar labels drop to icons (as today); chips scroll horizontally; titles wrap.
-- **iPad:** pages in `ListDetailSplit` (300pt list in portrait, 380 in landscape); the first row is selected; the
-  feed sheet and More are 540pt form sheets; the C floating pill sits at the bottom of the list pane.
+- **Signed out:** works as personal. One profile, so the chip is a label; no Customers, no issuing, no Receipts by
+  email.
+- **Offline:**
+  - lists keep their cache with «دون اتصال · يعرض 09:12»;
+  - a profile never loaded shows «You're offline.» (existing);
+  - Issue is disabled; the badge keeps its last count;
+  - the strip still shows what was saved on this phone, waiting to sync as today.
+- **Profile deleted or access lost while open:**
+  - the page falls back to the default profile with the existing profile-gone toast, and M forgets that profile;
+  - on Customers with no business left, it shows the flow 7 state;
+  - a Capture chip on a deleted profile resets to the default.
+- **Firm submitter:** gets the role bar (choice c). If Basel picks the full set, its Income and Customers pages show
+  the flow 7 pattern with Switch.
+- **Profile with no income rules:** recommend hiding Income on its bar. Capture's income kind already can't target
+  it.
+- **Notification or link naming a profile:** opens on that profile.
+- **Largest text / under 360pt:** bar labels drop to icons; chips scroll; titles wrap; the chip's name truncates
+  before its icon.
+- **iPad:**
+  - pages are a `ListDetailSplit`: a 300pt list in portrait, 380pt in landscape, with the first row selected;
+  - the chip is in the top bar;
+  - Capture keeps the feed card (MUT-968), with no strip and no sheet;
+  - More opens as a 540pt form sheet.
 
 ## 4. State inventory
 
 | Screen | States |
 |---|---|
-| Capture | business bar; personal bar; Unsorted; typing (bar and peek step aside, keypad and Save fixed); nothing saved yet (peek slot reserved, empty); badge All / Shown / 0 (no badge); offline (unchanged); largest text (icon-only bar) |
-| Capture profile menu | profiles + Unsorted + This profile; income kind disables profiles without income rules |
-| Income | business (chips Owed · Received · To issue · Documents · From your system n); firm (Owed · Received); personal (no chips, received by date); loading (skeleton after 400 ms); empty «لا شيء في {profile} بعد»; offline line; not-loaded offline; issue disabled offline |
-| Expenses | chips per profile; To review empty «لا شيء للمراجعة.»; other views empty «لا شيء في {profile} بعد»; loading; offline |
-| Customers | list; empty «لا زبائن بعد» + Add a customer; personal (one line + Switch / Create); loading; offline |
-| Page pill menu | profiles with check; Expenses adds counts; Customers lists business/firm only; single profile = label |
-| Feed sheet | medium / large; per-profile list by day; empty «لا قيود بعد»; loading; offline line |
-| More sheet | Currency exchange (if `conversions` writable), Groups (if `showsGroups`) |
-| Ways to log | Shortcuts; Receipts by email (paid plan, feature on) or nothing |
-| iPad pages | list + detail (first row selected); empty list → empty detail |
+| Capture (phone) | Chip on business, firm, submitter, personal or Unsorted. Typing (strip and bar step aside). Nothing saved yet (strip room blank). Badge All or Shown; no badge at 0. Largest text (icon-only bar). Offline (unchanged) |
+| Capture chip list | Profiles, then Unsorted, then This profile. The income kind disables profiles with no income rules |
+| Capture (iPad) | Keypad box and feed card; card is empty, loading or offline |
+| Income | Business: all chips with counts. Firm: Owed · Received · All. Personal: no chips. Also loading (skeleton after 400 ms), empty «لا شيء في {profile} بعد», offline line, offline and never loaded |
+| Expenses | Opens on To review or All. Bills only where allowed. Empty To review «لا شيء للمراجعة.»; other views empty. Loading; offline |
+| Customers | List sorted by Owed or Name; search with no match; empty «لا زبائن بعد» with Add a customer; personal (flow 7) with Switch or Create; loading; offline |
+| Page chip list | Check on the current profile. Expenses adds counts; Customers shows no personal. One profile: label |
+| Feed sheet | Medium or large; by day; empty «لا قيود بعد»; loading; offline |
+| More sheet | Currency exchange (if `conversions` is writable); Groups (if `showsGroups`, none for a submitter) |
+| Ways to log | Shortcuts; Receipts by email (paid plan, feature on) |
 
 ## 5. Copy deck (ar / en / he)
 
-Existing strings are reused unchanged; **NEW** ones go to the Review Desk.
+Bar Pages' strings win where they differ. **NEW** strings go to the Review Desk.
 
-| Key | ar | en | he | |
+| Key | ar | en | he | Status |
 |---|---|---|---|---|
-| navMore | المزيد | More | עוד | **NEW** (replaces navSpecial in the bar; MUT-1535) |
-| incomeFromSystem | من نظامك | From your system | מהמערכת שלך | **NEW** (Income chip for the invoice inbox) |
-| lastSaved | آخر ما حُفظ | Last saved | נשמר לאחרונה | **NEW** |
-| issueShort (B only) | إصدار | Issue | הפקה | **NEW** |
-| customersNoneIn | لا زبائن في {profile} | No customers in {profile} | אין לקוחות ב-{profile} | **NEW** |
-| customersSwitchBusiness | انتقل إلى ملف تجاري | Switch to a business profile | מעבר לפרופיל עסקי | **NEW** |
-| customersCreateBusiness | أنشئ ملفًا تجاريًا | Create a business profile | יצירת פרופיל עסקי | **NEW** |
-| customersEmpty | لا زبائن بعد | No customers yet | עדיין אין לקוחות | **NEW** (check for an existing one first) |
-| customersAdd | أضف زبونًا | Add a customer | הוספת לקוח | **NEW** (check for an existing one first) |
-| a11yLastSaved | آخر ما حُفظ: {what} {amount} {time} | Last saved: {what} {amount} {time} | נשמר לאחרונה: {what} {amount} {time} | **NEW** (VoiceOver) |
-| a11yPagePill | يعرض {name} | Showing {name} | מציג את {name} | existing `a11yRecentPill` |
-| navIncome / navExpenses / navCustomers | الدخل / المصاريف / الزبائن | Income / Expenses / Customers | הכנסות / הוצאות / לקוחות | existing |
-| incomeView* | المستحق / المستلَم / للإصدار / المستندات | Owed / Received / To issue / Documents | חוב פתוח / התקבל / להפקה / מסמכים | existing |
-| expenses views | للمراجعة / فواتير / إيصالات / ينقصها إيصال | To review / Bills / Receipts / Needs receipt | לבדיקה / חשבונות / קבלות / חסרה קבלה | rev. 3 words; «فواتير» chip vs today's `billsTitle` «فواتير الموردين» |
-| issueMenuIssue | إصدار مستند | Issue a document | הפקת מסמך | existing |
-| recentOffline | دون اتصال · يعرض {time} | Offline · showing {time} | לא מחובר · מוצג {time} | existing |
-| recentEmptyProfile / receiptsEmptyToReview / recentEmptyAllTitle | existing | | | existing |
-| emailInTitle, accountWaysGroup, settingsShortcuts | existing | | | existing |
+| navMore | المزيد | More | עוד | **NEW** (replaces navSpecial in the bar) |
+| captureLastSaved | آخر حفظ | Last saved | נשמר לאחרונה | **NEW** (Bar Pages) |
+| feedSheetTitle | ما سجّلته | What you logged | מה שרשמת | **NEW** (Bar Pages) |
+| incomeFromSystem | من نظامك | From your system | מהמערכת שלך | **NEW** |
+| customersNeedBusiness | لإدارة الزبائن تحتاج ملفًا تجاريًا | You need a business profile to manage customers | לניהול לקוחות צריך פרופיל עסקי | **NEW** (Bar Pages) |
+| customersSwitchTo | انتقل إلى {profile} | Switch to {profile} | מעבר ל{profile} | **NEW** (Bar Pages; ar/he are mine, check against Bar Pages) |
+| customersCreateBusiness | أنشئ ملفًا تجاريًا | Create a business profile | יצירת פרופיל עסקי | **NEW** (Bar Pages; shown with the add icon) |
+| customersNothingOwed | لا شيء مستحق | Nothing owed | אין חוב פתוח | **NEW** (Bar Pages en; ar/he are mine, check against Bar Pages) |
+| customersSearch | ابحث | Search | חיפוש | **NEW** placeholder (reuse an existing search string if there is one) |
+| customersSortOwed / Name | المستحق / الاسم | Owed / Name | חוב פתוח / שם | **NEW** (Owed reuses incomeViewOwed) |
+| customersEmpty | لا زبائن بعد | No customers yet | עדיין אין לקוחות | **NEW** (check existing first) |
+| customersAdd | أضف زبونًا | Add a customer | הוספת לקוח | **NEW** (check existing first) |
+| expensesViewAll | الكل | All | הכול | existing (`incomeViewAll`) |
+| a11yLastSaved | آخر حفظ: {what} {amount} {time} | Last saved: {what} {amount} {time} | נשמר לאחרונה: {what} {amount} {time} | **NEW** (VoiceOver) |
+| a11y page chip | يعرض {name} | Showing {name} | מציג את {name} | existing `a11yRecentPill` |
+| a11y Capture chip | existing `a11yTargetButton` | | | existing |
+| navIncome / navExpenses / navCustomers, incomeView*, issueMenuIssue, recentOffline, recentEmptyProfile, receiptsEmptyToReview, recentEmptyAllTitle, emailInTitle, accountWaysGroup | | | | existing |
+| Expenses views | للمراجعة / فواتير / إيصالات / ينقصها إيصال | To review / Bills / Receipts / Needs receipt | לבדיקה / חשבונות / קבלות / חסרה קבלה | Rev. 3 words. The chip «فواتير» differs from today's `billsTitle` «فواتير الموردين» |
 
-Dates: Levantine months (كانون الأول, تشرين الثاني), 24-hour times, Western digits as in the app today. No money
-totals on Capture; pages show per-row amounts in their own currency only.
+Formats:
+- Dates use Levantine months (كانون الأول, تشرين الثاني) and times are 24-hour.
+- No money totals on Capture. Pages show per-row amounts in each row's own currency.
 
-## 6. Decisions (principle + research)
+## 6. Decisions
 
-| # | Decision | Principle | Research |
+| # | Decision | Principle | Source |
 |---|---|---|---|
-| D1 | The bar shows only what Capture's profile can do; nothing greyed | Purpose; Fewest decisions | Revolut, PayPal |
-| D2 | One pill component everywhere (dot + name + expand), anchored menu from and back to it | Familiarity; Spatial consistency | Monzo, Wallet |
-| D3 | The page pill never changes Capture's profile or another page | Agency; Calm | avoid QuickBooks |
-| D4 | Expenses pill menu shows each profile's To review count | Starts where they are | — |
-| D5 | Issue is Income's primary action on issuing profiles only | Simplicity (common path first) | Morning, PayPal business |
-| D6 | Invoice inbox is an Income chip, not a strip: a strip only at > 0 leaves history unreachable at 0 | Wayfinding | — |
-| D7 | The feed sheet opens on the profile of the entry the peek shows | Starts where they are (the thing you tapped is first) | Maps, Music |
-| D8 | Peek and bar step aside while typing; keypad and Save never move (MUT-1536 AC5, MUT-1441) | Spatial consistency | — |
-| D9 | One-profile accounts see a label, not a switcher | Simplicity | — |
-| D10 | Unsorted keeps the default profile's bar | Calm (no shape change for a "later" entry) | — |
-| D11 | Sheet: medium/large detents, velocity-projected snap, damping 1.0 (no bounce on a tap open) | Feels physical | Apple Maps |
+| D1 | The top-bar chip is the one switcher (Capture, pages, sheet) | Familiarity; Wayfinding | Basel 2026-12-09 |
+| D2 | The bar shows only what Capture's profile can do; nothing greyed | Purpose | Basel; Revolut, PayPal |
+| D3 | The keypad stays dead centre; More takes the freed width | Spatial consistency | choice d (recommended) |
+| D4 | A page's chip never changes Capture's profile or another page | Agency; Calm | Basel ("no single global profile") |
+| D5 | Issue is Income's primary action on issuing profiles | Simplicity | Morning, PayPal business |
+| D6 | The invoice inbox is a counted chip «من نظامك» on Income | Wayfinding; avoids «الفواتير»/«فواتير» | MUT-1533 |
+| D7 | The feed sheet opens on the profile of the entry the strip shows | Starts where they are | Maps, Music |
+| D8 | The strip's room is always reserved; the strip and the bar step aside while typing | Spatial consistency | Bar Pages, MUT-1536 AC5 |
+| D9 | Counts only where action waits | Calm | Bar Pages |
+| D10 | No chip on the You pages | Two handles (ADR-472) | MUT-1389 |
+| D11 | Strip tap area is 44pt around its 40pt line | Accessibility | apple-design pass |
 
-## 7. Open questions (Basel), with recommendations
+## 7. Choices for Basel (toggles on the page)
 
-1. **Page profile: R (reset to Capture's profile on each open from the bar) or M (remember the last pick)?**
-   Recommend **R**: fewest decisions and predictable; a visit keeps its pick through drill-ins; deep links open on
-   the profile they name. M makes a page silently disagree with the bar the person just recorded on.
-2. **Expenses badge: All profiles or the Shown (bar's) profile?** Recommend **All** (Basel's D3, 2026-11-20): work
-   waiting anywhere is visible from Capture; the Expenses pill menu shows each profile's count so one tap lands
-   where the work is. Shown would hide a firm's scans while recording personal.
+- **(a) A page opened from the bar starts on:** **R**, Capture's profile (recommended), or M, its last pick.
+  - R is predictable and asks for the fewest decisions. A visit keeps its pick, and links open on the profile they
+    name.
+- **(b) Expenses badge counts:** **All** profiles (recommended; his D3 of 2026-11-20), or only the Shown profile.
+  - With All, the chip's list then says where the work is.
+- **(c) Firm submitter's bar:** **Expenses · keypad · More** (recommended), or the full firm set.
+  - The full set gives a submitter two doors (Income, Customers) they can't use.
+- **(d) Personal bar:** **keypad centred, More wide** (recommended), or four equal items.
+  - Capture resets to the default profile on every return, so a two-hat owner's bar flips often. With equal items
+    the keypad jumps between 40% and 50% of the bar.
+- **(e) Confirm the feed:** the Last saved strip above the bar, option 1 in Bar Pages, the one Basel remembers as C.
 
-## 8. Alternatives (wireframes.html)
+## 8. Changed against Bar Pages
 
-- **A · Title carries the profile.** Personal bar = four equal items, re-spreads on change; pill under the large
-  title; filled Issue button at Income's head; Last saved = a one-line glass card above the bar (52pt slot).
-  Best at reading "whose page is this". Costs: keypad off-centre on personal; tall slot on SE. Learns from Monzo,
-  Morning, Maps. Principle: Wayfinding, Simplicity.
-- **B · Keypad never moves (recommended).** Keypad dead centre on every profile, More takes a wide trailing slot on
-  personal; the pill plus one-tap chips for the other profiles under the title (Expenses chips carry counts);
-  «+ إصدار» as the first chip on Income; Last saved = a handle row fused to the top of the bar's glass. Best at the
-  hundredth visit: since Capture resets to the default profile on every return, a two-hat owner's bar flips often,
-  and B is the only one where the thumb target never moves. Smallest vertical cost (SE). Costs: asymmetric bar on
-  personal; Issue is quieter than A's button; the chip row grows with many profiles. Learns from Revolut, Apple
-  Music's mini player, Monzo. Principle: Spatial consistency, Familiarity, Fewest decisions.
-- **C · Thumb-first.** The bar hugs its items (a shorter pill of four on personal); the page pill floats at the
-  bottom; Issue = trailing + in Income's nav bar opening an action sheet of types; Last saved = a caption row under
-  Save in a permanently reserved 30pt row (so Save never moves; it is a strip by another name). Best at one-handed
-  reach. Costs: the pill covers the last row; the title no longer names the profile; Issue one tap deeper. Learns
-  from Safari, Wise, PayPal. Principle: Flexibility, Agency.
+| Bar Pages had | Now | Why |
+|---|---|---|
+| Profile chip in the top bar, display only | The working switcher on Capture, on every page and in the sheet's header. Personal first, role dot, check; Capture adds Unsorted and This profile | Decision 1 |
+| Capture's profile pill under the amount (the app today) | Removed: the chip is Capture's recording profile | Decision 1; overrides the MUT-629 memory |
+| One bar for every profile | Personal and signed-out bar is record-only: Income · Expenses · keypad · More, keypad centred, More wide | Decision 1; choice d |
+| No firm-submitter case | Submitter bar: Expenses · keypad · More | A submitter can't use Income or Customers (choice c) |
+| ✦ Special | More / المزيد / עוד, special icon until MUT-1535 | Decision 4 |
+| Glyphs ↓ ↑ # ☺ ✦ ⌕ ‹ ⌫ | Our SVGs: expense, income, keypad, people, special, search, back, backspace | Icons only from our set |
+| No issue action on Income | Issue a document as a filled button at the head, issuing profiles only | The 3-dots goes; issuing lives with money in |
+| Income chips end at Documents | Plus «من نظامك» with its count | Home for the invoice inbox; avoids «الفواتير» vs «فواتير» |
+| Income chips on every profile | Personal Income has no chips: money in by date | Personal never owes, issues or holds documents |
+| Bills chip always | Bills only where the profile can see bills | Today's rule (`canSeeBills`) |
+| Top-bar 3-dots | Removed; From email → Account › Ways to log | MUT-1533 |
+| Strip 40pt tall | 40pt line inside a 44pt tap area | 44pt targets |
+| Art placeholder on the personal Customers state | Dropped: one line, one button | Minimal copy; no placeholder art |
+| Chip on every screen | Not on Account or Ways to log | You pages are the person's (ADR-472) |
 
-**Recommendation: B**, with one optional borrow if Basel wants Issue louder: A's filled Issue button in place of
-B's chip (independent of the rest).
+## 9. apple-design pass (principle → finding → change)
 
-## 9. Icon slots
+| Principle | Finding | Change |
+|---|---|---|
+| Spatial consistency | Four equal items move the keypad on personal, and the bar flips at every return to Capture | Keypad dead centre on every profile (choice d) |
+| Wayfinding | Title = what, chip = whose; both on the first line read | Chip on the top bar's trailing edge on every profile screen |
+| Familiarity | One component, one menu | Same chip, same order and check everywhere |
+| Anchored motion | Menus and sheets must come from their trigger and go back to it | Menu scales from the chip's edge; the sheet rises from the strip |
+| Interruptibility | The sheet must follow the finger | Grabber drag with velocity-projected snap; swipe up on the strip |
+| Calm | Counts everywhere would shout | Counts only on To review, Needs receipt, To issue and From your system; no totals on Capture |
+| Accessibility | The strip is 40pt; Largest text breaks the bar | 44pt tap area; labels drop to icons |
+| Materials | Strip and bar are both glass | Two separate glass objects with a gap; solid under Reduce Transparency |
+| Reduced motion | Bar re-layout and the sheet's rise | Cross-fades only |
+
+## 10. Dropped variants, and why
+
+- **A's pill under the page title**, **B's chip row** and **C's floating bottom pill**: Basel put the switcher in
+  the top bar (decision 1).
+- **B's handle fused to the bar** and **C's caption under Save**: the feed was already picked, the strip above the
+  bar (decision 2).
+- **C's "+" in Income's nav bar with an action sheet**: A's filled Issue button was kept (decision 3).
+- **A's four-equal personal bar**: kept only as choice (d)'s second option.
+
+## 11. Icon slots
 
 | Slot | Icon |
 |---|---|
-| Bar Income / Expenses / keypad / Customers | income, expense, keypad, people |
-| Bar More | special (until MUT-1535) — **needs more icon** |
-| Profile pill chevron | expand |
-| Back | back (mirrored in RTL) |
-| Issue (C nav +, B chip) | add |
-| Income «From your system» chip | inbox |
-| Switch / Create business profile action | choice-business |
-| More sheet rows | convert, trip (as today) |
-| Ways to log rows | pin, email-in |
+| Bar | income, expense, keypad, people, special (More, until MUT-1535: **needs more icon**) |
+| Kind toggle | expense, income |
+| Chip | expand; check in its list; settings on This profile |
+| Back (pages), delete key | back, backspace (both mirrored in RTL) |
+| Customers search | search |
+| From your system chip | inbox |
+| Create a business profile | add |
+| More sheet rows | convert, trip |
+| Ways to log | pin, email-in |
 | Offline line | offline |
-| Last saved peek | none used (text + profile dot); if one is wanted: **needs last-saved icon** |
-| Issue document as a distinct glyph (if A's button gets an icon) | **needs issue-document icon** |
 
-## 10. Things that may break a rule or a decision (for the planner)
+No other slot needs a new icon. The strip and the sheet use the profile dot, not an icon.
 
-- **Bar flips back on every return to Capture.** With the older reset-to-default rule, a two-hat owner whose
-  default is business sees the personal bar only while Personal is picked; every return flips it back. Not a
-  breach, but it drives the recommendation (B) and is worth saying to Basel.
-- **B's chip row** extends decision 2's "one shared pill": the selected item is that pill; the sibling chips are
-  shortcuts. If Basel reads decision 2 strictly, B keeps only the pill (its other ideas still stand).
-- **«فواتير» clash:** Income's invoice inbox was titled «الفواتير» while Expenses' Bills chip is «فواتير». The new
-  chip label «من نظامك» avoids two "invoices" with opposite meanings. New copy → Review Desk.
-- **Firm submitter** bar (§3 edge) reads Basel's "firm keeps today's set" by role; needs his word if literal.
-- **Analytics** (never skip): `nav_bar_opened` gains `profile_kind`; new `page_profile_switched {page, profile_kind,
-  from: pill|chip}`, `entries_sheet_opened {from: tap|swipe|deeplink}`, `issue_document_started {from}`; 
-  `receipt_email_sheet_opened` from `ways`. `invoice_inbox_opened` was never received: check it in events.json
-  (research). These need mini-crm `docs/analytics/events.json` first.
-- The More sheet's one-line descriptions («سجّل صرف عملة بسعر البنك») are existing, approved in MUT-1441; they read
-  close to explainer lines under the minimal-copy rule. Left as they are; flagged only.
+## 12. For the planner
+
+- **Analytics** (they ship with the tickets):
+  - `nav_bar_opened` gains `profile_kind`;
+  - new `profile_chip_switched {surface: capture|income|expenses|customers|feed, profile_kind}`;
+  - new `last_saved_opened {from: tap|swipe|deeplink}`;
+  - new `income_issue_opened`;
+  - `receipt_email_sheet_opened` gains `from: ways`;
+  - `invoice_inbox_opened` was never received: check it.
+  - All of these go into mini-crm `docs/analytics/events.json` first.
+- **More sheet copy:** its one-line descriptions were approved in MUT-1441 but read close to explainer lines.
+  Flagged only.
+- **«فواتير» chip:** it differs from today's `billsTitle` «فواتير الموردين» (rev. 3 words); the builder aligns them.
