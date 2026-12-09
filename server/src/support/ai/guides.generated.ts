@@ -867,11 +867,11 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       }
     ],
     "note": {
-      "ar": "إن شاركت أكثر من رسالة فتُراجَع واحدة بعد الأخرى. «تخطّي» لا يحفظ شيئًا من الرسالة.",
+      "ar": "إن شاركت أكثر من رسالة فتُراجَع واحدة بعد الأخرى. «تخطَّ» لا يحفظ شيئًا من الرسالة.",
       "en": "Share several messages and you review them one by one. Skip saves nothing from that one."
     },
     "ifStuck": {
-      "ar": "إن ظهرت عبارة «لم يُعثر على مبلغ في النص المشارَك. اكتبه» فاكتب المبلغ بنفسك ثم احفظ.",
+      "ar": "إن ظهرت عبارة «لم نجد مبلغًا في النص المشارك. اكتبه بنفسك» فاكتب المبلغ ثم احفظ.",
       "en": "If it says No amount found in the shared text, type the amount yourself, then save."
     }
   },
