@@ -46,6 +46,8 @@ const COPY = {
 type Language = keyof typeof COPY;
 
 /** MUT-788: the choice on /setup (before the password) and the business screen (name and full address). */
+/** MUT-1578: Later on the transfer question. */
+const LATER = { en: 'Later', ar: 'لاحقًا' } as const;
 const CHOICE = {
   en: { title: 'What will you track?', business: 'For a business', private: 'For my own expenses', yours: 'Your business', name: 'Business name', line1: 'Address', city: 'City', country: 'Country', next: 'Continue' },
   ar: { title: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصروفاتي الشخصية', yours: 'عملك', name: 'اسم العمل', line1: 'العنوان', city: 'المدينة', country: 'البلد', next: 'متابعة' },
@@ -81,6 +83,8 @@ async function expectHomeAfterSetup(page: Page, language: Language) {
   await page.getByLabel(c.city).fill('Ramallah');
   await page.getByLabel(c.country).selectOption('PS');
   await page.getByRole('button', { name: c.next }).click();
+  // MUT-1578: the transfer question follows Your business; Later puts it off.
+  await page.getByRole('button', { name: LATER[language] }).click();
   await expectHome(page, language);
 }
 

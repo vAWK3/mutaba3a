@@ -27,14 +27,18 @@ import { mapProfileError, type ProfileBanner as Banner } from './profileApiError
 import { createProfileSchema, type CreateProfileFormValues } from './profileFormSchema';
 import { TimezoneChoice } from './TimezoneChoice';
 import { useToast } from './Toast';
-import { RowGroup, RowSwitch } from './YouRows';
+import { ElsewhereSwitchRow } from './ElsewhereSwitchRow';
+import { TransferQuestion } from './TransferQuestion';
+import { businessDetailsOn } from '../data/transferRules';
+import { useTransferDraft } from '../data/useTransferDraft';
+import { RowGroup } from './YouRows';
 
 /**
  * New profile (MUT-183 plan §2.3): name, type, currency and time zone, in a
  * drawer, never a page. The zone is a fact row from the browser until the user
  * asks to change it (design review Issue 10). On success the new profile is
  * written into `me` and opened at once (eng review R2).
- * MUT-1296: a Business profile also asks «We issue invoices in another system», as signup does; sent only when on.
+ * MUT-1296: a Business profile also asks «I issue my invoices in another program», as signup does; sent only when on.
  */
 
 const FORM_ID = 'hosted-profile-create-form';
@@ -64,6 +68,9 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
   const asksType = clientIdentityOn(me);
   const [businessType, setBusinessType] = useState<BusinessType | ''>('');
   const [track, setTrack] = useState<TrackChoice | ''>('');
+  // MUT-1578: «Do customers pay you by transfer?» on a new business profile, while BUSINESS_DETAILS is on and it issues here.
+  const detailsOn = businessDetailsOn(me);
+  const draft = useTransferDraft();
   const zoneRef = useRef<HTMLSelectElement | null>(null);
   // Synchronous: two quick clicks both pass validation before the mutation reports pending (CR9).
   const submitting = useRef(false);
@@ -104,16 +111,21 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
   const onSubmit = async (values: CreateProfileFormValues, later = false) => {
     if (submitting.current || atCap) return;
     if (values.type === 'BUSINESS' && asksType && !setupComplete(businessType, track, later)) return;
+    const asksTransfer = values.type === 'BUSINESS' && detailsOn && !issuesElsewhere;
+    const transfer = asksTransfer ? draft.extra() : {};
+    if (transfer === null) return;
     submitting.current = true;
     const answer = values.type === 'BUSINESS' && asksType && !later ? setupAnswerOf(businessType, track) : null;
-    const body = { ...values, name: values.name.trim(), ...(values.type === 'BUSINESS' && issuesElsewhere ? { issuesInvoicesElsewhere: true } : {}), ...(answer ? { taxIdentity: answer } : {}) } as CreateProfileRequest;
+    const body = { ...values, name: values.name.trim(), ...(values.type === 'BUSINESS' && issuesElsewhere ? { issuesInvoicesElsewhere: true } : {}), ...(answer ? { taxIdentity: answer } : {}), ...transfer } as CreateProfileRequest;
     setBanner(null);
     try {
       const profile = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
       attempt.succeeded();
+      if (asksTransfer && draft.answer) void trackPortal('business_details_answered', { pays_by_transfer: draft.answer, source: 'profile_create' });
       if (values.type === 'BUSINESS' && asksType) await recordSetupAnswer(profile.id, answer?.businessType ?? null);
       onCreated(profile);
     } catch (error) {
+      if (asksTransfer && draft.refused(error)) return;
       const mapped = mapProfileError(error);
       if (mapped.refetchMe) void queryClient.invalidateQueries({ queryKey: ME_KEY });
       if (mapped.capReached) setCapReached(true);
@@ -229,8 +241,14 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
 
         {business && (
           <RowGroup>
-            <RowSwitch label={t('hosted.invoicing.elsewhere.toggle')} on={issuesElsewhere} inert={create.isPending} onToggle={() => setIssuesElsewhere((on) => !on)} />
+            <ElsewhereSwitchRow source="profile_create" on={issuesElsewhere} inert={create.isPending} onToggle={() => setIssuesElsewhere((on) => !on)} />
           </RowGroup>
+        )}
+
+        {business && detailsOn && !issuesElsewhere && (
+          <div className="form-group">
+            <TransferQuestion answer={draft.answer} onAnswer={(next) => draft.choose(next, form.getValues('name').trim())} form={draft.form} onForm={draft.patch} disabled={create.isPending} showErrors={draft.showErrors} serverField={draft.serverField} />
+          </div>
         )}
 
         <div className="form-group">

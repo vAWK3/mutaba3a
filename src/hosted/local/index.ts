@@ -62,7 +62,8 @@ async function boot(): Promise<LocalBackend> {
   await sweepUnusedBlobs(lock, persistence, store, blobs);
 
   const fxRates = new CachedFxRates({ source: new PublicFxRateSource(), ttlMs: LOCAL_FX_TTL_MS, now });
-  const app = createLocalApp({ store, now, attachments, fxRates });
+  // MUT-1578: the business's details signed out follow the build's flag (VITE_BUSINESS_DETAILS, set with the server's BUSINESS_DETAILS).
+  const app = createLocalApp({ store, now, attachments, fxRates, businessDetails: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_BUSINESS_DETAILS === 'true' });
   const transport = createLocalTransport({ app, store, persistence, lock, now, removals: attachments });
   let persistRequested = false;
 
