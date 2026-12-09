@@ -606,6 +606,8 @@ export const STORE_ACCESS: StoreAccess = {
     setNotForInvoice: { write: 'issuing' },
     cancelPaymentRequest: { write: 'issuing' },
     paymentRequestFacts: { read: 'issuing' },
+    // MUT-1607: the due-date suggestion reads the newest invoices' offsets.
+    dueHistory: { read: 'issuing' },
     // MUT-571: the Tax Authority connection (owner writes; the issue path refreshes under the lock).
     getTaxConnection: { read: 'issuing' },
     putTaxConnection: { write: 'issuing' },
@@ -629,6 +631,11 @@ export const STORE_ACCESS: StoreAccess = {
     inRange: { read: 'issuing' },
     countInRange: { read: 'issuing' },
     recordCopy: { write: 'issuing' },
+    // MUT-1184: SEND copies and the consent log.
+    recordSend: { write: 'issuing' },
+    recordConsent: { write: 'issuing' },
+    latestConsent: { read: 'issuing' },
+    consentHistory: { read: 'issuing' },
     copiesOf: { read: 'issuing' },
     // MUT-641: the signed original, kept once.
     getOriginalPdf: { read: 'issuing' },

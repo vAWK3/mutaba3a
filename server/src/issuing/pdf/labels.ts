@@ -39,6 +39,8 @@ export interface PdfLabels {
   /** MUT-662: a payment request's grand total. */
   totalRequested: string;
   paymentHeading: string;
+  /** MUT-1607 (drafts until the Arabic copy pass): the transfer block's heading and its parts. */
+  transfer: { heading: string; bank: string; branch: string; account: string; holder: string; iban: string };
   method: Record<PaymentMethod, string>;
   reference: string;
   receivedOn: string;
@@ -82,6 +84,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     received: 'סה״כ שהתקבל',
     totalRequested: 'סה״כ לתשלום',
     paymentHeading: 'פרטי התשלום',
+    transfer: { heading: 'פרטי העברה בנקאית', bank: 'בנק', branch: 'סניף', account: 'חשבון', holder: 'שם בעל החשבון', iban: 'IBAN' },
     method: { CASH: 'מזומן', BANK: 'העברה בנקאית', CARD: 'כרטיס אשראי', CHEQUE: 'שיק' },
     reference: 'אסמכתא',
     receivedOn: 'תאריך התשלום',
@@ -122,6 +125,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     received: 'المبلغ المستلم',
     totalRequested: 'المبلغ المطلوب',
     paymentHeading: 'تفاصيل الدفع',
+    transfer: { heading: 'بيانات التحويل البنكي', bank: 'البنك', branch: 'الفرع', account: 'رقم الحساب', holder: 'اسم صاحب الحساب', iban: 'IBAN' },
     method: { CASH: 'نقدًا', BANK: 'تحويل بنكي', CARD: 'بطاقة ائتمان', CHEQUE: 'شيك' },
     reference: 'المرجع',
     receivedOn: 'تاريخ الدفع',
@@ -162,6 +166,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     received: 'Total received',
     totalRequested: 'Total requested',
     paymentHeading: 'Payment',
+    transfer: { heading: 'Transfer details', bank: 'Bank', branch: 'Branch', account: 'Account', holder: 'Account holder', iban: 'IBAN' },
     method: { CASH: 'Cash', BANK: 'Bank transfer', CARD: 'Credit card', CHEQUE: 'Cheque' },
     reference: 'Reference',
     receivedOn: 'Received on',

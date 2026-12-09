@@ -13,6 +13,8 @@ import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
 import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
+import { suggestDue } from '../issuing/due-suggestion.js';
+import { resolveTransfer } from '../issuing/transfer.js';
 import { defaultPack, packFor, type JurisdictionPack, type TaxAuthorityDeps, type UniformFile, type UniformFileBooks, type UniformFileExpense, type UniformFileHouse } from '../jurisdictions/index.js';
 import { idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
@@ -26,6 +28,7 @@ import { assertIssuablePaymentMethod } from '../issuing/payment-method.js';
 import { formatMoney, type Currency } from '../money.js';
 import { creditCap } from '../issuing/credit-split.js';
 import { registerDocumentsDueRoutes } from './documents-due.js';
+import { consentInputOf, contactOf, registerDocumentConsentRoutes } from './document-consents.js';
 import { rulesFor } from '../issuing/rules.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
@@ -53,6 +56,8 @@ import {
   IssuingSetupSchema,
   IssuingStylesSchema,
   IssuingSettingsSchema,
+  DueSuggestionQuerySchema,
+  DueSuggestionSchema,
   ListIssuedDocumentsQuerySchema,
   StartingNumberRequestSchema,
 } from '../schemas.js';
@@ -71,6 +76,9 @@ import type { ComposedDocument } from '../issuing/compose.js';
  * jurisdiction pack's version. MUT-742 put the same two on the document itself (`jurisdiction`, `jurisdictionPackVersion`);
  * the audit entry keeps carrying them, so the log alone says what a document was issued under.
  */
+/** MUT-1607: how many of the newest invoices the due suggestion looks through for one that said an offset. */
+const DUE_HISTORY_LIMIT = 20;
+
 const versionStamp = (pack: JurisdictionPack): JsonObject => ({ coreVersion: ISSUING_CORE_VERSION, jurisdiction: pack.country, packVersion: pack.version });
 
 /** MUT-642: the customer printed on a document (name, VAT/company number, address), frozen on it at issue. */
@@ -78,7 +86,7 @@ const customerSnapshot = (customer: CustomerRecord | null): JsonObject =>
   customer ? { name: customer.name, ...(customer.taxId ? { taxId: customer.taxId } : {}), ...(customer.address ? { address: customer.address } : {}) } : {};
 
 /** The business details printed on a document, frozen on it at issue (MUT-646: with the logo it prints, by id). */
-const issuerSnapshot = (issuer: IssuerDetailsRecord, logoId: string | null): JsonObject => ({
+const issuerSnapshot = (issuer: IssuerDetailsRecord, logoId: string | null, transfer: JsonObject | null = null): JsonObject => ({
   legalName: issuer.legalName,
   vatId: issuer.vatId,
   // MUT-742: the country and the tax ID's scheme, frozen with it (a snapshot from before reads as IL and IL_TAX_ID).
@@ -90,7 +98,9 @@ const issuerSnapshot = (issuer: IssuerDetailsRecord, logoId: string | null): Jso
   phone: issuer.phone,
   email: issuer.email,
   website: issuer.website,
-  ...(issuer.bankDetails ? { bankDetails: issuer.bankDetails } : {}),
+  // MUT-1607: the legacy free-text `bankDetails` is no longer copied (documents before keep theirs); the account is the
+  // transfer the person chose for this document, frozen whole.
+  ...(transfer ? { transfer } : {}),
   ...(issuer.footerNote ? { footerNote: issuer.footerNote } : {}),
   ...(logoId ? { logoId } : {}),
 });
@@ -383,6 +393,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         if (attached) throw new ApiError('CONFLICT', `This entry already has invoice ${attached.number}, issued elsewhere; remove it to issue one here`, { reason: 'EXTERNAL_INVOICE_ATTACHED', number: attached.number });
       }
       const issuer = current!;
+      const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
       const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       if (body.customerId && !customer) throw new ApiError('NOT_FOUND', 'No such customer', { field: 'customerId' });
@@ -401,7 +412,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         documentDate,
         currency: body.currency,
         composed,
-        issuer: issuerSnapshot(issuer, setup?.logoId ?? null),
+        issuer: issuerSnapshot(issuer, setup?.logoId ?? null, transfer),
         customerId: customer?.id ?? null,
         customer: customerSnapshot(customer),
         language: body.language,
@@ -863,6 +874,30 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   app.openapi(
     createRoute({
       method: 'get',
+      path: '/v1/issuing/due-suggestion',
+      tags: ['Issuing'],
+      summary: 'The due date a new invoice starts with (MUT-1607)',
+      description: 'Days after the document date: the last one used for this customer on a tax invoice or payment request, else the profile\'s last, else the legacy payment-terms default, else null. Read-only.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:read')] as const,
+      request: { query: DueSuggestionQuerySchema },
+      responses: { 200: json('The suggestion', DueSuggestionSchema), ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = await issuingProfile(c, 'read');
+      const { customerId } = c.req.valid('query');
+      const [customer, profile, issuer] = await Promise.all([
+        customerId ? store.issuing.dueHistory(organization.id, customerId, DUE_HISTORY_LIMIT) : null,
+        store.issuing.dueHistory(organization.id, null, DUE_HISTORY_LIMIT),
+        store.issuing.getIssuer(organization.id),
+      ]);
+      return c.json(suggestDue({ customer, profile, paymentTermsDays: issuer?.paymentTermsDays ?? null }), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
       path: '/v1/issuing/setup',
       tags: ['Issuing'],
       summary: 'Where this profile stands in the invoicing setup',
@@ -983,6 +1018,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       assertLive(c.get('invoicingJurisdictions'), issuer.country);
       const body = c.req.valid('json');
       const now = c.get('now')();
+      // MUT-1607: a transfer that would be refused at issue is refused here too.
+      await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
       const original = await creditedInvoice(organization.id, body);
       const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, now), original);
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
@@ -1228,6 +1265,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const issuer = await mustIssuer(organization.id);
         const body = c.req.valid('json');
         assertIssuablePaymentMethod(body.payment?.method);
+        const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
         const original = await creditedInvoice(organization.id, body);
         const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, c.get('now')()), original);
         const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
@@ -1247,7 +1285,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           vatMinor: composed.vatMinor,
           grossMinor: composed.grossMinor,
           pricesIncludeVat: composed.pricesIncludeVat,
-          issuer: issuerSnapshot(issuer, (await store.issuing.getSetup(organization.id))?.logoId ?? null),
+          issuer: issuerSnapshot(issuer, (await store.issuing.getSetup(organization.id))?.logoId ?? null, transfer),
           customerId: customer?.id ?? null,
           customer: customerSnapshot(customer),
           language: body.language,
@@ -1268,6 +1306,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           jurisdictionPackVersion: packFor(issuer.country).version,
           createdByUserId: sessionAuth(c).user.id,
           requestKey: '',
+          dueDate: body.docType === 'TAX_INVOICE' || body.docType === 'PAYMENT_REQUEST' ? (body.dueDate ?? null) : null,
           lines: composed.lines.map((l) => ({ index: l.index, description: l.description.trim(), kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor })),
         };
         const paid = body.appliesToDocumentId ? await store.issuing.getById(organization.id, body.appliesToDocumentId) : null;
@@ -1303,14 +1342,14 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         method: 'post',
         path: '/v1/issued-documents/{documentId}/pdf',
         tags: ['Issuing'],
-        summary: 'Produce a copy of a document as a PDF (download, email, share)',
+        summary: 'Produce a copy of a document as a PDF (download, email, share, send)',
         description:
-          'Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original.',
+          'Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original. MUT-1184: channel SEND needs a `recipient` and a GIVEN digital-document consent for it (or an inline `consent`), else 409 DIGITAL_CONSENT_REQUIRED and no copy is recorded.',
         security: PERSON_OR_MALAFAT,
         // Not the idempotency middleware (it replays JSON): the copy keeps its request key, so a retry gets the same copy and mark.
         middleware: [requireScope('issuing:write')] as const,
         request: { headers: IdempotencyHeaderSchema, params: IssuedDocumentIdParamSchema, body: jsonBody(IssuedCopyRequestSchema) },
-        responses: { 200: pdfResponse, ...notFoundResponse, ...validationResponse, ...signingResponse, ...errorResponses },
+        responses: { 200: pdfResponse, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...signingResponse, ...errorResponses },
       }),
       async (c) => {
         const organization = await issuingProfile(c, 'issue');
@@ -1320,7 +1359,21 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         if (!doc) throw new ApiError('NOT_FOUND', 'No such document');
         // A server that can't sign records no copy.
         signer();
-        const copy = await store.issuing.recordCopy(organization.id, documentId, { producedByUserId: user.id, channel: c.req.valid('json').channel, requestKey: c.req.valid('header')['idempotency-key'] }, c.get('now')());
+        const body = c.req.valid('json');
+        const key = c.req.valid('header')['idempotency-key'];
+        const now = c.get('now')();
+        let copy: { copyIndex: number } | null;
+        if (body.channel === 'SEND') {
+          // MUT-1184 (§18ב): a copy handed to a recipient needs that contact's consent (or one sent with it), in one write.
+          const contact = await contactOf(store, organization.id, body.recipient);
+          const consent = body.consent ? consentInputOf(body.consent, contact, { state: 'GIVEN', customerId: doc.customerId ?? null, userId: user.id, requestKey: `send:${createHash('sha256').update(key).digest('hex').slice(0, 40)}` }, now) : null;
+          const sent = await store.issuing.recordSend(organization.id, documentId, { producedByUserId: user.id, requestKey: key, contactKind: contact.kind, recipient: contact.contact, consent }, now);
+          if (sent?.kind === 'consent_required') throw new ApiError('DIGITAL_CONSENT_REQUIRED', 'This contact has not agreed to receive documents digitally', { contactKind: contact.kind });
+          copy = sent;
+          if (sent) await audit(c, 'issued_document.sent', 'issued_document', documentId, { contactKind: contact.kind, copyIndex: sent.copyIndex });
+        } else {
+          copy = await store.issuing.recordCopy(organization.id, documentId, { producedByUserId: user.id, channel: body.channel, requestKey: key }, now);
+        }
         if (!copy) throw new ApiError('NOT_FOUND', 'No such document');
         const bytes = await producedPdf(c, doc, copy.copyIndex);
         return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
@@ -1404,6 +1457,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
 
   // MUT-660: documents due, Issue all and not for invoice, behind the same gate and through the same single issue.
   registerDocumentsDueRoutes(app, { store, issuingProfile, issueOne, audit });
+  registerDocumentConsentRoutes(app, { store, issuingProfile: (c, access) => issuingProfile(c, access) });
 
   return app;
 }
