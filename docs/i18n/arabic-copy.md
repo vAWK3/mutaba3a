@@ -10,6 +10,7 @@ Every Arabic string a person reads goes through this before it ships: landing, g
 4. **Language pass.** English text: `/slopmonster`. Arabic: the skill's `references/arabic-slop-patterns.md` and `tools/arabic_deslop.py` (`--digits western` here), then the editorial review by hand and a second pass from a different model family.
 5. **RTL and channel QA** from `rtl-copy-qa.md`: numbers, dates, currency, placeholders, mixed-script strings, plural forms (1, 2 dual, 3 to 10, 11+), screenshots in RTL.
 6. **Status.** Arabic copy is a draft until Basel or a native reviewer approves it for that surface (the 2026-12-09 passes: approved by Basel "for now"). Wording for approval goes on the Review Desk, not in chat.
+7. **Guides the phone ships.** When the pass changes a guide with `phone` in its surfaces, re-copy the bundle and move both pins in the same change (MUT-1572): `npx tsx scripts/build-phone-guides.ts --out <mutaba3a-flutter>/assets/guides/guides.json`, then set the printed sha256 in `scripts/__tests__/phone-guides.test.ts` and in the phone's `test/domain/models/guide_bundle_test.dart`. Run `npx vitest run scripts/__tests__/phone-guides.test.ts` before merging.
 
 ## Surfaces, in rollout order
 

@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Phone guide bundle pin moved after the Arabic copy pass (MUT-1572)
+**Why:** the copy pass (f6d215a38) changed phone guides without moving the sha256 pins, so `phone-guides.test.ts` and the phone's `guide_bundle_test.dart` failed on main.
+- Both pins set to e0034878…f2b4c7 (the phone's `assets/guides/guides.json` already matched the regenerated bundle byte for byte). `docs/i18n/arabic-copy.md` step 7: re-copy and re-pin whenever a phone guide changes.
+- Files: `scripts/__tests__/phone-guides.test.ts`, `docs/i18n/arabic-copy.md`; phone: `test/domain/models/guide_bundle_test.dart`.
+
 ## 2026-12-09 — Plan: phone and iPad navigation per profile kind (epic MUT-1530; docs only)
 **Why:** the phone bar ignored the profile kind, three "current profile" ideas disagreed, and the top-bar 3-dots menu held items with no home. Basel answered every open choice on 2026-12-09.
 - Plan, research, ux and wireframe (one design on the MUT-1536 "Bar Pages" wireframe) in `.claude/designs/mut-1530/`. ADR-487 (page profiles, top-bar chip, bar per profile kind).
