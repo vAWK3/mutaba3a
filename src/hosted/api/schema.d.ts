@@ -57423,7 +57423,66 @@ export interface components {
                 vatExempt?: boolean;
             }[];
         };
-        IssuedDocument: {
+        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
+        IssuedDocument: components["schemas"]["IssuedDocumentBase"] & {
+            /** @description Paid + credited on its Owed, at most its gross; null on a credit note */
+            settled: string | null;
+            /**
+             * @description CANCELLED: credit notes cover its gross. Null on a credit note. Since 1.340.0-mut1605 on the single document too.
+             * @enum {string|null}
+             */
+            settlement: "OPEN" | "PARTLY_PAID" | "PAID" | "CANCELLED" | null;
+            /** @description MUT-1605: what is still owed, in the document’s own currency; 0 when cancelled; null on a credit note, receipt and invoice-receipt. Since 1.340.0-mut1605. */
+            outstanding: string | null;
+            /** @description MUT-1605: the Owed’s due date; null when it has none. Since 1.340.0-mut1605. */
+            dueDate: string | null;
+            /** @description MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605. */
+            overdue: boolean;
+            delivery: components["schemas"]["IssuedDelivery"];
+        };
+        /** @description MUT-662: a payment request's derived status; null for other types */
+        PaymentRequestFacts: {
+            /** @enum {string} */
+            status: "UNPAID" | "PARTLY_PAID" | "PAID" | "CANCELLED";
+            /** @description What the referring invoice-receipts and receipts cover, after their credit notes */
+            covered: string;
+            linked: {
+                /** Format: uuid */
+                id: string;
+                docType: components["schemas"]["IssuedDocType"];
+                number: number;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                gross: string;
+            }[];
+            cancellation: {
+                number: number;
+                displayNumber: string;
+                /** Format: date-time */
+                cancelledAt: string;
+                reason: string | null;
+            } | null;
+        } | null;
+        IssuedDelivery: {
+            /**
+             * @description SENT: MTB3A emailed it. SHARED: a copy went to the share sheet or an email app. NOT_SENT: neither. Since 1.340.0-mut1605.
+             * @enum {string}
+             */
+            state: "NOT_SENT" | "SENT" | "SHARED";
+            /**
+             * Format: date-time
+             * @description When the latest SENT or SHARED copy was produced; null when NOT_SENT
+             */
+            at: string | null;
+            /**
+             * @description EMAIL: sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT
+             * @enum {string|null}
+             */
+            channel: "EMAIL" | "SHARE" | null;
+            /** @description The address MTB3A sent it to; null for a share and when NOT_SENT */
+            to: string | null;
+        };
+        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
+        IssuedDocumentBase: {
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             subtotal: string;
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
@@ -57510,47 +57569,18 @@ export interface components {
             displayNumber: string;
             paymentRequest: components["schemas"]["PaymentRequestFacts"];
         };
-        /** @description MUT-662: a payment request's derived status; null for other types */
-        PaymentRequestFacts: {
-            /** @enum {string} */
-            status: "UNPAID" | "PARTLY_PAID" | "PAID" | "CANCELLED";
-            /** @description What the referring invoice-receipts and receipts cover, after their credit notes */
-            covered: string;
-            linked: {
-                /** Format: uuid */
-                id: string;
-                docType: components["schemas"]["IssuedDocType"];
-                number: number;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                gross: string;
-            }[];
-            cancellation: {
-                number: number;
-                displayNumber: string;
-                /** Format: date-time */
-                cancelledAt: string;
-                reason: string | null;
-            } | null;
-        } | null;
         IssuedDocumentPage: {
             items: components["schemas"]["IssuedDocumentListItem"][];
             nextCursor: string | null;
         };
-        IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & {
-            /** @description Paid + credited on its Owed, at most its gross; null on a credit note */
-            settled: string | null;
-            /**
-             * @description CANCELLED: credit notes cover its gross. Null on a credit note
-             * @enum {string|null}
-             */
-            settlement: "OPEN" | "PARTLY_PAID" | "PAID" | "CANCELLED" | null;
-        };
+        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
+        IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & Record<string, never>;
         CancelPaymentRequest: {
             reason?: string | null;
         };
         IssuedCopyRequest: {
             /** @enum {string} */
-            channel: "DOWNLOAD" | "EMAIL" | "SHARE";
+            channel: "DOWNLOAD" | "EMAIL" | "SHARE" | "PRINT";
         };
         ExternalInvoiceReading: {
             /** @description false when no reader is configured or it could not read the file: the person types the fields */
@@ -57734,7 +57764,7 @@ export interface components {
                 status: "issued" | "held" | "refused";
                 /** @description Why it was held or refused (NOT_DUE, OTHER_CLIENT, a DueReason, or the issue error’s reason) */
                 reason: string | null;
-                document: components["schemas"]["IssuedDocument"] & unknown;
+                document: components["schemas"]["IssuedDocumentBase"] & unknown;
             }[];
             issued: number;
             limit?: components["schemas"]["PlanLimitDetails"];
@@ -57777,7 +57807,7 @@ export interface components {
                 status: "issued" | "not_requested" | "not_due" | "held" | "failed";
                 /** @description The refusal’s reason (ALLOCATION_NUMBER_REQUIRED, ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, …) when status is held or failed */
                 reason: string | null;
-                document: components["schemas"]["IssuedDocument"] & unknown;
+                document: components["schemas"]["IssuedDocumentBase"] & unknown;
             };
         };
         SettleAndIssueRequest: {
@@ -57806,7 +57836,7 @@ export interface components {
              */
             status: "issued" | "not_requested" | "not_due" | "held" | "failed";
             reason: string | null;
-            document: components["schemas"]["IssuedDocument"] & unknown;
+            document: components["schemas"]["IssuedDocumentBase"] & unknown;
         };
         SettleBatchRequest: {
             /** Format: uuid */

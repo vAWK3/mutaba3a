@@ -345,6 +345,7 @@ import { changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
+import type { DeliveryCopy } from '../issuing/delivery.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
@@ -2258,6 +2259,14 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.issuedDocumentCopy.create({ data: { documentId, copyIndex, organizationId, producedAt: at, producedByUserId: copy.producedByUserId, channel: copy.channel, requestKey } });
         return { copyIndex };
       }),
+    // MUT-1605: channel and time only; the SEND columns (recipient, delivery state) arrive with MUT-1184/MUT-1435.
+    copiesOf: async (organizationId, documentIds) => {
+      const out = new Map<string, DeliveryCopy[]>();
+      if (documentIds.length === 0) return out;
+      const rows = await this.prisma.issuedDocumentCopy.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true, channel: true, producedAt: true }, orderBy: { producedAt: 'asc' } });
+      for (const r of rows) out.set(r.documentId, [...(out.get(r.documentId) ?? []), { channel: r.channel, producedAt: r.producedAt }]);
+      return out;
+    },
     attachExternal: async (input, file) => {
       try {
         return await this.prisma.$transaction((tx) => attachExternalTx(tx, input, file));

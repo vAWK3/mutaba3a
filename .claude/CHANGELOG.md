@@ -14,6 +14,14 @@
 - Tests: `banking/__tests__/transfer-details.test.ts`, `__tests__/routes-business-details.test.ts`, store contract (`store-contract-payment-accounts.ts`), local `paymentAccounts.test.ts` L5/L6, fingerprint (format 32).
 - Files: `server/prisma/{schema.prisma,migrations/20261209200000_mut1606_business_details}`, `server/src/banking/*`, `server/src/payment-accounts/transfer.ts`, `server/src/routes/{payment-accounts,profiles,me}.ts`, `server/src/repositories/{ports,memory,prisma,prisma-records-export}.ts`, `server/src/{schemas,serializers,personal-profile,logger,config,app,app-shell,index}.ts`, `server/src/auth/middleware.ts`, Terraform, `.env.example`, `src/hosted/local/{createLocalApp.ts,migrations/index.ts}`, `eslint.config.js`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `docs/operations/before-release.md`.
 
+## 2026-12-09 — Issued document state on every read: paid, owed, overdue, sent (MUT-1605, epic MUT-1584)
+**Why:** the document page and the phone need one status line from one source; the single document had none of what the list carried.
+- `IssuedDocument` (single, list, issue, cancel) now returns `settled`, `settlement`, `outstanding` (document currency, ADR-004), `dueDate`, `overdue` and `delivery { state NOT_SENT|SENT|SHARED, at, channel, to }`. Additive. Issue all and settle-and-issue nest `IssuedDocumentBase` (no state). `IssuedDocumentListItem` stays as an alias.
+- `stateOf` (settlement.ts) and `deliveryOf` (delivery.ts, pure): SEND copy not FAILED = SENT; SHARE/EMAIL = SHARED; DOWNLOAD/PRINT never count. SEND rows and recipients arrive with MUT-1184/MUT-1435 (Prisma `copiesOf` reads channel and time only for now).
+- `withState` in `routes/issuing.ts`: one batched read each for Owed rows (tax invoices and payment requests), credit notes, payment-request facts and copies (`store.issuing.copiesOf`, memory and Prisma; local mode runs the memory store).
+- `POST …/pdf` accepts channel `PRINT` (a counted copy); client `printPdf`.
+- Tests: `delivery.test.ts`, `settlement.test.ts` (stateOf), three route tests in `routes-issuing.test.ts`. Files: `server/src/{issuing,routes,repositories,schemas.ts,serializers.ts,auth/store-guard.ts}`, `server/openapi/openapi.yaml`, `src/hosted/api/{schema.d.ts,client.ts}`.
+
 ## 2026-12-09 — Tax Authority setup step: three illustrated steps (MUT-1581)
 **Why:** a customer found the last setup step's copy long. The paragraph is replaced by three numbered steps, each with its picture.
 - `TaxAuthorityStep` shows `hosted.invoicing.taxAuthority.steps.{connect,signIn,back}` (1 Connect, 2 Sign in on the Tax Authority's site, 3 Come back here) beside the existing Claude Design scenes `guide-tax-1`, `guide-tax-2`, `guide-tax-4` (RTL drawings picked by `Scene`); `connectBody` removed in en/ar/he; the expired line stays above the steps; the guide button and Later/Next are unchanged. No new art, events or flows.

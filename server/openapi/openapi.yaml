@@ -15400,6 +15400,142 @@ components:
         - language
         - lines
     IssuedDocument:
+      allOf:
+        - $ref: "#/components/schemas/IssuedDocumentBase"
+        - type: object
+          properties:
+            settled:
+              type: string
+              nullable: true
+              pattern: ^-?\d+(\.\d+)?$
+              description: Paid + credited on its Owed, at most its gross; null on a credit note
+            settlement:
+              type: string
+              nullable: true
+              enum:
+                - OPEN
+                - PARTLY_PAID
+                - PAID
+                - CANCELLED
+                - null
+              description: "CANCELLED: credit notes cover its gross. Null on a credit note. Since 1.340.0-mut1605 on the single document too."
+            outstanding:
+              type: string
+              nullable: true
+              pattern: ^-?\d+(\.\d+)?$
+              description: "MUT-1605: what is still owed, in the document’s own currency; 0 when cancelled; null on a credit note, receipt and invoice-receipt. Since 1.340.0-mut1605."
+            dueDate:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-1605: the Owed’s due date; null when it has none. Since 1.340.0-mut1605."
+            overdue:
+              type: boolean
+              description: "MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605."
+            delivery:
+              $ref: "#/components/schemas/IssuedDelivery"
+          required:
+            - settled
+            - settlement
+            - outstanding
+            - dueDate
+            - overdue
+            - delivery
+      description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
+    PaymentRequestFacts:
+      type: object
+      nullable: true
+      properties:
+        status:
+          type: string
+          enum:
+            - UNPAID
+            - PARTLY_PAID
+            - PAID
+            - CANCELLED
+        covered:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: What the referring invoice-receipts and receipts cover, after their credit notes
+        linked:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              docType:
+                $ref: "#/components/schemas/IssuedDocType"
+              number:
+                type: integer
+              gross:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            required:
+              - id
+              - docType
+              - number
+              - gross
+        cancellation:
+          type: object
+          nullable: true
+          properties:
+            number:
+              type: integer
+            displayNumber:
+              type: string
+            cancelledAt:
+              type: string
+              format: date-time
+            reason:
+              type: string
+              nullable: true
+          required:
+            - number
+            - displayNumber
+            - cancelledAt
+            - reason
+      required:
+        - status
+        - covered
+        - linked
+        - cancellation
+      description: "MUT-662: a payment request's derived status; null for other types"
+    IssuedDelivery:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - NOT_SENT
+            - SENT
+            - SHARED
+          description: "SENT: MTB3A emailed it. SHARED: a copy went to the share sheet or an email app. NOT_SENT: neither. Since 1.340.0-mut1605."
+        at:
+          type: string
+          nullable: true
+          format: date-time
+          description: When the latest SENT or SHARED copy was produced; null when NOT_SENT
+        channel:
+          type: string
+          nullable: true
+          enum:
+            - EMAIL
+            - SHARE
+            - null
+          description: "EMAIL: sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT"
+        to:
+          type: string
+          nullable: true
+          description: The address MTB3A sent it to; null for a share and when NOT_SENT
+      required:
+        - state
+        - at
+        - channel
+        - to
+    IssuedDocumentBase:
       type: object
       properties:
         subtotal:
@@ -15605,67 +15741,7 @@ components:
         - jurisdictionPackVersion
         - displayNumber
         - paymentRequest
-    PaymentRequestFacts:
-      type: object
-      nullable: true
-      properties:
-        status:
-          type: string
-          enum:
-            - UNPAID
-            - PARTLY_PAID
-            - PAID
-            - CANCELLED
-        covered:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: What the referring invoice-receipts and receipts cover, after their credit notes
-        linked:
-          type: array
-          items:
-            type: object
-            properties:
-              id:
-                type: string
-                format: uuid
-              docType:
-                $ref: "#/components/schemas/IssuedDocType"
-              number:
-                type: integer
-              gross:
-                type: string
-                pattern: ^-?\d+(\.\d+)?$
-                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-            required:
-              - id
-              - docType
-              - number
-              - gross
-        cancellation:
-          type: object
-          nullable: true
-          properties:
-            number:
-              type: integer
-            displayNumber:
-              type: string
-            cancelledAt:
-              type: string
-              format: date-time
-            reason:
-              type: string
-              nullable: true
-          required:
-            - number
-            - displayNumber
-            - cancelledAt
-            - reason
-      required:
-        - status
-        - covered
-        - linked
-        - cancellation
-      description: "MUT-662: a payment request's derived status; null for other types"
+      description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
     IssuedDocumentPage:
       type: object
       properties:
@@ -15683,25 +15759,8 @@ components:
       allOf:
         - $ref: "#/components/schemas/IssuedDocument"
         - type: object
-          properties:
-            settled:
-              type: string
-              nullable: true
-              pattern: ^-?\d+(\.\d+)?$
-              description: Paid + credited on its Owed, at most its gross; null on a credit note
-            settlement:
-              type: string
-              nullable: true
-              enum:
-                - OPEN
-                - PARTLY_PAID
-                - PAID
-                - CANCELLED
-                - null
-              description: "CANCELLED: credit notes cover its gross. Null on a credit note"
-          required:
-            - settled
-            - settlement
+          properties: {}
+      description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
     CancelPaymentRequest:
       type: object
       properties:
@@ -15718,6 +15777,7 @@ components:
             - DOWNLOAD
             - EMAIL
             - SHARE
+            - PRINT
       required:
         - channel
     ExternalInvoiceReading:
@@ -16142,7 +16202,7 @@ components:
                 description: Why it was held or refused (NOT_DUE, OTHER_CLIENT, a DueReason, or the issue error’s reason)
               document:
                 allOf:
-                  - $ref: "#/components/schemas/IssuedDocument"
+                  - $ref: "#/components/schemas/IssuedDocumentBase"
                   - nullable: true
             required:
               - entry
@@ -16246,7 +16306,7 @@ components:
               description: The refusal’s reason (ALLOCATION_NUMBER_REQUIRED, ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, …) when status is held or failed
             document:
               allOf:
-                - $ref: "#/components/schemas/IssuedDocument"
+                - $ref: "#/components/schemas/IssuedDocumentBase"
                 - nullable: true
           required:
             - status
@@ -16314,7 +16374,7 @@ components:
           nullable: true
         document:
           allOf:
-            - $ref: "#/components/schemas/IssuedDocument"
+            - $ref: "#/components/schemas/IssuedDocumentBase"
             - nullable: true
       required:
         - receivableId

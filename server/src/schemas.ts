@@ -7382,7 +7382,7 @@ export const IssuedDocumentPreviewSchema = IssuedTotalsSchema.extend({
   creditNote: CreditNoteFactsSchema.nullable().openapi({ description: 'MUT-643: a credit note\'s facts against its original; null for other types. Since 1.137.0-mut643.' }),
 }).openapi('IssuedDocumentPreview');
 
-export const IssuedDocumentSchema = IssuedTotalsSchema.extend({
+export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   id: uuid,
   docType: IssuedDocTypeSchema,
   number: z.number().int(),
@@ -7410,13 +7410,29 @@ export const IssuedDocumentSchema = IssuedTotalsSchema.extend({
   /** MUT-662 */
   displayNumber: z.string().openapi({ description: 'The number as shown: PR-0007 for a payment request, the plain number otherwise' }),
   paymentRequest: PaymentRequestFactsSchema.nullable().openapi({ description: 'MUT-662: a payment request\'s derived status; null for other types' }),
-}).openapi('IssuedDocument');
+}).openapi('IssuedDocumentBase', { description: 'An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).' });
 
-/** MUT-664 (D22): a list item carries how much of it is settled (the client page's Documents tab). */
-export const IssuedDocumentListItemSchema = IssuedDocumentSchema.extend({
+/** MUT-1605: has it gone out. Derived from the document's copies (SEND and SHARE/EMAIL count, DOWNLOAD and PRINT never). */
+export const IssuedDeliverySchema = z
+  .object({
+    state: z.enum(['NOT_SENT', 'SENT', 'SHARED']).openapi({ description: 'SENT: MTB3A emailed it. SHARED: a copy went to the share sheet or an email app. NOT_SENT: neither. Since 1.340.0-mut1605.' }),
+    at: z.string().datetime().nullable().openapi({ description: 'When the latest SENT or SHARED copy was produced; null when NOT_SENT' }),
+    channel: z.enum(['EMAIL', 'SHARE']).nullable().openapi({ description: 'EMAIL: sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT' }),
+    to: z.string().nullable().openapi({ description: 'The address MTB3A sent it to; null for a share and when NOT_SENT' }),
+  })
+  .openapi('IssuedDelivery');
+
+/** MUT-664 (D22), MUT-1605: every read of a document carries its state (the status line, the client page's Documents tab, the list). */
+export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
   settled: AmountSchema.nullable().openapi({ description: 'Paid + credited on its Owed, at most its gross; null on a credit note' }),
-  settlement: z.enum(['OPEN', 'PARTLY_PAID', 'PAID', 'CANCELLED']).nullable().openapi({ description: 'CANCELLED: credit notes cover its gross. Null on a credit note' }),
-}).openapi('IssuedDocumentListItem');
+  settlement: z.enum(['OPEN', 'PARTLY_PAID', 'PAID', 'CANCELLED']).nullable().openapi({ description: 'CANCELLED: credit notes cover its gross. Null on a credit note. Since 1.340.0-mut1605 on the single document too.' }),
+  outstanding: AmountSchema.nullable().openapi({ description: 'MUT-1605: what is still owed, in the document’s own currency; 0 when cancelled; null on a credit note, receipt and invoice-receipt. Since 1.340.0-mut1605.' }),
+  dueDate: IsoDateSchema.nullable().openapi({ description: 'MUT-1605: the Owed’s due date; null when it has none. Since 1.340.0-mut1605.' }),
+  overdue: z.boolean().openapi({ description: 'MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605.' }),
+  delivery: IssuedDeliverySchema,
+}).openapi('IssuedDocument');
+/** MUT-664: the list item is the document itself (name kept for generated clients). */
+export const IssuedDocumentListItemSchema = IssuedDocumentSchema.extend({}).openapi('IssuedDocumentListItem');
 export const IssuedDocumentPageSchema = z.object({ items: z.array(IssuedDocumentListItemSchema), nextCursor: z.string().nullable() }).openapi('IssuedDocumentPage');
 export const ListIssuedDocumentsQuerySchema = z.object({
   docType: IssuedDocTypeSchema.optional(),
@@ -7428,7 +7444,7 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   cursor: z.string().optional(),
 });
 export const IssuedDocumentIdParamSchema = z.object({ documentId: uuid });
-export const IssuedCopyRequestSchema = z.object({ channel: z.enum(['DOWNLOAD', 'EMAIL', 'SHARE']) }).openapi('IssuedCopyRequest');
+export const IssuedCopyRequestSchema = z.object({ channel: z.enum(['DOWNLOAD', 'EMAIL', 'SHARE', 'PRINT']) }).openapi('IssuedCopyRequest');
 export const IssuingGapsSchema = z
   .object({ types: z.array(z.object({ docType: IssuedDocTypeSchema, start: z.number().int(), last: z.number().int(), missing: z.array(z.number().int()) })) })
   .openapi('IssuingGaps');
@@ -7497,7 +7513,7 @@ export const IssueDueResultSchema = z
         entry: IssueDueRefSchema,
         status: z.enum(['issued', 'held', 'refused']),
         reason: z.string().nullable().openapi({ description: 'Why it was held or refused (NOT_DUE, OTHER_CLIENT, a DueReason, or the issue error’s reason)' }),
-        document: IssuedDocumentSchema.nullable(),
+        document: IssuedDocumentBaseSchema.nullable(),
       }),
     ),
     issued: z.number().int(),
@@ -7515,7 +7531,7 @@ export const SettleAndIssueResponseSchema = z
     issue: z.object({
       status: z.enum(['issued', 'not_requested', 'not_due', 'held', 'failed']).openapi({ description: 'issued: the document was issued (or already was, on a retry). not_requested: issue was false. not_due: the payment is due no document (a No document client, marked not for invoice). held: the Tax Authority held the allocation number. failed: issuing was refused; the payment is recorded and its document waits in To issue.' }),
       reason: z.string().nullable().openapi({ description: 'The refusal’s reason (ALLOCATION_NUMBER_REQUIRED, ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, …) when status is held or failed' }),
-      document: IssuedDocumentSchema.nullable(),
+      document: IssuedDocumentBaseSchema.nullable(),
     }),
   })
   .openapi('SettleAndIssueResponse');
@@ -7540,7 +7556,7 @@ export const SettleBatchIssueSchema = z
     receivableId: uuid,
     status: z.enum(['issued', 'not_requested', 'not_due', 'held', 'failed']).openapi({ description: 'As SettleAndIssueResponse.issue.status, per entry' }),
     reason: z.string().nullable(),
-    document: IssuedDocumentSchema.nullable(),
+    document: IssuedDocumentBaseSchema.nullable(),
   })
   .openapi('SettleBatchIssue');
 export const SettleBatchResponseSchema = z
