@@ -397,7 +397,7 @@ describe('LandingPage title (MUT-77)', () => {
     expect(document.title).toBe('MTB3A — Log it before you forget it');
 
     fireEvent.click(screen.getByRole('button', { name: /Switch language/ }));
-    expect(document.title).toBe('متابعة — سجّلها قبل أن تنساها');
+    expect(document.title).toBe('متابعة | سجّلها قبل أن تنساها');
   });
 });
 
@@ -441,7 +441,7 @@ describe('LandingPage Malafat (MUT-174)', () => {
     const band = part('malafat');
     const title = within(band).getByRole('heading', { level: 2 });
     expect(title).toHaveTextContent('مكتبك على Malafat');
-    expect(band).toHaveTextContent('اربط Malafat مكتبك بحسابك في متابعة');
+    expect(band).toHaveTextContent('اربط حساب مكتبك في Malafat بحسابك في متابعة');
     expect(link()).toHaveAccessibleName('اطّلع على Malafat (يُفتح في علامة تبويب جديدة)');
     expect(link()).toHaveAttribute('href', malafatUrl({ locale: 'ar', medium: 'landing', content: 'landing-section' }));
   });

@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Landing Arabic pass applied
+**Why:** first surface of the Arabic copy standard; Basel approved applying it.
+- `ar/landing.json`: 18 strings (dashes, calques, «بعرض» sentences, «الأنسب لك» → «موصى به», Malafat band). Privacy and terms untouched (MUT-732 branch). Pass file: `docs/i18n/landing-ar-pass-2026-12-09.md`.
+- Tests: `PricingSection`, `LandingPage` assertions follow the new wording; 41 landing and i18n files pass.
+- Files: `src/lib/i18n/translations/ar/landing.json`, `src/pages/landing/__tests__/{PricingSection,LandingPage}.test.tsx`.
 ## 2026-12-09 — Arabic copy standard (all surfaces)
 **Why:** Basel added an Arabic copywriting skill; all Arabic a person reads now goes through one pass, English through `/slopmonster`.
 - New `docs/i18n/arabic-copy.md`: the pass (`arabic-copy-pass` skill: routing by content type, Arabic slop patterns and checker, MSA, RTL QA, draft until approved) and the surface rollout order: landing, guides, portal, phone app, store listings.
