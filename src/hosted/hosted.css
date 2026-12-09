@@ -3328,3 +3328,13 @@ div.hp-msg-row-main { cursor: default; }
 .hp-desk-hint { font-size: var(--text-label); }
 .hp-msg-number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; min-inline-size: 3ch; }
 .hp-number-input { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* MUT-1610: an issued document's pages drawn on the page; the paper stays white in both themes. */
+.hp-pdf { display: grid; gap: var(--space-3); cursor: pointer; direction: ltr; }
+.hp-pdf:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 2px; }
+.hp-pdf-page canvas { display: block; background: #fff; border-radius: var(--radius-sm, 4px); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+.hp-pdf-skeleton { background: #fff; border-radius: var(--radius-sm, 4px); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); animation: hp-pdf-pulse 1.4s ease-in-out infinite; }
+.hp-pdf-failed { cursor: default; justify-items: start; padding: var(--space-4); border: 1px solid var(--divider); border-radius: var(--radius-md, 8px); }
+.hp-pdf-title { margin: 0; font-weight: 600; }
+@keyframes hp-pdf-pulse { 50% { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .hp-pdf-skeleton { animation: none; } }

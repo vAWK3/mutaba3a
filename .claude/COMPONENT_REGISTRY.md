@@ -30,6 +30,9 @@
 
 ---
 
+## PdfPages (MUT-1610)
+`src/hosted/components/PdfPages.tsx`: `PdfPages({ queryKey, fetchPdf, label, onOpen })` draws every page of a PDF on the page (pdf.js, lazy chunk via `components/pdf/loadPdfjs.ts`, the only file that may import `pdfjs-dist`). Bytes cached for the session; states loading, failed + Retry, offline title-only. Reusable for bills and receipts. Test: `PdfPages.test.tsx`.
+
 ## Invoice inbox (MUT-507, ADR-448)
 
 | Component | Path | Use |

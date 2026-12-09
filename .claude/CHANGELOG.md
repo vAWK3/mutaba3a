@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — PdfPages: an issued document's pages drawn on the page (MUT-1610, epic MUT-1584)
+**Why:** layout B makes the PDF the page; the portal had no in-page renderer (MUT-1583 only opens a viewer tab).
+- `PdfPages` (`src/hosted/components/PdfPages.tsx`): every page as a canvas at the container width (dpr aware, 150 ms debounced resize, drawn when within 800 px of the viewport); bytes from the uncounted view copy kept for the session (React Query, staleTime Infinity, gcTime 30 min); one `role="img"` focusable element, click/Enter/Space calls `onOpen`; skeleton, "didn't load" + Retry, offline title-only. Strings `hosted.pdfPages.*` (ar/he drafts for the copy pass).
+- `components/pdf/loadPdfjs.ts`: `pdfjs-dist` 6.4.299 (Apache-2.0, exact pin) and its worker (`?url`) in a lazy chunk; ESLint `no-restricted-imports` keeps every other file from importing it.
+- Used by MUT-1589 behind `DOCUMENT_ACTIONS`; nothing mounts it yet. Tests: `PdfPages.test.tsx` (pdf.js mocked).
+
 ## 2026-12-09 — Tax Authority setup step: three illustrated steps (MUT-1581)
 **Why:** a customer found the last setup step's copy long. The paragraph is replaced by three numbered steps, each with its picture.
 - `TaxAuthorityStep` shows `hosted.invoicing.taxAuthority.steps.{connect,signIn,back}` (1 Connect, 2 Sign in on the Tax Authority's site, 3 Come back here) beside the existing Claude Design scenes `guide-tax-1`, `guide-tax-2`, `guide-tax-4` (RTL drawings picked by `Scene`); `connectBody` removed in en/ar/he; the expired line stays above the steps; the guide button and Later/Next are unchanged. No new art, events or flows.
