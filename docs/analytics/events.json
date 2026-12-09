@@ -1,5 +1,5 @@
 {
-  "version": "2.63.0",
+  "version": "2.64.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1252,6 +1252,16 @@
     "two_factor_enabled": {
       "emitters": ["portal"],
       "description": "MUT-1256: two-step sign-in was turned on. Sent when the server confirms it."
+    },
+    "issued_document_action": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1590 (epic MUT-1584, contract 2.64.0): a person chose an action on an issued document: the bar's main button, an Actions item, or a click on a PDF page (view_pdf). Once per choice; never an amount, a client or a document.",
+      "properties": {
+        "action": { "type": "enum", "values": ["send", "send_again", "record_payment", "view_pdf", "download", "print", "similar", "credit_note", "cancel_request", "share", "client_docs"], "description": "What was chosen. share and client_docs are the phone's (Share, This client's documents); the portal sends the rest." },
+        "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
+        "state": { "type": "enum", "values": ["unpaid", "partly", "overdue", "paid", "cancelled", "credit_note"], "description": "Its state when the choice was made; cancelled covers a cancelled payment request and a document cancelled by a credit note." },
+        "main": { "type": "boolean", "description": "True when it was the bar's main button, false for the Actions menu or a PDF page." }
+      }
     }
   }
 }

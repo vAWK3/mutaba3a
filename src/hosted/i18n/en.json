@@ -4422,6 +4422,14 @@
       },
       "pdf": {
         "label": "{document} PDF"
+      },
+      "action": {
+        "actions": "Actions",
+        "recordPayment": "Record payment",
+        "download": "Download",
+        "print": "Print",
+        "send": "Send",
+        "sendAgain": "Send again"
       }
     },
     "home": {

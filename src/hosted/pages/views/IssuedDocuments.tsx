@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Badge } from '../../../components/ui/Badge';
@@ -13,7 +13,7 @@ import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocu
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { SectionTabs } from '../../components/SectionTabs';
-import { openPdf, useCancelPaymentRequest, viewPdfInTab, useIssuedDocument, useIssuedDocuments } from '../../data/issuedQueries';
+import { openPdf, printPdfBlob, useCancelPaymentRequest, viewPdfInTab, useIssuedDocument, useIssuedDocuments } from '../../data/issuedQueries';
 import { useIssuer } from '../../data/issuingQueries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
@@ -26,8 +26,11 @@ import { minorDigitsToDecimal } from '../../lib/receiptSuggestion';
 import { GuideButton } from '../../components/GuideButton';
 import { PdfPages } from '../../components/PdfPages';
 import { IssuedStatusLine } from '../../components/IssuedStatusLine';
+import { IssuedActionBar } from '../../components/IssuedActionBar';
+import { trackIssuedDocumentAction } from '../../analytics/issuedDocumentAction';
 import { formatInstantTime, todayInZone } from '../../format/dates';
 import { IssuedDocumentLayout } from './IssuedDocumentLayout';
+import { mainActionOf, menuOf, NEEDS_SERVER, type ActionId } from './issuedActions';
 import { deliveryOf, statusOf } from './issuedStatus';
 import { DocIssuedArt, DocTypeIcon } from './docTypeIcons';
 import { documentTabs } from './issuedTabs';
@@ -221,6 +224,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   // MUT-1589: the new page (PDF first, a status line, a Delivery fact) behind the DOCUMENT_ACTIONS switch.
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const documentActions = useMeOrNull()?.user.features.includes('document_actions') === true;
   const stateKey = doc.data ? `${doc.data.settlement}|${doc.data.outstanding}|${doc.data.delivery.state}` : '';
   const [seenState, setSeenState] = useState(stateKey);
@@ -257,6 +261,11 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
   const creditLines = partly
     ? [{ description: t('hosted.issue.creditLine', { document: docTitle(t, d) }), kind: 'SERVICE' as const, quantity: '1', unitPrice: creditable, discount: '', pricesIncludeVat: true, ...(d.lines.every((l) => l.vatRateBasisPoints === 0) ? { vatExempt: true } : {}) }]
     : lines;
+  // Record payment: a receipt on a tax invoice; on a payment request, the invoice-receipt (a receipt for an exempt dealer).
+  // MUT-1591 moves both onto RecordPaymentDrawer.
+  const owedAmount = (flagged: boolean) => (flagged ? d.outstanding! : outstanding!);
+  const receiptStart = (flagged = false): IssueStart => ({ docType: 'RECEIPT', customerId: d.customerId ?? undefined, appliesToDocumentId: d.id, lines: [{ description: t('hosted.issue.receiptLine', { document: docTitle(t, d) }), kind: 'SERVICE', quantity: '1', unitPrice: owedAmount(flagged), discount: '' }] });
+  const requestPaymentStart = (flagged = false): IssueStart => ({ docType: issuer.data?.dealerType === 'EXEMPT' ? 'RECEIPT' : 'TAX_INVOICE_RECEIPT', customerId: d.customerId ?? undefined, appliesToDocumentId: d.id, pricesIncludeVat: true, lines: [{ description: t('hosted.issue.receiptLine', { document: docTitle(t, d) }), kind: 'SERVICE', quantity: '1', unitPrice: owedAmount(flagged), discount: '' }] });
   const pdf = async (produce: boolean) => {
     setBusy(true);
     try {
@@ -278,6 +287,54 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
     const status = statusOf(d, todayInZone(profile.timezone));
     const delivery = deliveryOf(d, false);
     const label = t('hosted.issue.pdf.label', { document: docTitle(t, d) });
+    const ctx = { canIssue: writable, canSend: false, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement };
+    const mainId = mainActionOf(d, ctx);
+    const printDoc = async () => {
+      setBusy(true);
+      try {
+        const blob = await api.printPdf(profile.id, d.id, attempt.keyFor({ print: d.id }));
+        attempt.succeeded();
+        printPdfBlob(blob, () => void viewPdfInTab(() => Promise.resolve(blob), { title: docTitle(t, d), loadingLabel: t('common.loading'), dir: getDirection(language) }).catch(() => toast(t('hosted.issue.pdfFailed'))));
+      } catch {
+        toast(t('hosted.issue.pdfFailed'));
+      } finally {
+        setBusy(false);
+      }
+    };
+    const onAction = (id: ActionId, isMain: boolean) => {
+      trackIssuedDocumentAction(id, d, status.chip.key, isMain);
+      switch (id) {
+        case 'download':
+          return void pdf(true);
+        case 'view_pdf':
+          return void pdf(false);
+        case 'print':
+          return void printDoc();
+        case 'record_payment':
+          return setDrawer(d.paymentRequest ? requestPaymentStart(true) : receiptStart(true));
+        case 'similar':
+          return setDrawer({ docType: d.docType, customerId: d.customerId ?? undefined, lines, pricesIncludeVat: d.pricesIncludeVat });
+        case 'credit_note':
+          return setDrawer({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat });
+        case 'cancel_request':
+          setCancelOpen(true);
+          return void window.requestAnimationFrame(() => document.getElementById('hp-issued-cancel-title')?.scrollIntoView({ block: 'nearest' }));
+        default:
+          return; // send, send_again: MUT-1411 fills the slot
+      }
+    };
+    const actionLabel: Record<ActionId, string> = {
+      send: t('hosted.issue.action.send'),
+      send_again: t('hosted.issue.action.sendAgain'),
+      record_payment: t('hosted.issue.action.recordPayment'),
+      view_pdf: t('hosted.issue.viewPdf'),
+      download: t('hosted.issue.action.download'),
+      print: t('hosted.issue.action.print'),
+      similar: t('hosted.issue.similar'),
+      credit_note: t('hosted.issue.creditNote'),
+      cancel_request: t('hosted.issue.paymentRequest.cancel'),
+    };
+    const chipLabel = status.chip.key === 'OVERDUE' ? t('hosted.issue.state.overdueMany', { days: String(status.chip.days) }) : t(`hosted.issue.state.${status.chip.key}`);
     return (
       <article className="hp-issued-doc-page hp-issued-doc-b" aria-labelledby="hp-issued-doc-title">
         <IssuedDocumentLayout
@@ -338,7 +395,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
               <h1 id="hp-issued-doc-title" className="hp-sharing-title" data-testid="issued-doc-title">
                 <DocTypeIcon type={d.docType} /> {docTitle(t, d)}
               </h1>
-              <IssuedStatusLine key={stateKey} status={status} currency={cur} changed={stateChanged} />
+              <IssuedStatusLine ref={statusRef} key={stateKey} status={status} currency={cur} changed={stateChanged} />
               <dl className="hp-issued-facts">
                 <div>
                   <dt>{t('hosted.issue.colClient')}</dt>
@@ -404,46 +461,16 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
           )}
         </section>
       )}
-      <div className="hp-issued-actions">
-        <Button onClick={() => void pdf(true)} disabled={busy} data-testid="issued-download">
-          {t('hosted.issue.downloadPdf')}
-        </Button>
-        <Button variant="secondary" onClick={() => void pdf(false)} disabled={busy}>
-          {t('hosted.issue.viewPdf')}
-        </Button>
-        {writable && d.docType === 'TAX_INVOICE' && owing && (
-          <Button variant="secondary" data-testid="issued-receipt" onClick={() => setDrawer({ docType: 'RECEIPT', customerId: d.customerId ?? undefined, appliesToDocumentId: d.id, lines: [{ description: t('hosted.issue.receiptLine', { document: docTitle(t, d) }), kind: 'SERVICE', quantity: '1', unitPrice: outstanding!, discount: '' }] })}>
-            {t('hosted.issue.recordPayment')}
-          </Button>
-        )}
-        {writable && canCredit && (
-          <Button variant="secondary" data-testid="issued-credit" onClick={() => setDrawer({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat })}>
-            {t('hosted.issue.creditNote')}
-          </Button>
-        )}
-        {writable && d.paymentRequest && d.paymentRequest.status !== 'CANCELLED' && d.paymentRequest.status !== 'PAID' && owing && (
-          <Button
-            variant="secondary"
-            data-testid="payment-request-pay"
-            onClick={() => setDrawer({ docType: issuer.data?.dealerType === 'EXEMPT' ? 'RECEIPT' : 'TAX_INVOICE_RECEIPT', customerId: d.customerId ?? undefined, appliesToDocumentId: d.id, pricesIncludeVat: true, lines: [{ description: t('hosted.issue.receiptLine', { document: docTitle(t, d) }), kind: 'SERVICE', quantity: '1', unitPrice: outstanding!, discount: '' }] })}
-          >
-            {t('hosted.issue.recordPayment')}
-          </Button>
-        )}
-        {writable && d.paymentRequest && d.paymentRequest.status !== 'CANCELLED' && (
-          <Button variant="ghost" data-testid="payment-request-cancel" aria-expanded={cancelOpen} onClick={() => setCancelOpen(!cancelOpen)}>
-            {t('hosted.issue.paymentRequest.cancel')}
-          </Button>
-        )}
-        {writable && d.docType !== 'CREDIT_NOTE' && (
-          <Button variant="ghost" onClick={() => setDrawer({ docType: d.docType, customerId: d.customerId ?? undefined, lines, pricesIncludeVat: d.pricesIncludeVat })}>
-            {t('hosted.issue.similar')}
-          </Button>
-        )}
-      </div>
             </>
           }
-          main={<PdfPages queryKey={[profile.id, d.id]} fetchPdf={() => api.viewPdf(profile.id, d.id)} label={label} onOpen={() => void pdf(false)} />}
+          main={<PdfPages queryKey={[profile.id, d.id]} fetchPdf={() => api.viewPdf(profile.id, d.id)} label={label} onOpen={() => onAction('view_pdf', false)} />}
+        />
+        <IssuedActionBar
+          main={{ label: actionLabel[mainId], onSelect: () => onAction(mainId, true), busy, disabled: !ctx.online && NEEDS_SERVER.includes(mainId) }}
+          actions={menuOf(d, ctx).map((id) => ({ label: actionLabel[id], onSelect: () => onAction(id, false), ...(id === 'cancel_request' ? { tone: 'danger' as const } : {}), disabled: !ctx.online && NEEDS_SERVER.includes(id) }))}
+          statusRef={statusRef}
+          chip={{ label: chipLabel, tone: status.chip.tone }}
+          owed={status.owed ? formatDecimal(status.owed.amount, cur, language) : null}
         />
       {drawer && (
         <IssueDocumentDrawer

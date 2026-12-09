@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { todayInZone } from '../../../format/dates';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
@@ -61,6 +61,26 @@ describe('IssuedDocumentPage with document_actions on', () => {
     portal(['document_actions'], document({ docType: 'CREDIT_NOTE', settlement: null, outstanding: null, dueDate: null, overdue: false }));
     expect(await screen.findByTestId('issued-status')).toHaveTextContent('Credit note');
     expect(screen.queryByTestId('issued-still-owed')).toBeNull();
+  });
+});
+
+describe('IssuedDocumentPage bar (MUT-1590)', () => {
+  it('owed: the main button is Record payment; the menu holds the rest and no old buttons remain', async () => {
+    const { user } = portal(['document_actions']);
+    const main = await screen.findByTestId('issued-main-action');
+    expect(main).toHaveTextContent('Record payment');
+    expect(screen.queryByTestId('issued-download')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    const names = within(screen.getByRole('menu')).getAllByRole('menuitem').map((i) => i.textContent);
+    expect(names).toEqual(expect.arrayContaining(['View the PDF', 'Download', 'Print', 'Issue a similar document']));
+    expect(names).not.toContain('Record payment');
+  });
+
+  it('paid: the main button is Download and it is not repeated in the menu', async () => {
+    const { user } = portal(['document_actions'], document({ settlement: 'PAID', outstanding: '0.00', overdue: false }));
+    expect(await screen.findByTestId('issued-main-action')).toHaveTextContent('Download');
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(within(screen.getByRole('menu')).queryByRole('menuitem', { name: 'Download' })).toBeNull();
   });
 });
 

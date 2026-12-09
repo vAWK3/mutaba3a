@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-09 — Issued document: bottom action bar and one Actions menu (MUT-1590, epic MUT-1584)
+**Why:** actions were scattered buttons; sending, taking payment and downloading each take at most two clicks now.
+- Behind `document_actions`: `IssuedActionBar` pinned at the bottom of the page (solid at rest, translucent while the status line is out of view, compact chip on narrow screens), one main button from `mainActionOf` (accountant, cancelled, nothing owed: Download; not sent with Send available: Send; owed: Record payment) and an Actions menu from `menuOf` (`issuedActions.ts`, table-driven, the phone copies it). The old button row is gone on the new page.
+- `MoreActionsMenu` gains `placement: 'up'`, `tone: 'danger'`, `disabled`. Print: `api.printPdf` (a counted PRINT copy) into a hidden frame (`printPdfBlob`), the viewer tab if the browser refuses. Offline disables what needs the server.
+- Send is a slot for MUT-1411 (`canSend` is false until its drawer lands); Record payment still opens today's receipt drawers until MUT-1591.
+- Analytics: `issued_document_action` (action, doc_type, state, main) in `docs/analytics/events.json` 2.64.0 (portal, ios, android), `trackIssuedDocumentAction`. The contract's shared `surface` property already says portal, so the event has no `surface` of its own. A click on a PDF page sends `view_pdf`.
+- Files: `src/hosted/components/{IssuedActionBar.tsx,MoreActionsMenu.tsx}`, `pages/views/{issuedActions.ts,IssuedDocuments.tsx}`, `data/issuedQueries.ts`, `analytics/issuedDocumentAction.ts`, `hosted.css`, `i18n/*.json`, `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+- Tests: `issuedActions.test.ts`, `IssuedActionBar.test.tsx`, `printPdfBlob.test.ts`, `issuedDocumentAction.test.ts`, `IssuedDocumentPage.test.tsx`.
+
 ## 2026-12-09 — Issued document page: the PDF is the page, with a status line (MUT-1589, epic MUT-1584)
 **Why:** layout B (Basel's pick): the document's state was only text inside the settlement block and whether it went out was nowhere.
 - Switch `DOCUMENT_ACTIONS` (server config, Terraform `document_actions`, default false): `/v1/me` names `document_actions` in features. Off: today's page unchanged.
