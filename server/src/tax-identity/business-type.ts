@@ -14,13 +14,21 @@ export type BusinessType = (typeof BUSINESS_TYPES)[number];
 export const INCOME_TAX_TRACKS = ['REGULAR', 'SMALL_BUSINESS', 'COMPANY'] as const;
 export type IncomeTaxTrack = (typeof INCOME_TAX_TRACKS)[number];
 
+/**
+ * MUT-1416 (epic MUT-1401): the line of business, a separate answer from the business type. It changes no document set and
+ * no Income step; the accountant reads it, and the bookkeeping appendix and the ledger's chart template will. Services by default.
+ */
+export const PROFILE_ACTIVITIES = ['SERVICES', 'LIBERAL_PROFESSION'] as const;
+export type ProfileActivity = (typeof PROFILE_ACTIVITIES)[number];
+export const DEFAULT_ACTIVITY: ProfileActivity = 'SERVICES';
+
 /** The dealer type issuing and VAT periods read for a business type: a partnership files and issues as a licensed dealer. */
 export function dealerTypeOf(businessType: BusinessType): DealerType {
   return businessType === 'PARTNERSHIP' ? 'LICENSED' : businessType;
 }
 
 /** The fields whose last change is recorded in `fieldChanges` (who and when). The trade name is not one of them. */
-export const REGISTRATION_FIELDS = ['businessType', 'incomeTaxTrack', 'legalName', 'companyNumber', 'idNumber', 'withholdingFileNumber', 'vatFileNumber'] as const;
+export const REGISTRATION_FIELDS = ['businessType', 'incomeTaxTrack', 'activity', 'legalName', 'companyNumber', 'idNumber', 'withholdingFileNumber', 'vatFileNumber'] as const;
 export type RegistrationField = (typeof REGISTRATION_FIELDS)[number];
 
 export type FieldChangeBy = 'OWNER' | 'ACCOUNTANT';

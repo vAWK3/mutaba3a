@@ -28,6 +28,7 @@ import { assertIssuablePaymentMethod } from '../issuing/payment-method.js';
 import { formatMoney, type Currency } from '../money.js';
 import { creditCap } from '../issuing/credit-split.js';
 import { registerDocumentsDueRoutes } from './documents-due.js';
+import { consentInputOf, contactOf, registerDocumentConsentRoutes } from './document-consents.js';
 import { rulesFor } from '../issuing/rules.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
@@ -1341,14 +1342,14 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         method: 'post',
         path: '/v1/issued-documents/{documentId}/pdf',
         tags: ['Issuing'],
-        summary: 'Produce a copy of a document as a PDF (download, email, share)',
+        summary: 'Produce a copy of a document as a PDF (download, email, share, send)',
         description:
-          'Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original.',
+          'Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original. MUT-1184: channel SEND needs a `recipient` and a GIVEN digital-document consent for it (or an inline `consent`), else 409 DIGITAL_CONSENT_REQUIRED and no copy is recorded.',
         security: PERSON_OR_MALAFAT,
         // Not the idempotency middleware (it replays JSON): the copy keeps its request key, so a retry gets the same copy and mark.
         middleware: [requireScope('issuing:write')] as const,
         request: { headers: IdempotencyHeaderSchema, params: IssuedDocumentIdParamSchema, body: jsonBody(IssuedCopyRequestSchema) },
-        responses: { 200: pdfResponse, ...notFoundResponse, ...validationResponse, ...signingResponse, ...errorResponses },
+        responses: { 200: pdfResponse, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...signingResponse, ...errorResponses },
       }),
       async (c) => {
         const organization = await issuingProfile(c, 'issue');
@@ -1358,7 +1359,21 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         if (!doc) throw new ApiError('NOT_FOUND', 'No such document');
         // A server that can't sign records no copy.
         signer();
-        const copy = await store.issuing.recordCopy(organization.id, documentId, { producedByUserId: user.id, channel: c.req.valid('json').channel, requestKey: c.req.valid('header')['idempotency-key'] }, c.get('now')());
+        const body = c.req.valid('json');
+        const key = c.req.valid('header')['idempotency-key'];
+        const now = c.get('now')();
+        let copy: { copyIndex: number } | null;
+        if (body.channel === 'SEND') {
+          // MUT-1184 (§18ב): a copy handed to a recipient needs that contact's consent (or one sent with it), in one write.
+          const contact = await contactOf(store, organization.id, body.recipient);
+          const consent = body.consent ? consentInputOf(body.consent, contact, { state: 'GIVEN', customerId: doc.customerId ?? null, userId: user.id, requestKey: `send:${createHash('sha256').update(key).digest('hex').slice(0, 40)}` }, now) : null;
+          const sent = await store.issuing.recordSend(organization.id, documentId, { producedByUserId: user.id, requestKey: key, contactKind: contact.kind, recipient: contact.contact, consent }, now);
+          if (sent?.kind === 'consent_required') throw new ApiError('DIGITAL_CONSENT_REQUIRED', 'This contact has not agreed to receive documents digitally', { contactKind: contact.kind });
+          copy = sent;
+          if (sent) await audit(c, 'issued_document.sent', 'issued_document', documentId, { contactKind: contact.kind, copyIndex: sent.copyIndex });
+        } else {
+          copy = await store.issuing.recordCopy(organization.id, documentId, { producedByUserId: user.id, channel: body.channel, requestKey: key }, now);
+        }
         if (!copy) throw new ApiError('NOT_FOUND', 'No such document');
         const bytes = await producedPdf(c, doc, copy.copyIndex);
         return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
@@ -1442,6 +1457,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
 
   // MUT-660: documents due, Issue all and not for invoice, behind the same gate and through the same single issue.
   registerDocumentsDueRoutes(app, { store, issuingProfile, issueOne, audit });
+  registerDocumentConsentRoutes(app, { store, issuingProfile: (c, access) => issuingProfile(c, access) });
 
   return app;
 }

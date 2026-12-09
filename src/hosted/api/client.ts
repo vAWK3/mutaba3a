@@ -337,6 +337,7 @@ export type TaxIdentity = Schemas['TaxIdentity'];
 export type UpdateTaxIdentityRequest = Schemas['UpdateTaxIdentityRequest'];
 export type BusinessType = NonNullable<Schemas['BusinessType']>;
 export type IncomeTaxTrack = Schemas['IncomeTaxTrack'];
+export type ProfileActivity = Schemas['ProfileActivity'];
 export type TaxIdentityField = Schemas['TaxIdentityField'];
 export type UpdateProfileRequest = Schemas['UpdateProfileRequest'];
 export type UpdateProfileResponse = Schemas['UpdateProfileResponse'];

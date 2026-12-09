@@ -2,7 +2,7 @@ import { ApiError } from '../errors.js';
 import { normalizeTaxId } from '../jurisdictions/il/tax-id.js';
 import { parseWithholdingFile } from '../jurisdictions/il/withholding-file.js';
 import { parseIdNumber, type IdNumber } from '../pii/sealed-id.js';
-import { REGISTRATION_FIELDS, TAKES_COMPANY_NUMBER, TAKES_ID_NUMBER, type BusinessType, type IncomeTaxTrack, type RegistrationField } from './business-type.js';
+import { DEFAULT_ACTIVITY, REGISTRATION_FIELDS, TAKES_COMPANY_NUMBER, TAKES_ID_NUMBER, type BusinessType, type IncomeTaxTrack, type ProfileActivity, type RegistrationField } from './business-type.js';
 
 /**
  * MUT-1406 (ADR-474 d1, d4): what one write to a tax identity does, decided without the store: the values it leaves, the
@@ -18,6 +18,7 @@ export interface TaxIdentityPlainValues {
   tradeName: string | null;
   businessType: BusinessType | null;
   incomeTaxTrack: IncomeTaxTrack | null;
+  activity: ProfileActivity;
   companyNumber: string | null;
   withholdingFileNumber: string | null;
   vatFileNumber: string | null;
@@ -32,6 +33,7 @@ export interface TaxIdentityPatch {
   tradeName?: string | null | undefined;
   businessType?: BusinessType | null | undefined;
   incomeTaxTrack?: IncomeTaxTrack | null | undefined;
+  activity?: ProfileActivity | undefined;
   companyNumber?: string | null | undefined;
   idNumber?: string | null | undefined;
   withholdingFileNumber?: string | null | undefined;
@@ -49,7 +51,7 @@ export interface PlannedTaxIdentityWrite {
   warnings: TaxIdentityWarning[];
 }
 
-export const EMPTY_TAX_IDENTITY: TaxIdentityCurrent = { legalName: null, tradeName: null, businessType: null, incomeTaxTrack: null, companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, idNumberDigest: null };
+export const EMPTY_TAX_IDENTITY: TaxIdentityCurrent = { legalName: null, tradeName: null, businessType: null, incomeTaxTrack: null, activity: DEFAULT_ACTIVITY, companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, idNumberDigest: null };
 
 const refuse = (reason: string, field: string, message: string) => new ApiError('VALIDATION_FAILED', message, { reason, field });
 
@@ -116,6 +118,7 @@ export function planTaxIdentityWrite(current: TaxIdentityCurrent, patch: TaxIden
     tradeName: tradeName === undefined ? current.tradeName : tradeName,
     businessType,
     incomeTaxTrack,
+    activity: patch.activity ?? current.activity,
     companyNumber: companyNumber === undefined ? current.companyNumber : companyNumber,
     withholdingFileNumber: withholdingFileNumber === undefined ? current.withholdingFileNumber : withholdingFileNumber,
     vatFileNumber: vatFileNumber === undefined ? current.vatFileNumber : vatFileNumber,

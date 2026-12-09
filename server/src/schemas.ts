@@ -1,4 +1,4 @@
-import { BUSINESS_TYPES, INCOME_TAX_TRACKS, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
+import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
 import { PLAN_NAMES } from './billing/plans.js';
 import { OPT_OUT_MAILS } from './email/unsubscribe.js';
@@ -1556,6 +1556,8 @@ export const HandoverOfferSchema = z
 export const BusinessTypeSchema = z.enum(BUSINESS_TYPES).openapi('BusinessType');
 /** MUT-1406: how the business's income is taxed. COMPANY only (and always) for a company; a nonprofit has none. */
 export const IncomeTaxTrackSchema = z.enum(INCOME_TAX_TRACKS).openapi('IncomeTaxTrack');
+/** MUT-1416 (epic MUT-1401): the line of business of a business profile. Services unless changed; it changes no document set. */
+export const ProfileActivitySchema = z.enum(PROFILE_ACTIVITIES).openapi('ProfileActivity');
 /** MUT-1406: where a business profile's tax identity stands: never asked or skipped, Later chosen, answered (the business type and, for a licensed or exempt dealer, the income-tax track). */
 export const TaxIdentityStateSchema = z.enum(['MISSING', 'LATER', 'ANSWERED']).openapi('TaxIdentityState');
 
@@ -1878,6 +1880,7 @@ export const ClientIdentitySchema = z
     legalName: z.string().nullable(),
     tradeName: z.string().nullable(),
     businessType: BusinessTypeSchema.nullable(),
+    activity: ProfileActivitySchema,
     companyNumber: z.string().nullable(),
     idLast4: z.string().nullable(),
     withholdingFileNumber: z.string().nullable(),
@@ -7474,7 +7477,44 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   cursor: z.string().optional(),
 });
 export const IssuedDocumentIdParamSchema = z.object({ documentId: uuid });
-export const IssuedCopyRequestSchema = z.object({ channel: z.enum(['DOWNLOAD', 'EMAIL', 'SHARE', 'PRINT']) }).openapi('IssuedCopyRequest');
+// ---- MUT-1184 (§18ב): digital-document consent per customer contact ----
+const ConsentContactInputSchema = z.union([z.object({ phone: z.string().min(1).max(40) }).strict(), z.object({ email: z.string().min(1).max(254) }).strict()]).openapi('ConsentContact', { description: 'A phone (any local or international form) or an email.' });
+const ConsentMethodSchema = z.enum(['ELECTRONIC', 'WRITTEN']);
+const ConsentStatementFields = {
+  givenAt: z.string().datetime().optional().openapi({ description: 'When the customer consented; defaults to now, never in the future.' }),
+  method: ConsentMethodSchema,
+  wordingVersion: z.string().min(1).max(32).openapi({ description: 'The wording version the app showed.' }),
+  source: z.string().min(1).max(16),
+};
+export const InlineConsentSchema = z.object(ConsentStatementFields).strict().openapi('InlineConsent');
+export const RecordDigitalConsentRequestSchema = z
+  .object({ contact: ConsentContactInputSchema, customerId: uuid.optional(), state: z.enum(['GIVEN', 'WITHDRAWN']), ...ConsentStatementFields })
+  .strict()
+  .openapi('RecordDigitalConsentRequest');
+export const DigitalConsentSchema = z
+  .object({
+    id: uuid,
+    customerId: uuid.nullable(),
+    contactKind: z.enum(['PHONE', 'EMAIL']),
+    contact: z.string(),
+    state: z.enum(['GIVEN', 'WITHDRAWN']),
+    givenAt: z.string().datetime(),
+    recordedAt: z.string().datetime(),
+    method: ConsentMethodSchema,
+    wordingVersion: z.string(),
+    source: z.string(),
+  })
+  .openapi('DigitalConsent');
+export const DigitalConsentQuerySchema = z.object({ phone: z.string().max(40).optional(), email: z.string().max(254).optional(), customerId: uuid.optional() });
+export const DigitalConsentsSchema = z
+  .object({ contacts: z.array(z.object({ contactKind: z.enum(['PHONE', 'EMAIL']), contact: z.string(), current: DigitalConsentSchema, history: z.array(DigitalConsentSchema) })) })
+  .openapi('DigitalConsents');
+export const IssuedCopyRequestSchema = z
+  .discriminatedUnion('channel', [
+    z.object({ channel: z.enum(['DOWNLOAD', 'EMAIL', 'SHARE', 'PRINT']) }),
+    z.object({ channel: z.literal('SEND'), recipient: ConsentContactInputSchema, consent: InlineConsentSchema.optional() }),
+  ])
+  .openapi('IssuedCopyRequest', { description: 'MUT-1184: SEND records a copy handed to a recipient (a partner app on the owner\'s session); it needs a GIVEN consent for that contact or an inline one, else 409 DIGITAL_CONSENT_REQUIRED.' });
 export const IssuingGapsSchema = z
   .object({ types: z.array(z.object({ docType: IssuedDocTypeSchema, start: z.number().int(), last: z.number().int(), missing: z.array(z.number().int()) })) })
   .openapi('IssuingGaps');

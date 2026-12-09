@@ -167,6 +167,10 @@ export const ERROR_CODES = {
    */
   PLAN_LIMIT: 409,
   OPERATION_IN_PROGRESS: 409,
+  /** MUT-1184 (§18ב): a document can't go to this contact: no GIVEN digital-document consent, none sent inline; `details.contactKind`. Nothing was recorded. */
+  DIGITAL_CONSENT_REQUIRED: 409,
+  /** MUT-1435: the mail provider didn't take the message. The copy stays recorded as FAILED; a retry with the same key resends. */
+  SEND_FAILED: 502,
   /** MUT-737 (ADR-289): with OPEN_SIGNUP on there is no review: approve and decline are retired (the list stays as history). */
   SIGNUP_REVIEW_RETIRED: 409,
   /** MUT-733 (ADR-293): the account's once-ever over-cap gift was already taken (a later refusal is a hard cap). */
