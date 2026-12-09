@@ -4669,6 +4669,14 @@
       },
       "pdf": {
         "label": "ملف PDF لـ{document}"
+      },
+      "action": {
+        "actions": "الإجراءات",
+        "recordPayment": "تسجيل دفعة",
+        "download": "تنزيل",
+        "print": "طباعة",
+        "send": "إرسال",
+        "sendAgain": "إرسال مرة أخرى"
       }
     },
     "home": {

@@ -30,6 +30,9 @@
 
 ---
 
+## IssuedActionBar (MUT-1590)
+`src/hosted/components/IssuedActionBar.tsx`: the bar at the bottom of the issued document page: compact chip once the watched status line is out of view, `MoreActionsMenu` (now with `placement: 'up'`, `tone: 'danger'`, `disabled`) and one main button. Rules in `pages/views/issuedActions.ts` (`mainActionOf`, `menuOf`). Tests: `IssuedActionBar.test.tsx`, `issuedActions.test.ts`.
+
 ## IssuedStatusLine, IssuedDocumentLayout (MUT-1589)
 `src/hosted/components/IssuedStatusLine.tsx`: the state chip plus Still owed and Due, `role="status"`, from `statusOf` (`pages/views/issuedStatus.ts`, pure, with `deliveryOf` for the Delivery fact). `pages/views/IssuedDocumentLayout.tsx`: rail and main, rail first in the DOM, PDF first from 760 px. Behind `document_actions` in `/v1/me` features. Tests: `issuedStatus.test.ts`, `IssuedDocumentPage.test.tsx`.
 

@@ -153,3 +153,39 @@ export function useIssueWithPayment(profile: HostedProfile): { canIssue: boolean
   const issuer = useIssuer(profile.id, eligible && !!setup.data?.canIssue);
   return { canIssue: eligible && !!setup.data?.canIssue, defaultPreference: issuer.data?.defaultDocumentsPreference ?? 'ON_PAYMENT' };
 }
+
+/**
+ * MUT-1590: print a PDF blob (a counted PRINT copy) through a hidden same-origin frame and the browser's print dialog.
+ * The blob URL is revoked after `afterprint` or after a minute. When the browser refuses to print the frame (some
+ * Safari versions), `fallback` runs instead (the viewer tab).
+ */
+export function printPdfBlob(blob: Blob, fallback: () => void): void {
+  const url = URL.createObjectURL(blob);
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;inset-inline-end:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  frame.setAttribute('aria-hidden', 'true');
+  const cleanup = () => {
+    URL.revokeObjectURL(url);
+    frame.remove();
+  };
+  frame.addEventListener(
+    'load',
+    () => {
+      const view = frame.contentWindow;
+      try {
+        if (!view) throw new Error('no window');
+        view.addEventListener('afterprint', cleanup, { once: true });
+        view.focus();
+        view.print();
+      } catch {
+        cleanup();
+        fallback();
+        return;
+      }
+      window.setTimeout(cleanup, PDF_VIEW_REVOKE_MS);
+    },
+    { once: true },
+  );
+  frame.src = url;
+  document.body.append(frame);
+}

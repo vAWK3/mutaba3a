@@ -535,3 +535,22 @@ features:
       - The PDF's pages are drawn on the page and a click opens the PDF in a new tab
       - The chips read Credit note, Paid and Cancelled, and only Sent or Shared shows under Delivery
       - The rail comes first and the PDF below it
+  - id: issued-actions-bar
+    title: The issued document's bar: the main button follows the state and the Actions menu holds the rest (MUT-1590, epic MUT-1584)
+    tier: secondary
+    tickets: [MUT-1590]
+    # Behind the DOCUMENT_ACTIONS switch. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/IssuedActionBar.tsx
+      - src/hosted/components/MoreActionsMenu.tsx
+      - src/hosted/pages/views/issuedActions.ts
+      - src/hosted/analytics/issuedDocumentAction.ts
+    steps:
+      - With document_actions on, open an unpaid tax invoice and then a paid one
+      - Open the Actions menu on each and choose Print, View the PDF and Download
+      - Open the unpaid one at 375 px and scroll the status line out of view
+    expect:
+      - The main button reads Record payment on the unpaid one and Download on the paid one, and the menu never repeats it
+      - Print opens the print dialog on the PDF, View the PDF opens the viewer tab, Download saves the file
+      - The bar shows the state chip and what is owed

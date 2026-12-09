@@ -3354,3 +3354,25 @@ div.hp-msg-row-main { cursor: default; }
 .hp-issued-line-changed { animation: saved-flash-fade 1.2s ease-out; }
 @media (prefers-reduced-motion: reduce) { .hp-issued-line-changed { animation-duration: 150ms; } }
 .hp-issued-doc-b .hp-issued-facts { grid-template-columns: 1fr; }
+
+/* MUT-1590 (layout B): the bar pinned to the bottom of the issued document's page. Solid at rest; translucent only
+   while the page scrolls under it (the status line out of view); solid again under reduced transparency or more contrast. */
+.hp-issued-bar { position: sticky; bottom: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom)); background: var(--surface); border-block-start: 1px solid var(--divider); transition: background-color 150ms linear; }
+.hp-issued-bar--scrolled { background: color-mix(in srgb, var(--surface) 80%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .hp-issued-bar--scrolled { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-motion: reduce) { .hp-issued-bar { transition: none; } }
+.hp-issued-bar-end { display: flex; gap: var(--space-2); align-items: center; margin-inline-start: auto; min-width: 0; }
+.hp-issued-bar-menu { position: relative; }
+.hp-issued-bar .btn { min-height: 44px; }
+.hp-issued-bar-chip { display: none; align-items: center; gap: var(--space-2); min-width: 0; animation: hp-popover-in 150ms linear; }
+.hp-issued-bar-owed { display: none; }
+@media (max-width: 759px) {
+  .hp-issued-bar-chip { display: inline-flex; }
+  .hp-issued-bar-end { flex: 1; justify-content: flex-end; }
+  .hp-issued-bar-main { flex: 1; }
+}
+@media (min-width: 480px) and (max-width: 759px) { .hp-issued-bar-owed { display: inline; } }
+@media (prefers-reduced-motion: reduce) { .hp-issued-bar-chip { animation: none; } }
+.hp-menu-up { bottom: calc(100% + var(--space-2)); inset-inline-end: 0; min-width: 200px; transform-origin: bottom; }
+.hp-menu-item-danger { color: var(--error); }
+.hp-menu-item:disabled { opacity: 0.5; cursor: default; }

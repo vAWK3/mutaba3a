@@ -4527,6 +4527,14 @@
       },
       "pdf": {
         "label": "קובץ PDF של {document}"
+      },
+      "action": {
+        "actions": "פעולות",
+        "recordPayment": "רישום תשלום",
+        "download": "הורדה",
+        "print": "הדפסה",
+        "send": "שליחה",
+        "sendAgain": "שליחה חוזרת"
       }
     },
     "home": {
