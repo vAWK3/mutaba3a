@@ -1,6 +1,7 @@
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
 import type { IncomeView } from '../../data/filters';
 import { issuesElsewhere, useInvoicingWorthAsking, useIssuingSetup } from '../../data/issuingQueries';
+import { useReviewInbox } from '../../data/reviewQueries';
 import { useProfile } from '../../session/me';
 
 /**
@@ -59,7 +60,9 @@ export function useIncomeViewFacts(): IncomeViewFacts & { ready: boolean } {
   const profile = useProfile();
   const { availability, toReview } = useInvoiceInboxAvailability(profile);
   const setup = useIssuingSetup(profile.id, useInvoicingWorthAsking(profile));
-  return { invoices: availability === 'on' ? { toReview } : null, issuing: !!setup.data, issuesElsewhere: issuesElsewhere(profile), ready: !setup.isLoading };
+  // MUT-1630: with To review the Invoices chip goes: copies waiting are To review's Income, registered ones are in Documents.
+  const reviewOn = useReviewInbox();
+  return { invoices: availability === 'on' && !reviewOn ? { toReview } : null, issuing: !!setup.data, issuesElsewhere: issuesElsewhere(profile), ready: !setup.isLoading };
 }
 
 /** Old Income addresses and the view each one is now (ADR-192 E1: no old link breaks). */

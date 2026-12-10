@@ -199,11 +199,20 @@ export interface ConversionDrawerSearch {
 export const parseConversionDrawer = (raw: Raw): ConversionDrawerSearch =>
   compact({ conversion: id(raw.conversion), newConversion: raw.newConversion === '1' || raw.newConversion === true ? true : undefined });
 
+/** A To review item's id: `<source>:<uuid>` (receipt, invoice, statement or inbox). */
+const REVIEW_ITEM_ID = /^(receipt|invoice|statement|inbox):[0-9a-f-]{36}$/i;
+function reviewItemId(value: unknown): string | undefined {
+  const v = text(value);
+  return v && REVIEW_ITEM_ID.test(v) ? v : undefined;
+}
+
 /** MUT-1491: To review's own search: the view (all, income, expenses). */
 export interface ReviewPageSearch {
   view?: 'income' | 'expenses';
+  /** MUT-1630: the open item's id (`<source>:<uuid>`), the review drawer's URL key (`review` is the shell's own key). */
+  item?: string;
 }
-export const parseReviewPage = (raw: Raw): ReviewPageSearch => compact({ view: oneOf(raw.view, ['income', 'expenses'] as const) });
+export const parseReviewPage = (raw: Raw): ReviewPageSearch => compact({ view: oneOf(raw.view, ['income', 'expenses'] as const), item: reviewItemId(raw.item) });
 
 /** The /conversions route's full search: the list's own filters plus the drawer's open state. */
 export type ConversionsPageSearch = ConversionFilters & ConversionDrawerSearch;

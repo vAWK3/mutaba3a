@@ -20,3 +20,37 @@
 }
 .hp-review-line { display: inline-flex; align-items: center; min-block-size: 2.75rem; margin-block-end: var(--space-2); font-weight: 600; }
 .hp-review-kind { min-block-size: 2.75rem; padding-inline: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-subtle, transparent); color: inherit; font-size: var(--text-label); }
+
+/* MUT-1630: the review drawer, its walk, the route strip, and the motion of the moments pass (no haptics or sound on the portal). */
+.hp-review-title-btn { background: none; border: 0; padding: 0; text-align: start; cursor: pointer; font: inherit; font-weight: 600; min-block-size: 2.75rem; }
+.hp-review-drawer-body { display: flex; flex-direction: column; gap: var(--space-3); animation: hp-review-advance 200ms var(--ease-spring, ease-out); }
+.hp-review-walk { display: flex; align-items: center; justify-content: center; gap: var(--space-3); font-variant-numeric: tabular-nums; }
+.hp-review-walk-btn { min-inline-size: 2.75rem; min-block-size: 2.75rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: inherit; font-size: 1.25rem; cursor: pointer; }
+.hp-review-walk-btn:disabled { opacity: .4; cursor: default; }
+[dir='rtl'] .hp-review-walk-btn { transform: scaleX(-1); }
+.hp-review-drawer-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.hp-review-drawer-grid:not(:has(.hp-review-original)) { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) { .hp-review-drawer-grid { grid-template-columns: minmax(0, 1fr); } }
+.hp-review-drawer-read { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
+.hp-review-drawer-amount { margin: 0; font-size: var(--text-title, 1.5rem); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hp-review-route { border: 0; padding: 0; margin: var(--space-2) 0 0; min-inline-size: 0; animation: hp-review-fade 150ms ease-out; }
+.hp-review-route legend { font-size: var(--text-label); color: var(--muted); padding: 0; margin-block-end: var(--space-1); }
+.hp-review-route-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-review-drawer-foot { display: flex; gap: var(--space-2); justify-content: flex-end; }
+.hp-review-original { min-inline-size: 0; }
+.hp-review-row { animation: hp-review-fade 150ms ease-out; }
+.hp-review-row[data-leaving='true'] { animation: hp-review-leave 180ms ease-in forwards; pointer-events: none; }
+.hp-review-row .btn-primary:active, .hp-review-row .btn-secondary:active, .hp-review-drawer-foot .btn-primary:active, .hp-review-route .btn-secondary:active, .hp-review-route .btn-primary:active { transform: scale(.97); transition: transform 100ms; }
+@keyframes hp-review-leave { to { opacity: 0; transform: translateX(24px); } }
+[dir='rtl'] .hp-review-row[data-leaving='true'] { animation-name: hp-review-leave-rtl; }
+@keyframes hp-review-leave-rtl { to { opacity: 0; transform: translateX(-24px); } }
+@keyframes hp-review-advance { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+[dir='rtl'] .hp-review-drawer-body { animation-name: hp-review-advance-rtl; }
+@keyframes hp-review-advance-rtl { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@keyframes hp-review-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .hp-review-drawer-body, [dir='rtl'] .hp-review-drawer-body { animation: hp-review-fade 150ms linear; }
+  .hp-review-row[data-leaving='true'], [dir='rtl'] .hp-review-row[data-leaving='true'] { animation: hp-review-fade-out 150ms linear forwards; }
+  .hp-review-row .btn-primary:active, .hp-review-row .btn-secondary:active { transform: none; }
+}
+@keyframes hp-review-fade-out { to { opacity: 0; } }

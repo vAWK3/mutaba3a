@@ -27,6 +27,8 @@ import { ProfileChip } from './ProfileChip';
 import { SpecialCorner } from './SpecialCorner';
 import { specialItems } from './specialItems';
 import { ProfileSheet } from './ProfileSheet';
+import { useReviewInbox, useReviewWaiting } from '../data/reviewQueries';
+import { useTp } from '../../lib/i18n/plural';
 import { YouIsland } from './YouIsland';
 import { backOf, isYouPath, sectionOf } from './youRoutes';
 
@@ -72,6 +74,9 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   const chip = profile !== null && !isYouPath(pathname) && !pathname.startsWith('/operator');
   // MUT-424 (E6): one map lights the destination, so /receivables lights Owed without being nested under it
   const lit = destinationOf(pathname);
+  // MUT-1630: a dot on the Home pill while To review has items, on every page but Home and To review itself
+  const tp = useTp();
+  const waiting = useReviewWaiting(profile?.id, lit === 'home' || pathname.endsWith('/review'));
   // MUT-361: a LOCKED profile has one page (ProfileLayout's LockedScreen), so no sections to move between.
   const sections = profile !== null && billingGateOf(me, profile) !== 'locked';
   // MUT-1430: the ✦ Special corner beside Reports, while some row applies to the role
@@ -81,7 +86,9 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   // The corner is the accountant role's, with or without a client yet (the phone's tab does the same); a grant alone does not open the desk.
   const clientBooks = !local && isAccountantRole(me);
   // MUT-1296: Income opens on Invoices while the profile issues its invoices elsewhere and the inbox serves it.
-  const incomeFirst = useInboxWhileElsewhere(profile).availability === 'on';
+  // MUT-1630: with To review the Invoices tab is gone (its copies wait in To review), so Income opens on Owed
+  const reviewOn = useReviewInbox();
+  const incomeFirst = useInboxWhileElsewhere(profile).availability === 'on' && !reviewOn;
   // MUT-155: another account's choice is reset; a stored "on" starts counting this visit. Never signed out (brief §10).
   // MUT-1115: the server's copy of the person's answer decides, and whether to ask; one read of `/v1/me`, nothing extra.
   const usageConsent = me.consents?.find((consent) => consent.id === USAGE_CONSENT_ID) ?? null;
@@ -146,7 +153,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
                       className={[destination.key === 'home' ? 'hp-tab-home' : '', lit === destination.key ? 'hp-tab-on' : ''].filter(Boolean).join(' ') || undefined}
                       aria-current={lit === destination.key ? 'page' : undefined}
                       // MUT-657 (E-2): on a phone home is its icon only, so the label names it there
-                      aria-label={destination.key === 'home' ? t('hosted.destinations.home') : undefined}
+                      aria-label={destination.key === 'home' ? (waiting > 0 ? `${t('hosted.destinations.home')}, ${tp('hosted.review.count', waiting)}` : t('hosted.destinations.home')) : undefined}
                     >
                       {destination.key === 'home' && (
                         <span className="hp-tab-icon" aria-hidden="true">
@@ -154,6 +161,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
                         </span>
                       )}
                       <span className="hp-tab-label">{t(`hosted.destinations.${destination.key}`)}</span>
+                      {destination.key === 'home' && <span className="hp-home-dot" data-on={waiting > 0 ? 'true' : 'false'} aria-hidden="true" />}
                     </Link>
                   ))}
                 </nav>

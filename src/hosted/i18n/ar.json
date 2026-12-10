@@ -7849,7 +7849,11 @@
           "other": "{count} للمراجعة"
         },
         "loadMore": "عرض المزيد",
-        "unnamed": "بلا اسم"
+        "unnamed": "بلا اسم",
+        "walk": "{index} من {total}",
+        "prev": "السابق",
+        "next": "التالي",
+        "route": { "profile": "الملف" }
       },
     "paidHow": {
       "question": "كيف دُفعت؟",
