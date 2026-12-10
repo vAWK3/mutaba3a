@@ -4,6 +4,10 @@
     "portal",
     "web"
   ],
+  "features": [
+    "reports",
+    "home"
+  ],
   "title": {
     "ar": "اعرف أين ذهب مالك ومن دفع",
     "en": "See where your money went and who paid",

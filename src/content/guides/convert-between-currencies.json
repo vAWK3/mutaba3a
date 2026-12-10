@@ -5,6 +5,10 @@
     "portal",
     "web"
   ],
+  "features": [
+    "income-drawer",
+    "expense-drawer"
+  ],
   "title": {
     "ar": "التحويل بين العملات",
     "en": "Convert between currencies",

@@ -9411,5 +9411,5 @@ Basel's calls of 2026-12-09 on MUT-1582 (take the recommended option on each: pr
 3. **Printing:** the issued document's customer snapshot gains `contactName`; the PDF prints «لعناية: …» / "Attn: …" / «לידי: …» under the customer's name when set. The uniform file is unchanged.
 4. **`IssuerDetails.offerSendAfterIssue`** BOOLEAN NOT NULL default false, saved by `PUT /v1/issuer/defaults` (unchanged when omitted) and read on `GET /v1/issuer`; on `GET /v1/me` profiles only while `DOCUMENT_SEND` is on. It only makes clients open the Send drawer after issuing; nothing is sent without a click.
 5. **Local mode:** snapshot format 33 (customers gain `kind` and `contactName`; a device's customers are people).
-6. **Analytics:** `client_created` gains `kind` (person | business), contract 2.73.0.
+6. **Analytics:** `client_created` gains `kind` (person | business), contract 2.74.0.
 

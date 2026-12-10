@@ -170,8 +170,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.71.0': 'dd3b31013272e7fe447917d52de5126f495cdc75ab48df174589d565e47f3d20',
   // MUT-1412 (epic MUT-1400): client_drawer_opened, client_details_opened, client_number_set (source), tax_identity_edited (by), value_copied (field).
   '2.72.0': '07bf8b4f01a268b844db89e421e7b731dae95d3cc656059b4af6dd03dc2d5bbb',
+  // MUT-1243 (epic MUT-1404): help_opened, help_topic_opened, help_search_used, help_topic_gap (portal); support_ask_opened and support_message_sent `door` gain page.
+  '2.73.0': '4c7278952b0a81a489cfdd3fee8667d38c36bc89f7b2131c8e11e068c02e6631',
   // MUT-1621 (epic MUT-1400): client_created gains the optional `kind` (person | business).
-  '2.73.0': '8c7e316c7ccafa81fca4c9b316caf1d4f89b0f30c41228659ebfe9c5adea2504',
+  '2.74.0': '2d19a3b3ebe408f8abee762bb85c7244b2aa32a8d62e7a65bbdb6e76ed092b5a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -525,6 +527,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       support_ask_opened: ['portal', 'ios', 'android'],
       support_message_sent: ['portal', 'ios', 'android'],
       support_reply_seen: ['portal', 'ios', 'android'],
+      help_opened: ['portal'],
+      help_topic_opened: ['portal'],
+      help_search_used: ['portal'],
+      help_topic_gap: ['portal'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
       receipt_email_address_copied: ['portal', 'ios', 'android'],
       receipt_email_sender_added: ['portal', 'ios', 'android'],

@@ -10,6 +10,8 @@ export interface DrawerFrameProps {
   children: ReactNode;
   footer?: ReactNode;
   closeLabel: string;
+  /** MUT-1243: a control beside Close in the head (the portal's "?" Help button). The shared frame knows nothing of what it is. */
+  headerExtra?: ReactNode;
   /** MUT-509: an extra class on the panel, e.g. the portal's wide drawer, which sets `--drawer-width`. */
   className?: string;
 }
@@ -25,16 +27,32 @@ export interface DrawerFrameProps {
  * it at once, and callers unmount the drawer whenever they like. The exit
  * plays after the drawer has gone.
  */
-export function DrawerFrame({ title, icon, onClose, children, footer, closeLabel, className }: DrawerFrameProps) {
+/**
+ * MUT-1243: the frames on screen, oldest first. Escape closes only the top one, so a drawer opened over another (Help
+ * over a record drawer, a guide over Help) leaves the one underneath open, as it was.
+ */
+const openFrames: symbol[] = [];
+
+export function DrawerFrame({ title, icon, onClose, children, footer, closeLabel, headerExtra, className }: DrawerFrameProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const dragHandlers = useDrawerMotion({ panelRef, overlayRef, onDismiss: onClose });
   const { onKeyDown } = useDrawerFocus(panelRef);
 
+  const frameId = useRef<symbol>(Symbol('drawer-frame'));
+  useEffect(() => {
+    const id = frameId.current;
+    openFrames.push(id);
+    return () => {
+      const at = openFrames.indexOf(id);
+      if (at >= 0) openFrames.splice(at, 1);
+    };
+  }, []);
+
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape' && openFrames[openFrames.length - 1] === frameId.current) onClose();
     }
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
@@ -62,6 +80,7 @@ export function DrawerFrame({ title, icon, onClose, children, footer, closeLabel
             )}
             {title}
           </h2>
+          {headerExtra}
           <button type="button" className="drawer-close press" onClick={onClose} aria-label={closeLabel}>
             <CloseIcon />
           </button>

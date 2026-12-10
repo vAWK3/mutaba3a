@@ -6,7 +6,7 @@ export type SupportCategory = components['schemas']['SupportCategory'];
 export const SUPPORT_CATEGORIES = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const satisfies readonly SupportCategory[];
 
 /** Where Ask was opened (AC10, the analytics `door`). */
-export const SUPPORT_DOORS = ['help', 'guide', 'error'] as const;
+export const SUPPORT_DOORS = ['help', 'guide', 'error', 'page'] as const;
 export type SupportDoor = (typeof SUPPORT_DOORS)[number];
 
 /** A message is plain text, 1 to 5,000 characters (the server's SUPPORT_BODY_MAX). */

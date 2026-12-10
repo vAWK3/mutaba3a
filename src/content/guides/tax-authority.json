@@ -5,6 +5,10 @@
     "phone",
     "web"
   ],
+  "features": [
+    "issue-document",
+    "settings"
+  ],
   "title": {
     "ar": "الربط بسلطة الضرائب",
     "en": "Connect to the Tax Authority",
@@ -63,6 +67,7 @@
   },
   "source": {
     "url": "https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page",
+    "reviewedAt": "2026-12-08",
     "label": {
       "ar": "صفحة سلطة الضرائب",
       "en": "The Tax Authority's page",

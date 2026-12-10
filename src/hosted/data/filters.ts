@@ -4,6 +4,7 @@ import { PERIODS, type Period } from './reports';
 import { BILL_FILTERS, type BillFilter } from './billRules';
 import { backOf } from '../shell/youRoutes';
 import { GUIDE_ID_SHAPE } from '../../content/guides/guideSchema';
+import { isHelpFeature, type HelpFeature } from '../../content/guides/features';
 import { orderedRange, RECEIPT_DATE_PRESETS, type ReceiptDatePreset } from '../lib/receiptDatePresets';
 
 /**
@@ -512,13 +513,17 @@ export interface ProfileDrawerSearch {
   pilotWelcome?: true;
   /** MUT-674: a guide in its drawer (`?guide=tax-authority`), on any page, signed in or out. The id is a guide file's name. */
   guide?: string;
+  /** MUT-1243: Help for a feature in its drawer (`?help=expenses`), opened by the "?" in a page head or a record drawer head. */
+  help?: HelpFeature;
   /**
    * MUT-1384 (alternative 2, "Ask on the page"): Ask for help in its drawer over any page (`?ask=help|guide|error`),
    * signed in where the server has support on, and signed out on the sign-in page. `askGuide` is the guide it came from,
    * `askError` the failed request's id, `askCategory` a topic chosen before it opened (a guide's How do I…, Ask again).
    */
-  ask?: 'help' | 'guide' | 'error';
+  ask?: 'help' | 'guide' | 'error' | 'page';
   askGuide?: string;
+  /** MUT-1243: the page or drawer whose "?" Help it was opened from (`?ask=page&askFeature=expenses`). */
+  askFeature?: HelpFeature;
   askError?: string;
   askCategory?: SupportCategoryKey;
   /** MUT-1384: one of the person's support threads in its drawer (`?thread=<id>`), over any page; the mail's link lands here. */
@@ -542,7 +547,7 @@ export interface ProfileDrawerSearch {
   /** MUT-1106: the pilot-end mail (or WhatsApp link) that opened the portal, `?pilot_mail=<stage>`; counted once, never acted on. */
   pilot_mail?: 'd30' | 'd14' | 'd7' | 'd1' | 'end' | 'grace_over';
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'thread'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'thread'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -631,7 +636,9 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     emailReceipts: flag(raw.emailReceipts),
     pilotWelcome: flag(raw.pilotWelcome),
     guide: guideId(raw.guide),
-    ask: raw.ask === 'help' || raw.ask === 'guide' || raw.ask === 'error' ? raw.ask : undefined,
+    help: isHelpFeature(raw.help) ? raw.help : undefined,
+    ask: raw.ask === 'help' || raw.ask === 'guide' || raw.ask === 'error' || raw.ask === 'page' ? raw.ask : undefined,
+    askFeature: isHelpFeature(raw.askFeature) ? raw.askFeature : undefined,
     askGuide: guideId(raw.askGuide),
     askError: requestId(raw.askError),
     askCategory: SUPPORT_CATEGORY_KEYS.find((key) => key === raw.askCategory),

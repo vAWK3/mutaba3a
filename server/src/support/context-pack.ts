@@ -5,7 +5,7 @@ import type { JsonObject } from '../repositories/ports.js';
  * MUT-1240 (epic MUT-1238, plan D5, ADR-470): the context pack a thread carries, so staff need not ask "which screen,
  * which version". An allow-list, never a pass-through:
  *
- *   - only these keys are kept: platform, appVersion, route, screen, lastErrorId, lastRequestIds (at most 5), guideId,
+ *   - only these keys are kept: platform, appVersion, route, screen, lastErrorId, lastRequestIds (at most 5), guideId, feature (MUT-1243: the page or drawer Help was opened from),
  *     plus `plan` and `locale`, which the SERVER sets from its own data (whatever the client sent for them is dropped);
  *   - every string is cut to 200 characters; anything of the wrong type is dropped, never a 422 (the person's message
  *     matters more than a bad context line);
@@ -31,6 +31,7 @@ const ClientContextSchema = z
     lastErrorId: optional(capped),
     lastRequestIds: optional(z.array(z.unknown()).transform((ids) => ids.filter((id): id is string => typeof id === 'string').slice(0, CONTEXT_REQUEST_IDS_MAX).map((id) => id.slice(0, CONTEXT_STRING_MAX)))),
     guideId: optional(capped),
+    feature: optional(capped),
   })
   .strip();
 
@@ -44,6 +45,7 @@ export interface SupportContextPack {
   lastErrorId?: string;
   lastRequestIds?: string[];
   guideId?: string;
+  feature?: string;
 }
 
 /**
