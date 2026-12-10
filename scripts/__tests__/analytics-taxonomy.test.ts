@@ -162,6 +162,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.67.0': '147578a88f1d4f24e97a5e5acb3ff8aa32a75bb74f5b7e863acbfa7777476aea',
   // MUT-1580 (epic MUT-1404, plan mut-1580-1578): issue_document_transfer (portal, ios, android): doc_type, state, international, due_source, due_changed.
   '2.68.0': 'bd1d754f5f18071a8238f75f783b2e5f2e9022c6a3767f9ed28a523e4c3b8ebe',
+  // MUT-1411 (epic MUT-1400): document_sent (portal, ios, android): channel.
+  '2.69.0': 'de3d2c208dad5834418ae1d7e82cce2dfc64a71842688ec50acefc46accc81b7',
+  // MUT-1414 (epic MUT-1401): income_recorded gains the optional `method` (cash | card | cheque | bank), portal.
+  '2.70.0': '0598505ff8a905b1e349a81f44568ffee9638d09d6415a4f23381a808cca2f77',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -357,6 +361,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       invoice_inbox_opened: ['ios', 'android'],
       issue_document_started: ['ios', 'android'],
       issued_document_action: ['portal', 'ios', 'android'],
+      // MUT-1411 (contract 2.67.0): an issued document sent to a customer.
+      document_sent: ['portal', 'ios', 'android'],
       // MUT-1489 (contract 2.65.0): To review.
       review_opened: ['portal', 'ios', 'android'],
       review_item_opened: ['portal', 'ios', 'android'],

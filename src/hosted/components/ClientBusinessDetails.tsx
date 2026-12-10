@@ -28,7 +28,7 @@ export function ClientBusinessDetails({ profileId, client, writable }: { profile
         <h2 className="hp-business-title">{t('hosted.client.business.title')}</h2>
         {writable && !editing && (
           <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-            {client.taxId || client.address ? t('hosted.client.business.edit') : t('hosted.client.business.add')}
+            {client.taxId || client.address || client.email || client.phone ? t('hosted.client.business.edit') : t('hosted.client.business.add')}
           </Button>
         )}
       </div>
@@ -38,6 +38,10 @@ export function ClientBusinessDetails({ profileId, client, writable }: { profile
         <dl className="hp-business-list">
           <dt>{t('hosted.client.business.taxId')}</dt>
           <dd dir="ltr">{client.taxId ?? '—'}</dd>
+          <dt>{t('hosted.client.business.email')}</dt>
+          <dd dir="ltr" data-testid="client-email">{client.email ?? t('hosted.client.business.noEmail')}</dd>
+          <dt>{t('hosted.client.business.phone')}</dt>
+          <dd dir="ltr">{client.phone ?? '—'}</dd>
           <dt>{t('hosted.client.business.address')}</dt>
           <dd dir="auto">{client.address ?? '—'}</dd>
         </dl>
@@ -53,6 +57,9 @@ function BusinessForm({ profileId, client, onDone }: { profileId: string; client
   const local = useIsLocalMode();
   const [taxId, setTaxId] = useState(client.taxId ?? '');
   const [address, setAddress] = useState(client.address ?? '');
+  const [name, setName] = useState(client.name);
+  const [email, setEmail] = useState(client.email ?? '');
+  const [phone, setPhone] = useState(client.phone ?? '');
   const number = completeNumber(taxId);
   const lookup = useBusinessLookup(profileId, local ? null : number);
   const update = useUpdateCustomer(profileId, client.id);
@@ -75,11 +82,12 @@ function BusinessForm({ profileId, client, onDone }: { profileId: string; client
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    await update.mutateAsync({ version: client.version, body: { taxId: number ?? (taxId.trim() || null), address: address.trim() || null, ...(rename && useRegisteredName ? { name: rename } : {}) } }).then(onDone, () => undefined);
+    await update.mutateAsync({ version: client.version, body: { taxId: number ?? (taxId.trim() || null), address: address.trim() || null, email: email.trim() || null, phone: phone.trim() || null, ...(rename && useRegisteredName ? { name: rename } : name.trim() && name.trim() !== client.name ? { name: name.trim() } : {}) } }).then(onDone, () => undefined);
   };
 
   return (
     <form className="hp-business-form" onSubmit={submit} noValidate>
+      <Input label={t('hosted.client.business.name')} id="client-name" value={name} dir="auto" maxLength={200} onChange={(e) => setName(e.target.value)} />
       <Input
         label={t('hosted.client.business.taxId')}
         id="client-tax-id"
@@ -111,6 +119,8 @@ function BusinessForm({ profileId, client, onDone }: { profileId: string; client
       )}
       {notInRegistry && <p className="hp-muted" role="status">{t('hosted.client.business.notInRegistry')}</p>}
       {registryDown && <p className="hp-muted" role="status">{t('hosted.client.business.registryDown')}</p>}
+      <Input label={t('hosted.client.business.email')} id="client-email" type="email" value={email} dir="ltr" inputMode="email" autoComplete="off" maxLength={254} onChange={(e) => setEmail(e.target.value)} />
+      <Input label={t('hosted.client.business.phone')} id="client-phone" type="tel" value={phone} dir="ltr" inputMode="tel" autoComplete="off" maxLength={40} onChange={(e) => setPhone(e.target.value)} />
       <Input
         label={t('hosted.client.business.address')}
         id="client-address"

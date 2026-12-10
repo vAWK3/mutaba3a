@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
@@ -133,13 +133,13 @@ describe('IncomeCaptureDrawer counts a confirmed save (MUT-155, ADR-090)', () =>
 
   beforeEach(() => trackPortal.mockClear());
 
-  it('sends income_recorded with only the currency and whether it was paid, after the server confirms', async () => {
+  it('sends income_recorded with the currency, whether it was paid and its method, after the server confirms', async () => {
     stub((r) => created(r.body));
     const { user, onClose } = renderDrawer({ initialKind: 'received' });
     await user.type(screen.getByLabelText('Amount'), '500');
     await user.click(screen.getByRole('button', { name: 'Save income' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(trackPortal).toHaveBeenCalledExactlyOnceWith('income_recorded', { currency: 'ILS', paid: true });
+    expect(trackPortal).toHaveBeenCalledExactlyOnceWith('income_recorded', { currency: 'ILS', paid: true, method: 'cash' });
   });
 
   it('marks owed income as not paid', async () => {
@@ -236,6 +236,20 @@ describe('IncomeCaptureDrawer (MUT-133)', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(posts[0].body).toEqual({ kind: 'received', amount: '500.00', currency: 'ILS', occurredOn: '2026-10-14', method: 'BANK' });
     expect(strip(screen.getByTestId('toast-live').textContent)).toBe('Saved · ₪500.00 received');
+  });
+
+  it('MUT-1414: Received offers Cash · Card · Bank transfer in that order (no Cheque while CHEQUES is off) and Card is sent as CARD', async () => {
+    const posts = stub((r) => created(r.body));
+    const { user, onClose } = renderDrawer({ initialKind: 'received' });
+    await user.type(screen.getByLabelText('Amount'), '500');
+    await user.click(screen.getByRole('button', { name: /More details/ }));
+    const group = screen.getByRole('radiogroup', { name: 'Method' });
+    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Cash', 'Card', 'Bank transfer']);
+    expect(within(group).queryByRole('radio', { name: 'Cheque' })).toBeNull();
+    await user.click(within(group).getByRole('radio', { name: 'Card' }));
+    await user.click(screen.getByRole('button', { name: 'Save income' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(posts[0].body).toMatchObject({ kind: 'received', method: 'CARD' });
   });
 
   it('saves Received after switching from Owed with More details open (MUT-408)', async () => {

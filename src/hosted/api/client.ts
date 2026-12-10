@@ -161,6 +161,10 @@ export type IssuingNumberingRequest = Schemas['IssuingNumberingRequest'];
 export type IssuingSettings = Schemas['IssuingSettings'];
 export type IssuedDocument = Schemas['IssuedDocument'];
 export type IssuedDocumentPage = Schemas['IssuedDocumentPage'];
+/** MUT-1435/MUT-1411: send an issued document to a customer by email, and the consent that covers the address. */
+export type SendIssuedDocumentRequest = Schemas['SendIssuedDocumentRequest'];
+export type SentIssuedDocument = Schemas['SentIssuedDocument'];
+export type DigitalConsents = Schemas['DigitalConsents'];
 export type IssuedDocumentListItem = Schemas['IssuedDocumentListItem'];
 /** MUT-664: the ledger card (כרטסת). */
 export type CustomerStatement = Schemas['CustomerStatement'];
@@ -1300,6 +1304,12 @@ export const api = {
   /** MUT-1605: a printed copy, counted like a download (the browser's print dialog opens on it). */
   printPdf: async (profileId: string, documentId: string, idempotencyKey: string) =>
     (await send('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/pdf`, { profileId, body: { channel: 'PRINT' }, idempotencyKey, accept: 'application/pdf' })).blob(),
+  /** MUT-1411 (server MUT-1435): the document goes to the address as a link to its PDF; the key makes a retry send once. */
+  sendIssuedDocument: (profileId: string, documentId: string, body: SendIssuedDocumentRequest, idempotencyKey: string) =>
+    request<SentIssuedDocument>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/send`, { profileId, body, idempotencyKey }),
+  /** MUT-1411 (server MUT-1184): whether this address agreed to get documents digitally (its latest consent row). */
+  documentConsents: (profileId: string, email: string) =>
+    request<DigitalConsents>('GET', '/v1/issuing/document-consents', { profileId, query: { email } }),
   customer: (profileId: string, customerId: string) =>
     request<Get<'/v1/customers/{customerId}'>>('GET', `/v1/customers/${encodeURIComponent(customerId)}`, { profileId }),
   projects: (profileId: string, query: Query<'/v1/projects'> = {}) =>

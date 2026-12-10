@@ -90,6 +90,90 @@ test('Add income, Received: amount, client and method go to the server, and the 
   });
 });
 
+const invoicingApi = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, clientPreference: 'TAX_INVOICE_FIRST', invoicing: 'ready' });
+const issuedBody = (api: FakeApi) => api.last('POST', /^\/v1\/issued-documents$/)?.body;
+
+test('Issue a document first from Income: a tax invoice-receipt for a client names no recorded entry and carries the payment', { tag: '@portal.income.issue-document-first' }, async ({ page, step }) => {
+  const api = invoicingApi();
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+
+  await step('Open Income and choose Issue document', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+    await page.getByTestId('issue-open').click();
+    await expect(drawer).toBeVisible();
+  });
+  await step('Pick a tax invoice-receipt for Client 1, 1,180, and issue it', async () => {
+    await drawer.getByRole('radio', { name: 'Tax invoice-receipt' }).click();
+    await drawer.getByLabel('Client').fill('Client 1');
+    await page.getByRole('option', { name: /Client 1/ }).click();
+    await drawer.getByLabel('Description').fill('Work');
+    await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1180');
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+    await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice-receipt 1');
+  });
+  await step('The document carried its own payment and named no recorded entry, so nothing else was recorded', async () => {
+    expect(issuedBody(api)).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', payment: { method: expect.any(String) } });
+    expect(issuedBody(api)).not.toHaveProperty('fromEntry');
+    expect(api.calls('POST', /^\/v1\/income$/)).toHaveLength(0);
+  });
+});
+
+test('Record income first, then issue its document from the offer: the document names the recorded entry and no second entry is recorded', { tag: '@portal.income.record-then-issue' }, async ({ page, step }) => {
+  const api = invoicingApi();
+  const income = page.getByRole('dialog', { name: 'New income' });
+  const issue = page.getByRole('dialog', { name: 'Issue a document' });
+  const toast = page.getByTestId('toast-live');
+
+  await step('Record income Received for Client 1, 1,180', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await page.locator('[data-income-add]').click();
+    await income.getByLabel('Amount').fill('1180');
+    await income.getByLabel('Client').fill('Client 1');
+    await income.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
+    await income.getByRole('button', { name: 'Save income' }).click();
+    await expect(income).toHaveCount(0);
+    await expect(toast).toContainText('Saved');
+  });
+  await step('Issue its document from the offer', async () => {
+    await toast.getByRole('button', { name: /^Issue a/ }).click();
+    await expect(issue).toBeVisible();
+    await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+    await expect(page.getByTestId('issued-doc-title')).toBeVisible();
+  });
+  await step('The document names the recorded Received and nothing else was recorded', async () => {
+    expect(issuedBody(api)).toMatchObject({ fromEntry: { kind: 'received', id: expect.any(String) } });
+    expect(api.calls('POST', /^\/v1\/income$/)).toHaveLength(1);
+  });
+});
+
+test('Add income, Received, with Card: the method row reads Cash, Card, Bank transfer; Card names the account it went into and is listed as Card', { tag: '@portal.income.received-card' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2 });
+  const drawer = page.getByRole('dialog', { name: 'New income' });
+
+  await step('Open Payments and choose + Add income', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await page.locator('[data-income-add]').click();
+    await expect(drawer).toBeVisible();
+  });
+  await step('Type 1,200 and open More details: the method row is Cash, Card, Bank transfer', async () => {
+    await drawer.getByLabel('Amount').fill('1,200');
+    await drawer.getByRole('button', { name: /More details/ }).click();
+    const methods = drawer.getByRole('radiogroup', { name: 'Method' }).getByRole('radio');
+    await expect(methods).toHaveText(['Cash', 'Card', 'Bank transfer']);
+    await expect(drawer.locator('.hp-account-line')).toHaveCount(0);
+  });
+  await step('Choose Card: the Into account line shows; Save income', async () => {
+    await drawer.getByRole('radio', { name: 'Card' }).click();
+    await expect(drawer.locator('.hp-account-line')).toBeVisible();
+    await drawer.getByRole('button', { name: 'Save income' }).click();
+    await expect(drawer).toHaveCount(0);
+  });
+  await step('The server got CARD and the payment is listed as Card', async () => {
+    expect(api.last('POST', /^\/v1\/income$/)?.body).toMatchObject({ kind: 'received', method: 'CARD' });
+    await expect(page.getByRole('table', { name: 'Money in' }).getByRole('row').nth(1)).toContainText('Card');
+  });
+});
+
 test('Add income dated more than ten years back is refused at the date field, not as a future date (MUT-227)', { tag: '@portal.income.date-too-old' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2 });
   const drawer = page.getByRole('dialog', { name: 'New income' });

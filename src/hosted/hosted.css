@@ -2193,6 +2193,9 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-business-warning { color: var(--warning); background: var(--warning-subtle); padding: var(--space-2) var(--space-3); border-radius: var(--radius-card); }
 .hp-business-rename { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-label); }
 .hp-business-actions { display: flex; gap: var(--space-2); }
+/* MUT-1411: the Send drawer's consent box. */
+.hp-send-form { display: grid; gap: var(--space-4); }
+.hp-send-consent { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-label); }
 @media (max-width: 480px) { .hp-business-list { grid-template-columns: 1fr; } }
 
 /* MUT-646: You › Profiles › Invoicing — the letterhead as the map of the setup (round 3, variant 2). */
