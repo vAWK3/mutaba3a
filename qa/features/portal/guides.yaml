@@ -9,6 +9,10 @@ paths:
   - src/content/guides/index.ts
   - src/content/guides/types.ts
   - src/content/guides/tax-authority.json
+  # MUT-672: the web-only and phone-first guides sit in the registry too (the phone and the website read the same files).
+  - src/content/guides/create-your-account-on-the-phone.json
+  - src/content/guides/scan-a-receipt.json
+  - src/content/guides/share-a-bank-text.json
   - src/hosted/components/GuideDrawer.tsx
   - src/hosted/components/GuideButton.tsx
 features:
@@ -111,3 +115,27 @@ features:
       - It reads right to left in Arabic
       - Not now removes it at once
       - Home in English does not show it again
+  - id: promoted-guides-open
+    title: Every promoted guide opens in its drawer by its link, reads in Arabic then English, and Done closes it
+    tier: secondary
+    tickets: [MUT-672, MUT-1375, MUT-1376, MUT-1377, MUT-1378, MUT-1380, MUT-1381, MUT-1382, MUT-1383, MUT-680]
+    paths:
+      - src/content/guides/record-income-and-expenses.json
+      - src/content/guides/owed-and-payments.json
+      - src/content/guides/receipts-by-email.json
+      - src/content/guides/add-a-co-owner.json
+      - src/content/guides/books-check-after-upload.json
+      - src/content/guides/convert-between-currencies.json
+      - src/content/guides/see-what-you-kept.json
+      - src/content/guides/see-where-your-money-went.json
+      - src/content/guides/invoices-issued-elsewhere.json
+      - src/content/guides/connect-claude.json
+    steps:
+      - Open Home in Arabic with the guide's link, one guide after another
+      - Read each: its title, its numbered steps, each with a drawing
+      - Open each in English from the same link
+      - Press Done
+    expect:
+      - Each guide is a drawer over Home named by its Arabic title, with as many numbered steps as its file has, each with a drawing, the Arabic one except the direction-neutral ones
+      - In English the same guide shows its English title and the same steps
+      - Done closes the drawer and removes the link's guide key, with Home as it was

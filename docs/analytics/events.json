@@ -1,5 +1,5 @@
 {
-  "version": "2.44.0",
+  "version": "2.66.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -228,6 +228,201 @@
       "properties": {
         "place": { "type": "enum", "values": ["invite", "client_books", "billing"], "description": "invite = the accept page's 4th-client card; client_books = a locked client's prompt on the client list; billing = the Accountant plan line in Billing. Named place because surface is a shared property." }
       }
+    },
+    "desk_trial_given": {
+      "emitters": ["portal"],
+      "description": "MUT-1353 (epic MUT-1351, ADR-469): an accountant set up a client with a free trial (the server answered 201 with a trial). Never the client, the business or a date.",
+      "properties": {
+        "phase": { "type": "enum", "values": ["pilot", "after"], "description": "pilot = before the pilot window closed (Business); after = a chosen plan." },
+        "days": { "type": "integer", "description": "The trial's length in days, 1 to 90." },
+        "plan": { "type": "enum", "values": ["solo", "business", "firm"], "description": "The trial's plan, in lower case." }
+      }
+    },
+    "desk_trial_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1353: an accountant changed the length of a trial they gave (the server answered 200). Never the client or a date.",
+      "properties": {
+        "phase": { "type": "enum", "values": ["pilot", "after"], "description": "The trial's phase." },
+        "days": { "type": "integer", "description": "The new length in days, counted from the trial's first day." }
+      }
+    },
+    "billing_accountant_trial_viewed": {
+      "emitters": ["portal"],
+      "description": "MUT-1353: a client opened Billing while an after-pilot trial from their accountant covers them. Once per drawer opening. Never the accountant or the plan's price.",
+      "properties": {
+        "days_left": { "type": "integer", "description": "Whole days from today to the trial's last day (0 on the last day)." }
+      }
+    },
+    "empty_guide_shown": {
+      "emitters": ["portal"],
+      "description": "MUT-1432 (epic MUT-1404, contract 2.50.0): an empty page showed its one guide row. Once per page shown. Never an amount or a name.",
+      "properties": {
+        "page": { "type": "enum", "values": ["income", "expenses", "reports"], "description": "The empty page." },
+        "guide": { "type": "enum", "values": ["issue_first_invoice", "receipts_by_email", "see_where_your_money_went"], "description": "The guide the row offers: its id with dashes as underscores." }
+      }
+    },
+    "empty_guide_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1432: the person pressed the empty page's guide row (its drawer follows, with guide_opened source empty_page).",
+      "properties": {
+        "page": { "type": "enum", "values": ["income", "expenses", "reports"], "description": "The empty page." },
+        "guide": { "type": "enum", "values": ["issue_first_invoice", "receipts_by_email", "see_where_your_money_went"], "description": "The guide the row offers." }
+      }
+    },
+    "empty_guide_hidden": {
+      "emitters": ["portal"],
+      "description": "MUT-1432: the person pressed Hide guide on an empty page's guide row. Undo is not counted.",
+      "properties": {
+        "page": { "type": "enum", "values": ["income", "expenses", "reports"], "description": "The empty page." }
+      }
+    },
+    "expense_view_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1418 (epic MUT-1404, contract 2.49.0): a person landed on one of Expenses' views. Once per view shown. Never an amount, a vendor or a receipt.",
+      "properties": {
+        "view": { "type": "enum", "values": ["review", "bills", "receipts", "needs"], "description": "The view Expenses opened on." },
+        "filter": { "type": "enum", "values": ["supplier", "date"], "description": "MUT-1423: set when the person narrowed Bills or Needs receipt by Supplier or Date; the event then reports that use of the filter, not a new view." }
+      }
+    },
+    "expense_paid_answered": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1420 (epic MUT-1402, contract 2.53.0): how an expense was paid was answered when it was saved: one of the four paid answers, Not paid yet (it became a bill), or none (saved with no answer). Never an amount, a vendor or a bill.",
+      "properties": {
+        "answer": { "type": "enum", "values": ["cash", "card", "cheque", "bank", "unpaid", "none"], "description": "The answer saved; none = the question was shown and left unanswered." },
+        "source": { "type": "enum", "values": ["scan", "manual", "quick"], "description": "scan = approving a receipt in review; manual = the Log expense drawer; quick = the phone keypad's quick log (MUT-1475)." }
+      }
+    },
+    "bill_term_days_changed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1420 (contract 2.53.0): the owner changed the profile's \"Bills due after N days\" setting.",
+      "properties": {
+        "days": { "type": "integer", "description": "The new number of days, 0 to 365." }
+      }
+    },
+    "payment_account_added": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1473 (epic MUT-1402, contract 2.54.0): a card or bank account was added by its last 4 digits. Never the digits or the name.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["card", "bank"], "description": "The kind added." },
+        "source": { "type": "enum", "values": ["inline", "statement"], "description": "inline = from the account line in a form; statement = from a statement's suggestion." }
+      }
+    },
+    "payment_account_picked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1473 (contract 2.54.0): the person chose an account from the line's list. Never the digits or the name.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["card", "bank"], "description": "The kind of the account chosen." },
+        "place": { "type": "enum", "values": ["expense", "review", "bill", "income", "statement", "keypad"], "description": "Where the line was: the Log expense drawer, the scan review, Record payment of a bill, income Received, a statement's header, the phone keypad's quick log (MUT-1475)." },
+        "preselected": { "type": "enum", "values": ["vendor", "default", "only", "none"], "description": "What the line had chosen before the person did: the vendor's last account, the kind's default, the only one, or nothing." }
+      }
+    },
+    "tax_identity_answered": {
+      "emitters": ["portal"],
+      "description": "MUT-1409 (epic MUT-1400, contract 2.57.0): a business profile's business type was set: at setup, from the Home card, or in Business details. Never a number or a name.",
+      "properties": {
+        "business_type": { "type": "enum", "values": ["licensed", "exempt", "company", "partnership", "nonprofit"], "description": "The type chosen." },
+        "at": { "type": "enum", "values": ["setup", "prompt", "settings"], "description": "setup = the New profile drawer; prompt = the Home card on an existing profile; settings = Business details." }
+      }
+    },
+    "tax_identity_later": {
+      "emitters": ["portal"],
+      "description": "MUT-1409 (contract 2.57.0): the person put the business type off (Later on the New profile drawer, or on the Home card); the Books check says it is missing.",
+      "properties": {
+        "at": { "type": "enum", "values": ["setup", "prompt"], "description": "Where Later was tapped." }
+      }
+    },
+    "client_search_used": {
+      "emitters": ["portal"],
+      "description": "MUT-1408 (epic MUT-1400, contract 2.59.0): an accountant's search on the client books desk or in the send flow's Who step found a client; counted once per settled search. Never the query, a name or a number.",
+      "properties": {
+        "matched_field": { "type": "enum", "values": ["name", "owner_name", "legal_name", "trade_name", "client_number", "company_number", "id_number", "withholding_file", "phone", "email", "id_lookup"], "description": "The field of the top result that matched; id_lookup = a full ID number found by the server." },
+        "place": { "type": "enum", "values": ["desk", "who"], "description": "The desk's search box or the Who step's Pick list." }
+      }
+    },
+    "bill_receipt_asked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1423 (epic MUT-1402, contract 2.52.0): recording a bill payment posted an expense that still needs its receipt. Once per such payment. Never an amount, a vendor or a file.",
+      "properties": {}
+    },
+    "bill_receipt_added": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1423 (contract 2.52.0): the receipt chosen in Record payment was filed onto the expense the payment posted.",
+      "properties": {
+        "how": { "type": "enum", "values": ["scan", "upload"], "description": "How the receipt came: scan = taken with the phone's camera; upload = a file picked in the form." }
+      }
+    },
+    "bill_receipt_later": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1423 (contract 2.52.0): a bill payment was recorded with no receipt; the posted expense waits in Needs receipt.",
+      "properties": {}
+    },
+    "income_view_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1413 (epic MUT-1404, contract 2.48.0): a person landed on one of Income's views on the portal. MUT-1388: on the phone, the person opened a view of Recent's Income segment (Owed, Settled or All). Once per view change; never an amount, a client or a document.",
+      "properties": {
+        "view": { "type": "enum", "values": ["owed", "invoices", "received", "to_issue", "documents", "settled", "all"], "description": "The view Income opened on. Portal: owed, invoices, received, to_issue, documents. Phone: owed, settled, all." }
+      }
+    },
+    "nav_bar_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1441: the person tapped Income, Expenses or Customers on the phone's Capture bar. The keypad slot is Capture itself and counts nothing.",
+      "properties": {
+        "destination": { "type": "enum", "values": ["income", "expenses", "customers"], "description": "Which bar item was tapped." },
+        "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "MUT-1537 (contract 2.60.0): the kind of Capture's recording profile when the bar item was tapped; signed_out when nobody is signed in. Additive: `destination` keeps its values." }
+      }
+    },
+    "page_profile_switched": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person changed the profile of a browsing page with its profile chip. Never sent when the page starts on Capture's profile by itself. Never a profile name or id.",
+      "properties": {
+        "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries"], "description": "The page whose profile changed: Income, Expenses, Customers or the entries sheet." },
+        "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "The kind of the profile the page changed to." }
+      }
+    },
+    "entries_sheet_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person opened the entries sheet (What you logged) on the phone's Capture. Once per opening.",
+      "properties": {
+        "from": { "type": "enum", "values": ["strip_tap", "strip_drag", "deep_link", "grabber"], "description": "How it opened: a tap on the Last saved strip, a drag up on it, a link to /capture?sheet=entries, or (MUT-1536, contract 2.61.0) a tap on the Capture bar's grabber, which opens the entries as a page until the sheet ships." }
+      }
+    },
+    "expenses_place_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1567 (epic MUT-1530, contract 2.62.0): the person tapped a row of the Expenses page's places block. Once per tap. Never a count or an amount.",
+      "properties": {
+        "place": { "type": "enum", "values": ["to_review", "books_check", "needs_receipt", "bills"], "description": "Which row was tapped." }
+      }
+    },
+    "customer_statement_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1568 (contract 2.62.0): the customer page's share button opened Send statement. Once per opening.",
+      "properties": {}
+    },
+    "business_profile_prompt_action": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person tapped the action on the business-profile prompt Customers shows while the profile is personal.",
+      "properties": {
+        "action": { "type": "enum", "values": ["switch", "create"], "description": "Switch to an existing business profile, or create one." }
+      }
+    },
+    "invoice_inbox_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person opened the invoice inbox (invoices from POS and ERP waiting for approval) on the phone. Once per opening.",
+      "properties": {
+        "from": { "type": "enum", "values": ["strip", "chip", "share"], "description": "The door: the inbox strip, Income's From your system chip, or a file shared into the app. The retired 3-dots menu has no value." }
+      }
+    },
+    "issue_document_started": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person tapped Income's Issue document action on the phone to start a new document. Once per tap; nothing about the document.",
+      "properties": {
+        "from": { "type": "enum", "values": ["income_page"], "description": "Where issuing started. One value today." }
+      }
+    },
+    "special_sheet_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1441: the person opened the Special features sheet from the phone's Capture bar. Once per opening; a row tapped inside it counts nothing here.",
+      "properties": {}
     },
     "member_invited": {
       "emitters": ["portal"],
@@ -550,18 +745,39 @@
       }
     },
     "guide_opened": {
-      "emitters": ["portal"],
-      "description": "MUT-674: a guide was opened in its drawer (a button on the feature's screen, or its link). Once per opening; a re-render is not an opening.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-674: a guide was opened in its drawer (a button on the feature's screen, or its link). MUT-677: on the phone, its sheet (the feature's guide button, a Get started row or a tip). Once per opening; a re-render is not an opening.",
       "properties": {
-        "guide": { "type": "enum", "values": ["tax_authority", "issue_first_invoice", "accountant_access"], "description": "Which guide: its id (the file name in src/content/guides/ without .json) with dashes as underscores. One value per portal guide, added with the guide's file." }
+        "guide": { "type": "enum", "values": ["tax_authority", "issue_first_invoice", "accountant_access", "record_income_and_expenses", "owed_and_payments", "receipts_by_email", "add_a_co_owner", "books_check_after_upload", "convert_between_currencies", "see_what_you_kept", "see_where_your_money_went", "invoices_issued_elsewhere", "connect_claude", "scan_a_receipt", "share_a_bank_text"], "description": "Which guide: its id (the file name in src/content/guides/ without .json) with dashes as underscores. One value per portal or phone guide, added with the guide's file." },
+        "source": { "type": "enum", "values": ["empty_page"], "description": "MUT-1432: set when the guide was opened from an empty page's guide row; absent from every other opening." }
       }
     },
     "guide_finished": {
-      "emitters": ["portal"],
-      "description": "MUT-674: the person pressed Done at the foot of a guide. Closing it with the cross, Escape or the overlay counts nothing.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-674: the person pressed Done at the foot of a guide. Closing it with the cross, Escape or the overlay counts nothing. MUT-677: on the phone, Done on the sheet's last step; the cross, a drag down or Back counts nothing.",
       "properties": {
-        "guide": { "type": "enum", "values": ["tax_authority", "issue_first_invoice", "accountant_access"], "description": "Which guide: its id (the file name in src/content/guides/ without .json) with dashes as underscores. One value per portal guide, added with the guide's file." }
+        "guide": { "type": "enum", "values": ["tax_authority", "issue_first_invoice", "accountant_access", "record_income_and_expenses", "owed_and_payments", "receipts_by_email", "add_a_co_owner", "books_check_after_upload", "convert_between_currencies", "see_what_you_kept", "see_where_your_money_went", "invoices_issued_elsewhere", "connect_claude", "scan_a_receipt", "share_a_bank_text"], "description": "Which guide: its id (the file name in src/content/guides/ without .json) with dashes as underscores. One value per portal or phone guide, added with the guide's file." }
       }
+    },
+    "support_ask_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1384 / MUT-1241 (epic MUT-1238): Ask for help opened. Once per opening. Never the message, the email or an id.",
+      "properties": {
+        "door": { "type": "enum", "values": ["help", "guide", "error"], "description": "Where Ask was opened: You › Help (or the sign-in page signed out), a guide's Need help?, or an error banner." }
+      }
+    },
+    "support_message_sent": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1384 / MUT-1241: the server accepted a new question (Received showed). Never the message, the email or an id.",
+      "properties": {
+        "door": { "type": "enum", "values": ["help", "guide", "error"], "description": "Where Ask was opened: You › Help (or the sign-in page signed out), a guide's Need help?, or an error banner." },
+        "category": { "type": "enum", "values": ["signin", "money", "tax_authority", "security", "how_to", "billing", "idea", "other"], "description": "The topic the person picked (the server's support categories)." },
+        "has_context": { "type": "boolean", "description": "Whether the screen, plan and version line was still attached (false after Remove)." }
+      }
+    },
+    "support_reply_seen": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1384 / MUT-1241: a thread with an unread team reply was opened. No properties."
     },
     "daily_checkin_prompt_shown": {
       "emitters": ["portal", "ios", "android"],
@@ -654,18 +870,43 @@
         "place": { "type": "enum", "values": ["period_card", "send_without_accountant"], "description": "Where it was answered." }
       }
     },
+    "voice_onboarding_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1220 (contract 2.58.0): the Talk to MTB3A screen opened (iOS only in practice: Android hides it until the Assistant ticket; the emitter list follows the contract rule that phone events name both). Once per opening. Never anything the person said.",
+      "properties": {
+        "from": { "type": "enum", "values": ["card", "settings"], "description": "card = the voice moment's card; settings = the row in Settings > Shortcuts." }
+      }
+    },
+    "voice_preview_played": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1220 (contract 2.58.0): the conversation preview on the Talk screen was played.",
+      "properties": {
+        "replay": { "type": "boolean", "description": "True when it had already been played on this screen." }
+      }
+    },
+    "voice_add_to_siri_tapped": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1220 (contract 2.58.0): Add to Siri was tapped on the Talk screen (it opens the Shortcuts app)."
+    },
+    "voice_card_dismissed": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1220 (contract 2.58.0): the voice card was closed: Try (it opened the Talk screen) or Later.",
+      "properties": {
+        "answer": { "type": "enum", "values": ["try", "later"], "description": "Which button." }
+      }
+    },
     "prompt_shown": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-611 (MUT-601): the one well-timed feature prompt was shown: the portal's page banner or the phone's card. Once per showing. Counts which tip, never who or what the counts behind it were.",
       "properties": {
-        "tip": { "type": "enum", "values": ["scan", "bank_texts", "portal"], "description": "Which tip (the server's catalog id, bankTexts with an underscore)." }
+        "tip": { "type": "enum", "values": ["scan", "bank_texts", "portal", "widgets", "malafat", "co_owners", "tax_authority", "claude", "invoicing"], "description": "Which tip (the server's catalog id, bankTexts with an underscore)." }
       }
     },
     "prompt_answered": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-611 (MUT-601): the person answered a feature prompt: Show me how (the server records accept) or Not now (stop).",
       "properties": {
-        "tip": { "type": "enum", "values": ["scan", "bank_texts", "portal"], "description": "Which tip." },
+        "tip": { "type": "enum", "values": ["scan", "bank_texts", "portal", "widgets", "malafat", "co_owners", "tax_authority", "claude", "invoicing"], "description": "Which tip." },
         "answer": { "type": "enum", "values": ["show_me", "not_now"], "description": "Which button." }
       }
     },
@@ -673,7 +914,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-441, ADR-443): a moment from the arbiter was fully on screen for 1 second. Once per showing; a moment closed sooner is not counted. Counts which moment, never who or what was behind it.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "ask_invite_accountant", "notice_trial"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
         "moment_class": { "type": "enum", "values": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"], "description": "The moment's class." },
         "channel": { "type": "enum", "values": ["phone", "portal"], "description": "Where it was shown: the phone app or the portal (the shared surface says which app)." },
         "slot": { "type": "enum", "values": ["after_save", "idle", "launch"], "description": "The slot the client asked in." }
@@ -683,7 +924,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-443): the person answered a moment (the same answer the ledger records). A consent moment's Share is accept and Don't share is stop.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "ask_invite_accountant", "notice_trial"], "description": "The catalog id with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial"], "description": "The catalog id with its dots as underscores." },
         "answer": { "type": "enum", "values": ["later", "accept", "stop", "keep", "fewer", "turn_off", "ignored", "fewer_like_this", "undo"], "description": "The ledger's answer: the server's MomentEventInput answer list." }
       }
     },
@@ -719,7 +960,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1077 (epic MUT-1067): the receipts-by-email drawer or sheet was opened. Never an address.",
       "properties": {
-        "from": { "type": "enum", "values": ["strip", "menu", "settings", "client_books"], "description": "The door: the Receipts strip, the Capture add menu, You › Account, or an accountant's client book." }
+        "from": { "type": "enum", "values": ["strip", "menu", "settings", "client_books"], "description": "The door: the Receipts strip (`strip`; on the phone's Expenses page it was retired by MUT-1567, kept for history), the Capture add menu (`menu`, retired with the 3-dots menu in MUT-1533; kept for history), You › Account › Ways to log (`settings`), or an accountant's client book." }
       }
     },
     "receipt_email_address_copied": {
@@ -848,7 +1089,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: one finding's fix was applied (the server answered 200). Never the receipt, the expense, an amount or a vendor.",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r9"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r9 business type missing." },
         "confidence": { "type": "enum", "values": ["exact", "suggested"], "description": "How sure the check was." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
       }
@@ -868,7 +1109,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: a finding was dismissed (the server answered 200).",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r9"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r9 business type missing." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
       }
     },
@@ -966,6 +1207,137 @@
         "currency": { "type": "currency", "description": "The currency the prices were showing in (ILS or USD)." },
         "offer": { "type": "boolean", "description": "Whether the launch offer was showing." }
       }
+    },
+    "conversion_recorded": {
+      "emitters": ["portal"],
+      "description": "MUT-1256: a currency exchange was saved in the Currency exchange drawer. Sent when the server confirms the save.",
+      "properties": {
+        "from_currency": { "type": "currency", "description": "The currency given." },
+        "to_currency": { "type": "currency", "description": "The currency received." }
+      }
+    },
+    "expense_group_created": {
+      "emitters": ["portal"],
+      "description": "MUT-1256: an expense group was created. Sent when the server confirms the create."
+    },
+    "bill_created": {
+      "emitters": ["portal"],
+      "description": "MUT-1256: a vendor bill was saved in the new-bill drawer, with or without a receipt. Sent when the server confirms the save.",
+      "properties": {
+        "currency": { "type": "currency", "description": "The bill's currency." }
+      }
+    },
+    "invoicing_setup_completed": {
+      "emitters": ["portal"],
+      "description": "MUT-1256: the last step of Invoicing setup was finished, so the profile can issue documents. Once per profile."
+    },
+    "language_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1256: the person chose a different interface language. Not sent for the first-visit default.",
+      "properties": {
+        "to": { "type": "enum", "values": ["ar", "en", "he"], "description": "The language chosen." }
+      }
+    },
+    "home_view_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1256: the home page was switched between its two views.",
+      "properties": {
+        "view": { "type": "enum", "values": ["receipts", "in_out"], "description": "The view switched to: Receipts and to-dos, or In and out." }
+      }
+    },
+    "connect_approved": {
+      "emitters": ["portal"],
+      "description": "MUT-1256: the person approved another app's access to their account on the connect page (/connect/approve). No app name is sent."
+    },
+    "two_factor_enabled": {
+      "emitters": ["portal"],
+      "description": "MUT-1256: two-step sign-in was turned on. Sent when the server confirms it."
+    },
+    "issued_document_action": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1590 (epic MUT-1584, contract 2.64.0): a person chose an action on an issued document: the bar's main button, an Actions item, or a click on a PDF page (view_pdf). Once per choice; never an amount, a client or a document.",
+      "properties": {
+        "action": { "type": "enum", "values": ["send", "send_again", "record_payment", "view_pdf", "download", "print", "similar", "credit_note", "cancel_request", "share", "client_docs"], "description": "What was chosen. share and client_docs are the phone's (Share, This client's documents); the portal sends the rest." },
+        "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
+        "state": { "type": "enum", "values": ["unpaid", "partly", "overdue", "paid", "cancelled", "credit_note"], "description": "Its state when the choice was made; cancelled covers a cancelled payment request and a document cancelled by a credit note." },
+        "main": { "type": "boolean", "description": "True when it was the bar's main button, false for the Actions menu or a PDF page." }
+      }
+    },
+    "review_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1489 (epic MUT-1402, contract 2.65.0): the person opened To review (everything waiting before the books, money in and out). Once per opening. Counts only; never an amount, a name or file text.",
+      "properties": {
+        "place": { "type": "enum", "values": ["home", "expenses", "income", "list", "bar"], "description": "The door: Home's waiting lane, a filtered line on Expenses or Income, the list itself, or the phone's top-bar To review." },
+        "count": { "type": "integer", "description": "How many items were waiting." },
+        "unknown_count": { "type": "integer", "description": "How many of them lacked their direction." }
+      }
+    },
+    "review_item_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1489 (contract 2.65.0): a To review row was opened in its own review.",
+      "properties": {
+        "source": { "type": "enum", "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"], "description": "Where the item came from." },
+        "kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "statement", "batch", "entry", "unknown"], "description": "What the item is." }
+      }
+    },
+    "review_item_confirmed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1489 (contract 2.65.0): a To review item was confirmed into the books, one by one or in bulk.",
+      "properties": {
+        "source": { "type": "enum", "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"], "description": "Where the item came from." },
+        "kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "statement", "batch", "entry", "unknown"], "description": "What the item was when confirmed." },
+        "direction": { "type": "enum", "values": ["in", "out"], "description": "Money in or money out." },
+        "changed_kind": { "type": "boolean", "description": "True when the person changed what the item is before confirming." },
+        "changed_direction": { "type": "boolean", "description": "True when the person changed its direction before confirming." },
+        "bulk": { "type": "boolean", "description": "True when it was confirmed together with others." }
+      }
+    },
+    "review_item_rerouted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1489 (contract 2.65.0): a To review item was moved to another kind, direction or profile without uploading it again.",
+      "properties": {
+        "from_kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "entry", "unknown"], "description": "What it was." },
+        "to_kind": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "invoice_copy", "cheque", "entry", "unknown"], "description": "What it became." },
+        "changed_profile": { "type": "boolean", "description": "True when it also moved to another profile." }
+      }
+    },
+    "review_item_dismissed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1489 (contract 2.65.0): a To review item was set aside without entering the books.",
+      "properties": {
+        "source": { "type": "enum", "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"], "description": "Where the item came from." }
+      }
+    },
+    "review_undo": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1489 (contract 2.65.0, added by the ux-architect): the person undid a To review action.",
+      "properties": {
+        "source": { "type": "enum", "values": ["scan", "upload", "email", "share", "pos", "statement", "claude", "capture"], "description": "Where the item came from." },
+        "action": { "type": "enum", "values": ["confirm", "route", "dismiss"], "description": "Which action was undone." }
+      }
+    },
+    "issues_elsewhere_info_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1578 (contract 2.66.0, plan mut-1580-1578): the person opened the (i) line beside \"I issue my invoices in another program\". Once per opening; closing counts nothing. Ships unflagged.",
+      "properties": {
+        "source": { "type": "enum", "values": ["signup", "profile_create", "settings"], "description": "Sign-up's business step, the New profile drawer / Add business, or Invoices settings." }
+      }
+    },
+    "business_details_answered": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1578: a business profile's \"Do customers pay you by transfer?\" was answered or put off (the server answered 2xx). Never the bank or any digit.",
+      "properties": {
+        "pays_by_transfer": { "type": "enum", "values": ["yes", "no", "later"], "description": "yes = with a printed account saved; no; later = Later on the step (stays unanswered)." },
+        "source": { "type": "enum", "values": ["signup", "profile_create", "settings", "issue"], "description": "Sign-up, a new business profile, Business details, or the issue drawer's add with Save for next invoices on (yes only)." }
+      }
+    },
+    "payment_account_print_mark_moved": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1578 (ADR-488): the account printed on invoices moved to another bank account, which cleared the old one's full details. Not sent for the first printed account. Never a bank or a digit.",
+      "properties": {
+        "from": { "type": "enum", "values": ["settings", "issue"], "description": "Business details' Print on invoices, or the issue line's Print it on future invoices switch." }
+      }
     }
+
   }
 }

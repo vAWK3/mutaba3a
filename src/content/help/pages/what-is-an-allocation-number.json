@@ -36,7 +36,7 @@
       "kind": "list",
       "items": [
         {
-          "ar": "تطلب الفاتورة الرقم من سلطة الضرائب عند إصدارها، وتمنحه السلطة لتلك الفاتورة وحدها.",
+          "ar": "يُطلب الرقم من سلطة الضرائب عند إصدار الفاتورة، وتمنحه السلطة لتلك الفاتورة وحدها.",
           "en": "The number is requested from the Tax Authority when the invoice is issued, and it belongs to that invoice only.",
           "he": "המספר מתבקש מרשות המסים בעת הוצאת החשבונית, ומוקצה לאותה חשבונית בלבד."
         },

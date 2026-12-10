@@ -170,8 +170,12 @@ async function main() {
       PILOT_END: 'true',
       // MUT-1233: the monthly product-news mail and the job token its job route needs (qa/support/selfService.ts QA_JOB_TOKEN).
       PRODUCT_NEWS_MAIL: 'true',
+      // MUT-1374 (ADR-476): the support desk's person routes, mail and sweep (the job token above).
+      SUPPORT_DESK_ENABLED: 'true',
       MUTABA3A_JOB_TOKEN: 'qa-selfservice-job-token-0123456789abcdef',
       SELF_SIGNUP_ENABLED: 'true',
+      // MUT-1578 (ADR-488): the business's details on, so the business step is followed by the transfer question (flows press Later).
+      BUSINESS_DETAILS: 'true',
       EMAIL_DOMAIN_CHECKER: 'fixture',
       SIGNUP_RESPONSE_FLOOR_MS: '100',
       // MUT-460: the operator digest, whose link opens the portal's signups page (operator.spec.ts).

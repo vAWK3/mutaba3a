@@ -146,7 +146,7 @@ features:
       - Only the captured (ADJUSTMENT) entry offers Record payment; the drawer is titled "Record payment · ₪500.00 left" with 500.00 filled in and "Paid in full"
       - 700 reads "Exceeds what's left" and Record payment is disabled; 200 reads "₪300.00 still owed"
       - The race shows "That's more than what's left now (₪150.00)" and keeps 200
-      - POST …/settle gets {200.00, today, BANK}; "Payment recorded · ₪200.00 from Client 1" is announced and the entry is Partly paid with 300.00 left
+      - POST …/settle gets {200.00, today, BANK}; "Payment recorded · ₪200.00 from Client 1" is announced and the entry is Partly received with 300.00 left
   - id: from-client
     title: Add income from a client's page starts as Owed with that client filled in
     tier: secondary
@@ -432,3 +432,30 @@ features:
     expect:
       - The line reads "₪600.00 stays unapplied" and Save reads Apply ₪900.00
       - The toast reads "Applied · ₪900.00 · 1 entry" and the drawer closes
+  - id: views
+    title: Income is one page; Owed, Received, To issue and Documents are its views, each address keeps its old link, and an Owed row offers Issue as its next step (MUT-1413)
+    tier: secondary
+    tickets: [MUT-1413]
+    paths:
+      - src/hosted/pages/income/IncomePage.tsx
+      - src/hosted/pages/income/IncomeViewSwitch.tsx
+      - src/hosted/pages/income/OwedStrip.tsx
+      - src/hosted/pages/views/incomeViews.ts
+      - src/hosted/pages/views/ReceivablesList.tsx
+      - src/hosted/pages/views/PaymentsList.tsx
+      - src/hosted/pages/views/DocumentsDuePage.tsx
+      - src/hosted/pages/views/IssuedDocuments.tsx
+      - src/hosted/pages/views/InvoicesPage.tsx
+      - src/hosted/pages/views/issuedTabs.ts
+      - src/hosted/analytics/incomeViewOpened.ts
+      - src/hosted/data/filters.ts
+    steps:
+      - Open Income on a profile that issues documents, with an owed entry and a received payment
+      - Choose Received, then To issue, then Documents, then Owed
+      - Open the old Payments, Receivables and To issue addresses with a filter
+      - On the Owed row with no document, choose Issue
+    expect:
+      - Owed, Received, To issue and Documents are chips of one page at /owed, Owed first, each view putting ?view= in the URL (none for Owed)
+      - Each view shows the list it was before; Record income and Issue document stay in the header
+      - The old addresses land on their view at /owed with the filter kept
+      - The Owed row's Issue is its primary button, and it opens the issue drawer with the entry's client and amount

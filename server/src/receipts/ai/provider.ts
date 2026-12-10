@@ -1,5 +1,8 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { AnthropicVertex } from '@anthropic-ai/vertex-sdk';
 import type { ReceiptAiModel } from './model.js';
 import { AnthropicClaudeModel } from './anthropic-claude.js';
+import { AI_MAX_RETRIES, AI_TIMEOUT_MS, type MessagesClient } from './claude-messages.js';
 import { FakeReceiptAiModel } from './fake-model.js';
 import { VertexClaudeModel } from './vertex-claude.js';
 
@@ -26,4 +29,16 @@ export function receiptAiModelFrom(config: ReceiptAiProviderConfig): ReceiptAiMo
   return config.RECEIPT_AI_PROVIDER === 'anthropic'
     ? new AnthropicClaudeModel({ apiKey: config.RECEIPT_AI_ANTHROPIC_API_KEY!, models })
     : new VertexClaudeModel({ projectId: config.VERTEX_PROJECT!, region: config.VERTEX_LOCATION, models });
+}
+
+/**
+ * MUT-1244 (ADR-471): the same provider's Messages client for another caller (support drafts), with the same timeout and
+ * retry. config.ts has already refused a provider without its key or project.
+ */
+export function claudeMessagesClientFrom(config: Pick<ReceiptAiProviderConfig, 'RECEIPT_AI_PROVIDER' | 'RECEIPT_AI_ANTHROPIC_API_KEY' | 'VERTEX_PROJECT' | 'VERTEX_LOCATION'>): MessagesClient {
+  return (
+    config.RECEIPT_AI_PROVIDER === 'anthropic'
+      ? new Anthropic({ apiKey: config.RECEIPT_AI_ANTHROPIC_API_KEY!, timeout: AI_TIMEOUT_MS, maxRetries: AI_MAX_RETRIES })
+      : new AnthropicVertex({ projectId: config.VERTEX_PROJECT!, region: config.VERTEX_LOCATION, timeout: AI_TIMEOUT_MS, maxRetries: AI_MAX_RETRIES })
+  ) as unknown as MessagesClient;
 }

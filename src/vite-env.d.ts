@@ -4,6 +4,8 @@
 interface ImportMetaEnv {
   /** MUT-686: "true" shows Hebrew in the portal (picker, link, stored and account choices); the production portal build sets it (MUT-1033). */
   readonly VITE_HEBREW_UI?: string;
+  /** MUT-1578: 'true' turns the business's details on in the portal's signed-out mode (the server's BUSINESS_DETAILS decides signed in). */
+  readonly VITE_BUSINESS_DETAILS?: string;
   /** MUT-1213: "israel" shows the privacy policy's staged me-west1 wording before the live switch flips (builds and QA only). */
   readonly VITE_PRIVACY_HOSTING?: string;
 }
@@ -20,6 +22,8 @@ declare const __PORTAL_URL__: string;
 declare const __HOSTED_OFFER_URL__: string;
 /** MUT-324: the landing's /terms; portal build only (read through a typeof guard, ADR-076). */
 declare const __TERMS_URL__: string;
+/** MUT-1419: the landing's /get page the ways-to-log QR points to; portal build only (typeof guard, ADR-076). */
+declare const __GET_APP_URL__: string;
 /** MUT-368: the portal's Turnstile site key (public); Cloudflare's always-pass test key outside production. */
 declare const __TURNSTILE_SITE_KEY__: string;
 /** MUT-115: the passkey relying-party ID (vite.config.ts passkeyRpId); "" = no passkeys; absent in Vitest. */

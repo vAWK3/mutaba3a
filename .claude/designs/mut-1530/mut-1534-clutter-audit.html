@@ -1,0 +1,561 @@
+<title>MTB3A Clutter Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* MUT-1534 clutter audit. Layout: ranked findings down the page, each with evidence, a phone and an iPad
+   wireframe side by side, and an A/B/C switcher only where a real layout choice exists.
+   Tokens = the phone's MColors (light and dark), as in the MUT-1530 wireframe v3. Icons = assets/icons/source only. */
+:root {
+  --canvas:#FCF6ED; --surface:#FFFCF7; --line:#E6E2ED; --field:#F4F2FB; --ink:#392F4B; --ink2:#564E68;
+  --primary:#795DBA; --fill:#5E439E; --on-primary:#FDF8F0; --lav:#E0D7FF; --lav-ink:#4D387E;
+  --mint:#BAEBD4; --mint-ink:#00513E; --rose:#FFCED5; --rose-ink:#742B35; --butter:#F6E8B3; --butter-ink:#67450A;
+  --page:#EFE9F4; --frame:#1c1726; --glass:rgba(255,252,247,.86); --shadow:0 6px 24px rgba(57,47,75,.14);
+  --cut:#9b2c3c; --cut-bg:#FFE3E8;
+  --sans:"IBM Plex Sans Arabic",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --fill:#BCA9F7; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+  --page:#1A1422; --frame:#0d0a12; --glass:rgba(46,39,60,.88); --shadow:0 6px 24px rgba(0,0,0,.45);
+  --cut:#FFC2CB; --cut-bg:#4a2730; color-scheme:dark } }
+:root[data-theme="dark"] {
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --fill:#BCA9F7; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --butter:#57451E; --butter-ink:#F0DE99;
+  --page:#1A1422; --frame:#0d0a12; --glass:rgba(46,39,60,.88); --shadow:0 6px 24px rgba(0,0,0,.45);
+  --cut:#FFC2CB; --cut-bg:#4a2730; color-scheme:dark }
+* { box-sizing:border-box; }
+body { background:var(--page); color:var(--ink); font-family:var(--sans); font-size:14.5px; line-height:1.55; margin:0;
+  padding-block:0 56px; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top, 0px); z-index:30; background:var(--page); }
+button { font:inherit; color:inherit; }
+button:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+.wrap { max-width:1180px; margin:0 auto; }
+header.top { padding:22px 0 6px; }
+h1 { font-size:26px; margin:0; letter-spacing:-.01em; text-wrap:balance; }
+.meta { color:var(--ink2); font-size:13px; margin:4px 0 0; }
+.bar { position:sticky; top:env(safe-area-inset-top, 0px); z-index:20; background:var(--page); display:flex; flex-wrap:wrap; gap:8px 16px; padding:10px 0; border-bottom:1px solid var(--line); }
+.grp { display:flex; align-items:center; gap:6px; }
+.grp > span { font-size:11px; text-transform:uppercase; letter-spacing:.07em; color:var(--ink2); }
+.seg { display:inline-flex; background:var(--surface); border:1px solid var(--line); border-radius:999px; padding:2px; }
+.seg button { border:0; background:transparent; color:var(--ink2); padding:4px 12px; border-radius:999px; cursor:pointer; font-size:13px; min-height:30px; }
+.seg button[aria-pressed="true"] { background:var(--lav); color:var(--lav-ink); font-weight:600; }
+.lead { max-width:72ch; margin:18px 0 8px; }
+.lead p { margin:0 0 8px; }
+h2 { font-size:19px; margin:34px 0 10px; text-wrap:balance; }
+.tw { overflow-x:auto; background:var(--surface); border:1px solid var(--line); border-radius:14px; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th, td { text-align:start; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--ink2); font-weight:500; white-space:nowrap; }
+tr:last-child td { border-bottom:0; }
+td.n { font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.heat { display:inline-block; min-width:26px; text-align:center; border-radius:6px; padding:0 5px; font-family:var(--mono); }
+.h3 { background:var(--rose); color:var(--rose-ink); } .h2 { background:var(--butter); color:var(--butter-ink); } .h1 { background:var(--mint); color:var(--mint-ink); }
+.find { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:18px; margin:16px 0; }
+.find-h { display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; }
+.rank { font-family:var(--mono); font-size:13px; color:var(--lav-ink); background:var(--lav); border-radius:8px; padding:1px 8px; }
+.find h3 { margin:0; font-size:18px; }
+.size { font-size:12px; color:var(--ink2); }
+.cols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px; margin-top:10px; }
+@media (max-width:860px){ .cols { grid-template-columns:minmax(0,1fr); } }
+.cols h4 { font-size:12px; text-transform:uppercase; letter-spacing:.07em; color:var(--ink2); margin:0 0 4px; font-weight:500; }
+.cols ul { margin:0; padding-inline-start:18px; }
+.cols li { margin:3px 0; }
+.rec { background:var(--mint); color:var(--mint-ink); border-radius:12px; padding:8px 12px; margin-top:12px; font-size:13.5px; }
+.note { background:var(--field); border-radius:12px; padding:8px 12px; margin-top:12px; font-size:13px; color:var(--ink2); }
+.alts { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0 4px; }
+.alts button { border:1px solid var(--line); background:var(--canvas); border-radius:10px; padding:6px 12px; cursor:pointer; font-size:13px; text-align:start; }
+.alts button[aria-pressed="true"] { border-color:var(--primary); background:var(--lav); color:var(--lav-ink); font-weight:600; }
+.alts .tag { font-size:10.5px; background:var(--mint); color:var(--mint-ink); border-radius:999px; padding:0 6px; margin-inline-start:6px; }
+.altdesc { font-size:13px; color:var(--ink2); margin:4px 0 0; min-height:2.6em; }
+.stage { display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start; margin-top:12px; }
+.stage .lbl { font-size:11px; text-transform:uppercase; letter-spacing:.07em; color:var(--ink2); margin-bottom:4px; }
+.stage > div { min-width:0; max-width:100%; }
+.devscroll { overflow-x:auto; max-width:100%; }
+.cut { background:var(--cut-bg); color:var(--cut); text-decoration:line-through; border-radius:4px; padding:0 4px; }
+
+/* ---------- device wireframes ---------- */
+.dev { background:var(--canvas); border:8px solid var(--frame); color:var(--ink); position:relative; overflow:hidden; display:flex; flex-direction:column; font-size:13px; }
+.dev.phone { width:300px; height:610px; border-radius:38px; }
+.dev.pad { width:620px; height:430px; border-radius:22px; flex-direction:row; }
+.pad .pane { display:flex; flex-direction:column; min-width:0; }
+.pad .pane.list { width:250px; border-inline-end:1px solid var(--line); }
+.pad .pane.det { flex:1; background:var(--surface); }
+.sb { height:26px; flex:none; }
+.tb { flex:none; height:44px; display:flex; align-items:center; gap:4px; padding:0 8px; }
+.tb .sp { flex:1; }
+.tb .t { font-weight:700; font-size:16px; }
+.ib { width:36px; height:36px; display:grid; place-items:center; border-radius:10px; color:var(--fill); flex:none; }
+.pchip { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 8px 0 10px; border-radius:17px; font-weight:600; font-size:12.5px; max-width:150px; }
+.pchip .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dot { width:8px; height:8px; border-radius:50%; background:var(--mint-ink); flex:none; display:inline-block; }
+.glass { background:var(--glass); border:1px solid var(--line); box-shadow:var(--shadow); }
+.ico { width:20px; height:20px; display:inline-block; flex:none; }
+.ico svg { width:100%; height:100%; display:block; }
+.ico.s16 { width:16px; height:16px; } .ico.s14 { width:14px; height:14px; }
+[dir="rtl"] .mir { transform:scaleX(-1); }
+.body { flex:1; overflow:hidden; padding:0 12px; display:flex; flex-direction:column; gap:8px; }
+.chips { display:flex; gap:6px; overflow:hidden; flex:none; }
+.chip { flex:none; height:30px; padding:0 11px; border-radius:15px; background:var(--field); display:inline-flex; align-items:center; gap:4px; font-size:12px; white-space:nowrap; }
+.chip.on { background:var(--lav); color:var(--lav-ink); font-weight:600; }
+.chip.link { background:transparent; border:1px solid var(--line); }
+.segc { display:flex; background:var(--field); border-radius:10px; padding:2px; flex:none; }
+.segc span { flex:1; text-align:center; padding:5px 4px; border-radius:8px; font-size:12px; white-space:nowrap; }
+.segc span.on { background:var(--surface); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.btn { height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center; gap:6px; font-weight:600; font-size:13px; flex:none; }
+.btn.fill { background:var(--fill); color:var(--on-primary); }
+.btn.tonal { background:var(--lav); color:var(--lav-ink); }
+.btn.out { border:1px solid var(--line); }
+.btn.dis { opacity:.38; }
+.row2 { display:flex; gap:8px; }
+.row2 > * { flex:1; }
+.strip { flex:none; border-radius:12px; padding:8px 10px; display:flex; align-items:center; gap:8px; font-size:12px; }
+.strip.warn { background:var(--butter); color:var(--butter-ink); }
+.strip.lav { background:var(--lav); color:var(--lav-ink); }
+.strip.plain { background:var(--field); }
+.strip .sp { flex:1; min-width:0; }
+.card { flex:none; border:1px solid var(--line); background:var(--surface); border-radius:14px; padding:10px; font-size:12px; }
+.list { border:1px solid var(--line); background:var(--surface); border-radius:12px; overflow:hidden; flex:none; }
+.li { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--line); min-height:44px; }
+.li:last-child { border-bottom:0; }
+.li .sp { flex:1; min-width:0; }
+.li .a { font-family:var(--mono); font-size:12.5px; direction:ltr; unicode-bidi:isolate; }
+.li .s { font-size:11px; color:var(--ink2); }
+.li.sel { background:var(--lav); }
+.tag2 { font-size:10.5px; padding:1px 6px; border-radius:6px; white-space:nowrap; }
+.tag2.over { background:var(--rose); color:var(--rose-ink); } .tag2.due { background:var(--butter); color:var(--butter-ink); } .tag2.rev { background:var(--lav); color:var(--lav-ink); }
+.cnt { font-family:var(--mono); font-size:11px; background:var(--lav); color:var(--lav-ink); border-radius:8px; padding:0 6px; }
+.sectl { font-size:11px; color:var(--ink2); padding:2px 2px 0; }
+.bottom { flex:none; padding:8px 12px 18px; display:flex; flex-direction:column; gap:6px; }
+.navbar { margin:0 12px 16px; height:52px; border-radius:26px; display:flex; align-items:center; justify-content:space-around; flex:none; }
+.navbar span { display:flex; flex-direction:column; align-items:center; font-size:10px; gap:1px; color:var(--ink2); }
+.navbar span.on { color:var(--fill); }
+.sheet { position:absolute; inset:auto 0 0 0; background:var(--surface); border-radius:22px 22px 0 0; padding:8px 14px 24px; box-shadow:0 -8px 30px rgba(0,0,0,.18); }
+.scrim { position:absolute; inset:0; background:rgba(34,27,45,.3); }
+.grab { width:36px; height:5px; border-radius:3px; background:var(--line); margin:0 auto 10px; }
+.amount { font-family:var(--mono); font-size:44px; text-align:center; direction:ltr; }
+.keys { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; padding:0 18px; flex:none; }
+.keys span { height:40px; display:grid; place-items:center; font-family:var(--mono); font-size:20px; }
+.empty { flex:1; display:grid; place-items:center; color:var(--ink2); font-size:12.5px; }
+.bal { font-family:var(--mono); font-size:26px; direction:ltr; unicode-bidi:isolate; }
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+
+<div class="wrap" id="app">
+  <header class="top">
+    <h1 id="h1"></h1>
+    <p class="meta" id="meta"></p>
+  </header>
+  <div class="bar" role="toolbar">
+    <div class="grp"><span id="l-lang"></span><div class="seg" id="seg-lang">
+      <button data-v="ar" aria-pressed="true">العربية</button><button data-v="en" aria-pressed="false">English</button></div></div>
+    <div class="grp"><span id="l-theme"></span><div class="seg" id="seg-theme">
+      <button data-v="system" aria-pressed="true">Auto</button><button data-v="light" aria-pressed="false">Light</button><button data-v="dark" aria-pressed="false">Dark</button></div></div>
+  </div>
+  <main id="main"></main>
+</div>
+
+<script>
+(function () {
+'use strict';
+var ICONS = {"back": "<path d=\"M15 12H5m6-6-6 6 6 6\"/>\n  <circle id=\"nuqta\" cx=\"19.5\" cy=\"12\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "expand": "<path d=\"M6 10l6 6 6-6\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"5\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "chevron": "<path d=\"M10 5l7 7-7 7\"/><circle id=\"nuqta\" cx=\"5\" cy=\"12\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "search": "<circle id=\"circle\" cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/>\n  <path id=\"handle\" d=\"M15.5 15.5L20 20\"/>\n  <circle id=\"nuqta\" cx=\"8.5\" cy=\"8.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>", "add": "<path d=\"M12 5v14M5 12h9\"/><circle id=\"nuqta\" cx=\"18.5\" cy=\"12\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "receipt": "<path id=\"paper\" d=\"M5 3h14v18l-2.3-1.5L14.3 21 12 19.5 9.7 21l-2.4-1.5L5 21z\"></path><path id=\"lines\" d=\"M9 8h6M9 12h6M9 16h2\"></path><circle id=\"nuqta\" cx=\"15\" cy=\"16\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"></circle>", "bill": "<path id=\"sheet\" d=\"M7 2.5h10a2 2 0 0 1 2 2V13a2 2 0 0 0 0 4v2.5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V17a2 2 0 0 0 0-4V4.5a2 2 0 0 1 2-2z\"/>\n  <path id=\"lines\" d=\"M8.5 7h7M10 10.5h4\"/>\n  <path id=\"due\" d=\"M9 15h.01M12 15h.01M15 15h.01\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"18.6\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"/>", "upload": "<path id=\"tray\" d=\"M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3\"></path><path id=\"arrow\" d=\"M12 3v8M7 8l5-5 5 5\"></path><circle id=\"nuqta\" cx=\"12\" cy=\"15\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"></circle>", "attach": "<path d=\"M20 11.5l-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15 7\"/>\n  <circle id=\"nuqta\" cx=\"19.5\" cy=\"4.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>", "file": "<path id=\"page\" d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z\"></path><path id=\"corner\" d=\"M14 3v5h5\"></path><circle id=\"nuqta\" cx=\"12\" cy=\"14.5\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"></circle>", "share": "<path id=\"box\" d=\"M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2\"></path><path id=\"arrow\" d=\"M12 3v11M8 7l4-4 4 4\"></path><circle id=\"nuqta\" cx=\"12\" cy=\"17.6\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"></circle>", "check": "<path id=\"long-stroke\" d=\"M8.5 16.5L19 6\"/><circle id=\"nuqta\" cx=\"5\" cy=\"13\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "keypad": "<rect id=\"body\" x=\"3\" y=\"1.5\" width=\"18\" height=\"21\" rx=\"3\"/>\n  <path id=\"keys\" d=\"M8 6.5h.01M12 6.5h.01M16 6.5h.01M8 11h.01M12 11h.01M16 11h.01M8 15.5h.01M12 15.5h.01M16 15.5h.01\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"19\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>", "income": "<path d=\"M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6M12 6v16\"></path><circle id=\"nuqta\" cx=\"12\" cy=\"2.8\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"></circle>", "expense": "<path d=\"M5 12h10\"></path><circle id=\"nuqta\" cx=\"19\" cy=\"12\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"></circle>", "people": "<g id=\"head-1\"><circle cx=\"9\" cy=\"8\" r=\"3.5\"></circle><path d=\"M3 20a6 6 0 0 1 12 0\"></path></g><g id=\"head-2\"><circle id=\"nuqta\" cx=\"17.5\" cy=\"9\" r=\"2.2\" fill=\"currentColor\" stroke=\"none\"></circle><path d=\"M17.5 14a4.5 4.5 0 0 1 4 6\"></path></g>", "special": "<path id=\"star\" d=\"M12 7.5Q13 13.2 18.5 14.5Q13 15.8 12 21.5Q11 15.8 5.5 14.5Q11 13.2 12 7.5Z\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"3.2\" r=\"1.8\" fill=\"currentColor\" stroke=\"none\"/>", "books-check": "<path id=\"slip-back\" d=\"M14 7V4.5A1.5 1.5 0 0 0 12.5 3h-8A1.5 1.5 0 0 0 3 4.5V17l1.75-1.2L6.5 17l1.75-1.2L10 17\"/><g id=\"slip-front\"><path d=\"M10 7h11v14l-1.83-1.2L17.33 21l-1.83-1.2L13.67 21l-1.84-1.2L10 21z\"/><path d=\"M13.5 10.5h4\"/></g><g id=\"tick\"><path d=\"M15 17.5l3.5-4\"/><circle cx=\"13\" cy=\"15.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/></g>", "email-in": "<rect id=\"envelope\" x=\"6\" y=\"4\" width=\"12\" height=\"9\" rx=\"2.5\"></rect><path id=\"flap\" d=\"M6.8 5.3L12 9l5.2-3.7\"></path><path id=\"tray\" d=\"M3 11v7a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-7\"></path><circle id=\"nuqta\" cx=\"12\" cy=\"17.2\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"></circle>", "close": "<path id=\"stroke-1\" d=\"M6 6l12 12\"/><path id=\"stroke-2\" d=\"M18 6l-4.5 4.5\"/><circle id=\"nuqta\" cx=\"7.5\" cy=\"16.5\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "info": "<circle id=\"circle\" cx=\"12\" cy=\"12\" r=\"9\"></circle><path id=\"mark\" d=\"M12 11v5.5\"></path><circle id=\"nuqta\" cx=\"12\" cy=\"7.5\" r=\"1.5\" fill=\"currentColor\" stroke=\"none\"></circle>", "convert": "<path d=\"M3 10a9 9 0 0 1 16.5-3.5M21 14a9 9 0 0 1-16.5 3.5M20 3v4h-4M4 21v-4h4\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"12\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/>", "trip": "<rect id=\"body\" x=\"5\" y=\"7\" width=\"14\" height=\"13\" rx=\"2.5\"/>\n  <path id=\"handle\" d=\"M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"13.5\" r=\"1.6\" fill=\"currentColor\" stroke=\"none\"/>", "settings": "<path id=\"teeth\" d=\"M10.43 5.18L10.68 2.59L13.32 2.59L13.57 5.18A7 7 0 0 1 15.71 6.06L17.72 4.41L19.59 6.28L17.94 8.29A7 7 0 0 1 18.82 10.43L21.41 10.68L21.41 13.32L18.82 13.57A7 7 0 0 1 17.94 15.71L19.59 17.72L17.72 19.59L15.71 17.94A7 7 0 0 1 13.57 18.82L13.32 21.41L10.68 21.41L10.43 18.82A7 7 0 0 1 8.29 17.94L6.28 19.59L4.41 17.72L6.06 15.71A7 7 0 0 1 5.18 13.57L2.59 13.32L2.59 10.68L5.18 10.43A7 7 0 0 1 6.06 8.29L4.41 6.28L6.28 4.41L8.29 6.06A7 7 0 0 1 10.43 5.18Z\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"12\" r=\"2.4\" fill=\"currentColor\" stroke=\"none\"/>", "account": "<circle id=\"circle\" cx=\"12\" cy=\"12\" r=\"9\"/><path id=\"shoulders\" d=\"M7.2 18.3a5.5 5 0 0 1 9.6 0\"/><circle id=\"nuqta\" cx=\"12\" cy=\"9.5\" r=\"2.4\" fill=\"currentColor\" stroke=\"none\"/>", "person": "<circle id=\"nuqta\" cx=\"12\" cy=\"7.5\" r=\"3.2\" fill=\"currentColor\" stroke=\"none\"></circle><path d=\"M5 20.5a7 7 0 0 1 14 0\"></path>", "grid": "<rect id=\"sq-1\" x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"></rect><rect id=\"sq-2\" x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"2\"></rect><rect id=\"sq-3\" x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"2\"></rect><circle id=\"nuqta\" cx=\"17.5\" cy=\"17.5\" r=\"2.6\" fill=\"currentColor\" stroke=\"none\"></circle>", "overflow": "<circle cx=\"12\" cy=\"5\" r=\"1\"/>\n  <circle id=\"nuqta\" cx=\"12\" cy=\"12\" r=\"1.8\" fill=\"currentColor\" stroke=\"none\"/>\n  <circle cx=\"12\" cy=\"19\" r=\"1\"/>"};
+var HEAD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+function ico(n, c) { return '<span class="ico ' + (c || '') + '">' + HEAD + ICONS[n] + '</svg></span>'; }
+
+var lang = 'ar';
+try { lang = localStorage.getItem('mut1534-lang') || 'ar'; } catch (e) {}
+var pick = { exp: 'A', inc: 'A' };
+
+/* App words: existing strings from app_ar.arb / app_en.arb only. No new Arabic. */
+var W = {
+  ar: { prof:'استوديو رنا', exp:'المصاريف', inc:'الدخل', cus:'الزبائن', more:'المزيد', toReview:'للمراجعة', all:'الكل', receipts:'إيصالات',
+    bills:'فواتير', needsReceipt:'ينقصها إيصال', scan:'امسح إيصالًا', photo:'اختر صورة', booksFix:'3 للتصحيح', books:'فحص الدفاتر',
+    owed:'المستحق', received:'المستلَم', issue:'إصدار مستند', toIssue:'للإصدار', docs:'المستندات', fromSys:'من نظامك',
+    recPay:'تسجيل دفعة', newOwed:'مستحق جديد', issueS:'إصدار', ledger:'بطاقة الحساب', details:'التفاصيل', balance:'الرصيد',
+    sendSt:'إرسال كشف حساب', exch:'صرف العملات', groups:'المجموعات', exchLine:'سجّل صرف عملة بسعر البنك', grpLine:'اجمع مصاريف رحلة أو مشروع في مكان واحد',
+    savesTo:'يُحفظ في «استوديو رنا»', lands:'يصل إلى «للمراجعة».', forward:'أعِد توجيهها فقط.', copy:'نسخ', over:'متأخر', due:'مستحق',
+    getStarted:'ابدأ', gsProg:'1 من 5 مكتمل', addCust:'أضف زبونًا', invDet:'تفاصيل الفوترة', talk:'تتحدث مع متابعة؟', tryV:'جرّب', later:'لاحقًا',
+    expense:'مصروف', receipt:'إيصال', save:'حفظ', chooseR:'اختر إيصالًا', chooseInc:'اختر دخلًا', mon:'كانون الأول', filed:'مُسجَّل', addSt:'إضافة كشف' },
+  en: { prof:'Rana Studio', exp:'Expenses', inc:'Income', cus:'Customers', more:'More', toReview:'To review', all:'All', receipts:'Receipts',
+    bills:'Bills', needsReceipt:'Needs receipt', scan:'Scan a receipt', photo:'Choose photo', booksFix:'3 to fix', books:'Books check',
+    owed:'Owed', received:'Received', issue:'Issue a document', toIssue:'To issue', docs:'Documents', fromSys:'From your system',
+    recPay:'Record payment', newOwed:'New Owed', issueS:'Issue', ledger:'Ledger card', details:'Details', balance:'Balance',
+    sendSt:'Send statement', exch:'Currency exchange', groups:'Groups', exchLine:'Log a currency trade at the bank’s rate', grpLine:'Keep a trip’s or a project’s spending together',
+    savesTo:'Saves to Rana Studio', lands:'Lands in To review.', forward:'Just forward.', copy:'Copy', over:'Overdue', due:'Due',
+    getStarted:'Get started', gsProg:'1 of 5 done', addCust:'Add a customer', invDet:'Invoicing details', talk:'Talk to MTB3A?', tryV:'Try', later:'Later',
+    expense:'Expense', receipt:'Receipt', save:'Save', chooseR:'Choose a receipt', chooseInc:'Choose an entry', mon:'December', filed:'Filed', addSt:'Add statement' }
+};
+var D = {
+  ar: { r:[['محطة دلك','₪220'],['مكتبة الشروق','₪148'],['بيزك','₪89'],['مطبعة الأمل','₪640']],
+        i:[['شركة النور','₪3,400','over'],['مطعم الحارة','₪1,200','due'],['عيادة سلام','₪850','due']],
+        c:'شركة النور', cb:'₪3,400' },
+  en: { r:[['Delek fuel','₪220'],['Al-Shorouk Books','₪148'],['Bezeq','₪89'],['Al-Amal Print','₪640']],
+        i:[['Al-Nour Co.','₪3,400','over'],['Hara Restaurant','₪1,200','due'],['Salam Clinic','₪850','due']],
+        c:'Al-Nour Co.', cb:'₪3,400' }
+};
+
+/* Page prose (en / ar). */
+var P = {
+  en: {
+    h1:'Phone and iPad clutter audit', meta:'MUT-1534 · epic MUT-1530 · read from mutaba3a-flutter mac-main 3d3421d4 (MUT-1531, 1532, 1533, 1535, 1536 in) · 9 Dec 2026',
+    lang:'Language', theme:'Theme',
+    lead:['Every phone and iPad screen was read in code as it is on main now. For each one, the table counts what sits above the content and competes for attention: chips, rows of controls, banners and cards, counts, and secondary actions. It also counts sentences that explain how the app works.',
+          'Six screens need a change, listed below in order. Two of them have a real layout choice (Expenses and Income), so they come with three alternatives. The other four get one proposal each. Reports, Groups, Customers list, Bills, Settings and Ways to log are light already and stay as they are.',
+          'Struck-through text in the wireframes is what goes. Wireframes use only words the app already has, in Arabic and English, so nothing here needs new copy.'],
+    evH:'Evidence: what competes on each screen',
+    evCols:['Screen','Competing above content','Actionable','Informational','Explainer sentences','Verdict'],
+    findH:'Ranked changes',
+    prob:'Problem', prop:'Proposal', phone:'iPhone', pad:'iPad',
+    notMine:'Noted, not in this audit',
+    pickH:'What Basel picks'
+  },
+  ar: {
+    h1:'تدقيق ازدحام شاشات الهاتف والآيباد', meta:'MUT-1534 · الملحمة MUT-1530 · مقروء من mutaba3a-flutter mac-main 3d3421d4 (فيه MUT-1531 و1532 و1533 و1535 و1536) · 9 كانون الأول 2026',
+    lang:'اللغة', theme:'المظهر',
+    lead:['قُرئت كل شاشة في الهاتف والآيباد من الكود كما هي اليوم على main. لكل شاشة يعدّ الجدول ما يقف فوق المحتوى ويتنافس على الانتباه: الشرائح، وصفوف الأدوات، واللافتات والبطاقات، والأعداد، والأفعال الثانوية، والجمل التي تشرح كيف يعمل التطبيق.',
+          'ست شاشات تحتاج إلى تغيير، مرتّبة أدناه. اثنتان منها (المصاريف والدخل) فيهما خيار تخطيط حقيقي، فلكل منهما ثلاثة بدائل. الأربع الباقية لكل منها اقتراح واحد. التقارير والمجموعات وقائمة الزبائن وفواتير الموردين والإعدادات وطرق التسجيل خفيفة أصلًا وتبقى كما هي.',
+          'النص المشطوب في الرسوم هو ما يُحذف. لا تستعمل الرسوم إلا كلمات موجودة في التطبيق، بالعربية والإنجليزية، فلا شيء هنا يحتاج إلى نص جديد.'],
+    evH:'الأدلة: ما يتنافس في كل شاشة',
+    evCols:['الشاشة','ما يتنافس فوق المحتوى','قابل للنقر','للمعلومة','جمل شرح','الحكم'],
+    findH:'التغييرات مرتّبة',
+    prob:'المشكلة', prop:'الاقتراح', phone:'آيفون', pad:'آيباد',
+    notMine:'ملاحظ، وليس ضمن هذا التدقيق',
+    pickH:'ما يختاره باسل'
+  }
+};
+
+/* Evidence rows: [screen, competing, actionable, info, explainers, heat, verdict] (en; ar below) */
+var EV = {
+  en: [
+    ['Expenses (business, all states on)','14 regions; up to 9 above the first receipt: Add statement, profile chip, email card, books-check banner, books-check strip, 2-way segment, Bills, Needs receipt, review progress; ScanBar with usage and "Saves to" lines','8+','5','2',3,'Change (1)'],
+    ['Income (issuing, with invoice inbox)','9 above the list: title, profile chip, Issue button, 6 chips in one scrolling strip (3 filters + 3 links that look the same)','8','1','0',3,'Change (2)'],
+    ['Customer detail','9: title, ⋯ menu, 3 equal buttons (Issue greyed out when not issuing), 2 tabs, a card titled the same as its tab, balance; plus Apply and a currency switch when they apply','7','3','0',2,'Change (3)'],
+    ['Capture (idle, new business)','18 outside the keypad, plus the Get started card (title, progress, up to 6 rows, close) and the voice card (3) stacked above the amount','17','2','0',2,'Change (4)'],
+    ['More sheet','Title + 2 rows, each with a subtitle that explains the row','2','1','2',2,'Change (5)'],
+    ['Settings screens','Invoicing setup ~8, Two-step sign-in ~6, Accountant access 7, Passkeys 1-3, Notifications 2, Profile page Malafat promo 1','varies','varies','~27',2,'Change (6), copy only'],
+    ['Entries feed (What you logged)','Up to 12 before the first day: promo, offline, month total card, 6 count strips, VAT card, trip row','9','3','1',3,'MUT-1554 (not mine)'],
+    ['Customers list','Search + 2 sort chips','3','1','0',1,'Keep'],
+    ['Reports','Period control, arrows, hero, profile rows, owed row','8','5','0 (3 conditional)',1,'Keep'],
+    ['Groups / group','+ button, rows with status; group: dates, headline, currency switch','3-5','3','1 (empty state)',1,'Keep'],
+    ['Bills, Needs receipt, To issue, Documents','One job each, sections and one action per row','1-2 per row','2','0',1,'Keep'],
+    ['Account / Settings / Ways to log','Rows only; iPad opens list + profile page','6-19','5','0',1,'Keep']
+  ],
+  ar: [
+    ['المصاريف (ملف أعمال، كل الحالات ظاهرة)','14 منطقة؛ حتى 9 فوق أول إيصال: إضافة كشف، رقاقة الملف، بطاقة البريد، لافتة فحص الدفاتر، شريط فحص الدفاتر، مفتاح بقسمين، فواتير، ينقصها إيصال، تقدّم المراجعة؛ ثم شريط المسح مع سطر الاستعمال وسطر «يُحفظ في»','8+','5','2',3,'تغيير (1)'],
+    ['الدخل (ملف يُصدر، مع صندوق الفواتير)','9 فوق القائمة: العنوان، رقاقة الملف، زر الإصدار، 6 شرائح في شريط واحد (3 مرشّحات و3 روابط بالشكل نفسه)','8','1','0',3,'تغيير (2)'],
+    ['صفحة الزبون','9: العنوان، قائمة ⋯، 3 أزرار متساوية (الإصدار باهت حين لا يُصدر الملف)، تبويبان، بطاقة عنوانها مثل تبويبها، الرصيد؛ وزر التخصيص ومفتاح العملة حين ينطبقان','7','3','0',2,'تغيير (3)'],
+    ['التسجيل (خامل، ملف أعمال جديد)','18 خارج لوحة الأرقام، وفوق المبلغ بطاقة «ابدأ» (عنوان، تقدّم، حتى 6 صفوف، إغلاق) وبطاقة الصوت (3)','17','2','0',2,'تغيير (4)'],
+    ['لوحة المزيد','عنوان وصفّان، تحت كل صف جملة تشرحه','2','1','2',2,'تغيير (5)'],
+    ['شاشات الإعدادات','إعداد الإصدار ~8، الدخول بخطوتين ~6، وصول المحاسب 7، مفاتيح المرور 1-3، الإشعارات 2، بطاقة Malafat في صفحة الملف 1','متفاوت','متفاوت','~27',2,'تغيير (6)، نص فقط'],
+    ['ما سجّلته','حتى 12 قبل أول يوم: تنبيه، عدم اتصال، بطاقة مجموع الشهر، 6 أشرطة أعداد، بطاقة الضريبة، صف الرحلة','9','3','1',3,'MUT-1554 (ليس لي)'],
+    ['قائمة الزبائن','بحث وشريحتا ترتيب','3','1','0',1,'تبقى'],
+    ['التقارير','الفترة، الأسهم، الرقم الرئيسي، صفوف الملفات، صف المستحق','8','5','0 (3 مشروطة)',1,'تبقى'],
+    ['المجموعات / المجموعة','زر +، صفوف بحالتها؛ المجموعة: التواريخ، العنوان، مفتاح العملة','3-5','3','1 (حالة فارغة)',1,'تبقى'],
+    ['فواتير الموردين، ينقصها إيصال، للإصدار، المستندات','لكل منها مهمة واحدة، أقسام وفعل واحد لكل صف','1-2 لكل صف','2','0',1,'تبقى'],
+    ['الحساب / الإعدادات / طرق التسجيل','صفوف فقط؛ الآيباد يفتح القائمة مع صفحة الملف','6-19','5','0',1,'تبقى']
+  ]
+};
+
+/* ---------- wireframe building blocks ---------- */
+function L() { return W[lang]; }
+function dir() { return lang === 'ar' ? 'rtl' : 'ltr'; }
+function topbar(title, opts) {
+  opts = opts || {};
+  var w = L();
+  return '<div class="sb"></div><div class="tb">' + (opts.noBack ? '' : '<span class="ib">' + ico('back', 'mir') + '</span>') +
+    '<span class="t">' + title + '</span><span class="sp"></span>' + (opts.extra || '') +
+    (opts.noChip ? '' : '<span class="pchip glass"><span class="dot"></span><span class="nm">' + w.prof + '</span>' + ico('expand', 's16') + '</span>') + '</div>';
+}
+function phone(inner) { return '<div class="dev phone" dir="' + dir() + '">' + inner + '</div>'; }
+function pad(list, det) { return '<div class="dev pad" dir="' + dir() + '"><div class="pane list">' + list + '</div><div class="pane det">' + det + '</div></div>'; }
+function cut(s) { return '<span class="cut">' + s + '</span>'; }
+function rlist(sel, n) {
+  var r = D[lang].r.slice(0, n || 4), w = L();
+  return '<div class="list">' + r.map(function (x, i) {
+    return '<div class="li' + (sel && i === 0 ? ' sel' : '') + '">' + ico('receipt', 's16') + '<span class="sp">' + x[0] + '<div class="s">' + (i < 2 ? '' : w.filed) + '</div></span>' +
+      (i < 2 ? '<span class="tag2 rev">' + w.toReview + '</span>' : '') + '<span class="a">' + x[1] + '</span></div>';
+  }).join('') + '</div>';
+}
+function ilist(sel) {
+  var w = L();
+  return '<div class="list">' + D[lang].i.map(function (x, i) {
+    return '<div class="li' + (sel && i === 0 ? ' sel' : '') + '"><span class="sp">' + x[0] + '</span><span class="tag2 ' + x[2] + '">' + w[x[2]] + '</span><span class="a">' + x[1] + '</span></div>';
+  }).join('') + '</div>';
+}
+function scanBar(lean) {
+  var w = L();
+  return '<div class="bottom">' + (lean ? '' : '<div class="sectl" style="text-align:center">' + cut(w.savesTo) + '</div>') +
+    '<div class="row2"><div class="btn fill">' + ico('receipt', 's16') + w.scan + '</div><div class="btn out">' + ico('upload', 's16') + w.photo + '</div></div></div>';
+}
+
+/* ---------- 1. Expenses ---------- */
+var EXP = {
+  now: function () {
+    var w = L();
+    return phone(topbar(w.exp, { extra: '<span class="ib">' + ico('file') + '</span>' }) + '<div class="body">' +
+      '<div class="card">' + ico('email-in', 's16') + ' <b>' + w.forward + '</b><div class="s">rana@in.mtb3a.com · ' + w.copy + '</div><div class="s">' + cut(w.lands) + '</div></div>' +
+      '<div class="strip warn">' + ico('books-check', 's16') + '<span class="sp">4 · 3</span><b>›</b></div>' +
+      '<div class="strip lav">' + ico('books-check', 's16') + '<span class="sp">' + w.booksFix + '</span>' + ico('chevron', 's14 mir') + '</div>' +
+      '<div class="segc"><span>' + w.receipts + '</span><span class="on">' + w.toReview + ' · 2</span></div>' +
+      '<div class="chips"><span class="chip link">' + w.bills + '</span><span class="chip link">' + w.needsReceipt + '</span></div>' +
+      rlist(false, 2) + '</div>' + scanBar(false));
+  },
+  A: function (ipad) {
+    var w = L();
+    var head = '<div class="chips"><span class="chip on">' + w.toReview + ' <span class="cnt">2</span></span><span class="chip">' + w.all + '</span><span class="chip">' + w.bills + '</span><span class="chip">' + w.needsReceipt + ' <span class="cnt">1</span></span></div>' +
+      '<div class="strip lav">' + ico('books-check', 's16') + '<span class="sp">' + w.books + ' · ' + w.booksFix + '</span>' + ico('chevron', 's14 mir') + '</div>';
+    if (ipad) return pad(topbar(w.exp, { extra: '<span class="ib">' + ico('file') + '</span>', noChip: true }) + '<div class="body">' + head + rlist(true, 3) + '</div>' + scanBar(true),
+      topbar('', { noBack: true }) + '<div class="empty">' + D[lang].r[0][0] + ' · ' + D[lang].r[0][1] + '</div>');
+    return phone(topbar(w.exp, { extra: '<span class="ib">' + ico('file') + '</span>' }) + '<div class="body">' + head + rlist(false, 4) + '</div>' + scanBar(true));
+  },
+  B: function (ipad) {
+    var w = L();
+    var block = '<div class="list"><div class="li">' + ico('receipt', 's16') + '<span class="sp">' + w.toReview + '</span><span class="cnt">2</span>' + ico('chevron', 's14 mir') + '</div>' +
+      '<div class="li">' + ico('books-check', 's16') + '<span class="sp">' + w.books + '</span><span class="cnt">3</span>' + ico('chevron', 's14 mir') + '</div>' +
+      '<div class="li">' + ico('attach', 's16') + '<span class="sp">' + w.needsReceipt + '</span><span class="cnt">1</span>' + ico('chevron', 's14 mir') + '</div>' +
+      '<div class="li">' + ico('bill', 's16') + '<span class="sp">' + w.bills + '</span>' + ico('chevron', 's14 mir') + '</div></div><div class="sectl">' + w.all + '</div>';
+    if (ipad) return pad(topbar(w.exp, { noChip: true }) + '<div class="body">' + block + rlist(false, 1) + '</div>' + scanBar(true),
+      topbar('', { noBack: true }) + '<div class="body"><div class="sectl">' + w.toReview + '</div>' + rlist(true, 2) + '</div>');
+    return phone(topbar(w.exp) + '<div class="body">' + block + rlist(false, 2) + '</div>' + scanBar(true));
+  },
+  C: function (ipad) {
+    var w = L();
+    var head = '<div class="segc"><span class="on">' + w.toReview + ' · 2</span><span>' + w.all + '</span></div>';
+    var tail = '<div class="sectl">&nbsp;</div><div class="list"><div class="li">' + ico('books-check', 's16') + '<span class="sp">' + w.books + '</span><span class="cnt">3</span>' + ico('chevron', 's14 mir') + '</div>' +
+      '<div class="li">' + ico('attach', 's16') + '<span class="sp">' + w.needsReceipt + '</span><span class="cnt">1</span>' + ico('chevron', 's14 mir') + '</div>' +
+      '<div class="li">' + ico('bill', 's16') + '<span class="sp">' + w.bills + '</span>' + ico('chevron', 's14 mir') + '</div></div>';
+    if (ipad) return pad(topbar(w.exp, { noChip: true }) + '<div class="body">' + head + rlist(true, 2) + tail + '</div>' + scanBar(true),
+      topbar('', { noBack: true }) + '<div class="empty">' + D[lang].r[0][0] + ' · ' + D[lang].r[0][1] + '</div>');
+    return phone(topbar(w.exp) + '<div class="body">' + head + rlist(false, 2) + tail + '</div>' + scanBar(true));
+  }
+};
+
+/* ---------- 2. Income ---------- */
+var INC = {
+  now: function () {
+    var w = L();
+    return phone(topbar(w.inc) + '<div class="body"><div class="btn fill">' + w.issue + '</div>' +
+      '<div class="chips"><span class="chip on">' + w.owed + '</span><span class="chip">' + w.received + '</span><span class="chip">' + w.all + '</span><span class="chip">' + w.toIssue + '</span><span class="chip">' + w.docs + '</span><span class="chip">' + w.fromSys + ' · 3</span></div>' +
+      ilist(false) + '</div>');
+  },
+  A: function (ipad) {
+    var w = L();
+    var head = '<div class="btn fill">' + w.issue + '</div><div class="segc"><span class="on">' + w.owed + '</span><span>' + w.received + '</span><span>' + w.all + '</span></div>' +
+      '<div class="chips"><span class="chip link">' + w.toIssue + ' <span class="cnt">2</span>' + ico('chevron', 's14 mir') + '</span><span class="chip link">' + w.docs + ico('chevron', 's14 mir') + '</span><span class="chip link">' + w.fromSys + ' <span class="cnt">3</span>' + ico('chevron', 's14 mir') + '</span></div>';
+    if (ipad) return pad(topbar(w.inc, { noChip: true }) + '<div class="body">' + head + ilist(true) + '</div>', incDetail());
+    return phone(topbar(w.inc) + '<div class="body">' + head + ilist(false) + '</div>');
+  },
+  B: function (ipad) {
+    var w = L();
+    var head = '<div class="btn fill">' + w.issue + '</div><div class="list">' +
+      '<div class="li"><span class="sp">' + w.toIssue + '</span><span class="cnt">2</span>' + ico('chevron', 's14 mir') + '</div>' +
+      '<div class="li"><span class="sp">' + w.docs + '</span>' + ico('chevron', 's14 mir') + '</div>' +
+      '<div class="li"><span class="sp">' + w.fromSys + '</span><span class="cnt">3</span>' + ico('chevron', 's14 mir') + '</div></div>' +
+      '<div class="chips"><span class="chip on">' + w.owed + '</span><span class="chip">' + w.received + '</span><span class="chip">' + w.all + '</span></div>';
+    if (ipad) return pad(topbar(w.inc, { noChip: true }) + '<div class="body">' + head + ilist(true) + '</div>', incDetail());
+    return phone(topbar(w.inc) + '<div class="body">' + head + ilist(false) + '</div>');
+  },
+  C: function (ipad) {
+    var w = L();
+    var head = '<div class="row2"><div class="btn fill">' + w.issue + '</div><div class="btn tonal" style="flex:.6">' + w.docs + '</div></div>' +
+      '<div class="chips"><span class="chip on">' + w.owed + '</span><span class="chip">' + w.received + '</span><span class="chip">' + w.all + '</span><span class="chip link">' + w.toIssue + ' <span class="cnt">2</span></span><span class="chip link">' + w.fromSys + ' <span class="cnt">3</span></span></div>';
+    if (ipad) return pad(topbar(w.inc, { noChip: true }) + '<div class="body">' + head + ilist(true) + '</div>', incDetail());
+    return phone(topbar(w.inc) + '<div class="body">' + head + ilist(false) + '</div>');
+  }
+};
+function incDetail() {
+  var w = L(), x = D[lang].i[0];
+  return topbar('', { noBack: true }) + '<div class="body"><b style="font-size:15px">' + x[0] + '</b><div class="bal">' + x[1] + '</div><span class="tag2 over" style="align-self:flex-start">' + w.over + '</span>' +
+    '<div class="row2"><div class="btn fill">' + w.recPay + '</div><div class="btn tonal">' + w.issueS + '</div></div></div>';
+}
+
+/* ---------- 3. Customer detail ---------- */
+function customer(state, ipad) {
+  var w = L(), c = D[lang].c, now = state === 'now';
+  var bar = now ? '<div class="row2"><div class="btn fill">' + w.recPay + '</div><div class="btn out">' + w.newOwed + '</div><div class="btn out dis">' + w.issueS + '</div></div>'
+                : '<div class="row2"><div class="btn fill">' + w.recPay + '</div><div class="btn out">' + w.newOwed + '</div></div>';
+  var tabs = '<div class="segc"><span class="on">' + w.ledger + '</span><span>' + w.details + '</span></div>';
+  var card = '<div class="card">' + (now ? '<b>' + cut(w.ledger) + '</b><br>' : '') + '<span class="s">' + w.balance + '</span><div class="bal">' + D[lang].cb + '</div>' +
+    '<div class="li" style="padding:6px 0"><span class="sp s">02/12</span><span class="a">+₪1,200</span></div><div class="li" style="padding:6px 0"><span class="sp s">18/11</span><span class="a">+₪2,200</span></div></div>';
+  var extra = now ? '<span class="ib">' + ico('overflow') + '</span>' : '<span class="ib" title="' + w.sendSt + '">' + ico('share') + '</span>';
+  var inner = topbar(c, { extra: extra, noChip: true, noBack: !!ipad }) + '<div class="body">' + bar + tabs + card + '</div>';
+  if (ipad) {
+    var cl = '<div class="list">' + D[lang].i.map(function (x, i) { return '<div class="li' + (i === 0 ? ' sel' : '') + '"><span class="sp">' + x[0] + '<div class="s">' + x[1] + '</div></span></div>'; }).join('') + '</div>';
+    return pad(topbar(w.cus, { noChip: true }) + '<div class="body">' + cl + '</div>', inner);
+  }
+  return phone(inner);
+}
+
+/* ---------- 4. Capture idle ---------- */
+function capture(state, ipad) {
+  var w = L(), now = state === 'now';
+  var gs = '<div class="card" style="margin:0 12px"><b>' + w.getStarted + '</b> <span class="s">' + w.gsProg + '</span>' +
+    '<div class="li" style="padding:4px 0;min-height:30px">' + w.addCust + '</div><div class="li" style="padding:4px 0;min-height:30px">' + w.invDet + '</div></div>';
+  var voice = '<div class="card" style="margin:6px 12px 0;display:flex;gap:8px;align-items:center"><span style="flex:1">' + w.talk + '</span><span class="chip">' + w.later + '</span><span class="chip on">' + w.tryV + '</span></div>';
+  var cards = now ? gs + voice : gs;
+  var core = '<div class="sb"></div><div class="tb"><span class="ib">' + ico('account') + '</span><span class="sp"></span><span class="pchip glass"><span class="dot"></span><span class="nm">' + w.prof + '</span>' + ico('expand', 's16') + '</span></div>' +
+    cards + '<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px;align-items:center"><div class="segc" style="width:170px"><span class="on">' + w.expense + '</span><span>' + w.receipt + '</span></div><div class="amount">₪0</div></div>' +
+    '<div class="chips" style="padding:0 12px 6px"><span class="chip">' + (lang === 'ar' ? 'وقود' : 'Fuel') + '</span><span class="chip">' + w.all + '…</span></div>' +
+    '<div style="padding:0 18px 4px"><div class="btn fill">' + w.save + '</div></div>' +
+    '<div class="keys">' + '123456789.0'.split('').map(function (k) { return '<span>' + k + '</span>'; }).join('') + '<span>' + ico('back', 's16') + '</span></div>' +
+    '<div class="navbar glass"><span>' + ico('income', 's16') + w.inc + '</span><span>' + ico('expense', 's16') + w.exp + '</span><span class="on">' + ico('keypad') + '</span><span>' + ico('people', 's16') + w.cus + '</span><span>' + ico('special', 's16') + w.more + '</span></div>';
+  return phone(core);
+}
+
+/* ---------- 5. More sheet ---------- */
+function more(state) {
+  var w = L(), now = state === 'now';
+  function row(i, t, l) { return '<div class="li" style="border:0">' + ico(i) + '<span class="sp"><b>' + t + '</b>' + (now ? '<div class="s">' + cut(l) + '</div>' : '') + '</span>' + ico('chevron', 's14 mir') + '</div>'; }
+  return phone('<div class="sb"></div><div class="empty"></div><div class="scrim"></div><div class="sheet"><div class="grab"></div><b style="font-size:17px">' + w.more + '</b>' +
+    row('convert', w.exch, w.exchLine) + row('trip', w.groups, w.grpLine) + '</div>');
+}
+
+/* ---------- findings ---------- */
+var F = {
+  en: [
+    { id:'exp', title:'Expenses: one row of chips, one attention slot', size:'M · Sonnet',
+      prob:['Up to 9 things sit above the first receipt on a business profile: Add statement, the profile chip with counts, the email-in card or strip, a Books check banner and a Books check strip at the same time, a 2-way segment (Receipts | To review), the Bills and Needs receipt chips, and review progress.',
+            'The bottom bar repeats the profile ("Saves to Rana Studio") that the top-bar chip already shows, and adds the scan-usage line.',
+            'The email card explains itself ("Lands in To review."), which the minimal-copy rule rules out.',
+            'It also differs from your Bar Pages pick (All · To review · Bills · Receipts · Needs receipt): the build kept the old segment and added link chips beside it.',
+            'iPad: all of this sits in a 300pt list pane, so the chips scroll sideways.'],
+      alts:{ A:['One chip row','Your Bar Pages chips in one row: To review (count) · All · Bills · Needs receipt (count). One slot under it shows the most urgent thing only: Books check to fix, then held email, then the monthly cap. The email-in card leaves the page (it lives in Ways to log, and the empty To review keeps the address with Copy). Scan bar: Scan and Choose photo only; the usage line shows from 90%.'],
+             B:['Needs-you rows','No chips. A grouped block of rows with counts (To review, Books check, Needs receipt, Bills), each opening its list, then All. The block hides rows at zero. Clear on a phone, but it pushes the receipts down and adds a step to reach To review.'],
+             C:['Two tabs, places at the end','A 2-way segment (To review | All) stays alone at the top. Books check, Needs receipt and Bills move to rows at the end of the list. The lightest top, but Bills and Needs receipt become hard to find.'] },
+      rec:'Recommended: A. It is the chip row you already drew in Bar Pages, it removes 5 of the 9 things above the list, and nothing loses its door.' },
+    { id:'inc', title:'Income: filters and places stop looking the same', size:'S · Sonnet',
+      prob:['6 chips share one scrolling strip: 3 filter the list (Owed, Received, All) and 3 open other pages (To issue, Documents, From your system), all in the same style. A tap on To issue looks like a filter and leaves the page.',
+            'The full-width Issue button sits above all of it.',
+            'iPad: Income is the only bar page with no list | detail split. A row still opens a sheet over a wide empty list.'],
+      alts:{ A:['Segment + place chips','Owed · Received · All become a segment. Under it, the three places are outlined chips with › and a count only where something waits. Issue stays the filled button at the top.'],
+             B:['Place rows','The three places become a grouped block of rows under Issue, then the filter chips. Very clear, but it takes about 130pt before the first owed row.'],
+             C:['Documents beside Issue','Issue and Documents share the top row. The chip row keeps the 3 filters plus To issue and From your system, shown only when something waits (From your system stays while the inbox exists).'] },
+      ipad:'All three on iPad: list | detail like Customers and Expenses; the pane shows the receivable with Record payment and Issue.',
+      rec:'Recommended: A. It keeps your Bar Pages order and words and only separates the two kinds, so the change is small and the default row drops from 6 equal chips to 3 + 3 that look different.' },
+    { id:'cus', title:'Customer detail: hide what can’t be used, drop the doubled title', size:'S · Sonnet',
+      prob:['Three equal buttons, and Issue is greyed out on every profile that doesn’t issue.',
+            'The Ledger card tab holds a card titled Ledger card.',
+            'Send statement hides in a ⋯ menu, the pattern MUT-1533 removed from Capture.'],
+      one:'Record payment (filled) and New Owed only; Issue shows only where the profile issues (hidden, not greyed). The card loses its title. Send statement becomes a share button in the top bar (share icon from our set). iPad: same detail in the pane.',
+      rec:'One proposal: there is no real layout choice here.' },
+    { id:'cap', title:'Capture: one card at most above the amount', size:'S · Sonnet',
+      prob:['On a new account the Get started card (title, progress, up to 6 rows, close) and the voice card (question, Later, Try) can stack above the amount at the same time, pushing the amount down on an SE.',
+            'Get started is already on Account as a hub, so the Capture card repeats it.'],
+      one:'At most one card on Capture. Get started wins until the first entry is saved; after that it lives on Account only and the voice card can take the slot. Nothing else on Capture changes (the Expense | Receipt segment and the kind word under the amount are your 2026-11-20 decisions and are not reopened).',
+      rec:'One proposal.' },
+    { id:'more', title:'More: remove the two explainer lines', size:'S · Sonnet',
+      prob:['Each row has a sentence that explains it ("Log a currency trade at the bank’s rate", "Keep a trip’s or a project’s spending together"). The minimal-copy rule says the name is enough.'],
+      one:'Icon and name only. The rows get shorter, so the sheet takes less of the screen.',
+      rec:'One proposal.' },
+    { id:'set', title:'Settings screens: cut about 27 explainer sentences', size:'M · Sonnet, copy only',
+      prob:['Invoicing setup (the two intro cards on what you can issue and that documents are final, "You can change any part later", "Complete the business details first"), Two-step sign-in (about 6 ledes, including the recovery-codes paragraph), Accountant access (4 can-do lines and 3 empty-state lines), Passkeys (intro and the cap sentence), Notifications (2 row subtitles), and the Malafat promo card on the profile page ("Running a firm? …").'],
+      one:'Delete each sentence a person can act without. Where one carries a fact needed to act (the recovery codes work once each; documents can’t be edited after issue), it shrinks to a short line or moves behind an info icon. The exact list goes to the Review Desk as one copy item after your pick, with the Arabic through the Arabic copy pass. No layout change, so no wireframe.',
+      rec:'One proposal.' }
+  ],
+  ar: [
+    { id:'exp', title:'المصاريف: صف شرائح واحد، وخانة تنبيه واحدة', size:'M · Sonnet',
+      prob:['حتى 9 أشياء فوق أول إيصال في ملف أعمال: إضافة كشف، رقاقة الملف مع الأعداد، بطاقة أو شريط البريد، لافتة فحص الدفاتر وشريطه معًا، مفتاح بقسمين (إيصالات | للمراجعة)، شريحتا فواتير وينقصها إيصال، وتقدّم المراجعة.',
+            'الشريط السفلي يكرّر الملف («يُحفظ في «استوديو رنا»») الظاهر أصلًا في رقاقة الأعلى، ويضيف سطر الاستعمال.',
+            'بطاقة البريد تشرح نفسها («يصل إلى «للمراجعة».»)، وهذا ما تمنعه قاعدة النص المختصر.',
+            'وتختلف عن اختيارك في Bar Pages (الكل · للمراجعة · فواتير · إيصالات · ينقصها إيصال): أبقى البناء المفتاح القديم وأضاف شرائح روابط بجانبه.',
+            'آيباد: كل هذا في عمود قائمة عرضه 300 نقطة، فتنزلق الشرائح جانبيًا.'],
+      alts:{ A:['صف شرائح واحد','شرائحك من Bar Pages في صف واحد: للمراجعة (العدد) · الكل · فواتير · ينقصها إيصال (العدد). تحته خانة واحدة تعرض الأهم فقط: فحص الدفاتر للتصحيح، ثم البريد المنتظر، ثم الحدّ الشهري. تخرج بطاقة البريد من الصفحة (مكانها طرق التسجيل، وتبقى «للمراجعة» الفارغة تعرض العنوان مع نسخ). شريط المسح: امسح واختر صورة فقط؛ وسطر الاستعمال يظهر من 90%.'],
+             B:['صفوف «يحتاجك»','بلا شرائح. كتلة صفوف بأعداد (للمراجعة، فحص الدفاتر، ينقصها إيصال، فواتير)، كل صف يفتح قائمته، ثم الكل. تُخفى الصفوف الصفرية. واضحة على الهاتف، لكنها تدفع الإيصالات إلى الأسفل وتزيد خطوة للوصول إلى «للمراجعة».'],
+             C:['قسمان، والأماكن في الآخر','يبقى مفتاح بقسمين (للمراجعة | الكل) وحده في الأعلى. وتنتقل فحص الدفاتر وينقصها إيصال وفواتير إلى صفوف في آخر القائمة. أخفّ أعلى، لكن يصعب إيجاد الفواتير وما ينقصه إيصال.'] },
+      rec:'الموصى به: A. هو صف الشرائح الذي رسمته في Bar Pages، ويزيل 5 من الأشياء التسعة فوق القائمة، ولا يفقد شيء بابه.' },
+    { id:'inc', title:'الدخل: المرشّحات والأماكن لا تبدو متشابهة', size:'S · Sonnet',
+      prob:['6 شرائح في شريط واحد: 3 ترشّح القائمة (المستحق، المستلَم، الكل) و3 تفتح صفحات أخرى (للإصدار، المستندات، من نظامك)، كلها بالشكل نفسه. النقر على «للإصدار» يبدو ترشيحًا ثم يغادر الصفحة.',
+            'وفوقها زر الإصدار بعرض الشاشة.',
+            'آيباد: الدخل هي صفحة الشريط الوحيدة بلا تقسيم قائمة | تفاصيل. ما زال الصف يفتح لوحة فوق قائمة عريضة فارغة.'],
+      alts:{ A:['مفتاح + شرائح أماكن','يصبح المستحق · المستلَم · الكل مفتاحًا. وتحته الأماكن الثلاثة شرائح محدّدة بإطار مع › وعدد حيث ينتظر شيء فقط. يبقى الإصدار الزر الممتلئ في الأعلى.'],
+             B:['صفوف الأماكن','تصبح الأماكن الثلاثة كتلة صفوف تحت الإصدار، ثم شرائح الترشيح. واضحة جدًا، لكنها تأخذ نحو 130 نقطة قبل أول مستحق.'],
+             C:['المستندات بجانب الإصدار','يتشارك الإصدار والمستندات الصف الأعلى. ويبقى في الشريط المرشّحات الثلاثة مع «للإصدار» و«من نظامك» حين ينتظر شيء فقط (يبقى «من نظامك» ما دام الصندوق موجودًا).'] },
+      ipad:'الثلاثة على الآيباد: قائمة | تفاصيل مثل الزبائن والمصاريف؛ تعرض اللوحة المستحق مع تسجيل دفعة والإصدار.',
+      rec:'الموصى به: A. يحفظ ترتيب Bar Pages وكلماتها ويفصل النوعين فقط، فالتغيير صغير، ويصبح الصف الافتراضي 3 + 3 مختلفة الشكل بدل 6 متساوية.' },
+    { id:'cus', title:'صفحة الزبون: أخفِ ما لا يُستعمل، واحذف العنوان المكرّر', size:'S · Sonnet',
+      prob:['ثلاثة أزرار متساوية، والإصدار باهت في كل ملف لا يُصدر.',
+            'تبويب «بطاقة الحساب» يحوي بطاقة عنوانها «بطاقة الحساب».',
+            '«إرسال كشف حساب» مخفيّ في قائمة ⋯، وهو النمط الذي أزاله MUT-1533 من التسجيل.'],
+      one:'تسجيل دفعة (ممتلئ) ومستحق جديد فقط؛ ويظهر الإصدار حيث يُصدر الملف فقط (مخفي لا باهت). تفقد البطاقة عنوانها. ويصبح إرسال الكشف زر مشاركة في الأعلى (أيقونة المشاركة من مجموعتنا). آيباد: التفاصيل نفسها في اللوحة.',
+      rec:'اقتراح واحد: لا خيار تخطيط حقيقي هنا.' },
+    { id:'cap', title:'التسجيل: بطاقة واحدة على الأكثر فوق المبلغ', size:'S · Sonnet',
+      prob:['في حساب جديد قد تتكدّس بطاقة «ابدأ» (عنوان، تقدّم، حتى 6 صفوف، إغلاق) وبطاقة الصوت (سؤال، لاحقًا، جرّب) فوق المبلغ معًا، فتدفعان المبلغ إلى الأسفل في SE.',
+            '«ابدأ» موجودة أصلًا في الحساب، فبطاقة التسجيل تكرّرها.'],
+      one:'بطاقة واحدة على الأكثر في التسجيل. «ابدأ» أولًا حتى يُحفظ أول قيد؛ بعده تبقى في الحساب فقط ويمكن لبطاقة الصوت أخذ الخانة. لا شيء آخر يتغيّر في التسجيل (مفتاح مصروف | إيصال وكلمة النوع تحت المبلغ قراراك في 20-11-2026 ولا يُعاد فتحهما).',
+      rec:'اقتراح واحد.' },
+    { id:'more', title:'المزيد: احذف سطري الشرح', size:'S · Sonnet',
+      prob:['تحت كل صف جملة تشرحه («سجّل صرف عملة بسعر البنك»، «اجمع مصاريف رحلة أو مشروع في مكان واحد»). قاعدة النص المختصر تقول إن الاسم يكفي.'],
+      one:'الأيقونة والاسم فقط. تقصر الصفوف فتأخذ اللوحة مساحة أقل.',
+      rec:'اقتراح واحد.' },
+    { id:'set', title:'شاشات الإعدادات: حذف نحو 27 جملة شرح', size:'M · Sonnet، نص فقط',
+      prob:['إعداد الإصدار (بطاقتا المقدّمة عمّا يمكنك إصداره وأن المستندات نهائية، «يمكنك تعديل أي جزء لاحقاً»، «أكمِل بيانات المصلحة أولاً»)، الدخول بخطوتين (نحو 6 مقدّمات منها فقرة رموز الاسترداد)، وصول المحاسب (4 أسطر عمّا يستطيع و3 للحالة الفارغة)، مفاتيح المرور (المقدّمة وجملة الحدّ)، الإشعارات (سطرا شرح)، وبطاقة Malafat في صفحة الملف («تدير مكتبًا؟ …»).'],
+      one:'تُحذف كل جملة يستطيع الشخص أن يتصرّف بدونها. وحيث تحمل الجملة حقيقة لازمة للتصرّف (كل رمز استرداد يعمل مرة واحدة؛ المستند لا يُعدَّل بعد إصداره) تُختصر إلى سطر قصير أو تنتقل خلف أيقونة معلومات. القائمة الدقيقة تذهب إلى مكتب المراجعة كبند نص واحد بعد اختيارك، والعربية عبر مراجعة النص العربي. لا تغيير في التخطيط، فلا رسم.',
+      rec:'اقتراح واحد.' }
+  ]
+};
+var NOTE = {
+  en: ['Entries feed (What you logged) has the heaviest stack: up to 12 items before the first day, including a month total card and 6 count strips. Since MUT-1536, Bills, Needs receipt, To issue, the invoice inbox and statements all have their own page chips, so 5 of those strips are now second doors. The feed is MUT-1554 (another session); this goes to it as a comment, not into this pick.',
+       'Account on iPad opens the list beside the default profile’s page, so the profile name, badge and "Managed by" line show twice. Minor; left as is.'],
+  ar: ['«ما سجّلته» فيه أثقل تكديس: حتى 12 عنصرًا قبل أول يوم، منها بطاقة مجموع الشهر و6 أشرطة أعداد. منذ MUT-1536 صار لفواتير الموردين وما ينقصه إيصال و«للإصدار» وصندوق الفواتير والكشوف شرائح في صفحاتها، فخمسة من هذه الأشرطة صارت أبوابًا ثانية. الصفحة من MUT-1554 (جلسة أخرى)؛ يذهب هذا إليها تعليقًا، لا ضمن هذا الاختيار.',
+       'الحساب على الآيباد يفتح القائمة بجانب صفحة الملف الافتراضي، فيظهر اسم الملف وشارته وسطر «تديره…» مرتين. أمر صغير؛ يبقى كما هو.']
+};
+var PICK = {
+  en: ['Expenses: A, B or C (recommended A).','Income: A, B or C (recommended A).','Customer detail, Capture, More and the settings copy sweep: approve each, or drop any.','Each approved change becomes its own ticket under MUT-1530 (Sonnet, S or M) with a plan.'],
+  ar: ['المصاريف: A أو B أو C (الموصى به A).','الدخل: A أو B أو C (الموصى به A).','صفحة الزبون والتسجيل والمزيد وحذف نص الإعدادات: وافق على كل منها أو أسقط ما تشاء.','كل تغيير توافق عليه يصبح تذكرة مستقلة تحت MUT-1530 (Sonnet، S أو M) مع خطتها.']
+};
+
+function render() {
+  var p = P[lang], f = F[lang];
+  document.documentElement.lang = lang;
+  document.getElementById('app').setAttribute('dir', dir());
+  document.getElementById('h1').textContent = p.h1;
+  document.getElementById('meta').textContent = p.meta;
+  document.getElementById('l-lang').textContent = p.lang;
+  document.getElementById('l-theme').textContent = p.theme;
+  var h = '<section class="lead">' + p.lead.map(function (x) { return '<p>' + x + '</p>'; }).join('') + '</section>';
+  h += '<h2>' + p.evH + '</h2><div class="tw"><table><thead><tr>' + p.evCols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    EV[lang].map(function (r) { return '<tr><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td class="n">' + r[2] + '</td><td class="n">' + r[3] + '</td><td class="n">' + r[4] + '</td><td><span class="heat h' + r[5] + '">' + r[6] + '</span></td></tr>'; }).join('') +
+    '</tbody></table></div>';
+  h += '<h2>' + p.findH + '</h2>';
+  f.forEach(function (x, i) {
+    h += '<article class="find" id="' + x.id + '"><div class="find-h"><span class="rank">' + (i + 1) + '</span><h3>' + x.title + '</h3><span class="size">' + x.size + '</span></div>';
+    h += '<div class="cols"><div><h4>' + p.prob + '</h4><ul>' + x.prob.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ul></div><div><h4>' + p.prop + '</h4>';
+    if (x.alts) {
+      var cur = pick[x.id];
+      h += '<div class="alts" role="group">' + ['A', 'B', 'C'].map(function (k) {
+        return '<button data-f="' + x.id + '" data-a="' + k + '" aria-pressed="' + (cur === k) + '">' + k + ' · ' + x.alts[k][0] + (k === 'A' ? '<span class="tag">' + (lang === 'ar' ? 'موصى به' : 'recommended') + '</span>' : '') + '</button>';
+      }).join('') + '</div><p class="altdesc">' + x.alts[cur][1] + '</p>' + (x.ipad ? '<p class="altdesc">' + x.ipad + '</p>' : '');
+    } else h += '<p style="margin:0">' + x.one + '</p>';
+    h += '</div></div>';
+    h += stage(x.id, p);
+    h += '<div class="rec">' + x.rec + '</div></article>';
+  });
+  h += '<h2>' + p.notMine + '</h2>' + NOTE[lang].map(function (s) { return '<div class="note">' + s + '</div>'; }).join('');
+  h += '<h2>' + p.pickH + '</h2><ol>' + PICK[lang].map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>';
+  document.getElementById('main').innerHTML = h;
+}
+function box(label, html) { return '<div><div class="lbl">' + label + '</div><div class="devscroll">' + html + '</div></div>'; }
+function stage(id, p) {
+  var now = lang === 'ar' ? 'اليوم' : 'Now', s = '';
+  if (id === 'exp') s = box(now + ' · ' + p.phone, EXP.now()) + box(pick.exp + ' · ' + p.phone, EXP[pick.exp]()) + box(pick.exp + ' · ' + p.pad, EXP[pick.exp](true));
+  if (id === 'inc') s = box(now + ' · ' + p.phone, INC.now()) + box(pick.inc + ' · ' + p.phone, INC[pick.inc]()) + box(pick.inc + ' · ' + p.pad, INC[pick.inc](true));
+  if (id === 'cus') s = box(now + ' · ' + p.phone, customer('now')) + box(p.prop + ' · ' + p.phone, customer('new')) + box(p.prop + ' · ' + p.pad, customer('new', true));
+  if (id === 'cap') s = box(now + ' · ' + p.phone, capture('now')) + box(p.prop + ' · ' + p.phone, capture('new'));
+  if (id === 'more') s = box(now + ' · ' + p.phone, more('now')) + box(p.prop + ' · ' + p.phone, more('new'));
+  return s ? '<div class="stage">' + s + '</div>' : '';
+}
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.f) { pick[b.dataset.f] = b.dataset.a; render(); var el = document.getElementById(b.dataset.f); if (el) el.scrollIntoView({ block: 'nearest' }); return; }
+  var seg = b.parentElement && b.parentElement.id;
+  if (seg === 'seg-lang') { lang = b.dataset.v; try { localStorage.setItem('mut1534-lang', lang); } catch (x) {} }
+  if (seg === 'seg-theme') { if (b.dataset.v === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', b.dataset.v); }
+  if (seg) { Array.prototype.forEach.call(b.parentElement.children, function (c) { c.setAttribute('aria-pressed', String(c === b)); }); render(); }
+});
+Array.prototype.forEach.call(document.getElementById('seg-lang').children, function (c) { c.setAttribute('aria-pressed', String(c.dataset.v === lang)); });
+render();
+})();
+</script>

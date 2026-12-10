@@ -1,4 +1,6 @@
 import type { UserLocale } from '../repositories/ports.js';
+import { SUPPORT_CATEGORIES } from '../support/priority.js';
+import { SUPPORT_CATEGORY_LABEL } from '../email/templates/support-copy.js';
 import type { PushKind } from './ports.js';
 
 /**
@@ -39,6 +41,25 @@ function pilotEndCopy(locale: UserLocale, days: number): PushCopy {
   return { title: EN_TITLE, body: n === 1 ? 'Your pilot ends tomorrow' : `Your pilot ends in ${n} days` };
 }
 
+/** MUT-1355 (ADR-469): the accountant's after-pilot trial: days before its last day, or 0 once it ended (now on Starter). */
+function accountantTrialCopy(locale: UserLocale, days: number): PushCopy {
+  const n = Math.max(0, Math.trunc(days));
+  if (locale === 'ar') return { title: AR_TITLE, body: n === 0 ? 'انتهت تجربتك المجانية · أنت على برنامج البداية' : n === 1 ? 'تنتهي تجربتك المجانية غدًا' : n === 2 ? 'تنتهي تجربتك المجانية بعد يومين' : `تنتهي تجربتك المجانية بعد ${n} أيام` };
+  if (locale === 'he') return { title: HE_TITLE, body: n === 0 ? 'הניסיון החינמי הסתיים · החשבון במסלול התחלה' : n === 1 ? 'הניסיון החינמי מסתיים מחר' : n === 2 ? 'הניסיון החינמי מסתיים בעוד יומיים' : `הניסיון החינמי מסתיים בעוד ${n} ימים` };
+  return { title: EN_TITLE, body: n === 0 ? "Your free trial ended · You're on Starter" : n === 1 ? 'Your free trial ends tomorrow' : `Your free trial ends in ${n} days` };
+}
+
+/** MUT-1374: the category by its index in SUPPORT_CATEGORIES (a push's vars are numbers). */
+const categoryOf = (locale: UserLocale, v: Vars) => SUPPORT_CATEGORY_LABEL[locale][SUPPORT_CATEGORIES[Math.trunc(v.category ?? 0)] ?? 'other'];
+const ALERT_STAGE: Record<UserLocale, readonly [string, string, string]> = {
+  ar: ['رسالة جديدة P1', 'الرد يقترب من موعده', 'تأخر الرد'],
+  en: ['New P1 message', 'Reply due soon', 'Reply late'],
+  he: ['פנייה חדשה P1', 'המענה מתקרב למועדו', 'המענה מאחר'],
+};
+const REPLY_TITLE: Record<UserLocale, string> = { ar: 'رد من دعم MTB3A', en: 'Reply from MTB3A support', he: 'תשובה מהתמיכה של MTB3A' };
+const supportAlertCopy = (locale: UserLocale, v: Vars): PushCopy => ({ title: ALERT_STAGE[locale][Math.min(2, Math.max(0, Math.trunc(v.stage ?? 0)))]!, body: categoryOf(locale, v) });
+const supportReplyCopy = (locale: UserLocale, v: Vars): PushCopy => ({ title: REPLY_TITLE[locale], body: categoryOf(locale, v) });
+
 const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
   daily_checkin: { ar: (v) => checkinCopy('ar')(v), en: (v) => checkinCopy('en')(v), he: (v) => checkinCopy('he')(v) },
   // MUT-981 (epic MUT-977, copy deck MUT-979): a lock screen shows only that a message came; never its text or a name.
@@ -48,6 +69,10 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
     he: () => ({ title: HE_TITLE, body: 'הודעה חדשה מרואה החשבון' }),
   },
   pilot_end: { ar: (v) => pilotEndCopy('ar', v.days ?? 1), en: (v) => pilotEndCopy('en', v.days ?? 1), he: (v) => pilotEndCopy('he', v.days ?? 1) },
+  accountant_trial: { ar: (v) => accountantTrialCopy('ar', v.days ?? 0), en: (v) => accountantTrialCopy('en', v.days ?? 0), he: (v) => accountantTrialCopy('he', v.days ?? 0) },
+  // MUT-1374 (ADR-476): the category and the stage only, never a message's text.
+  support_alert: { ar: (v) => supportAlertCopy('ar', v), en: (v) => supportAlertCopy('en', v), he: (v) => supportAlertCopy('he', v) },
+  support_reply: { ar: (v) => supportReplyCopy('ar', v), en: (v) => supportReplyCopy('en', v), he: (v) => supportReplyCopy('he', v) },
   // MUT-1251: the operator's test push (`push:test`), the same line on every phone.
   test: {
     ar: () => ({ title: AR_TITLE, body: 'إشعار تجريبي' }),

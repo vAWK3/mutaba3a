@@ -36,6 +36,9 @@ if (!url) {
     'moment_events', 'moment_switches', 'moment_switch_changes',
     // MUT-1233: a month's product-news issue is the operator's own text for everyone; it names no one (the approver is a display label).
     'product_news_issues',
+    // MUT-1240: a thread's messages and operator reads cascade with the thread (which goes with the person and the profile);
+    // saved replies and the desk's settings are the operators' own and name no one.
+    'support_messages', 'support_thread_views', 'support_saved_replies', 'support_settings',
     // MUT-792: a statement read's choices carry no profile column; they cascade with their read (which cascades with the profile).
     'bank_statement_choices',
     // MUT-595: a Sign in with Malafat attempt; the person's own go with them (PURGE_USER_COLUMNS), the rest name no one.
@@ -46,6 +49,8 @@ if (!url) {
     'push_devices',
     // MUT-980: an accountant's message templates, their bodies and office name go with them (PURGE_USER_COLUMNS, ON DELETE CASCADE).
     'accountant_message_templates', 'accountant_message_template_bodies', 'accountant_message_settings',
+    // MUT-1407: an accountant's numbering ranges go with them (PURGE_USER_COLUMNS, ON DELETE CASCADE); they name no profile.
+    'accountant_numbering_ranges',
     // MUT-981: the person's sends, their deliveries and messages, and mutes (PURGE_USER_COLUMNS, ON DELETE CASCADE).
     'accountant_message_sends', 'accountant_message_deliveries', 'accountant_message_mutes',
     // MUT-1002: the daily check-in send log, the person's own (PURGE_USER_COLUMNS).

@@ -1,7 +1,7 @@
 {
   "name": "@mutaba3a/api",
   "private": true,
-  "version": "0.28.1",
+  "version": "0.30.0",
   "description": "Mutaba3a hosted financial API — organization-scoped ledger service consumed by Malafat (MUT/MAL Money v1)",
   "type": "module",
   "engines": {
@@ -30,6 +30,9 @@
     "signing:interim-cert": "tsx src/scripts/signing-interim-cert.ts",
     "openapi:generate": "tsx src/scripts/export-openapi.ts",
     "openapi:check": "tsx src/scripts/export-openapi.ts --check",
+    "guides:sync": "tsx src/scripts/support-guides.ts",
+    "guides:check": "tsx src/scripts/support-guides.ts --check",
+    "eval:support": "tsx src/support/__evals__/run.ts",
     "provision": "tsx src/scripts/provision.ts",
     "provision:user": "tsx src/scripts/users.ts create",
     "oauth:client": "tsx src/scripts/oauth-clients.ts",

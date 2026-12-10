@@ -41,6 +41,8 @@ const SECTION_KEYS = [
   'errorReports',
   // MUT-1234 (epic MUT-1222): the moments ledger and what times tips. Wording pending Basel's approval; MUT-1230 and MUT-1233 stay off until then.
   'moments',
+  // MUT-1238 (support desk): what the desk keeps and for how long. Wording pending Basel's approval; support_desk stays off until then.
+  'support',
   'pilotSessions',
   'cookies',
   'retention',

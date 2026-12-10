@@ -8,7 +8,7 @@ import type { Logger } from '../logger.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { attachmentRoutes } from './attachments.js';
 import { conversionRoutes } from './conversions.js';
-import { issuingRoutes, type IssuedPdf } from './issuing.js';
+import { issuingRoutes, type DocumentSendDeps, type IssuedPdf } from './issuing.js';
 import { expenseCategoryRoutes } from './expense-categories.js';
 import { expenseGroupRoutes } from './expense-groups.js';
 import { expenseRoutes } from './expenses.js';
@@ -21,9 +21,12 @@ import { paymentRoutes } from './payments.js';
 import { profileRoutes } from './profiles.js';
 import { memberRoutes } from './members.js';
 import { monthCloseRoutes } from './month-close.js';
+import { reviewRoutes, type ReviewRouteOptions } from './review.js';
+import { projectEntryRoutes } from './project-entries.js';
 import { projectRoutes } from './projects.js';
 import { receivableRoutes } from './receivables.js';
 import { summaryRoutes } from './summaries.js';
+import { paymentAccountRoutes } from './payment-accounts.js';
 import { vendorRoutes } from './vendors.js';
 
 /**
@@ -75,11 +78,17 @@ export interface PortalRouteDependencies {
    * business that issues elsewhere sees what its approvals linked. Hosted only, set where the inbox is mounted.
    */
   issuedElsewhereLinks?: boolean;
+  /** MUT-1435: sending an issued document by email (hosted only; the signed-out portal has no mailer). */
+  documentSend?: DocumentSendDeps | null;
+  /** MUT-1489: which intake sources To review can reach. Absent = none (the signed-out portal: an empty list, zero counts). */
+  review?: ReviewRouteOptions;
 }
 
 export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => OpenAPIHono<AppEnv>> = [
   (deps) => customerRoutes(deps.store),
   (deps) => projectRoutes(deps.store),
+  // MUT-1456 (ADR-475): put entries on a project, or take them off.
+  (deps) => projectEntryRoutes(deps.store),
   (deps) => receivableRoutes(deps.store),
   (deps) => paymentRoutes(deps.store),
   (deps) => summaryRoutes(deps.store, deps.fxRates, deps.logger ?? null),
@@ -87,17 +96,21 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => expenseRoutes(deps.store, { ...deps.attachments, receiptsLibrary: deps.receiptsLibrary, metering: deps.metering ?? false }),
   (deps) => expenseCategoryRoutes(deps.store),
   (deps) => vendorRoutes(deps.store),
+  // MUT-1472 (ADR-482): the profile's cards and bank accounts, and a vendor's last payment.
+  (deps) => paymentAccountRoutes(deps.store),
   (deps) => incomeRoutes(deps.store),
   (deps) => expenseGroupRoutes(deps.store),
   (deps) => conversionRoutes(deps.store),
   // MUT-568 (ADR-260): issued documents.
   (deps) =>
-    issuingRoutes(deps.store, deps.issuedPdf ?? null, { deps: deps.taxAuthority ?? null, portalOrigin: deps.portalOrigin ?? null, servesPortal: deps.servesPortal ?? false, manualAllocationUrl: deps.manualAllocationUrl ?? null, canUpgrade: deps.planCheckout ?? false }, { storage: deps.attachments.storage, ocr: deps.ocr ?? null, urlTtlSeconds: deps.attachments.urlTtlSeconds, scanning: deps.attachments.scanning !== false, issuedElsewhereLinks: deps.issuedElsewhereLinks ?? false }, deps.uniformFileSoftware ?? undefined, deps.metering ?? false),
+    issuingRoutes(deps.store, deps.issuedPdf ?? null, { deps: deps.taxAuthority ?? null, portalOrigin: deps.portalOrigin ?? null, servesPortal: deps.servesPortal ?? false, manualAllocationUrl: deps.manualAllocationUrl ?? null, canUpgrade: deps.planCheckout ?? false }, { storage: deps.attachments.storage, ocr: deps.ocr ?? null, urlTtlSeconds: deps.attachments.urlTtlSeconds, scanning: deps.attachments.scanning !== false, issuedElsewhereLinks: deps.issuedElsewhereLinks ?? false }, deps.uniformFileSoftware ?? undefined, deps.metering ?? false, deps.documentSend ?? null),
   (deps) => fxRateRoutes(deps.fxRates),
   (deps) => profileRoutes(deps.store),
   // MUT-596: who is on the profile, read-only (a Malafat firm's seats).
   (deps) => memberRoutes(deps.store),
   // MUT-312: a firm's month close.
   (deps) => monthCloseRoutes(deps.store),
+  // MUT-1489 (epic MUT-1402): To review, one read model over every intake source; empty and zero signed out.
+  (deps) => reviewRoutes(deps.store, deps.review ?? {}),
   (deps) => meRoutes(deps.store, deps.terms, deps.billing),
 ];

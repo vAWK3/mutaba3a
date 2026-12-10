@@ -50,10 +50,17 @@ export function isClaimRefusal(error: unknown): boolean {
 
 const COVERING = new Set(['active', 'trialing', 'past_due']);
 
-/** Whether the customer already pays: the accountant took the card in the room (B15: a covering subscription). */
-export function paysAlready(billing: Pick<BillingOverview, 'configured' | 'subscription'> | null): boolean {
+type ClaimBilling = Pick<BillingOverview, 'configured' | 'subscription'> & Partial<Pick<BillingOverview, 'pilot' | 'accountantTrial'>>;
+
+/**
+ * Whether the customer already pays: the accountant took the card in the room (B15: a covering subscription).
+ * MUT-1353 (ADR-469, plan T10): a free trial the accountant gave (a pilot or an after-pilot trial) covers them too, so
+ * no card step is due until it ends.
+ */
+export function paysAlready(billing: ClaimBilling | null): boolean {
   if (!billing) return true; // Billing unreadable: never block the app on a card step.
   if (!billing.configured) return true;
+  if (billing.pilot || billing.accountantTrial) return true;
   const status = billing.subscription?.status;
   return typeof status === 'string' && COVERING.has(status);
 }
@@ -65,7 +72,7 @@ export type ClaimNext = { to: string; search?: { billing: true; step: 'subscribe
  * own Checkout on the business profile the accountant made (the Billing drawer's Subscribe step, where the free plan
  * goes on without a card); otherwise the app.
  */
-export function claimNext(me: Pick<Me, 'profiles'>, billing: Pick<BillingOverview, 'configured' | 'subscription'> | null): ClaimNext {
+export function claimNext(me: Pick<Me, 'profiles'>, billing: ClaimBilling | null): ClaimNext {
   const owned = me.profiles.filter((profile) => profile.owned);
   const business = owned.find((profile) => !profile.isPersonalDefault) ?? owned[0];
   if (!business) return { to: '/' };

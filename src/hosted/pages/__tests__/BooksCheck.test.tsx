@@ -89,8 +89,8 @@ describe('the tab and the route', () => {
 
   it('no tab, no request, when the server switch is off (Me.booksCheck is absent)', async () => {
     const { api } = portal(`/p/${ORG_A}/expenses/groups`, { booksCheck: null, routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
-    const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
-    expect(within(tabs).queryByRole('link', { name: /Books check/ })).toBeNull();
+    await screen.findByRole('tablist', { name: 'Expenses views' });
+    expect(screen.queryByRole('link', { name: /Books check/ })).toBeNull();
     expect(api.count('GET /v1/books-check/latest')).toBe(0);
   });
 
@@ -125,11 +125,11 @@ describe('the report (AC2)', () => {
 
   it('a click on an exact row shows both sides, the chip, the cause and the fix', async () => {
     const { user } = portal(CHECK);
-    await user.click(await screen.findByRole('button', { name: /AWS.*Exact.*By recorded conversion/ }));
+    await user.click(await screen.findByRole('button', { name: /AWS.*Exact.*By recorded exchange/ }));
     const pane = screen.getByRole('complementary');
     expect(within(pane).getByText('Receipt')).toBeInTheDocument();
     expect(within(pane).getByText('Expense')).toBeInTheDocument();
-    expect(within(pane).getByText('By recorded conversion')).toBeInTheDocument();
+    expect(within(pane).getByText('By recorded exchange')).toBeInTheDocument();
     expect(within(pane).getByRole('button', { name: 'File onto expense' })).toBeEnabled();
     expect(within(pane).getByRole('button', { name: 'Not a match' })).toBeEnabled();
   });

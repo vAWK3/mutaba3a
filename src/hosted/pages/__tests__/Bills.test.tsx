@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { page } from './fixtures';
 import { B1, B2, B3, BP1, TODAY, bill, billDetail, billPayment, day, firmProfile, partlyPaid, paymentOnBill, payables } from './billFixtures';
 
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
+const { uploadExpenseReceipt } = vi.hoisted(() => ({ uploadExpenseReceipt: vi.fn(async () => ({})) }));
+vi.mock('../../data/receiptUpload', async (original) => ({ ...(await original<typeof import('../../data/receiptUpload')>()), uploadExpenseReceipt }));
 vi.mock('../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../analytics/portalAnalytics')>()), trackPortal }));
 
 /** MUT-309: Spent › Bills and the bill drawer (design brief §3, S1–S6). */
@@ -15,6 +17,7 @@ const CATEGORIES = { items: [{ id: 'cat-1', name: 'Office supplies', color: null
 
 beforeEach(() => {
   trackPortal.mockClear();
+  uploadExpenseReceipt.mockClear();
   localStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
 });
@@ -39,25 +42,28 @@ const lastCall = (api: ReturnType<typeof stubApi>, key: string) => [...api.calls
 describe('the Bills tab (S1, D2)', () => {
   it('is the last tab under Spent on a firm profile that may read bills', async () => {
     portal(BILLS);
-    const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
-    const links = within(tabs).getAllByRole('link');
-    expect(links.at(-1)).toHaveTextContent('Bills');
-    expect(links.at(-1)).toHaveAttribute('href', BILLS);
+    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
+    expect(within(tabs).getByRole('tab', { name: 'Bills' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('is absent on a profile that is not a firm, and its path asks for nothing', async () => {
+  it('shows on a business profile that is not a firm (MUT-1423)', async () => {
+    portal(BILLS, {}, me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write', bills: 'read-write' } })]));
+    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
+    expect(within(tabs).getByRole('tab', { name: 'Bills' })).toBeInTheDocument();
+  });
+
+  it('is absent where the server publishes no bills (a personal profile), and its path asks for nothing', async () => {
     const { api } = portal(BILLS, {}, me([profile()]));
-    expect(await screen.findByText("Bills aren't available on this profile")).toBeInTheDocument();
-    const tabs = screen.getByRole('navigation', { name: 'Expenses pages' });
-    expect(within(tabs).queryByRole('link', { name: 'Bills' })).not.toBeInTheDocument();
+    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
+    expect(within(tabs).queryByRole('tab', { name: 'Bills' })).not.toBeInTheDocument();
     expect(api.count('GET /v1/bills')).toBe(0);
     expect(api.count('GET /v1/summaries/payables')).toBe(0);
   });
 
   it('is absent where the role may not read bills (MUT-305 SUBMITTER)', async () => {
     portal(`/p/${ORG_A}/expenses`, { 'GET /v1/expenses': () => ok(page([])) }, me([firmProfile('none')]));
-    const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
-    expect(within(tabs).queryByRole('link', { name: 'Bills' })).not.toBeInTheDocument();
+    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
+    expect(within(tabs).queryByRole('tab', { name: 'Bills' })).not.toBeInTheDocument();
   });
 });
 
@@ -195,6 +201,17 @@ describe('New bill (S2)', () => {
   });
 });
 
+describe('the profile’s due days (MUT-1420)', () => {
+  it('a new bill is due after the profile’s days, with chips On the bill date · N · 60', async () => {
+    portal(`${BILLS}?newBill=1`, {}, me([{ ...firmProfile(), billTermDays: 45 }]));
+    const drawer = await screen.findByRole('dialog', { name: 'New bill' });
+    expect(within(drawer).getByLabelText(/^Due date/)).toHaveValue(day(45));
+    const chips = within(drawer).getByRole('group', { name: 'Due' });
+    expect(within(chips).getAllByRole('button').map((b) => b.textContent)).toEqual(['On the bill date', '45 days', '60 days']);
+    expect(within(chips).getByRole('button', { name: '45 days' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
 describe('the bill drawer (S3)', () => {
   it('shows a partly paid bill: Total, Paid, Left, its payments, no Delete', async () => {
     const shown = partlyPaid();
@@ -235,6 +252,30 @@ describe('the bill drawer (S3)', () => {
   });
 });
 
+describe('Supplier and Date filters (MUT-1423)', () => {
+  const two = [bill(), bill({ id: B2, vendor: 'Bezeq', dueDate: day(40) })];
+  const open = (q: string) => portal(`${BILLS}${q}`, { 'GET /v1/bills': () => ok(page(two)), 'GET /v1/summaries/payables': () => ok(payables([])) });
+
+  it('lists the suppliers the page names and narrows to one, in the URL', async () => {
+    const { user, router } = open('');
+    await screen.findByText('Bezeq', { selector: 'span' });
+    await user.selectOptions(screen.getByLabelText('Supplier'), 'Bezeq');
+    expect(locationOf(router)).toContain('supplier=Bezeq');
+    expect(trackPortal).toHaveBeenCalledWith('expense_view_opened', { view: 'bills', filter: 'supplier' });
+    await waitFor(() => expect(screen.queryByText('Al-Quds Office Supplies', { selector: 'span' })).not.toBeInTheDocument());
+    expect(screen.getByText('Bezeq', { selector: 'span' })).toBeInTheDocument();
+  });
+
+  it('reads supplier and date from the URL, and clears them', async () => {
+    const { user, router } = open(`?supplier=Bezeq&from=${day(30)}`);
+    expect(await screen.findByText('Bezeq', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByLabelText('From')).toHaveValue(day(30));
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(locationOf(router)).not.toContain('supplier'));
+    expect(await screen.findByText('Al-Quds Office Supplies', { selector: 'span' })).toBeInTheDocument();
+  });
+});
+
 describe('Record payment (S4)', () => {
   it('defaults to what is left and today, pays this bill, and says what is left', async () => {
     let state = partlyPaid();
@@ -265,6 +306,53 @@ describe('Record payment (S4)', () => {
     expect(call.body).toEqual({ currency: 'ILS', amount: '500.00', paidOn: TODAY, method: 'CASH', allocations: [{ billId: B1, amount: '500.00' }] });
     await waitFor(() => expect(locationOf(router)).not.toContain('billPane'));
     expect(await screen.findByText('Payment recorded · ₪170.00 left')).toBeInTheDocument();
+  });
+
+  const EXP1 = 'a1111111-1111-4111-8111-111111111111';
+  const payRoutes = (expenseIds: string[]) => ({
+    [`GET /v1/bills/${B1}`]: () => ok(billDetail(partlyPaid(), [paymentOnBill()])),
+    'POST /v1/bill-payments': () => ok({ ...billPayment({ method: 'CARD' }), receiptAsk: { expenseIds } }, 201),
+  });
+
+  it('offers Bank transfer, Cash, Card and Cheque, and sends the chosen method (MUT-1423)', async () => {
+    const { user, api } = portal(`${BILLS}?bill=${B1}&billPane=pay`, payRoutes([]));
+    const pane = await screen.findByRole('dialog', { name: 'Record payment · Al-Quds Office Supplies' });
+    expect(within(pane).getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(['BANK', 'CASH', 'CARD', 'CHEQUE']);
+    await user.click(within(pane).getByRole('radio', { name: 'Cheque' }));
+    await user.click(within(pane).getAllByRole('button', { name: 'Record payment' }).at(-1)!);
+    await waitFor(() => expect(api.count('POST /v1/bill-payments')).toBe(1));
+    expect(lastCall(api, 'POST /v1/bill-payments')!.body).toMatchObject({ method: 'CHEQUE' });
+  });
+
+  it('files the chosen receipt onto the expense the payment posted (pick A)', async () => {
+    const { user, api } = portal(`${BILLS}?bill=${B1}&billPane=pay`, payRoutes([EXP1]));
+    const pane = await screen.findByRole('dialog', { name: 'Record payment · Al-Quds Office Supplies' });
+    await user.click(within(pane).getByRole('radio', { name: 'Card' }));
+    const file = new File(['%PDF'], 'slip.pdf', { type: 'application/pdf' });
+    await user.upload(within(pane).getByTestId('bill-receipt-input'), file);
+    expect(within(pane).getByText('slip.pdf')).toBeInTheDocument();
+    await user.click(within(pane).getAllByRole('button', { name: 'Record payment' }).at(-1)!);
+    await waitFor(() => expect(uploadExpenseReceipt).toHaveBeenCalledWith(ORG_A, EXP1, file));
+    expect(lastCall(api, 'POST /v1/bill-payments')!.body).toMatchObject({ method: 'CARD' });
+    expect(trackPortal).toHaveBeenCalledWith('bill_receipt_asked', {});
+    expect(trackPortal).toHaveBeenCalledWith('bill_receipt_added', { how: 'upload' });
+  });
+
+  it('leaves the posted expense on Needs receipt when no file is chosen', async () => {
+    const { user, api } = portal(`${BILLS}?bill=${B1}&billPane=pay`, payRoutes([EXP1]));
+    const pane = await screen.findByRole('dialog', { name: 'Record payment · Al-Quds Office Supplies' });
+    await user.click(within(pane).getAllByRole('button', { name: 'Record payment' }).at(-1)!);
+    await waitFor(() => expect(api.count('POST /v1/bill-payments')).toBe(1));
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('bill_receipt_later', {}));
+    expect(uploadExpenseReceipt).not.toHaveBeenCalled();
+  });
+
+  it('refuses a receipt file of the wrong type at the slot', async () => {
+    portal(`${BILLS}?bill=${B1}&billPane=pay`, payRoutes([EXP1]));
+    const pane = await screen.findByRole('dialog', { name: 'Record payment · Al-Quds Office Supplies' });
+    fireEvent.change(within(pane).getByTestId('bill-receipt-input'), { target: { files: [new File(['x'], 'note.txt', { type: 'text/plain' })] } });
+    expect(await within(pane).findByRole('alert')).toHaveTextContent('note.txt');
+    expect(within(pane).queryByText('Remove')).not.toBeInTheDocument();
   });
 
   it('refuses more than what is left at the field', async () => {
@@ -476,13 +564,13 @@ describe('MUT-309 art and motion (Claude Design, 2026-11-29)', () => {
     const { user, api } = settling();
     await payFromDrawer(user);
     await waitFor(() => expect(api.count('POST /v1/bill-payments')).toBe(1));
-    await waitFor(() => expect(trackPortal).toHaveBeenCalledExactlyOnceWith('bill_payment_recorded', { currency: 'ILS', paid_in_full: true, part_number: 2, place: 'drawer' }));
+    await waitFor(() => expect(trackPortal.mock.calls.filter(([event]) => event === 'bill_payment_recorded')).toEqual([['bill_payment_recorded', { currency: 'ILS', paid_in_full: true, part_number: 2, place: 'drawer' }]]));
   });
 
   it('counts a part payment as not in full', async () => {
     const { user } = settling();
     await payFromDrawer(user, '500');
-    await waitFor(() => expect(trackPortal).toHaveBeenCalledExactlyOnceWith('bill_payment_recorded', { currency: 'ILS', paid_in_full: false, part_number: 2, place: 'drawer' }));
+    await waitFor(() => expect(trackPortal.mock.calls.filter(([event]) => event === 'bill_payment_recorded')).toEqual([['bill_payment_recorded', { currency: 'ILS', paid_in_full: false, part_number: 2, place: 'drawer' }]]));
   });
 
   it('counts nothing when the server refuses the payment', async () => {

@@ -47,6 +47,8 @@ export const PURGE_PROFILE_TABLES = [
   'fee_proposals',
   'conversions',
   'expense_groups',
+  // MUT-1456: which project each group became (no foreign keys).
+  'mut1456_group_project_map',
   'entitlement_grants',
   'payment_counters',
   // MUT-478
@@ -67,6 +69,8 @@ export const PURGE_PROFILE_TABLES = [
   'external_invoices',
   // MUT-571: the profile's Tax Authority tokens go with it (nothing issued depends on them).
   'tax_authority_connections',
+  // MUT-1321: a period's uniform-file sends (metadata only), purged with the profile.
+  'uniform_file_transmissions',
   // MUT-735 (ADR-281): the deleted profile's usage events (the person's own, on any profile, go by subjectKey too).
   'usage_events',
   // MUT-782 (ADR-343): the profile's chosen VAT period and each announced period's state.
@@ -80,12 +84,19 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-994: the payslips (before the employees they name; also ON DELETE CASCADE).
   'payslips',
   'employees',
+  // MUT-1406 (ADR-474): the business profile's tax identity (also ON DELETE CASCADE).
+  'profile_tax_identities',
+  // MUT-1407: every accountant's number, notes and identity-seen stamp for the deleted profile (also ON DELETE CASCADE).
+  'accountant_client_records',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
   'bank_statement_reads',
   // MUT-792: the rows the profile took from statements, as hashed keys (also ON DELETE CASCADE).
   'bank_statement_row_keys',
   // MUT-1135: the profile's statement Confirms (after expenses, which point at them; also ON DELETE CASCADE).
   'bank_statement_confirms',
+  // MUT-1472: the profile's cards and bank accounts, after everything that names one (expenses, payments, bill payments,
+  // statement reads and Confirms; the foreign keys are RESTRICT).
+  'payment_accounts',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
   'receipt_email_senders',
   // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files
@@ -104,6 +115,8 @@ export const PURGE_PROFILE_TABLES = [
   // also ON DELETE CASCADE; kept originals are under the profile's prefix.
   'invoice_copy_emails',
   'invoice_copy_addresses',
+  // MUT-1240: support threads asked from inside the deleted profile (their messages cascade; also ON DELETE CASCADE).
+  'support_threads',
 ] as const;
 
 /** Tables with an "organizationId" column the profile delete deliberately leaves to the database or keeps. */
@@ -118,10 +131,13 @@ export const PURGE_PROFILE_TABLES_EXEMPT: Readonly<Record<string, string>> = {
   issued_documents: 'kept 7 years from each document\'s date: legal records, INSERT-only (MUT-644)',
   issued_document_lines: 'kept 7 years from each document\'s date: legal records, INSERT-only (MUT-644)',
   issued_document_copies: 'kept 7 years from each document\'s date: legal records, INSERT-only (MUT-644)',
+  issued_document_deliveries: 'kept 7 years from each document\'s date: the delivery state of a copy MTB3A emailed (MUT-1435, MUT-644)',
   issued_document_cancellations: 'kept 7 years from each document\'s date: a payment request\'s cancellation, INSERT-only (MUT-662, MUT-644)',
   issued_cancellation_counters: 'kept 7 years, until its last document goes: numbering of the retained cancellations (MUT-662, MUT-644)',
   issuer_logos: 'kept 7 years, until its last document goes: the logo each retained document prints (MUT-646, MUT-644)',
   issued_document_originals: 'kept 7 years from each document\'s date: each retained document\'s signed original, INSERT-only (MUT-641, MUT-644)',
+
+  digital_document_consents: 'kept 7 years, until its last document goes: customers\' consent to digital documents, INSERT-only (MUT-1184, MUT-644)',
 
   // MUT-644 (ADR-277 D5): the sweep's own log; it outlives the rows it records.
   issuing_retention_events: 'the retention log of closed profiles\' issued documents: sweeps and exported archives (MUT-644)',
@@ -135,13 +151,14 @@ export const PURGE_PROFILE_TABLES_EXEMPT: Readonly<Record<string, string>> = {
 export const RETAINED_ISSUING_DOCUMENT_TABLES = [
   ['issued_document_lines', 'documentId'],
   ['issued_document_copies', 'documentId'],
+  ['issued_document_deliveries', 'documentId'],
   ['issued_document_originals', 'documentId'],
   ['issued_document_cancellations', 'documentId'],
   ['issued_documents', 'id'],
 ] as const;
 
 /** The profile's own retained rows, deleted with its last document (or by an erasure, D7). */
-export const RETAINED_ISSUING_PROFILE_TABLES = ['issuer_details', 'issued_document_counters', 'issued_cancellation_counters', 'issuer_logos'] as const;
+export const RETAINED_ISSUING_PROFILE_TABLES = ['issuer_details', 'issued_document_counters', 'issued_cancellation_counters', 'issuer_logos', 'digital_document_consents'] as const;
 
 /** Every retained issuing table: exactly the "kept 7 years" exemptions above (a unit test pins it). */
 export const RETAINED_ISSUING_TABLES = [...RETAINED_ISSUING_DOCUMENT_TABLES.map(([table]) => table), ...RETAINED_ISSUING_PROFILE_TABLES] as const;
@@ -158,6 +175,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'entitlement_grants.userId': 'delete',
   // MUT-752: a pilot grant the person referred stays on its tester, with no referrer named (SET NULL).
   'entitlement_grants.referredByUserId': 'anonymize',
+  // MUT-1352 (ADR-469): a trial the person gave as an accountant stays on its customer, with no giver named (SET NULL).
+  'entitlement_grants.givenByUserId': 'anonymize',
   // MUT-532: the person's pauses, stay offer, cancels and switches (also ON DELETE CASCADE).
   'billing_retention_events.userId': 'delete',
   // MUT-734: the person's plan changes (also ON DELETE CASCADE).
@@ -188,6 +207,13 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'books_check_fix_alls.appliedByUserId': 'anonymize',
   // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
   'consent_answers.userId': 'delete',
+  // MUT-1240: the person's support threads go with them (their messages cascade; also ON DELETE CASCADE). Threads an
+  // operator owned, and the replies they wrote, stay without their id (SET NULL).
+  // M3 (epic MUT-1238 security review): threads whose requesterEmail is the person's address go too (prisma.ts purge).
+  'support_threads.userId': 'delete',
+  'support_threads.ownerId': 'anonymize',
+  'support_messages.authorUserId': 'anonymize',
+  'support_thread_views.operatorUserId': 'delete',
   // MUT-1224 (ADR-441): the person's moments ledger (also ON DELETE CASCADE).
   'moment_events.userId': 'delete',
   // MUT-1002: the daily check-in send log.
@@ -226,6 +252,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'webauthn_challenges.userId': 'delete',
   // MUT-559: the person's grants as an accountant go with them; invites they sent as an owner lose their name.
   'accountant_grants.accountantUserId': 'delete',
+  'accountant_client_records.accountantUserId': 'delete',
+  'accountant_numbering_ranges.accountantUserId': 'delete',
   'accountant_grants.invitedByUserId': 'anonymize',
   // MUT-306: firm invitations the person sent or decided stay with the firm, without their name.
   'firm_invitations.invitedByUserId': 'anonymize',
@@ -281,4 +309,10 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'employee_upload_links.createdByUserId',
   // MUT-994: the accountant who filed a payslip; a plain id.
   'payslips.uploadedByUserId',
+  // MUT-1406: who first gave a business profile's type; a plain id.
+  'profile_tax_identities.answeredByUserId',
+  // MUT-1472: who added a card or bank account; a plain id.
+  'payment_accounts.createdByUserId',
+  // MUT-1321: who sent a period's uniform files; a plain id, no foreign key.
+  'uniform_file_transmissions.createdByUserId',
 ] as const;

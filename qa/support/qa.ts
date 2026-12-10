@@ -256,6 +256,11 @@ export const test = base.extend<{ persona: string | null; step: Step; analytics:
     if (!testInfo.tags.some((tag) => /^@portal\.\w+\.save-(moment|feedback)/.test(tag))) {
       await page.addLocatorHandler(page.getByTestId('save-moment-confirm'), (confirm) => confirm.click());
     }
+    // MUT-1419: a new expense opens on the ways to log (Type it, Scan, Send by email). Specs that are about the form just
+    // choose Type it the moment it blocks them; only the ways spec (@portal.expenses.empty-ways) drives the step itself.
+    if (!testInfo.tags.some((tag) => /^@portal\.\w+\.empty-ways/.test(tag))) {
+      await page.addLocatorHandler(page.getByRole('dialog').getByTestId('way-type'), (type) => type.click());
+    }
     await use(page);
   },
 

@@ -14,6 +14,7 @@ export const IL_IMPORT_ALLOWLIST: Readonly<Record<string, string>> = {
   'routes/tax-authority.ts': 'the Israel-only Tax Authority endpoints (/v1/tax-authority/*)',
   'routes/tax-authority-reminders.ts': 'the Israel-only reconnect-reminder doors',
   'repositories/memory.ts': 'models the Postgres CHECK on expenses.allocation_number (a schema rule of the Israeli column, not a pack rule)',
+  'tax-identity/plan-write.ts': 'a business profile\'s tax identity is Israel\'s registration (ח.פ., ת.ז., תיק ניכויים; MUT-1406, ADR-474): its numbers are checked by Israel\'s rules until a second country brings its own identity fields',
 };
 
 /**
@@ -32,6 +33,9 @@ export const DEFAULT_PACK_USERS: Readonly<Record<string, string>> = {
   'routes/customers.ts': 'tax-ID check on a customer: customers carry no country yet',
   'routes/issuing.ts': 'the setup read before any issuer exists, and the uniform-file route\'s documented media type',
   'routes/issuing-retention.ts': 'archive file names: a document row carries no jurisdiction until MUT-742',
+  'accountants/grants.ts': 'the accountant\'s client-numbering ranges: the accountant carries no country, so the pack defaults apply (MUT-1407)',
+  'client-records/service.ts': 'the accountant\'s client-numbering ranges: the accountant carries no country, so the pack defaults apply (MUT-1407)',
+  'routes/client-records.ts': 'the numbering defaults shown beside the accountant\'s own ranges: the accountant carries no country (MUT-1407)',
   'issuing/retention.ts': 'the keep period and the document day: a document row carries no jurisdiction until MUT-742',
 };
 

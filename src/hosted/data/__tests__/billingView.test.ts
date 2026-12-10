@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BillingEntitlement, BillingOffer, BillingOverview } from '../../api/client';
 import {
+  accountantTrialOf,
   billingViewOf,
   canCancelOf,
   canKeepOf,
@@ -383,5 +384,23 @@ describe('MUT-532: the pause panels and the plan’s own changes (D6–D8)', () 
     const line = { currency: 'ILS' as const, savings: 7800 };
     expect(yearlySwitchLineOf({ yearlySwitch: line, subscription: sub() })).toEqual(line);
     expect(yearlySwitchLineOf({ yearlySwitch: line, subscription: sub({ pause: { from: iso(3), until: iso(40) } }) })).toBeNull();
+  });
+});
+
+// MUT-1353 (epic MUT-1351, ADR-469): an after-pilot trial the accountant gave is the panel, with Subscribe.
+describe('the accountant’s trial', () => {
+  const trial = (lastDay: string) => ({ plan: 'BUSINESS' as const, startDay: '2026-10-20', lastDay, endsAt: `${lastDay}T21:59:59.000Z`, givenBy: { name: 'Nasser & Co' } });
+
+  it('names the plan, the last day and who gave it, with Subscribe; butter in the last 3 days', () => {
+    expect(billingViewOf(overview({ accountantTrial: trial('2026-11-18') }), [profile(ent('ACTIVE', 'OPERATOR'))], NOW)).toMatchObject({
+      panel: { kind: 'accountantTrial', plan: 'BUSINESS', lastDay: '2026-11-18', daysLeft: 17, lastDays: false, from: 'Nasser & Co' },
+      action: 'subscribe',
+    });
+    expect(billingViewOf(overview({ accountantTrial: trial('2026-11-04') }), [], NOW).panel).toMatchObject({ kind: 'accountantTrial', daysLeft: 3, lastDays: true });
+  });
+
+  it('gives way to a subscription, and to the pilot', () => {
+    expect(billingViewOf(overview({ accountantTrial: trial('2026-11-18'), subscription: sub(), canManage: true }), [profile(ent('ACTIVE', 'STRIPE'))], NOW).panel.kind).toBe('active');
+    expect(accountantTrialOf(overview({ accountantTrial: null }))).toBeNull();
   });
 });

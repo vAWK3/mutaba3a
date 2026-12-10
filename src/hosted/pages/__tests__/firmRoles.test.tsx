@@ -38,9 +38,9 @@ const pillItems = async () =>
     .map((link) => link.getAttribute('aria-label') ?? link.textContent);
 
 describe('a firm submitter', () => {
-  it('sees Spent alone in the pill', async () => {
+  it('sees Expenses alone in the pill', async () => {
     portal(`/p/${ORG_A}/expenses`, SUBMITTER);
-    expect(await pillItems()).toEqual(['Spent']);
+    expect(await pillItems()).toEqual(['Expenses']);
   });
 
   it.each(['', '/owed', '/receivables', '/payments', '/clients', '/conversions', '/documents', '/reports', '/expenses/groups'])('opening %s lands on Expenses', async (segment) => {
@@ -54,17 +54,17 @@ describe('a firm submitter', () => {
     expect(api.count('GET /v1/summaries/organization')).toBe(0);
   });
 
-  it('has no Groups tab on Expenses', async () => {
+  it('has no ✦ Special corner (no Groups, no Currency exchange)', async () => {
     portal(`/p/${ORG_A}/expenses`, SUBMITTER);
     await screen.findByRole('navigation', { name: 'Sections' });
-    expect(screen.queryByRole('link', { name: /Groups/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Special features' })).toBeNull();
   });
 });
 
 describe('a firm bookkeeper', () => {
-  it('keeps the whole pill and home', async () => {
+  it('keeps the whole pill and home, with Firm in the profile chip (MUT-1430)', async () => {
     const { router } = portal(`/p/${ORG_A}`, BOOKKEEPER);
-    expect(await pillItems()).toEqual(['Home', 'Income', 'Received', 'Spent', 'Clients', 'Firm']);
+    expect(await pillItems()).toEqual(['Home', 'Income', 'Expenses', 'Customers']);
     expect(locationOf(router)).toBe(`/p/${ORG_A}`);
   });
 });

@@ -6,7 +6,7 @@ import { test, expect } from '../../support/qa';
 import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, OFFICE_B, customer, malafatFirm, office, openSignedInPortal } from '../../support/portal';
 import { FakeApi, currencyBlock, currentVerdict, customerSummary, payment, project, receivable, attachment, uid } from '../../support/portalApi';
-import { openYou } from '../../support/you';
+import { openYou, openProfileSheet } from '../../support/you';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
 
 /**
@@ -21,8 +21,9 @@ const AR_HOSTED = (
   JSON.parse(fs.readFileSync(path.join(portalI18n, 'ar.json'), 'utf8')) as {
     hosted: {
       shell: { sections: string };
-      destinations: Record<'owed' | 'paid' | 'spent' | 'clients', string>;
-      deeper: Record<'receivables' | 'conversions' | 'documents', { label: string }>;
+      destinations: Record<'income' | 'expenses' | 'customers', string>;
+      client: { back: string };
+      special: { label: string; exchange: { name: string } };
       conversions: { title: string };
     };
   }
@@ -32,8 +33,12 @@ const AR = AR_HOSTED.shell;
 const C1 = customer(0).id;
 const C2 = customer(1).id;
 const C3 = customer(2).id;
-/** MUT-424: the four destinations, each page titled with its tab's word; MUT-657: home first. */
-const DESTINATIONS = ['Home', 'Income', 'Received', 'Spent', 'Clients'] as const;
+/** MUT-424: the destinations, each page titled with its tab's word; MUT-657: home first; MUT-1430: four in the pill (the Customers page is still titled Clients). */
+const DESTINATIONS = ['Home', 'Income', 'Expenses', 'Customers'] as const;
+const HEADING_OF: Record<(typeof DESTINATIONS)[number], string> = { Home: 'Home', Income: 'Income', Expenses: 'Expenses', Customers: 'Clients' };
+
+/** Account-level reads You › Account and You › App make; they name no profile. */
+const ACCOUNT_CALLS = /^\/v1\/(self-service|receipt-email)(\/|\?|$)/;
 
 function seeded() {
   return new FakeApi({
@@ -64,27 +69,22 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     await api.open(page, '/');
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
   await step('Open Income from the pill: its overview is at /owed', async () => {
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 
-  await step('The overview shows what is owed, overdue and proposed, overdue clients first', async () => {
+  await step('Income opens on Owed: what is owed, overdue and proposed', async () => {
     const strip = page.getByRole('group', { name: 'ILS' });
     await expect(strip).toContainText('Owed');
     await expect(strip).toContainText('4,500.00');
     await expect(strip).toContainText('1,200.00');
     await expect(strip).toContainText('800.00');
     await expect(page.getByText(/^As of /)).toBeVisible();
-    const rows = page.getByRole('table', { name: 'Owed' }).getByRole('row');
-    await expect(rows.nth(1)).toContainText('Client 1');
-    await expect(rows.nth(1)).toContainText('Overdue');
-    await expect(rows.nth(2)).toContainText('Client 2');
-    await expect(rows.nth(3)).toContainText('Client 3');
   });
 
   await step('Screenshot the shell, for the spacing review (MUT-165 D9)', async () => {
@@ -95,15 +95,14 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     await page.getByRole('tab', { name: 'USD' }).click();
     await expect(page).toHaveURL(/currency=USD/);
     await expect(page.getByRole('group', { name: 'USD' })).toContainText('950.00');
-    await expect(page.getByRole('table', { name: 'Owed' }).getByRole('row')).toHaveCount(2);
   });
 
-  await step('Visit home and each of the four destinations from the pill', async () => {
-    const nav = page.getByRole('navigation', { name: 'Sections' });
+  await step('Visit Home and each destination in the pill', async () => {
+    const nav = page.getByRole('navigation', { name: 'Sections', exact: true });
     await expect(nav.getByRole('link')).toHaveText([...DESTINATIONS]);
     for (const destination of DESTINATIONS) {
       await nav.getByRole('link', { name: destination, exact: true }).click();
-      await expect(page.getByRole('heading', { level: 1, name: destination === 'Received' ? 'Money in' : destination })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: HEADING_OF[destination] })).toBeVisible();
       await expect(nav.getByRole('link', { name: destination, exact: true })).toHaveAttribute('aria-current', 'page');
     }
   });
@@ -112,88 +111,80 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     await openYou(page, 'app');
     await page.getByRole('main').getByRole('button', { name: 'عربي' }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    const nav = page.getByRole('navigation', { name: AR.sections });
-    await expect(nav.getByRole('link', { name: AR_HOSTED.destinations.clients, exact: true })).toBeVisible();
-    await nav.getByRole('link', { name: AR_HOSTED.destinations.received, exact: true }).click();
-    await page.getByRole('link', { name: new RegExp(`^${AR_HOSTED.deeper.conversions.label}`) }).click();
+    const nav = page.getByRole('navigation', { name: AR.sections, exact: true });
+    await expect(nav.getByRole('link', { name: AR_HOSTED.destinations.customers, exact: true })).toBeVisible();
+    await page.getByRole('button', { name: AR_HOSTED.special.label }).click();
+    await page.getByRole('menuitem', { name: new RegExp(`^${AR_HOSTED.special.exchange.name}`) }).click();
     await expect(page.getByRole('heading', { level: 1, name: AR_HOSTED.conversions.title })).toBeVisible();
     await attachScreenshot(page, 'portal-shell-conversions-ar');
   });
 
   await step('Every figure came from this profile', async () => {
-    const profileCalls = api.log.filter((call) => call.path !== '/v1/me' && !call.path.startsWith('/v1/me/'));
+    const profileCalls = api.log.filter((call) => call.path !== '/v1/me' && !call.path.startsWith('/v1/me/') && !ACCOUNT_CALLS.test(call.path));
     expect(profileCalls.length).toBeGreaterThan(0);
     // A call names its profile in the X-Mutaba3a-Profile header, or in its path when the route is the profile's own (/v1/profiles/{id}/…, MUT-782).
     const inPath = (path: string) => path.startsWith(`/v1/profiles/${OFFICE_A}/`);
-    for (const call of profileCalls) expect(inPath(call.path) ? OFFICE_A : call.headers['x-mutaba3a-profile']).toBe(OFFICE_A);
+    const strays = profileCalls.filter((call) => (inPath(call.path) ? OFFICE_A : call.headers['x-mutaba3a-profile']) !== OFFICE_A).map((call) => call.path);
+    expect(strays).toEqual([]);
   });
 });
 
-/** MUT-424: [destination, its one-level-in row, the page it opens, that page's path]. */
-const ONE_LEVEL_IN = [
-  ['Income', 'Owed', 'Owed', 'receivables'],
-  ['Received', 'Currency exchange', 'Currency exchange', 'conversions'],
-  ['Clients', 'Documents', 'Documents', 'documents'],
-] as const;
-
-test('from Income, Received and Clients, the Owed list, Currency exchange and Documents are one link away, and each links back', { tag: '@portal.shell.one-level-in' }, async ({ page, step }) => {
+test('the ✦ Special corner opens a menu with Currency exchange and Groups, closes with Escape onto the corner, and opens Currency exchange', { tag: '@portal.shell.special-menu' }, async ({ page, step }) => {
   const api = seeded();
-  const nav = page.getByRole('navigation', { name: 'Sections' });
-  const main = page.getByRole('main');
+  const corner = page.getByRole('button', { name: 'Special features' });
 
-  await step('Open Income signed in', async () => {
+  await step('Open Expenses and press the ✦ corner', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await expect(corner).toHaveAttribute('aria-haspopup', 'menu');
+    await corner.click();
+    await expect(page.getByRole('menu', { name: 'Special features' })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses\\?special=1$`));
+    await attachScreenshot(page, 'portal-special-menu-en');
+  });
+
+  await step('Read the rows, then press Escape', async () => {
+    await expect(page.getByRole('menuitem')).toHaveText([
+      "Currency exchangeLog a currency trade at the bank's rate",
+      "GroupsKeep a trip's or a project's spending together",
+    ]);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(corner).toBeFocused();
+  });
+
+  await step('Press ✦ again and choose Currency exchange', async () => {
+    await corner.click();
+    await page.getByRole('menuitem', { name: /^Currency exchange/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/conversions$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Currency exchange' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Sections', exact: true }).locator('[aria-current="page"]')).toHaveCount(0);
+  });
+});
+
+test('the profile chip’s sheet lists each profile with its mark, switching keeps the section (MUT-1389), and a profile that is not yours says so', { tag: '@portal.shell.switch-profile' }, async ({ page, step }) => {
+  const api = seeded();
+
+  await step('Open Income on Nour Studio', async () => {
     await api.open(page, `/p/${OFFICE_A}/owed`);
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 
-  for (const [destination, row, title, segment] of ONE_LEVEL_IN) {
-    await step(`From ${destination}, open ${row}: ${destination} stays lit`, async () => {
-      await nav.getByRole('link', { name: destination, exact: true }).click();
-      await page.getByRole('navigation', { name: `More in ${destination}` }).getByRole('link', { name: new RegExp(`^${row}`) }).click();
-      await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/${segment}$`));
-      await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
-      await expect(nav.getByRole('link', { name: destination, exact: true })).toHaveAttribute('aria-current', 'page');
-    });
-
-    await step(`Go back to ${destination} from the page's own link`, async () => {
-      await main.getByRole('link', { name: destination, exact: true }).click();
-      await expect(page.getByRole('heading', { level: 1, name: destination === 'Received' ? 'Money in' : destination })).toBeVisible();
-    });
-  }
-
-  await step('A deep link to the Owed list lights Income, in Arabic too', async () => {
-    await api.open(page, `/p/${OFFICE_A}/receivables`, 'ar');
-    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    const arNav = page.getByRole('navigation', { name: AR.sections });
-    await expect(arNav.getByRole('link', { name: AR_HOSTED.destinations.income, exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(main.getByRole('link', { name: AR_HOSTED.destinations.income, exact: true })).toBeVisible();
-    await attachScreenshot(page, 'portal-shell-receivables-ar');
-  });
-});
-
-test('switching profile from You › Profiles lands on that profile’s home, and a profile that is not yours says so', { tag: '@portal.shell.switch-profile' }, async ({ page, step }) => {
-  const api = seeded();
-
-  await step('Open Payments on Nour Studio', async () => {
-    await api.open(page, `/p/${OFFICE_A}/payments`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
+  const sheet = page.getByRole('dialog', { name: 'Profiles' });
+  await step('Open the profile chip: each profile with one mark, the open one ticked', async () => {
+    await openProfileSheet(page);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?profiles=1$`));
+    await expect(sheet.getByRole('button', { name: /Nour Studio/ })).toHaveAttribute('aria-current', 'true');
+    await expect(sheet.getByRole('button', { name: /Nour Studio/ })).toContainText('Yours');
+    await expect(sheet.getByRole('button', { name: /Nour Accounting/ })).toContainText('Yours');
+    await expect(sheet.getByRole('button', { name: /Haddad & Partners/ })).toContainText('Member');
   });
 
-  const main = page.getByRole('main');
-  await step('Open You › Profiles from the profile name: each profile with what kind it is, and the local-profiles footer', async () => {
-    await openYou(page, 'profiles');
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you\\?from=payments$`));
-    await expect(main.getByRole('button', { name: /Nour Studio/ })).toHaveAttribute('aria-current', 'true');
-    await expect(main.getByRole('button', { name: /Nour Accounting/ })).toContainText('Business');
-    await expect(main.getByRole('button', { name: /Haddad & Partners/ })).toContainText('Income recorded by Malafat');
-  });
-
-  await step('Switch to Nour Accounting: on its home (MUT-657), its figures read for that profile', async () => {
-    await main.getByRole('button', { name: /Nour Accounting/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}$`));
-    await expect(page.getByRole('link', { name: 'You · Nour Accounting' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
-    await expect.poll(() => api.last('GET', /^\/v1\/summaries\/organization$/)?.headers['x-mutaba3a-profile']).toBe(OFFICE_B);
+  await step('Switch to Nour Accounting: Income stays Income, its figures read for that profile', async () => {
+    await sheet.getByRole('button', { name: /Nour Accounting/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/owed$`));
+    await expect(page.locator('#hp-profile-chip')).toContainText('Nour Accounting');
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
+    await expect.poll(() => api.last('GET', /^\/v1\/receivables$/)?.headers['x-mutaba3a-profile']).toBe(OFFICE_B);
   });
 
   await step('Open a profile id that is not on the account', async () => {
@@ -205,6 +196,80 @@ test('switching profile from You › Profiles lands on that profile’s home, an
     await page.getByRole('button', { name: 'Go to Nour Studio' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
+  });
+});
+
+test('the profile chip names the open profile, opens its sheet in one tap, keeps Spent when switching, and closes with Escape back onto the chip', { tag: '@portal.shell.profile-chip' }, async ({ page, step }) => {
+  const api = seeded();
+  const chip = page.locator('#hp-profile-chip');
+  const sheet = page.getByRole('dialog', { name: 'Profiles' });
+
+  await step('Open Spent on Nour Studio: the chip shows the profile and is a dialog button', async () => {
+    await page.setViewportSize(DESKTOP);
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await expect(chip).toContainText('Nour Studio');
+    await expect(chip).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(chip).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  await step('One tap opens the sheet: each profile with exactly one mark, then This profile, then New and Manage profiles', async () => {
+    await chip.click();
+    await expect(sheet).toBeVisible();
+    await expect(chip).toHaveAttribute('aria-expanded', 'true');
+    await expect(sheet.getByRole('button', { name: /Haddad & Partners/ })).toContainText(/^Haddad & Partners\s*Member$/);
+    await expect(sheet.getByText('This profile', { exact: true })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: '+ New profile' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Manage profiles' })).toBeVisible();
+    await attachScreenshot(page, 'portal-profile-sheet-en');
+  });
+
+  await step('The arrow keys walk the profiles, and Tab stays inside the sheet', async () => {
+    await page.keyboard.press('ArrowDown');
+    await expect(sheet.getByRole('button', { name: /Nour Accounting/ })).toBeFocused();
+    for (let i = 0; i < 20; i += 1) await page.keyboard.press('Tab');
+    expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  });
+
+  await step('Escape closes the sheet and focus returns to the chip', async () => {
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(chip).toBeFocused();
+  });
+
+  await step('Reopen and switch to Nour Accounting: Spent stays Spent', async () => {
+    await chip.click();
+    await sheet.getByRole('button', { name: /Nour Accounting/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/expenses$`));
+    await expect(chip).toContainText('Nour Accounting');
+  });
+
+  await step('On a phone the chip is at the start of the bottom bar and the sheet rises from the bottom', async () => {
+    await page.setViewportSize(PHONE);
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    const [bar, chipBox] = [await boxOf(page, '.hp-chrome-bar'), await boxOf(page, '.hp-profile-chip')];
+    expect(Math.abs(chipBox.x - bar.x)).toBeLessThan(NEAR);
+    await chip.click();
+    const box = await boxOf(page, '.hp-sheet');
+    expect(Math.abs(PHONE.height - (box.y + box.height))).toBeLessThan(NEAR);
+    expect(await noSidewaysScroll(page)).toBe(true);
+    await attachScreenshot(page, 'portal-profile-sheet-phone-en');
+  });
+});
+
+test('the old the profile chip’s sheet address opens the profile with the chip’s sheet, and the drawer keys still open their drawers', { tag: '@portal.shell.profiles-redirect' }, async ({ page, step }) => {
+  const api = seeded();
+
+  await step('Open /p/<id>/you/profiles', async () => {
+    await api.open(page, `/p/${OFFICE_A}/you/profiles`);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}\\?profiles=1$`));
+    await expect(page.getByRole('dialog', { name: 'Profiles' })).toBeVisible();
+  });
+
+  await step('?newProfile and ?manageProfiles open their drawers over the page', async () => {
+    await page.goto(`/p/${OFFICE_A}?newProfile=true`);
+    await expect(page.getByRole('dialog', { name: 'New profile' })).toBeVisible();
+    await page.goto(`/p/${OFFICE_A}?manageProfiles=true`);
+    await expect(page.getByRole('dialog', { name: 'Profiles' })).toBeVisible();
   });
 });
 
@@ -274,7 +339,7 @@ test('a client opens to its ledger card, then its documents and its details with
     await expect(strip).toContainText('1,200.00');
     const matters = page.getByRole('table', { name: 'Matters' });
     await expect(matters.getByRole('row', { name: /Logo redesign/ })).toContainText('Overdue');
-    await expect(matters.getByRole('row', { name: /Website/ })).toContainText('Paid in full');
+    await expect(matters.getByRole('row', { name: /Website/ })).toContainText('Settled');
   });
 
   await step('Back to All clients', async () => {
@@ -345,7 +410,7 @@ test('an account with no profile yet is offered New profile and Sign out', { tag
   await step('Sign in to an account with no profile', async () => {
     await api.open(page, '/');
     await expect(page.getByRole('heading', { name: "You don't have a profile yet" })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Sections' })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Sections', exact: true })).toHaveCount(0);
   });
 
   await step('New profile opens the New profile drawer', async () => {
@@ -527,9 +592,9 @@ test('the pill, the You island and Reports float over the page at every width, m
     expect(Math.abs(PHONE.width - GAP - (reports.x + reports.width))).toBeLessThan(NEAR);
     expect(Math.abs(reports.y - GAP)).toBeLessThan(NEAR);
     expect(Math.abs(PHONE.height - GAP - (pill.y + pill.height))).toBeLessThan(island.height);
-    expect(island.x).toBeGreaterThan(pill.x + pill.width - NEAR);
-    await expect(page.locator('.hp-island-name')).toBeHidden();
-    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'You · Nour Studio');
+    expect(island.x, JSON.stringify({ pill, island })).toBeGreaterThan(pill.x + pill.width - NEAR);
+    await expect(page.locator('.hp-profile-chip-name')).toHaveText('Nour Studio');
+    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'You');
     expect(await noSidewaysScroll(page)).toBe(true);
     await attachScreenshot(page, 'portal-chrome-phone-en');
   });
@@ -570,31 +635,34 @@ test('the pill, the You island and Reports float over the page at every width, m
       await api.open(page, `/p/${OFFICE_B}/clients`, language);
       const [reports, pill, island] = [await boxOf(page, '.hp-reports'), await boxOf(page, '.hp-pill'), await boxOf(page, '.hp-island')];
       expect([overlaps(island, pill), overlaps(reports, pill)]).toEqual([false, false]);
-      await expect(page.locator('.hp-island-name')).toBeVisible();
+      await expect(page.locator('.hp-profile-chip-name')).toBeVisible();
+      const chip = await boxOf(page, '.hp-profile-chip');
+      expect([overlaps(chip, pill), overlaps(chip, island), overlaps(chip, reports)]).toEqual([false, false, false]);
       expect(await noSidewaysScroll(page)).toBe(true);
       await attachScreenshot(page, `portal-chrome-768-${language}`);
     });
   }
 });
 
-test('the You island names the profile, opens You › Profiles lit, and a second press returns to the exact page', { tag: '@portal.shell.island' }, async ({ page, step }) => {
+test('the You island is the person only, opens You › Account lit, and a second press returns to the exact page', { tag: '@portal.shell.island' }, async ({ page, step }) => {
   const api = seeded();
   const island = page.locator('.hp-island');
 
-  await step('Open a client: the island shows the profile name and its ring', async () => {
+  await step('Open a client: the island is the avatar, with no profile name or ring; the profile is the chip’s', async () => {
     await page.setViewportSize(DESKTOP);
     await api.open(page, `/p/${OFFICE_A}/clients/${C1}`);
-    await expect(page.locator('.hp-island-name')).toHaveText('Nour Studio');
-    // The outer 4px ring is a profile colour (a --profile-ring-* token), not the neutral one
-    expect(await page.locator('.hp-island-avatar').evaluate((el) => getComputedStyle(el).boxShadow)).toMatch(/oklch\([^)]+\) 0px 0px 0px 4px$/);
+    await expect(island).toHaveAttribute('aria-label', 'You');
+    await expect(island).not.toContainText('Nour Studio');
+    await expect(page.locator('#hp-profile-chip')).toContainText('Nour Studio');
     await expect(island).not.toHaveAttribute('aria-current', 'page');
   });
 
-  await step('Press the island: You › Profiles opens and the island is lit', async () => {
+  await step('Press the island: You › Account opens and the island is lit; the chip is gone', async () => {
     await island.click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you\\?from=clients&back=`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/account\\?from=clients&back=`));
     await expect(island).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('nav.hp-section-tabs--segmented').getByRole('link').first()).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#hp-profile-chip')).toHaveCount(0);
     await attachScreenshot(page, 'portal-island-on-en');
   });
 
@@ -606,20 +674,22 @@ test('the You island names the profile, opens You › Profiles lit, and a second
 
   await step('Open You again, then leave it from a tab', async () => {
     await island.click();
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/payments$`));
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=received$`));
     await expect(island).not.toHaveAttribute('aria-current', 'page');
   });
 
-  await step('From a profile’s Reports (through the Glance), switching profile lands on the other profile’s home (MUT-657 E-3)', async () => {
+  await step('From a profile’s Reports (through the Glance), the chip reads All profiles and switching lands on that profile’s Reports', async () => {
     await page.locator('.hp-reports').click();
     await expect(page).toHaveURL(/\/reports\?back=/);
+    await expect(page.locator('#hp-profile-chip')).toContainText('All profiles');
     await page.getByRole('list', { name: 'Your profiles' }).getByRole('link', { name: /^Nour Studio,/ }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/reports\\?`));
     await expect(page.locator('.hp-reports')).toHaveAttribute('aria-current', 'page');
-    await openYou(page, 'profiles');
-    await page.getByRole('main').getByRole('button', { name: /Nour Accounting/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}$`));
+    await openProfileSheet(page);
+    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /Nour Accounting/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/reports$`));
   });
 });
 
@@ -657,29 +727,28 @@ const lastTransition = async (page: Page) => {
 test('pages slide by depth, mirrored in Arabic, the You page grows from the island, and reduced motion cross-fades', { tag: '@portal.shell.page-motion' }, async ({ page, step }) => {
   const api = seeded();
   await watchViewTransitions(page);
-  const nav = page.getByRole('navigation', { name: 'Sections' });
 
-  await step('Open Owed: the browser takes view-transition types, as the router checks them', async () => {
+  await step('Open Customers: the browser takes view-transition types, as the router checks them', async () => {
     await page.setViewportSize(DESKTOP);
-    await api.open(page, `/p/${OFFICE_A}/owed`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
+    await api.open(page, `/p/${OFFICE_A}/clients`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Clients' })).toBeVisible();
     expect(await page.evaluate(() => [CSS.supports('selector(:active-view-transition-type(a))'), CSS.supports('selector(:active-view-transition-type(a)')])).toEqual([true, true]);
   });
 
-  await step('Owed → the Owed list slides forward, in from the inline end', async () => {
-    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+  await step('Customers → a client slides forward, in from the inline end', async () => {
+    await page.locator(`a[href="/p/${OFFICE_A}/clients/${C1}"]`).first().click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/clients/${C1}`));
     expect(await lastTransition(page)).toEqual({ types: ['forward'], incoming: ['hp-vt-in-from-right'] });
   });
 
   await step('Its back link slides the other way', async () => {
-    await page.getByRole('main').getByRole('link', { name: 'Income', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
+    await page.getByRole('main').getByRole('link', { name: 'All clients', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Clients' })).toBeVisible();
     expect(await lastTransition(page)).toEqual({ types: ['back'], incoming: ['hp-vt-in-from-left'] });
   });
 
   await step('Tab to tab cross-fades', async () => {
-    await nav.getByRole('link', { name: 'Received', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income', exact: true }).click();
     expect(await lastTransition(page)).toEqual({ types: ['fade'], incoming: ['hp-vt-fade-in'] });
   });
 
@@ -689,7 +758,7 @@ test('pages slide by depth, mirrored in Arabic, the You page grows from the isla
   });
 
   await step('Opening a drawer starts no transition: drawers never fade the page', async () => {
-    await page.locator('nav.hp-section-tabs--segmented').getByRole('link').nth(1).click();
+    // MUT-1389: the island opens Account, where Billing is
     const before = (await transitions(page)).length;
     await page.getByRole('button', { name: /^Billing/ }).click();
     await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
@@ -698,18 +767,18 @@ test('pages slide by depth, mirrored in Arabic, the You page grows from the isla
   });
 
   await step('In Arabic, forward comes in from the left and back from the right', async () => {
-    await api.open(page, `/p/${OFFICE_A}/owed`, 'ar');
+    await api.open(page, `/p/${OFFICE_A}/clients`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await page.locator(`a[href="/p/${OFFICE_A}/receivables"]`).first().click();
+    await page.locator(`a[href="/p/${OFFICE_A}/clients/${C1}"]`).first().click();
     expect(await lastTransition(page)).toEqual({ types: ['forward'], incoming: ['hp-vt-in-from-left'] });
-    await page.getByRole('main').getByRole('link', { name: AR_HOSTED.destinations.income, exact: true }).click();
+    await page.getByRole('main').getByRole('link', { name: AR_HOSTED.client.back, exact: true }).click();
     expect(await lastTransition(page)).toEqual({ types: ['back'], incoming: ['hp-vt-in-from-right'] });
   });
 
   await step('With reduced motion, the same move only cross-fades', async () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await api.open(page, `/p/${OFFICE_A}/owed`);
-    await page.locator(`a[href="/p/${OFFICE_A}/receivables"]`).first().click();
+    await api.open(page, `/p/${OFFICE_A}/clients`);
+    await page.locator(`a[href="/p/${OFFICE_A}/clients/${C1}"]`).first().click();
     expect(await lastTransition(page)).toEqual({ types: ['forward'], incoming: ['hp-vt-fade-in'] });
   });
 });
@@ -742,7 +811,7 @@ test('with reduced transparency the pill and the island are solid, with no blur'
   });
 });
 
-test('the keyboard meets Reports, Home and the four tabs, then the island, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
+test('the keyboard meets Reports, the ✦ corner, the profile chip, Home and the three tabs, then the island, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
   const api = seeded();
   const focused = () =>
     page.evaluate(() => {
@@ -750,20 +819,20 @@ test('the keyboard meets Reports, Home and the four tabs, then the island, each 
       return { name: el?.getAttribute('aria-label') ?? el?.textContent ?? '', current: el?.getAttribute('aria-current') ?? null, ring: el ? getComputedStyle(el).boxShadow : 'none' };
     });
 
-  await step('Tab from the top of Payments', async () => {
+  await step('Tab from the top of Income', async () => {
     await page.setViewportSize(DESKTOP);
-    await api.open(page, `/p/${OFFICE_A}/payments`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const seen = [];
-    for (let i = 0; i < 7; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       await page.keyboard.press('Tab');
       const now = await focused();
       expect(now.ring, `${now.name} shows a focus ring`).not.toBe('none');
       seen.push(now);
     }
-    expect(seen.map((item) => item.name)).toEqual(['Reports', 'Home', 'Income', 'Received', 'Spent', 'Clients', 'You · Nour Studio']);
-    expect(seen.map((item) => item.current)).toEqual([null, null, null, 'page', null, null, null]);
+    expect(seen.map((item) => item.name)).toEqual(['Reports', 'Special features', 'Profile: Nour Studio', 'Home', 'Income', 'Expenses', 'Customers', 'You']);
+    expect(seen.map((item) => item.current)).toEqual([null, null, null, null, 'page', null, null, null]);
   });
 
   await step('Enter on the island opens You, where the island is aria-current', async () => {

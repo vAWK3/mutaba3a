@@ -49,7 +49,7 @@ export const WRITABILITY_MATRIX: readonly MatrixRow[] = [
   { domain: 'attachments', scopes: ['attachments:read', 'attachments:write'], routes: '/v1/attachments*', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },
   { domain: 'summaries', scopes: ['summaries:read'], routes: '/v1/summaries/* (except expenses, payables)', apiKey: 'read', session: 'read', writerOfRecord: null },
   { domain: 'audit', scopes: ['audit:read'], routes: '/v1/audit', apiKey: 'read', session: 'none', writerOfRecord: null },
-  { domain: 'expenses', scopes: ['expenses:read', 'expenses:write'], routes: '/v1/expenses*, /v1/expense-categories*, /v1/expense-groups*, /v1/vendors*, /v1/summaries/expenses', apiKey: 'read', session: 'read-write', writerOfRecord: 'USER' },
+  { domain: 'expenses', scopes: ['expenses:read', 'expenses:write'], routes: '/v1/expenses*, /v1/expense-categories*, /v1/expense-groups*, /v1/vendors*, /v1/payment-accounts*, /v1/summaries/expenses', apiKey: 'read', session: 'read-write', writerOfRecord: 'USER' },
   // MUT-61: a person recording money they were handed, on any hosted profile — a Malafat-fed one included. Its own
   // row so it never widens `payments`: Owed, settle, credits and allocations stay the payments row's business.
   { domain: 'capture', scopes: ['capture:write'], routes: '/v1/income*', apiKey: 'none', session: 'read-write', writerOfRecord: 'USER' },
@@ -212,7 +212,7 @@ export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/cus
  */
 const INVOICE_INBOX_READS = ['GET /v1/income-invoices', 'GET /v1/income-invoices/counts', 'GET /v1/income-invoices/:invoiceId', 'GET /v1/income-invoices/:invoiceId/file', 'GET /v1/invoice-copies', 'GET /v1/invoice-copies/emails'];
 
-export const ACCOUNTANT_EXCLUDED_ROUTES: ReadonlySet<string> = new Set(['GET /v1/retainers/:agreementId/charges', 'GET /v1/expenses/:expenseId/move-preview', 'GET /v1/business-lookup', ...INVOICE_INBOX_READS]);
+export const ACCOUNTANT_EXCLUDED_ROUTES: ReadonlySet<string> = new Set(['GET /v1/retainers/:agreementId/charges', 'GET /v1/expenses/:expenseId/move-preview', 'GET /v1/business-lookup', ...INVOICE_INBOX_READS, 'GET /v1/review', 'GET /v1/review/counts']);
 
 /**
  * MUT-559 (D1): whether an accountant may call the GET `endpoint` (`METHOD /hono/:path`) whose `requireScope` tags are

@@ -45,8 +45,8 @@ afterEach(() => {
 });
 
 describe('From your accountant', () => {
-  it('shows a row on You with the unread count, and opens the list newest first with an unread dot', async () => {
-    const { user, router } = portal(`/p/${ORG_A}/you`, { read: new Set(), muted: false });
+  it('shows a row in the profile chip’s sheet with the unread count, and opens the list newest first with an unread dot', async () => {
+    const { user, router } = portal(`/p/${ORG_A}?profiles=1`, { read: new Set(), muted: false });
     const row = await screen.findByRole('link', { name: /From your accountant/ });
     expect(row).toHaveTextContent('Unread · 1');
     await user.click(row);
@@ -77,8 +77,8 @@ describe('From your accountant', () => {
   });
 
   it('is not offered while the server answers 404 (the switch is off)', async () => {
-    portal(`/p/${ORG_A}/you`, { read: new Set(), muted: false }, { 'GET /v1/me/accountant-messages': () => fail(404, 'NOT_FOUND') });
-    await screen.findByText('Profiles');
+    portal(`/p/${ORG_A}?profiles=1`, { read: new Set(), muted: false }, { 'GET /v1/me/accountant-messages': () => fail(404, 'NOT_FOUND') });
+    await screen.findByRole('dialog', { name: 'Profiles' });
     expect(screen.queryByRole('link', { name: /From your accountant/ })).toBeNull();
   });
 

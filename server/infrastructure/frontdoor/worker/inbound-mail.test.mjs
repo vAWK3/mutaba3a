@@ -76,6 +76,12 @@ describe('handleEmail', () => {
     await assert.rejects(handleEmail(message(), env, async () => new Response(null, { status: 503 }), NOW), /api 503/);
   });
 
+  it('MUT-1242: the support desk\'s addresses are sent on: support@ and reply+<32 hex>@', () => {
+    assert.equal(acceptsRecipient('support@mtb3a.cloud'), true);
+    assert.equal(acceptsRecipient('Reply+0123456789abcdef0123456789abcdef@mtb3a.cloud'), true);
+    for (const to of ['reply+0123456789abcdef@mtb3a.cloud', 'reply+0123456789abcdef0123456789abcdeg@mtb3a.cloud', 'reply@mtb3a.cloud', 'support@mtb3a.com', 'support2@mtb3a.cloud']) assert.equal(acceptsRecipient(to), false, to);
+  });
+
   it('MUT-1297: sends on only receipts@ and copies addresses; anything else is refused at SMTP without calling the API', async () => {
     assert.equal(acceptsRecipient('receipts@mtb3a.cloud'), true);
     assert.equal(acceptsRecipient('Inv-7k2m9q4xwd3p@MTB3A.cloud'), true);

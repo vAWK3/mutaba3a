@@ -18,7 +18,7 @@ import { trackPortal } from '../../analytics/portalAnalytics';
 import { useMeOrNull } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { Drawer } from '../Drawer';
-import { AlertIcon } from '../Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { RadioCards } from '../RadioCards';
 import { Scene } from '../Scene';
 import { useToast } from '../Toast';
@@ -131,7 +131,7 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
     total: t('hosted.ledger.statement.csv.total'),
     inCredit: t('hosted.ledger.statement.csv.inCredit'),
     installment: t('hosted.ledger.statement.csv.installment', { position: '{position}', of: '{of}' }),
-    kinds: Object.fromEntries(KINDS.map((k) => [k, t(`hosted.ledger.kinds.${k}`)])) as StatementCsvLabels['kinds'],
+    kinds: Object.fromEntries(KINDS.map((k) => [k, t(`hosted.ledger.export.kinds.${k}`)])) as StatementCsvLabels['kinds'],
     methods: Object.fromEntries(METHODS.map((m) => [m, t(`hosted.issue.methods.${m}`)])),
   });
 
@@ -208,7 +208,7 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
       >
         {failure && (
           <div className="hp-banner hp-banner-error" role="alert">
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>{t(`hosted.ledger.statement.${failure}`)}</span>
           </div>
         )}

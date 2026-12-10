@@ -6,12 +6,12 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { ApiError, apiErrorReason, type HostedProfile, type ReceiptDetail } from '../../api/client';
 import { useAttemptKey } from '../../data/attemptKey';
 import { useCreateBill } from '../../data/billQueries';
-import { defaultDueDate } from '../../data/billRules';
+import { defaultDueDate, termDaysOf } from '../../data/billRules';
 import { invalidateReceipts, nextReceiptId, useReceipts } from '../../data/receiptQueries';
 import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { todayInZone } from '../../format/dates';
 import { LOW_CONFIDENCE, suggestionToFormValues } from '../../lib/receiptSuggestion';
-import { AlertIcon } from '../Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { useToast } from '../Toast';
 import { BillFields, type BillHintField } from '../billForm/BillFields';
 import { createBillBody, emptyBillValues, useBillForm, type BillFormValues } from '../billForm/billForm';
@@ -40,7 +40,7 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
 
   const [prefill] = useState(() => suggestionToFormValues(receipt.suggested, { currencies: HOSTED_CURRENCIES, firm: true }));
   const [initial] = useState<BillFormValues>(() => {
-    const base = emptyBillValues(todayInZone(profile.timezone), profile.defaultCurrency);
+    const base = emptyBillValues(todayInZone(profile.timezone), profile.defaultCurrency, termDaysOf(profile));
     const issueDate = prefill.values.occurredAt ?? base.issueDate;
     return {
       ...base,
@@ -50,7 +50,7 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
       vatTreatment: prefill.values.vatTreatment ?? '',
       vatRate: prefill.values.vatRate ?? '',
       issueDate,
-      dueDate: defaultDueDate(issueDate),
+      dueDate: defaultDueDate(issueDate, termDaysOf(profile)),
     };
   });
   const form = useBillForm(initial);
@@ -80,7 +80,7 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
       attempt.succeeded();
       showToast(t('hosted.bills.receipt.saved'), {
         tone: 'info',
-        action: { label: t('hosted.bills.posted.open'), onAction: () => void navigate({ to: `/p/${profile.id}/expenses/bills`, search: { bill: bill.id } }) },
+        action: { label: t('hosted.bills.posted.open'), onAction: () => void navigate({ to: `/p/${profile.id}/expenses`, search: { view: 'bills', bill: bill.id } }) },
       });
       void navigate({ to: next ? `/p/${profile.id}/expenses/receipts/${next}` : `/p/${profile.id}/expenses/receipts` });
     } catch (error) {
@@ -108,7 +108,7 @@ export function ReceiptBillForm({ profile, receipt }: { profile: HostedProfile; 
       {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(banner)}</span>
         </div>
       )}

@@ -1,7 +1,7 @@
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import type { Currency } from '../../api/client';
-import { InfoIcon } from '../../components/Icons';
+import { InfoIcon } from '../../../components/icons/generated';
 import { DecimalAmount, isZeroDecimal } from '../../format/DecimalAmount';
 import type { CarryOverSummary } from '../../session/localBackendContract';
 
@@ -70,7 +70,7 @@ export function CarryOverDetails({ summary }: { summary: CarryOverSummary }) {
 
       {summary.jodEntries > 0 && (
         <div className="hp-banner hp-banner-info" role="note" data-testid="carry-over-jod">
-          <InfoIcon />
+          <InfoIcon className="hp-banner-icon" />
           <span>{tp('hosted.carryOver.receive.jod', summary.jodEntries)}</span>
         </div>
       )}

@@ -138,7 +138,7 @@ describe('Reports: reaching it and the first run (AC1, DR6, DR8)', () => {
   it('with no records shows one block and the two capture actions', async () => {
     portal(BASE);
     expect(await screen.findByRole('heading', { name: 'Your reports start with your first payment or expense' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '+ Add income' })).toHaveAttribute('href', `/p/${ORG_A}/payments?newIncome=received`);
+    expect(screen.getByRole('link', { name: '+ Add income' })).toHaveAttribute('href', `/p/${ORG_A}/owed?view=received&newIncome=received`);
     expect(screen.getByRole('link', { name: 'Record expense' })).toBeInTheDocument();
     expect(screen.queryByRole('radiogroup')).toBeNull();
   });

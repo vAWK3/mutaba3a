@@ -16,6 +16,9 @@ describe('the provision guard class (MUT-763)', () => {
 
   it('belongs to the accountant’s own calls: creating a customer, reading one’s own approval and the two daily counts', () => {
     expect(provisionMethods.sort()).toEqual([
+      // MUT-1352: the accountant's desk read of their customers' trials, and Change length.
+      'billing.grantsOfUsers',
+      'billing.replaceGrant',
       'provision.approvalOf',
       'provision.countCreatedSince',
       'provision.countLookupsSince',

@@ -1,5 +1,3 @@
-import { usePendingExpenses } from '../../data/approvalQueries';
-import { approvalTabVisible, mayApproveExpenses } from '../../data/roleAccess';
 /* eslint-disable react-refresh/only-export-components */
 import { useMemo } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -8,23 +6,16 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import type { ExpenseGroup } from '../../api/client';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
-import { SectionTabs } from '../../components/SectionTabs';
 import { useToast } from '../../components/Toast';
 import { GroupDrawer } from '../../components/groups/GroupDrawer';
 import { dayCount, groupStatus, needsEndDate, reachedYear, type GroupStatus } from '../../data/expenseGroups';
 import { useExpenseGroups } from '../../data/expenseGroupQueries';
-import { useReceiptsAvailability } from '../../data/receiptQueries';
-import { needsCountOf, useNeedsReceipt, useStatementsAvailability } from '../../data/bankStatementQueries';
 import type { GroupsPageSearch } from '../../data/filters';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
-import { maySeeExpenseGroups } from '../../data/roleAccess';
-import { useIsLocalMode } from '../../session/mode';
-import { billsVisible } from '../../data/billRules';
-import { useBooksCheckCount, useBooksCheckEnabled } from '../../data/booksCheckQueries';
-import { BooksCheckIcon } from '../../../components/icons/generated';
 import { PageHeader } from './shared';
+import { ExpensesNav } from '../expenses/ExpensesNav';
 
 /**
  * Expenses › Groups (MUT-268 1A, 3A): every group of the profile, ongoing first,
@@ -35,46 +26,6 @@ import { PageHeader } from './shared';
 const STATUS_ORDER: Record<GroupStatus, number> = { ongoing: 0, upcoming: 1, past: 2 };
 const SHOWN_CURRENCIES = 2;
 const LIST_SKELETON_ROWS = 3;
-
-export function useExpensesTabs() {
-  const profile = useProfile();
-  const { t } = useLanguage();
-  // MUT-260 (D1, D4): Receipts only where the library answers, with its To-review count.
-  const receipts = useReceiptsAvailability(profile.id);
-  const local = useIsLocalMode();
-  const showBills = billsVisible(profile, local);
-  // MUT-793/794: Statements and Needs receipt, where the server has statements on (the list answers).
-  const statements = useStatementsAvailability(profile.id);
-  const needs = useNeedsReceipt(profile.id, statements.availability === 'on');
-  const needsCount = needsCountOf(needs.data);
-  // MUT-307 (ux §3.2): To approve, with its count, while approval is on or rows still wait.
-  const pending = usePendingExpenses(profile.id, mayApproveExpenses(profile) && !local).data?.length ?? 0;
-  const showApproval = !local && approvalTabVisible(profile, pending);
-  // MUT-1062: Books check after Receipts, where the server has it on for this role; its count is what needs the person.
-  const booksCheck = useBooksCheckEnabled(profile);
-  const booksCheckCount = useBooksCheckCount(profile.id, booksCheck) ?? 0;
-  return {
-    label: t('hosted.groups.sectionsLabel'),
-    tabs: [
-      { to: `/p/${profile.id}/expenses`, label: t('hosted.groups.tabExpenses'), exact: true },
-      // MUT-305 (DR2): a firm submitter's tabs are Expenses and Receipts; groups total everyone's spending.
-      ...(maySeeExpenseGroups(profile) ? [{ to: `/p/${profile.id}/expenses/groups`, label: t('hosted.groups.tabGroups') }] : []),
-      ...(receipts.availability === 'on'
-        ? [{ to: `/p/${profile.id}/expenses/receipts`, label: receipts.toReview ? t('hosted.groups.tabReceiptsCount', { count: receipts.toReview }) : t('hosted.groups.tabReceipts') }]
-        : []),
-      ...(booksCheck ? [{ to: `/p/${profile.id}/check`, label: booksCheckCount > 0 ? t('hosted.booksCheck.tabCount', { n: booksCheckCount }) : t('hosted.booksCheck.tab'), icon: <BooksCheckIcon size={16} /> }] : []),
-      ...(statements.availability === 'on'
-        ? [
-            { to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.tab') },
-            ...(needsCount > 0 ? [{ to: `/p/${profile.id}/expenses/needs-receipt`, label: t('hosted.statements.needs.tabCount', { count: needsCount }) }] : []),
-          ]
-        : []),
-      // MUT-309 (D2): Bills last, on a firm profile whose role reads bills (ADR-360 d1); never on this device.
-      ...(showBills ? [{ to: `/p/${profile.id}/expenses/bills`, label: t('hosted.bills.tab') }] : []),
-      ...(showApproval ? [{ to: `/p/${profile.id}/expenses/approve`, label: pending ? t('hosted.approval.tabCount', { count: pending }) : t('hosted.approval.tab') }] : []),
-    ],
-  };
-}
 
 /** "3 Oct – today" for an open group under way, "5 – 7 Oct 2026" style otherwise (formatDay keeps the year). */
 export function useGroupRange() {
@@ -97,7 +48,6 @@ export function ExpenseGroupsList({ search, setSearch }: ExpenseGroupsListProps)
   const navigate = useNavigate();
   const showToast = useToast();
   const groups = useExpenseGroups(profile.id);
-  const tabs = useExpensesTabs();
   const today = todayInZone(profile.timezone);
 
   const ordered = useMemo(
@@ -115,8 +65,8 @@ export function ExpenseGroupsList({ search, setSearch }: ExpenseGroupsListProps)
 
   return (
     <>
-      <PageHeader title={t('hosted.destinations.spent')}>{newButton}</PageHeader>
-      <SectionTabs {...tabs} />
+      <PageHeader title={t('hosted.destinations.expenses')}>{newButton}</PageHeader>
+      <ExpensesNav active={null} />
       <QueryView
         queries={[groups]}
         data={ordered}

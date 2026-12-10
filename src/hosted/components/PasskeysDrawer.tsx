@@ -8,7 +8,7 @@ import { formatInstant } from '../format/dates';
 import { StepUpFailureBanner, type RunFailure } from '../operator/OperatorStepUp';
 import { prefetchStepUpOptions, stepUpWithPasskey } from '../operator/stepUp';
 import { addPasskeyFlow, PASSKEYS_KEY, passkeysChanged } from '../passkeys/addPasskey';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { Drawer } from './Drawer';
 import { QueryView } from './QueryView';
 import { useToast } from './Toast';
@@ -159,7 +159,7 @@ export function PasskeysDrawer({ onClose, review }: { onClose: () => void; revie
       <p className="hp-muted hp-passkey-intro">{t(review ? `hosted.account.passkeys.review.${review}` : 'hosted.account.passkeys.intro')}</p>
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert" id={bannerId}>
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t(BANNER_KEYS[banner])}</span>
         </div>
       )}

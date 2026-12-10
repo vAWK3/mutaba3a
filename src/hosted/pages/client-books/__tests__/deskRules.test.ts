@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountantClientWithStats, DeskCustomer } from '../deskRules';
-import { buildDeskRows, dueInDays, edgeOf, filterCounts, matchesDeskFilter, matchesDeskRow, nextActionOf, pillOf, sortByUrgency, urgencyOf } from '../deskRules';
+import { buildDeskRows, canTakeCardFor, dueInDays, trialBadgeOf, edgeOf, filterCounts, matchDeskRow, matchesDeskFilter, matchesDeskRow, nextActionOf, pillOf, sortByUrgency, urgencyOf } from '../deskRules';
 import type { ClientVat } from '../vatPeriodRules';
 
 /**
@@ -29,6 +29,7 @@ const customer = (over: Partial<DeskCustomer> = {}): DeskCustomer => ({
   state: 'awaiting_claim',
   link: { expiresAt: '2026-11-15T09:00:00Z', mailStatus: 'SENT' },
   paid: false,
+  trial: null,
   ...over,
 });
 const stateOf = (c: DeskCustomer | null, activating: string[] = [], over: Partial<AccountantClientWithStats> = {}) =>
@@ -139,6 +140,8 @@ describe('search', () => {
   it('matches the business, the owner and the email, ignoring case, and everything on an empty query', () => {
     for (const q of ['café', 'SAMER', 'cafenour.ps', '']) expect(matchesDeskRow(row!, q), q).toBe(true);
     expect(matchesDeskRow(row!, 'jaber')).toBe(false);
+    // MUT-1408: the fold, and the identifiers the desk row carries
+    expect(matchDeskRow(row!, 'CAFÉ')).toBe('name');
   });
 });
 
@@ -200,3 +203,31 @@ describe('the edge', () => {
     expect(edgeOf(row('a'), undefined, NOW)).toBeNull();
   });
 });
+
+// MUT-1353 (epic MUT-1351, ADR-469): a trial covers the customer: no card due, no Take card; the badge turns butter in the last week.
+describe('the accountant’s trial on the desk', () => {
+  const trial = { phase: 'pilot' as const, tier: 'BUSINESS' as const, startDay: '2026-12-07', lastDay: '2027-02-04', endsAt: '2027-02-04T21:59:59.000Z', days: 60, maxDays: 60, changeable: true };
+
+  it('a claimed customer on a trial is Active, not Needs card', () => {
+    expect(stateOf(customer({ state: 'claimed', trial }))).toBe('active');
+    expect(stateOf(customer({ state: 'claimed' }))).toBe('card');
+  });
+
+  it('offers no Take card while a trial runs', () => {
+    const row = buildDeskRows([client()], [customer({ trial })], new Set())[0]!;
+    expect(nextActionOf(row)).toBeNull();
+    expect(canTakeCardFor(row)).toBe(false);
+    const plain = buildDeskRows([client()], [customer()], new Set())[0]!;
+    expect(nextActionOf(plain)).toBe('takeCard');
+    expect(canTakeCardFor(plain)).toBe(true);
+  });
+
+  it('reads "until" up to the last week, then "soon" with the days left, and nothing once over', () => {
+    expect(trialBadgeOf(trial, '2026-12-20')).toEqual({ kind: 'until', daysLeft: 46 });
+    expect(trialBadgeOf(trial, '2027-01-28')).toEqual({ kind: 'soon', daysLeft: 7 });
+    expect(trialBadgeOf(trial, '2027-02-04')).toEqual({ kind: 'soon', daysLeft: 0 });
+    expect(trialBadgeOf(trial, '2027-02-05')).toBeNull();
+    expect(trialBadgeOf(null, '2027-01-01')).toBeNull();
+  });
+});
+

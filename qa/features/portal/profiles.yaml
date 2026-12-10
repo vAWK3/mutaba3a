@@ -2,10 +2,10 @@ app: portal
 area: profiles
 title: Hosted profiles
 tier: secondary
-# New profile and Manage profiles (MUT-183), the shell's drawers, opened from You › Profiles.
+# New profile and Manage profiles (MUT-183), the shell's drawers, opened from the profile chip's sheet.
 paths:
   - src/hosted/shell/ProfileDrawers.tsx
-  - src/hosted/pages/you/YouProfiles.tsx
+  - src/hosted/shell/ProfileSheet.tsx
   - src/hosted/components/ProfilesManageDrawer.tsx
   - src/hosted/components/ProfileEditForm.tsx
   - src/hosted/components/ProfileTypeCards.tsx
@@ -15,12 +15,29 @@ paths:
   - src/hosted/data/profileQueries.ts
   - src/hosted/data/profileRules.ts
   - src/hosted/data/useProfileKind.ts
+  - src/hosted/components/BusinessTypeChoice.tsx
+  - src/hosted/components/BusinessTypePrompt.tsx
+  - src/hosted/components/BusinessDetailsDrawer.tsx
+  - src/hosted/components/TransferGroup.tsx
+  - src/hosted/components/TransferQuestion.tsx
+  - src/hosted/components/TransferDetailsFields.tsx
+  - src/hosted/components/Unfold.tsx
+  - src/hosted/components/ElsewhereSwitchRow.tsx
+  - src/hosted/components/InfoToggleHint.tsx
+  - src/hosted/data/transferRules.ts
+  - src/hosted/data/useTransferDraft.ts
+  - src/lib/banking/legacyBankText.ts
+  - server/src/payment-accounts/transfer.ts
+  - src/hosted/components/BusinessDetailsEntryRow.tsx
+  - src/hosted/components/TaxIdentityForm.tsx
+  - src/hosted/data/taxIdentityQueries.ts
+  - src/hosted/data/taxIdentityRules.ts
 features:
   - id: edit
     title: Edit a profile's name and currency in Manage profiles; a change made elsewhere first is refused with Reload, which loads the latest
     tier: secondary
     steps:
-      - Open Manage profiles from You › Profiles and choose the open profile
+      - Open Manage profiles from the profile chip's sheet and choose the open profile
       - Meanwhile it is renamed elsewhere; rename it and change the currency, and save
       - Reload, rename and change the currency again, and save
     expect:
@@ -48,7 +65,7 @@ features:
       - src/hosted/components/TimezoneChoice.tsx
       - src/hosted/format/timezones.ts
     steps:
-      - Choose + New profile on You › Profiles and create it empty
+      - Choose + New profile on the profile chip's sheet and create it empty
       - Name it Home, Personal, JOD, change the zone to Asia/Amman, and create while the server says the cap is reached
       - Open it again and create
     expect:
@@ -60,7 +77,7 @@ features:
     title: At the cap New profile stays focusable but does nothing and says why; a Malafat-fed profile cannot be edited, even from a link
     tier: secondary
     steps:
-      - With six owned profiles, open You › Profiles and press Enter on New profile
+      - With six owned profiles, open the profile chip's sheet and press Enter on New profile
       - Open Manage profiles
       - Open a link to edit the Malafat-fed profile
     expect:
@@ -91,12 +108,12 @@ features:
       - src/hosted/data/partnerMail.ts
       - src/hosted/data/firmRequestLine.ts
     steps:
-      - Open You › Profiles on a profile Basel created and shared with you
+      - Open the profile chip's sheet on a profile Basel created and shared with you
       - Open Manage profiles and the shared profile
       - Add a received income on the shared profile
     expect:
-      - You › Profiles and the list read "Business · Shared with Basel Sader"
-      - You › Profiles lists only the shared profile and your own personal profile, never your partner's
+      - the profile chip's sheet marks it Co-owned, and Manage profiles reads "Business · Shared with Basel Sader"
+      - the profile chip's sheet lists only the shared profile and your own personal profile, never your partner's
       - The Owners section lists Basel Sader (Main owner) and you (You); there is no Remove, and Leave sits at its foot
       - The Personal card is disabled
       - The income drawer offers Received and the save is sent for the shared profile
@@ -125,7 +142,7 @@ features:
       - Choose Leave, then Leave Sader & Haddad in the confirm
     expect:
       - The confirm reads "You'll lose access to Sader & Haddad. What you recorded stays." and Save is gone while it is open
-      - The personal profile opens with the toast "You left Sader & Haddad", the drawer is closed, and You › Profiles no longer lists the shared profile
+      - The personal profile opens with the toast "You left Sader & Haddad", the drawer is closed, and the profile chip's sheet no longer lists the shared profile
   - id: co-owner-removed
     title: Someone removed while working on the shared profile lands on their personal profile with a banner naming it (MUT-373)
     tier: secondary
@@ -267,3 +284,148 @@ features:
       - POST /v1/profiles/{id}/handover goes with {toUserId}; the row reads "Handover to Lina Saleh · Waiting · ends {date}" with Cancel request, and Hand over is gone
       - The receiver's card reads "Basel Sader asks you to take over Sader & Haddad" and "Billing moves to you."
       - Take over sends POST /v1/owner-invites/{id}/accept-handover; your row then reads Main owner, and Leave is gone
+  - id: bill-due-days
+    title: The owner sets Bills due after 45 days and a new bill defaults to it (MUT-1420)
+    tier: secondary
+    tickets: [MUT-1420]
+    paths:
+      - src/hosted/components/ProfileEditForm.tsx
+      - src/hosted/components/billForm/BillFields.tsx
+      - src/hosted/data/billRules.ts
+    steps:
+      - Open a business profile's edit pane and set Bills due after (days) to 45
+      - Save
+      - Open Add bill on a profile that reads bills
+    expect:
+      - The profile is saved with billTermDays 45
+      - The due date is 45 days after the bill date and the chips read On the bill date · 45 days · 60 days
+  - id: profile-create-business-type
+    title: A new business profile asks its business type; Create waits for a choice; a personal profile is never asked (MUT-1409)
+    tier: secondary
+    tickets: [MUT-1409]
+    paths:
+      - src/hosted/components/ProfileCreateDrawer.tsx
+      - src/hosted/components/BusinessTypeChoice.tsx
+    steps:
+      - Open New profile, name it, choose Business
+      - Press Create with no business type
+      - Choose Company and press Create
+      - Open Business details of the new profile
+    expect:
+      - The heading reads Business type with the five types, and no question is asked of a personal profile
+      - Create sends nothing until a type is chosen
+      - POST /v1/profiles carries taxIdentity.businessType COMPANY, and a company is not asked the income tax track
+      - Business details shows Company
+  - id: profile-create-income-tax-track
+    title: A licensed or exempt dealer must also choose the income tax track at setup (MUT-1409)
+    tier: secondary
+    tickets: [MUT-1409]
+    paths:
+      - src/hosted/components/ProfileCreateDrawer.tsx
+      - src/hosted/components/BusinessTypeChoice.tsx
+    steps:
+      - Open New profile, name it, choose Business and Licensed dealer
+      - Press Create before the income tax track is chosen
+      - Choose Small business and press Create
+    expect:
+      - The Income tax track step appears with Regular and Small business, each with one plain line, and no default
+      - Create sends nothing until the track is chosen
+      - POST /v1/profiles carries taxIdentity {businessType LICENSED, incomeTaxTrack SMALL_BUSINESS}
+  - id: profile-create-later
+    title: Later creates the business profile with no answer, and the Books check says the business type is missing (MUT-1409)
+    tier: secondary
+    tickets: [MUT-1409]
+    paths:
+      - src/hosted/components/ProfileCreateDrawer.tsx
+      - src/hosted/data/taxIdentityQueries.ts
+    steps:
+      - Open New profile, name it, choose Business and press Later
+    expect:
+      - The profile is created with no taxIdentity and POST …/tax-identity/later follows
+      - The profile opens, and Business details shows no type chosen
+  - id: business-details-ids
+    title: The owner adds a company number and a withholding file in Business details; the ID number is masked until Show, and a wrong one is refused inline (MUT-1409)
+    tier: secondary
+    tickets: [MUT-1409]
+    paths:
+      - src/hosted/components/BusinessDetailsDrawer.tsx
+      - src/hosted/components/TaxIdentityForm.tsx
+      - src/hosted/data/taxIdentityRules.ts
+    steps:
+      - Open the profile chip's sheet and choose Business details
+      - Type a company number and a withholding file, and press Save
+      - Press Show on the ID number and type a wrong number
+    expect:
+      - Save is disabled until something changed, and PUT sends only the changed fields with If-Match
+      - The ID number reads •••••1234 until Show, which is an audited read
+      - A wrong number reads "Not a valid ID number" under the field and nothing is sent
+  - id: business-details-changed-by-accountant
+    title: A field the accountant changed reads «Changed by your accountant» until the owner opens Business details (MUT-1409)
+    tier: secondary
+    tickets: [MUT-1409]
+    paths:
+      - src/hosted/components/BusinessDetailsDrawer.tsx
+      - src/hosted/data/taxIdentityQueries.ts
+    steps:
+      - Open Business details after the accountant changed the withholding file
+      - Close it and open it again
+    expect:
+      - The label shows beside the withholding file and nowhere else, with no stamp or approve
+      - POST …/tax-identity/seen goes once, and the label is gone the next time
+  - id: business-type-prompt
+    title: An existing business profile with no business type gets one Home card; Later ends it (MUT-1409)
+    tier: secondary
+    tickets: [MUT-1409]
+    paths:
+      - src/hosted/components/BusinessTypePrompt.tsx
+      - src/hosted/moments/portalMoments.ts
+    steps:
+      - Open Home of a business profile that has never answered
+      - Choose Licensed dealer, then Regular, and save
+    expect:
+      - The card shows the profile's name, the business types and Later
+      - The income tax track is asked after a dealer type, and Save sends both
+      - The card is gone afterwards, and tax_identity_answered is counted with at prompt
+  - id: business-details-transfer-edit
+    title: Moving the print mark to another bank account asks its number and says the old one keeps only its last 4 (MUT-1578, ADR-488)
+    tier: secondary
+    tickets: [MUT-1578]
+    steps:
+      - Open Business details of a profile with two bank accounts
+      - Press Print on invoices on the other account
+      - Type branch 610 and an account number that does not end in its last 4, then the right one, and press Print on invoices
+    expect:
+      - The printed account shows in full with Prints on invoices; the other shows bank and ••last 4
+      - The line says only the last 4 digits of the old one will be kept; a wrong ending reads "Must end in 4417" and nothing is sent
+      - One PATCH moves the mark; the new account shows in full and the old one shows ••last 4
+  - id: business-details-transfer-no
+    title: Answering No in Business details hides the account rows (MUT-1578)
+    tier: secondary
+    tickets: [MUT-1578]
+    steps:
+      - Open Business details of a profile with a printed account
+      - Press No
+    expect:
+      - PATCH sends customersPayByTransfer false
+      - The account rows and Add account are hidden; the accounts stay stored
+  - id: business-details-legacy-review
+    title: A profile with old bank text and no account gets a Review row that prefills the form (MUT-1578)
+    tier: secondary
+    tickets: [MUT-1578]
+    steps:
+      - Open Business details of a profile whose invoice settings hold old bank text
+      - Press Review, then Add
+    expect:
+      - The row reads "From invoice settings" with Review
+      - The bank, branch and number are prefilled from the text
+      - The printed account is created; the text is not printed
+  - id: create-business-transfer
+    title: A new business profile asks «Do customers pay you by transfer?» (MUT-1578)
+    tier: secondary
+    tickets: [MUT-1578]
+    steps:
+      - Open New profile, name it and choose Business
+      - Answer Yes, pick Hapoalim 12, branch 532, account 284417 and press Create profile
+    expect:
+      - The question shows under the type
+      - One POST carries the answer and the transfer account

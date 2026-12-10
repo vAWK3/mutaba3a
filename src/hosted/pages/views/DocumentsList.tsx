@@ -170,8 +170,8 @@ function shape(a: Attachment, customers: Map<string, Customer>, language: Langua
 
 export function DocumentsPage(props: Omit<DocumentsListProps, 'fixedCustomerId'>) {
   const { t } = useLanguage();
-  // MUT-424 (MUT-423 D2): all documents, with or without a client, sit one level in under Clients
-  const back = useBackTo('clients');
+  // MUT-424 (MUT-423 D2): all documents, with or without a client; MUT-1430: under Income, the Documents tab
+  const back = useBackTo('income');
   return (
     <>
       <PageHeader title={t('hosted.documents.title')} back={back} />

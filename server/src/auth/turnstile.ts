@@ -21,8 +21,9 @@ export const TURNSTILE_TOKEN_MAX_LENGTH = 2048;
 /**
  * MUT-618: `sign-in-code`, the portal's "Email me a sign-in code". MUT-1045: `device-signup`, the phone's Create an
  * account, rendered by the portal's /device-check page and sent with the create ask on POST /v1/device-sign-in-codes.
+ * MUT-1240: `support`, a signed-out person's Ask for help (POST /v1/support/public).
  */
-export type TurnstileAction = 'signup' | 'recover' | 'sign-in-code' | 'device-signup';
+export type TurnstileAction = 'signup' | 'recover' | 'sign-in-code' | 'device-signup' | 'support';
 
 export interface TurnstileContext {
   /** The client address the front door reported; null when unknown. */

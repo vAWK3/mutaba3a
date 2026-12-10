@@ -1,22 +1,24 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ApiError, type IssuerDetails } from '../../../api/client';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 import { DefaultsStep, DetailsStep, LOGO_MAX_BYTES, LogoStep, NumberingStep, TaxAuthorityStep } from '../InvoicingSteps';
+import { MeProvider } from '../../../session/me';
+import { me as meOf } from '../../../__tests__/harness';
 import { Letterhead } from '../Letterhead';
-import { endsSoon, wholeNumber, type PaperModel } from '../setupSteps';
+import { afterTaxAuthority, endsSoon, wholeNumber, type PaperModel } from '../setupSteps';
 
-const api = vi.hoisted(() => ({ lookup: vi.fn(), saveIssuer: vi.fn(), saveDefaults: vi.fn(), numbering: vi.fn(), saveLogo: vi.fn(), removeLogo: vi.fn(), taxStatus: vi.fn(), taxConnect: vi.fn(), taxDisconnect: vi.fn() }));
+const api = vi.hoisted(() => ({ identity: vi.fn(), lookup: vi.fn(), saveIssuer: vi.fn(), saveDefaults: vi.fn(), numbering: vi.fn(), saveLogo: vi.fn(), removeLogo: vi.fn(), taxStatus: vi.fn(), taxConnect: vi.fn(), taxDisconnect: vi.fn() }));
 const drawers = vi.hoisted(() => ({ openBilling: vi.fn(), openTwoFactor: vi.fn(), openGuide: vi.fn() }));
 vi.mock('../../../shell/AccountDrawers', () => ({ useAccountDrawers: () => drawers }));
 vi.mock('../../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../api/client')>();
   return {
     ...real,
-    api: { ...real.api, businessLookup: api.lookup, saveIssuer: api.saveIssuer, saveIssuerDefaults: api.saveDefaults, answerNumbering: api.numbering, saveIssuerLogo: api.saveLogo, removeIssuerLogo: api.removeLogo, taxAuthorityStatus: api.taxStatus, taxAuthorityConnect: api.taxConnect, taxAuthorityDisconnect: api.taxDisconnect, issuingStyles: async () => ({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] }) },
+    api: { ...real.api, taxIdentity: api.identity, businessLookup: api.lookup, saveIssuer: api.saveIssuer, saveIssuerDefaults: api.saveDefaults, answerNumbering: api.numbering, saveIssuerLogo: api.saveLogo, removeIssuerLogo: api.removeLogo, taxAuthorityStatus: api.taxStatus, taxAuthorityConnect: api.taxConnect, taxAuthorityDisconnect: api.taxDisconnect, issuingStyles: async () => ({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] }) },
   };
 });
 
@@ -73,6 +75,26 @@ describe('invoicing setup steps (MUT-646)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(api.saveIssuer).toHaveBeenCalledWith('p1', null, { country: 'IL', vatId: '516123452', legalName: 'ברמג׳יאת בע״מ', dealerType: 'COMPANY', address: 'הרמון 12, נצרת', city: null, phone: null, email: null });
     await waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
+
+  it('MUT-1409: where the business type is answered, details does not ask the dealer type again and sends the answer’s', async () => {
+    api.identity.mockResolvedValue({ legalName: 'Safa', tradeName: null, businessType: 'PARTNERSHIP', incomeTaxTrack: null, companyNumber: null, idNumber: null, withholdingFileNumber: null, vatFileNumber: null, answeredAt: null, laterAt: null, fieldChanges: {}, changedByAccountant: [], version: 1, warnings: [] });
+    api.lookup.mockResolvedValue({ taxId: '516123452', kind: 'company', name: 'Safa', nameEn: null, status: 'x', active: true, address: null });
+    api.saveIssuer.mockResolvedValue({ ...ISSUER, version: 1 });
+    const identityMe = meOf();
+    identityMe.user.features = ['client_identity'];
+    wrap(
+      <MeProvider me={identityMe}>
+        <DetailsStep profileId="p1" issuer={null} setup={SETUP} onPreview={() => undefined} onDone={() => undefined} />
+      </MeProvider>,
+    );
+    await waitFor(() => expect(screen.queryByLabelText('Business type')).toBeNull());
+    await userEvent.selectOptions(screen.getByLabelText('Country'), 'IL');
+    await userEvent.type(screen.getByLabelText('VAT file or company number'), '516123452');
+    await userEvent.type(screen.getByLabelText('Legal name'), 'Safa');
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(api.saveIssuer).toHaveBeenCalled());
+    expect(api.saveIssuer.mock.calls[0]![2]).toMatchObject({ dealerType: 'LICENSED' });
   });
 
   it('details: refuses to save without a complete number and a legal name', async () => {
@@ -228,6 +250,17 @@ describe('the Tax Authority step (MUT-571 follow-ups)', () => {
     wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />, 'ar');
     expect(await screen.findByTestId('tax-authority-returned')).toHaveTextContent('لم تتم الموافقة على الربط');
   });
+
+  it('before connecting it shows three numbered steps, no paragraph (MUT-1581)', async () => {
+    cleanup();
+    window.history.replaceState(null, '', '/');
+    api.taxStatus.mockResolvedValue({ state: 'none', connectedAt: null, until: null, environment: null });
+    wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />);
+    const steps = await screen.findByTestId('tax-authority-steps');
+    const items = Array.from(steps.querySelectorAll('li')).map((li) => li.textContent);
+    expect(items).toEqual(["Connect", "Sign in on the Tax Authority's site", 'Come back here']);
+    expect(await screen.findAllByTestId('tax-authority-connect')).not.toHaveLength(0);
+  });
 });
 
 /**
@@ -341,5 +374,32 @@ describe('the Tax Authority step opens its guide (MUT-679)', () => {
     api.taxStatus.mockResolvedValue({ ...NONE, plan: ALLOWED });
     wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />, 'ar');
     expect(await screen.findByRole('button', { name: 'كيف أربط؟' })).toBeVisible();
+  });
+});
+
+/** MUT-1579: Later on the last step used to fall back to the same step once the required ones were done. */
+describe('leaving the Tax Authority step (MUT-1579)', () => {
+  const DONE = { details: 'done', logo: 'todo', defaults: 'todo', numbering: 'done', taxAuthority: 'todo' };
+
+  it('with the required steps done there is nowhere to go on in setup: the page leaves', () => {
+    expect(afterTaxAuthority(DONE)).toBeNull();
+  });
+
+  it('a required step still to do is where it goes', () => {
+    expect(afterTaxAuthority({ ...DONE, numbering: 'todo' })).toBe('numbering');
+    expect(afterTaxAuthority({ ...DONE, details: 'todo', numbering: 'todo' })).toBe('details');
+  });
+
+  it('Later hands over to the page on a plan with the connection and on Starter', async () => {
+    for (const plan of [{ allowed: true, nextPlan: null }, { allowed: false, nextPlan: 'solo' }]) {
+      api.taxStatus.mockResolvedValue({ state: 'none', connectedAt: null, until: null, environment: null, plan });
+      const onDone = vi.fn();
+      wrap(<TaxAuthorityStep profileId="p1" onDone={onDone} />);
+      await waitFor(() => expect(screen.getByTestId(plan.allowed ? 'tax-authority-connect' : 'tax-authority-step')).toBeInTheDocument());
+      if (!plan.allowed) await waitFor(() => expect(screen.getByTestId('tax-authority-step')).toHaveAttribute('data-plan-allowed', 'false'));
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Later' }));
+      expect(onDone).toHaveBeenCalledTimes(1);
+      cleanup();
+    }
   });
 });

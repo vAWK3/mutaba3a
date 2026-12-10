@@ -108,3 +108,28 @@ export function todayInZone(timeZone: string, now: Date = new Date()): string {
     return todayLocalISO(now);
   }
 }
+
+/**
+ * MUT-1353 (ADR-469, plan T15): the trial's last covered day for the live preview in Add client and Change length.
+ * Days are Asia/Jerusalem calendar days and day 1 is `startDay` (today, for a new trial), as on the server
+ * (`trialLastDayOf`); the server's own `lastDay` wins once it answers.
+ */
+export const TRIAL_TIMEZONE = 'Asia/Jerusalem';
+
+export function trialTodayOf(now: Date = new Date()): string {
+  return todayInZone(TRIAL_TIMEZONE, now);
+}
+
+export function trialLastDayOf(startDay: string, days: number): string {
+  return shiftDays(startDay, days - 1);
+}
+
+/** Whole days from `today` to `lastDay`: 0 on the last day itself, negative once it passed. */
+export function daysUntil(today: string, lastDay: string): number {
+  const at = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return Date.UTC(y!, m! - 1, d!);
+  };
+  return Math.round((at(lastDay) - at(today)) / 86_400_000);
+}
+

@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
-import { CAFE_CUSTOMER, CAFE_USER, CARD_CUSTOMER, ClientBooksApi, NEW_CODE, type StubClient, type StubVat } from '../../support/clientBooksApi';
+import { addDaysTo, CAFE_CUSTOMER, CAFE_USER, CARD_CUSTOMER, ClientBooksApi, jerusalemDay, NEW_CODE, type StubClient, type StubVat } from '../../support/clientBooksApi';
 
 /**
  * MUT-768 (epic MUT-762, accountant channel): the accountant's clients on the Client books desk, over an in-memory
@@ -385,5 +385,143 @@ test('Contact shows the email and phone, and the accountant adds a phone note fo
     const [patch] = api.calls('PATCH', `/v1/clients/${SENT}`);
     expect(patch?.body).toEqual({ contactPhone: '+972 54 000 1111' });
     await expect(deskRow(page, 'Sent Co')).toContainText('+972 54 000 1111');
+  });
+});
+
+/** MUT-1353: a calendar day as the portal writes it in English ("Feb 4, 2027", formatDay). */
+const enDay = (day: string) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
+
+test('The accountant gives a free trial while adding a client (pilot, then after the pilot)', { tag: '@portal.accountant-desk.trial-give' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [], customers: [], prices: true, trialPolicy: { phase: 'pilot', maxDays: 60 } });
+  const last60 = addDaysTo(jerusalemDay(), 59);
+
+  await step('Open Add client while the pilot runs', async () => {
+    await api.open(page, '/client-books');
+    await page.getByRole('button', { name: 'Add client' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Add client' });
+    await dialog.getByLabel('Client name').fill('Samer Haddad');
+    await dialog.getByLabel('Business name').fill('Café Nour');
+    await dialog.getByLabel('Email').fill('samer@cafenour.ps');
+  });
+
+  await step('Read the trial already on at 60 days, with its last day', async () => {
+    const dialog = page.getByRole('dialog', { name: 'Add client' });
+    await expect(dialog.getByRole('switch', { name: 'Free trial · Business' })).toHaveAttribute('aria-checked', 'true');
+    await expect(dialog.getByLabel('Days')).toHaveValue('60');
+    await expect(dialog.getByText('Up to 60')).toBeVisible();
+    await expect(dialog.getByText(`Ends ${enDay(last60)}`)).toBeVisible();
+    await dialog.getByLabel('Days').fill('30');
+    await expect(dialog.getByText(`Ends ${enDay(addDaysTo(jerusalemDay(), 29))}`)).toBeVisible();
+    await dialog.getByLabel('Days').fill('60');
+  });
+
+  await step('Add the client and read the code', async () => {
+    const dialog = page.getByRole('dialog', { name: 'Add client' });
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(dialog.getByTestId('desk-trial-given')).toHaveText(`Free Business trial until ${enDay(last60)}`);
+    await expect(dialog.getByTestId('claim-code')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Take card' })).toHaveCount(0);
+    expect(api.calls('POST', '/v1/accountant/customers')[0]?.body).toMatchObject({ trial: { days: 60 } });
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    const row = page.getByRole('table', { name: 'Client books' }).getByRole('row').filter({ hasText: 'Café Nour' });
+    await expect(row).toContainText(`Trial until ${enDay(last60)}`);
+    await expect(row.getByRole('button', { name: /Take card/ })).toHaveCount(0);
+  });
+
+  await step('Add a client after the pilot, choosing a plan', async () => {
+    const after = new ClientBooksApi({ clients: [], customers: [], prices: true, trialPolicy: { phase: 'after', maxDays: 30 } });
+    await after.open(page, '/client-books?newCustomer=true');
+    const dialog = page.getByRole('dialog', { name: 'Add client' });
+    await dialog.getByLabel('Client name').fill('Layla Saeed');
+    await dialog.getByLabel('Business name').fill('Bakery');
+    await dialog.getByLabel('Email').fill('layla@bakery.ps');
+    const plans = dialog.getByRole('radiogroup', { name: 'Plan' });
+    await expect(plans.getByRole('radio', { checked: true })).toHaveCount(0);
+    await expect(plans).toContainText('$12');
+    await expect(dialog.getByText('These prices do not include VAT')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(dialog.getByText('Choose a plan')).toBeVisible();
+    await plans.getByRole('radio', { name: /Solo/ }).check();
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(dialog.getByTestId('desk-trial-given')).toContainText('Free Solo trial until');
+    expect(after.calls('POST', '/v1/accountant/customers')[0]?.body).toMatchObject({ trial: { days: 30, plan: 'SOLO' } });
+  });
+});
+
+test('The accountant changes a running trial’s length from the client’s drawer', { tag: '@portal.accountant-desk.trial-change' }, async ({ page, step }) => {
+  const start = addDaysTo(jerusalemDay(), -5);
+  const api = new ClientBooksApi({ customers: [{ ...CAFE_CUSTOMER, trial: { phase: 'pilot', tier: 'BUSINESS', startDay: start, days: 30, maxDays: 60, changeable: true } }], trialPolicy: { phase: 'pilot', maxDays: 60 } });
+  await api.open(page, '/client-books');
+
+  await step('Open a client on a trial from the desk', async () => {
+    const row = page.getByRole('table', { name: 'Client books' }).getByRole('row').filter({ hasText: 'Café Nour' });
+    await expect(row).toContainText(`Trial until ${enDay(addDaysTo(start, 29))}`);
+    await api.open(page, `/client-books?customer=${CAFE_USER}`);
+    const dialog = page.getByRole('dialog', { name: 'Client' });
+    await expect(dialog.getByText('Free trial · Business')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Change length' })).toBeVisible();
+  });
+
+  await step('Change length to a longer trial', async () => {
+    const dialog = page.getByRole('dialog', { name: 'Client' });
+    await dialog.getByRole('button', { name: 'Change length' }).click();
+    await expect(dialog.getByText(`Up to 60 · Started ${enDay(start)}`)).toBeVisible();
+    await dialog.getByLabel('Days').fill('45');
+    await expect(dialog.getByText(`Ends ${enDay(addDaysTo(start, 44))}`)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByText(`Trial until ${enDay(addDaysTo(start, 44))}`)).toBeVisible();
+    expect(api.calls('PUT', `/v1/accountant/customers/${CAFE_USER}/trial`)[0]?.body).toEqual({ days: 45 });
+  });
+
+  await step('Try more days than the cap', async () => {
+    const dialog = page.getByRole('dialog', { name: 'Client' });
+    await dialog.getByRole('button', { name: 'Change length' }).click();
+    await dialog.getByLabel('Days').fill('61');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByText('1 to 60 days')).toBeVisible();
+    expect(api.calls('PUT', `/v1/accountant/customers/${CAFE_USER}/trial`)).toHaveLength(1);
+  });
+});
+
+
+/** MUT-1408 (epic MUT-1400): the desk's search over the identifiers the list carries, and the full-ID lookup. */
+const identity = (over: Partial<NonNullable<StubClient['identity']>> = {}) => ({ legalName: null, tradeName: null, businessType: 'COMPANY', companyNumber: null, idLast4: null, withholdingFileNumber: null, ...over });
+const AMAL: StubClient = { profileId: 'a1111111-1111-4111-8111-111111111111', name: 'أمل للتصميم', ownerName: 'أحمد حداد', status: 'active', entriesThisMonth: 3, lastActivityAt: null, clientNumber: 204, identity: identity({ companyNumber: '515234567' }) };
+const SAFA_GARAGE: StubClient = { profileId: 'b2222222-2222-4222-8222-222222222222', name: 'Safa Garage', ownerName: 'Samer Safa', status: 'active', entriesThisMonth: 1, lastActivityAt: null, clientNumber: 105, identity: identity({ businessType: 'LICENSED', idLast4: '6782' }), idNumber: '123456782' };
+const searchApi = () => new ClientBooksApi({ clients: [AMAL, SAFA_GARAGE], customers: [], features: ['client_identity'] });
+const box = (page: import('@playwright/test').Page) => page.getByPlaceholder('Name, number, ID or phone');
+
+test('The accountant types a client number and the desk shows that one row', { tag: '@portal.accountant-desk.desk-search-number' }, async ({ page, step }) => {
+  const api = searchApi();
+  await step('Open the desk with two clients that have numbers', async () => {
+    await api.open(page, '/client-books');
+    await expect(page.getByRole('table', { name: 'Client books' })).toBeVisible();
+  });
+  await step('Type 204 in the search box', async () => {
+    await box(page).fill('204');
+    await expect(page.getByRole('table', { name: 'Client books' }).getByRole('row')).toHaveCount(2);
+    await expect(page.getByTestId('desk-match-hint')).toHaveText('204');
+  });
+});
+
+test('Typing احمد finds the client whose owner is أحمد', { tag: '@portal.accountant-desk.desk-search-arabic-variant' }, async ({ page, step }) => {
+  const api = searchApi();
+  await step('Open the desk and type احمد', async () => {
+    await api.open(page, '/client-books');
+    await box(page).fill('احمد');
+    await expect(page.getByRole('table', { name: 'Client books' }).getByRole('row')).toHaveCount(2);
+    await expect(page.locator('mark.hp-desk-hit')).toHaveText('أحمد حداد');
+  });
+});
+
+test('A full ID no loaded row holds is looked up on the server', { tag: '@portal.accountant-desk.desk-search-full-id' }, async ({ page, step }) => {
+  const api = searchApi();
+  await step('Open the desk and type a full 9-digit ID number', async () => {
+    await api.open(page, '/client-books');
+    await box(page).fill('123456782');
+    await expect(page.getByRole('table', { name: 'Client books' })).toContainText('Safa Garage');
+    expect(api.calls('GET', '/v1/clients').some((c) => c.query?.get('idNumber') === '123456782')).toBe(true);
+    await box(page).fill('111111111');
+    await expect(page.getByText('No client book matches “111111111”.')).toBeVisible();
   });
 });

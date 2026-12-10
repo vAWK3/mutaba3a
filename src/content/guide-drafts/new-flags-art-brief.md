@@ -4,6 +4,8 @@ Paste everything below the line into Claude Design, in the **Mutaba3a Brand v2**
 
 ---
 
+> 2026-12-07: superseded where the steps were split (receipts-by-email now has 3 steps, create-your-account-on-the-phone has 4). The art as delivered matches the guides; this brief is history.
+
 Same set and hand as the delivered `guide-*` scenes. Brand v2 only, rounded 3 px strokes, the nuqta the one peach accent, **three colours only**. No words and no real numbers in the art. Heroes **120 x 96**; each step **160 x 160 with its subject in the central 120 x 96**. Arabic first, right to left: anything that points or progresses ships `<name>-rtl.svg`; say which scenes are direction-neutral. Never mirror in CSS.
 
 ## Receipts by email (4 steps)

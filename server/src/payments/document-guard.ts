@@ -13,7 +13,7 @@ export async function assertNoMoneyDocument(store: LedgerStore, organizationId: 
 
 /**
  * MUT-712: refuses (409 HAS_DOCUMENT) to re-date or credit an Owed an issued invoice stands on. As for a payment, the
- * way out is a partner's credit note, whoever the role would otherwise allow.
+ * way out is a credit note, which an owner or a bookkeeper issues.
  */
 export async function assertNoInvoiceDocument(store: LedgerStore, organizationId: string, receivableId: string): Promise<void> {
   const document = await store.issuing.invoiceDocumentOn(organizationId, receivableId);

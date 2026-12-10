@@ -1,5 +1,6 @@
 import type { HostedProfile, Me, ProfileType, UpdateProfileRequest } from '../api/client';
 import type { HostedCurrency } from '../format/currencies';
+import { parseTermDays, termDaysOf } from './billRules';
 import { personStandingOf } from './trialPrompt';
 
 /**
@@ -91,10 +92,25 @@ export function profileKindKey(profile: HostedProfile): string {
   return profile.type === 'BUSINESS' ? 'hosted.profiles.kind.business' : 'hosted.profiles.kind.personal';
 }
 
+export type ProfileMark = 'yours' | 'coOwned' | 'personal' | 'member';
+
+/**
+ * MUT-1389: the one word beside a profile in the chip's sheet. Not owned = a firm where the person holds a role (Member);
+ * owned and shared with another owner = Co-owned; the built-in or a Personal profile = Personal; any other owned one = Yours.
+ */
+export function profileMarkOf(profile: HostedProfile): ProfileMark {
+  if (!profile.owned) return 'member';
+  if ((profile.owners?.length ?? 0) > 1) return 'coOwned';
+  if (profile.isPersonalDefault || profile.type === 'PERSONAL') return 'personal';
+  return 'yours';
+}
+
 export interface ProfileEditValues {
   name: string;
   defaultCurrency: HostedCurrency;
   type: ProfileType;
+  /** MUT-1420: "Bills due after N days" as typed; a business profile's form only. */
+  billTermDays?: string;
 }
 
 /** The PATCH body: only what changed. Never a type for the built-in Personal profile. */
@@ -104,6 +120,8 @@ export function changedFields(profile: HostedProfile, values: ProfileEditValues)
   if (name !== profile.name) patch.name = name;
   if (values.defaultCurrency !== profile.defaultCurrency) patch.defaultCurrency = values.defaultCurrency;
   if (!profile.isPersonalDefault && values.type !== profile.type) patch.type = values.type;
+  const days = values.billTermDays === undefined ? null : parseTermDays(values.billTermDays);
+  if (days !== null && days !== termDaysOf(profile)) patch.billTermDays = days;
   return patch;
 }
 

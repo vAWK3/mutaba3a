@@ -107,6 +107,12 @@ variable "sentry_enabled" {
   default     = false
 }
 
+variable "posthog_project_key" {
+  description = "MUT-1018 (ADR-236): the Mutaba3a PostHog project key (phc_..., public) for the API's receipt_ai_read event; sets POSTHOG_PROJECT_KEY. Empty (default) = nothing is sent. The API sends only from production."
+  type        = string
+  default     = ""
+}
+
 variable "receipts_library_enabled" {
   description = "MUT-255/389: sets RECEIPTS_LIBRARY=true on Cloud Run, which mounts the receipts library (/v1/receipts*) and makes deleting an expense keep its receipts To review. MUT-659: true by default, for everyone. Don't turn it off: To-review receipts would stay stored but unseen (DEPLOYMENT.md)."
   type        = bool
@@ -705,6 +711,56 @@ variable "accountant_provisioning" {
   default     = false
 }
 
+variable "accountant_trials" {
+  description = "MUT-1352..1355 (ADR-469): sets ACCOUNTANT_TRIALS=true: an approved accountant gives the customer a free trial at set-up (Business 1-60 days until 2027-02-01, a chosen plan 1-30 days after), changes its length, and the after-pilot trial mails run. Needs accountant_provisioning. false (default) = a set-up with a trial is refused (422 TRIALS_OFF) and the desk offers none. The window's end and the cohort keep their code defaults (ACCOUNTANT_TRIAL_PILOT_ENDS_AT 2027-02-01, ACCOUNTANT_TRIAL_COHORT accountant)."
+  type        = bool
+  default     = false
+}
+
+variable "support_desk" {
+  description = "MUT-1240 (epic MUT-1238, ADR-470): sets SUPPORT_DESK_ENABLED=true: people can ask for help from inside MTB3A (/v1/support/*, `support` in /v1/me features) and signed out (POST /v1/support/public, Turnstile). false (default) = those routes answer 404; the operator console's desk stays on so staff can test. MUT-1374: it also creates the 10-minute Cloud Scheduler job for POST /jobs/v1/support/sweep (nudges and retention) and turns on the support mail and pushes. MUT-1246: and the Monday 08:00 (Jerusalem) Cloud Scheduler job for POST /jobs/v1/support/weekly, the support numbers mailed to every operator. Turn on once S1a-S1d are merged and the security review is done."
+  type        = bool
+  default     = false
+}
+
+variable "document_actions" {
+  description = "MUT-1589 (epic MUT-1584): sets DOCUMENT_ACTIONS=true: `document_actions` in /v1/me features, so the portal and the phone show the issued document's new page (the PDF as the page, a status line, the bottom action bar). false (default) = today's page."
+  type        = bool
+  default     = false
+}
+
+variable "document_send" {
+  description = "MUT-1435 (epic MUT-1400): sets DOCUMENT_SEND=true: POST /v1/issued-documents/{id}/send answers (a link to the PDF, by email, covered by the customer's digital-document consent) and `document_send` is in /v1/me features, so the portal and the phone show Send. Off: the route answers 404."
+variable "review_inbox" {
+  description = "MUT-1489 (epic MUT-1402): sets REVIEW_INBOX=true: GET /v1/review and /v1/review/counts (one list and one count of everything waiting before the books, money in and out) and `review_inbox` in /v1/me features. No migration. false (default) = those routes answer 404 before auth. Turn on after QA of the portal and phone To review tickets (MUT-1491, MUT-1492)."
+  type        = bool
+  default     = false
+}
+
+variable "business_details" {
+  description = "MUT-1606 (plan mut-1580-1578, ADR-488): sets BUSINESS_DETAILS=true: `business_details` in /v1/me features; profiles take and return customersPayByTransfer (and a new one its printed transferAccount); bank accounts take and return their transfer details and the print mark. Needs the mut1606 migration. false (default) = those fields are refused (422 FEATURE_OFF) and absent. Turn on with the portal and phone tickets (MUT-1578, MUT-1580, MUT-1608, MUT-1609)."
+  type        = bool
+  default     = false
+}
+
+variable "projects_v2" {
+  description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of expense groups) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. false (default) = groups answer as before. Keep off until the projects_v2 data migration (branch feature/mut-1456-projects-full) is released, then the portal and the phone."
+  type        = bool
+  default     = false
+}
+
+variable "support_ai_drafts" {
+  description = "MUT-1244 (epic MUT-1238, ADR-471): sets SUPPORT_AI_DRAFTS_ENABLED=true: staff can ask for an AI draft of a support reply (POST /v1/operator/support/threads/{id}/draft), written by Claude through receipt_ai_provider (the Anthropic key secret, or Vertex in the EU). false (default) = 404. Turn on only after `npm --prefix server run eval:support` passes (must-refuse 10/10, must-answer at least 16/20)."
+  type        = bool
+  default     = false
+}
+
+variable "support_ai_model" {
+  description = "MUT-1244: the model that writes support drafts (SUPPORT_AI_MODEL)."
+  type        = string
+  default     = "claude-sonnet-5-5"
+}
+
 variable "partner_program" {
   description = "MUT-580 (ADR-374): sets PARTNER_PROGRAM=true: approved partners (the per-user partner_program feature) get a /join link, the accounts created through it, the customers they create and the pilot testers they bring become their referrals, and the daily partner-referral-sweep job expires unpaid ones after 90 days. false (default) = partner routes answer 404, /v1/join answers {valid:false}, nothing is attributed and no sweep job exists. Turn on after the /join page and Partner page ship (MUT-1019, MUT-583) and MUT-585's terms (docs/operations/before-release.md)."
   type        = bool
@@ -731,6 +787,12 @@ variable "accountant_messages" {
 
 variable "payroll" {
   description = "MUT-992 (epic MUT-989, ADR-395, ADR-396): sets PAYROLL=true: owners and their accountants keep employees and their documents. false (default) = every payroll route answers 404. Needs the MUT-992 migrations applied first; PAYROLL_PII_KEY is generated in payroll.tf. Turned on only at the release, on Basel's command (docs/operations/before-release.md, MUT-1000)."
+  type        = bool
+  default     = false
+}
+
+variable "client_identity" {
+  description = "MUT-1406 (epic MUT-1400, ADR-474): sets CLIENT_IDENTITY=true: a business profile's tax identity (names, business type, company and ID numbers, withholding and VAT files) for owners, and /v1/me's taxIdentityState. false (default) = every route answers 404. Needs the MUT-1406 migration applied first and the ID backfill job run once after it (docs/operations/before-release.md); PROFILE_PII_KEY is generated in client_identity.tf. Turned on after QA, on Basel's command."
   type        = bool
   default     = false
 }
@@ -809,6 +871,12 @@ variable "malafat_delegation" {
 
 variable "solo_trial_offer_since" {
   description = "MUT-731 (ADR-284, Basel Q7): accounts created at or after this RFC 3339 instant are offered the one-time 14-day Solo trial in web onboarding (SOLO_TRIAL_OFFER_SINCE). Empty (default) = the step is off, until Solo can be bought (MUT-702 Part B)."
+  type        = string
+  default     = ""
+}
+
+variable "needs_receipt_since" {
+  description = "MUT-1448 (ADR-480): Needs receipt lists direct expenses (not a statement's, not a bill payment's) entered at or after this RFC 3339 instant (NEEDS_RECEIPT_SINCE). Set once at the release that ships MUT-1448. Empty (default) = no direct expense is listed."
   type        = string
   default     = ""
 }

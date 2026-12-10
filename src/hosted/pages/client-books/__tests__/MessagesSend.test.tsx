@@ -27,7 +27,7 @@ const recipients = (extra: Record<string, unknown> = {}) => ({
   cap: { used: 38, scheduledThisMonth: 0, limit: 300, after: 40 },
   ...extra,
 });
-const sendRow = (over: Partial<MessageSend> = {}): MessageSend => ({ id: SEND_ID, status: 'SCHEDULED', failedReason: null, templateId: TEMPLATE, templateVersion: 1, bodies: { en: 'Hi there' }, filter: { kind: 'all' }, scheduledFor: '2026-12-10T07:00:00.000Z', whatsapp: false, recipientCount: 1, createdAt: '2026-12-03T09:00:00.000Z', sentAt: null, cancelledAt: null, ...over });
+const sendRow = (over: Partial<MessageSend> = {}): MessageSend => ({ id: SEND_ID, status: 'SCHEDULED', failedReason: null, templateId: TEMPLATE, templateVersion: 1, bodies: { en: 'Hi there' }, filter: { kind: 'all' }, scheduledFor: '2026-12-10T07:00:00.000Z', whatsapp: false, recipientCount: 1, createdAt: '2026-12-03T09:00:00.000Z', sentAt: null, cancelledAt: null, holdUntil: null, ...over });
 
 function portal(path: string, routes: Record<string, Handler> = {}) {
   const api = stubApi({
@@ -98,6 +98,20 @@ describe('the send drawer', () => {
     expect(trackPortal).toHaveBeenCalledWith('acct_msg_sent', { recipients_bucket: 'up_to_5', scheduled: false, used_template: true, channels: 'app_push_email' });
   });
 
+  it('MUT-1405: a night send says push and email go at 08:30, on Check and on Send, and nothing when they go at once', async () => {
+    const { user } = portal('/client-books?send=1&view=messages', { 'POST /v1/clients/messages/recipients': () => ok(recipients({ holdUntil: '2026-12-09T06:30:00.000Z' })) });
+    await toCheck(user);
+    expect(screen.getByTestId('hold-note')).toHaveTextContent('Push and email at 08:30');
+    await user.click(screen.getByTestId('send-next'));
+    expect(await screen.findByTestId('hold-note')).toHaveTextContent('Push and email at 08:30');
+  });
+
+  it('MUT-1405: no hold line when push and email go at once', async () => {
+    const { user } = portal('/client-books?send=1&view=messages', { 'POST /v1/clients/messages/recipients': () => ok(recipients({ holdUntil: null })) });
+    await toCheck(user);
+    expect(screen.queryByTestId('hold-note')).toBeNull();
+  });
+
   it('goes back to Check with the new list when the recipients changed', async () => {
     const { user } = portal('/client-books?send=1&view=messages', { 'POST /v1/clients/messages': () => fail(409, 'RECIPIENTS_CHANGED', { count: 1 }) });
     await toCheck(user);
@@ -166,5 +180,29 @@ describe('the Scheduled and Sent lists', () => {
     expect(within(rows[1]).getByTestId('pill-email')).toHaveTextContent('Email · Failed');
     await user.click(within(rows[1]).getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(within(screen.getAllByTestId('detail-row')[1]).getByTestId('pill-email')).toHaveTextContent('Email · Sent'));
+  });
+});
+
+describe('MUT-1408: the Who step searches the clients it lists', () => {
+  const withIdentity = (over: Partial<AccountantClientWithStats>) => ({ ...book(over.profileId!, over.name!), ...over }) as AccountantClientWithStats;
+
+  it('filters the Pick list by company number, keeps the ticks, and shows the number before the name', async () => {
+    const rana = withIdentity({ profileId: RANA, name: 'Rana', clientNumber: 101, identity: { legalName: 'Rana Ltd', tradeName: null, businessType: 'COMPANY', companyNumber: '515234567', idLast4: null, withholdingFileNumber: null, changedByClient: [] } as never });
+    const lina = withIdentity({ profileId: LINA, name: 'Lina', clientNumber: 204 });
+    const { user } = portal('/client-books?send=1&view=messages', {
+      'GET /v1/me': () => ok({ ...asAccountant(me([profile({ owned: true, isPersonalDefault: true, type: 'personal' })])), user: { ...asAccountant(me([profile({ owned: true, isPersonalDefault: true, type: 'personal' })])).user, features: ['client_identity'] }, clients: [] }),
+      'GET /v1/clients': () => ok({ items: [rana, lina] }),
+    });
+    await user.click(await screen.findByTestId('source-template'));
+    await user.click(screen.getByTestId('send-next'));
+    await user.click(await screen.findByTestId('who-pick'));
+    const lists = await screen.findAllByRole('listitem');
+    expect(lists.some((li) => li.textContent === '101Rana')).toBe(true);
+    await user.click(screen.getByRole('checkbox', { name: /Lina/ }));
+    await user.type(screen.getByPlaceholderText('Name, number, ID or phone'), '515-234');
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: /Lina/ })).toBeNull());
+    expect(screen.getByRole('checkbox', { name: /Rana/ })).not.toBeChecked();
+    await user.clear(screen.getByPlaceholderText('Name, number, ID or phone'));
+    expect(await screen.findByRole('checkbox', { name: /Lina/ })).toBeChecked();
   });
 });

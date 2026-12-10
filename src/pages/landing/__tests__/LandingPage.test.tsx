@@ -108,7 +108,7 @@ describe('LandingPage structure', () => {
       'Every client on one page.'
     );
     expect(within(part('chapter-payment')).getByRole('heading', { level: 2 })).toHaveTextContent(
-      'Paid? Two taps.'
+      'Received? Two taps.'
     );
     expect(
       within(part('chapter-businesses')).getByRole('heading', { level: 2 })
@@ -144,7 +144,7 @@ describe('LandingPage honesty', () => {
 
   it('says in the meta description who owes, who paid and the documents, in the page language (MUT-1046)', () => {
     renderLanding('en');
-    expect(document.head.querySelector('meta[name="description"]')).toHaveAttribute('content', expect.stringContaining('Who owes you, who has paid'));
+    expect(document.head.querySelector('meta[name="description"]')).toHaveAttribute('content', expect.stringContaining('Who owes you, what you\'ve received'));
     cleanup();
     renderLanding('ar');
     expect(document.head.querySelector('meta[name="description"]')).toHaveAttribute('content', expect.stringContaining('من عليه لك'));
@@ -397,7 +397,7 @@ describe('LandingPage title (MUT-77)', () => {
     expect(document.title).toBe('MTB3A — Log it before you forget it');
 
     fireEvent.click(screen.getByRole('button', { name: /Switch language/ }));
-    expect(document.title).toBe('متابعة — سجّلها قبل أن تنساها');
+    expect(document.title).toBe('متابعة | سجّلها قبل أن تنساها');
   });
 });
 
@@ -441,7 +441,7 @@ describe('LandingPage Malafat (MUT-174)', () => {
     const band = part('malafat');
     const title = within(band).getByRole('heading', { level: 2 });
     expect(title).toHaveTextContent('مكتبك على Malafat');
-    expect(band).toHaveTextContent('اربط Malafat مكتبك بحسابك في متابعة');
+    expect(band).toHaveTextContent('اربط حساب مكتبك في Malafat بحسابك في متابعة');
     expect(link()).toHaveAccessibleName('اطّلع على Malafat (يُفتح في علامة تبويب جديدة)');
     expect(link()).toHaveAttribute('href', malafatUrl({ locale: 'ar', medium: 'landing', content: 'landing-section' }));
   });

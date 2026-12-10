@@ -6,24 +6,23 @@ import { DateInput } from '../../../components/ui/DateInput';
 import { Select } from '../../../components/ui/Input';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { getLocale, useLanguage } from '../../../lib/i18n/core';
-import { useTp } from '../../../lib/i18n/plural';
 import { ApiError, apiErrorReason, type StatementConfirmResult, type StatementRead } from '../../api/client';
 import { trackStatementEvent } from '../../analytics/portalAnalytics';
+import { StatementAccountLine } from './StatementAccountLine';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { ClosedMonthNotice } from '../../components/ClosedMonthNotice';
 import { closedMonthOf } from '../../data/closeRules';
 import { HostedTable, type Column } from '../../components/HostedTable';
-import { SectionTabs } from '../../components/SectionTabs';
 import {
   UNDO_WINDOW_MS,
-  needsCountOf,
   useConfirmStatement,
   useNeedsReceipt,
   useSaveChoices,
   useStatement,
   useUndoStatement,
 } from '../../data/bankStatementQueries';
+import { useNeedsCountLabels } from '../../data/needsReceiptCounts';
 import { useCustomerDirectory } from '../../data/queries';
 import { useExpenseCategories } from '../../data/expenseQueries';
 import { isMalafatMoney } from '../../data/profileRules';
@@ -52,7 +51,7 @@ import { useStatementUpload } from '../../data/useStatementUpload';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
-import { useExpensesTabs } from '../views/ExpenseGroupsList';
+import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader } from '../views/shared';
 import { canWriteStatements } from './rules';
 import './statements.css';
@@ -65,12 +64,11 @@ import './statements.css';
 export function StatementPage({ readId }: { readId: string }) {
   const profile = useProfile();
   const { t } = useLanguage();
-  const tabs = useExpensesTabs();
   const read = useStatement(profile.id, readId);
   return (
     <>
-      <PageHeader title={t('hosted.destinations.spent')} back={{ to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.back') }} />
-      <SectionTabs {...tabs} />
+      <PageHeader title={t('hosted.destinations.expenses')} back={{ to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.back') }} />
+      <ExpensesNav active={null} />
       <QueryView
         queries={[read]}
         data={read.data}
@@ -163,13 +161,12 @@ function ConfirmedView({ read }: { read: StatementRead }) {
 }
 
 function NeedsReceiptLink({ profileId }: { profileId: string }) {
-  const tp = useTp();
   const needs = useNeedsReceipt(profileId);
-  const count = needsCountOf(needs.data);
-  if (count === 0) return null;
+  const { label, total } = useNeedsCountLabels(needs.data);
+  if (total === 0) return null;
   return (
     <Link to={`/p/${profileId}/expenses/needs-receipt`} className="hp-stmt-needs-link" data-testid="statement-needs-receipt">
-      {tp('hosted.statements.needsReceiptN', count)}
+      {label}
     </Link>
   );
 }
@@ -483,6 +480,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
           <bdi>{titleOf(read, t)}</bdi>
         </h2>
         <span className="hp-stmt-sub">{t('hosted.statements.deletesOn', { date: formatDay(read.expiresAt.slice(0, 10), language) })}</span>
+        <StatementAccountLine read={read} editable={editable} />
       </div>
       {mismatch && (
         <p className="hp-stmt-mismatch" role="note">

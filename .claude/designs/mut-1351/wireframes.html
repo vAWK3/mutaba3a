@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1351 Accountant-given trials: three alternatives</title>
+<style>
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--solid:#5E439E;--on-primary:#FDF8F0;--lav:#E0D7FF;--lav-ink:#4D387E;
+  --mint:#BAEBD4;--mint-ink:#00513E;--rose:#FFCED5;--rose-ink:#742B35;--butter:#F6E8B3;--butter-ink:#67450A;
+  --shadow:0 1px 2px rgba(57,47,75,.06),0 12px 40px rgba(57,47,75,.08);
+  --font:"Thmanyah Sans","IBM Plex Sans Hebrew",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-h:"Thmanyah Serif Display","IBM Plex Sans Hebrew",Georgia,serif;
+  --font-num:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --spring:cubic-bezier(.32,.72,0,1);
+}
+[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--solid:#C8B7FF;--on-primary:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;
+  --mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 40px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.5}
+button{font:inherit;color:inherit}
+.bar{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:10px 16px;background:var(--surface);border-block-end:1px solid var(--line)}
+.bar h1{font-family:var(--font-h);font-size:18px;margin:0;margin-inline-end:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 12px;min-height:34px;cursor:pointer;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);font-weight:700}
+.seg-label{font-size:11px;color:var(--ink2);margin-inline-end:6px}
+.thesis{padding:12px 16px;background:var(--field);border-block-end:1px solid var(--line);font-size:13px;color:var(--ink2)}
+.thesis b{color:var(--ink)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px 0}
+.tabs button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;min-height:36px;cursor:pointer;font-size:14px}
+.tabs button[aria-pressed="true"]{background:var(--solid);color:var(--on-primary);border-color:var(--solid)}
+.states{display:flex;flex-wrap:wrap;gap:6px;padding:8px 16px 12px;align-items:center}
+.states span{font-size:11px;color:var(--ink2);margin-inline-end:4px}
+.states button{border:1px dashed var(--line);background:transparent;border-radius:8px;padding:3px 10px;cursor:pointer;font-size:12px;color:var(--ink2)}
+.states button[aria-pressed="true"]{border-style:solid;border-color:var(--primary);color:var(--ink);background:var(--field)}
+/* the portal frame */
+.frame{position:relative;margin:0 16px 24px;height:720px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--canvas)}
+.frame.narrow{width:375px;height:760px}
+.page{padding:72px 28px 28px;height:100%;overflow:auto}
+.chrome{position:absolute;inset-block-start:12px;inset-inline:0;display:flex;justify-content:center;pointer-events:none}
+.pill{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:color-mix(in oklab,var(--surface) 80%,transparent);border:1px solid var(--line);box-shadow:var(--shadow);font-size:14px}
+.pill span{padding:6px 14px;border-radius:999px}
+.pill .on{background:var(--lav);color:var(--lav-ink)}
+h2{font-family:var(--font-h);font-size:32px;margin:0 0 16px;font-weight:700}
+h3{font-size:20px;font-weight:500;margin:0 0 8px}
+.muted{color:var(--ink2)}
+.label{font-size:13px}
+.micro{font-size:11px;font-weight:500}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.toolbar{display:flex;gap:8px;align-items:center;margin-block-end:12px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:13px;min-height:32px;cursor:pointer}
+.chip.on{background:var(--lav);color:var(--lav-ink);border-color:transparent}
+.btn{border:0;border-radius:12px;padding:10px 18px;min-height:44px;cursor:pointer;font-weight:700;background:var(--solid);color:var(--on-primary);transition:transform 120ms var(--spring)}
+.btn:active{transform:scale(.96)}
+.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+.btn.ghost{background:transparent;color:var(--solid);padding:6px 10px;min-height:36px;font-weight:500}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}
+.btn[aria-busy="true"]{opacity:.75}
+.link{background:none;border:0;padding:0;color:var(--solid);cursor:pointer;min-height:44px;font-size:14px;text-decoration:none}
+[data-theme="dark"] .link,[data-theme="dark"] .btn.ghost{color:var(--primary)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th{font-size:13px;font-weight:500;color:var(--ink2);text-align:start;padding:10px 12px;border-block-end:1px solid var(--line)}
+td{padding:12px;border-block-end:1px solid var(--line);vertical-align:top;font-size:15px}
+tr:last-child td{border-block-end:0}
+tr.flash td{background:color-mix(in oklab,var(--lav) 45%,transparent)}
+.badge{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:500;margin-block-start:4px;white-space:nowrap}
+.b-neutral{background:var(--field);color:var(--ink2)}
+.b-warn{background:var(--butter);color:var(--butter-ink)}
+.b-ok{background:var(--mint);color:var(--mint-ink)}
+.b-lav{background:var(--lav);color:var(--lav-ink)}
+.b-err{background:var(--rose);color:var(--rose-ink)}
+/* drawer */
+.overlay{position:absolute;inset:0;background:rgba(34,27,45,.32)}
+.drawer{position:absolute;inset-block:0;inset-inline-end:0;width:480px;max-width:100%;background:var(--surface);box-shadow:var(--shadow);display:flex;flex-direction:column;animation:in 420ms var(--spring)}
+@keyframes in{from{transform:translateX(var(--from,100%))}to{transform:none}}
+[dir="rtl"] .drawer{--from:-100%}
+@media (prefers-reduced-motion:reduce){.drawer{animation:fade 150ms}@keyframes fade{from{opacity:0}}}
+.d-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-block-end:1px solid var(--line)}
+.d-head b{font-size:16px}
+.x{border:0;background:transparent;font-size:20px;min-width:44px;min-height:44px;cursor:pointer;color:var(--ink2)}
+.d-body{flex:1;overflow:auto;padding:20px}
+.d-foot{background:var(--canvas);border-block-start:1px solid var(--line);padding:12px 20px;display:flex;gap:8px;justify-content:flex-end}
+.d-foot .left{margin-inline-end:auto}
+.fg{margin-block-end:16px}
+.fg label{display:block;font-size:13px;color:var(--ink2);margin-block-end:4px}
+.input,select{width:100%;min-height:44px;border:1px solid var(--line);background:var(--field);border-radius:12px;padding:8px 12px;font:inherit;color:var(--ink)}
+.input.err{border-color:var(--rose-ink)}
+.ferr{color:var(--rose-ink);font-size:13px;margin:4px 0 0}
+.hint{font-size:13px;color:var(--ink2);margin:4px 0 0}
+.banner{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;margin-block-end:16px;font-size:15px}
+.banner.err{background:var(--rose);color:var(--rose-ink)}
+.banner.info{background:var(--lav);color:var(--lav-ink)}
+.banner .act{margin-inline-start:auto}
+.ico{width:18px;height:18px;flex:none;margin-block-start:2px}
+.rowgroup{border:1px solid var(--line);border-radius:14px;background:var(--surface);margin-block-end:16px}
+.rowgroup>.r{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;border-block-end:1px solid var(--line)}
+.rowgroup>.r:last-child{border-block-end:0}
+.r .grow{flex:1;min-width:0}
+.rg-label{font-size:13px;color:var(--ink2);margin:0 0 6px}
+.switch{position:relative;width:46px;height:28px;border-radius:999px;border:0;background:var(--line);cursor:pointer;flex:none;transition:background 350ms var(--spring)}
+.switch::after{content:"";position:absolute;inset-block-start:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.25);transition:inset-inline-start 350ms var(--spring)}
+.switch[aria-checked="true"]{background:var(--solid)}
+.switch[aria-checked="true"]::after{inset-inline-start:21px}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none}
+.radio.on{border:6px solid var(--solid)}
+.r.pick{cursor:pointer}
+.r.pick.on{background:color-mix(in oklab,var(--lav) 40%,transparent)}
+.end{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-block-start:8px}
+.end .date{font-weight:700}
+.hero-date{font-family:var(--font-h);font-size:28px;font-weight:700;margin:4px 0 2px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-block-end:8px}
+.card{border:1px solid var(--line);border-radius:14px;padding:10px;cursor:pointer;background:var(--surface);text-align:start;min-height:72px}
+.card.on{border-color:var(--solid);box-shadow:inset 0 0 0 1px var(--solid);background:color-mix(in oklab,var(--lav) 35%,transparent)}
+.card b{display:block}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper .input{width:96px;text-align:center}
+.stepper button{min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:18px}
+.code{font-family:var(--font-num);font-size:40px;font-weight:500;letter-spacing:.08em;background:var(--field);border-radius:14px;padding:12px 16px;text-align:center;direction:ltr;margin-block:6px 16px}
+.dots{display:flex;gap:6px;margin-block-end:12px}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--solid)}
+.box{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--canvas);margin-block:8px 16px}
+.box .acts{display:flex;gap:8px;justify-content:flex-end;margin-block-start:12px}
+.trialline{display:flex;gap:12px;align-items:center;justify-content:center;font-size:14px;margin-block-end:16px;color:var(--ink2)}
+.status{margin-block-end:16px}
+.status .head{font-family:var(--font-h);font-size:20px;margin:6px 0 2px;font-weight:700}
+.meter{height:6px;background:var(--field);border-radius:4px;overflow:hidden;margin-block:8px 4px}
+.meter i{display:block;height:100%;background:var(--primary)}
+.plans{list-style:none;margin:0;padding:0}
+.plans li{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-block-end:1px solid var(--line);font-size:15px}
+.skel{display:inline-block;height:14px;width:70px;border-radius:6px;background:linear-gradient(90deg,var(--field),var(--line),var(--field));background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+.dlist{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.dlist li{padding:12px 14px;border-block-end:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.dlist li:last-child{border-block-end:0}
+.dlist .grow{flex:1}
+.narrow .page{padding:64px 12px 12px}
+.narrow h2{font-size:24px}
+.narrow .cards{grid-template-columns:1fr}
+.narrow .d-foot{flex-wrap:wrap}
+.note{margin:0 16px 24px;font-size:13px;color:var(--ink2)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function () {
+  'use strict';
+  var S = { alt: 'A', lang: 'ar', theme: 'light', phase: 'pilot', surface: 'add', narrow: false, st: {}, days: null, plan: null, trialOn: true, cdays: null, preset: null };
+  try { var saved = JSON.parse(window.sessionStorage.getItem('mut1351') || 'null'); if (saved) { S.alt = saved.alt || S.alt; S.lang = saved.lang || S.lang; S.theme = saved.theme || S.theme; } } catch (e) { /* sandboxed */ }
+
+  var TODAY = { pilot: new Date(Date.UTC(2026, 11, 7)), after: new Date(Date.UTC(2027, 1, 10)) };
+  var PRICES = { solo: 39, business: 89, firm: 249 };
+
+  var T = {
+    ar: {
+      title: 'MUT-1351 · تجربة مجانية يمنحها المحاسب', alt: 'البديل', lang: 'اللغة', theme: 'المظهر', phase: 'المرحلة', width: 'العرض',
+      light: 'فاتح', dark: 'داكن', pilot: 'تجريبي (قبل 1 شباط)', after: 'بعد 1 شباط',
+      sAdd: 'إضافة عميل', sDesk: 'المكتب', sCust: 'درج العميل', sBill: 'فوترة العميل', sOp: 'المشغّل',
+      deskTitle: 'دفاتر العملاء', myBooks: 'دفاتري', clientBooks: 'دفاتر العملاء', addClient: 'إضافة عميل',
+      colClient: 'العميل', colContact: 'التواصل', colInvoices: 'الفواتير', colReceipts: 'الإيصالات', colAction: 'الإجراء', colTrial: 'التجربة',
+      await: 'بانتظار التفعيل', active: 'نشط', card: 'بحاجة إلى بطاقة', takeCard: 'أخذ البطاقة', report: 'تقرير الشهر الماضي', resend: 'إعادة إرسال الرابط', newCode: 'رمز جديد', changeEmail: 'تغيير البريد',
+      addTitle: 'إضافة عميل', name: 'اسم العميل', business: 'اسم النشاط', email: 'البريد الإلكتروني', language: 'لغة الرسالة', country: 'الدولة', langAr: 'العربية', ps: 'فلسطين',
+      cancel: 'إلغاء', add: 'إضافة', adding: 'جارٍ الإضافة…', added: 'تمت الإضافة', sent: 'أُرسل الرابط إلى {email}', code: 'الرمز', done: 'تم', close: 'إغلاق',
+      trial: 'تجربة مجانية', plan: 'الباقة', days: 'عدد الأيام', upTo: 'حتى {max} يومًا', endsOn: 'تنتهي في {date}', until: 'تجربة حتى {date}', endsIn: 'تنتهي التجربة بعد {n}',
+      perMonth: '{price} شهريًا', vat: 'هذه الأسعار لا تشمل ضريبة القيمة المضافة', none: 'بلا تجربة', other: 'مدة أخرى', change: 'تغيير المدة', save: 'حفظ', saving: 'جارٍ الحفظ…', started: 'بدأت في {date}',
+      soon: 'تنتهي هذا الأسبوع', next: 'التالي', back: 'رجوع', addWith: 'إضافة مع التجربة', addWithout: 'إضافة بلا تجربة', given: 'تجربة {plan} مجانية حتى {date}', otherFree: 'مجاني حتى {date}',
+      errOff: 'التجارب المجانية متوقفة الآن.', errRange: 'من 1 إلى {max} يومًا', errMin: '{min} يومًا على الأقل', errPlan: 'اختر باقة', errWindow: 'لا يمكن تغيير تجارب البرنامج التجريبي بعد 1 شباط 2027.', errOther: 'فترة مجانية أخرى تغطي هذا العميل.',
+      client: 'العميل', billing: 'الفوترة', chipTrial: 'تجربة', headline: '{plan} مجانًا حتى {date}', from: 'من {name}', then: 'بعدها {price} شهريًا', subscribe: 'اشتراك',
+      ended: 'انتهت التجربة', onPlan: 'أنت على باقة {plan}', pilotChip: 'تجريبي', pilotEnds: 'تنتهي في {date}', pilotPlans: 'الباقات', expected: 'متوقع', writeUs: 'راسلنا',
+      opTitle: 'الميزات', fAccountant: 'محاسب معتمد', fPartner: 'برنامج الشركاء', fTrial90: 'تجربة حتى 90 يومًا', opConfirm: 'إيقاف «تجربة حتى 90 يومًا» لهذا الحساب؟', turnOff: 'إيقاف',
+      office: 'مكتب أحمد منصور للمحاسبة', home: 'الرئيسية', plans: { solo: 'مستقل', business: 'تجاري', firm: 'مؤسسة', starter: 'البداية' },
+      stateLabel: 'الحالة', narrowNote: 'الهاتف خارج نطاق هذه الملحمة؛ 375 بكسل يفحص البوابة على شاشة صغيرة فقط.'
+    },
+    en: {
+      title: 'MUT-1351 · Accountant-given free trials', alt: 'Alternative', lang: 'Language', theme: 'Theme', phase: 'Phase', width: 'Width',
+      light: 'Light', dark: 'Dark', pilot: 'Pilot (before 1 Feb)', after: 'After 1 Feb',
+      sAdd: 'Add client', sDesk: 'Desk', sCust: 'Client drawer', sBill: "Client's Billing", sOp: 'Operator',
+      deskTitle: 'Client books', myBooks: 'My books', clientBooks: 'Client books', addClient: 'Add client',
+      colClient: 'Client', colContact: 'Contact', colInvoices: 'Invoices', colReceipts: 'Receipts', colAction: 'Action', colTrial: 'Trial',
+      await: 'Awaiting claim', active: 'Active', card: 'Needs card', takeCard: 'Take card', report: "Last month's report", resend: 'Resend link', newCode: 'New code', changeEmail: 'Change email',
+      addTitle: 'Add client', name: 'Client name', business: 'Business name', email: 'Email', language: 'Language of the mail', country: 'Country', langAr: 'Arabic', ps: 'Palestine',
+      cancel: 'Cancel', add: 'Add', adding: 'Adding…', added: 'Added', sent: 'Link sent to {email}', code: 'Code', done: 'Done', close: 'Close',
+      trial: 'Free trial', plan: 'Plan', days: 'Days', upTo: 'Up to {max}', endsOn: 'Ends {date}', until: 'Trial until {date}', endsIn: 'Trial ends in {n}',
+      perMonth: '{price} a month', vat: 'These prices do not include VAT', none: 'No trial', other: 'Other', change: 'Change length', save: 'Save', saving: 'Saving…', started: 'Started {date}',
+      soon: 'Ending this week', next: 'Next', back: 'Back', addWith: 'Add with trial', addWithout: 'Add without trial', given: 'Free {plan} trial until {date}', otherFree: 'Free until {date}',
+      errOff: 'Free trials are off right now.', errRange: '1 to {max} days', errMin: 'At least {min} days', errPlan: 'Choose a plan', errWindow: "Pilot trials can't be changed after 1 Feb 2027.", errOther: 'Another free period covers this client.',
+      client: 'Client', billing: 'Billing', chipTrial: 'Trial', headline: '{plan} free until {date}', from: 'From {name}', then: 'Then {price} a month', subscribe: 'Subscribe',
+      ended: 'Trial ended', onPlan: "You're on {plan}", pilotChip: 'Pilot', pilotEnds: 'Ends {date}', pilotPlans: 'Plans', expected: 'Expected', writeUs: 'Write to us',
+      opTitle: 'Features', fAccountant: 'Approved accountant', fPartner: 'Partner program', fTrial90: 'Trial up to 90 days', opConfirm: 'Turn off "Trial up to 90 days" for this account?', turnOff: 'Turn off',
+      office: 'Ahmad Mansour Accounting', home: 'Home', plans: { solo: 'Solo', business: 'Business', firm: 'Firm', starter: 'Starter' },
+      stateLabel: 'State', narrowNote: 'The phone is out of scope for this epic; 375 px only checks the portal on a small screen.'
+    }
+  };
+
+  var CLIENTS = {
+    ar: [
+      { id: 'c1', biz: 'مكتبة الأمل', owner: 'ليلى حداد', email: 'layla@alamal.ps', state: 'await', trial: { start: -0, days: 60 }, inv: '—', rec: '—' },
+      { id: 'c2', biz: 'عيادة د. سامر خوري', owner: 'سامر خوري', email: 'samer.k@clinic.ps', state: 'active', trial: { start: -25, days: 60 }, inv: 14, rec: 31 },
+      { id: 'c3', biz: 'ورشة النجّار', owner: 'يوسف النجّار', email: 'yousef@najjar.ps', state: 'active', trial: { start: -54, days: 60 }, inv: 6, rec: 12 },
+      { id: 'c4', biz: 'مخبز أبو رامي', owner: 'رامي عودة', email: 'rami@abu-rami.ps', state: 'active', trial: null, inv: 22, rec: 40 },
+      { id: 'c5', biz: 'استوديو نور للتصميم', owner: 'نور سلامة', email: 'nour@studio-nour.ps', state: 'card', trial: null, inv: '—', rec: '—' }
+    ],
+    en: [
+      { id: 'c1', biz: 'Al-Amal Bookshop', owner: 'Layla Haddad', email: 'layla@alamal.ps', state: 'await', trial: { start: -0, days: 60 }, inv: '—', rec: '—' },
+      { id: 'c2', biz: 'Dr. Samer Khoury Clinic', owner: 'Samer Khoury', email: 'samer.k@clinic.ps', state: 'active', trial: { start: -25, days: 60 }, inv: 14, rec: 31 },
+      { id: 'c3', biz: 'Al-Najjar Workshop', owner: 'Yousef Al-Najjar', email: 'yousef@najjar.ps', state: 'active', trial: { start: -54, days: 60 }, inv: 6, rec: 12 },
+      { id: 'c4', biz: 'Abu Rami Bakery', owner: 'Rami Odeh', email: 'rami@abu-rami.ps', state: 'active', trial: null, inv: 22, rec: 40 },
+      { id: 'c5', biz: 'Nour Design Studio', owner: 'Nour Salameh', email: 'nour@studio-nour.ps', state: 'card', trial: null, inv: '—', rec: '—' }
+    ]
+  };
+
+  var THESIS = {
+    A: { ar: '<b>أ · نموذج واحد.</b> التجربة قسم في نموذج الإضافة نفسه: مفتاح مُفعّل، الأيام معبّأة بالحد الأقصى، وتاريخ النهاية يتغيّر مع الكتابة. على المكتب: شارة ثانية تحت الحالة. تغيير المدة في مكانه داخل درج العميل. يتعلّم من Zoho (حقول قليلة، جلسة واحدة).',
+         en: '<b>A · One form.</b> The trial is a section of the Add client form itself: a switch that starts on, days prefilled at the cap, and the end date that follows as you type. On the desk: a second badge under the state. Change length happens in place in the client drawer. Learns from Zoho (few fields, one sitting).' },
+    B: { ar: '<b>ب · التاريخ أولًا.</b> المحاسب يختار تاريخ النهاية: رقائق مدد جاهزة (أولها «بلا تجربة») والتاريخ هو العنوان. على المكتب: عمود «التجربة» مع الأيام الباقية ورقاقة «تنتهي هذا الأسبوع». تغيير المدة لوحة خاصة. يتعلّم من FreshBooks (حالة لكل عميل) ومن البحث (التاريخ لا الأيام).',
+         en: '<b>B · Date first.</b> The accountant picks when it ends: length chips (the first is "No trial") with the end date as the headline. On the desk: a Trial column with days left and an "Ending this week" chip. Change length is its own pane. Learns from FreshBooks (status per client) and the research (the date, not days).' },
+    C: { ar: '<b>ج · العرض خطوة.</b> بيانات العميل ثم لوحة ثانية خاصة بالتجربة (مفعّلة، بالحد الأقصى، مع مفتاح للإيقاف) وزرّ الإضافة يقول ما سيحدث. على المكتب: موعد النهاية في عمود الإجراء مكان «أخذ البطاقة». الدرج يغيّر المدة بخطوات ±7. والعميل يرى سطرًا هادئًا في الرئيسية. يتعلّم من Google Workspace (تجربة صريحة يبدأها الشريك).',
+         en: '<b>C · The offer is a step.</b> Client details, then a second pane given to the trial (on, at the cap, with its off switch), whose Add button says what will happen. On the desk: the end date sits in the Action column where Take card was. The drawer changes length in ±7 steps. The client also sees one quiet line on Home. Learns from Google Workspace (an explicit trial the partner starts).' }
+  };
+
+  // ---------- helpers ----------
+  function t(k, vars) { var s = T[S.lang][k]; if (s === undefined) s = k; if (vars) Object.keys(vars).forEach(function (v) { s = s.split('{' + v + '}').join(vars[v]); }); return s; }
+  function pn(p) { return T[S.lang].plans[p]; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function addDays(d, n) { return new Date(d.getTime() + n * 86400000); }
+  var fmtCache = {};
+  function fmt(d, short) {
+    var key = S.lang + (short ? 's' : 'l');
+    if (!fmtCache[key]) {
+      var loc = S.lang === 'ar' ? 'ar-SY-u-nu-latn' : 'en-GB';
+      fmtCache[key] = new Intl.DateTimeFormat(loc, short ? { day: 'numeric', month: 'short', timeZone: 'UTC' } : { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    }
+    return fmtCache[key].format(d);
+  }
+  function today() { return TODAY[S.phase]; }
+  function lastDay(start, days) { return addDays(start, days - 1); }
+  function daysWord(n) {
+    if (S.lang === 'en') return n === 1 ? '1 day' : n + ' days';
+    if (n === 1) return 'يوم واحد'; if (n === 2) return 'يومان'; if (n >= 3 && n <= 10) return n + ' أيام'; return n + ' يومًا';
+  }
+  function leftWord(n) {
+    if (S.lang === 'en') return n === 1 ? '1 day left' : n + ' days left';
+    if (n === 1) return 'بقي يوم واحد'; if (n === 2) return 'بقي يومان'; if (n >= 3 && n <= 10) return 'بقيت ' + n + ' أيام'; return 'بقي ' + n + ' يومًا';
+  }
+  function price(p) { return '<bdi class="num">₪' + PRICES[p] + '</bdi>'; }
+  function cap() { return S.phase === 'pilot' ? 60 : 30; }
+  function custCap() { if (S.phase === 'after') return 30; return st('cust') === 'lifted' ? 90 : 60; }
+  var ICON_ALERT = '<svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 5.5v5.5M10 13.6v.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var ICON_INFO = '<svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 9v5.5M10 5.6v.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  function banner(kind, text, act) { return '<div class="banner ' + kind + '" role="' + (kind === 'err' ? 'alert' : 'note') + '">' + (kind === 'err' ? ICON_ALERT : ICON_INFO) + '<span>' + text + '</span>' + (act || '') + '</div>'; }
+  function seg(label, key, opts) {
+    return '<span><span class="seg-label">' + label + '</span><span class="seg" role="group" aria-label="' + esc(label) + '">' + opts.map(function (o) { return '<button type="button" data-set="' + key + '" data-val="' + o[0] + '" aria-pressed="' + (String(S[key]) === String(o[0])) + '">' + o[1] + '</button>'; }).join('') + '</span></span>';
+  }
+  function st(surface) { return S.st[surface + S.alt] || STATES[surface](S.alt)[0][0]; }
+
+  var STATES = {
+    add: function (alt) {
+      var base = alt === 'C' ? [['form', 'pane 1'], ['trial', 'pane 2']] : [['form', 'form']];
+      base.push(['off', alt === 'B' ? '"No trial" chip' : 'switch off']);
+      return base.concat([['loading', 'loading'], ['errDays', 'TRIAL_DAYS_RANGE'], ['errPlan', 'TRIAL_PLAN_REQUIRED (after)'], ['errOff', 'TRIALS_OFF'], ['code', 'code pane, trial'], ['codeNo', 'code pane, no trial']]);
+    },
+    desk: function () { return [['list', 'rows'], ['loading', 'loading']]; },
+    cust: function () { return [['view', 'view'], ['change', 'Change length'], ['lifted', 'lifted to 90'], ['errMin', 'TRIAL_DAYS_RANGE'], ['saving', 'saving'], ['closed', 'window closed'], ['errWindow', 'TRIAL_WINDOW_CLOSED'], ['other', 'other grant'], ['errOther', 'TRIAL_OTHER_GRANT']]; },
+    bill: function () { return [['trial', 'running'], ['last', 'last day'], ['ended', 'ended → Starter']]; },
+    op: function () { return [['off', 'off'], ['on', 'on'], ['confirm', 'turning off']]; }
+  };
+
+  // ---------- shared pieces ----------
+  function shell(inner, drawer) {
+    return '<div class="chrome"><span class="pill"><span class="on">' + t('clientBooks') + '</span><span>' + t('myBooks') + '</span></span></div>' +
+      '<div class="page">' + inner + '</div>' + (drawer ? '<div class="overlay" data-act="noop"></div>' + drawer : '');
+  }
+  function drawerHtml(title, body, foot) {
+    return '<div class="drawer" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="d-head"><b>' + title + '</b><button class="x" aria-label="' + t('close') + '">✕</button></div><div class="d-body">' + body + '</div>' + (foot ? '<div class="d-foot">' + foot + '</div>' : '') + '</div>';
+  }
+  function clientFields(disabled) {
+    var c = CLIENTS[S.lang][0];
+    return '<div class="fg"><label>' + t('name') + '</label><input class="input" dir="auto" value="' + esc(c.owner) + '"' + (disabled ? ' disabled' : '') + '></div>' +
+      '<div class="fg"><label>' + t('business') + '</label><input class="input" dir="auto" value="' + esc(c.biz) + '"></div>' +
+      '<div class="fg"><label>' + t('email') + '</label><input class="input" dir="ltr" value="' + c.email + '"></div>' +
+      '<div class="fg"><label>' + t('language') + '</label><select><option>' + t('langAr') + '</option></select></div>' +
+      '<div class="fg"><label>' + t('country') + '</label><select><option>' + t('ps') + '</option></select></div>';
+  }
+  function curDays() { return S.days === null ? cap() : S.days; }
+  function endLine(days) {
+    var ok = days >= 1 && days <= cap();
+    return '<div class="end" aria-live="polite"><span class="muted">' + (ok ? t('endsOn', { date: '<span class="date">' + fmt(lastDay(today(), days)) + '</span>' }) : '&nbsp;') + '</span></div>';
+  }
+  function planRows(state) {
+    var err = state === 'errPlan';
+    var rows = ['solo', 'business', 'firm'].map(function (p) {
+      var on = S.plan === p;
+      return '<div class="r pick' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" tabindex="0" data-plan="' + p + '"><span class="radio' + (on ? ' on' : '') + '"></span><span class="grow">' + pn(p) + '</span><span class="muted">' + (state === 'loading' ? '<span class="skel"></span>' : t('perMonth', { price: price(p) })) + '</span></div>';
+    }).join('');
+    return '<p class="rg-label">' + t('plan') + '</p><div class="rowgroup" role="radiogroup" aria-label="' + t('plan') + '"' + (err ? ' aria-describedby="perr"' : '') + '>' + rows + '</div>' +
+      (err ? '<p class="ferr" id="perr">' + t('errPlan') + '</p>' : '') + '<p class="hint">' + t('vat') + '</p>';
+  }
+  function planCards(state) {
+    var err = state === 'errPlan';
+    return '<p class="rg-label">' + t('plan') + '</p><div class="cards" role="radiogroup" aria-label="' + t('plan') + '">' + ['solo', 'business', 'firm'].map(function (p) {
+      var on = S.plan === p;
+      return '<button type="button" class="card' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-plan="' + p + '"><b>' + pn(p) + '</b><span class="muted label">' + (state === 'loading' ? '<span class="skel"></span>' : t('perMonth', { price: price(p) })) + '</span></button>';
+    }).join('') + '</div>' + (err ? '<p class="ferr">' + t('errPlan') + '</p>' : '') + '<p class="hint">' + t('vat') + '</p>';
+  }
+  function daysField(state, opts) {
+    var d = state === 'errDays' ? cap() + 5 : curDays();
+    var err = state === 'errDays';
+    return '<div class="fg"><label for="days">' + t('days') + '</label>' +
+      (opts && opts.stepper ? '<div class="stepper"><button type="button" data-step="-7" aria-label="−7">−</button>' : '') +
+      '<input id="days" class="input num' + (err ? ' err' : '') + '" inputmode="numeric" value="' + d + '" data-days style="max-width:140px"' + (err ? ' aria-invalid="true" aria-describedby="derr"' : '') + '>' +
+      (opts && opts.stepper ? '<button type="button" data-step="7" aria-label="+7">+</button></div>' : '') +
+      (err ? '<p class="ferr" id="derr">' + t('errRange', { max: cap() }) + '</p>' : '<p class="hint">' + t('upTo', { max: cap() }) + '</p>') +
+      '</div>' + endLine(err ? 0 : d);
+  }
+
+  // ---------- 1. Add client ----------
+  function addSurface() {
+    var state = st('add');
+    var alt = S.alt;
+    var title = t('addTitle');
+    var after = S.phase === 'after';
+    if (state === 'errPlan' && !after) { S.phase = 'after'; after = true; }
+    if (state === 'code' || state === 'codeNo') return codePane(state === 'code');
+    var top = state === 'errOff' ? banner('err', t('errOff'), '<button class="btn ghost act" data-goto-add="codeNo">' + t('addWithout') + '</button>') : '';
+    var loading = state === 'loading';
+    var body, foot;
+    var pilotTag = after ? '' : ' · ' + pn('business');
+    if (alt === 'A') {
+      var on = state !== 'off';
+      body = top + clientFields() +
+        '<div class="rowgroup"><div class="r"><span class="grow"><b>' + t('trial') + '</b>' + (on ? '<span class="muted">' + pilotTag + '</span>' : '') + '</span>' +
+        (loading ? '<span class="skel" style="width:46px;height:28px;border-radius:999px"></span>' : '<button class="switch" role="switch" aria-checked="' + on + '" aria-label="' + t('trial') + '" data-goto-add="' + (on ? 'off' : 'form') + '"></button>') + '</div></div>' +
+        (on && !loading ? (after ? planRows(state) : '') + daysField(state) : '') +
+        (on && loading ? '<p><span class="skel" style="width:60%"></span></p>' : '');
+      foot = '<button class="btn sec">' + t('cancel') + '</button><button class="btn" data-goto-add="' + (on ? 'code' : 'codeNo') + '">' + t('add') + '</button>';
+    } else if (alt === 'B') {
+      var none = state === 'off';
+      var presets = after ? [7, 14, 30] : [14, 30, 45, 60];
+      var d = state === 'errDays' ? cap() + 5 : curDays();
+      var chosen = none ? 'none' : (presets.indexOf(d) >= 0 && S.preset !== 'other' ? d : 'other');
+      body = top + clientFields() + '<p class="rg-label">' + t('trial') + pilotTag + '</p>' +
+        (loading ? '<p><span class="skel" style="width:70%"></span></p>' :
+        (after && !none ? planCards(state) : '') +
+        '<div class="chips" role="radiogroup" aria-label="' + t('trial') + '"><button type="button" class="chip' + (none ? ' on' : '') + '" role="radio" aria-checked="' + none + '" data-goto-add="off">' + t('none') + '</button>' +
+        presets.map(function (p) { var o = chosen === p; return '<button type="button" class="chip' + (o ? ' on' : '') + '" role="radio" aria-checked="' + o + '" data-preset="' + p + '">' + daysWord(p) + '</button>'; }).join('') +
+        '<button type="button" class="chip' + (chosen === 'other' ? ' on' : '') + '" role="radio" aria-checked="' + (chosen === 'other') + '" data-preset="other">' + t('other') + '</button></div>' +
+        (none ? '' : (chosen === 'other' ? '<div style="margin-block-start:12px">' + daysField(state) + '</div>' : '<div class="hero-date" aria-live="polite">' + fmt(lastDay(today(), d)) + '</div><p class="muted label" style="margin:0">' + t('upTo', { max: cap() }) + '</p>')));
+      foot = '<button class="btn sec">' + t('cancel') + '</button><button class="btn" data-goto-add="' + (none ? 'codeNo' : 'code') + '">' + t('add') + '</button>';
+    } else {
+      if (state === 'form') {
+        body = top + '<div class="dots" aria-hidden="true"><i class="on"></i><i></i></div>' + clientFields();
+        foot = '<button class="btn sec">' + t('cancel') + '</button><button class="btn" data-goto-add="trial">' + t('next') + '</button>';
+      } else {
+        var c = CLIENTS[S.lang][0];
+        var onC = state !== 'off';
+        body = top + '<div class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i></div><p class="muted" dir="auto">' + esc(c.biz) + ' · ' + esc(c.owner) + '</p>' +
+          '<div class="rowgroup"><div class="r"><span class="grow"><b>' + t('trial') + '</b>' + (onC ? '<span class="muted">' + pilotTag + '</span>' : '') + '</span>' +
+          (loading ? '<span class="skel" style="width:46px;height:28px;border-radius:999px"></span>' : '<button class="switch" role="switch" aria-checked="' + onC + '" aria-label="' + t('trial') + '" data-goto-add="' + (onC ? 'off' : 'trial') + '"></button>') + '</div></div>' +
+          (loading ? '<p><span class="skel" style="width:70%"></span></p>' : onC ? (after ? planRows(state) : '') + daysField(state, { stepper: true }) : '');
+        foot = '<button class="btn sec left" data-goto-add="form">' + t('back') + '</button>' + (onC ? '<button class="btn" data-goto-add="code">' + t('addWith') + '</button>' : '<button class="btn" data-goto-add="codeNo">' + t('addWithout') + '</button>');
+      }
+    }
+    return shell(deskPage(true), drawerHtml(title, body, foot));
+  }
+  function codePane(withTrial) {
+    var c = CLIENTS[S.lang][0];
+    var plan = S.phase === 'after' ? (S.plan || 'business') : 'business';
+    var trialLine = withTrial ? (S.alt === 'B' ? '<p><span class="badge b-lav">' + t('given', { plan: pn(plan), date: fmt(lastDay(today(), curDays())) }) + '</span></p>' :
+      '<p class="muted">' + t('given', { plan: pn(plan), date: '<b>' + fmt(lastDay(today(), curDays())) + '</b>' }) + '</p>') : '';
+    var body = '<h3 tabindex="-1">' + t('added') + '</h3><p class="muted" dir="auto">' + t('sent', { email: '<bdi dir="ltr">' + c.email + '</bdi>' }) + '</p>' + trialLine +
+      '<p class="muted">' + t('code') + '</p><div class="code">482 913</div>';
+    var foot = withTrial ? '<button class="btn" data-goto-add="form">' + t('done') + '</button>' : '<button class="btn sec" data-goto-add="form">' + t('done') + '</button><button class="btn">' + t('takeCard') + '</button>';
+    return shell(deskPage(true), drawerHtml(t('addTitle'), body, foot));
+  }
+
+  // ---------- 2. Desk ----------
+  /** Pilot rows carry 60-day Business trials; after 1 Feb the same rows carry 30-day after-pilot trials. */
+  function trialData(c) { return !c.trial ? null : S.phase === 'after' ? { start: Math.round(c.trial.start / 2), days: 30 } : c.trial; }
+  function trialOf(c) {
+    var td = trialData(c);
+    if (!td) return null;
+    var start = addDays(today(), td.start);
+    var end = lastDay(start, td.days);
+    var left = Math.round((end - today()) / 86400000) + 1;
+    return { start: start, end: end, left: left, soon: left <= 7 };
+  }
+  function stateBadge(s) { var v = s === 'active' ? 'b-ok' : s === 'card' ? 'b-warn' : 'b-neutral'; return '<span class="badge ' + v + '">' + t(s) + '</span>'; }
+  function deskPage(dim, flashId) {
+    var rows = CLIENTS[S.lang];
+    if (S.narrow) return deskList(rows);
+    var alt = S.alt;
+    var loading = S.surface === 'desk' && st('desk') === 'loading';
+    var soonCount = rows.filter(function (c) { var tr = trialOf(c); return tr && tr.soon; }).length;
+    var head = '<div class="toolbar"><h2 style="margin:0;margin-inline-end:auto">' + t('deskTitle') + '</h2><button class="btn">' + t('addClient') + '</button></div>' +
+      (alt === 'B' ? '<div class="toolbar"><button class="chip on">' + (S.lang === 'ar' ? 'الكل' : 'All') + ' · <span class="num">' + rows.length + '</span></button><button class="chip">' + t('soon') + ' · <span class="num">' + soonCount + '</span></button></div>' : '');
+    var cols = [t('colClient'), t('colContact')].concat(alt === 'B' ? [t('colTrial')] : []).concat([t('colInvoices'), t('colReceipts'), t('colAction')]);
+    var body = loading ? [0, 1, 2].map(function () { return '<tr>' + cols.map(function () { return '<td><span class="skel"></span></td>'; }).join('') + '</tr>'; }).join('') :
+      rows.map(function (c) {
+        var tr = trialOf(c);
+        var clientCell = '<b dir="auto">' + esc(c.biz) + '</b><div class="muted label" dir="auto">' + esc(c.owner) + '</div><div>' + stateBadge(c.state) +
+          (alt === 'A' && tr ? ' <span class="badge ' + (tr.soon ? 'b-warn' : 'b-lav') + '">' + (tr.soon ? t('endsIn', { n: daysWord(tr.left) }) : t('until', { date: fmt(tr.end, true) })) + '</span>' : '') + '</div>';
+        var trialCell = tr ? '<span class="' + (tr.soon ? 'badge b-warn' : '') + '">' + fmt(tr.end, true) + '</span><div class="muted label">' + leftWord(tr.left) + '</div>' : '<span class="muted">—</span>';
+        var action;
+        if (c.state === 'card') action = '<button class="btn ghost sm">' + t('takeCard') + '</button>';
+        else if (alt === 'C' && tr) action = '<button class="link" data-open-cust="1">' + (tr.soon ? '<span class="badge b-warn">' + t('endsIn', { n: daysWord(tr.left) }) + '</span>' : t('until', { date: fmt(tr.end, true) })) + '</button>';
+        else if (c.state === 'await') action = '<span class="muted">—</span>';
+        else action = '<button class="btn ghost sm">' + t('report') + '</button>';
+        return '<tr' + (flashId === c.id ? ' class="flash"' : '') + '><td>' + clientCell + '</td><td><bdi dir="ltr" class="label">' + c.email + '</bdi></td>' + (alt === 'B' ? '<td>' + trialCell + '</td>' : '') +
+          '<td class="num">' + c.inv + '</td><td class="num">' + c.rec + '</td><td>' + action + '</td></tr>';
+      }).join('');
+    return '<div' + (dim ? ' aria-hidden="true"' : '') + '>' + head + '<table><thead><tr>' + cols.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+  function deskList(rows) {
+    return '<h2>' + t('deskTitle') + '</h2><ul class="dlist">' + rows.map(function (c) {
+      var tr = trialOf(c);
+      var line = tr ? (S.alt === 'B' ? fmt(tr.end, true) + ' · ' + leftWord(tr.left) : (tr.soon ? t('endsIn', { n: daysWord(tr.left) }) : t('until', { date: fmt(tr.end, true) }))) : '';
+      return '<li><div class="grow"><b dir="auto">' + esc(c.biz) + '</b><div class="muted label">' + t(c.state) + (line ? ' · <span' + (tr.soon ? ' class="badge b-warn"' : '') + '>' + line + '</span>' : '') + '</div></div></li>';
+    }).join('') + '</ul>';
+  }
+
+  // ---------- 3. Client drawer ----------
+  function custSurface() {
+    var state = st('cust');
+    var c = CLIENTS[S.lang][1];
+    var tr = trialOf(c);
+    var capN = custCap();
+    var closed = state === 'closed' || state === 'errWindow';
+    var other = state === 'other' || state === 'errOther';
+    var editing = ['change', 'lifted', 'errMin', 'saving'].indexOf(state) >= 0;
+    var td = trialData(c);
+    var elapsed = -td.start;
+    var d = S.cdays === null ? (state === 'lifted' && S.phase === 'pilot' ? 90 : td.days) : S.cdays;
+    if (state === 'errMin') d = elapsed;
+    var newEnd = lastDay(tr.start, d);
+    var top = state === 'errWindow' ? banner('err', t('errWindow')) : state === 'errOther' ? banner('err', t('errOther')) : '';
+    var who = '<p><strong dir="auto">' + esc(c.biz) + '</strong><br><bdi dir="auto">' + esc(c.owner) + '</bdi> · <bdi dir="ltr">' + c.email + '</bdi></p><p>' + stateBadge(c.state) + '</p>';
+    var plan = S.phase === 'after' ? pn('business') : pn('business');
+    var canChange = !closed && !other;
+    var errMin = state === 'errMin';
+    var field = '<div class="fg"><label for="cdays">' + t('days') + '</label>' +
+      (S.alt === 'C' ? '<div class="stepper"><button type="button" data-cstep="-7" aria-label="−7">−</button>' : '') +
+      '<input id="cdays" class="input num' + (errMin ? ' err' : '') + '" value="' + d + '" data-cdays style="max-width:140px"' + (errMin ? ' aria-invalid="true"' : '') + '>' +
+      (S.alt === 'C' ? '<button type="button" data-cstep="7" aria-label="+7">+</button></div>' : '') +
+      (errMin ? '<p class="ferr">' + t('errMin', { min: elapsed + 1 }) + '</p>' : '<p class="hint">' + t('upTo', { max: capN }) + ' · ' + t('started', { date: fmt(tr.start, true) }) + '</p>') + '</div>' +
+      '<div class="end" aria-live="polite"><span class="muted">' + (d > elapsed && d <= capN ? t('endsOn', { date: '<span class="date">' + fmt(newEnd) + '</span>' }) : '&nbsp;') + '</span></div>';
+    var saveBtn = '<button class="btn" data-goto-cust="view"' + (state === 'saving' ? ' aria-busy="true"' : '') + '>' + (state === 'saving' ? t('saving') : t('save')) + '</button>';
+    var body, foot = '';
+    var summary = other ? t('otherFree', { date: fmt(tr.end) }) : t('until', { date: fmt(tr.end) });
+    if (S.alt === 'A') {
+      body = top + who + '<div class="rowgroup"><div class="r"><span class="grow"><b>' + t('trial') + '</b> <span class="muted">· ' + plan + '</span><div class="muted label">' + summary + '</div></span>' +
+        (canChange && !editing ? '<button class="link" data-goto-cust="change">' + t('change') + '</button>' : '') + '</div></div>' +
+        (editing ? '<div class="box">' + field + '<div class="acts"><button class="btn sec" data-goto-cust="view">' + t('cancel') + '</button>' + saveBtn + '</div></div>' : '') +
+        '<div><button class="btn ghost">' + t('changeEmail') + '</button></div>';
+    } else if (S.alt === 'B') {
+      if (editing) {
+        body = top + '<h3>' + t('change') + '</h3><p class="muted" dir="auto">' + esc(c.biz) + '</p><div class="hero-date">' + fmt(newEnd) + '</div>' + field.replace(/<div class="end"[\s\S]*<\/div>$/, '');
+        foot = '<button class="btn sec left" data-goto-cust="view">' + t('back') + '</button>' + saveBtn;
+      } else {
+        body = top + who + '<p class="rg-label">' + t('trial') + ' · ' + plan + '</p><div class="hero-date">' + fmt(tr.end) + '</div><p class="muted label" style="margin-top:0">' + (other ? t('otherFree', { date: fmt(tr.end) }) : leftWord(tr.left)) + '</p>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (canChange ? '<button class="btn ghost" data-goto-cust="change">' + t('change') + '</button>' : '') + '<button class="btn ghost">' + t('changeEmail') + '</button></div>';
+      }
+    } else {
+      body = top + who + '<div class="box"><b>' + t('trial') + '</b> <span class="muted">· ' + plan + '</span><div class="muted label">' + summary + '</div>' +
+        (canChange ? '<div style="margin-block-start:12px">' + field + '</div>' + (S.cdays !== null || editing ? '<div class="acts">' + saveBtn + '</div>' : '') : '') + '</div>';
+    }
+    return shell(deskPage(true), drawerHtml(t('client'), body, foot));
+  }
+
+  // ---------- 4. Client's Billing ----------
+  function billSurface() {
+    var state = st('bill');
+    var alt = S.alt;
+    var page = '<h2>' + t('home') + '</h2>';
+    if (S.phase === 'pilot') {
+      var end = lastDay(TODAY.pilot, 60);
+      var body = '<div class="status"><span class="badge b-lav">' + t('pilotChip') + ' · ' + leftWord(60) + '</span><div class="head">' + t('pilotEnds', { date: fmt(end) }) + '</div></div>' +
+        '<p class="rg-label">' + t('pilotPlans') + '</p><ul class="plans">' + ['solo', 'business', 'firm'].map(function (p) { return '<li><span>' + pn(p) + (p === 'business' ? ' <span class="badge b-lav">' + t('pilotChip') + '</span>' : '') + '</span><span class="muted"><span class="label">' + t('expected') + '</span> ' + t('perMonth', { price: price(p) }) + '</span></li>'; }).join('') + '</ul>' +
+        '<p class="hint">' + t('vat') + '</p><p><a class="link" href="#" onclick="return false">' + t('writeUs') + '</a></p>' +
+        '<p class="note" style="margin:16px 0 0">' + (S.lang === 'ar' ? 'لوحة البرنامج التجريبي كما هي اليوم (MUT-753)، بلا تغيير، في البدائل الثلاثة.' : 'The pilot panel as it is today (MUT-753), unchanged, in all three alternatives.') + '</p>';
+      return shell(page, drawerHtml(t('billing'), body, ''));
+    }
+    var start = addDays(TODAY.after, -18);
+    var endA = lastDay(start, 30);
+    var left = state === 'last' ? 1 : Math.round((endA - TODAY.after) / 86400000) + 1;
+    if (state === 'last') endA = TODAY.after;
+    var head, ctx = '', extra = '';
+    if (state === 'ended') {
+      head = '<span class="badge b-ok">' + pn('starter') + '</span><div class="head">' + t('ended') + '</div><p class="muted" style="margin:0">' + t('onPlan', { plan: pn('starter') }) + '</p>';
+    } else {
+      head = '<span class="badge ' + (left <= 3 ? 'b-warn' : 'b-lav') + '">' + t('chipTrial') + ' · ' + leftWord(left) + '</span><div class="head">' + t('headline', { plan: pn('business'), date: fmt(endA) }) + '</div>';
+      ctx = '<p class="muted" style="margin:0" dir="auto">' + t('from', { name: t('office') }) + '</p>';
+      if (alt === 'B') extra = '<div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="30" aria-valuenow="' + (30 - left) + '"><i style="width:' + Math.round((30 - left) / 30 * 100) + '%"></i></div><p class="muted label" style="margin:0">' + t('then', { price: price('business') }) + '</p><p class="hint">' + t('vat') + '</p>';
+    }
+    var body2 = '<div class="status">' + head + ctx + extra + '</div><button class="btn">' + t('subscribe') + '</button>';
+    if (alt === 'C' && state !== 'ended') page = '<div class="trialline"><span>' + t('headline', { plan: pn('business'), date: fmt(endA, true) }) + '</span><button class="link">' + t('subscribe') + '</button></div>' + page;
+    return shell(page, drawerHtml(t('billing'), body2, ''));
+  }
+
+  // ---------- 5. Operator ----------
+  function opSurface() {
+    var state = st('op');
+    var on = state !== 'off';
+    var row90 = state === 'confirm' ?
+      '<div class="r" role="group" aria-label="' + esc(t('opConfirm')) + '"><span class="grow">' + t('opConfirm') + '</span><button class="btn sec sm" data-goto-op="on">' + t('cancel') + '</button><button class="btn sm" style="background:var(--rose-ink);color:var(--canvas)" data-goto-op="off">' + t('turnOff') + '</button></div>' :
+      '<div class="r"><span class="grow">' + t('fTrial90') + '</span><button class="switch" role="switch" aria-checked="' + on + '" aria-label="' + t('fTrial90') + '" data-goto-op="' + (on ? 'confirm' : 'on') + '"></button></div>';
+    var c = CLIENTS[S.lang][1];
+    var page = '<h2 dir="auto">' + esc(c.owner) + '</h2><p class="muted"><bdi dir="ltr">' + c.email + '</bdi></p><p class="rg-label">' + t('opTitle') + '</p><div class="rowgroup" style="max-width:560px">' +
+      '<div class="r"><span class="grow">' + t('fAccountant') + '</span><button class="switch" role="switch" aria-checked="false" aria-label="' + t('fAccountant') + '"></button></div>' +
+      '<div class="r"><span class="grow">' + t('fPartner') + '</span><button class="switch" role="switch" aria-checked="false" aria-label="' + t('fPartner') + '"></button></div>' + row90 + '</div>' +
+      '<p class="note" style="margin:0">' + (S.lang === 'ar' ? 'نفس الصف في البدائل الثلاثة. الإيقاف يطلب التأكيد في مكانه، والتفعيل فوري عبر خطوة التحقق.' : 'The same row in all three alternatives. Turning off confirms in the row; turning on acts at once through step-up.') + '</p>';
+    return '<div class="page">' + page + '</div>';
+  }
+
+  // ---------- render ----------
+  function render() {
+    document.documentElement.lang = S.lang;
+    document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.setAttribute('data-theme', S.theme);
+    var surfaces = [['add', t('sAdd')], ['desk', t('sDesk')], ['cust', t('sCust')], ['bill', t('sBill')], ['op', t('sOp')]];
+    var frame;
+    if (S.surface === 'add') frame = addSurface();
+    else if (S.surface === 'desk') frame = shell(deskPage(false, S.flash));
+    else if (S.surface === 'cust') frame = custSurface();
+    else if (S.surface === 'bill') frame = billSurface();
+    else frame = opSurface();
+    var states = STATES[S.surface](S.alt);
+    var cur = st(S.surface);
+    var html = '<div class="bar"><h1>' + t('title') + '</h1>' +
+      seg(t('alt'), 'alt', [['A', 'A'], ['B', 'B'], ['C', 'C']]) +
+      seg(t('lang'), 'lang', [['ar', 'عربي'], ['en', 'EN']]) +
+      seg(t('theme'), 'theme', [['light', t('light')], ['dark', t('dark')]]) +
+      seg(t('phase'), 'phase', [['pilot', t('pilot')], ['after', t('after')]]) +
+      seg(t('width'), 'narrow', [['false', 'desktop'], ['true', '375']]) + '</div>' +
+      '<div class="thesis">' + THESIS[S.alt][S.lang] + '</div>' +
+      '<div class="tabs" role="group">' + surfaces.map(function (s) { return '<button type="button" data-surface="' + s[0] + '" aria-pressed="' + (S.surface === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="states"><span>' + t('stateLabel') + '</span>' + states.map(function (s) { return '<button type="button" data-state="' + s[0] + '" aria-pressed="' + (cur === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="frame' + (S.narrow ? ' narrow' : '') + '" dir="' + (S.lang === 'ar' ? 'rtl' : 'ltr') + '">' + frame + '</div>' +
+      (S.narrow ? '<p class="note">' + t('narrowNote') + '</p>' : '');
+    document.getElementById('app').innerHTML = html;
+    try { window.sessionStorage.setItem('mut1351', JSON.stringify({ alt: S.alt, lang: S.lang, theme: S.theme })); } catch (e) { /* sandboxed */ }
+  }
+
+  function setState(surface, val) { S.st[surface + S.alt] = val; }
+
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest('button,[data-plan]');
+    if (!el) return;
+    var d = el.dataset;
+    if (d.set) {
+      var v = d.val; if (d.set === 'narrow') v = v === 'true';
+      S[d.set] = v; fmtCache = {};
+      if (d.set === 'phase') { S.days = null; S.plan = null; S.preset = null; }
+      if (d.set === 'alt') { S.cdays = null; }
+    } else if (d.surface) { S.surface = d.surface; S.flash = null; }
+    else if (d.state) { setState(S.surface, d.state); if (S.surface === 'add' && d.state === 'form') { S.days = null; S.preset = null; } if (S.surface === 'cust') S.cdays = null; if (d.state === 'errPlan') S.plan = null; }
+    else if (d.gotoAdd) { setState('add', d.gotoAdd); if (d.gotoAdd === 'form') { S.days = null; S.preset = null; } }
+    else if (d.gotoCust) { setState('cust', d.gotoCust); if (d.gotoCust === 'view' && S.cdays !== null) { S.surface = 'desk'; S.flash = 'c2'; } S.cdays = null; }
+    else if (d.gotoOp) { setState('op', d.gotoOp); }
+    else if (d.plan) { S.plan = d.plan; if (st('add') === 'errPlan') setState('add', 'form'); }
+    else if (d.preset) { if (d.preset === 'other') { S.preset = 'other'; } else { S.preset = null; S.days = Number(d.preset); } if (st('add') === 'off') setState('add', 'form'); }
+    else if (d.step) { S.days = Math.max(1, Math.min(cap(), curDays() + Number(d.step))); }
+    else if (d.cstep) { var c = CLIENTS[S.lang][1]; var td = trialData(c); var base = S.cdays === null ? td.days : S.cdays; S.cdays = Math.max(-td.start + 1, Math.min(custCap(), base + Number(d.cstep))); }
+    else if (d.openCust) { S.surface = 'cust'; setState('cust', 'view'); }
+    else return;
+    render();
+  });
+  document.addEventListener('keydown', function (ev) { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.dataset && ev.target.dataset.plan) { ev.preventDefault(); ev.target.click(); } });
+  document.addEventListener('input', function (ev) {
+    var el = ev.target;
+    var n = parseInt(String(el.value).replace(/[^0-9]/g, ''), 10);
+    if (el.hasAttribute('data-days')) {
+      S.days = isNaN(n) ? 0 : n;
+      var line = el.closest('.d-body').querySelector('.end');
+      if (line) line.outerHTML = endLine(S.days);
+    } else if (el.hasAttribute('data-cdays')) {
+      S.cdays = isNaN(n) ? 0 : n;
+      var c = CLIENTS[S.lang][1]; var tr = trialOf(c);
+      var e2 = el.closest('.d-body').querySelector('.end');
+      var okc = S.cdays > -trialData(c).start && S.cdays <= custCap();
+      if (e2) e2.innerHTML = '<span class="muted">' + (okc ? t('endsOn', { date: '<span class="date">' + fmt(lastDay(tr.start, S.cdays)) + '</span>' }) : '&nbsp;') + '</span>';
+      var hero = el.closest('.d-body').querySelector('.hero-date');
+      if (hero && okc) hero.textContent = fmt(lastDay(tr.start, S.cdays));
+    }
+  });
+  render();
+})();
+</script>
+</body>
+</html>

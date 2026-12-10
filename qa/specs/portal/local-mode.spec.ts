@@ -15,9 +15,10 @@ import { openYou, youRow } from '../../support/you';
 
 async function openPayments(page: Page) {
   await page.goto('/');
-  await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Sections', exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income', exact: true }).click();
+  await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
 }
 
 async function addReceived(page: Page, amount: string) {
@@ -60,16 +61,22 @@ const RATE_DAY = new Date(Date.now() - 24 * 60 * 60 * 1000);
 const PUBLIC_FX_SNAPSHOT = { rateDate: RATE_DAY.toISOString().slice(0, 10), perEur: { USD: 1.1208, ILS: 3.4769 }, fetchedAt: new Date().toISOString(), source: 'live' };
 
 /** One of the four destinations (MUT-424): its page is titled with the tab's word. */
-async function openSection(page: Page, destination: 'Income' | 'Received' | 'Spent' | 'Clients') {
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: destination }).click();
-  await expect(page.getByRole('heading', { level: 1, name: destination === 'Received' ? 'Money in' : destination })).toBeVisible();
+async function openSection(page: Page, destination: 'Income' | 'Expenses' | 'Customers') {
+  await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: destination }).click();
+  await expect(page.getByRole('heading', { level: 1, name: destination === 'Customers' ? 'Clients' : destination })).toBeVisible();
 }
 
-/** A page one level in (MUT-424): the destination, then its row at the bottom of the page. */
-async function openOneLevelIn(page: Page, destination: 'Income' | 'Received' | 'Clients', row: string, heading: string) {
-  await openSection(page, destination);
-  await page.getByRole('navigation', { name: `More in ${destination}` }).getByRole('link', { name: new RegExp(`^${row}`) }).click();
-  await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+/** MUT-1430: a row of the ✦ Special menu (Currency exchange, Groups). */
+async function openSpecial(page: Page, row: string) {
+  await page.getByRole('button', { name: 'Special features' }).click();
+  await page.getByRole('menuitem', { name: new RegExp(`^${row}`) }).click();
+}
+
+/** Documents is Income's last tab (MUT-1430). */
+async function openDocuments(page: Page) {
+  await openSection(page, 'Income');
+  await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Documents' }).click();
+  await expect(page.getByRole('heading', { name: 'Issued documents' }).or(page.getByRole('heading', { name: 'No documents on this profile yet' })).or(page.getByRole('table', { name: 'Documents' }))).toBeVisible();
 }
 
 /** Record an expense from the Expenses list. The first real category: a local person's categories are seeded in its language. */
@@ -99,7 +106,7 @@ test('A first visit chooses this device on the welcome and opens the app in Arab
 
   await step('The nav has home and the same four destinations as signed in (MUT-424, MUT-657)', async () => {
     const links = page.getByRole('navigation', { name: 'الأقسام' }).getByRole('link');
-    await expect(links).toHaveText(['الرئيسية', 'الدخل', 'المستلَم', 'المصروف', 'العملاء']);
+    await expect(links).toHaveText(['الرئيسية', 'الدخل', 'المصاريف', 'الزبائن']);
   });
 
   await step('You is this device\'s: Sign in, Your data and What is MTB3A?, then Language and the terms, nothing that needs an account', async () => {
@@ -148,9 +155,8 @@ test('Signed out, add a client from the picker, record money owed and part of it
 
   await step('Open the Owed list signed out', async () => {
     await page.goto('/');
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
-    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 
   await step('Add 900.00 owed by a client nobody has yet: Add client: Ramallah Bakery', async () => {
@@ -168,21 +174,21 @@ test('Signed out, add a client from the picker, record money owed and part of it
     await expect(row()).toContainText('900.00');
   });
 
-  await step('Record a payment of 400.00 on it: Partly paid, 500.00 still owed', async () => {
+  await step('Record a payment of 400.00 on it: Partly received, 500.00 still owed', async () => {
     await row().getByRole('button', { name: /^Record payment for Ramallah Bakery/ }).click();
     const drawer = page.getByRole('dialog', { name: /Record payment/ });
     await drawer.getByLabel('Amount (ILS)').fill('400');
     await drawer.getByRole('button', { name: 'Record payment' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(row()).toContainText('Partly paid');
+    await expect(row()).toContainText('Partly received');
     await expect(row().getByRole('button', { name: /^Record payment for Ramallah Bakery, remaining: .*500\.00/ })).toBeVisible();
   });
 
-  await step('Reload: still Partly paid with 500.00 owed, and Clients lists Ramallah Bakery', async () => {
+  await step('Reload: still Partly received with 500.00 owed, and Clients lists Ramallah Bakery', async () => {
     await page.reload();
-    await expect(row()).toContainText('Partly paid');
+    await expect(row()).toContainText('Partly received');
     await expect(row().getByRole('button', { name: /remaining: .*500\.00/ })).toBeVisible();
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Clients' }).click();
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Customers' }).click();
     await expect(page.getByRole('main')).toContainText('Ramallah Bakery');
   });
 
@@ -198,9 +204,8 @@ test('Signed out, add a client and a matter from the pickers, record money owed 
 
   await step('Open the Owed list signed out', async () => {
     await page.goto('/');
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
-    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 
   await step('Add income, Owed, 900.00, Add client: Ramallah Bakery', async () => {
@@ -280,7 +285,7 @@ test('Download my records, clear the site\'s data, restore the file, and every r
   });
 
   await step('Record an expense, Ink, with a PDF receipt', async () => {
-    await openSection(page, 'Spent');
+    await openSection(page, 'Expenses');
     await recordExpense(page, { amount: '30.00', title: 'Ink' });
     await page.getByRole('table', { name: 'Expenses' }).getByRole('row', { name: /Ink/ }).click();
     const drawer = page.getByRole('dialog', { name: 'Edit expense' });
@@ -318,12 +323,13 @@ test('Download my records, clear the site\'s data, restore the file, and every r
     await expect(confirm).toContainText('Replace everything on this device with the 2 records in this file?');
     await confirm.getByRole('button', { name: 'Replace' }).click();
     await expect(page.getByText('Records restored.')).toBeVisible();
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received' }).click();
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
     await expect(paymentsTable(page)).toContainText('75.00');
   });
 
   await step('The expense\'s receipt downloads again, byte for byte', async () => {
-    await openSection(page, 'Spent');
+    await openSection(page, 'Expenses');
     await page.getByRole('table', { name: 'Expenses' }).getByRole('row', { name: /Ink/ }).click();
     const drawer = page.getByRole('dialog', { name: 'Edit expense' });
     const [download] = await Promise.all([page.waitForEvent('download'), drawer.getByRole('button', { name: 'Download' }).click()]);
@@ -346,7 +352,7 @@ test('When a signed-in session ends, the portal offers Sign in or Continue on th
 
   await step('The session ends on the server; open Owed', async () => {
     api.signedIn = false;
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income' }).click();
   });
 
   await step('Sign-in says so and offers both doors; nothing switched by itself', async () => {
@@ -359,8 +365,8 @@ test('When a signed-in session ends, the portal offers Sign in or Continue on th
 
   await step('Continue on this device: this device\'s own app, with none of the account\'s figures', async () => {
     await page.getByRole('button', { name: 'Continue on this device' }).click();
-    // The island names this device's own profile now (MUT-426)
-    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', /^You · /);
+    // The island is the person's (MUT-1389); this device's own profile is the chip's
+    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'You');
     await expect(page.getByText('PAY-0001')).toHaveCount(0);
     await expect(page.getByText('Nour Studio')).toHaveCount(0);
   });
@@ -373,7 +379,7 @@ test('Signed out, record an expense, attach a PDF receipt, reload, and download 
 
   await step('Open Expenses signed out and record 45.00, Taxi to court', async () => {
     await page.goto('/');
-    await openSection(page, 'Spent');
+    await openSection(page, 'Expenses');
     await recordExpense(page, { amount: '45.00', title: 'Taxi to court' });
   });
 
@@ -407,13 +413,13 @@ test('Signed out and online, a trip group in two currencies shows the ≈ line; 
 
   await step('Record 40.00 USD and 120.00 ILS today', async () => {
     await page.goto('/');
-    await openSection(page, 'Spent');
+    await openSection(page, 'Expenses');
     await recordExpense(page, { amount: '40.00', title: 'Airport taxi', currency: 'USD' });
     await recordExpense(page, { amount: '120.00', title: 'Hotel night', currency: 'ILS' });
   });
 
   await step('Create a group from today, Amman trip, and land on it', async () => {
-    await page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Groups' }).click();
+    await openSpecial(page, 'Groups');
     await page.getByRole('button', { name: 'New group' }).first().click();
     const drawer = page.getByRole('dialog', { name: 'New group' });
     await drawer.getByLabel('Name').fill('Amman trip');
@@ -454,7 +460,8 @@ test('Signed out, log a conversion, reload, and edit it', { tag: '@portal.local.
 
   await step('Open Conversions signed out and log 1000 USD to 3700 ILS', async () => {
     await page.goto('/');
-    await openOneLevelIn(page, 'Received', 'Currency exchange', 'Currency exchange');
+    await openSpecial(page, 'Currency exchange');
+    await expect(page.getByRole('heading', { level: 1, name: 'Currency exchange' })).toBeVisible();
     await page.getByRole('button', { name: 'Log exchange' }).first().click();
     const drawer = page.getByRole('dialog', { name: 'Log exchange' });
     await drawer.getByLabel('From amount').fill('1000');
@@ -487,7 +494,7 @@ test('Signed out, Documents opens on its empty state, not an error', { tag: '@po
 
   await step('Open Documents signed out', async () => {
     await page.goto('/');
-    await openOneLevelIn(page, 'Clients', 'Documents', 'Documents');
+    await openDocuments(page);
   });
 
   await step('It says there are no documents yet, with no error', async () => {
@@ -503,7 +510,7 @@ test('Restore an older backup without receipt files: the confirm says which rece
 
   await step('Record an expense, Ink, with a PDF receipt', async () => {
     await page.goto('/');
-    await openSection(page, 'Spent');
+    await openSection(page, 'Expenses');
     await recordExpense(page, { amount: '30.00', title: 'Ink' });
     await page.getByRole('table', { name: 'Expenses' }).getByRole('row', { name: /Ink/ }).click();
     const drawer = page.getByRole('dialog', { name: 'Edit expense' });
@@ -538,7 +545,7 @@ test('Restore an older backup without receipt files: the confirm says which rece
   });
 
   await step('The expense and its receipt are back; the receipt has no file to download', async () => {
-    await openSection(page, 'Spent');
+    await openSection(page, 'Expenses');
     await page.getByRole('table', { name: 'Expenses' }).getByRole('row', { name: /Ink/ }).click();
     const drawer = page.getByRole('dialog', { name: 'Edit expense' });
     await expect(drawer.getByRole('listitem').filter({ hasText: 'ink.pdf' })).toBeVisible();
@@ -568,15 +575,14 @@ test('Signed out, one payment on a client’s page pays two money-owed entries, 
 
   await step('Open the portal signed out and record 900.00 and then 600.00 owed by a new client, Ramallah Bakery', async () => {
     await page.goto('/');
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
-    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await addOwed('900', 'Menu design', true);
     await addOwed('600', 'Shop sign', false);
   });
 
   await step('Open the client and choose Record payment, and record the 1,500.00 it offers', async () => {
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Clients' }).click();
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Customers' }).click();
     await page.getByRole('main').getByRole('link', { name: 'Ramallah Bakery' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Ramallah Bakery' })).toBeVisible();
     await page.getByTestId('settle-client-open').click();
@@ -621,14 +627,13 @@ test('Signed out, money received earlier is applied to a client’s owed entry f
 
   await step('Open the portal signed out and record 900.00 owed by a new client, Ramallah Bakery', async () => {
     await page.goto('/');
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
-    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Income' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await addIncome('Owed', '900', 'Menu design', true);
   });
 
   await step('On the client’s page record 500.00 received, not tied to an entry', async () => {
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Clients' }).click();
+    await page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Customers' }).click();
     await page.getByRole('main').getByRole('link', { name: 'Ramallah Bakery' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Ramallah Bakery' })).toBeVisible();
     await addIncome('Received', '500', null, false);

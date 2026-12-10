@@ -1,0 +1,78 @@
+app: portal
+area: help
+title: One help pattern, the empty page's quiet guide row (MUT-1445, MUT-1432)
+tier: secondary
+# MUT-1432 (epic MUT-1404): an empty Income, Expenses or Reports page on a desktop-width portal offers its guide in one row
+# under the ways to act. Hide is the person's prompt key `emptyGuide.<page>` (ADR-383). Expenses is the page the specs use.
+paths:
+  - src/hosted/components/emptyGuide/EmptyGuide.tsx
+  - src/hosted/components/emptyGuide/useEmptyGuide.ts
+  - src/hosted/components/emptyGuide/pageGuides.ts
+  - src/hosted/components/emptyGuide/localEmptyGuide.ts
+  - src/hosted/pages/views/ReceivablesList.tsx
+  - src/hosted/pages/views/ReportsPage.tsx
+  - server/src/prompts/policy.ts
+features:
+  - id: empty-guide-row
+    title: An empty Expenses page on a wide portal shows its ways to act and one quiet row with the guide icon, the guide's title and Hide (MUT-1432)
+    tier: secondary
+    tickets: [MUT-1432]
+    steps:
+      - Open Expenses on a desktop-width portal with nothing logged
+      - Look under the ways to act
+    expect:
+      - The row reads Receipts by email, with a Hide guide button
+  - id: empty-guide-open
+    title: Pressing the guide row opens its guide from the end edge, and closing it leaves the row in place (MUT-1432)
+    tier: secondary
+    tickets: [MUT-1432]
+    steps:
+      - Press the guide row
+      - Close the guide
+    expect:
+      - The Receipts by email guide opens in the drawer
+      - After closing, the row is still there and has focus
+  - id: empty-guide-hide
+    title: Hide collapses the row, moves focus to the first way to act and offers Undo, and it stays hidden after a reload (MUT-1432)
+    tier: secondary
+    tickets: [MUT-1432]
+    steps:
+      - Press Hide guide
+      - Press Undo in the toast
+      - Hide it again and reload
+    expect:
+      - The row collapses and focus is on Type it
+      - Undo brings the row back in place
+      - After the reload the row is not there
+  - id: empty-guide-data
+    title: A page with expenses never shows the guide row (MUT-1432)
+    tier: secondary
+    tickets: [MUT-1432]
+    steps:
+      - Open Expenses with one expense logged
+    expect:
+      - The list shows the expense and there is no guide row
+  - id: empty-guide-narrow
+    title: At phone width the empty page shows its ways to act and no guide row (MUT-1432)
+    tier: secondary
+    tickets: [MUT-1432]
+    steps:
+      - Open the empty Expenses page on a wide portal, then narrow the window to phone width
+    expect:
+      - The ways to act stay and the guide row goes
+  - id: empty-guide-tip
+    title: No guide row in a tab session where a Tip card was drawn (MUT-1432)
+    tier: secondary
+    tickets: [MUT-1432]
+    steps:
+      - Open an empty Expenses page after a Tip card was drawn in this tab
+    expect:
+      - The ways to act show and there is no guide row
+  - id: empty-guide-rtl
+    title: The guide row reads right to left in Arabic, in the dark theme, with a 44 px Hide at the end edge (MUT-1432)
+    tier: secondary
+    tickets: [MUT-1432]
+    steps:
+      - Open the empty Expenses page in Arabic in the dark theme
+    expect:
+      - The row reads الإيصالات بالبريد with إخفاء الدليل at the left, 44 px square

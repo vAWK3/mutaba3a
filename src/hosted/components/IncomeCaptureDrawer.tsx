@@ -17,6 +17,8 @@ import type { SetupStep } from '../pages/invoicing/setupSteps';
 import { useAttemptKey } from '../data/attemptKey';
 import { canAddClient, incomeAffordancesFor, type IncomeKind } from '../data/incomeAffordances';
 import { isMalafatMoney } from '../data/profileRules';
+import { mayManageAccounts } from '../data/paymentAccountRules';
+import { PaymentAccountLine } from './paymentAccounts/PaymentAccountLine';
 import { useCreateIncome } from '../data/incomeQueries';
 import { useCustomerDirectory } from '../data/queries';
 import { formatDecimal } from '../format/DecimalAmount';
@@ -31,6 +33,8 @@ import { usePendingPicks } from './usePendingPicks';
 import { mapIncomeError } from './incomeApiErrors';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { SaveFeedbackIcon } from '../../components/icons/SaveFeedbackIcon';
+import { SaveFailedBanner } from '../support/SaveFailedBanner';
+import { useSaveFailure } from '../support/saveFailure';
 import { saveFeedbackPreset } from '../../lib/motion/saveFeedbackPreset';
 import {
   DETAIL_FIELDS,
@@ -115,6 +119,8 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     },
   });
   const { control, handleSubmit, setError, formState } = form;
+  // MUT-1473: the bank account received money goes into (card income settles into one too, rule 4).
+  const [accountId, setAccountId] = useState<string | null>(null);
   const clientFlash = useMatterCascade(form, profile.id, 'customerId');
   const picks = usePendingPicks();
   const [kind, currency, occurredOn, customerId, dueDate, method, amount] = useWatch({
@@ -156,12 +162,14 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     return client ? t('hosted.income.saved.received', { amount: shown, client: isolate(client) }) : t('hosted.income.saved.receivedNoClient', { amount: shown });
   };
 
+  const saveFailure = useSaveFailure();
   const onSubmit = async (values: IncomeFormValues) => {
     // A pending save keeps Save focusable (aria-disabled): disabling a focused button blurs it in
     // Chromium, and the drawer could then not hand focus back (review #3).
     if (create.isPending || saving.current) return;
     saving.current = true;
-    const body = toCreateIncomeRequest(values);
+    saveFailure.clear();
+    const body = { ...toCreateIncomeRequest(values), ...(values.kind === 'received' && values.method === 'BANK' && accountId ? { paymentAccountId: accountId } : {}) };
     try {
       // MUT-628: the create is held behind the save confirmation (Confirm or 6 s sends it; Undo sends nothing and
       // leaves this drawer as it was). The drawer is still open under it, so a refusal shows inline as ever.
@@ -206,6 +214,8 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       onSaved?.();
       onClose();
     } catch (error) {
+      // MUT-1384: a failure the person can't fix shows in the drawer with Ask for help (desk on), not as a toast.
+      if (saveFailure.capture(error)) return;
       const mapped = mapIncomeError(error, values.kind);
       setErrorParams(Object.fromEntries(mapped.fields.map(({ field, params }) => [field, params])));
       for (const { field, key } of mapped.fields) setError(field as keyof IncomeFormValues, { type: 'server', message: key });
@@ -252,14 +262,17 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       onClose={onClose}
       closeLabel={t('common.close')}
       footer={
-        <div className="drawer-footer-right">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" form={FORM_ID} aria-disabled={create.isPending || picks.pending || undefined}>
-            {create.isPending ? t('common.saving') : t('hosted.income.save')}
-          </Button>
-        </div>
+        <>
+          <SaveFailedBanner failure={saveFailure.failure} />
+          <div className="drawer-footer-right">
+            <Button type="button" variant="secondary" onClick={onClose}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" form={FORM_ID} aria-disabled={create.isPending || picks.pending || undefined}>
+              {create.isPending ? t('common.saving') : t('hosted.income.save')}
+            </Button>
+          </div>
+        </>
       }
     >
       <form id={FORM_ID} onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>
@@ -423,6 +436,9 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                     )}
                   />
                 </div>
+              )}
+              {kind === 'received' && method === 'BANK' && (
+                <PaymentAccountLine profileId={profile.id} kind="BANK" value={accountId} onChange={setAccountId} canManage={mayManageAccounts(profile)} surface="income" into />
               )}
 
               {!matterFirst && matterField}

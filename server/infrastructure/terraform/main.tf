@@ -64,10 +64,15 @@ locals {
   moments_learn_job = "mutaba3a-moments-learn${local.suffix}"
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
+  # MUT-1374 (ADR-476): the support desk's reply-clock sweep, every 10 minutes.
+  support_sweep_job  = "mutaba3a-support-sweep${local.suffix}"
+  support_weekly_job = "mutaba3a-support-weekly${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
   trial_mail_enabled = var.mailer == "resend" && var.stripe_enabled && var.billing_gate_enabled
   # MUT-1104 (ADR-388): the daily pilot-end mails need mail, Stripe (the per-tester offer and the Subscribe step) and PILOT_END.
   pilot_end_mail_enabled = var.mailer == "resend" && var.stripe_enabled && var.pilot_end
+  # MUT-1355 (ADR-469): the accountant-trial end notices need mail and ACCOUNTANT_TRIALS (their Subscribe step is the portal's).
+  accountant_trial_mail_enabled = var.mailer == "resend" && var.accountant_trials
   # MUT-525: the launch-offer renewal notices need mail and Stripe; they announce a price, not the lapse gate.
   renewal_mail_enabled = var.mailer == "resend" && var.stripe_enabled
   # MUT-533: the hourly failed-card mails need mail and Stripe (its open invoices decide who is mailed).
@@ -151,7 +156,7 @@ resource "google_project_service" "apis" {
     # MUT-441: the read queue, and the sidecar's locked network (receipt_ocr.tf).
     local.ocr_enabled ? ["cloudtasks.googleapis.com", "compute.googleapis.com"] : [],
     # MUT-1014: Claude on Vertex AI (receipt_ai.tf); MUT-1319: not for the anthropic provider.
-    local.ai_on_vertex ? ["aiplatform.googleapis.com"] : [],
+    local.ai_on_vertex || local.support_drafts_on_vertex ? ["aiplatform.googleapis.com"] : [],
     # MUT-511: the budget (budget.tf) takes its quota from this project.
     var.billing_account_id == null ? [] : ["billingbudgets.googleapis.com"],
     # MUT-641: the issued-document signing key (signing.tf).
@@ -680,6 +685,17 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
 
+        # MUT-1406: seals business profiles' ID numbers; required on production while CLIENT_IDENTITY is on (config.ts), generated in client_identity.tf.
+        env {
+          name = "PROFILE_PII_KEY"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.profile_pii_key.secret_id
+              version = "latest"
+            }
+          }
+        }
+
         # MUT-434: OAuth for MCP agents stays off (503) until oauth_enabled; the key always holds a version.
         dynamic "env" {
           for_each = var.oauth_enabled ? toset(["OAUTH_DERIVE_KEY"]) : toset([])
@@ -744,6 +760,14 @@ resource "google_cloud_run_v2_service" "api" {
                 version = "latest"
               }
             }
+          }
+        }
+        # MUT-1018: the server's receipt_ai_read event; the project key is public (phc_). Empty = nothing is sent.
+        dynamic "env" {
+          for_each = var.posthog_project_key != "" ? { POSTHOG_PROJECT_KEY = var.posthog_project_key } : {}
+          content {
+            name  = env.key
+            value = env.value
           }
         }
         dynamic "env" {
@@ -953,6 +977,33 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1589 (epic MUT-1584): the issued document's new page; off = /v1/me does not name document_actions.
+        dynamic "env" {
+          for_each = var.document_actions ? { DOCUMENT_ACTIONS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1435 (epic MUT-1400): send an issued document to a customer by email; off = the send route answers 404 and /v1/me does not name document_send.
+        dynamic "env" {
+          for_each = var.document_send ? { DOCUMENT_SEND = "true" } : {}
+        # MUT-1489 (epic MUT-1402): To review, one list and one count over every intake source; off = /v1/review* answers 404 and /v1/me does not name review_inbox.
+        dynamic "env" {
+          for_each = var.review_inbox ? { REVIEW_INBOX = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1406 (ADR-474): a business profile's tax identity; off = its routes answer 404 and /v1/me says nothing of it.
+        dynamic "env" {
+          for_each = var.client_identity ? { CLIENT_IDENTITY = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1060/1064 (ADR-432): the books check, and the website's block for it; off = every books-check route answers 404.
         dynamic "env" {
           for_each = merge(
@@ -1043,6 +1094,59 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1352 (ADR-469): an approved accountant gives the customer a free trial at set-up; off = a set-up with a trial is 422.
+        dynamic "env" {
+          for_each = var.accountant_trials ? { ACCOUNTANT_TRIALS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1456 (ADR-475): projects replace expense groups for the clients; off = the group routes answer as before.
+        dynamic "env" {
+          for_each = var.projects_v2 ? { PROJECTS_V2 = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1606 (ADR-488): the business's details (transfer answer, printed account); off = those fields are refused and absent.
+        dynamic "env" {
+          for_each = var.business_details ? { BUSINESS_DETAILS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1240 (ADR-470): the support desk's person-facing routes; off = they answer 404 (the operator's desk stays on).
+        dynamic "env" {
+          for_each = var.support_desk ? { SUPPORT_DESK_ENABLED = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1244 (ADR-471): AI drafts for staff (support_ai.tf); off = nothing set and the draft route answers 404.
+        dynamic "env" {
+          for_each = local.support_drafts_api_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1244: Anthropic's key for drafts when the receipt AI doesn't already mount it. The secret must hold a version.
+        dynamic "env" {
+          for_each = local.support_drafts_secret_env
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
         # MUT-580 (ADR-374): the accountant partner program; off = partner routes 404 and nothing is attributed.
         dynamic "env" {
           for_each = var.partner_program ? { PARTNER_PROGRAM = "true" } : {}
@@ -1078,6 +1182,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-731 (Basel Q7): the one-time Solo trial in onboarding, for accounts created from this instant.
         dynamic "env" {
           for_each = var.solo_trial_offer_since != "" ? { SOLO_TRIAL_OFFER_SINCE = var.solo_trial_offer_since } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1448 (ADR-480): Needs receipt lists direct expenses entered from this instant.
+        dynamic "env" {
+          for_each = var.needs_receipt_since != "" ? { NEEDS_RECEIPT_SINCE = var.needs_receipt_since } : {}
           content {
             name  = env.key
             value = env.value
@@ -1339,6 +1451,8 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_two_factor_seal_key,
     google_secret_manager_secret_version.payroll_pii_key,
     google_secret_manager_secret_iam_member.api_reads_payroll_pii_key,
+    google_secret_manager_secret_version.profile_pii_key,
+    google_secret_manager_secret_iam_member.api_reads_profile_pii_key,
     google_secret_manager_secret_version.inbound_hmac_secret,
     google_secret_manager_secret_iam_member.api_reads_inbound_hmac_secret,
     google_secret_manager_secret_version.moments_holdout_salt,
@@ -1479,6 +1593,37 @@ resource "google_cloud_scheduler_job" "pilot_end" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/billing/pilot-end"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1355 (ADR-469): the daily end-of-trial notices for after-pilot trials accountants gave (3 to 1 days before the last
+# day, and 1 to 3 days after it), mail and push. At 09:40 Jerusalem time, after the pilot-end run. Each stage once per
+# trial grant (the mailer's send log), so retries and a missed day are safe; the run stops itself at about 200 s.
+resource "google_cloud_scheduler_job" "accountant_trial_mail" {
+  count = local.accountant_trial_mail_enabled ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-accountant-trial-mail${local.suffix}"
+  region           = var.region
+  description      = "Daily accountant-trial end notices (MUT-1355)."
+  schedule         = "40 9 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 3
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/billing/accountant-trial-mail"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"
@@ -1914,6 +2059,67 @@ resource "google_cloud_scheduler_job" "daily_checkin_sweep" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/daily-checkin/sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1374 (ADR-476): the support desk's reply-clock sweep, every 10 minutes: one mail and push to the thread's owner (or every
+# operator) when a reply is close to its time and again when it is late, once each (nudged_at, late_nudged_at), and the purge of
+# threads past retention. Only with support_desk; a retry or a second run changes nothing.
+resource "google_cloud_scheduler_job" "support_sweep" {
+  count = var.support_desk ? 1 : 0
+
+  project          = var.project_id
+  name             = local.support_sweep_job
+  region           = var.region
+  description      = "Support desk reply-clock nudges and retention purge (MUT-1374)."
+  schedule         = "*/10 * * * *"
+  time_zone        = "Etc/UTC"
+  attempt_deadline = "180s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 1
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/support/sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1246 (ADR-478): Monday's support numbers, mailed to every operator at 08:00 Jerusalem time: last week against the week
+# before. Only with support_desk. One mail per operator and week (the key holds the week's first day), so a retry changes nothing.
+resource "google_cloud_scheduler_job" "support_weekly" {
+  count = var.support_desk ? 1 : 0
+
+  project          = var.project_id
+  name             = local.support_weekly_job
+  region           = var.region
+  description      = "Monday support numbers mailed to the operators (MUT-1246)."
+  schedule         = "0 8 * * 1"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "180s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 1
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/support/weekly"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

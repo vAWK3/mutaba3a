@@ -7,7 +7,7 @@ import { Button } from '../../../components/ui/Button';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { api, type OwnerInviteCheck } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
-import { AlertIcon, LockIcon } from '../../components/Icons';
+import { ErrorIcon, LockIcon } from '../../../components/icons/generated';
 import { TwoPanelLayout } from '../../components/TwoPanelLayout';
 import { Scene } from '../../components/Scene';
 import { TurnstileWidget } from '../../components/turnstile/TurnstileWidget';
@@ -127,7 +127,7 @@ function Body({ view, token, invite, email, onSignup, onOutcome, onRetry }: Body
       return (
         <section role="alert" className="hp-two-panel-form">
           <p className="hp-banner hp-banner-error">
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>{view.minutes ? tp('hosted.auth.rateLimited', view.minutes) : t('hosted.ownerInvite.failed')}</span>
           </p>
           <Button variant="secondary" onClick={onRetry}>
@@ -324,7 +324,7 @@ function AcceptCard({ token, invite, email, onOutcome }: { token: string; invite
       )}
       {failed && (
         <p className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t('hosted.ownerInvite.failed')}</span>
         </p>
       )}
@@ -453,14 +453,14 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
       <h1>{t('hosted.ownerInvite.create')}</h1>
       {banner && (
         <p className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{banner.kind === 'rateLimited' ? tp('hosted.auth.rateLimited', banner.minutes) : banner.kind === 'checkFailed' ? t('hosted.accountantInvite.signup.checkFailed') : t('hosted.ownerInvite.failed')}</span>
         </p>
       )}
       <div className="hp-field">
         <label htmlFor={`${ids}-email`}>{t('hosted.accountantInvite.signup.email')}</label>
         <div className="hp-locked-field">
-          <LockIcon />
+          <LockIcon className="hp-banner-icon" />
           <input id={`${ids}-email`} className="input hp-ltr-input" dir="ltr" readOnly value={invite.maskedEmail} />
         </div>
       </div>

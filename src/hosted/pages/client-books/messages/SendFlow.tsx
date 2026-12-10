@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { SearchInput } from '../../../../components/filters/SearchInput';
 import { Button } from '../../../../components/ui/Button';
 import { useLanguage } from '../../../../lib/i18n/core';
 import { ApiError, type MessageRecipients } from '../../../api/client';
@@ -6,9 +7,15 @@ import { trackAccountantMessage } from '../../../analytics/accountantMessageAnal
 import { DateInput } from '../../../../components/ui/DateInput';
 import { Drawer } from '../../../components/Drawer';
 import { QueryView, Skeleton } from '../../../components/QueryView';
-import { useClientBooks } from '../../../data/clientBooksQueries';
+import { useClientBooks, useClientIdLookup } from '../../../data/clientBooksQueries';
+import { useOnline } from '../../../data/useOnline';
+import { clientIdentityOn } from '../../../data/taxIdentityRules';
+import { useMe } from '../../../session/me';
+import { trackClientSearch } from '../../../analytics/portalAnalytics';
+import { fullIdQuery, matchClient, matchedFieldEvent, type MatchField, type SearchableClient } from '../clientSearch';
 import { useMessageRecipients, useMessageStarters, useMessageTemplates, useSendMessage } from '../../../data/accountantMessageQueries';
 import { CheckStep } from './CheckStep';
+import { HoldNote } from './HoldNote';
 import { MessageFields } from './MessageFields';
 import { channelsKey, earliestScheduleDay, jerusalemInstant, recipientsBucket, scheduleTimes } from './messageRules';
 import { contentOf, filterOf, goingIds, initialSend, sendBody, sendReducer, type PeriodKind, type SendState, type Source, type Step, type WhoKind } from './sendRules';
@@ -129,7 +136,7 @@ export function SendFlow({ tpl, onClose, onSent }: { tpl: string | undefined; on
           {(result) => <CheckStep data={result} content={content} sendAnyway={state.sendAnyway} changed={changed} dispatch={dispatch} />}
         </QueryView>
       )}
-      {state.step === 4 && <SendStep state={state} dispatch={dispatch} going={going.length} />}
+      {state.step === 4 && <SendStep state={state} dispatch={dispatch} going={going.length} holdUntil={data?.holdUntil ?? null} />}
     </Drawer>
   );
 }
@@ -170,6 +177,25 @@ function WhoStep({ state, dispatch, data, loading }: { state: SendState; dispatc
   const books = useClientBooks();
   const readable = (books.data?.items ?? []).filter((book) => book.status === 'active' && !book.needsPlan);
   const kinds: WhoKind[] = ['all', 'pick', 'period', 'noReceipts'];
+  // MUT-1408: one search over every way the accountant knows a client; picked clients stay picked while it filters.
+  const [find, setFind] = useState('');
+  const online = useOnline();
+  const me = useMe();
+  const idQuery = fullIdQuery(find);
+  const localMatches = useMemo(() => new Map(readable.flatMap((book) => { const field = matchClient(book as SearchableClient, find); return field ? [[book.profileId, field] as [string, MatchField]] : []; })), [readable, find]);
+  const lookup = useClientIdLookup(state.who === 'pick' && idQuery !== null && localMatches.size === 0 && online ? idQuery : null);
+  const shown = find.trim() === '' ? readable : readable.filter((book) => localMatches.has(book.profileId) || (lookup.data?.items ?? []).some((hit) => hit.profileId === book.profileId));
+  const reported = useRef<string | null>(null);
+  const firstField = shown.length > 0 && find.trim() !== '' ? (localMatches.get(shown[0]!.profileId) ?? 'idLookup') : null;
+  useEffect(() => {
+    if (state.who !== 'pick' || firstField === null) return;
+    const timer = window.setTimeout(() => {
+      if (reported.current === find) return;
+      reported.current = find;
+      trackClientSearch(matchedFieldEvent(firstField), 'who');
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [state.who, find, firstField]);
   const count = data ? data.recipients.filter((r) => r.excluded === null).length : null;
   return (
     <div className="hp-msg-who">
@@ -180,16 +206,31 @@ function WhoStep({ state, dispatch, data, loading }: { state: SendState; dispatc
         </label>
       ))}
       {state.who === 'pick' && (
-        <ul className="hp-msg-list">
-          {readable.map((book) => (
-            <li key={book.profileId} className="hp-msg-row">
-              <label className="hp-msg-option">
-                <input type="checkbox" checked={state.picked.includes(book.profileId)} onChange={() => dispatch({ type: 'pick', id: book.profileId })} />
-                <span dir="auto">{book.name}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="hp-search">
+            <SearchInput value={find} onChange={setFind} placeholder={t(clientIdentityOn(me) ? 'hosted.desk.search' : 'hosted.clientBooks.search')} />
+          </div>
+          <ul className="hp-msg-list">
+            {shown.map((book) => (
+              <li key={book.profileId} className="hp-msg-row">
+                <label className="hp-msg-option">
+                  <input type="checkbox" checked={state.picked.includes(book.profileId)} onChange={() => dispatch({ type: 'pick', id: book.profileId })} />
+                  {book.clientNumber != null && (
+                    <span className="hp-muted hp-msg-number" dir="ltr">
+                      {book.clientNumber}
+                    </span>
+                  )}
+                  <span dir="auto">{book.name}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          {shown.length === 0 && find.trim() !== '' && (
+            <p className="hp-muted" role="status">
+              {lookup.isFetching ? t('hosted.desk.lookingUp') : idQuery !== null && !online ? t('hosted.taxIdentity.offline') : t('hosted.clientBooks.searchEmpty', { query: find.trim() })}
+            </p>
+          )}
+        </>
       )}
       {state.who === 'period' && (
         <select className="input" value={state.periodKind} aria-label={t('hosted.msg.who.period')} onChange={(event) => dispatch({ type: 'periodKind', kind: event.target.value as PeriodKind })}>
@@ -208,7 +249,7 @@ function WhoStep({ state, dispatch, data, loading }: { state: SendState; dispatc
 }
 
 /** Step 4: now, or a day and a half-hour between 08:30 and 20:30 (Jerusalem). */
-function SendStep({ state, dispatch, going }: { state: SendState; dispatch: Dispatch; going: number }) {
+function SendStep({ state, dispatch, going, holdUntil }: { state: SendState; dispatch: Dispatch; going: number; holdUntil: string | null }) {
   const { t } = useLanguage();
   const min = earliestScheduleDay(new Date());
   return (
@@ -237,6 +278,7 @@ function SendStep({ state, dispatch, going }: { state: SendState; dispatch: Disp
           </label>
                   </div>
       )}
+      {state.when === 'now' && <HoldNote holdUntil={holdUntil} />}
       {going === 0 && <p className="hp-muted">{t('hosted.msg.send.nobody')}</p>}
     </div>
   );

@@ -8,12 +8,14 @@ import { useLanguage } from '../../../lib/i18n/core';
 import type { Currency, Customer, HostedProfile, Project, Receivable } from '../../api/client';
 import { ClientFilter, CurrencyFilter, DateFilter, FilterBar, MatterFilter } from '../../components/FilterControls';
 import { HostedTable, type Column } from '../../components/HostedTable';
+import { EmptyGuide } from '../../components/emptyGuide/EmptyGuide';
+import type { EmptyGuideState } from '../../components/emptyGuide/useEmptyGuide';
 import { Empty, QueryView } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { useExternalInvoiceColumn } from '../../components/ExternalInvoiceColumn';
-import { DEFAULT_RECEIVABLE_STATUS, isNarrowed, splitIncomeDrawer, type ReceivableFilters, type ReceivablesPageSearch, type ReceivableStatusFilter } from '../../data/filters';
-import { canOpenOwed, incomeAffordancesFor, isCancelledOwed, isSettleable, redateAffordancesFor } from '../../data/incomeAffordances';
-import { ADD_BUTTON_ATTR, IncomeDrawerHost, SETTLE_BUTTON_ATTR } from '../../components/IncomeDrawerHost';
+import { DEFAULT_RECEIVABLE_STATUS, isNarrowed, type ReceivableFilters, type ReceivableStatusFilter } from '../../data/filters';
+import { canOpenOwed, isCancelledOwed, isSettleable } from '../../data/incomeAffordances';
+import { SETTLE_BUTTON_ATTR } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
 import { useSetupHint } from '../../components/setupHint';
 import { issuesElsewhere, useIssuer, useIssuingSetup } from '../../data/issuingQueries';
@@ -21,7 +23,8 @@ import { useCustomerDirectory, useProjectDirectory, useReceivables } from '../..
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
-import { NoMatch, PageHeader, ShowMore, StatusBadge, useBackTo } from './shared';
+import { nextStepForOwed } from './incomeViews';
+import { NoMatch, ShowMore, StatusBadge } from './shared';
 import type { Language } from '../../../lib/i18n/types';
 
 /**
@@ -121,7 +124,10 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
   const elsewhere = issuesElsewhere(profile);
   const setup = useIssuingSetup(profile.id, useMe().user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS' && !elsewhere);
   const issuer = useIssuer(profile.id, !!setup.data?.canIssue);
+  const guideState: EmptyGuideState = !rows || [list, customers, projects].some((q) => q.isPending || q.isError) || isNarrowed(filters) ? 'unknown' : rows.length > 0 ? 'data' : 'empty';
   const canIssue = writable && !elsewhere && !!setup.data?.canIssue && issuer.data != null && issuer.data.dealerType !== 'EXEMPT';
+  // MUT-1413: the one step that moves a row on is its primary button; the others stay beside it.
+  const nextOf = useCallback((r: ReceivableRow) => nextStepForOwed({ canIssue, issuable: r.issuable, notForInvoice: r.notForInvoice, settleable: r.settleable }), [canIssue]);
   // MUT-722: while the setup can't issue yet, Issue's spot says "Finish setup to issue" and opens the setup there.
   const setupHint = useSetupHint(profile);
   const finishSetup = writable && !elsewhere && setupHint.due;
@@ -134,9 +140,10 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
       <>
       {canIssue && r.issuable && !r.notForInvoice ? (
         <Button
-          variant="ghost"
+          variant={nextOf(r) === 'issue' ? 'primary' : 'ghost'}
           size="sm"
           className="hp-row-action"
+          data-next-step={nextOf(r) === 'issue' ? 'issue' : undefined}
           data-testid={`issue-from-${r.id}`}
           onClick={(event) => {
             event.stopPropagation();
@@ -166,7 +173,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
       {canIssue && !r.issuedHere && <NotForInvoiceAction kind="owed" id={r.id} version={r.version} marked={r.notForInvoice} client={r.client} />}
       </>
     ),
-    [canIssue, finishSetup, profile.id, setupHint.step, t],
+    [canIssue, finishSetup, profile.id, setupHint.step, t, nextOf],
   );
   const external = useExternalInvoiceColumn('OWED', rows, grossOf, takesExternal, issueOffer);
   const columns = useMemo<Column<ReceivableRow>[]>(
@@ -198,9 +205,10 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
               cell: (r: ReceivableRow) =>
                 r.settleable ? (
                   <Button
-                    variant="secondary"
+                    variant={nextOf(r) === 'record-payment' ? 'primary' : 'secondary'}
                     size="sm"
                     className="hp-row-action"
+                    data-next-step={nextOf(r) === 'record-payment' ? 'record-payment' : undefined}
                     {...{ [SETTLE_BUTTON_ATTR]: r.id }}
                     aria-label={t('hosted.settle.rowLabel', { client: r.client, amount: formatDecimal(r.outstanding, r.currency, language) })}
                     onClick={(event) => {
@@ -216,7 +224,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
           ]
         : []),
     ],
-    [t, fixedCustomerId, onRecordPayment, language, external.column],
+    [t, fixedCustomerId, onRecordPayment, language, external.column, nextOf],
   );
 
   const status = filters.status ?? DEFAULT_RECEIVABLE_STATUS;
@@ -285,42 +293,9 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
           </>
         )}
       </QueryView>
+      {/* MUT-1432: Income's guide row, on the Owed view only while it is the empty page (the customer's own list has none) */}
+      {!fixedCustomerId && <EmptyGuide page="income" state={guideState} invoicing={!!setup.data && !elsewhere} />}
       {external.drawer}
-    </>
-  );
-}
-
-export function ReceivablesPage({ search, setSearch }: { search: ReceivablesPageSearch; setSearch: (next: ReceivablesPageSearch) => void }) {
-  const profile = useProfile();
-  const { t } = useLanguage();
-  const { filters, drawer } = splitIncomeDrawer(search);
-  // MUT-361: nothing to add, settle or re-date on a read-only profile.
-  const { writable } = useWriteGate();
-  const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
-  const redate = redateAffordancesFor(profile, writable);
-  // MUT-424: every open entry sits one level in under Owed
-  const back = useBackTo('income');
-  // The header copy carries ADD_BUTTON_ATTR (focus returns there after a save); the empty state reuses it without.
-  const openAdd = () => setSearch({ ...filters, newIncome: kinds.includes('owed') ? 'owed' : kinds[0] });
-  const addButton = (header: boolean) =>
-    kinds.length > 0 ? (
-      <Button variant="primary" size="sm" onClick={openAdd} {...(header ? { [ADD_BUTTON_ATTR]: '' } : {})}>
-        {t('hosted.income.add')}
-      </Button>
-    ) : undefined;
-  return (
-    <>
-      <PageHeader title={t('hosted.receivables.title')} back={back}>
-        {addButton(true)}
-      </PageHeader>
-      <ReceivablesList
-        filters={filters}
-        setFilters={setSearch}
-        addAction={addButton(false)}
-        onRecordPayment={canSettle ? (receivableId) => setSearch({ ...filters, settle: receivableId }) : undefined}
-        onRedate={redate.owed ? (receivableId) => setSearch({ ...filters, income: receivableId }) : undefined}
-      />
-      <IncomeDrawerHost profile={profile} drawer={drawer} onClose={() => setSearch(filters)} onOpen={(next) => setSearch({ ...filters, ...next })} />
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Controller, useWatch } from 'react-hook-form';
 import { ExpenseFormFields, type ExpenseFormHintField } from '../../../components/expenses/ExpenseFormFields';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -8,7 +8,14 @@ import { ClientPicker } from '../ClientPicker';
 import { ProjectPicker } from '../ProjectPicker';
 import { VendorPicker } from '../VendorPicker';
 import { vendorDefaultFills } from '../../lib/vendorDefaults';
+import { effectiveDueOn, type PaidFormValue } from '../../data/paidHow';
+import { termDaysOf } from '../../data/billRules';
+import { useOptionalProfile } from '../../session/me';
 import { ExpenseAllocationNumberRow } from './ExpenseAllocationNumberRow';
+import { PaidHowRow } from './PaidHowRow';
+import { PaymentAccountLine } from '../paymentAccounts/PaymentAccountLine';
+import { accountKindOf, mayManageAccounts } from '../../data/paymentAccountRules';
+import { useVendorLastPayment } from '../../data/paymentAccountQueries';
 import { ExpenseVatRow } from './ExpenseVatRow';
 import type { HostedExpenseForm } from './useHostedExpenseForm';
 
@@ -47,16 +54,27 @@ export interface HostedExpenseFieldsProps {
    */
   vendorFilled?: VendorFilled;
   onVendorFill?: (fills: VendorFilled) => void;
+  /**
+   * MUT-1420: ask "How was it paid?" (business profiles; the caller decides). `unpaidOffered` adds Not paid yet, which the
+   * caller routes: the drawer keeps its own state (`expenseForm.unpaid`), the receipt review leaves for the bill form
+   * (`onUnpaid`).
+   */
+  paidHow?: { unpaidOffered: boolean; onUnpaid?: () => void; hint?: string; surface?: 'expense' | 'review' };
 }
 
 /** MUT-303: the values a vendor's defaults put in the form, so they can be said and later replaced. */
 export type VendorFilled = { currency?: string; vatTreatment?: string; categoryId?: string };
 
-export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill }: HostedExpenseFieldsProps) {
+export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow }: HostedExpenseFieldsProps) {
   const { t } = useLanguage();
-  const { form, categories, labels, clientFlash, picks } = expenseForm;
+  const { form, categories, labels, clientFlash, picks, unpaid } = expenseForm;
+  const profile = useOptionalProfile();
+  const termDays = termDaysOf(profile ?? {});
+  // MUT-1473: the vendor picked from the saved ones; its last payment answers "As last time".
+  const [pickedVendorId, setPickedVendorId] = useState<string | null>(null);
+  const lastPayment = useVendorLastPayment(profileId, pickedVendorId).data;
   const { control, formState, getValues, setValue, getFieldState } = form;
-  const [selectedClientId, selectedCurrency, allocationNumber] = useWatch({ control, name: ['clientId', 'currency', 'allocationNumber'] });
+  const [selectedClientId, selectedCurrency, allocationNumber, occurredAt, paidWith, paymentAccountId] = useWatch({ control, name: ['clientId', 'currency', 'allocationNumber', 'occurredAt', 'paidWith', 'paymentAccountId'] });
   // MUT-303: what a picked vendor filled, for the "from this vendor" line while the field still holds it.
   const [ownFilled, setOwnFilled] = useState<VendorFilled>({});
   const vendorFilled = keptFilled ?? ownFilled;
@@ -66,6 +84,15 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
     const state = getFieldState(name);
     return state.isDirty || state.isTouched;
   };
+
+  // MUT-1420 (D8): the vendor's last answer is pre-selected, only from that evidence and only into an untouched row; saved
+  // with the person's own Save.
+  const lastAnswer = lastPayment?.paidWith ?? null;
+  useEffect(() => {
+    if (!paidHow || !lastAnswer || getFieldState('paidWith').isDirty || getValues('paidWith')) return;
+    setValue('paidWith', lastAnswer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastAnswer]);
 
   return (
     <>
@@ -95,6 +122,7 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
                     onChange={field.onChange}
                     onBlur={field.onBlur}
                     onPick={(vendor) => {
+                      setPickedVendorId(vendor.id);
                       // The vendor's last category, only into an empty field and never an archived one (MUT-254).
                       const category = categories?.find((c) => c.id === vendor.lastCategoryId);
                       if (!getValues('categoryId') && category && !category.archived) setValue('categoryId', category.id, { shouldDirty: true });
@@ -180,6 +208,41 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
           </>
         }
       />
+      {paidHow && (
+        <PaidHowRow
+          idPrefix={idPrefix}
+          value={(paidWith ?? '') as PaidFormValue}
+          unpaid={unpaid.on}
+          unpaidOffered={paidHow.unpaidOffered}
+          disabled={readOnly}
+          onPaid={(next) => {
+            unpaid.set(false);
+            setValue('paidWith', next, { shouldDirty: true });
+          }}
+          onUnpaid={(on) => {
+            if (on && paidHow.onUnpaid) return paidHow.onUnpaid();
+            if (on) setValue('paidWith', '', { shouldDirty: true });
+            unpaid.set(on);
+          }}
+          occurredOn={occurredAt}
+          dueOn={effectiveDueOn(unpaid.dueOn, occurredAt, termDays)}
+          onDue={unpaid.setDueOn}
+          hint={paidHow.hint ?? (lastAnswer && paidWith === lastAnswer && !getFieldState('paidWith').isDirty ? t('hosted.paidHow.asLast') : undefined)}
+        />
+      )}
+      {paidHow && profile && !unpaid.on && accountKindOf(paidWith) && (
+        <PaymentAccountLine
+          key={accountKindOf(paidWith)}
+          profileId={profileId}
+          kind={accountKindOf(paidWith)!}
+          value={paymentAccountId || null}
+          onChange={(id) => setValue('paymentAccountId', id ?? '', { shouldDirty: true })}
+          canManage={mayManageAccounts(profile)}
+          surface={paidHow.surface ?? 'expense'}
+          lastAccountId={lastPayment && lastPayment.paidWith === paidWith ? lastPayment.paymentAccountId : null}
+          disabled={readOnly}
+        />
+      )}
       {firm && <ExpenseVatRow form={form} idPrefix={idPrefix} readOnly={readOnly} hint={vatHint} />}
       {/* MUT-557: Israeli invoices carry it, so it shows on ILS (and whenever one is already there). */}
       {firm && (selectedCurrency === 'ILS' || Boolean(allocationNumber)) && (

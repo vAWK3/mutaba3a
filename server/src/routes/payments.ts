@@ -19,7 +19,8 @@ import { allocationSnapshot, paymentPreviewToken } from '../payments/preview-tok
 import { carriedReceiptNumber, normalizeReceiptNumber } from '../payments/receipt-number.js';
 import { verifyPreviewToken } from '../preview-token.js';
 import { InsufficientCapacity, LockConflict, StateConflict } from '../repositories/memory.js';
-import { CAPTURE_UNDO_REASON, type JsonObject, type LedgerStore, type Organization, type PaymentRecord, type ReceivableRecord } from '../repositories/ports.js';
+import { CAPTURE_UNDO_REASON, type JsonObject, type LedgerStore, type Organization, type PaymentAccountSummary, type PaymentRecord, type ReceivableRecord } from '../repositories/ports.js';
+import { accountSummaries, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import {
   AllocatePaymentRequestSchema,
   AllocationPreviewRequestSchema,
@@ -103,6 +104,8 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       refundedMinor,
       // MUT-412: the portal's apply drawer offers no "issue documents" for money a document already stands on.
       (await store.issuing.moneyDocumentOn(organizationId, payment.id)) !== null,
+      // MUT-1472: the bank account it went into (the profile's accounts are read only when one is named).
+      payment.paymentAccountId ? await accountSummaries(store, organizationId) : NO_ACCOUNTS,
     );
   }
 
@@ -283,12 +286,14 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         throw new ApiError('CONFLICT', 'previewToken does not match this allocation set and the current balances; preview again', { reason: 'PREVIEW_STALE' });
       }
       void token;
+      // MUT-1472: an account only when one is named (an integration knows none, so no default is taken for it).
+      const paymentAccountId = body.paymentAccountId === undefined ? null : await resolvePaymentAccount(store, organization.id, 'income', body.method, body.paymentAccountId, { defaultWhenAbsent: false });
       // MUT-481 (D1): a correction that leaves the field out keeps the reversed payment's number.
       const receipt = carriedReceiptNumber({ given: givenReceiptNumber, replaced });
       let created;
       try {
         created = await store.payments.create(
-          { organizationId: organization.id, customerId: src.customerId, projectId: null, currency: src.currency, amountMinor: src.amountMinor, receivedOn: body.receivedOn, method: body.method, reference: body.reference ?? null, receiptNumber: receipt.value, notes: body.notes ?? null, replacesPaymentId: body.replacesPaymentId ?? null, requestId: actor.requestId, createdByUserId: createdByOf(c), origin: 'INTEGRATION', captureSource: null, allocations: value.allocations, clientRequestKey },
+          { organizationId: organization.id, customerId: src.customerId, projectId: null, currency: src.currency, amountMinor: src.amountMinor, receivedOn: body.receivedOn, method: body.method, reference: body.reference ?? null, receiptNumber: receipt.value, notes: body.notes ?? null, replacesPaymentId: body.replacesPaymentId ?? null, requestId: actor.requestId, createdByUserId: createdByOf(c), origin: 'INTEGRATION', captureSource: null, allocations: value.allocations, clientRequestKey, ...(paymentAccountId ? { paymentAccountId } : {}) },
           now,
         );
       } catch (err) {
@@ -369,9 +374,9 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       method: 'patch',
       path: '/v1/payments/{paymentId}',
       tags: ['Payments'],
-      summary: 'Change the date of a payment you recorded (optimistic, If-Match)',
+      summary: 'Change the date or the bank account of a payment you recorded (optimistic, If-Match)',
       description:
-        'Date only: amount, client and allocations are never touched, and a settled entry\'s paid date follows (ADR-038). Only a POSTED payment this person captured (POST /v1/income Received, or a settle) on a profile they own; any other id answers 404. On a Malafat-fed profile the session holds no payments:write, so this answers 403 READ_ONLY_PROFILE before any lookup, as settle does. receivedOn may not be later than the organization\'s today, nor more than ten years before it (MUT-227). The payment number keeps its year.',
+        'Date only: amount, client and allocations are never touched, and a settled entry\'s paid date follows (ADR-038). Only a POSTED payment this person captured (POST /v1/income Received, or a settle) on a profile they own; any other id answers 404. On a Malafat-fed profile the session holds no payments:write, so this answers 403 READ_ONLY_PROFILE before any lookup, as settle does. receivedOn may not be later than the organization\'s today, nor more than ten years before it (MUT-227). The payment number keeps its year. MUT-1472: `paymentAccountId` names the bank account it went into (null none); it must fit the method (422 ACCOUNT_KIND_MISMATCH) and changes no money, so it is taken on a payment a document stands on.',
       security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), ifMatch()] as const,
       request: { params: PaymentIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(UpdatePaymentRequestSchema) },
@@ -380,14 +385,17 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
       const now = c.get('now')();
-      const receivedOn = redateTo(c.req.valid('json').receivedOn, 'received', organization, now, 'receivedOn');
+      const body = c.req.valid('json');
+      const receivedOn = body.receivedOn === undefined ? undefined : redateTo(body.receivedOn, 'received', organization, now, 'receivedOn');
       const notFound = () => new ApiError('NOT_FOUND', 'No such payment');
       const payment = await store.payments.getById(organization.id, c.req.valid('param').paymentId);
       // MUT-712: on a Malafat firm the role decides and any posted payment is the person's to re-date, whichever app made it.
       const mayDate = mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received');
       if (!payment || !mayDate || (writerOfRecord === 'MALAFAT' ? payment.status !== 'POSTED' : !isOwnCapture(payment, user.id))) throw notFound();
-      await assertNoMoneyDocument(store, organization.id, payment.id);
-      const updated = await redateOwnCapture(store, c, payment, receivedOn, notFound);
+      // MUT-1472: the bank account alone changes no money and no document: only the date needs the document check.
+      if (receivedOn !== undefined) await assertNoMoneyDocument(store, organization.id, payment.id);
+      let updated = receivedOn === undefined ? payment : await redateOwnCapture(store, c, payment, receivedOn, notFound);
+      if (body.paymentAccountId !== undefined) updated = await setOwnCaptureAccount(store, c, updated, body.paymentAccountId, receivedOn === undefined ? c.get('expectedVersion') : updated.version, notFound);
       return c.json(await viewOf(organization.id, updated, todayFor(organization, now)), 200);
     },
   );
@@ -721,6 +729,20 @@ export async function redateOwnCapture(store: LedgerStore, c: Context<AppEnv>, p
   });
   return result.record;
 }
+
+/** MUT-1472 (ADR-482): which bank account a POSTED payment went into, under redateOwnCapture's who-may rule. */
+export async function setOwnCaptureAccount(store: LedgerStore, c: Context<AppEnv>, payment: PaymentRecord, requested: string | null, expected: number, notFound: () => ApiError): Promise<PaymentRecord> {
+  const { organization, user, writerOfRecord } = sessionAuth(c);
+  if (payment.version !== expected) throw versionMismatch(payment.version);
+  const paymentAccountId = (await resolvePaymentAccount(store, organization.id, 'income', payment.method, requested, { defaultWhenAbsent: false })) ?? null;
+  const result = await store.payments.setPaymentAccount(organization.id, payment.id, user.id, expected, paymentAccountId, c.get('now')(), writerOfRecord === 'MALAFAT');
+  if (result.kind === 'not_found') throw notFound();
+  if (result.kind === 'stale') throw versionMismatch(result.record.version);
+  await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.account_set', entityType: 'payment', entityId: payment.id, metadata: { named: paymentAccountId !== null, version: result.record.version }, requestId: c.get('requestId') });
+  return result.record;
+}
+
+const NO_ACCOUNTS: ReadonlyMap<string, PaymentAccountSummary> = new Map();
 
 function stale(message: string): ApiError {
   return new ApiError('CONFLICT', message, { reason: 'PREVIEW_STALE' });

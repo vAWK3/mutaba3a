@@ -3,9 +3,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useT } from '../../lib/i18n/core';
 import { Button } from '../../components/ui/Button';
 import { ApiError } from '../api/client';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { ME_KEY } from '../session/me';
 import { useFocusOnMount } from './focusOnMount';
+import { AskHelpAction } from '../support/AskHelpAction';
 
 /**
  * The four states of every view (hosted-portal.md §7.5): loading, empty, error,
@@ -44,24 +45,27 @@ export function QueryView<T>({ queries, data, isEmpty, loading, empty, notFound,
 
   if (errors.length > 0) {
     if (lostProfile && notFound) return <>{notFound}</>;
-    return <Unreachable onRetry={() => queries.filter((q) => q.isError).forEach((q) => q.refetch())} />;
+    const requestId = errors.find((e): e is ApiError => e instanceof ApiError && !!e.requestId)?.requestId ?? null;
+    return <Unreachable onRetry={() => queries.filter((q) => q.isError).forEach((q) => q.refetch())} askRequestId={requestId} ask />;
   }
   if (queries.some((q) => q.isPending) || data === undefined) return <>{loading ?? <Skeleton />}</>;
   if (isEmpty?.(data)) return <>{empty}</>;
   return <>{children(data)}</>;
 }
 
-export function Unreachable({ onRetry }: { onRetry: () => void }) {
+/** MUT-1384 (AC10c): `ask` adds Ask for help (where the desk is on), carrying the failed request's id. */
+export function Unreachable({ onRetry, ask = false, askRequestId = null }: { onRetry: () => void; ask?: boolean; askRequestId?: string | null }) {
   const t = useT();
   return (
     <div className="hp-card hp-unreachable" role="alert">
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <div>
         <h2>{t('hosted.states.unreachable.title')}</h2>
       </div>
       <Button variant="secondary" size="sm" onClick={onRetry}>
         {t('hosted.states.unreachable.retry')}
       </Button>
+      {ask && <AskHelpAction requestId={askRequestId} />}
     </div>
   );
 }
@@ -76,7 +80,7 @@ export function CrashCard() {
   const title = useFocusOnMount<HTMLHeadingElement>();
   return (
     <div className="hp-card hp-unreachable" role="alert">
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <div>
         <h2 ref={title} tabIndex={-1}>
           {t('hosted.crash.title')}

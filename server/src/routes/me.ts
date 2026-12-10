@@ -1,3 +1,4 @@
+import { isBusinessProfile, taxIdentityStateOf } from '../tax-identity/service.js';
 import { codeIsOwnWayIn } from '../auth/sign-in-code.js';
 import { PERSON, PERSON_OR_MALAFAT } from './security.js';
 import type { DelegatedVia } from '../auth/delegation.js';
@@ -22,7 +23,7 @@ import { ownerInviteStateOf } from '../co-owner-invites.js';
 import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, SecurityAlertsSeenRequestSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
 import { invoiceInboxKindAllowed } from '../income-invoices/gate.js';
 import { ownsProfile, profileOwnerOf } from '../personal-profile.js';
-import { hostedProfileFor } from '../serializers.js';
+import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
 import { clientBooksOf } from '../accountants/grants.js';
 import { receiptAiViewFor } from '../receipts/ai/view.js';
@@ -69,7 +70,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -191,6 +192,20 @@ export async function buildMe(
   invoiceInbox: InvoiceInboxDoor = 'off',
   /** MUT-1297 (INVOICE_COPIES): `invoice_copies` in features exactly where `invoice_inbox` is. */
   invoiceCopiesOn = false,
+  /** MUT-1240 (SUPPORT_DESK_ENABLED): `support` in features, so clients show Ask for help. */
+  supportOn = false,
+  /** MUT-1456 (PROJECTS_V2, ADR-475): `projects_v2` in features, so the portal and the phone show projects instead of groups. */
+  projectsV2On = false,
+  /** MUT-1406 (CLIENT_IDENTITY): `client_identity` in features and each business profile's `taxIdentityState`. */
+  clientIdentityOn = false,
+  /** MUT-1589 (DOCUMENT_ACTIONS): `document_actions` in features. */
+  documentActionsOn = false,
+  /** MUT-1606 (BUSINESS_DETAILS, ADR-488): `business_details` in features and each business profile's `customersPayByTransfer`. */
+  businessDetailsOn = false,
+  /** MUT-1435 (DOCUMENT_SEND): `document_send` in features. */
+  documentSendOn = false,
+  /** MUT-1489 (REVIEW_INBOX): `review_inbox` in features, so the clients read To review's list and count. */
+  reviewInboxOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -198,12 +213,14 @@ export async function buildMe(
   // D1): likewise one owners read for every profile the caller owns; the two are independent, so they run together.
   const ownedIds = loaded.filter(({ organization, membership }) => ownsProfile(organization, user.id, membership.role)).map(({ organization }) => organization.id);
   // MUT-646: which profiles have an issuer logo, one read for all of them (hasLogo on each profile).
-  const [billingRead, ownerEntries, logoIds, ownerInviteRows] = await Promise.all([
+  const [billingRead, ownerEntries, logoIds, ownerInviteRows, taxStates] = await Promise.all([
     billingAt ? entitlementsWithFactsFor(store, loaded, billingAt, user.id) : null,
     store.memberships.listOwnersOf(ownedIds),
     store.issuing.logoOrganizationIds(loaded.map(({ organization }) => organization.id)),
     // MUT-1098: one read of the owned profiles' invites, like the owners read.
     ownerInvitesOn ? store.ownerInvites.listFor(ownedIds) : null,
+    // MUT-1406: one read of the business profiles' tax identity stamps.
+    clientIdentityOn ? store.taxIdentities.statesOf(loaded.filter(({ organization }) => isBusinessProfile(organization)).map(({ organization }) => organization.id)) : null,
   ]);
   const invites = ownerInviteRows ? { rows: ownerInviteRows, at: billingAt ?? new Date() } : null;
   const entitlements = billingRead?.entitlements ?? null;
@@ -223,6 +240,8 @@ export async function buildMe(
     return {
       ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, planOwnerCap),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
+      ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
+      ...(businessDetailsOn ? { customersPayByTransfer: customersPayByTransferOf(organization) } : {}),
     };
   });
   // MUT-120: the personal membership is created in the same instant as the firm's, so membership order alone ties on a
@@ -263,12 +282,27 @@ export async function buildMe(
   // MUT-1339: the operator's deny wins over the switch for everyone; never named to clients.
   const inboxDenied = features.includes('invoice_inbox_off');
   if (inboxDenied) features.splice(features.indexOf('invoice_inbox_off'), 1);
+  // MUT-1352 (ADR-469): the operator's 90-day trial lift is the accountant's to use, never named to the client.
+  if (features.includes('trial_cap_90')) features.splice(features.indexOf('trial_cap_90'), 1);
   const inboxOpen = !inboxDenied && (invoiceInbox === 'all' || (invoiceInbox === 'granted' && inboxGranted));
   if (inboxOpen && loaded.some(({ organization, membership }) => invoiceInboxKindAllowed(organization) && ownsProfile(organization, user.id, membership.role))) {
     features.push('invoice_inbox');
     // MUT-1297 (ADR-458): the copies address opens wherever the inbox does.
     if (invoiceCopiesOn) features.push('invoice_copies');
   }
+  // MUT-1240 (ADR-470): the support desk is open to everyone signed in.
+  if (supportOn && !features.includes('support')) features.push('support');
+  // MUT-1464 (ADR-479): the reply dot's source; one EXISTS, and no query at all while the desk is off.
+  const supportUnread = supportOn ? await store.support.hasUnreadReply(user.id) : null;
+  // MUT-1456 (ADR-475): projects replace expense groups for everyone at once.
+  if (projectsV2On && !features.includes('projects_v2')) features.push('projects_v2');
+  if (clientIdentityOn && !features.includes('client_identity')) features.push('client_identity');
+  if (documentActionsOn && !features.includes('document_actions')) features.push('document_actions');
+  // MUT-1606 (ADR-488): the business's details, for everyone at once.
+  if (businessDetailsOn && !features.includes('business_details')) features.push('business_details');
+  if (documentSendOn && !features.includes('document_send')) features.push('document_send');
+  // MUT-1489: To review, one list and one count over every intake source.
+  if (reviewInboxOn && !features.includes('review_inbox')) features.push('review_inbox');
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;
@@ -322,6 +356,8 @@ export async function buildMe(
     ...(receiptAi ? { receiptAi } : {}),
     // MUT-1060 (D10): from the same billing read: full when any of the person's profiles is covered by a paid plan.
     ...(booksCheckOn ? { booksCheck: { access: booksCheckMeAccess(billingRead ? [...billingRead.entitlements.values()] : []) } } : {}),
+    // MUT-1464 (ADR-479): present (true or false) only while the desk is on; never in a delegated Me.
+    ...(supportUnread !== null ? { supportUnread } : {}),
     // Optional in the shape so a delegated Me (delegatedMe) leaves it out; never empty while the catalog has a person-scope ask.
     ...(consents.length > 0 ? { consents } : {}),
     // MUT-981: only when there are some (absent = 0); never in a delegated Me.

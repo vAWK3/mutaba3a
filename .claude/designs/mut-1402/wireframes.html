@@ -1,0 +1,993 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How It Was Paid</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* MUT-1402 wave 3 wireframes: MUT-1420 "How was it paid?" and MUT-1423 Bills / Needs receipt.
+   Tokens mirror MColors (Brand v2), same visual language as the nav-shell wireframes. */
+:root {
+  --canvas: #FCF6ED; --surface: #FFFCF7; --line: #E6E2ED; --field: #F4F2FB;
+  --ink: #392F4B; --ink2: #564E68; --primary: #795DBA; --primary-solid: #5E439E; --on-primary: #FDF8F0;
+  --lav: #E0D7FF; --lav-ink: #4D387E; --mint: #BAEBD4; --mint-ink: #00513E;
+  --rose: #FFCED5; --rose-ink: #742B35; --butter: #F6E8B3; --butter-ink: #67450A;
+  --glass: rgba(255,252,247,.86); --shadow: 0 6px 24px rgba(57,47,75,.12);
+  --page: #EFE9F4; --frame: #1c1726; --scrim: rgba(20,14,30,.35);
+  --sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --primary-solid: #C8B7FF; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --butter: #57451E; --butter-ink: #F0DE99;
+  --glass: rgba(46,39,60,.86); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --scrim: rgba(0,0,0,.5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --primary-solid: #C8B7FF; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --butter: #57451E; --butter-ink: #F0DE99;
+  --glass: rgba(46,39,60,.86); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --scrim: rgba(0,0,0,.5); color-scheme: dark }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--page); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; padding: 0 16px 48px; }
+.wrap { max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-size: 24px; margin: 20px 0 0; font-weight: 700; text-wrap: balance; }
+h2 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+.sub { color: var(--ink2); margin: 0; max-width: 90ch; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.opt { border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px; background: var(--canvas); cursor: pointer; text-align: start; font: inherit; color: inherit; }
+.opt[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary) inset; }
+.opt p { margin: 0; font-size: 13px; color: var(--ink2); }
+.opt p b { color: var(--ink); font-weight: 600; }
+.rec { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--mint); color: var(--mint-ink); margin-inline-start: 6px; vertical-align: 2px; }
+.bar { position: sticky; top: 0; z-index: 20; background: var(--page); padding-block: 10px; display: flex; flex-wrap: wrap; gap: 10px 16px; border-bottom: 1px solid var(--line); }
+.grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.grp > span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink2); padding: 4px 10px; border-radius: 999px; cursor: pointer; min-height: 30px; }
+.seg button[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.stage { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.scroller { overflow-x: auto; max-width: 100%; flex: 1 1 760px; min-width: 0; border-radius: 16px; }
+.cap { font-size: 12px; color: var(--ink2); margin: 0 0 6px; }
+.notes { font-size: 13px; color: var(--ink2); }
+.notes ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.notes b { color: var(--ink); }
+table.grid { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.grid th, table.grid td { text-align: start; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.grid th { color: var(--ink2); font-weight: 500; }
+
+/* frames */
+.desk { width: 1120px; height: 720px; background: var(--canvas); border: 1px solid var(--line); border-radius: 16px; position: relative; overflow: hidden; color: var(--ink); }
+.phone { width: 375px; height: 780px; background: var(--canvas); border: 10px solid var(--frame); border-radius: 44px; position: relative; overflow: hidden; flex: none; color: var(--ink); }
+.notch { position: absolute; top: 0; inset-inline: 0; margin: auto; width: 120px; height: 26px; background: var(--frame); border-radius: 0 0 16px 16px; z-index: 30; }
+.glass { background: var(--glass); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.chrome { position: absolute; top: 14px; inset-inline: 16px; display: flex; align-items: center; gap: 10px; z-index: 4; }
+.corner { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 10px; color: var(--ink2); flex: none; text-align: center; line-height: 1.1; }
+.corner.sp { background: var(--butter); color: var(--butter-ink); }
+.mid { flex: 1; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.chip { height: 44px; border-radius: 22px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #D16B7A; flex: none; }
+.pill { height: 44px; border-radius: 22px; padding: 4px; display: flex; gap: 2px; }
+.pill span { padding: 0 16px; border-radius: 18px; display: flex; align-items: center; color: var(--ink2); white-space: nowrap; }
+.pill span.on { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+.island { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--lav); color: var(--lav-ink); flex: none; }
+.pg { position: absolute; inset: 72px 0 0; overflow: auto; padding: 8px 40px 40px; }
+.head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.head h4 { margin: 0; font-size: 26px; font-weight: 700; }
+.grow { flex: 1; }
+.btn { font: inherit; font-size: 14px; border-radius: 12px; padding: 0 14px; min-height: 40px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn.pri { background: var(--primary-solid); color: var(--on-primary); border-color: var(--primary-solid); font-weight: 600; }
+.btn.sm { min-height: 32px; font-size: 13px; padding: 0 10px; border-radius: 10px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.lnk { font: inherit; background: none; border: 0; color: var(--primary-solid); font-weight: 600; font-size: 13px; cursor: pointer; padding: 0 4px; min-height: 32px; }
+.views { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+.vchip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; padding: 0 12px; min-height: 32px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.vchip[aria-pressed="true"] { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.fchip { font: inherit; font-size: 13px; border: 1px dashed var(--line); background: transparent; color: var(--ink2); border-radius: 10px; padding: 0 10px; min-height: 32px; cursor: pointer; }
+.fchip.on { border-style: solid; background: var(--lav); color: var(--lav-ink); border-color: transparent; }
+.sep { width: 1px; align-self: stretch; background: var(--line); margin: 4px 4px; }
+.n { font-family: var(--mono); font-size: 12px; }
+.amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbl { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.tbl th { text-align: start; font-size: 12px; font-weight: 500; color: var(--ink2); padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tr.sel td { background: var(--lav); }
+.muted { color: var(--ink2); font-size: 12px; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.t-rose { background: var(--rose); color: var(--rose-ink); } .t-lav { background: var(--lav); color: var(--lav-ink); }
+.t-mint { background: var(--mint); color: var(--mint-ink); } .t-butter { background: var(--butter); color: var(--butter-ink); } .t-none { background: var(--field); color: var(--ink2); }
+.strip { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; min-width: 150px; }
+.stat .l { font-size: 12px; color: var(--ink2); }
+.stat .v { font-family: var(--mono); font-size: 18px; }
+.stat .v.danger { color: var(--rose-ink); }
+.anno { border: 1.5px dashed var(--primary); border-radius: 12px; padding: 10px 12px; color: var(--lav-ink); background: var(--lav); font-size: 12px; margin: 10px 0; }
+.ph { border: 1px dashed var(--ink2); border-radius: 10px; display: inline-grid; place-items: center; font-size: 10px; color: var(--ink2); text-align: center; padding: 4px; line-height: 1.15; background: var(--field); }
+.banner { display: flex; gap: 8px; align-items: center; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 13px; }
+.banner.warn { background: var(--butter); color: var(--butter-ink); }
+.banner.err { background: var(--rose); color: var(--rose-ink); }
+.banner.info { background: var(--lav); color: var(--lav-ink); }
+
+/* forms */
+.f { margin-bottom: 12px; }
+.f label, .f .lab { display: block; font-size: 13px; color: var(--ink2); margin-bottom: 4px; }
+.inp { width: 100%; min-height: 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); padding: 8px 12px; color: var(--ink); font: inherit; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hint { font-size: 12px; color: var(--ink2); margin-top: 3px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ask { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--surface); margin-bottom: 12px; }
+.ask.need { border-color: var(--primary); }
+.ask h5 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.ans { display: flex; flex-wrap: wrap; gap: 6px; }
+.ans button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--canvas); color: var(--ink); border-radius: 12px; min-height: 44px; padding: 0 14px; cursor: pointer; }
+.ans button[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); border-color: var(--lav-ink); font-weight: 600; }
+.ans button.unpaid[aria-pressed="true"] { background: var(--butter); color: var(--butter-ink); border-color: var(--butter-ink); }
+.ans button[disabled] { opacity: .45; cursor: not-allowed; }
+.ans.big { flex-direction: column; }
+.ans.big button { width: 100%; text-align: start; min-height: 52px; font-size: 15px; }
+.dueline { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dueline .when { font-size: 13px; color: var(--butter-ink); background: var(--butter); border-radius: 999px; padding: 2px 10px; }
+.mini { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; min-height: 32px; padding: 0 10px; cursor: pointer; }
+.mini[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); border-color: transparent; font-weight: 600; }
+.ghost { font: inherit; font-size: 12px; border: 1px dashed var(--ink2); background: transparent; color: var(--ink2); border-radius: 999px; min-height: 30px; padding: 0 10px; cursor: pointer; }
+.drop { border: 1.5px dashed var(--line); border-radius: 14px; padding: 14px; text-align: center; background: var(--canvas); display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.filed { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--canvas); font-size: 13px; }
+
+/* desktop review page and drawer */
+.review { display: grid; grid-template-columns: 1fr 440px; gap: 24px; }
+.orig { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; height: 560px; display: grid; place-items: center; }
+.paper { width: 300px; background: #fff; color: #333; border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.12); padding: 18px; font-size: 12px; font-family: var(--mono); line-height: 1.6; }
+.drawer { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 480px; background: var(--surface); border-inline-start: 1px solid var(--line); box-shadow: var(--shadow); z-index: 10; display: flex; flex-direction: column; }
+.dscrim { position: absolute; inset: 0; background: var(--scrim); z-index: 9; }
+.dh { display: flex; align-items: center; gap: 8px; padding: 16px 20px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 16px; }
+.db { flex: 1; overflow: auto; padding: 16px 20px; }
+.df { border-top: 1px solid var(--line); background: var(--canvas); padding: 12px 20px; display: flex; gap: 8px; justify-content: flex-end; }
+.toast { position: absolute; bottom: 20px; inset-inline-start: 20px; background: var(--ink); color: var(--canvas); border-radius: 12px; padding: 10px 14px; display: flex; gap: 10px; align-items: center; z-index: 25; font-size: 13px; max-width: 420px; }
+.toast .lnk { color: var(--lav); }
+.bulk { position: sticky; bottom: 0; margin-top: 10px; background: var(--ink); color: var(--canvas); border-radius: 14px; padding: 8px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.bulk .mini { background: transparent; color: var(--canvas); border-color: rgba(255,255,255,.3); }
+.list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.li { display: flex; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); align-items: center; flex-wrap: wrap; }
+.li:last-child { border-bottom: 0; }
+.li .who { flex: 1; min-width: 180px; }
+.li .who b { display: block; font-weight: 600; }
+.settingrow { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); min-height: 52px; }
+.settingrow:last-child { border-bottom: 0; }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.stepper button { font: inherit; border: 0; background: var(--field); color: var(--ink); width: 40px; height: 40px; cursor: pointer; font-size: 18px; }
+.stepper span { min-width: 64px; text-align: center; font-family: var(--mono); }
+
+/* phone internals */
+.ptop { position: absolute; top: 34px; inset-inline: 14px; display: flex; align-items: center; gap: 8px; z-index: 4; }
+.ptop .t { flex: 1; font-weight: 700; font-size: 17px; text-align: center; }
+.pbtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; text-align: center; line-height: 1.05; color: var(--ink2); }
+.pbody { position: absolute; inset: 84px 0 0; overflow: auto; padding: 0 14px 110px; }
+.ptitle { font-size: 24px; font-weight: 700; margin: 2px 0 6px; }
+.pviews { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 6px; }
+.pviews .vchip { white-space: nowrap; min-height: 34px; }
+.prow { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 8px; }
+.prow .top { display: flex; gap: 8px; align-items: flex-start; }
+.prow .top .grow b { display: block; }
+.prow .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.pbar { position: absolute; bottom: 20px; inset-inline: 14px; height: 62px; border-radius: 31px; display: flex; align-items: center; justify-content: space-around; padding: 0 6px; z-index: 5; }
+.pbar span { font-size: 11px; color: var(--ink2); min-width: 52px; text-align: center; }
+.pbar span.on { color: var(--lav-ink); font-weight: 600; }
+.pbar .kpd { min-width: 52px; height: 52px; border-radius: 50%; background: var(--primary-solid); color: var(--on-primary); display: grid; place-items: center; font-size: 9px; line-height: 1.05; }
+.pscrim { position: absolute; inset: 0; background: var(--scrim); z-index: 6; }
+.sheet { position: absolute; inset-inline: 0; bottom: 0; background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.18); padding: 10px 14px 30px; z-index: 7; max-height: 86%; overflow: auto; }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 10px; }
+.sheet h5 { margin: 0 0 10px; font-size: 18px; font-weight: 700; }
+.ck { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ck .lab { width: 92px; color: var(--ink2); font-size: 13px; flex: none; }
+.ck .val { flex: 1; }
+.ck .ok { color: var(--mint-ink); font-size: 12px; }
+.img { height: 250px; margin: 0 -14px 0; background: #2a2433; display: grid; place-items: center; }
+.kp-amt { text-align: center; font-family: var(--mono); font-size: 50px; margin: 10px 0 4px; }
+.kinds { display: flex; justify-content: center; gap: 6px; margin-bottom: 8px; }
+.kinds span { padding: 6px 12px; border-radius: 999px; font-size: 13px; border: 1px solid var(--line); color: var(--ink2); }
+.kinds span.on { background: var(--rose); color: var(--rose-ink); border-color: transparent; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.keys div { height: 50px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; font-family: var(--mono); font-size: 22px; }
+.pans { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; }
+.pans button { flex: none; font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; min-height: 36px; padding: 0 12px; cursor: pointer; }
+.pans button[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); border-color: var(--lav-ink); font-weight: 600; }
+.pans button.unpaid[aria-pressed="true"] { background: var(--butter); color: var(--butter-ink); border-color: var(--butter-ink); }
+.pans button[disabled] { opacity: .45; }
+.snack { position: absolute; bottom: 96px; inset-inline: 12px; background: var(--ink); color: var(--canvas); border-radius: 16px; padding: 12px; z-index: 8; }
+.snack .pans button { background: transparent; color: var(--canvas); border-color: rgba(255,255,255,.35); }
+.drain { height: 3px; background: rgba(255,255,255,.25); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+.drain i { display: block; height: 100%; width: 60%; background: var(--lav); }
+.offl { position: absolute; top: 80px; inset-inline: 14px; z-index: 5; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MUT-1402 · How was it paid? (MUT-1420) and Bills / Needs receipt (MUT-1423)</h1>
+  <p class="sub">Three whole alternatives. Each covers both moments (the payment answer when an expense is logged, and paying a bill then adding its receipt) and the Bills and Needs receipt views. Desktop portal at width beside the phone at real size (375 pt). Pick a moment, a person and a state in the bar; everything in the frames is clickable. Payment methods are text; every icon slot is a labelled placeholder for a Claude Design order.</p>
+
+  <div class="opts" id="alts"></div>
+
+  <div class="bar" id="bar"></div>
+
+  <div class="stage">
+    <div class="scroller"><p class="cap" id="capd"></p><div class="desk" id="desk"></div></div>
+    <div><p class="cap" id="capp"></p><div class="phone" id="phone"></div></div>
+  </div>
+
+  <div class="card notes" id="notes"></div>
+
+  <div class="card notes">
+    <h2>Side by side</h2>
+    <div style="overflow-x:auto"><table class="grid">
+      <tr><th></th><th>A · Ask in the form</th><th>B · Ask right after saving</th><th>C · Never ask, answer in the list</th></tr>
+      <tr><td>Scan review</td><td>"How was it paid?" sits in the form; Not paid yet turns Approve into Save bill with the due date</td><td>Approve as today; the same page then asks, with Later</td><td>Approve as today; nothing asked</td></tr>
+      <tr><td>Typed / quick log</td><td>A row of answers in the drawer and on the keypad</td><td>The drawer swaps to the question; the phone shows a quiet offer for 8 s (IssueOffer)</td><td>Nothing; the row shows a dotted suggestion</td></tr>
+      <tr><td>Pay a bill</td><td>The receipt is a slot inside the payment form, optional</td><td>After Record payment the drawer moves to "Add the receipt", with Later</td><td>Payment only; the row goes to Needs receipt</td></tr>
+      <tr><td>Answering later</td><td>Books check group, one tap per row</td><td>Books check group, one tap per row</td><td>Paid with column, pre-selected suggestion, bulk answer</td></tr>
+      <tr><td>Taps for a cash receipt</td><td>0 when pre-selected, else 1</td><td>1 (always a second step)</td><td>0 now, 1 later (or a bulk)</td></tr>
+      <tr><td>Wrong-route risk</td><td>Low: the button says Save bill</td><td>Medium: an expense saved, then make-bill moves it</td><td>Medium: make-bill from the list, with Undo</td></tr>
+      <tr><td>Share answered (guess)</td><td>Highest: answered where the facts are</td><td>High on phone, skipped often on desktop</td><td>Lowest: depends on coming back</td></tr>
+    </table></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement;
+
+  /* ---------- copy (ar first, then en) ---------- */
+  var S = {
+    ar: {
+      expenses: 'المصاريف', home: 'الرئيسية', income: 'الدخل', customers: 'الزبائن', profile: 'استوديو رنا', personal: 'شخصي',
+      vReview: 'للمراجعة', vBills: 'فواتير', vReceipts: 'إيصالات', vNeeds: 'ينقصها إيصال',
+      q: 'كيف دفعت؟', cash: 'نقداً', card: 'بطاقة', cheque: 'شيك', bank: 'تحويل بنكي', unpaid: 'لم تُدفع بعد', later: 'لاحقاً',
+      asLast: 'مثل المرة الماضية', fromReceipt: 'من الإيصال', fromStatement: 'من الكشف',
+      due: 'الاستحقاق', onIssue: 'في تاريخ الفاتورة', days: '{n} يومًا', dueOn: 'تستحق في {d}',
+      saveBill: 'حفظ الفاتورة', approve: 'وافق وأدرِج', save: 'حفظ', cancel: 'إلغاء', next: 'التالي', back: 'للمراجعة',
+      reviewTitle: 'مراجعة الإيصال', vendor: 'المورّد', amount: 'المبلغ', date: 'التاريخ', category: 'الفئة', vat: 'ض.ق.م', client: 'الزبون',
+      logExpense: 'تسجيل مصروف', payTitle: 'تسجيل دفعة · {v}', method: 'طريقة الدفع', reference: 'المرجع', leftAfter: 'المتبقي بعد هذه الدفعة', recordPay: 'تسجيل دفعة', pay: 'ادفع',
+      receipt: 'الإيصال', upload: 'ارفع', scan: 'صوّر', addReceipt: 'أضف الإيصال', paidDone: 'سُجّلت الدفعة', receiptFiled: 'أُرفق الإيصال',
+      weOwe: 'علينا', overdue: 'المتأخر', fOpen: 'المفتوحة', fOverdue: 'المتأخرة', fPaid: 'المدفوعة', addBill: 'إضافة فاتورة',
+      supplier: 'المورّد', allSuppliers: 'كل الموردين', anyDate: 'كل التواريخ', thisMonth: 'هذا الشهر', lastMonth: 'الشهر الماضي', vatPeriod: 'فترة الضريبة', thisYear: 'هذه السنة',
+      attach: 'إرفاق', noReceipt: 'لا إيصال لها', waived: 'وُسم «لا إيصال لها»', undo: 'تراجع', camera: 'الكاميرا', files: 'الملفات',
+      paidWith: 'دُفعت بـ', selected: '{n} محددة', bulkPaid: 'دُفعت بـ…', booksCheck: 'فحص الدفاتر', qCount: 'كيف دُفعت؟ · {n}',
+      offline: 'بلا اتصال', closed: 'تشرين الثاني مُغلق', noBills: 'لا فواتير مفتوحة', needsEmpty: 'لا شيء ينقصه إيصال.', nothingToAnswer: 'لا شيء بانتظار جواب.',
+      nowBill: 'صارت فاتورة · تستحق في {d}', open: 'فتح', saved: 'حُفظ المصروف', expense: 'مصروف', received: 'مستلَم', owed: 'مستحق',
+      settings: 'هذا الملف', billDays: 'تستحق الفواتير بعد', daysUnit: 'يوم', notHere: '—', paidOn: 'دُفعت في {d}', billTag: 'فاتورة', left: 'المتبقي',
+      saveNext: 'حفظ · التالي', done: 'تم', paidChip: 'مدفوعة'
+    },
+    en: {
+      expenses: 'Expenses', home: 'Home', income: 'Income', customers: 'Customers', profile: 'Rana Studio', personal: 'Personal',
+      vReview: 'To review', vBills: 'Bills', vReceipts: 'Receipts', vNeeds: 'Needs receipt',
+      q: 'How was it paid?', cash: 'Cash', card: 'Card', cheque: 'Cheque', bank: 'Bank transfer', unpaid: 'Not paid yet', later: 'Later',
+      asLast: 'As last time', fromReceipt: 'From the receipt', fromStatement: 'From statement',
+      due: 'Due', onIssue: 'On the bill date', days: '{n} days', dueOn: 'Due {d}',
+      saveBill: 'Save bill', approve: 'Approve and file', save: 'Save', cancel: 'Cancel', next: 'Next', back: 'To review',
+      reviewTitle: 'Review receipt', vendor: 'Supplier', amount: 'Amount', date: 'Date', category: 'Category', vat: 'VAT', client: 'Customer',
+      logExpense: 'Log expense', payTitle: 'Record payment · {v}', method: 'Method', reference: 'Reference', leftAfter: 'Left after this', recordPay: 'Record payment', pay: 'Pay',
+      receipt: 'Receipt', upload: 'Upload', scan: 'Scan', addReceipt: 'Add the receipt', paidDone: 'Payment recorded', receiptFiled: 'Receipt attached',
+      weOwe: 'We owe', overdue: 'Overdue', fOpen: 'Open', fOverdue: 'Overdue', fPaid: 'Paid', addBill: 'Add bill',
+      supplier: 'Supplier', allSuppliers: 'All suppliers', anyDate: 'Any date', thisMonth: 'This month', lastMonth: 'Last month', vatPeriod: 'VAT period', thisYear: 'This year',
+      attach: 'Attach', noReceipt: 'No receipt', waived: 'Marked No receipt', undo: 'Undo', camera: 'Camera', files: 'Files',
+      paidWith: 'Paid with', selected: '{n} selected', bulkPaid: 'Paid with…', booksCheck: 'Books check', qCount: 'How was it paid? · {n}',
+      offline: 'Offline', closed: 'November is closed', noBills: 'No open bills', needsEmpty: 'Nothing needs a receipt.', nothingToAnswer: 'Nothing waiting for an answer.',
+      nowBill: 'Now a bill · due {d}', open: 'Open', saved: 'Expense saved', expense: 'Expense', received: 'Received', owed: 'Owed',
+      settings: 'This profile', billDays: 'Bills due after', daysUnit: 'days', notHere: '—', paidOn: 'Paid {d}', billTag: 'Bill', left: 'Left',
+      saveNext: 'Save · Next', done: 'Done', paidChip: 'Paid'
+    }
+  };
+  var MONTHS = {
+    ar: ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],
+    en: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+  };
+  var METHODS = ['cash', 'card', 'cheque', 'bank'];
+
+  /* ---------- seeded data (today: Tue 8 Dec 2026) ---------- */
+  var TODAY = '2026-12-08';
+  var V = {
+    quds: { ar: 'قرطاسية القدس', en: 'Al-Quds Stationery' },
+    print: { ar: 'مطبعة رام الله', en: 'Ramallah Print House' },
+    bezeq: { ar: 'بيزك', en: 'Bezeq' },
+    elec: { ar: 'كهرباء محافظة القدس', en: 'Jerusalem District Electricity' },
+    figma: { ar: 'Figma', en: 'Figma' },
+    paz: { ar: 'محطة Paz', en: 'Paz station' },
+    google: { ar: 'Google Workspace', en: 'Google Workspace' },
+    partner: { ar: 'Partner', en: 'Partner' }
+  };
+  var BILLS = [
+    { id: 'b1', v: 'print', amt: 3450, left: 3450, cur: 'ILS', issued: '2026-10-29', due: '2026-11-28', title: { ar: 'كتيّبات المعرض', en: 'Fair brochures' } },
+    { id: 'b2', v: 'bezeq', amt: 289.9, left: 289.9, cur: 'ILS', issued: '2026-11-12', due: '2026-12-12' },
+    { id: 'b3', v: 'elec', amt: 640, left: 320, cur: 'ILS', issued: '2026-11-18', due: '2026-12-18' },
+    { id: 'b4', v: 'quds', amt: 412.5, left: 412.5, cur: 'ILS', issued: '2026-12-08', due: '2027-01-07' },
+    { id: 'b5', v: 'figma', amt: 180, left: 180, cur: 'USD', issued: '2026-12-03', due: '2027-01-02' },
+    { id: 'b6', v: 'partner', amt: 129, left: 0, cur: 'ILS', issued: '2026-11-02', due: '2026-12-02', paidOn: '2026-12-02', needs: true }
+  ];
+  var NEEDS = [
+    { id: 'n1', v: 'print', amt: 1200, cur: 'ILS', on: '2026-12-02', m: 'bank', src: 'bill' },
+    { id: 'n2', v: 'paz', amt: 250, cur: 'ILS', on: '2026-12-05', m: 'card', src: 'manual' },
+    { id: 'n3', v: 'quds', amt: 86, cur: 'ILS', on: '2026-12-01', m: 'cash', src: 'manual' },
+    { id: 'n4', v: 'google', amt: 14.4, cur: 'USD', on: '2026-12-01', m: 'card', src: 'statement' },
+    { id: 'n5', v: 'bezeq', amt: 289.9, cur: 'ILS', on: '2026-11-14', m: 'bank', src: 'statement' }
+  ];
+  var UNANSWERED = [
+    { id: 'u1', v: 'quds', amt: 64, cur: 'ILS', on: '2026-12-07', guess: 'cash' },
+    { id: 'u2', v: 'paz', amt: 310, cur: 'ILS', on: '2026-12-06', guess: 'card' },
+    { id: 'u3', v: 'print', amt: 980, cur: 'ILS', on: '2026-12-04', guess: 'unpaid' },
+    { id: 'u4', v: 'google', amt: 14.4, cur: 'USD', on: '2026-12-01', guess: 'card' },
+    { id: 'u5', v: 'bezeq', amt: 289.9, cur: 'ILS', on: '2026-11-14', guess: 'bank', stmt: true },
+    { id: 'u6', v: 'elec', amt: 320, cur: 'ILS', on: '2026-11-20', guess: null }
+  ];
+  var SCANS = [
+    { v: 'quds', amt: 412.5, cur: 'ILS', on: '2026-12-07', cat: { ar: 'قرطاسية ومكتب', en: 'Office supplies' }, doc: 'קבלה · إيصال', pre: 'cash', preWhy: 'asLast' },
+    { v: 'print', amt: 3450, cur: 'ILS', on: '2026-12-08', cat: { ar: 'طباعة', en: 'Printing' }, doc: 'חשבון עסקה', pre: 'unpaid', preWhy: 'fromReceipt' }
+  ];
+
+  /* ---------- state ---------- */
+  var st = { alt: 'A', scene: 'scan', role: 'owner', cond: 'normal', lang: 'ar', theme: 'auto' };
+  var ui;
+  function resetUi() {
+    ui = { scan: 0, ans: null, touched: false, due: 30, step: 'form', billF: 'open', cur: 'ILS', supplier: '', date: '', sel: {}, answered: {}, waived: {}, attached: {}, toast: null, payFile: false, termDays: 30, paidBills: {} };
+  }
+  resetUi();
+
+  /* ---------- helpers ---------- */
+  function t(k, vars) {
+    var s = (S[st.lang][k] != null ? S[st.lang][k] : k);
+    if (vars) Object.keys(vars).forEach(function (x) { s = s.replace('{' + x + '}', vars[x]); });
+    return s;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function vn(k) { return V[k][st.lang]; }
+  function money(v, cur) {
+    var s;
+    try { s = new Intl.NumberFormat(st.lang === 'ar' ? 'ar-u-nu-latn' : 'en-US', { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' }).format(v); }
+    catch (e) { s = cur + ' ' + v.toFixed(2); }
+    return '<bdi class="amt">' + s + '</bdi>';
+  }
+  function utc(d) { var p = d.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); }
+  function addDays(d, n) { return new Date(utc(d) + n * 864e5).toISOString().slice(0, 10); }
+  function daysBetween(a, b) { return Math.round((utc(b) - utc(a)) / 864e5); }
+  function day(d) { var p = d.split('-').map(Number); var s = p[2] + ' ' + MONTHS[st.lang][p[1] - 1]; return p[0] !== 2026 ? s + ' ' + p[0] : s; }
+  function ph(label, w, h) { return '<span class="ph" style="width:' + (w || 36) + 'px;height:' + (h || 36) + 'px">[Claude Design icon: ' + esc(label) + ']</span>'; }
+  function anno(s) { return '<div class="anno">' + s + '</div>'; }
+  function canBills() { return st.role === 'owner'; }
+  function answers() {
+    if (st.role === 'personal') return [];
+    return st.role === 'owner' ? METHODS.concat(['unpaid']) : METHODS.slice();
+  }
+  function offline() { return st.cond === 'offline'; }
+  function closedMonth() { return st.cond === 'closed'; }
+  function dueLabel(b) {
+    if (b.left === 0) return '<span class="tag t-mint">' + t('paidChip') + '</span>';
+    var n = daysBetween(TODAY, b.due);
+    if (n < 0) return '<span class="tag t-rose">' + (st.lang === 'ar' ? 'متأخرة ' + (-n) + ' يوم' : (-n) + ' days late') + '</span>';
+    if (n <= 7) return '<span class="tag t-butter">' + (st.lang === 'ar' ? 'تستحق بعد ' + n + ' أيام' : 'Due in ' + n + ' days') + '</span>';
+    return '<span class="muted">' + t('dueOn', { d: day(b.due) }) + '</span>';
+  }
+  function curScan() { return SCANS[ui.scan]; }
+  function shownAnswer() {
+    if (ui.touched) return ui.ans;
+    if (st.scene === 'scan' && st.alt === 'A') { var p = curScan().pre; return answers().indexOf(p) >= 0 ? p : null; }
+    return ui.ans;
+  }
+  function dueDate(from) { return addDays(from, ui.due); }
+
+  /* answers row: big = list style (B), compact = pans (phone) */
+  function answerButtons(kind, opts) {
+    opts = opts || {};
+    var list = answers();
+    var cur = opts.value !== undefined ? opts.value : shownAnswer();
+    var cls = kind === 'phone' ? 'pans' : ('ans' + (opts.big ? ' big' : ''));
+    var h = '<div class="' + cls + '" role="radiogroup" aria-label="' + esc(t('q')) + '">';
+    list.forEach(function (m) {
+      var dis = m === 'unpaid' && (offline() || closedMonth());
+      h += '<button role="radio" data-act="ans" data-v="' + m + '"' + (opts.row ? ' data-row="' + opts.row + '"' : '') + ' class="' + (m === 'unpaid' ? 'unpaid' : '') + '" aria-pressed="' + (cur === m) + '"' + (dis ? ' disabled' : '') + '>' + t(m) + (dis && offline() ? ' · ' + t('offline') : '') + '</button>';
+    });
+    if (opts.later) h += '<button data-act="later" aria-pressed="false" style="' + (kind === 'phone' ? '' : 'border-style:dashed;color:var(--ink2)') + '">' + t('later') + '</button>';
+    return h + '</div>';
+  }
+  function dueChips(from) {
+    var chips = [0, ui.termDaysShown || 30, 60];
+    var h = '<div class="dueline"><span class="muted">' + t('due') + '</span>';
+    chips.forEach(function (n) { h += '<button class="mini" data-act="due" data-v="' + n + '" aria-pressed="' + (ui.due === n) + '">' + (n === 0 ? t('onIssue') : t('days', { n: n })) + '</button>'; });
+    return h + '<span class="when">' + t('dueOn', { d: day(dueDate(from)) }) + '</span></div>';
+  }
+
+  /* ---------- shells ---------- */
+  function deskChrome() {
+    var prof = st.role === 'personal' ? t('personal') : (st.role === 'local' ? (st.lang === 'ar' ? 'على هذا الجهاز' : 'On this device') : t('profile'));
+    return '<div class="chrome">' +
+      '<div class="corner glass">' + 'Reports' + '</div>' +
+      '<div class="mid"><div class="chip glass"><span class="dot"></span>' + esc(prof) + ' ▾</div>' +
+      '<div class="pill glass"><span>' + t('home') + '</span><span>' + t('income') + '</span><span class="on">' + t('expenses') + '</span><span>' + t('customers') + '</span></div></div>' +
+      '<div class="corner sp">' + ph('special', 30, 30) + '</div>' +
+      '<div class="island">ر</div></div>';
+  }
+  function viewChips(active, counts) {
+    counts = counts || {};
+    var v = [['review', 'vReview', 3]];
+    if (canBills()) v.push(['bills', 'vBills', null]);
+    v.push(['receipts', 'vReceipts', null]);
+    if (st.role !== 'local') v.push(['needs', 'vNeeds', 5]);
+    return v.map(function (x) {
+      return '<button class="vchip" data-act="view" data-v="' + x[0] + '" aria-pressed="' + (active === x[0]) + '">' + t(x[1]) + (x[2] ? ' <span class="n">' + x[2] + '</span>' : '') + '</button>';
+    }).join('');
+  }
+  function deskPage(title, active, body, extra) {
+    return deskChrome() + '<div class="pg"><div class="head"><h4>' + title + '</h4><span class="grow"></span>' + (extra || '') + '</div><div class="views">' + viewChips(active) + '</div>' + body + '</div>';
+  }
+  function phoneTop(title, left, right) {
+    return '<div class="notch"></div><div class="ptop"><div class="pbtn glass">' + (left || ph('back', 26, 26)) + '</div><div class="t">' + title + '</div><div class="pbtn glass">' + (right || '') + '</div></div>';
+  }
+  function phoneBar() {
+    return '<div class="pbar glass"><span>' + t('income') + '</span><span class="on">' + t('expenses') + '</span><span class="kpd">keypad</span><span>' + t('customers') + '</span><span>' + ph('special', 26, 26) + '</span></div>';
+  }
+  function phoneViews(active) {
+    var v = [['review', 'vReview'], ['bills', 'vBills'], ['receipts', 'vReceipts'], ['needs', 'vNeeds']].filter(function (x) {
+      if (x[0] === 'bills') return canBills();
+      if (x[0] === 'needs') return st.role !== 'local';
+      return true;
+    });
+    return '<div class="pviews">' + v.map(function (x) { return '<button class="vchip" data-act="view" data-v="' + x[0] + '" aria-pressed="' + (active === x[0]) + '">' + t(x[1]) + '</button>'; }).join('') + '</div>';
+  }
+  function toastHtml() {
+    if (!ui.toast) return '';
+    return '<div class="toast" role="status"><span>' + ui.toast.msg + '</span>' + (ui.toast.act ? '<button class="lnk" data-act="toastact">' + ui.toast.act + '</button>' : '') + '</div>';
+  }
+  function bannerFor() {
+    if (offline()) return '<div class="banner warn">' + ph('offline', 22, 22) + t('offline') + '</div>';
+    if (closedMonth()) return '<div class="banner warn">' + ph('lock', 22, 22) + t('closed') + '</div>';
+    return '';
+  }
+
+  /* ---------- scene: scan review ---------- */
+  function paper(s) {
+    return '<div class="paper" dir="auto"><b>' + esc(vn(s.v)) + '</b><br>' + esc(s.doc) + '<br>— — — — — — —<br>' + day(s.on) + '<br>…<br>' + money(s.amt, s.cur) + '<br>ض.ق.م / מע״מ 18%</div>';
+  }
+  function scanFormFields(s) {
+    var a = shownAnswer();
+    var asBill = a === 'unpaid';
+    var f = '';
+    f += '<div class="f"><span class="lab">' + t('vendor') + '</span><div class="inp"><span dir="auto">' + esc(vn(s.v)) + '</span></div><div class="hint">' + t('fromReceipt') + '</div></div>';
+    f += '<div class="row2"><div class="f"><span class="lab">' + t('amount') + '</span><div class="inp">' + money(s.amt, s.cur) + '</div><div class="hint">' + t('fromReceipt') + '</div></div>';
+    f += '<div class="f"><span class="lab">' + t('date') + '</span><div class="inp">' + day(s.on) + '</div></div></div>';
+    if (!asBill) f += '<div class="f"><span class="lab">' + t('category') + '</span><div class="inp">' + esc(s.cat[st.lang]) + '</div></div>';
+    return f;
+  }
+  function askBlockA(s, kind) {
+    var list = answers();
+    if (!list.length) return '';
+    var a = shownAnswer();
+    var why = !ui.touched && a ? '<div class="hint">' + t(s.preWhy) + '</div>' : '';
+    var h = '<div class="ask' + (a ? '' : ' need') + '"><h5>' + t('q') + '</h5>' + answerButtons(kind) + why;
+    if (a === 'unpaid') h += dueChips(s.on);
+    return h + '</div>';
+  }
+  function scanDesk() {
+    var s = curScan();
+    var right = '';
+    var a = shownAnswer();
+    var primary;
+    if (st.alt === 'A') {
+      right = bannerFor() + scanFormFields(s) + askBlockA(s, 'desk');
+      primary = '<button class="btn pri" data-act="approve">' + (a === 'unpaid' ? t('saveBill') : t('approve')) + '</button>';
+    } else if (st.alt === 'B') {
+      if (ui.step === 'form' || !answers().length) {
+        right = bannerFor() + scanFormFields(s);
+        primary = '<button class="btn pri" data-act="approve">' + t('approve') + '</button>';
+      } else {
+        right = '<div class="filed">' + ph('success', 22, 22) + '<span>' + esc(vn(s.v)) + ' · ' + money(s.amt, s.cur) + '</span></div><div style="height:12px"></div>' +
+          '<div class="ask need"><h5>' + t('q') + '</h5>' + answerButtons('desk', { big: true, later: true }) + (ui.ans === 'unpaid' ? dueChips(s.on) : '') + '</div>';
+        primary = ui.ans === 'unpaid' ? '<button class="btn pri" data-act="makebill">' + t('saveBill') + '</button>' : '';
+      }
+    } else {
+      right = bannerFor() + scanFormFields(s);
+      primary = '<button class="btn pri" data-act="approve">' + t('approve') + '</button>';
+    }
+    var body = '<div style="margin-bottom:8px"><button class="lnk" data-act="view" data-v="review">' + (st.lang === 'ar' ? '→ ' : '← ') + t('back') + '</button></div>' +
+      '<div class="review"><div class="orig">' + paper(s) + '</div><div>' + right +
+      '<div style="display:flex;gap:10px;align-items:center;margin-top:6px">' + primary + '<span class="grow"></span><button class="lnk" data-act="nextscan">' + t('next') + (st.lang === 'ar' ? ' ←' : ' →') + '</button></div></div></div>';
+    return deskChrome() + '<div class="pg"><div class="head"><h4>' + t('reviewTitle') + '</h4><span class="muted"><bdi>' + (ui.scan + 1) + ' / 3</bdi></span></div>' + body + '</div>' + toastHtml();
+  }
+  function scanPhone() {
+    var s = curScan();
+    var a = shownAnswer();
+    var rows = '';
+    var askRow = '';
+    if (st.alt === 'A' && answers().length) {
+      askRow = '<div class="ck" style="flex-wrap:wrap"><span class="lab">' + t('q') + '</span><div class="val" style="min-width:100%">' + answerButtons('phone') + (!ui.touched && a ? '<div class="hint">' + t(s.preWhy) + '</div>' : '') + (a === 'unpaid' ? dueChips(s.on) : '') + '</div></div>';
+    }
+    rows += askRow;
+    rows += '<div class="ck"><span class="lab">' + t('vendor') + '</span><span class="val" dir="auto">' + esc(vn(s.v)) + '</span><span class="ok">✓</span></div>';
+    rows += '<div class="ck"><span class="lab">' + t('amount') + '</span><span class="val">' + money(s.amt, s.cur) + '</span><span class="ok">✓</span></div>';
+    rows += '<div class="ck"><span class="lab">' + t('date') + '</span><span class="val">' + day(s.on) + '</span><span class="ok">✓</span></div>';
+    if (a !== 'unpaid' || st.alt !== 'A') rows += '<div class="ck"><span class="lab">' + t('category') + '</span><span class="val">' + esc(s.cat[st.lang]) + '</span><span class="ok">✓</span></div>';
+    var btn = (st.alt === 'A' && a === 'unpaid') ? t('saveBill') : (st.lang === 'ar' ? 'إضافة' : 'Add');
+    var sheet;
+    if (st.alt === 'B' && ui.step === 'ask' && answers().length) {
+      sheet = '<div class="sheet" style="max-height:70%"><div class="grab"></div><div class="filed">' + ph('success', 22, 22) + esc(vn(s.v)) + ' · ' + money(s.amt, s.cur) + '</div><h5 style="margin-top:12px">' + t('q') + '</h5>' +
+        answerButtons('desk', { big: true, later: true }) + (ui.ans === 'unpaid' ? dueChips(s.on) + '<div style="margin-top:10px"><button class="btn pri" style="width:100%" data-act="makebill">' + t('saveBill') + '</button></div>' : '') + '</div>';
+    } else {
+      sheet = '<div class="sheet" style="max-height:62%"><div class="grab"></div>' + (offline() ? '<div class="banner warn">' + t('offline') + '</div>' : '') + rows +
+        '<div style="margin-top:12px"><button class="btn pri" style="width:100%;min-height:50px" data-act="approve">' + btn + '</button></div></div>';
+    }
+    return phoneTop(t('reviewTitle'), ph('close', 26, 26), '<bdi class="n">' + (ui.scan + 1) + '/3</bdi>') +
+      '<div class="pbody" style="padding-bottom:0"><div class="img">' + paper(s).replace('class="paper"', 'class="paper" style="transform:scale(.72)"') + '</div></div>' + sheet;
+  }
+
+  /* ---------- scene: typed (drawer) / quick log (keypad) ---------- */
+  function receiptsTable(withPaid) {
+    var rows = UNANSWERED.slice(0, 5);
+    var h = '<table class="tbl"><tr>' + (st.alt === 'C' ? '<th style="width:36px"></th>' : '') + '<th>' + t('vendor') + '</th><th>' + t('date') + '</th>' + (withPaid ? '<th>' + t('paidWith') + '</th>' : '') + '<th style="text-align:end">' + t('amount') + '</th></tr>';
+    rows.forEach(function (r) {
+      var sel = !!ui.sel[r.id];
+      h += '<tr class="' + (sel ? 'sel' : '') + '">' + (st.alt === 'C' ? '<td><input type="checkbox" data-act="sel" data-v="' + r.id + '"' + (sel ? ' checked' : '') + ' aria-label="select"></td>' : '') +
+        '<td dir="auto">' + esc(vn(r.v)) + '</td><td>' + day(r.on) + '</td>' + (withPaid ? '<td>' + paidCell(r) + '</td>' : '') + '<td style="text-align:end">' + money(r.amt, r.cur) + '</td></tr>';
+    });
+    return h + '</table>';
+  }
+  function paidCell(r) {
+    var got = ui.answered[r.id];
+    if (got) return '<span class="tag ' + (got === 'unpaid' ? 't-butter' : 't-lav') + '">' + t(got) + '</span>';
+    if (st.role === 'personal') return '<span class="muted">—</span>';
+    var g = r.guess && answers().indexOf(r.guess) >= 0 ? r.guess : null;
+    var h = '';
+    if (g) h += '<button class="ghost" data-act="rowans" data-row="' + r.id + '" data-v="' + g + '">' + t(g) + ' ?</button> ';
+    h += '<button class="lnk" data-act="rowmore" data-row="' + r.id + '">' + (st.lang === 'ar' ? 'غير…' : 'Other…') + '</button>';
+    if (ui.more === r.id) h += '<div style="margin-top:6px">' + answerButtons('desk', { row: r.id, value: null }) + '</div>';
+    return h;
+  }
+  function bulkBar() {
+    var n = Object.keys(ui.sel).filter(function (k) { return ui.sel[k]; }).length;
+    if (!n || st.alt !== 'C') return '';
+    var h = '<div class="bulk"><span>' + t('selected', { n: n }) + '</span><span class="grow"></span><span>' + t('bulkPaid') + '</span>';
+    answers().forEach(function (m) { h += '<button class="mini" data-act="bulk" data-v="' + m + '">' + t(m) + '</button>'; });
+    return h + '</div>';
+  }
+  function typedDesk() {
+    var list = receiptsTable(st.alt === 'C');
+    var drawer = '';
+    if (ui.step !== 'closed') {
+      var body, foot;
+      if (st.alt === 'B' && ui.step === 'ask' && answers().length) {
+        body = '<div class="filed">' + ph('success', 22, 22) + esc(vn('bezeq')) + ' · ' + money(289.9, 'ILS') + '</div><div style="height:12px"></div><div class="ask need"><h5>' + t('q') + '</h5>' + answerButtons('desk', { big: true, later: true }) + (ui.ans === 'unpaid' ? dueChips(TODAY) : '') + '</div>';
+        foot = ui.ans === 'unpaid' ? '<button class="btn pri" data-act="makebill">' + t('saveBill') + '</button>' : '<button class="btn" data-act="later">' + t('later') + '</button>';
+      } else {
+        var a = shownAnswer();
+        body = bannerFor() +
+          '<div class="f"><span class="lab">' + t('amount') + ' *</span><div class="inp">' + money(289.9, 'ILS') + '<span class="muted">ILS ▾</span></div></div>' +
+          '<div class="f"><span class="lab">' + t('vendor') + '</span><div class="inp"><span dir="auto">' + esc(vn('bezeq')) + '</span></div></div>' +
+          '<div class="f"><span class="lab">' + t('date') + '</span><div class="inp">' + day(TODAY) + '</div></div>' +
+          (a === 'unpaid' && st.alt === 'A' ? '' : '<div class="f"><span class="lab">' + t('category') + '</span><div class="inp">' + (st.lang === 'ar' ? 'هاتف وإنترنت' : 'Phone & internet') + '</div></div>');
+        if (st.alt === 'A' && answers().length) {
+          body += '<div class="ask"><h5>' + t('q') + '</h5>' + answerButtons('desk') + (a === 'unpaid' ? dueChips(TODAY) : '') + '</div>';
+          if (a === 'unpaid' && ui.hadClient) body += '<div class="banner info">' + t('client') + ' ✕</div>';
+        }
+        body += '<div class="f"><span class="lab">' + t('receipt') + '</span><div class="drop">' + ph('upload', 28, 28) + '<button class="btn sm">' + t('upload') + '</button></div></div>';
+        foot = '<button class="btn" data-act="closedrawer">' + t('cancel') + '</button><button class="btn pri" data-act="savetyped">' + (st.alt === 'A' && a === 'unpaid' ? t('saveBill') : t('save')) + '</button>';
+      }
+      drawer = '<div class="dscrim"></div><div class="drawer" role="dialog"><div class="dh">' + t('logExpense') + '<span class="grow"></span>' + ph('close', 26, 26) + '</div><div class="db">' + body + '</div><div class="df">' + foot + '</div></div>';
+    }
+    return deskPage(t('expenses'), 'receipts', list + bulkBar(), '<button class="btn pri" data-act="opendrawer">' + t('logExpense') + '</button>') + drawer + toastHtml();
+  }
+  function typedPhone() {
+    var a = shownAnswer();
+    var answerRow = '';
+    if (st.alt === 'A' && answers().length) {
+      answerRow = '<div class="muted" style="text-align:center">' + t('q') + '</div>' + answerButtons('phone') + (a === 'unpaid' ? '<div style="text-align:center">' + dueChips(TODAY) + '</div>' : '');
+    }
+    var snack = '';
+    if (st.alt === 'B' && ui.step === 'ask' && answers().length) {
+      snack = '<div class="snack" role="status"><div style="font-weight:600;margin-bottom:6px">' + t('saved') + ' · ' + t('q') + '</div>' + answerButtons('phone', { later: false }) +
+        (ui.ans === 'unpaid' ? '<div style="color:var(--canvas)">' + dueChips(TODAY) + '</div><button class="btn pri sm" data-act="makebill">' + t('saveBill') + '</button>' : '') + '<div class="drain"><i></i></div></div>';
+    }
+    var saveLabel = st.alt === 'A' && a === 'unpaid' ? t('saveBill') : t('save');
+    return '<div class="notch"></div><div class="ptop"><div class="pbtn glass">ر</div><div class="t"></div><div class="pbtn glass">' + ph('receipt', 26, 26) + '</div></div>' +
+      (offline() ? '<div class="offl"><div class="banner warn">' + t('offline') + '</div></div>' : '') +
+      '<div class="pbody" style="padding-bottom:20px"><div class="kp-amt"><bdi>₪250</bdi></div><div class="kinds"><span class="on">' + t('expense') + '</span><span>' + t('received') + '</span><span>' + t('owed') + '</span></div>' +
+      answerRow +
+      '<div class="keys"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>.</div><div>0</div><div>' + ph('backspace', 30, 26) + '</div></div>' +
+      '<button class="btn pri" style="width:100%;min-height:52px;margin-top:10px" data-act="savetyped">' + saveLabel + '</button></div>' + snack + (ui.toast && st.alt !== 'B' ? '<div class="snack">' + ui.toast.msg + '</div>' : '');
+  }
+
+  /* ---------- scene: pay a bill, then the receipt ---------- */
+  var PB = BILLS[0];
+  function payBody(kind) {
+    if (ui.step === 'receipt') {
+      return '<div class="filed">' + ph('success', 22, 22) + t('paidDone') + ' · ' + money(PB.amt, PB.cur) + '</div><h5 style="font-size:17px;margin:16px 0 10px">' + t('addReceipt') + '</h5>' +
+        '<div class="drop" style="padding:22px">' + ph('receipt', 44, 44) + '<div style="display:flex;gap:8px">' +
+        (kind === 'phone' ? '<button class="btn pri" data-act="receiptin">' + t('scan') + '</button>' : '') + '<button class="btn' + (kind === 'phone' ? '' : ' pri') + '" data-act="receiptin">' + t('upload') + '</button></div></div>';
+    }
+    if (ui.step === 'done') {
+      return '<div class="filed">' + ph('success', 22, 22) + t('paidDone') + '</div>' + (ui.payFile ? '<div class="filed" style="margin-top:8px">' + ph('receipt', 22, 22) + t('receiptFiled') + '</div>' : '');
+    }
+    var h = bannerFor() + '<div class="strip"><div class="stat"><div class="l">' + t('left') + '</div><div class="v">' + money(PB.left, PB.cur) + '</div></div><div class="stat"><div class="l">' + t('due') + '</div><div>' + dueLabel(PB) + '</div></div></div>' +
+      '<div class="f"><span class="lab">' + t('amount') + ' *</span><div class="inp">' + money(PB.left, PB.cur) + '</div></div>' +
+      '<div class="f"><span class="lab">' + t('date') + ' *</span><div class="inp">' + day(TODAY) + '</div></div>' +
+      '<div class="f"><span class="lab">' + t('method') + '</span>' + (kind === 'phone' ? '<div class="pans">' : '<div class="ans">') +
+      METHODS.map(function (m) { var cur = ui.ans || 'bank'; return '<button data-act="paym" data-v="' + m + '" aria-pressed="' + (cur === m) + '">' + t(m) + '</button>'; }).join('') + '</div></div>';
+    if (kind !== 'phone') h += '<div class="f"><span class="lab">' + t('reference') + '</span><div class="inp"></div></div>';
+    if (st.alt === 'A') {
+      h += '<div class="f"><span class="lab">' + t('receipt') + '</span>' + (ui.payFile
+        ? '<div class="filed">' + ph('file', 22, 22) + '<span dir="ltr">kabala-3450.pdf</span><span class="grow"></span><button class="lnk" data-act="payfileoff">✕</button></div>'
+        : '<div class="drop">' + ph('upload', 28, 28) + '<div style="display:flex;gap:8px">' + (kind === 'phone' ? '<button class="btn sm" data-act="payfile">' + t('scan') + '</button>' : '') + '<button class="btn sm" data-act="payfile">' + t('upload') + '</button></div></div>') + '</div>';
+    }
+    h += '<p class="muted">' + t('leftAfter') + ' ' + money(0, PB.cur) + '</p>';
+    return h;
+  }
+  function payFoot() {
+    if (ui.step === 'receipt') return '<button class="btn" data-act="later">' + t('later') + '</button>';
+    if (ui.step === 'done') return '<button class="btn pri" data-act="closedrawer">' + t('done') + '</button>';
+    return '<button class="btn" data-act="closedrawer">' + t('cancel') + '</button><button class="btn pri" data-act="recordpay"' + (closedMonth() ? ' disabled' : '') + '>' + t('recordPay') + '</button>';
+  }
+  function payDesk() {
+    if (!canBills()) return deskPage(t('expenses'), 'receipts', anno(noBillsWhy()), '');
+    var drawer = ui.step === 'closed' ? '' : '<div class="dscrim"></div><div class="drawer" role="dialog"><div class="dh">' + t('payTitle', { v: esc(vn(PB.v)) }) + '<span class="grow"></span>' + ph('close', 26, 26) + '</div><div class="db">' + payBody('desk') + '</div><div class="df">' + payFoot() + '</div></div>';
+    return billsDeskInner() + drawer + toastHtml();
+  }
+  function payPhone() {
+    if (!canBills()) return phoneTop(t('expenses')) + '<div class="pbody">' + anno(noBillsWhy()) + '</div>' + phoneBar();
+    var sheet = ui.step === 'closed' ? '' : '<div class="pscrim"></div><div class="sheet"><div class="grab"></div><h5>' + t('payTitle', { v: esc(vn(PB.v)) }) + '</h5>' + payBody('phone') + '<div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">' + payFoot() + '</div></div>';
+    return billsPhoneInner() + sheet + (ui.toast ? '<div class="snack">' + ui.toast.msg + '</div>' : '');
+  }
+  function noBillsWhy() {
+    var m = { personal: 'Personal profile: no Bills view and no question (D6).', submitter: 'Firm submitter without bills write: no Bills view; the question offers the four paid answers only.', local: 'Signed-out local mode: no bills on this device (ADR-360 d8); paid answers only.' };
+    return m[st.role] || '';
+  }
+
+  /* ---------- scene: Bills view ---------- */
+  function filterBar(withDate) {
+    var sup = ui.supplier ? '<button class="fchip on" data-act="supplier">' + t('supplier') + ': ' + esc(vn(ui.supplier)) + ' ✕</button>' : '<button class="fchip" data-act="supplier">' + t('supplier') + ' ▾</button>';
+    var dt = ui.date ? '<button class="fchip on" data-act="date">' + t('date') + ': ' + t(ui.date) + ' ✕</button>' : '<button class="fchip" data-act="date">' + t('date') + ' ▾</button>';
+    return sup + (withDate === false ? '' : dt);
+  }
+  function billsFiltered() {
+    return BILLS.filter(function (b) {
+      if (b.cur !== ui.cur) return false;
+      if (ui.supplier && b.v !== ui.supplier) return false;
+      if (ui.date === 'thisMonth' && b.issued.slice(0, 7) !== '2026-12') return false;
+      if (ui.date === 'lastMonth' && b.issued.slice(0, 7) !== '2026-11') return false;
+      var paid = b.left === 0 || ui.paidBills[b.id];
+      if (ui.billF === 'paid') return paid;
+      if (paid) return false;
+      if (ui.billF === 'overdue') return daysBetween(TODAY, b.due) < 0;
+      return true;
+    });
+  }
+  function billsDeskInner() {
+    var empty = st.cond === 'empty';
+    var rows = empty ? [] : billsFiltered();
+    var ils = ui.cur === 'ILS';
+    var strip = empty ? '' : '<div class="strip"><div class="stat"><div class="l">' + t('weOwe') + ' · ' + ui.cur + '</div><div class="v">' + money(ils ? 4472.4 : 180, ui.cur) + '</div></div><div class="stat"><div class="l">' + t('overdue') + '</div><div class="v danger">' + money(ils ? 3450 : 0, ui.cur) + '</div></div></div>';
+    var bar = '<div class="views">' + ['open', 'overdue', 'paid'].map(function (f) { return '<button class="vchip" data-act="billf" data-v="' + f + '" aria-pressed="' + (ui.billF === f) + '">' + t('f' + f[0].toUpperCase() + f.slice(1)) + '</button>'; }).join('') +
+      '<span class="sep"></span>' + ['ILS', 'USD'].map(function (c) { return '<button class="vchip" data-act="cur" data-v="' + c + '" aria-pressed="' + (ui.cur === c) + '">' + c + '</button>'; }).join('') + '<span class="sep"></span>' + filterBar() + '</div>';
+    var tbl;
+    if (!rows.length) {
+      tbl = '<div class="card" style="text-align:center;padding:40px">' + (empty || ui.billF === 'open' ? '<span class="ph" style="width:160px;height:120px">[Claude Design scene: bills-empty (exists)]</span><p>' + t('noBills') + '</p>' : '<p>—</p>') + '</div>';
+    } else {
+      tbl = '<table class="tbl"><tr><th>' + t('vendor') + '</th><th>' + t('due') + '</th><th></th><th style="text-align:end">' + t('amount') + '</th><th style="text-align:end">' + t('left') + '</th><th></th></tr>';
+      rows.forEach(function (b) {
+        var paid = b.left === 0 || ui.paidBills[b.id];
+        var receiptChip = paid && (b.needs || (ui.paidBills[b.id] && !ui.payFile)) ? ' <span class="tag t-butter">' + t('vNeeds') + '</span>' : '';
+        tbl += '<tr><td><span dir="auto">' + esc(vn(b.v)) + '</span>' + (b.title ? '<div class="muted" dir="auto">' + esc(b.title[st.lang]) + '</div>' : '') + '</td><td>' + (paid ? t('paidOn', { d: day(b.paidOn || TODAY) }) : day(b.due)) + '</td><td>' + (paid ? '<span class="tag t-mint">' + t('paidChip') + '</span>' : dueLabel(b)) + receiptChip + '</td><td style="text-align:end">' + money(b.amt, b.cur) + '</td><td style="text-align:end">' + money(paid ? 0 : b.left, b.cur) + '</td><td style="text-align:end">' +
+          (paid ? (receiptChip ? '<button class="lnk" data-act="view" data-v="needs">' + t('attach') + '</button>' : '') : '<button class="btn sm" data-act="openpay" data-v="' + b.id + '"' + (offline() ? ' disabled' : '') + '>' + t('pay') + '</button>') + '</td></tr>';
+      });
+      tbl += '</table>';
+    }
+    return deskPage(t('expenses'), 'bills', bannerFor() + strip + bar + tbl + popover(), '<button class="btn pri">' + t('addBill') + '</button>');
+  }
+  function popover() {
+    if (ui.pop === 'supplier') {
+      return '<div class="card" style="position:absolute;top:210px;inset-inline-start:420px;width:280px;z-index:8;box-shadow:var(--shadow)"><div class="inp" style="margin-bottom:6px"><span class="muted">' + t('supplier') + '…</span></div>' +
+        ['print', 'bezeq', 'elec', 'quds', 'figma', 'paz'].map(function (k) { return '<div class="settingrow" style="min-height:40px;cursor:pointer" data-act="pick" data-v="' + k + '" dir="auto">' + esc(vn(k)) + '</div>'; }).join('') + '</div>';
+    }
+    if (ui.pop === 'date') {
+      return '<div class="card" style="position:absolute;top:210px;inset-inline-start:520px;width:220px;z-index:8;box-shadow:var(--shadow)">' +
+        ['thisMonth', 'lastMonth', 'vatPeriod', 'thisYear'].map(function (k) { return '<div class="settingrow" style="min-height:40px;cursor:pointer" data-act="pickdate" data-v="' + k + '">' + t(k) + '</div>'; }).join('') + '</div>';
+    }
+    return '';
+  }
+  function billsPhoneInner() {
+    var empty = st.cond === 'empty';
+    var rows = empty ? [] : billsFiltered();
+    var h = '<div class="ptitle">' + t('expenses') + '</div>' + phoneViews('bills') +
+      (empty ? '' : '<div class="strip"><div class="stat" style="min-width:0;flex:1"><div class="l">' + t('weOwe') + ' · ' + ui.cur + '</div><div class="v">' + money(ui.cur === 'ILS' ? 4472.4 : 180, ui.cur) + '</div></div><div class="stat" style="min-width:0;flex:1"><div class="l">' + t('overdue') + '</div><div class="v danger">' + money(ui.cur === 'ILS' ? 3450 : 0, ui.cur) + '</div></div></div>') +
+      '<div class="pviews">' + ['open', 'overdue', 'paid'].map(function (f) { return '<button class="vchip" data-act="billf" data-v="' + f + '" aria-pressed="' + (ui.billF === f) + '">' + t('f' + f[0].toUpperCase() + f.slice(1)) + '</button>'; }).join('') + filterBar() + '</div>';
+    if (!rows.length) h += '<div style="text-align:center;padding:30px 0"><span class="ph" style="width:140px;height:110px">[Claude Design scene: bills-empty (exists)]</span><p>' + t('noBills') + '</p></div>';
+    rows.forEach(function (b) {
+      var paid = b.left === 0 || ui.paidBills[b.id];
+      h += '<div class="prow"><div class="top"><div class="grow"><b dir="auto">' + esc(vn(b.v)) + '</b>' + (paid ? '<span class="tag t-mint">' + t('paidChip') + '</span>' : dueLabel(b)) + '</div><div style="text-align:end">' + money(paid ? b.amt : b.left, b.cur) + '</div></div>' +
+        (paid ? '' : '<div class="acts"><button class="btn sm" data-act="openpay" data-v="' + b.id + '">' + t('pay') + '</button></div>') + '</div>';
+    });
+    return phoneTop(t('vBills')) + (offline() ? '<div class="offl"><div class="banner warn">' + t('offline') + '</div></div>' : '') + '<div class="pbody">' + h + '</div>' + phoneBar();
+  }
+  function billsDesk() { return canBills() ? billsDeskInner() + toastHtml() : deskPage(t('expenses'), 'receipts', anno(noBillsWhy()), ''); }
+  function billsPhone() { return canBills() ? billsPhoneInner() : phoneTop(t('expenses')) + '<div class="pbody">' + anno(noBillsWhy()) + '</div>' + phoneBar(); }
+
+  /* ---------- scene: Needs receipt view ---------- */
+  function needsRows() {
+    if (st.cond === 'empty') return [];
+    return NEEDS.filter(function (n) {
+      if (ui.waived[n.id] || ui.attached[n.id]) return false;
+      if (ui.supplier && n.v !== ui.supplier) return false;
+      if (ui.date === 'thisMonth' && n.on.slice(0, 7) !== '2026-12') return false;
+      if (ui.date === 'lastMonth' && n.on.slice(0, 7) !== '2026-11') return false;
+      return true;
+    });
+  }
+  function srcLabel(n) {
+    if (n.src === 'bill') return t('billTag');
+    if (n.src === 'statement') return t('fromStatement');
+    return '';
+  }
+  function needsDesk() {
+    if (st.role === 'local') return deskPage(t('expenses'), 'receipts', anno('Signed-out local mode: Needs receipt is a server view (statements, bill payments); not shown on this device.'), '');
+    var rows = needsRows();
+    var body = bannerFor() + '<div class="views">' + filterBar() + '</div>';
+    if (!rows.length) body += '<div class="card" style="text-align:center;padding:40px">' + t('needsEmpty') + '</div>';
+    else {
+      body += '<div class="list">';
+      rows.forEach(function (n) {
+        var sel = !!ui.sel[n.id];
+        body += '<div class="li"' + (sel ? ' style="background:var(--lav)"' : '') + '>' + (st.alt === 'C' ? '<input type="checkbox" data-act="sel" data-v="' + n.id + '"' + (sel ? ' checked' : '') + ' aria-label="select">' : '') +
+          '<div class="who"><b dir="auto">' + esc(vn(n.v)) + '</b><span class="muted">' + day(n.on) + ' · ' + t(n.m) + (srcLabel(n) ? ' · ' + srcLabel(n) : '') + '</span></div>' + money(-n.amt, n.cur) +
+          (offline() ? '' : '<button class="btn pri sm" data-act="attach" data-v="' + n.id + '">' + t('attach') + '</button><button class="btn sm" data-act="waive" data-v="' + n.id + '">' + t('noReceipt') + '</button>') + '</div>';
+      });
+      body += '</div>';
+      if (st.alt === 'C') {
+        var k = Object.keys(ui.sel).filter(function (x) { return ui.sel[x]; }).length;
+        if (k) body += '<div class="bulk"><span>' + t('selected', { n: k }) + '</span><span class="grow"></span><button class="mini" data-act="bulkwaive">' + t('noReceipt') + '</button></div>';
+      }
+    }
+    return deskPage(t('expenses'), 'needs', body + popover(), '') + toastHtml();
+  }
+  function needsPhone() {
+    if (st.role === 'local') return phoneTop(t('vNeeds')) + '<div class="pbody">' + anno('Not on this device.') + '</div>';
+    var rows = needsRows();
+    var h = '<div class="ptitle">' + t('expenses') + '</div>' + phoneViews('needs') + '<div class="pviews">' + filterBar() + '</div>';
+    if (!rows.length) h += '<p style="text-align:center;padding:30px 0">' + t('needsEmpty') + '</p>';
+    rows.forEach(function (n) {
+      h += '<div class="prow"><div class="top"><div class="grow"><b dir="auto">' + esc(vn(n.v)) + '</b><span class="muted">' + day(n.on) + ' · ' + t(n.m) + (srcLabel(n) ? ' · ' + srcLabel(n) : '') + '</span></div>' + money(-n.amt, n.cur) + '</div>' +
+        (offline() ? '' : '<div class="acts"><button class="btn pri sm" data-act="attach" data-v="' + n.id + '">' + t('camera') + '</button><button class="btn sm" data-act="attach" data-v="' + n.id + '">' + t('files') + '</button><button class="btn sm" data-act="waive" data-v="' + n.id + '">' + t('noReceipt') + '</button></div>') + '</div>';
+    });
+    return phoneTop(t('vNeeds')) + (offline() ? '<div class="offl"><div class="banner warn">' + t('offline') + '</div></div>' : '') + '<div class="pbody">' + h + '</div>' + phoneBar() + (ui.toast ? '<div class="snack">' + ui.toast.msg + (ui.toast.act ? ' <button class="lnk" style="color:var(--lav)" data-act="toastact">' + ui.toast.act + '</button>' : '') + '</div>' : '');
+  }
+
+  /* ---------- scene: answering later ---------- */
+  function laterRows() { return st.cond === 'empty' ? [] : UNANSWERED.filter(function (r) { return !ui.answered[r.id]; }); }
+  function laterDesk() {
+    if (st.role === 'personal') return deskPage(t('expenses'), 'receipts', anno('Personal profile: nothing is asked, so nothing waits for an answer.'), '');
+    if (st.alt === 'C') {
+      var body = '<div class="views">' + filterBar() + '</div>' + receiptsTable(true) + bulkBar();
+      return deskPage(t('expenses'), 'receipts', body + popover(), '') + toastHtml();
+    }
+    var rows = laterRows();
+    var h = '<div class="head"><h4>' + t('booksCheck') + '</h4></div><div class="card"><h2>' + t('qCount', { n: rows.length }) + '</h2>';
+    if (!rows.length) h += '<p class="muted">' + t('nothingToAnswer') + '</p>';
+    else {
+      h += '<div class="list" style="margin-top:8px">';
+      rows.forEach(function (r) {
+        h += '<div class="li"><div class="who"><b dir="auto">' + esc(vn(r.v)) + '</b><span class="muted">' + day(r.on) + (r.stmt ? ' · ' + t('fromStatement') : '') + '</span></div>' + money(r.amt, r.cur) + '<div style="flex-basis:100%">' + answerButtons('desk', { row: r.id, value: r.stmt ? 'bank' : null }) + '</div></div>';
+      });
+      h += '</div>';
+    }
+    h += '</div>';
+    return deskChrome() + '<div class="pg">' + bannerFor() + h + '</div>' + toastHtml();
+  }
+  function laterPhone() {
+    if (st.role === 'personal') return phoneTop(t('expenses')) + '<div class="pbody">' + anno('Personal: nothing to answer.') + '</div>';
+    var rows = laterRows();
+    var h = '';
+    if (st.alt === 'C') {
+      h += '<div class="ptitle">' + t('expenses') + '</div>' + phoneViews('receipts');
+      UNANSWERED.forEach(function (r) {
+        h += '<div class="prow"><div class="top"><div class="grow"><b dir="auto">' + esc(vn(r.v)) + '</b><span class="muted">' + day(r.on) + '</span></div>' + money(r.amt, r.cur) + '</div><div class="acts">' + paidCell(r) + '</div></div>';
+      });
+    } else {
+      h += '<div class="ptitle">' + t('qCount', { n: rows.length }) + '</div>';
+      if (!rows.length) h += '<p class="muted">' + t('nothingToAnswer') + '</p>';
+      rows.forEach(function (r) {
+        h += '<div class="prow"><div class="top"><div class="grow"><b dir="auto">' + esc(vn(r.v)) + '</b><span class="muted">' + day(r.on) + '</span></div>' + money(r.amt, r.cur) + '</div>' + answerButtons('phone', { row: r.id, value: r.stmt ? 'bank' : null }) + '</div>';
+      });
+    }
+    return phoneTop(st.alt === 'C' ? t('vReceipts') : t('booksCheck')) + '<div class="pbody">' + h + '</div>' + phoneBar() + (ui.toast ? '<div class="snack">' + ui.toast.msg + (ui.toast.act ? ' <button class="lnk" style="color:var(--lav)" data-act="toastact">' + ui.toast.act + '</button>' : '') + '</div>' : '');
+  }
+
+  /* ---------- scene: due days setting ---------- */
+  function settingBody() {
+    if (!canBills()) return anno(noBillsWhy());
+    return '<div class="list"><div class="settingrow"><span class="grow">' + t('billDays') + '</span><div class="stepper"><button data-act="term" data-v="-15" aria-label="-">−</button><span>' + ui.termDays + ' ' + t('daysUnit') + '</span><button data-act="term" data-v="15" aria-label="+">+</button></div></div></div>';
+  }
+  function settingDesk() {
+    return deskChrome() + '<div class="pg"><div class="head"><h4>' + t('settings') + '</h4></div><div style="max-width:560px">' + settingBody() + '</div></div>';
+  }
+  function settingPhone() { return phoneTop(t('settings')) + '<div class="pbody">' + settingBody() + '</div>'; }
+
+  var SCENES = {
+    scan: { label: '1 Scan review', d: scanDesk, p: scanPhone, cd: 'Portal · Expenses › To review › one receipt (review page)', cp: 'Phone · receipt viewer, Checklist sheet' },
+    typed: { label: '2 Typed / quick log', d: typedDesk, p: typedPhone, cd: 'Portal · Expenses › Receipts, Log expense drawer', cp: 'Phone · Capture keypad, quick log' },
+    pay: { label: '3 Pay → add the receipt', d: payDesk, p: payPhone, cd: 'Portal · Expenses › Bills, bill drawer › Record payment', cp: 'Phone · Bills, Record payment sheet' },
+    bills: { label: '4 Bills view', d: billsDesk, p: billsPhone, cd: 'Portal · Expenses › Bills (?view=bills&supplier=&date=)', cp: 'Phone · Expenses › Bills' },
+    needs: { label: '5 Needs receipt view', d: needsDesk, p: needsPhone, cd: 'Portal · Expenses › Needs receipt (?view=needs&supplier=&date=)', cp: 'Phone · Expenses › Needs receipt' },
+    later: { label: '6 Answer later', d: laterDesk, p: laterPhone, cd: 'Portal · Books check group (A, B) / Receipts Paid with column (C)', cp: 'Phone · same' },
+    setting: { label: '7 Due days setting', d: settingDesk, p: settingPhone, cd: 'Portal · profile chip › This profile', cp: 'Phone · This profile' }
+  };
+
+  var ALTS = {
+    A: { name: 'A · Ask in the form', rec: true,
+      thesis: 'The question is one row of the form you are already filling; Not paid yet turns Save into Save bill with the due date beside it. On payment the receipt is an optional slot in the same form.',
+      best: 'Fewest steps; the person answers where the facts are (receipt in hand); the route (expense or bill) is visible before anything is saved, so make-bill is rarely needed.',
+      cost: 'One more row on every review and the keypad (crowded at 375 pt); a forced visual choice even when Later; the keypad row needs care.',
+      learns: 'QuickBooks/Wave (bill vs expense is the first split), Dext (Paid Yes/No + method inside the item), MUT-1027 pre-selection.' },
+    B: { name: 'B · Ask right after saving', rec: false,
+      thesis: 'Save exactly as today, then the same drawer or sheet moves to one step "How was it paid?" (Later always there); paying a bill moves on to "Add the receipt".',
+      best: 'No change to the forms people know; a clear, large question; mirrors IssueOffer (MUT-648), which people already meet after income.',
+      cost: 'Always one extra screen; on desktop batches it gets skipped; Not paid yet after save means make-bill moves a saved expense (more server work, more edge cases).',
+      learns: 'MTB3A IssueOffer (post-save offer), Ramp receipt request after a card charge.' },
+    C: { name: 'C · Never ask, answer in the list', rec: false,
+      thesis: 'Nothing interrupts saving or paying. The list carries a Paid with column with an inferred, one-tap suggestion; select many rows and answer once; paid bills simply land in Needs receipt.',
+      best: 'Calmest; best for desktop batches and accountants tidying a month; bulk answer.',
+      cost: 'Relies on coming back; least answered; the bill-vs-expense route is decided late (make-bill from the list); the phone moment at the counter is lost.',
+      learns: 'Dext Costs inbox, Ramp Missing items list, Xero bills grouped by state.' }
+  };
+
+  var NOTES = {
+    scan: {
+      A: 'Pre-selection: Al-Quds Stationery shows Cash ("As last time"); Next shows Ramallah Print House read as חשבון עסקה, pre-selected Not paid yet ("From the receipt", after MUT-1421). Not paid yet hides Category, shows the due date (profile days, chips) and the button becomes Save bill. Nothing selected = Later. Replaces the Expense · Bill switch.',
+      B: 'Approve and file as today. The page then asks, big rows plus Later. Not paid yet turns the just-saved expense into a bill (make-bill), then on to the next receipt. Any paid answer moves on at once.',
+      C: 'Approve and file as today. The row lands in Receipts with a dotted suggestion in Paid with (scene 6).'
+    },
+    typed: {
+      A: 'The answers sit in the drawer under the fields; on the keypad as one scrolling row above the keys (no vendor yet on the keypad, so nothing is pre-selected there). Offline: Not paid yet is off (make-bill needs a connection); the paid answers queue.',
+      B: 'Save, then the drawer swaps to the question (desktop). On the phone a quiet offer for 8 s after the save moment closes (IssueOffer timing); gone = Later.',
+      C: 'Save, nothing else. The Receipts list shows a Paid with column; tick rows to answer many at once.'
+    },
+    pay: {
+      A: 'Method (four text choices, Bank transfer default or the vendor\'s last) plus an optional Receipt slot in the payment form. Record payment files the receipt onto the posted expense in the same go. Empty slot → the payment shows in Needs receipt.',
+      B: 'Record payment as today with four methods, then the drawer/sheet moves to "Add the receipt" (Upload, Scan on the phone) with Later. Later → Needs receipt. This is plan D10.',
+      C: 'Record payment only. The paid row shows "Needs receipt" in Bills › Paid and in the Needs receipt view; no step.'
+    },
+    bills: { A: 'Same in all three: opens on Open, per-currency strip (never summed), tone by due date, Pay on the row, Supplier and Date filters in the URL. Paid filter shows a Needs receipt chip on paid bills without proof.', B: 'Same as A.', C: 'Same as A; the Needs receipt chip matters more here because nothing asked at payment.' },
+    needs: { A: 'Every paid expense without proof of payment: from bills (Bill), statements (From statement) and typed ones with a method that expects a receipt. Attach / No receipt (with Undo). Supplier and Date filters.', B: 'Same as A.', C: 'Same as A plus selection: mark many as No receipt at once.' },
+    later: {
+      A: 'Books check group "How was it paid? · n" (MUT-1422), one tap per row. Statement rows come pre-answered Bank transfer (card statements: Card). Answering removes the row with Undo.',
+      B: 'Same as A.',
+      C: 'The Receipts view\'s Paid with column: dotted suggestion (vendor\'s last answer) confirms in one tap; Other… opens the full answers; tick rows and answer all at once.'
+    },
+    setting: { A: 'This profile › "Bills due after [30] days" (D1). Owner only. The bill form\'s chips follow it: On the bill date · N days · 60 days.', B: 'Same.', C: 'Same.' }
+  };
+
+  /* ---------- top controls ---------- */
+  function seg(key, items) {
+    return '<div class="seg" role="group">' + items.map(function (it) { return '<button data-set="' + key + '" data-val="' + it[0] + '" aria-pressed="' + (st[key] === it[0]) + '">' + it[1] + '</button>'; }).join('') + '</div>';
+  }
+  function renderBar() {
+    document.getElementById('bar').innerHTML =
+      '<div class="grp"><span>Alternative</span>' + seg('alt', [['A', 'A' + ' ★'], ['B', 'B'], ['C', 'C']]) + '</div>' +
+      '<div class="grp"><span>Moment</span>' + seg('scene', Object.keys(SCENES).map(function (k) { return [k, SCENES[k].label]; })) + '</div>' +
+      '<div class="grp"><span>Who</span>' + seg('role', [['owner', 'Business owner'], ['submitter', 'Firm submitter'], ['personal', 'Personal'], ['local', 'Signed out']]) + '</div>' +
+      '<div class="grp"><span>State</span>' + seg('cond', [['normal', 'Normal'], ['empty', 'Empty'], ['offline', 'Offline'], ['closed', 'Closed month']]) + '</div>' +
+      '<div class="grp"><span>Language</span>' + seg('lang', [['ar', 'العربية'], ['en', 'English']]) + '</div>' +
+      '<div class="grp"><span>Theme</span>' + seg('theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]) + '</div>' +
+      '<div class="grp"><button class="btn sm" data-act="reset">Reset moment</button></div>';
+  }
+  function renderAlts() {
+    document.getElementById('alts').innerHTML = Object.keys(ALTS).map(function (k) {
+      var a = ALTS[k];
+      return '<button class="opt" data-set="alt" data-val="' + k + '" aria-pressed="' + (st.alt === k) + '"><h2>' + a.name + (a.rec ? '<span class="rec">Recommended</span>' : '') + '</h2><p>' + a.thesis + '</p><p><b>Best at:</b> ' + a.best + '</p><p><b>Costs:</b> ' + a.cost + '</p><p><b>Learns from:</b> ' + a.learns + '</p></button>';
+    }).join('');
+  }
+  function render() {
+    if (st.theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', st.theme);
+    ui.termDaysShown = ui.termDays;
+    renderAlts();
+    renderBar();
+    var sc = SCENES[st.scene];
+    var desk = document.getElementById('desk');
+    var phone = document.getElementById('phone');
+    var dir = st.lang === 'ar' ? 'rtl' : 'ltr';
+    desk.setAttribute('dir', dir); desk.setAttribute('lang', st.lang);
+    phone.setAttribute('dir', dir); phone.setAttribute('lang', st.lang);
+    desk.innerHTML = sc.d();
+    phone.innerHTML = sc.p();
+    document.getElementById('capd').textContent = sc.cd + ' · 1120 × 720';
+    document.getElementById('capp').textContent = sc.cp + ' · 375 pt';
+    var n = NOTES[st.scene][st.alt];
+    document.getElementById('notes').innerHTML = '<h2>' + ALTS[st.alt].name + ' · ' + sc.label + '</h2><p>' + n + '</p>' +
+      '<ul><li><b>Who:</b> ' + ({ owner: 'business owner: all five answers.', submitter: 'firm submitter without bills write: the four paid answers; no Bills view.', personal: 'personal profile: no question, no Bills view (D6, recommended).', local: 'signed-out local mode: the four paid answers; no bills, no Needs receipt.' })[st.role] + '</li>' +
+      '<li><b>Icon slots</b> are labelled placeholders "[Claude Design icon: …]". Payment methods stay text: our sets have no cash, card, cheque or bank icon.</li></ul>';
+  }
+
+  /* ---------- events ---------- */
+  function toast(msg, act, fn) { ui.toast = { msg: msg, act: act, fn: fn }; }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-set],[data-act]');
+    if (!el) return;
+    if (el.hasAttribute('data-set')) {
+      var k = el.getAttribute('data-set');
+      st[k] = el.getAttribute('data-val');
+      if (k === 'alt' || k === 'scene' || k === 'role' || k === 'cond') { var keep = ui.termDays; resetUi(); ui.termDays = keep; }
+      render();
+      return;
+    }
+    var act = el.getAttribute('data-act');
+    var v = el.getAttribute('data-v');
+    var row = el.getAttribute('data-row');
+    switch (act) {
+      case 'reset': var keep2 = ui.termDays; resetUi(); ui.termDays = keep2; break;
+      case 'ans':
+        if (row) {
+          ui.answered[row] = v; ui.more = null;
+          toast(t(v) + (v === 'unpaid' ? ' · ' + t('nowBill', { d: day(addDays(TODAY, ui.termDays)) }) : ''), t('undo'), function () { delete ui.answered[row]; });
+        } else { ui.ans = v; ui.touched = true; if (v === 'unpaid') ui.due = ui.termDays; }
+        break;
+      case 'rowans': ui.answered[row] = v; toast(t(v), t('undo'), function () { delete ui.answered[row]; }); break;
+      case 'rowmore': ui.more = ui.more === row ? null : row; break;
+      case 'due': ui.due = Number(v); break;
+      case 'approve':
+        if (st.alt === 'B' && answers().length) { ui.step = 'ask'; ui.ans = null; break; }
+        var a = shownAnswer();
+        if (st.alt === 'A' && a === 'unpaid') toast(t('nowBill', { d: day(dueDate(curScan().on)) }), t('open'));
+        else toast(t('saved') + (a && st.alt === 'A' ? ' · ' + t(a) : ''), t('open'));
+        ui.scan = (ui.scan + 1) % SCANS.length; ui.ans = null; ui.touched = false; ui.step = 'form';
+        break;
+      case 'nextscan': ui.scan = (ui.scan + 1) % SCANS.length; ui.ans = null; ui.touched = false; ui.step = 'form'; break;
+      case 'makebill': toast(t('nowBill', { d: day(dueDate(st.scene === 'scan' ? curScan().on : TODAY)) }), t('undo')); if (st.scene === 'scan') { ui.scan = (ui.scan + 1) % SCANS.length; } ui.step = st.scene === 'typed' ? 'closed' : 'form'; ui.ans = null; ui.touched = false; break;
+      case 'later':
+        if (st.scene === 'pay') { ui.step = 'closed'; ui.paidBills[PB.id] = true; ui.billF = 'paid'; toast(t('paidDone')); break; }
+        if (st.scene === 'scan') { ui.scan = (ui.scan + 1) % SCANS.length; ui.step = 'form'; } else ui.step = 'closed';
+        ui.ans = null; ui.touched = false; break;
+      case 'savetyped':
+        if (st.alt === 'B' && answers().length) { ui.step = 'ask'; ui.ans = null; break; }
+        var a2 = shownAnswer();
+        toast(st.alt === 'A' && a2 === 'unpaid' ? t('nowBill', { d: day(dueDate(TODAY)) }) : t('saved'), null);
+        ui.step = 'closed'; break;
+      case 'opendrawer': ui.step = 'form'; ui.ans = null; ui.touched = false; break;
+      case 'closedrawer': ui.step = 'closed'; break;
+      case 'openpay': st.scene = 'pay'; ui.step = 'form'; ui.ans = null; break;
+      case 'paym': ui.ans = v; break;
+      case 'payfile': ui.payFile = true; break;
+      case 'payfileoff': ui.payFile = false; break;
+      case 'recordpay':
+        if (st.alt === 'B') { ui.step = 'receipt'; break; }
+        ui.step = 'closed'; ui.paidBills[PB.id] = true; ui.billF = 'paid';
+        toast(st.alt === 'A' && ui.payFile ? t('paidDone') + ' · ' + t('receiptFiled') : t('paidDone'), null);
+        break;
+      case 'receiptin': ui.payFile = true; ui.step = 'closed'; ui.paidBills[PB.id] = true; ui.billF = 'paid'; toast(t('paidDone') + ' · ' + t('receiptFiled')); break;
+      case 'view':
+        var map = { review: 'scan', bills: 'bills', receipts: 'later', needs: 'needs' };
+        st.scene = map[v] || st.scene; var kd = ui.termDays; resetUi(); ui.termDays = kd; break;
+      case 'billf': ui.billF = v; break;
+      case 'cur': ui.cur = v; break;
+      case 'supplier': if (ui.supplier) { ui.supplier = ''; ui.pop = null; } else ui.pop = ui.pop === 'supplier' ? null : 'supplier'; break;
+      case 'date': if (ui.date) { ui.date = ''; ui.pop = null; } else ui.pop = ui.pop === 'date' ? null : 'date'; break;
+      case 'pick': ui.supplier = v; ui.pop = null; break;
+      case 'pickdate': ui.date = v; ui.pop = null; break;
+      case 'attach': ui.attached[v] = true; toast(t('receiptFiled')); break;
+      case 'waive': ui.waived[v] = true; toast(t('waived'), t('undo'), function () { delete ui.waived[v]; }); break;
+      case 'sel': ui.sel[v] = !ui.sel[v]; break;
+      case 'bulk': Object.keys(ui.sel).forEach(function (id) { if (ui.sel[id]) ui.answered[id] = v; }); ui.sel = {}; toast(t(v), t('undo')); break;
+      case 'bulkwaive': Object.keys(ui.sel).forEach(function (id) { if (ui.sel[id]) ui.waived[id] = true; }); ui.sel = {}; toast(t('waived'), t('undo')); break;
+      case 'toastact': if (ui.toast && ui.toast.fn) ui.toast.fn(); ui.toast = null; break;
+      case 'term': ui.termDays = Math.max(0, Math.min(365, ui.termDays + Number(v))); break;
+      default: break;
+    }
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

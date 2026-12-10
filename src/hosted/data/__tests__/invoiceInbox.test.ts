@@ -329,8 +329,8 @@ describe('outcomeKeyOf / entryLinkOf', () => {
   });
 
   it('opens the entry it made: an Owed, else a Received, else a moved receipt', () => {
-    expect(entryLinkOf('p1', { action: 'add', receivableId: 'r', paymentId: 'p' }, 'TAX_INVOICE')).toEqual({ to: '/p/p1/receivables', search: { income: 'r' } });
-    expect(entryLinkOf('p1', { action: 'settle', receivableId: 'r', paymentId: 'p' }, 'RECEIPT')).toEqual({ to: '/p/p1/payments', search: { payment: 'p' } });
+    expect(entryLinkOf('p1', { action: 'add', receivableId: 'r', paymentId: 'p' }, 'TAX_INVOICE')).toEqual({ to: '/p/p1/owed', search: { income: 'r' } });
+    expect(entryLinkOf('p1', { action: 'settle', receivableId: 'r', paymentId: 'p' }, 'RECEIPT')).toEqual({ to: '/p/p1/owed', search: { view: 'received', payment: 'p' } });
     expect(entryLinkOf('p1', { action: 'moved', receiptId: 'x' }, null)).toEqual({ to: '/p/p1/expenses/receipts/x', search: {} });
     expect(entryLinkOf('p1', null, null)).toBeNull();
   });

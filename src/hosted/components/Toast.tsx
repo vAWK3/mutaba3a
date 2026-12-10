@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { Fragment, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AlertIcon, InfoIcon } from './Icons';
+import { ErrorIcon, InfoIcon } from '../../components/icons/generated';
 
 /**
  * One transient message at a time. Failures the person should act on are
@@ -142,7 +142,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {toast?.tone === 'error' && (
         <div className="hp-toast" role="alert" {...hold}>
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{toast.message}</span>
           {actionButton(toast)}
         </div>
@@ -151,7 +151,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {info && (
           <>
             {/* Keyed by show, so a second save inside the window replays its icon (MUT-338) */}
-            <Fragment key={info.id}>{info.icon ?? <InfoIcon />}</Fragment>
+            <Fragment key={info.id}>{info.icon ?? <InfoIcon className="hp-banner-icon" />}</Fragment>
             {info.detail ? (
               <span key={info.id} className="hp-toast-text">
                 <span>{info.message}</span>

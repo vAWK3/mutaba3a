@@ -5,7 +5,7 @@ import { getLocale, useLanguage, useT } from '../../lib/i18n/core';
 import { api, ApiError } from '../api/client';
 import { closeAccountImpactOf } from '../data/closeAccount';
 import { ME_KEY, useMe } from '../session/me';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { Drawer } from './Drawer';
 
 /**
@@ -87,7 +87,7 @@ export function CloseAccountDrawer({ onClose, onDownload }: { onClose: () => voi
       <form id={FORM_ID} noValidate onSubmit={onSubmit} className="hp-close-account">
         {banner && (
           <div className="hp-banner hp-banner-error" role="alert" id={bannerId}>
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>
               {banner.kind === 'blocked'
                 ? t('hosted.closeAccount.blocked', { profiles: list(banner.profiles) })

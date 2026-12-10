@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { api } from '../../api/client';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { PinBoxes } from '../../components/PinBoxes';
 import { Scene } from '../../components/Scene';
 import { CLAIM_CODE_LENGTH, claimCodeFailure, claimContextKey, type ClaimCodeFailure, type ClaimContext } from './claimStep';
@@ -83,7 +83,7 @@ export function ClaimCodeStep({ token, claim, onVerified, onLocked }: { token: s
       </h1>
       {failure && (
         <div className="hp-banner hp-banner-error" role="alert" id={errorId}>
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>
             {failure.kind === 'wrong' && tp('hosted.accountantChannel.claim.wrong', failure.triesLeft)}
             {failure.kind === 'required' && t('hosted.accountantChannel.claim.required')}

@@ -59,7 +59,7 @@
     {
       "kind": "p",
       "text": {
-        "ar": "يعرض التطبيق عبارة «لم يُعثر على مبلغ في النص المشارَك. اكتبه» ويعرض النص المشارَك. اكتب المبلغ بنفسك ثم احفظ.",
+        "ar": "يعرض التطبيق عبارة «لم نجد مبلغًا في النص المشارك. اكتبه بنفسك» ويعرض النص المشارك. اكتب المبلغ ثم احفظ.",
         "en": "The app says \"No amount found in the shared text. Type it in.\" and shows the shared text. Type the amount, then save."
       }
     },

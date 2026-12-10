@@ -1,9 +1,11 @@
+import { EXPORT_TERMS } from '../export-terms/terms.js';
 import type { UserLocale } from '../repositories/ports.js';
 
 /**
  * MUT-314 (ADR-248): every word a period download writes, in English, Arabic and Hebrew (the downloader's language, 13235):
  * sheet names, column headers and widths, the Summary's labels, the index's columns, and the few coded values a
  * reader sees (VAT treatment, payment method, source). The one place a column list lives (red flag 8).
+ * MUT-1206 (ADR-426): the money words (Revenue, Expenses) come from the export terms map; keys, order and widths are fixed.
  */
 export type Lang = UserLocale;
 type Words = Readonly<Record<Lang, string>>;
@@ -14,11 +16,14 @@ export interface Column {
   width: number;
 }
 
+/** A term in all three languages, from the export terms map. */
+const term = (name: 'revenue' | 'expenses'): Words => ({ en: EXPORT_TERMS.en[name], ar: EXPORT_TERMS.ar[name], he: EXPORT_TERMS.he[name] });
+
 const col = (key: string, en: string, ar: string, he: string, width: number): Column => ({ key, label: { en, ar, he }, width });
 
 export const SHEET_NAMES = {
-  expenses: { en: 'Expenses', ar: 'المصروفات', he: 'הוצאות' },
-  income: { en: 'Income', ar: 'الدخل', he: 'הכנסות' },
+  expenses: term('expenses'),
+  income: term('revenue'),
   summary: { en: 'Summary', ar: 'الملخص', he: 'סיכום' },
 } as const satisfies Record<string, Words>;
 
@@ -28,7 +33,7 @@ export const EXPENSE_COLUMNS: readonly Column[] = [
   col('vendor', 'Vendor', 'المورّد', 'ספק', 24),
   col('description', 'Description', 'الوصف', 'תיאור', 30),
   col('category', 'Category', 'الفئة', 'קטגוריה', 18),
-  col('client', 'Client', 'العميل', 'לקוח', 22),
+  col('client', 'Client', 'الزبون', 'לקוח', 22),
   col('project', 'Project', 'المشروع', 'פרויקט', 22),
   col('currency', 'Currency', 'العملة', 'מטבע', 9),
   col('amount', 'Amount', 'المبلغ', 'סכום', 14),
@@ -49,7 +54,7 @@ export const EXPENSE_COLUMNS: readonly Column[] = [
 export const INCOME_COLUMNS: readonly Column[] = [
   col('ref', 'Ref', 'رقم القيد', 'מס׳ רשומה', 9),
   col('date', 'Date received', 'تاريخ الاستلام', 'תאריך התשלום', 13),
-  col('client', 'Client', 'العميل', 'לקוח', 22),
+  col('client', 'Client', 'الزبون', 'לקוח', 22),
   col('project', 'Project', 'المشروع', 'פרויקט', 22),
   col('currency', 'Currency', 'العملة', 'מטבע', 9),
   col('amount', 'Amount', 'المبلغ', 'סכום', 14),
@@ -76,12 +81,12 @@ export const SUMMARY_LABELS = {
 /** The Summary's per-currency table: never summed across currencies (ADR-004). */
 export const SUMMARY_COLUMNS: readonly Column[] = [
   col('currency', 'Currency', 'العملة', 'מטבע', 14),
-  col('expenses', 'Expenses', 'المصروفات', 'הוצאות', 11),
+  col('expenses', EXPORT_TERMS.en.expenses, EXPORT_TERMS.ar.expenses, EXPORT_TERMS.he.expenses, 11),
   col('gross', 'Expenses gross', 'إجمالي المصروفات', 'הוצאות ברוטו', 16),
   col('net', 'Expenses net', 'صافي المصروفات', 'הוצאות נטו', 16),
   col('vat', 'Expenses VAT', 'ضريبة المصروفات', 'מע״מ הוצאות', 16),
-  col('income', 'Income', 'الدخل', 'הכנסות', 11),
-  col('incomeTotal', 'Income total', 'إجمالي الدخل', 'סה״כ הכנסות', 16),
+  col('income', EXPORT_TERMS.en.revenue, EXPORT_TERMS.ar.revenue, EXPORT_TERMS.he.revenue, 11),
+  col('incomeTotal', `${EXPORT_TERMS.en.revenue} total`, `إجمالي ${EXPORT_TERMS.ar.revenue}`, `סה״כ ${EXPORT_TERMS.he.revenue}`, 16),
 ];
 
 /** The receipts zip's index.csv (D8): one line per receipt file. */
@@ -134,7 +139,7 @@ export const DOCUMENTS_INDEX_COLUMNS: readonly Column[] = [
   col('file', 'File', 'الملف', 'קובץ', 0),
   col('ref', 'Ref', 'رقم القيد', 'מס׳ רשומה', 0),
   col('date', 'Date', 'التاريخ', 'תאריך', 0),
-  col('party', 'Vendor or client', 'المورّد أو العميل', 'ספק או לקוח', 0),
+  col('party', 'Vendor or client', 'المورّد أو الزبون', 'ספק או לקוח', 0),
   col('currency', 'Currency', 'العملة', 'מטבע', 0),
   col('amount', 'Amount', 'المبلغ', 'סכום', 0),
   col('status', 'Status', 'الحالة', 'סטטוס', 0),
@@ -152,6 +157,9 @@ export const VAT_TREATMENT_LABELS: Readonly<Record<string, Words>> = {
 export const PAYMENT_METHOD_LABELS: Readonly<Record<string, Words>> = {
   CASH: { en: 'Cash', ar: 'نقدًا', he: 'מזומן' },
   BANK: { en: 'Bank', ar: 'تحويل بنكي', he: 'העברה בנקאית' },
+  // MUT-1448 (ADR-480).
+  CARD: { en: 'Card', ar: 'بطاقة', he: 'כרטיס אשראי' },
+  CHEQUE: { en: 'Cheque', ar: 'شيك', he: 'שיק' },
 };
 
 /** MUT-643: the note on a refund's Income row. */

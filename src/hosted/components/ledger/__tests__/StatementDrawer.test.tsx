@@ -128,8 +128,8 @@ describe('downloading the statement (MUT-9)', () => {
     expect(csv).toContain('Currency,ILS\r\n');
     expect(csv).toContain('Currency,USD\r\n');
     // the matter's name, the quoted Arabic title, the payment's method and reference, the server's totals
-    expect(csv).toContain('2026-10-03,Owed,CHG-7,Lease dispute,"تعديل, ""خاص""",1700.00,,1700.00\r\n');
-    expect(csv).toContain('2026-10-09,Payment,PAY-12,,Bank transfer ref 88,,500.00,1200.00\r\n');
+    expect(csv).toContain('2026-10-03,Accounts receivable,CHG-7,Lease dispute,"تعديل, ""خاص""",1700.00,,1700.00\r\n');
+    expect(csv).toContain('2026-10-09,Cash receipts,PAY-12,,Bank transfer ref 88,,500.00,1200.00\r\n');
     expect(csv).toContain('Total,,,,,1700.00,500.00,1200.00\r\n');
     expect(csv).toContain('Total,,,,,300.00,0.00,300.00\r\n');
   });
@@ -155,7 +155,7 @@ describe('downloading the statement (MUT-9)', () => {
     await screen.findByText('تم تنزيل كشف الحساب.');
     const csv = new TextDecoder().decode(await readBytes(saved()[0] as Blob));
     expect(csv).toContain('كشف حساب,Al-Quds Bakery\r\n');
-    expect(csv).toContain('التاريخ,النوع,الرقم,الملف,التفاصيل,المطلوب,المستلم,الرصيد\r\n');
+    expect(csv).toContain('التاريخ,النوع,الرقم,الملف,التفاصيل,المبلغ المفوتَر,المقبوضات,الرصيد\r\n');
     expect(csv).toContain('الرصيد الافتتاحي');
     expect(csv).toContain('2026-10-03,');
   });

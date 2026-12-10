@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseTermDays } from '../data/billRules';
 import { HOSTED_CURRENCIES } from '../format/currencies';
 
 /**
@@ -27,7 +28,10 @@ export const createProfileSchema = z.object({
   timezone: z.string().min(1, { message: 'hosted.profiles.errors.timezoneInvalid' }),
 });
 
-export const editProfileSchema = z.object({ name, type, defaultCurrency });
+/** MUT-1420: "Bills due after N days", 0 to 365, a business profile's only (absent elsewhere). */
+const billTermDays = z.string().refine((text) => parseTermDays(text) !== null, { message: 'hosted.profiles.errors.billTermDays' }).optional();
+
+export const editProfileSchema = z.object({ name, type, defaultCurrency, billTermDays });
 
 export type CreateProfileValues = z.infer<typeof createProfileSchema>;
 export type EditProfileValues = z.infer<typeof editProfileSchema>;

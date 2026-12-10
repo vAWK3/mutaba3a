@@ -59,7 +59,7 @@ describe('moments catalog', () => {
 
   it('only feature tips, person consents, server detectors and the invite offer (MUT-609) are decided by the server alone', () => {
     const alone = MOMENTS_CATALOG.moments.filter(serverDecides).map((m) => m.id).sort();
-    expect(alone).toEqual(['accountant.message', 'ask.invite_accountant', 'consent.usage_analytics', 'push.accountant_message', 'push.daily_checkin', 'tip.bank_texts', 'tip.portal', 'tip.scan']);
+    expect(alone).toEqual(['accountant.message', 'ask.invite_accountant', 'consent.usage_analytics', 'push.accountant_message', 'push.daily_checkin', 'tip.bank_texts', 'tip.claude', 'tip.co_owners', 'tip.invoicing', 'tip.malafat', 'tip.portal', 'tip.scan', 'tip.tax_authority', 'tip.widgets']);
   });
 
   it('uses every client detector it lists (no dead detector for the clients to implement)', () => {

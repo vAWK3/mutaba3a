@@ -10,6 +10,7 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { endOfMonth, monthOf } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { assertNotPostedByBill } from '../bills/posted.js';
+import { PAID_ANSWER_IN_CLOSED_MONTH } from '../bills/from-expense.js';
 import { assertReceiptExpenseWritable } from '../expenses/receipt-lock.js';
 import { moveExpense, previewExpenseMove } from '../expenses/expense-move.js';
 import { completeExpenseReceipt, receiptAudit, startExpenseReceipt, type ReceiptActor, type ReceiptDeps } from '../expenses/receipts-compose.js';
@@ -26,6 +27,7 @@ import { idempotent } from '../idempotency.js';
 import { formatMoney, type Currency } from '../money.js';
 import { ifMatch } from '../if-match.js';
 import type { ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
+import { accountSummaries, resolveAccountOnChange, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import {
   AttachmentDownloadSchema,
   CreateExpenseRequestSchema,
@@ -84,6 +86,11 @@ const notConfigured = { 503: { description: 'No attachments bucket is configured
  */
 export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
+
+  /** MUT-1472: the expense context with the profile's payment accounts, so each row carries its account's summary. */
+  async function contextWithAccounts(organization: Organization) {
+    return { ...expenseContextOf(organization), accounts: await accountSummaries(store, organization.id) };
+  }
 
   function storage(): AttachmentStorage {
     if (!options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
@@ -160,7 +167,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       }
       const cursor = await ledgerPageStart(q, decodeExpenseCursor, (id) => store.expenses.getById(organization.id, id), 'No such expense');
       const page = await store.expenses.list(organization.id, filter, { limit: q.limit, cursor });
-      return c.json({ items: page.items.map((e) => serializeExpense(e, expenseContextOf(organization))), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
+      const context = await contextWithAccounts(organization);
+      return c.json({ items: page.items.map((e) => serializeExpense(e, context)), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
     },
   );
 
@@ -205,7 +213,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const organization = await readerOrganization(c);
       const expense = await mustGet(organization.id, c.req.valid('param').expenseId);
       const receipts = await store.expenseReceipts.listByExpense(organization.id, expense.id);
-      return c.json({ ...serializeExpense(expense, expenseContextOf(organization)), receipts: receipts.map(serializeExpenseReceipt) }, 200);
+      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), receipts: receipts.map(serializeExpenseReceipt) }, 200);
     },
   );
 
@@ -228,13 +236,15 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       // MUT-596: what Malafat records as the person reads "(via Malafat)"; the server says so, never the caller.
       // MUT-307 (§5.1): a submitter's expense waits for approval where the firm requires it.
       const approval = initialApprovalFor(firmRoleOf(organization, membershipRole), organization);
-      const prepared = { ...(await prepareExpenseCreate(store, organization.id, user.id, todayFor(organization, now), body)), ...(via ? { captureSource: DELEGATED_CAPTURE_SOURCE } : {}), approval };
+      // MUT-1472: the card or bank account that paid; absent takes the kind's default when paidWith names one.
+      const paymentAccountId = await resolvePaymentAccount(store, organization.id, 'expense', body.paidWith, body.paymentAccountId, { defaultWhenAbsent: true });
+      const prepared = { ...(await prepareExpenseCreate(store, organization.id, user.id, todayFor(organization, now), body)), ...(via ? { captureSource: DELEGATED_CAPTURE_SOURCE } : {}), approval, ...(paymentAccountId ? { paymentAccountId } : {}) };
       const input = await withResolvedVendor(store, organization.id, prepared, body.vendorDetails, now);
       // MUT-339 (S4): kept as when it was logged on the phone, within 48 hours.
       const expense = await withCategoryForeignKey(() => store.expenses.create(input, loggedAtOf(body.capturedAt, now)));
       await touchExpenseVendor(store, expense, now, learnedFromNew(expense));
       await audit(c, 'expense.created', 'expense', expense.id, { currency: expense.currency, occurredOn: input.occurredOn, ...(body.captureSource ? { captureSource: body.captureSource } : {}) });
-      return c.json(serializeExpense(expense, expenseContextOf(organization)), 201);
+      return c.json(serializeExpense(expense, await contextWithAccounts(organization)), 201);
     },
   );
 
@@ -264,7 +274,21 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       // stale "13.456" look like a bad amount). The store's version check below still covers a write after this read.
       if (existing.version !== c.get('expectedVersion')) throw versionMismatch(existing.version);
       const now = c.get('now')();
+      // MUT-1472: the account the row ends with (a method change with none named moves to the new kind's default).
+      const account = await resolveAccountOnChange(store, organization.id, 'expense', { method: existing.paidWith ?? null, paymentAccountId: existing.paymentAccountId ?? null }, { method: body.paidWith, paymentAccountId: body.paymentAccountId });
+      // MUT-1468: a payment answer alone changes no money, so it is taken in a closed month too (from-expense.ts);
+      // MUT-1472: with the account that paid.
+      const answerKeys = Object.keys(body);
+      if (PAID_ANSWER_IN_CLOSED_MONTH && answerKeys.length > 0 && answerKeys.every((k) => k === 'paidWith' || k === 'paymentAccountId')) {
+        const paidWith = body.paidWith !== undefined ? body.paidWith : (existing.paidWith ?? null);
+        const answered = await store.expenses.setPaidWith(organization.id, existing.id, c.get('expectedVersion'), paidWith, now, undefined, account);
+        if (answered.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such expense');
+        if (answered.kind === 'stale') throw versionMismatch(answered.record.version);
+        await audit(c, 'expense.updated', 'expense', answered.record.id, { fields: account === undefined ? ['paidWith'] : ['paidWith', 'paymentAccountId'], version: answered.record.version, paidWith: answered.record.paidWith ?? null });
+        return c.json(serializeExpense(answered.record, await contextWithAccounts(organization)), 200);
+      }
       const checked = expensePatch(existing, todayFor(organization, now), body);
+      if (account !== undefined) checked.paymentAccountId = account;
       const links = requestedLinks(existing, body);
       if (links) Object.assign(checked, await resolveLinks(store, organization.id, links));
       if (checked.categoryId && checked.categoryId !== existing.categoryId) await assertCategoryChoosable(store, organization.id, checked.categoryId);
@@ -284,7 +308,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const learning = learnedFromPatch(existing, result.record, body);
       if (body.vendor !== undefined || body.categoryId !== undefined || learning.currency || learning.vat) await touchExpenseVendor(store, result.record, now, learning);
       await audit(c, 'expense.updated', 'expense', result.record.id, { fields: Object.keys(body), version: result.record.version, ...currencyMove, ...(patch.approval ? { resubmitted: true } : {}) });
-      return c.json(serializeExpense(result.record, expenseContextOf(organization)), 200);
+      return c.json(serializeExpense(result.record, await contextWithAccounts(organization)), 200);
     },
   );
 

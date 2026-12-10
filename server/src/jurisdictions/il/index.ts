@@ -1,4 +1,5 @@
 import type { JurisdictionPack } from '../pack.js';
+import { IL_CLIENT_NUMBERING_DEFAULTS } from './client-numbering.js';
 import { IL_DEALER } from './dealers.js';
 import { aboveAllocationThreshold, ALLOCATION_THRESHOLDS, allocationNumberRequired, normalizeAllocationNumber } from './allocation-number.js';
 import { IL_DOCUMENT_TYPES } from './documents.js';
@@ -21,6 +22,7 @@ export const IL_PACK: JurisdictionPack = {
   taxId: { normalize: normalizeTaxId, scheme: 'IL_TAX_ID', pattern: '^\\d{9}$', maxLength: 9 },
   documentTypes: IL_DOCUMENT_TYPES,
   dealer: IL_DEALER,
+  clientNumbering: { defaults: IL_CLIENT_NUMBERING_DEFAULTS },
   vat: {
     rateOn: standardVatRateOn,
     perLineExemption: true,

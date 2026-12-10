@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Link, Navigate } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
 import { ApiError, type HostedProfile, type IssuerDetails, type IssuingSetup } from '../../api/client';
@@ -7,7 +7,7 @@ import { Skeleton } from '../../components/QueryView';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
 import { issuesElsewhere, useIntroSeen, useIssuer, useIssuerLogoUrl, useIssuingCounters, useIssuingSetup } from '../../data/issuingQueries';
 import { useWritableFor } from '../../session/me';
-import { youPath } from '../../shell/youRoutes';
+import { profileSheetPath } from '../../shell/youRoutes';
 import { isolate } from '../sharing/sharingRules';
 import { DefaultsStep, DetailsStep, LogoStep, NumberingStep, TaxAuthorityStep } from './InvoicingSteps';
 import { IntroArt, ReadyArt } from './InvoicingArt';
@@ -15,14 +15,14 @@ import { GuideButton } from '../../components/GuideButton';
 import { IssuesElsewhereSection } from './IssuesElsewhereSection';
 import { Letterhead } from './Letterhead';
 import { UniformFileExport } from './UniformFileExport';
-import { DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type PaperModel, type SetupStep } from './setupSteps';
+import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type PaperModel, type SetupStep } from './setupSteps';
 
 /**
  * MUT-646: You › Profiles › Invoicing (round 3, variant 2). First visit: three cards on what issuing means, then the
  * setup: the letterhead at full size, its numbered regions the five steps, the current step's fields beside it. Each
  * step saves on its own; the progress is the server's (GET /v1/issuing/setup), which also decides whether issuing is
  * open. A profile without issuing (the owner's feature off, signed out) has no such page: back to Profiles.
- * MUT-1296: a Business profile's page opens on «We issue invoices in another system». While it is on, the intro and
+ * MUT-1296: a Business profile's page opens on «I issue my invoices in another program». While it is on, the intro and
  * the letterhead steps go; the uniform file stays once business details exist. Without issuing but with the invoice
  * inbox, the page is that switch alone; with neither, back to Profiles.
  */
@@ -32,7 +32,7 @@ export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedPr
   const issuer = useIssuer(profile.id);
   const inbox = useInvoiceInboxAvailability(profile).availability;
   const noIssuing = setup.error instanceof ApiError && setup.error.status === 404;
-  if (noIssuing && inbox === 'off') return <Navigate to={youPath(profile.id, 'profiles')} replace />;
+  if (noIssuing && inbox === 'off') return <Navigate to={`/p/${profile.id}`} replace />;
   const elsewhere = issuesElsewhere(profile);
   const ready = setup.data && issuer.data !== undefined;
   // Review fix: a failed read says so and offers a retry, never an endless skeleton.
@@ -42,7 +42,7 @@ export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedPr
 
   return (
     <div className="hp-setup">
-      <Link className="hp-link hp-sharing-back" to={youPath(profile.id, 'profiles')}>
+      <Link className="hp-link hp-sharing-back" {...profileSheetPath(profile.id)}>
         <span className="hp-sharing-back-arrow" aria-hidden="true">
           ‹
         </span>{' '}
@@ -133,6 +133,7 @@ function paperOf(issuer: IssuerDetails | null, logoUrl: string | null, nextNumbe
 
 function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: HostedProfile; setup: IssuingSetup; issuer: IssuerDetails | null; owner: boolean; initialStep?: SetupStep }) {
   const t = useT();
+  const navigate = useNavigate();
   const writable = useWritableFor(profile) && owner;
   const counters = useIssuingCounters(profile.id);
   const logoUrl = useIssuerLogoUrl(profile.id, setup.hasLogo);
@@ -177,7 +178,12 @@ function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: Ho
         ) : current === 'numbering' ? (
           <NumberingStep {...stepProps} answered={setup.steps.numbering === 'done'} counters={counters.data} />
         ) : (
-          <TaxAuthorityStep profileId={profile.id} onDone={() => go(SETUP_STEPS.find((step) => setup.steps[step] === 'todo' && REQUIRED_STEPS.has(step)) ?? 'taxAuthority')} />
+          <TaxAuthorityStep profileId={profile.id} onDone={() => {
+            const next = afterTaxAuthority(setup.steps);
+            if (next) go(next);
+            else void navigate({ to: `/p/${profile.id}` });
+          }}
+          />
         )}
       </section>
     </div>

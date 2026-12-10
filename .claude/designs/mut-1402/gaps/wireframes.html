@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheques I Pay With</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* MUT-1424 wireframes: cheques I pay with. Tokens mirror MColors (Brand v2), same visual language as MUT-1401/MUT-1402. */
+:root {
+  --canvas: #FCF6ED; --surface: #FFFCF7; --line: #E6E2ED; --field: #F4F2FB;
+  --ink: #392F4B; --ink2: #564E68; --primary: #795DBA; --primary-solid: #5E439E; --on-primary: #FDF8F0;
+  --lav: #E0D7FF; --lav-ink: #4D387E; --mint: #BAEBD4; --mint-ink: #00513E;
+  --rose: #FFCED5; --rose-ink: #742B35; --butter: #F6E8B3; --butter-ink: #67450A;
+  --glass: rgba(255,252,247,.9); --shadow: 0 6px 24px rgba(57,47,75,.12);
+  --page: #EFE9F4; --frame: #1c1726; --paper: #F7F3E6; --paper-ink: #3d3a30;
+  --sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --primary-solid: #C8B7FF; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --butter: #57451E; --butter-ink: #F0DE99;
+  --glass: rgba(46,39,60,.92); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --paper: #d9d3c0; --paper-ink: #2a281f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --primary-solid: #C8B7FF; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --butter: #57451E; --butter-ink: #F0DE99;
+  --glass: rgba(46,39,60,.92); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --paper: #d9d3c0; --paper-ink: #2a281f; color-scheme: dark }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--page); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; padding: 0 16px 48px; }
+.wrap { max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+h1 { font-size: 24px; margin: 20px 0 0; font-weight: 700; text-wrap: balance; }
+.sub { color: var(--ink2); margin: 0; max-width: 100ch; }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.opt { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; background: var(--surface); cursor: pointer; text-align: start; font: inherit; color: inherit; }
+.opt[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary) inset; }
+.opt p { margin: 0; font-size: 13px; color: var(--ink2); }
+.opt p b { color: var(--ink); font-weight: 600; }
+.rec { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--mint); color: var(--mint-ink); margin-inline-start: 6px; }
+.bar { position: sticky; top: 0; z-index: 40; background: var(--page); padding-block: 10px; display: flex; flex-wrap: wrap; gap: 8px 16px; border-bottom: 1px solid var(--line); }
+.grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.grp > span { font-size: 11px; letter-spacing: .04em; color: var(--ink2); }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink2); padding: 4px 10px; border-radius: 999px; cursor: pointer; min-height: 30px; }
+.seg button[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.stage { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.scroller { overflow-x: auto; max-width: 100%; flex: 1 1 760px; min-width: 0; border-radius: 16px; }
+.cap { font-size: 12px; color: var(--ink2); margin: 0 0 6px; }
+.notes { font-size: 13px; color: var(--ink2); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
+.notes ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.notes b { color: var(--ink); }
+.notes h3 { margin: 0 0 4px; font-size: 15px; color: var(--ink); }
+
+/* frames */
+.desk { width: 1120px; height: 720px; background: var(--canvas); border: 1px solid var(--line); border-radius: 16px; position: relative; overflow: hidden; color: var(--ink); }
+.phone { width: 375px; height: 780px; background: var(--canvas); border: 10px solid var(--frame); border-radius: 44px; position: relative; overflow: hidden; flex: none; color: var(--ink); }
+.notch { position: absolute; top: 0; inset-inline: 0; margin: auto; width: 120px; height: 24px; background: var(--frame); border-radius: 0 0 16px 16px; z-index: 30; }
+.glass { background: var(--glass); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.chrome { position: absolute; top: 14px; inset-inline: 16px; display: flex; align-items: center; gap: 10px; z-index: 4; }
+.chip { height: 44px; border-radius: 22px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; }
+.mid { flex: 1; display: flex; justify-content: center; }
+.pill { height: 44px; border-radius: 22px; padding: 4px; display: flex; gap: 2px; }
+.pill span { padding: 0 14px; border-radius: 18px; display: flex; align-items: center; color: var(--ink2); white-space: nowrap; }
+.pill span.on { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+.island { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--lav); color: var(--lav-ink); flex: none; }
+.pg { position: absolute; inset: 72px 0 0; overflow: auto; padding: 8px 36px 40px; }
+.head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.head h4 { margin: 0; font-size: 26px; font-weight: 700; }
+.grow { flex: 1; }
+.btn { font: inherit; font-size: 14px; border-radius: 12px; padding: 0 14px; min-height: 40px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.btn:active { transform: scale(.97); }
+.btn.pri { background: var(--primary-solid); color: var(--on-primary); border-color: var(--primary-solid); font-weight: 600; }
+.btn.sm { min-height: 32px; font-size: 13px; padding: 0 10px; border-radius: 10px; }
+.btn.danger { color: var(--rose-ink); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn.wide { width: 100%; min-height: 48px; }
+.lnk { font: inherit; background: none; border: 0; color: var(--primary-solid); font-weight: 600; font-size: 13px; cursor: pointer; padding: 0 4px; min-height: 36px; }
+.views { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+.vchip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; padding: 0 12px; min-height: 32px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.vchip[aria-pressed="true"] { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.amt, .n { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; unicode-bidi: isolate; direction: ltr; }
+.n { font-size: 12px; }
+.muted { color: var(--ink2); font-size: 12px; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.t-rose { background: var(--rose); color: var(--rose-ink); } .t-lav { background: var(--lav); color: var(--lav-ink); }
+.t-mint { background: var(--mint); color: var(--mint-ink); } .t-butter { background: var(--butter); color: var(--butter-ink); } .t-none { background: var(--field); color: var(--ink2); }
+.ph { border: 1px dashed var(--ink2); border-radius: 10px; display: inline-grid; place-items: center; font-size: 10px; color: var(--ink2); text-align: center; padding: 4px; line-height: 1.15; background: var(--field); }
+.banner { display: flex; gap: 8px; align-items: center; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 13px; flex-wrap: wrap; }
+.banner.warn { background: var(--butter); color: var(--butter-ink); }
+.banner.err { background: var(--rose); color: var(--rose-ink); }
+.banner.info { background: var(--lav); color: var(--lav-ink); }
+.anno { border: 1.5px dashed var(--primary); border-radius: 12px; padding: 8px 12px; color: var(--lav-ink); background: var(--lav); font-size: 12px; margin: 10px 0; }
+
+/* forms */
+.f { margin-bottom: 10px; }
+.f .lab { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink2); margin-bottom: 4px; }
+.inp { width: 100%; min-height: 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); padding: 8px 12px; color: var(--ink); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.inp.warnf { border-color: var(--butter-ink); background: var(--butter); color: var(--butter-ink); }
+.src { font-size: 11px; color: var(--ink2); }
+.fwarn { font-size: 12px; color: var(--butter-ink); margin-top: 3px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.ans { display: flex; flex-wrap: wrap; gap: 6px; }
+.ans .a { font: inherit; font-size: 13px; min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.ans .a.on { background: var(--lav); color: var(--lav-ink); border-color: var(--primary); font-weight: 600; }
+.block { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--surface); margin: 8px 0 12px; }
+.block h5 { margin: 0 0 8px; font-size: 13px; color: var(--ink2); font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.drop { border: 1.5px dashed var(--primary); border-radius: 14px; min-height: 110px; display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: center; background: var(--lav); color: var(--lav-ink); text-align: center; padding: 10px; }
+.slot { border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
+.fold { font-size: 13px; color: var(--primary-solid); font-weight: 600; margin-top: 4px; }
+
+/* cheque photo */
+.cheque { background: var(--paper); color: var(--paper-ink); border-radius: 10px; padding: 10px 12px; font-size: 11px; position: relative; border: 1px solid #cfc6a8; aspect-ratio: 2.3 / 1; display: flex; flex-direction: column; justify-content: space-between; }
+.cheque .micr { font-family: var(--mono); letter-spacing: .12em; font-size: 11px; direction: ltr; text-align: center; }
+.cheque .hl { outline: 2px solid #d9a400; border-radius: 4px; }
+.cheque .amtbox { border: 1px solid #a89f80; padding: 1px 6px; font-family: var(--mono); direction: ltr; }
+.cheque .tagp { position: absolute; top: 6px; inset-inline-end: 8px; font-size: 10px; }
+.shimmer { background: linear-gradient(90deg, var(--field), var(--lav), var(--field)); background-size: 200% 100%; animation: sh 1.4s linear infinite; border-radius: 8px; height: 12px; margin: 6px 0; }
+@keyframes sh { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .shimmer { animation: none; } }
+
+/* drawer */
+.drawer { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 520px; background: var(--surface); border-inline-start: 1px solid var(--line); box-shadow: var(--shadow); z-index: 10; display: flex; flex-direction: column; }
+.drawer.wide { width: 760px; }
+.dh { padding: 16px 20px 8px; display: flex; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); }
+.dh h5 { margin: 0; font-size: 18px; }
+.db { padding: 14px 20px; overflow: auto; flex: 1; }
+.df { padding: 12px 20px; border-top: 1px solid var(--line); display: flex; gap: 8px; }
+.scrim { position: absolute; inset: 0; background: rgba(20,14,30,.25); z-index: 9; }
+.grid2 { display: grid; grid-template-columns: 1fr 1.1fr; gap: 16px; }
+.steps { display: flex; gap: 6px; margin-bottom: 10px; }
+.steps span { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.steps span.on { background: var(--primary); }
+
+/* list */
+.tbl { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.tbl th { text-align: start; font-weight: 500; font-size: 12px; color: var(--ink2); padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr.grp td { background: var(--field); font-size: 12px; color: var(--ink2); padding: 6px 12px; font-weight: 600; }
+.tbl tr.hi td { background: var(--mint); }
+.tbl tr.ro td { background: var(--rose); }
+.acts { display: flex; gap: 6px; justify-content: flex-end; }
+.sum { display: flex; gap: 14px; margin: 0 0 10px; font-size: 13px; color: var(--ink2); }
+.toast { position: absolute; bottom: 20px; inset-inline-start: 50%; transform: translateX(-50%); background: var(--ink); color: var(--canvas); border-radius: 14px; padding: 10px 14px; display: flex; gap: 12px; align-items: center; z-index: 20; font-size: 13px; white-space: nowrap; }
+[dir="rtl"] .toast { transform: translateX(50%); }
+.toast b { color: var(--primary); font-weight: 600; cursor: pointer; }
+:root[data-theme="dark"] .toast b { color: var(--primary-solid); }
+.empty { text-align: center; padding: 50px 10px; color: var(--ink2); }
+
+/* phone */
+.pbar { position: absolute; top: 30px; inset-inline: 12px; display: flex; gap: 8px; align-items: center; z-index: 4; }
+.pbar .chip { height: 40px; font-size: 13px; }
+.ppg { position: absolute; inset: 82px 0 0; overflow: auto; padding: 4px 14px 110px; }
+.fbar { position: absolute; bottom: 16px; inset-inline: 14px; height: 60px; border-radius: 30px; display: flex; justify-content: space-around; align-items: center; z-index: 5; font-size: 11px; color: var(--ink2); }
+.fbar span.on { color: var(--lav-ink); font-weight: 700; }
+.sheet { position: absolute; inset-inline: 0; bottom: 0; top: 70px; background: var(--surface); border-radius: 22px 22px 0 0; z-index: 12; box-shadow: var(--shadow); display: flex; flex-direction: column; }
+.sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 4px; }
+.sheet .sb { padding: 6px 16px 16px; overflow: auto; flex: 1; }
+.sheet .sf { padding: 10px 16px 22px; border-top: 1px solid var(--line); }
+.cam { position: absolute; inset: 0; background: #0e0b14; z-index: 14; color: #fff; display: flex; flex-direction: column; }
+.cam .vf { flex: 1; display: grid; place-items: center; position: relative; }
+.cam .frm { width: 300px; height: 135px; border: 3px solid #fff; border-radius: 14px; position: relative; }
+.cam .frm .cheque { position: absolute; inset: 6px; aspect-ratio: auto; }
+.cam .kchips { display: flex; gap: 8px; justify-content: center; padding: 8px; }
+.cam .kchips span { padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,.15); font-size: 13px; }
+.cam .kchips span.on { background: #fff; color: #222; font-weight: 600; }
+.cam .shut { display: flex; justify-content: space-between; align-items: center; padding: 16px 26px 34px; }
+.cam .sh { width: 70px; height: 70px; border-radius: 50%; border: 4px solid #fff; background: rgba(255,255,255,.25); cursor: pointer; }
+.prow { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+.prow .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.prow .acts { justify-content: flex-start; margin-top: 8px; }
+.prow.hi { background: var(--mint); } .prow.ro { background: var(--rose); }
+.ghead { font-size: 12px; color: var(--ink2); font-weight: 600; margin: 10px 2px 6px; }
+.offl { position: absolute; top: 76px; inset-inline: 14px; z-index: 6; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+(function () {
+  var S = { lang: 'ar', theme: 'light', step: 1, offline: false, failed: false, empty: false, differ: false, multi: false };
+
+  var T = {
+    en: {
+      title: 'MUT-1424 · Cheques I pay with: A refined',
+      sub: 'Basel picked A (2026-12-09). Paying a bill or an expense by cheque marks it paid on the hand-over day and asks for the supplier\'s receipt. The cheque runs handed over → cleared or returned; returned reopens the bill. Pick a step or click through the frames.',
+      lang: 'Language', theme: 'Theme', step: 'Step', states: 'States', light: 'Light', dark: 'Dark',
+      s1: '1 Pay', s2: '2 Read', s3: '3 Confirm', s4: '4 Saved', s5: '5 To clear', s6: '6 Cleared', s7: '7 Returned', s8: '8 Own cheque',
+      stOffline: 'Offline (phone)', stFailed: 'Read failed', stEmpty: 'Empty list', stDiffer: 'Amount differs', stMulti: '3 cheques',
+      desk: 'Portal, desktop (1120)', phone: 'Phone (375 pt)',
+      pIn: 'In', pOut: 'Out', pCust: 'Customers', pSpecial: 'Special', pHome: 'Home', profile: 'Rana Studio',
+      out: 'Out', vReview: 'To review', vBills: 'Bills', vReceipts: 'Receipts', vNeeds: 'Needs receipt', vToClear: 'To clear',
+      open: 'Open', paid: 'Paid', pay: 'Pay',
+      sPrint: 'Ramallah Print House', sPaper: 'Nazareth Paper', sRent: 'Al-Amal Rent', sBezeq: 'Bezeq',
+      billOf: 'Bill · 2 Dec', due: 'Due', dueOn: 'Due {d}', wasDue: 'Was due {d}', dueToday: 'Due today',
+      recordPay: 'Record payment', amount: 'Amount', paidOn: 'Paid on · handed over', method: 'Method',
+      cash: 'Cash', card: 'Card', cheque: 'Cheque', bank: 'Bank transfer',
+      scanOne: 'Scan cheque', drop: 'Drop the cheque photo', upload: 'Upload', typeIt: 'Type it',
+      receipt: 'Receipt', reading: 'Reading…', readsOnline: 'Reads when online',
+      chequeNo: 'Cheque no.', bankF: 'Bank', branch: 'Branch', account: 'Account', dueDate: 'Due date', payee: 'Payee',
+      fromPhoto: 'From the photo', check: 'Check this', postDated: 'Post-dated', details: 'Details', fromAcc: 'From', leumi: 'Leumi •••• 5521',
+      fromBill: 'From the bill', asLast: 'As the last one', nextCheque: '+ Next cheque',
+      readFail: 'Couldn\'t read it · type the fields', amountDiff: 'The cheque says {a}', use: 'Use {a}',
+      toastPaid: 'Payment recorded · Cheque 004812 · due 15 Jan', toastPaid3: 'Payment recorded · 3 cheques', paidTag: 'Paid', payments: 'Payments', toClearTag: 'To clear',
+      needs: 'Needs receipt', add: 'Add',
+      gDue: 'Due · past due', gLater: 'Later', clearedQ: 'Cleared?', clearedA: 'Cleared', returnedA: 'Returned', handed: 'Handed over',
+      clearedT: 'Cleared · 9 Dec', toastCleared: 'Cheque cleared', undo: 'Undo', openA: 'Open',
+      toastReturned: 'Cheque returned · Bill open again · {a}', returnedTag: 'Cheque returned · 9 Dec',
+      empty: 'Nothing to clear.', offline: 'Offline', toClearSum: 'to clear',
+      moreFields: 'Bank 10 · Branch 912 · Account ••5521 · Payee from the bill',
+      supplier: 'Supplier', left: 'Left', state: 'State', kReceipt: 'Receipt', kCheque: 'Cheque',
+      sysScanner: 'System document scanner (VisionKit / ML Kit) · closed', linesTotal: '3 cheques · {a}', ofLeft: 'Left on the bill: {a}',
+      ownCheque: 'Your own cheque · Leumi •••• 5521', recordAsPay: 'Record as a payment', itsReceived: 'It\'s received',
+      whatPays: 'What does it pay?', anExpense: 'An expense', billLeft: 'Bill {d} · {a} left', capture: 'Capture',
+      changes: 'Changes since the pick', altersMark: 'changes what Basel saw'
+    },
+    ar: {
+      title: 'MUT-1424 · الشيكات التي أدفع بها: البديل أ مُحسّناً',
+      sub: 'اختار باسل البديل أ (9 كانون الأول 2026). الدفع بشيك يجعل الفاتورة أو المصروف مدفوعاً يوم تسليم الشيك ويطلب إيصال المورّد. الشيك: مُسلَّم ← صُرف أو رجع؛ إذا رجع تُفتح الفاتورة من جديد. اختر خطوة أو انقر داخل الإطارات.',
+      lang: 'اللغة', theme: 'المظهر', step: 'الخطوة', states: 'حالات', light: 'فاتح', dark: 'داكن',
+      s1: '1 الدفع', s2: '2 القراءة', s3: '3 التأكيد', s4: '4 حُفظ', s5: '5 بانتظار الصرف', s6: '6 صُرف', s7: '7 رجع', s8: '8 شيكك أنت',
+      stOffline: 'بلا اتصال (الهاتف)', stFailed: 'فشلت القراءة', stEmpty: 'قائمة فارغة', stDiffer: 'مبلغ مختلف', stMulti: '3 شيكات',
+      desk: 'البوابة، الحاسوب (1120)', phone: 'الهاتف (375 نقطة)',
+      pIn: 'الدخل', pOut: 'المصاريف', pCust: 'الزبائن', pSpecial: 'ميزات خاصة', pHome: 'الرئيسية', profile: 'استوديو رنا',
+      out: 'المصاريف', vReview: 'للمراجعة', vBills: 'فواتير', vReceipts: 'إيصالات', vNeeds: 'ينقصها إيصال', vToClear: 'بانتظار الصرف',
+      open: 'مفتوحة', paid: 'مدفوعة', pay: 'ادفع',
+      sPrint: 'مطبعة رام الله', sPaper: 'ورق الناصرة', sRent: 'إيجار الأمل', sBezeq: 'بيزك',
+      billOf: 'فاتورة · 2 كانون الأول', due: 'الاستحقاق', dueOn: 'يُصرف {d}', wasDue: 'استُحق {d}', dueToday: 'يُصرف اليوم',
+      recordPay: 'سجّل الدفعة', amount: 'المبلغ', paidOn: 'تاريخ الدفع · التسليم', method: 'طريقة الدفع',
+      cash: 'نقداً', card: 'بطاقة', cheque: 'شيك', bank: 'تحويل بنكي',
+      scanOne: 'صوّر الشيك', drop: 'اسحب صورة الشيك هنا', upload: 'ارفع', typeIt: 'اكتبه',
+      receipt: 'الإيصال', reading: 'تُقرأ…', readsOnline: 'تُقرأ عند الاتصال',
+      chequeNo: 'رقم الشيك', bankF: 'البنك', branch: 'الفرع', account: 'الحساب', dueDate: 'تاريخ الاستحقاق', payee: 'المستفيد',
+      fromPhoto: 'من الصورة', check: 'تأكّد منه', postDated: 'مؤجّل', details: 'التفاصيل', fromAcc: 'من', leumi: 'لئومي •••• 5521',
+      fromBill: 'من الفاتورة', asLast: 'مثل السابق', nextCheque: '+ الشيك التالي',
+      readFail: 'ما انقرأ الشيك · اكتب الحقول', amountDiff: 'الشيك مكتوب بـ {a}', use: 'اعتمد {a}',
+      toastPaid: 'سُجّلت الدفعة · شيك 004812 · يُصرف 15 كانون الثاني', toastPaid3: 'سُجّلت الدفعة · 3 شيكات', paidTag: 'مدفوعة', payments: 'الدفعات', toClearTag: 'بانتظار الصرف',
+      needs: 'ينقصها إيصال', add: 'أضف',
+      gDue: 'مستحقة · متأخرة', gLater: 'لاحقاً', clearedQ: 'صُرف؟', clearedA: 'صُرف', returnedA: 'رجع', handed: 'مُسلَّم',
+      clearedT: 'صُرف · 9 كانون الأول', toastCleared: 'صُرف الشيك', undo: 'تراجع', openA: 'افتح',
+      toastReturned: 'رجع الشيك · الفاتورة مفتوحة من جديد · {a}', returnedTag: 'شيك راجع · 9 كانون الأول',
+      empty: 'لا شيكات بانتظار الصرف.', offline: 'بلا اتصال', toClearSum: 'بانتظار الصرف',
+      moreFields: 'البنك 10 · الفرع 912 · الحساب ••5521 · المستفيد من الفاتورة',
+      supplier: 'المورّد', left: 'المتبقي', state: 'الحالة', kReceipt: 'إيصال', kCheque: 'شيك',
+      sysScanner: 'ماسح المستندات في النظام (VisionKit / ML Kit) · أُغلق', linesTotal: '3 شيكات · {a}', ofLeft: 'المتبقي على الفاتورة: {a}',
+      ownCheque: 'شيكك أنت · لئومي •••• 5521', recordAsPay: 'سجّله كدفعة', itsReceived: 'وصلني',
+      whatPays: 'ماذا يدفع؟', anExpense: 'مصروف', billLeft: 'فاتورة {d} · يبقى {a}', capture: 'التسجيل',
+      changes: 'التغييرات منذ الاختيار', altersMark: 'يغيّر ما رآه باسل'
+    }
+  };
+  var MON = { en: { dec: 'Dec', jan: 'Jan', feb: 'Feb', mar: 'Mar' }, ar: { dec: 'كانون الأول', jan: 'كانون الثاني', feb: 'شباط', mar: 'آذار' } };
+  function t(k, v) { var s = (T[S.lang][k] != null ? T[S.lang][k] : T.en[k]) || k; if (v) for (var p in v) s = s.split('{' + p + '}').join(v[p]); return s; }
+  function d(day, m) { return day + ' ' + MON[S.lang][m]; }
+  function amt(x) { return '<bdi class="amt">' + x + '</bdi>'; }
+  function num(x) { return '<bdi class="n">' + x + '</bdi>'; }
+  function icon(name) { return '<span class="ph" style="width:22px;height:22px;font-size:8px" title="existing Claude Design icon">' + name + '</span>'; }
+
+  /* ---------- shared pieces ---------- */
+  function chequePhoto() {
+    return '<div class="cheque"><span class="tagp">' + (S.lang === 'ar' ? 'بنك لئومي · فرع 912' : 'Bank Leumi · Branch 912') + '</span>' +
+      '<div>' + (S.lang === 'ar' ? 'ادفعوا لأمر: مطبعة رام الله' : 'Pay to: Ramallah Print House') + '</div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center"><span>15/01/2027</span><span class="amtbox">' + (S.differ ? '₪4,860.00' : '₪4,680.00') + '</span></div>' +
+      '<div class="micr">⑈004812⑈ 10⑆912⑆ 2205521⑈</div></div>';
+  }
+  function methodRow(sel) {
+    var ms = ['cash', 'card', 'cheque', 'bank'];
+    return '<div class="f"><div class="lab">' + t('method') + '</div><div class="ans" role="radiogroup" aria-label="' + t('method') + '">' +
+      ms.map(function (m) { return '<button class="a' + (m === sel ? ' on' : '') + '" role="radio" aria-checked="' + (m === sel) + '" style="min-height:44px">' + t(m) + '</button>'; }).join('') + '</div></div>';
+  }
+  function payTop() {
+    var a = S.multi ? '₪12,000.00' : (S.differ && S.step >= 3 ? '₪4,860.00' : '₪4,680.00');
+    return '<div class="row2"><div class="f"><div class="lab">' + t('amount') + '</div><div class="inp">' + amt(a) + (S.multi && S.step >= 3 ? '<span class="src">' + (S.lang === 'ar' ? 'من الشيكات' : 'From the cheques') + '</span>' : '') + '</div></div>' +
+      '<div class="f"><div class="lab">' + t('paidOn') + '</div><div class="inp">' + d(9, 'dec') + '</div></div></div>';
+  }
+  function receiptSlot() {
+    return '<div class="f"><div class="lab">' + t('receipt') + '</div><div class="slot">' + icon('upload') + '<span class="grow muted">' + (S.lang === 'ar' ? 'إيصال المورّد' : 'The supplier\'s receipt') + '</span><button class="btn sm">' + t('upload') + '</button></div></div>';
+  }
+  /* Refined: a clean read collapses to one summary line; only unsure fields open. */
+  function summaryLine(no, due, a, mark) {
+    return '<div class="slot" style="margin-bottom:6px;flex-wrap:wrap">' + t('cheque') + ' ' + num(no) + ' · ' + t('leumi') + ' · ' + t('dueOn', { d: due }) + ' · ' + amt(a) + '<span class="grow"></span><span class="src">' + mark + '</span></div>';
+  }
+  function fieldsSheet() {
+    if (S.failed) {
+      return '<div class="banner err">' + t('readFail') + '</div><div class="row2">' +
+        ['chequeNo', 'dueDate', 'bankF', 'branch', 'account', 'amount'].map(function (k) { return '<div class="f"><div class="lab">' + t(k) + '</div><div class="inp"></div></div>'; }).join('') + '</div>';
+    }
+    var diff = S.differ ? '<div class="f"><div class="lab">' + t('amount') + '</div><div class="inp warnf">' + amt('₪4,860.00') + '<span class="src">' + t('fromPhoto') + '</span></div><div class="fwarn">' + t('amountDiff', { a: amt('₪4,860') }) + ' <button class="btn sm">' + t('use', { a: amt('₪4,860') }) + '</button></div></div>' : '';
+    var h = summaryLine('004812', d(15, 'jan'), S.differ ? '₪4,860' : '₪4,680', t('fromPhoto')) +
+      '<div class="f"><div class="lab">' + t('branch') + ' <span class="tag t-butter">' + t('check') + '</span></div><div class="inp warnf">' + num('912') + '<span class="src">' + t('fromPhoto') + '</span></div></div>' + diff +
+      '<div class="muted" style="margin-bottom:6px"><span class="tag t-lav">' + t('postDated') + '</span></div>' +
+      '<div class="fold">▸ ' + t('details') + ' · <span class="muted">' + t('moreFields') + '</span></div>';
+    if (S.multi) {
+      h += '<div style="height:8px"></div>' + summaryLine('004813', d(15, 'feb'), '₪4,000', t('asLast')) + summaryLine('004814', d(15, 'mar'), '₪3,320', t('asLast')) +
+        '<div class="muted">' + t('linesTotal', { a: amt('₪12,000') }) + ' · ' + t('ofLeft', { a: amt('₪12,000') }) + '</div>';
+    }
+    return h;
+  }
+  function toast(msg, extra) { return '<div class="toast" role="status"><span>' + msg + '</span>' + (extra || '') + '</div>'; }
+
+  /* ---------- desktop ---------- */
+  function deskChrome() {
+    return '<div class="chrome"><div class="chip glass">' + t('profile') + ' ▾</div><div class="mid"><div class="pill glass">' +
+      '<span>' + t('pHome') + '</span><span>' + t('pIn') + '</span><span class="on">' + t('pOut') + '</span><span>' + t('pCust') + '</span><span>' + t('pSpecial') + '</span></div></div><div class="island">R</div></div>';
+  }
+  function clearCount() { return S.empty ? 0 : (S.step >= 6 ? 3 : 4); }
+  function viewChips(active) {
+    var v = [['vReview', 'review'], ['vBills', 'bills'], ['vReceipts', 'receipts'], ['vNeeds', 'needs']];
+    var h = v.map(function (x) { return '<button class="vchip" aria-pressed="' + (active === x[1]) + '"' + (x[1] === 'bills' ? ' data-go="1"' : '') + '>' + t(x[0]) + '</button>'; }).join('');
+    if (clearCount() > 0 || active === 'clear') h += '<button class="vchip" aria-pressed="' + (active === 'clear') + '" data-go="5">' + t('vToClear') + ' · ' + num(String(clearCount())) + '</button>';
+    return '<div class="views">' + h + '</div>';
+  }
+  function billsTable(reopened) {
+    var rows = [
+      [t('sPrint'), d(7, 'jan'), S.multi ? '₪12,000' : '₪4,680', S.step >= 4 && S.step !== 8 && !reopened ? 'paid' : 'open'],
+      [t('sBezeq'), d(12, 'dec'), '₪389', 'open'],
+      [t('sRent'), d(1, 'dec'), '₪3,500', reopened ? 'returned' : 'paid']
+    ];
+    return '<table class="tbl"><thead><tr><th>' + t('supplier') + '</th><th>' + t('due') + '</th><th>' + t('left') + '</th><th></th><th></th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        var tag = r[3] === 'paid' ? '<span class="tag t-mint">' + t('paidTag') + '</span>' : r[3] === 'returned' ? '<span class="tag t-rose">' + t('returnedTag') + '</span>' : '<span class="tag t-none">' + t('open') + '</span>';
+        return '<tr' + (r[3] === 'returned' ? ' class="ro"' : '') + '><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + amt(r[3] === 'paid' ? '₪0' : r[2]) + '</td><td>' + tag + '</td><td class="acts">' + (r[3] === 'paid' ? '' : '<button class="btn sm pri" data-go="1">' + t('pay') + '</button>') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function deskPayPane() {
+    var s = S.step, wide = s >= 2;
+    var body = payTop() + methodRow('cheque') + '<div class="block"><h5>' + t('cheque') + '</h5>';
+    if (s === 1) body += '<div class="drop">' + icon('upload') + '<b>' + t('drop') + '</b><button class="btn sm" data-go="2">' + t('upload') + '</button></div><div style="text-align:end"><button class="lnk" data-go="3">' + t('typeIt') + '</button></div>';
+    if (s === 2) body += '<div class="grid2"><div>' + chequePhoto() + '</div><div><div class="muted">' + t('reading') + '</div><div class="shimmer"></div><div class="shimmer"></div><div class="shimmer" style="width:60%"></div></div></div>';
+    if (s === 3) body += '<div class="grid2"><div>' + chequePhoto() + '</div><div>' + fieldsSheet() + '<button class="lnk">' + t('nextCheque') + '</button></div></div>';
+    body += '</div>' + receiptSlot();
+    var foot = '<button class="btn pri" data-go="' + (s < 3 ? s + 1 : 4) + '">' + t('recordPay') + '</button>';
+    return '<div class="scrim"></div><div class="drawer' + (wide ? ' wide' : '') + '"><div class="dh"><h5>' + t('recordPay') + '</h5><span class="grow"></span><span class="muted">' + t('sPrint') + ' · ' + t('billOf') + '</span></div><div class="db">' + body + '</div><div class="df">' + foot + '</div></div>';
+  }
+  function deskSavedPane() {
+    var pays = S.multi ? [['004812', d(15, 'jan'), '₪4,680'], ['004813', d(15, 'feb'), '₪4,000'], ['004814', d(15, 'mar'), '₪3,320']] : [['004812', d(15, 'jan'), '₪4,680']];
+    var body = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><span class="tag t-mint">' + t('paidTag') + '</span><span class="grow"></span>' + amt(S.multi ? '₪12,000' : '₪4,680') + '</div>' +
+      '<div class="lab muted">' + t('payments') + '</div>' + pays.map(function (p) {
+        return '<div class="slot" style="margin:6px 0;flex-wrap:wrap">' + d(9, 'dec') + ' · ' + t('cheque') + ' ' + num(p[0]) + ' · ' + t('dueOn', { d: p[1] }) + ' <span class="tag t-lav">' + t('toClearTag') + '</span><span class="grow"></span>' + amt(p[2]) + '<span class="ph" style="width:46px;height:22px">photo</span></div>';
+      }).join('') +
+      '<div class="slot" style="margin-top:12px"><span class="tag t-butter">' + t('needs') + '</span><span class="grow"></span><button class="btn sm">' + t('add') + '</button></div>';
+    return '<div class="scrim"></div><div class="drawer"><div class="dh"><h5>' + t('sPrint') + '</h5><span class="grow"></span><span class="muted">' + t('billOf') + '</span></div><div class="db">' + body + '</div><div class="df"><button class="btn" data-go="5">' + t('vToClear') + ' ›</button></div></div>' + toast(S.multi ? t('toastPaid3') : t('toastPaid'));
+  }
+  var CHQ = [
+    { s: 'sPaper', no: '004809', due: [1, 'dec'], a: '₪1,240', g: 'due', past: true },
+    { s: 'sRent', no: '004811', due: [9, 'dec'], a: '₪3,500', g: 'due', today: true },
+    { s: 'sPrint', no: '004812', due: [15, 'jan'], a: '₪4,680', g: 'later' },
+    { s: 'sPrint', no: '004813', due: [15, 'feb'], a: '₪4,180', g: 'later' }
+  ];
+  function chqActions(c, phone) {
+    var off = phone && S.offline;
+    if (S.step === 6 && c.no === '004809') return '<button class="btn sm">' + t('undo') + '</button>';
+    if (S.step === 7 && c.no === '004811') return '<button class="btn sm">' + t('undo') + '</button>';
+    var clr = '<button class="btn sm' + (c.past ? ' pri' : '') + '" data-go="6" style="min-height:' + (phone ? 44 : 32) + 'px">' + (c.past ? t('clearedQ') : t('clearedA')) + '</button>';
+    var ret = '<button class="btn sm danger" data-go="7"' + (off ? ' disabled' : '') + ' style="min-height:' + (phone ? 44 : 32) + 'px">' + (off ? t('returnedA') + ' · ' + t('offline') : t('returnedA')) + '</button>';
+    return clr + ret;
+  }
+  function chqState(c) {
+    if (S.step === 6 && c.no === '004809') return '<span class="tag t-mint">' + t('clearedT') + '</span>';
+    if (S.step === 7 && c.no === '004811') return '<span class="tag t-rose">' + t('returnedA') + '</span>';
+    return '<span class="tag ' + (c.past || c.today ? 't-butter' : 't-none') + '">' + t('handed') + '</span>';
+  }
+  function dueText(c) { return c.past ? t('wasDue', { d: d(c.due[0], c.due[1]) }) : c.today ? t('dueToday') : t('dueOn', { d: d(c.due[0], c.due[1]) }); }
+  function deskToClear() {
+    if (S.empty) return '<div class="empty"><span class="ph" style="width:120px;height:80px">empty-state scene (exists)</span><p>' + t('empty') + '</p></div>';
+    var rows = '', g = '';
+    CHQ.forEach(function (c) {
+      if (c.g !== g) { g = c.g; rows += '<tr class="grp"><td colspan="5">' + (g === 'due' ? t('gDue') : t('gLater')) + '</td></tr>'; }
+      var cls = S.step === 6 && c.no === '004809' ? ' class="hi"' : S.step === 7 && c.no === '004811' ? ' class="ro"' : '';
+      rows += '<tr' + cls + '><td>' + t(c.s) + '<div class="muted">' + t('cheque') + ' ' + num(c.no) + ' · ' + t('fromAcc') + ' ' + t('leumi') + '</div></td><td>' + dueText(c) + '</td><td>' + chqState(c) + '</td><td>' + amt(c.a) + '</td><td class="acts">' + chqActions(c, false) + '</td></tr>';
+    });
+    return '<div class="sum">' + amt('₪13,600') + ' ' + t('toClearSum') + '</div><table class="tbl"><thead><tr><th>' + t('supplier') + '</th><th>' + t('due') + '</th><th>' + t('state') + '</th><th>' + t('amount') + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+  function whatPaysBody() {
+    return '<div class="banner info">' + t('ownCheque') + '</div><div style="width:220px;margin-bottom:10px">' + chequePhoto() + '</div><div class="lab muted" style="margin-bottom:6px">' + t('whatPays') + '</div>' +
+      '<div class="slot" style="margin-bottom:6px"><b>' + t('sPrint') + '</b><span class="grow muted">' + t('billLeft', { d: d(7, 'jan'), a: amt('₪4,680') }) + '</span><button class="btn sm pri" data-go="3">' + t('pay') + '</button></div>' +
+      '<div class="slot"><b>' + t('anExpense') + '</b><span class="grow"></span><button class="btn sm">›</button></div>';
+  }
+  function deskPage() {
+    var s = S.step, content = '', overlay = '', view = 'bills';
+    if (s <= 3) { content = billsTable(false); overlay = deskPayPane(); }
+    else if (s === 4) { content = billsTable(false); overlay = deskSavedPane(); }
+    else if (s === 7) { content = '<div class="muted" style="margin-bottom:6px">' + t('vBills') + ' · ' + t('open') + '</div>' + billsTable(true); overlay = toast(t('toastReturned', { a: amt('₪3,500') }), '<b>' + t('undo') + '</b><b>' + t('openA') + '</b>'); }
+    else if (s === 8) { view = 'review'; content = billsTable(false); overlay = '<div class="scrim"></div><div class="drawer"><div class="dh"><h5>' + t('recordAsPay') + '</h5></div><div class="db">' + whatPaysBody() + '</div></div>'; }
+    else { view = 'clear'; content = deskToClear(); if (s === 6) overlay = toast(t('toastCleared'), '<b>' + t('undo') + '</b>'); }
+    return '<div class="desk" dir="' + (S.lang === 'ar' ? 'rtl' : 'ltr') + '" lang="' + S.lang + '">' + deskChrome() + '<div class="pg"><div class="head"><h4>' + t('out') + '</h4></div>' + viewChips(view) + content + '</div>' + overlay + '</div>';
+  }
+
+  /* ---------- phone ---------- */
+  function phoneChrome() { return '<div class="notch"></div><div class="pbar"><div class="chip glass">' + t('profile') + ' ▾</div><span class="grow"></span><div class="island" style="width:40px;height:40px">R</div></div>'; }
+  function fbar() { return '<div class="fbar glass"><span>' + t('pHome') + '</span><span>' + t('pIn') + '</span><span class="on">' + t('pOut') + '</span><span>' + t('pCust') + '</span></div>'; }
+  function phoneList() {
+    if (S.empty) return '<div class="empty">' + t('empty') + '</div>';
+    var h = '', g = '';
+    CHQ.forEach(function (c) {
+      if (c.g !== g) { g = c.g; h += '<div class="ghead">' + (g === 'due' ? t('gDue') : t('gLater')) + '</div>'; }
+      var cls = S.step === 6 && c.no === '004809' ? ' hi' : S.step === 7 && c.no === '004811' ? ' ro' : '';
+      h += '<div class="prow' + cls + '"><div class="top"><b>' + t(c.s) + '</b>' + amt(c.a) + '</div><div class="muted">' + t('cheque') + ' ' + num(c.no) + ' · ' + dueText(c) + ' · ' + chqState(c) + '</div><div class="acts">' + chqActions(c, true) + '</div></div>';
+    });
+    return h;
+  }
+  function phoneChipsRow(active) {
+    var v = [['vReview', 'r'], ['vBills', 'bills'], ['vNeeds', 'n']];
+    var h = v.map(function (x) { return '<button class="vchip" aria-pressed="' + (active === x[1]) + '">' + t(x[0]) + '</button>'; }).join('');
+    if (clearCount() > 0 || active === 'clear') h += '<button class="vchip" aria-pressed="' + (active === 'clear') + '" data-go="5">' + t('vToClear') + ' · ' + num(String(clearCount())) + '</button>';
+    return '<div class="views" style="flex-wrap:nowrap;overflow:auto">' + h + '</div>';
+  }
+  function phoneBillsList(reopened) {
+    var r = [[t('sPrint'), S.multi ? '₪12,000' : '₪4,680', S.step >= 4 && S.step !== 8 && !reopened ? 'paid' : 'open'], [t('sBezeq'), '₪389', 'open'], [t('sRent'), '₪3,500', reopened ? 'returned' : 'paid']];
+    return r.map(function (x) {
+      var tag = x[2] === 'paid' ? '<span class="tag t-mint">' + t('paidTag') + '</span>' : x[2] === 'returned' ? '<span class="tag t-rose">' + t('returnedTag') + '</span> <button class="btn sm pri" data-go="1">' + t('pay') + '</button>' : '<button class="btn sm pri" data-go="1" style="min-height:44px">' + t('pay') + '</button>';
+      return '<div class="prow' + (x[2] === 'returned' ? ' ro' : '') + '"><div class="top"><b>' + x[0] + '</b>' + amt(x[1]) + '</div><div style="margin-top:6px">' + tag + '</div></div>';
+    }).join('');
+  }
+  function phoneSheet(body, foot, title) {
+    return '<div class="scrim"></div><div class="sheet"><div class="grab"></div><div style="padding:0 16px;display:flex;gap:8px;align-items:center"><b style="font-size:17px">' + title + '</b><span class="grow"></span><span class="muted">' + t('sPrint') + '</span></div><div class="sb">' + body + '</div>' + (foot ? '<div class="sf">' + foot + '</div>' : '') + '</div>';
+  }
+  function phoneTray() {
+    return '<div class="muted" style="font-size:11px;margin-bottom:6px">' + t('sysScanner') + '</div><div class="slot"><div style="width:120px">' + chequePhoto() + '</div><div class="grow"><div class="seg" role="group"><button aria-pressed="false">' + t('kReceipt') + '</button><button aria-pressed="true">' + t('kCheque') + '</button></div>' +
+      '<div class="muted" style="margin-top:6px">' + (S.offline ? '<span class="tag t-butter">' + t('readsOnline') + '</span>' : t('reading')) + '</div></div></div>';
+  }
+  function phonePay() {
+    var s = S.step;
+    var b = payTop() + methodRow('cheque') + '<div class="block"><h5>' + t('cheque') + '</h5>';
+    if (s === 1) b += '<button class="btn pri wide" data-go="2">' + icon('camera') + ' ' + t('scanOne') + '</button><div style="text-align:center"><button class="lnk" data-go="3" style="min-height:44px">' + t('typeIt') + '</button></div>';
+    if (s === 2) b += phoneTray();
+    if (s === 3) b += S.offline && !S.failed ? phoneTray() : fieldsSheet() + '<button class="lnk" style="min-height:44px">' + t('nextCheque') + '</button>';
+    b += '</div>' + receiptSlot();
+    return phoneSheet(b, '<button class="btn pri wide" data-go="' + (s === 1 ? 2 : s === 2 ? 3 : 4) + '">' + t('recordPay') + '</button>', t('recordPay'));
+  }
+  function phonePage() {
+    var s = S.step, inner = '', overlay = '';
+    if (s <= 3) { inner = phoneChipsRow('bills') + phoneBillsList(false); overlay = phonePay(); }
+    else if (s === 4) { inner = phoneChipsRow('bills') + phoneBillsList(false); overlay = toast(S.multi ? t('toastPaid3') : (S.lang === 'ar' ? 'سُجّلت الدفعة · شيك 004812' : 'Payment recorded · Cheque 004812')); }
+    else if (s === 7) { inner = phoneChipsRow('bills') + phoneBillsList(true); overlay = toast(S.lang === 'ar' ? 'رجع الشيك · الفاتورة مفتوحة' : 'Cheque returned · Bill open', '<b>' + t('undo') + '</b>'); }
+    else if (s === 8) { inner = '<div class="muted">' + t('capture') + '</div>'; overlay = phoneSheet(whatPaysBody() + '<div style="text-align:center"><button class="lnk" style="min-height:44px">' + t('itsReceived') + '</button></div>', '', t('recordAsPay')); }
+    else { inner = phoneChipsRow('clear') + (S.empty ? '' : '<div class="sum">' + amt('₪13,600') + ' ' + t('toClearSum') + '</div>') + phoneList(); if (s === 6) overlay = toast(t('toastCleared'), '<b>' + t('undo') + '</b>'); }
+    var off = S.offline ? '<div class="offl banner warn" style="margin:0">' + t('offline') + '</div>' : '';
+    return '<div class="phone" dir="' + (S.lang === 'ar' ? 'rtl' : 'ltr') + '" lang="' + S.lang + '">' + phoneChrome() + off + '<div class="ppg" style="' + (S.offline ? 'top:120px' : '') + '"><h3 style="margin:0 0 8px;font-size:22px">' + (s === 8 ? t('capture') : t('out')) + '</h3>' + inner + '</div>' + (s === 8 ? '' : fbar()) + overlay + '</div>';
+  }
+
+  /* ---------- notes ---------- */
+  var NOTES = {
+    1: 'Method Cheque grows the cheque block under the method row (spring from the row, folds back if another method is chosen; the draft is kept while the pane is open). Portal: drop zone first (existing upload icon), Type it last. Phone: Scan cheque (camera icon, picked for MUT-1444) opens the system scanner. The Receipt slot is the supplier\'s receipt and stays separate.',
+    2: 'The system scanner closes; the shot lands in our tray (lightImpact). Detection runs after capture: the Receipt · Cheque segment cross-fades to Cheque (150 ms, selectionClick). Reading happens in place; amount and date stay editable. Offline: "Reads when online", the photo queues.',
+    3: 'A clean read is one summary line ("From the photo"). Only unsure fields open (Branch: Check this); fields fade in 150 ms, 30 ms stagger (D3 as UI motion). Payee and the rest fold under Details. Toggle Amount differs (Use ₪x) and 3 cheques (+ Next cheque: number +1, due +1 month, "As the last one").',
+    4: 'Paid on the hand-over day; one payment row per cheque with its due date, To clear and its photo (tap opens the viewer). Receipt empty → Needs receipt. Success haptic only here (existing save moment).',
+    5: 'Out › To clear, same component as In › Received › To clear. Today and past due first. The chip hides at 0; the empty state shows only when the last one leaves. Cleared? is the primary button once the due date has passed.',
+    6: 'One tap: the tag turns mint on the press frame, lightImpact, toast with Undo; the row stays with an Undo until the toast ends, then leaves.',
+    7: 'Returned: rose on the press frame, mediumImpact, toast "Bill open again" with Undo and Open. The bill is Open with "Cheque returned · 9 Dec" and Pay. Offline: Returned is disabled (it reverses money).',
+    8: 'From Capture › Scan (MUT-1480): the reader says it is your own cheque. Record as a payment → What does it pay? (that payee\'s open bills, oldest first, then An expense). Pay continues at step 3 with the photo already read.'
+  };
+  var CHANGES = [
+    ['Phone camera is the system document scanner; no custom viewfinder, no live chip. Detection after capture, in our tray (Receipt · Cheque segment).', true],
+    ['Step 3: a clean read is one summary line; only unsure fields open (was: every field listed).', true],
+    ['New step 8: own cheque from Capture → What does it pay? (designed in ux.md, not drawn before).', true],
+    ['New state "3 cheques": folded lines under + Next cheque, total vs what is left.', false],
+    ['To clear chip hidden at 0 (was always shown with its count).', true],
+    ['Cleared? is the primary button once past due; after a tap the row keeps Undo until the toast ends.', false],
+    ['Icons: Scan cheque uses the picked camera (MUT-1444 camera-B); drop zone and Receipt slot use the existing upload icon; no cheque icon on methods.', false],
+    ['Phone targets 44 pt on Pay, Cleared?, Returned and Type it.', false],
+    ['B and C removed from the page.', false]
+  ];
+
+  /* ---------- page ---------- */
+  function seg(group, items) {
+    return '<div class="seg" role="group">' + items.map(function (it) { return '<button data-set="' + group + '" data-val="' + it[0] + '" aria-pressed="' + (String(S[group]) === String(it[0])) + '">' + it[1] + '</button>'; }).join('') + '</div>';
+  }
+  function tog(key, label) { return '<button data-tog="' + key + '" aria-pressed="' + S[key] + '">' + label + '</button>'; }
+  function render() {
+    document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.setAttribute('data-theme', S.theme);
+    var bar = '<div class="bar"><div class="grp"><span>' + t('lang') + '</span>' + seg('lang', [['ar', 'العربية'], ['en', 'English']]) + '</div>' +
+      '<div class="grp"><span>' + t('theme') + '</span>' + seg('theme', [['light', t('light')], ['dark', t('dark')]]) + '</div>' +
+      '<div class="grp"><span>' + t('step') + '</span>' + seg('step', [1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return [i, t('s' + i)]; })) + '</div>' +
+      '<div class="grp"><span>' + t('states') + '</span><div class="seg">' + tog('offline', t('stOffline')) + tog('failed', t('stFailed')) + tog('differ', t('stDiffer')) + tog('multi', t('stMulti')) + tog('empty', t('stEmpty')) + '</div></div></div>';
+    var stage = '<div class="stage"><div class="scroller"><p class="cap">' + t('desk') + '</p>' + deskPage() + '</div><div><p class="cap">' + t('phone') + '</p>' + phonePage() + '</div></div>';
+    var notes = '<div class="notes" dir="ltr" lang="en"><h3>' + t('s' + S.step) + '</h3>' + NOTES[S.step] + '</div>';
+    var ch = '<div class="notes" dir="ltr" lang="en"><h3>Changes since the pick</h3><ul>' + CHANGES.map(function (c) { return '<li>' + c[0] + (c[1] ? ' <span class="tag t-butter">changes what Basel saw</span>' : '') + '</li>'; }).join('') + '</ul></div>';
+    document.getElementById('app').innerHTML = '<h1>' + t('title') + '</h1><p class="sub">' + t('sub') + '</p>' + bar + stage + notes + ch;
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-set],[data-tog],[data-go]') : null;
+    if (!el || el.disabled) return;
+    if (el.hasAttribute('data-set')) { var g = el.getAttribute('data-set'), v = el.getAttribute('data-val'); S[g] = g === 'step' ? Number(v) : v; }
+    else if (el.hasAttribute('data-tog')) { var k = el.getAttribute('data-tog'); S[k] = !S[k]; }
+    else { S.step = Number(el.getAttribute('data-go')); }
+    render();
+  });
+  try { if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) S.theme = 'dark'; } catch (err) { /* sandboxed */ }
+  render();
+})();
+</script>
+</body>
+</html>

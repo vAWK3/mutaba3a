@@ -1,5 +1,6 @@
 import type { DealerType, IssuedDocType } from '../../issuing/types.js';
 import type { DealerRule, JurisdictionPack } from '../pack.js';
+import { dealerTypeOf } from '../../tax-identity/business-type.js';
 
 /**
  * MUT-743 (moved from the portal's and the phone's hard-coded lists): Israel's business types (LICENSED = עוסק מורשה,
@@ -27,11 +28,13 @@ export const IL_DEALER_TYPES: readonly DealerRule[] = [
 
 const BY_VALUE = new Map(IL_DEALER_TYPES.map((d) => [d.value, d]));
 
-export const IL_DEALER: Pick<JurisdictionPack['dealer'], 'types' | 'exemptFromVat' | 'refusal'> = {
+export const IL_DEALER: Pick<JurisdictionPack['dealer'], 'types' | 'exemptFromVat' | 'refusal' | 'vatTypeOf'> = {
   types: IL_DEALER_TYPES,
   exemptFromVat: (dealer) => BY_VALUE.get(dealer)?.exemptFromVat === true,
   refusal: (dealer, docType) =>
     BY_VALUE.get(dealer)?.issues.includes(docType) === false
       ? { reason: 'EXEMPT_DEALER_TAX_INVOICE', message: 'an exempt dealer (עוסק פטור) issues receipts and payment requests, not tax invoices' }
       : null,
+  // MUT-1406 (ADR-474 d2): a partnership (שותפות) issues and files VAT as a licensed dealer.
+  vatTypeOf: dealerTypeOf,
 };

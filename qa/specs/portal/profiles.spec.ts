@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { FIRM, OFFICE_A, OFFICE_B, QA_TERMS_VERSION, QA_USER_ID, customer, malafatFirm, office, type StubOwner, type StubProfile } from '../../support/portal';
 import { FakeApi, apiError, category, receivable, todayInJerusalem, uid } from '../../support/portalApi';
-import { openYou, youRow } from '../../support/you';
+import { youRow, openProfileSheet } from '../../support/you';
 
 /**
  * Hosted profiles (MUT-183): New profile and Manage profiles, both drawers on
@@ -11,7 +11,7 @@ import { openYou, youRow } from '../../support/you';
  */
 
 async function openManage(page: import('@playwright/test').Page) {
-  await openYou(page, 'profiles');
+  await openProfileSheet(page);
   await youRow(page, 'Manage profiles').click();
   await expect(page.getByRole('dialog', { name: 'Profiles' })).toBeVisible();
   await expect(page).toHaveURL(/manageProfiles=true/);
@@ -21,7 +21,7 @@ test('Edit a profile’s name and currency; a change made elsewhere first asks f
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(OFFICE_B, 'Nour Accounting'), malafatFirm()] });
   const pane = page.getByRole('dialog', { name: 'Nour Studio' });
 
-  await step('Open Manage profiles from You › Profiles', async () => {
+  await step('Open Manage profiles from the profile chip’s sheet', async () => {
     await api.open(page, `/p/${OFFICE_A}/clients`);
     await openManage(page);
     const list = page.getByRole('dialog', { name: 'Profiles' });
@@ -68,7 +68,7 @@ test('Edit a profile’s name and currency; a change made elsewhere first asks f
     const list = page.getByRole('dialog', { name: 'Profiles' });
     await expect(page.getByTestId('toast-live')).toHaveText(/Profile saved/);
     await expect(list.getByRole('button', { name: /Nour Design Studio/ })).toContainText('USD');
-    await expect(page.getByRole('link', { name: 'You · Nour Design Studio' })).toBeVisible();
+    await expect(page.locator('#hp-profile-chip')).toContainText('Nour Design Studio');
   });
 });
 
@@ -114,7 +114,7 @@ test('Change a profile’s type: the cards say what each seeds, the confirm coun
   await step('Open Expenses from the note', async () => {
     await page.getByRole('link', { name: 'Open Expenses' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/expenses$`));
-    await expect(page.getByRole('heading', { level: 1, name: 'Spent' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });
@@ -123,9 +123,9 @@ test('New profile: name and type are asked for, the zone can be changed, and the
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
   const drawer = page.getByRole('dialog', { name: 'New profile' });
 
-  await step('Choose + New profile on You › Profiles', async () => {
+  await step('Choose + New profile on the profile chip’s sheet', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
-    await openYou(page, 'profiles');
+    await openProfileSheet(page);
     await youRow(page, '+ New profile').click();
     await expect(drawer).toBeVisible();
     await expect(drawer.getByLabel('Currency')).toHaveValue('ILS');
@@ -156,7 +156,7 @@ test('New profile: name and type are asked for, the zone can be changed, and the
 
   await step('Close and open it again (a slot freed up), then create', async () => {
     await drawer.getByRole('button', { name: 'Cancel' }).click();
-    await openYou(page, 'profiles');
+    await openProfileSheet(page);
     await youRow(page, '+ New profile').click();
     await drawer.getByLabel('Name').fill('Home');
     await drawer.getByRole('radio', { name: /Personal/ }).check();
@@ -169,7 +169,7 @@ test('New profile: name and type are asked for, the zone can be changed, and the
 
   await step('The new profile opens, and the server got exactly what was chosen', async () => {
     await expect(page.getByTestId('toast-live')).toHaveText(/Home is ready/);
-    await expect(page.getByRole('link', { name: 'You · Home' })).toBeVisible();
+    await expect(page.locator('#hp-profile-chip')).toContainText('Home');
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
     const post = api.last('POST', /^\/v1\/profiles$/);
     expect(post?.body).toEqual({ name: 'Home', type: 'PERSONAL', defaultCurrency: 'JOD', timezone: 'Asia/Amman' });
@@ -181,9 +181,9 @@ test('A Malafat-fed profile cannot be edited here, and at the cap New profile sa
   const owned = Array.from({ length: 6 }, (_, i) => office(uid(0x4, i + 1), `Office ${i + 1}`));
   const api = new FakeApi({ profiles: [...owned, malafatFirm()] });
 
-  await step('Open You › Profiles with six owned profiles', async () => {
+  await step('Open the profile chip’s sheet with six owned profiles', async () => {
     await api.open(page, `/p/${owned[0].id}`);
-    await openYou(page, 'profiles');
+    await openProfileSheet(page);
     const newProfile = youRow(page, '+ New profile');
     await expect(newProfile).toHaveAttribute('aria-disabled', 'true');
     await expect(newProfile).toContainText("You've used 6 of 6 profiles");
@@ -269,14 +269,14 @@ test('A co-owner sees the shared profile named for their partner, owns it fully,
   const pane = page.getByRole('dialog', { name: 'Sader & Haddad' });
   const owners = pane.getByRole('region', { name: 'Owners' });
 
-  await step('Open You › Profiles: the shared profile names Basel, beside your own personal profile and nothing of his', async () => {
+  await step('Open the profile chip’s sheet: the shared profile names Basel, beside your own personal profile and nothing of his', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await openYou(page, 'profiles');
-    const rows = page.getByRole('main').locator('.hp-you-box').first().getByRole('button');
-    await expect(rows.filter({ hasText: 'Sader & Haddad' })).toContainText('Business · Shared with Basel Sader');
+    await openProfileSheet(page);
+    const rows = page.getByRole('dialog', { name: 'Profiles' }).locator('.hp-you-box').first().getByRole('button');
+    await expect(rows.filter({ hasText: 'Sader & Haddad' })).toContainText('Co-owned');
     // Each keeps a private personal profile: yours is listed, Basel's never is.
     await expect(rows).toHaveCount(2);
-    await expect(rows.filter({ hasText: /^✓?Personal/ })).toContainText('Personal');
+    await expect(rows.filter({ hasText: 'Personal' })).toContainText('Personal');
     await page.goto(`/p/${OFFICE_A}/payments`);
   });
 
@@ -301,7 +301,8 @@ test('A co-owner sees the shared profile named for their partner, owns it fully,
   await step('Close the drawer and add a received income on the shared profile', async () => {
     await page.getByRole('button', { name: 'Close' }).click();
     // MUT-425: Manage profiles opened over the You page; Payments is where income is added
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
     await page.locator('[data-income-add]').click();
     const drawer = page.getByRole('dialog', { name: 'New income' });
     await expect(drawer.getByRole('radio', { name: 'Received' })).toHaveAttribute('aria-checked', 'true');
@@ -362,8 +363,8 @@ test('A co-owner leaves the open shared profile and lands on their personal prof
     await expect(page.getByTestId('toast-live')).toHaveText('You left Sader & Haddad');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText("This profile isn't available")).toHaveCount(0);
-    await openYou(page, 'profiles');
-    await expect(page.getByRole('main').locator('.hp-you-box').first().getByRole('button').filter({ hasText: 'Sader & Haddad' })).toHaveCount(0);
+    await openProfileSheet(page);
+    await expect(page.getByRole('dialog', { name: 'Profiles' }).locator('.hp-you-box').first().getByRole('button').filter({ hasText: 'Sader & Haddad' })).toHaveCount(0);
   });
 });
 
@@ -372,12 +373,12 @@ test('Someone removed while working on the shared profile lands on their persona
 
   await step('Work on the shared profile’s Clients', async () => {
     await api.open(page, `/p/${OFFICE_A}/clients`);
-    await expect(page.locator('.hp-island-name')).toHaveText('Sader & Haddad');
+    await expect(page.locator('.hp-profile-chip-name')).toHaveText('Sader & Haddad');
   });
 
   await step('Meanwhile Basel removes you; open Expenses', async () => {
     api.removedElsewhere(OFFICE_A);
-    await page.getByRole('link', { name: 'Spent', exact: true }).click();
+    await page.getByRole('link', { name: 'Expenses', exact: true }).click();
   });
 
   await step('The portal moves to the personal profile with a banner naming the shared one; Close dismisses it', async () => {
@@ -441,7 +442,7 @@ test('A co-owner adds a client, records a payment and an expense, and renames th
     await expect(page.getByTestId('toast-live')).toHaveText('Profile saved');
     const patch = api.last('PATCH', new RegExp(`^/v1/profiles/${OFFICE_A}$`));
     expect(patch?.body).toEqual({ name: 'S&H Studio' });
-    await expect(page.locator('.hp-island-name')).toHaveText('S&H Studio');
+    await expect(page.locator('.hp-profile-chip-name')).toHaveText('S&H Studio');
   });
 });
 
@@ -656,5 +657,273 @@ test('The main owner asks the co-owner to take over; the receiver takes over fro
     expect(receiver.calls('POST', new RegExp(`^/v1/owner-invites/${HANDOVER_ID}/accept-handover$`))).toHaveLength(1);
     await expect(owners.getByRole('listitem').filter({ hasText: 'Nour Haddad' })).toContainText('Main owner');
     await expect(owners.getByRole('button', { name: /^Leave/ })).toHaveCount(0);
+  });
+});
+
+test('The owner sets Bills due after 45 days and a new bill defaults to it', { tag: '@portal.profiles.bill-due-days' }, async ({ page, step }) => {
+  const books = { ...office(OFFICE_A, 'Nour Studio'), bills: true };
+  const api = new FakeApi({ profiles: [books] });
+
+  await step('Open a business profile’s edit pane and set Bills due after (days) to 45', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?view=bills&editProfile=${OFFICE_A}`);
+    const pane = page.getByRole('dialog', { name: 'Nour Studio' });
+    await pane.getByLabel('Bills due after (days)').fill('45');
+    await pane.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => api.calls('PATCH', `/v1/profiles/${OFFICE_A}`).length).toBe(1);
+    expect(api.last('PATCH', `/v1/profiles/${OFFICE_A}`)?.body).toMatchObject({ billTermDays: 45 });
+  });
+  await step('Open Add bill on a profile that reads bills', async () => {
+    await page.goto(`/p/${OFFICE_A}/expenses?view=bills&newBill=1`);
+    const drawer = page.getByRole('dialog', { name: 'New bill' });
+    await expect(drawer.getByRole('group', { name: 'Due' }).getByRole('button', { name: '45 days' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+
+/** MUT-1409 (epic MUT-1400): the business type at setup, Later, Business details and the Home card, over the in-memory identity stub. */
+const SAFA = '66666666-6666-4666-8666-666666666666';
+const identityApi = (identity: ConstructorParameters<typeof FakeApi>[0]['identity'] = {}, profiles = [office(OFFICE_A, 'Nour Studio')]) => new FakeApi({ profiles, identity });
+
+async function startNewBusiness(page: import('@playwright/test').Page, api: FakeApi) {
+  const drawer = page.getByRole('dialog', { name: 'New profile' });
+  await api.open(page, `/p/${OFFICE_A}`);
+  await openProfileSheet(page);
+  await youRow(page, '+ New profile').click();
+  await drawer.getByLabel('Name').fill('Safa Garage');
+  await drawer.getByRole('radio', { name: /Business/ }).check();
+  return drawer;
+}
+
+test('A new business profile asks its business type; Create waits for a choice; a company has no track', { tag: '@portal.profiles.profile-create-business-type' }, async ({ page, step }) => {
+  const api = identityApi();
+  let drawer: Awaited<ReturnType<typeof startNewBusiness>>;
+
+  await step('Open New profile, name it, choose Business', async () => {
+    drawer = await startNewBusiness(page, api);
+    await expect(drawer.getByText('Business type')).toBeVisible();
+    await expect(drawer.getByRole('radio', { name: 'Licensed dealer' })).toBeVisible();
+    await expect(drawer.getByRole('radio', { name: 'Nonprofit' })).toBeVisible();
+  });
+  await step('Press Create with no business type', async () => {
+    // Create is aria-disabled until the type is chosen (it still takes the press and refuses it), so Playwright's enabled check is skipped.
+    await drawer.getByRole('button', { name: 'Create profile' }).click({ force: true });
+    expect(api.calls('POST', /^\/v1\/profiles$/)).toHaveLength(0);
+  });
+  await step('Choose Company and press Create', async () => {
+    await drawer.getByRole('radio', { name: 'Company' }).check();
+    await expect(drawer.getByText('Income tax track')).toHaveCount(0);
+    await drawer.getByRole('button', { name: 'Create profile' }).click();
+    await expect(drawer).toHaveCount(0);
+    expect(api.last('POST', /^\/v1\/profiles$/)?.body).toMatchObject({ name: 'Safa Garage', type: 'BUSINESS', taxIdentity: { businessType: 'COMPANY' } });
+  });
+  await step('Open Business details of the new profile', async () => {
+    await openProfileSheet(page);
+    await youRow(page, 'Business details').click();
+    await expect(page.getByRole('dialog', { name: 'Business details' }).getByRole('radio', { name: 'Company' })).toBeChecked();
+  });
+});
+
+test('A licensed dealer must also choose the income tax track at setup', { tag: '@portal.profiles.profile-create-income-tax-track' }, async ({ page, step }) => {
+  const api = identityApi();
+  let drawer: Awaited<ReturnType<typeof startNewBusiness>>;
+
+  await step('Open New profile, name it, choose Business and Licensed dealer', async () => {
+    drawer = await startNewBusiness(page, api);
+    await drawer.getByRole('radio', { name: 'Licensed dealer' }).check();
+    await expect(drawer.getByText('Income tax track')).toBeVisible();
+    await expect(drawer.getByRole('radio', { name: /Regular/ })).not.toBeChecked();
+    await expect(drawer.getByRole('radio', { name: /Small business/ })).not.toBeChecked();
+  });
+  await step('Press Create before the income tax track is chosen', async () => {
+    await drawer.getByRole('button', { name: 'Create profile' }).click({ force: true });
+    expect(api.calls('POST', /^\/v1\/profiles$/)).toHaveLength(0);
+  });
+  await step('Choose Small business and press Create', async () => {
+    await drawer.getByRole('radio', { name: /Small business/ }).check();
+    await drawer.getByRole('button', { name: 'Create profile' }).click();
+    await expect(drawer).toHaveCount(0);
+    expect(api.last('POST', /^\/v1\/profiles$/)?.body).toMatchObject({ taxIdentity: { businessType: 'LICENSED', incomeTaxTrack: 'SMALL_BUSINESS' } });
+  });
+});
+
+test('Later creates the business profile with no answer, and Business details shows no type', { tag: '@portal.profiles.profile-create-later' }, async ({ page, step }) => {
+  const api = identityApi();
+  let drawer: Awaited<ReturnType<typeof startNewBusiness>>;
+
+  await step('Open New profile, name it, choose Business and press Later', async () => {
+    drawer = await startNewBusiness(page, api);
+    await drawer.getByRole('button', { name: 'Later' }).click();
+    await expect(drawer).toHaveCount(0);
+  });
+  await step('The profile is created with no answer and Later follows', async () => {
+    expect(api.last('POST', /^\/v1\/profiles$/)?.body).not.toHaveProperty('taxIdentity');
+    await expect.poll(() => api.calls('POST', /\/tax-identity\/later$/).length).toBe(1);
+    await openProfileSheet(page);
+    await youRow(page, 'Business details').click();
+    await expect(page.getByRole('dialog', { name: 'Business details' }).getByRole('radio', { checked: true })).toHaveCount(0);
+  });
+});
+
+test('The owner adds the company number and withholding file; the ID number is masked until Show, and a wrong one is refused', { tag: '@portal.profiles.business-details-ids' }, async ({ page, step }) => {
+  const api = identityApi({ [SAFA]: { legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', idNumber: '123456782', version: 3 } }, [office(SAFA, 'Safa Garage')]);
+  const details = page.getByRole('dialog', { name: 'Business details' });
+
+  await step('Open the profile chip’s sheet and choose Business details', async () => {
+    await api.open(page, `/p/${SAFA}`);
+    await openProfileSheet(page);
+    await youRow(page, 'Business details').click();
+    await expect(details.getByLabel('Legal name')).toHaveValue('Safa Garage Ltd');
+    await expect(details.getByText('•••••6782')).toBeVisible();
+    await expect(details.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+  await step('Type a withholding file and press Save', async () => {
+    await details.getByLabel('Withholding file').fill('912345678');
+    await details.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => api.calls('PUT', `/v1/profiles/${SAFA}/tax-identity`).length).toBe(1);
+    expect(api.last('PUT', `/v1/profiles/${SAFA}/tax-identity`)?.body).toEqual({ withholdingFileNumber: '912345678' });
+    expect(api.last('PUT', `/v1/profiles/${SAFA}/tax-identity`)?.headers['if-match']).toBe('3');
+  });
+  await step('Press Show on the ID number and type a wrong number', async () => {
+    await details.getByRole('button', { name: 'Show' }).click();
+    await expect(details.getByLabel('ID number (ת.ז.)')).toHaveValue('123456782');
+    await details.getByLabel('ID number (ת.ז.)').fill('123456789');
+    await expect(details.getByText('Not a valid ID number')).toBeVisible();
+    await details.getByRole('button', { name: 'Save' }).click();
+    expect(api.calls('PUT', `/v1/profiles/${SAFA}/tax-identity`)).toHaveLength(1);
+  });
+});
+
+test('A field the accountant changed is labelled until the owner opens Business details', { tag: '@portal.profiles.business-details-changed-by-accountant' }, async ({ page, step }) => {
+  const api = identityApi({ [SAFA]: { legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', withholdingFileNumber: '912345678', changedByAccountant: ['withholdingFileNumber'], version: 2 } }, [office(SAFA, 'Safa Garage')]);
+  const details = page.getByRole('dialog', { name: 'Business details' });
+
+  await step('Open Business details after the accountant changed the withholding file', async () => {
+    await api.open(page, `/p/${SAFA}?businessDetails=${SAFA}`);
+    await expect(details.getByText('Changed by your accountant')).toHaveCount(1);
+    await expect.poll(() => api.calls('POST', `/v1/profiles/${SAFA}/tax-identity/seen`).length).toBe(1);
+  });
+  await step('Close it and open it again', async () => {
+    await details.getByRole('button', { name: 'Close' }).click();
+    await openProfileSheet(page);
+    await youRow(page, 'Business details').click();
+    await expect(details.getByLabel('Withholding file')).toHaveValue('912345678');
+    await expect(details.getByText('Changed by your accountant')).toHaveCount(0);
+  });
+});
+
+test('An existing business profile with no business type gets one Home card; Later ends it', { tag: '@portal.profiles.business-type-prompt' }, async ({ page, step }) => {
+  const api = identityApi({}, [office(SAFA, 'Safa Garage')]);
+  const card = page.getByRole('region', { name: 'Business type' });
+
+  await step('Open Home of a business profile that has never answered', async () => {
+    await api.open(page, `/p/${SAFA}`);
+    await expect(card).toContainText('Safa Garage');
+    await expect(card.getByRole('radio', { name: 'Licensed dealer' })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Later' })).toBeVisible();
+  });
+  await step('Choose Licensed dealer, then Regular, and save', async () => {
+    await card.getByRole('radio', { name: 'Licensed dealer' }).check();
+    await card.getByRole('radio', { name: /Regular/ }).check();
+    await card.getByRole('button', { name: 'Save' }).click();
+    await expect(card).toHaveCount(0);
+    expect(api.last('PUT', `/v1/profiles/${SAFA}/tax-identity`)?.body).toEqual({ businessType: 'LICENSED', incomeTaxTrack: 'REGULAR' });
+  });
+});
+
+/**
+ * MUT-1578 (ADR-488, BUSINESS_DETAILS on): Business details › Bank transfer, and the transfer question in New profile.
+ * The in-memory API keeps the one printed account's number and clears it when the mark moves.
+ */
+const hapoalim = { id: 'a0000000-0000-4000-8000-0000000000a1', kind: 'BANK' as const, label: null, tail: '4417', bankCode: '12', isDefault: true, onDocuments: true, branchCode: '532', accountNumber: '284417', holderName: 'Safa Garage' };
+const leumi = { id: 'a0000000-0000-4000-8000-0000000000a2', kind: 'BANK' as const, label: null, tail: '4417', bankCode: '10' };
+const transferApi = (extra: ConstructorParameters<typeof FakeApi>[0] = {}, profile: Partial<StubProfile> = { customersPayByTransfer: true }) =>
+  new FakeApi({ profiles: [{ ...office(SAFA, 'Safa Garage'), ...profile }], identity: { [SAFA]: { legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', version: 1 } }, businessDetails: true, ...extra });
+async function openTransfer(page: import('@playwright/test').Page, api: FakeApi) {
+  await api.open(page, `/p/${SAFA}`);
+  await openProfileSheet(page);
+  await youRow(page, 'Business details').click();
+  return page.getByRole('dialog', { name: 'Business details' }).getByRole('region', { name: 'Bank transfer' });
+}
+
+test('Moving the print mark to another account asks its number, says what the old one keeps, and re-orders the rows', { tag: '@portal.profiles.business-details-transfer-edit' }, async ({ page, step }) => {
+  const api = transferApi({ paymentAccounts: [hapoalim, leumi] });
+  let group: Awaited<ReturnType<typeof openTransfer>>;
+  await step('Open Business details: the printed account in full, the other by bank and last 4', async () => {
+    group = await openTransfer(page, api);
+    await expect(group.getByText('532 · 284417')).toBeVisible();
+    await expect(group.getByText('Prints on invoices')).toBeVisible();
+    await expect(group.getByText('••4417')).toBeVisible();
+  });
+  await step('Press Print on invoices on the other account', async () => {
+    await group.getByRole('button', { name: 'Print on invoices' }).click();
+    await expect(group.getByText('Only the last 4 digits of Hapoalim ••4417 will be kept.')).toBeVisible();
+  });
+  await step('Type branch 610 and account 554418: the number must end in 4417', async () => {
+    await group.getByLabel('Branch').fill('610');
+    await group.getByLabel('Account number').fill('554418');
+    await group.getByRole('button', { name: 'Print on invoices' }).last().click();
+    await expect(group.getByText('Must end in 4417')).toBeVisible();
+  });
+  await step('Correct it to 554417 and press Print on invoices', async () => {
+    await group.getByLabel('Account number').fill('554417');
+    await group.getByRole('button', { name: 'Print on invoices' }).last().click();
+    await expect.poll(() => api.calls('PATCH', /^\/v1\/payment-accounts\//).length).toBe(1);
+    expect(api.last('PATCH', /^\/v1\/payment-accounts\//)?.body).toMatchObject({ onDocuments: true, branchCode: '610', accountNumber: '554417' });
+    await expect(group.getByText('610 · 554417')).toBeVisible();
+    await expect(group.getByText('284417')).toHaveCount(0);
+  });
+});
+
+test('Answering No in Business details hides the account rows', { tag: '@portal.profiles.business-details-transfer-no' }, async ({ page, step }) => {
+  const api = transferApi({ paymentAccounts: [hapoalim] });
+  let group: Awaited<ReturnType<typeof openTransfer>>;
+  await step('Open Business details: the printed account shows', async () => {
+    group = await openTransfer(page, api);
+    await expect(group.getByText('532 · 284417')).toBeVisible();
+  });
+  await step('Press No', async () => {
+    await group.getByRole('button', { name: 'No' }).click();
+    await expect.poll(() => api.calls('PATCH', new RegExp(`^/v1/profiles/${SAFA}$`)).length).toBe(1);
+    expect(api.last('PATCH', new RegExp(`^/v1/profiles/${SAFA}$`))?.body).toEqual({ customersPayByTransfer: false });
+    await expect(group.getByText('532 · 284417')).toHaveCount(0);
+    await expect(group.getByRole('button', { name: '+ Add account' })).toHaveCount(0);
+  });
+});
+
+test('A profile with old bank text and no account gets a Review row that prefills the form', { tag: '@portal.profiles.business-details-legacy-review' }, async ({ page, step }) => {
+  const api = transferApi({ invoicing: 'ready', issuerBankDetails: 'Bank Hapoalim 12-532-284417' });
+  let group: Awaited<ReturnType<typeof openTransfer>>;
+  await step('Open Business details: the row names the old text with Review', async () => {
+    group = await openTransfer(page, api);
+    await expect(group.getByText('From invoice settings')).toBeVisible();
+  });
+  await step('Press Review: the bank, branch and number are prefilled', async () => {
+    await group.getByRole('button', { name: 'Review' }).click();
+    await expect(group.getByLabel('Bank', { exact: true })).toHaveValue('12');
+    await expect(group.getByLabel('Branch')).toHaveValue('532');
+    await expect(group.getByLabel('Account number')).toHaveValue('284417');
+  });
+  await step('Press Add: the printed account is created', async () => {
+    await group.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect.poll(() => api.calls('POST', /^\/v1\/payment-accounts$/).length).toBe(1);
+    expect(api.last('POST', /^\/v1\/payment-accounts$/)?.body).toMatchObject({ onDocuments: true, bankCode: '12', accountNumber: '284417' });
+  });
+});
+
+test('A new business profile asks «Do customers pay you by transfer?» and sends the answer with the one create', { tag: '@portal.profiles.create-business-transfer' }, async ({ page, step }) => {
+  const api = transferApi({}, {});
+  let drawer: Awaited<ReturnType<typeof startNewBusiness>>;
+  await step('Open New profile, name it and choose Business', async () => {
+    drawer = await startNewBusiness(page, api);
+    await expect(drawer.getByText('Do customers pay you by transfer?')).toBeVisible();
+  });
+  await step('Answer Yes, pick Hapoalim 12, branch 532, account 284417 and press Create profile', async () => {
+    await drawer.getByRole('radio', { name: 'Yes' }).check();
+    await drawer.getByLabel('Bank', { exact: true }).selectOption('12');
+    await drawer.getByLabel('Branch').fill('532');
+    await drawer.getByLabel('Account number').fill('284417');
+    await drawer.getByRole('button', { name: 'Create profile' }).click();
+    await expect(drawer).toHaveCount(0);
+    expect(api.last('POST', /^\/v1\/profiles$/)?.body).toMatchObject({ type: 'BUSINESS', customersPayByTransfer: true, transferAccount: { bankCode: '12', branchCode: '532', accountNumber: '284417' } });
   });
 });

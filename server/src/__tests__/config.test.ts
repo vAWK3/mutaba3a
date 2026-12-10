@@ -1030,3 +1030,18 @@ describe('loadConfig — moments learning (MUT-1230, ADR-445)', () => {
     expect(() => loadConfig({ ...base, MOMENTS_LEARNING: 'yes' })).toThrow(ConfigError);
   });
 });
+
+describe('loadConfig — support AI drafts (MUT-1244, ADR-471)', () => {
+  it('off by default, with Sonnet as the model', () => {
+    const config = loadConfig(base);
+    expect(config.SUPPORT_AI_DRAFTS_ENABLED).toBe(false);
+    expect(config.SUPPORT_AI_MODEL).toBe('claude-sonnet-5-5');
+  });
+
+  it('on needs the provider’s key or project, independent of RECEIPT_AI', () => {
+    expect(() => loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true' })).toThrow(/RECEIPT_AI_ANTHROPIC_API_KEY: SUPPORT_AI_DRAFTS_ENABLED/);
+    expect(loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_ANTHROPIC_API_KEY: 'sk-ant-api03-ZZ' }).SUPPORT_AI_DRAFTS_ENABLED).toBe(true);
+    expect(() => loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_PROVIDER: 'vertex' })).toThrow(/VERTEX_PROJECT: SUPPORT_AI_DRAFTS_ENABLED/);
+    expect(loadConfig({ ...base, SUPPORT_AI_DRAFTS_ENABLED: 'true', RECEIPT_AI_PROVIDER: 'vertex', VERTEX_PROJECT: 'p' }).RECEIPT_AI).toBe(false);
+  });
+});

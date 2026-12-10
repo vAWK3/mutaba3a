@@ -26,7 +26,7 @@ export interface LadderFacts {
 }
 
 /** Features a person can already be using (`usedWhen`). */
-export const USED_FEATURES = ['scan', 'bankTexts', 'portal', 'accountantAccess', 'widgets'] as const;
+export const USED_FEATURES = ['scan', 'bankTexts', 'portal', 'accountantAccess', 'widgets', 'malafat', 'coOwners', 'taxAuthority', 'claude', 'invoicing'] as const;
 export type UsedFeature = (typeof USED_FEATURES)[number];
 
 export interface LadderCondition {

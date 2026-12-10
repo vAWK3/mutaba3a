@@ -8,7 +8,7 @@ import { useLanguage, useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { api, ApiError, apiErrorReason, type IssueSetupLinkResponse, type OperatorAccount, type SignupReview } from '../../api/client';
 import { CopyField } from '../../components/CopyField';
-import { AlertIcon, InfoIcon } from '../../components/Icons';
+import { ErrorIcon, InfoIcon } from '../../../components/icons/generated';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { RowButton, RowGroup } from '../../components/YouRows';
@@ -148,7 +148,7 @@ function StatusBanner({ account }: { account: OperatorAccount }) {
 function Banner({ tone, text, alert = false }: { tone: 'info' | 'warning' | 'error'; text: ReactNode; alert?: boolean }) {
   return (
     <div className={`hp-banner hp-banner-${tone}`} role={alert ? 'alert' : 'status'}>
-      {tone === 'info' ? <InfoIcon /> : <AlertIcon />}
+      {tone === 'info' ? <InfoIcon className="hp-banner-icon" /> : <ErrorIcon className="hp-banner-icon" />}
       <span>{text}</span>
     </div>
   );

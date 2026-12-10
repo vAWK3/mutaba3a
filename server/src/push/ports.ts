@@ -9,7 +9,13 @@ import type { PushPlatform } from '../repositories/ports.js';
  * MUT-1215 (ADR-440): `pilot_end` = the pilot ends in N days (7 or 1 day stage); `data.stage` says which; a tap opens Billing.
  * MUT-1251: `test` = the operator's test push (`push:test`), one fixed line.
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'pilot_end' | 'test';
+/** MUT-1355: `accountant_trial`, the end of an after-pilot trial an accountant gave (vars.days: 1–3 before, 0 = it ended). */
+/**
+ * MUT-1374 (ADR-476): `support_alert` = to an operator's own devices: a P1 thread, or a reply close to or past its time
+ * (`vars.stage` 0 = P1, 1 = due soon, 2 = late; `vars.category` = the index in SUPPORT_CATEGORIES). `support_reply` = a staff
+ * reply to the person (MUT-1463: sent beside the reply mail, for an account requester; `vars.category` = the index, `data.threadId`; never the reply text). Neither carries a message's text.
+ */
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'test';
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
 export interface PushRequest {

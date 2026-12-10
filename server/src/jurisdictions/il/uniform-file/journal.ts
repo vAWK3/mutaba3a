@@ -1,3 +1,4 @@
+import type { PaymentMethod } from '../../../repositories/ports.js';
 import type { DealerType } from '../../../issuing/types.js';
 import { IL_DOC_TYPE_CODES as CODES } from '../documents.js';
 import {
@@ -60,7 +61,7 @@ export interface UniformFileExpense {
 
 export interface JournalRefund {
   amountMinor: bigint;
-  method: 'CASH' | 'BANK';
+  method: PaymentMethod;
 }
 
 export interface JournalInput {
@@ -92,7 +93,8 @@ const EXPENSE_LABEL = 'הוצאה';
 const DETAILS_WIDTH = 50;
 const BASE_CURRENCY = 'ILS';
 
-const money = (method: 'CASH' | 'BANK' | undefined): BookAccount => (method === 'CASH' ? CASH : BANK);
+// MUT-1448: card and cheque money lands in the bank (until the ledger epic MUT-1277 gives them clearing accounts).
+const money = (method: PaymentMethod | undefined): BookAccount => (method === 'CASH' ? CASH : BANK);
 
 /** `total` split in proportion to `weights` by largest remainder: the parts always add up to `total` (as compose's). */
 function spreadBy(total: bigint, weights: bigint[]): bigint[] {
@@ -147,7 +149,7 @@ function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: 
     customers.add(customer);
     lines.push({ account: customer, side, minor });
   };
-  const moneyLine = (side: Side, minor: bigint, method: 'CASH' | 'BANK' | undefined) => {
+  const moneyLine = (side: Side, minor: bigint, method: PaymentMethod | undefined) => {
     const account = money(method);
     accounts.set(account.key, account);
     lines.push({ account: account.key, side, minor });

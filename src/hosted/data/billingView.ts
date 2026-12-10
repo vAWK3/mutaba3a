@@ -1,7 +1,7 @@
 import type { Schemas } from '../api/client';
 import type { BillingEntitlement, BillingOffer, BillingOverview, BillingPlan, BillingYearlySwitch } from '../api/client';
 import type { Language } from '../../lib/i18n/types';
-import { formatInstant, todayInZone } from '../format/dates';
+import { daysUntil, formatInstant, todayInZone, TRIAL_TIMEZONE } from '../format/dates';
 import { billingPilotEndedOf, billingPilotOf, PILOT_LAST_DAYS } from './pilot';
 
 /**
@@ -40,8 +40,13 @@ export type BillingPanel =
    * `thenStarter`: Starter is on, so the end lands on it (else read-only, which the panel doesn't spell out).
    */
   | { kind: 'pilot'; endsAt: string; daysLeft: number; lastDays: boolean; thenStarter: boolean }
+  /**
+   * MUT-1353 (ADR-469): a free trial the accountant gave after the pilot (GET /v1/billing `accountantTrial`): the plan,
+   * its last day, who gave it, and the days left (butter in the last 3). Subscribe is the action.
+   */
+  | { kind: 'accountantTrial'; plan: string; lastDay: string; daysLeft: number; lastDays: boolean; from: string | null }
   /** MUT-753 (ADR-330): the pilot ended lately; `onStarter`: the person landed on Starter, else read-only. */
-  | { kind: 'pilotEnded'; endedAt: string; onStarter: boolean }
+  | { kind: 'pilotEnded'; endedAt: string; onStarter: boolean; /** MUT-1106 (PILOT_END): the 7-day grace, the grant's tier kept until `graceEndsAt`. */ grace?: { endsAt: string } }
   | { kind: 'none' };
 
 export interface BillingView {
@@ -89,7 +94,7 @@ export function isSellable(billing: Pick<BillingOverview, 'configured' | 'catalo
 
 export function billingViewOf(billing: BillingOverview, profiles: readonly BillingProfile[], now: Date): BillingView {
   const fromSubscription = billing.subscription ? subscriptionPanel(billing.subscription, now) : null;
-  const { panel, action } = fromSubscription ?? pilotPanel(billing, now) ?? pilotEndedPanel(billing, profilePanel(profiles, billing, now));
+  const { panel, action } = fromSubscription ?? pilotPanel(billing, now) ?? accountantTrialPanel(billing, now) ?? pilotEndedPanel(billing, profilePanel(profiles, billing, now));
   return { panel, action, openSoon: action === 'subscribe' && !isSellable(billing) };
 }
 
@@ -98,7 +103,28 @@ function pilotPanel(billing: BillingOverview, now: Date): { panel: BillingPanel;
   const pilot = billingPilotOf(billing);
   if (!pilot) return null;
   const left = daysLeft(pilot.endsAt, now);
-  return { panel: { kind: 'pilot', endsAt: pilot.endsAt, daysLeft: left, lastDays: left <= PILOT_LAST_DAYS, thenStarter: billing.starter != null }, action: null };
+  // MUT-1106 (PILOT_END on: `stage` is present): the tester may choose a plan from the panel; otherwise no Subscribe inside the pilot.
+  return { panel: { kind: 'pilot', endsAt: pilot.endsAt, daysLeft: left, lastDays: left <= PILOT_LAST_DAYS, thenStarter: billing.starter != null }, action: pilot.stage !== undefined && pilot.stage !== null ? 'subscribe' : null };
+}
+
+/** MUT-1353: GET /v1/billing `accountantTrial`, typed (the generated union carries `unknown` for the null branch). */
+export type AccountantTrial = { plan: string; startDay: string; lastDay: string; endsAt: string; givenBy: { name: string } | null };
+
+export function accountantTrialOf(billing: Partial<Pick<BillingOverview, 'accountantTrial'>> | null | undefined): AccountantTrial | null {
+  const trial = billing?.accountantTrial as AccountantTrial | null | undefined;
+  return trial && typeof trial === 'object' && typeof trial.lastDay === 'string' ? trial : null;
+}
+
+/** MUT-1353: the client's chip turns butter this close to the trial's last day. */
+export const ACCOUNTANT_TRIAL_LAST_DAYS = 3;
+
+/** MUT-1353 (ADR-469): an after-pilot trial from the accountant, with Subscribe (nothing is charged until they choose). */
+function accountantTrialPanel(billing: BillingOverview, now: Date): { panel: BillingPanel; action: BillingAction | null } | null {
+  const trial = accountantTrialOf(billing);
+  if (!trial) return null;
+  const left = daysUntil(todayInZone(TRIAL_TIMEZONE, now), trial.lastDay);
+  if (left < 0) return null;
+  return { panel: { kind: 'accountantTrial', plan: trial.plan, lastDay: trial.lastDay, daysLeft: left, lastDays: left <= ACCOUNTANT_TRIAL_LAST_DAYS, from: trial.givenBy?.name ?? null }, action: 'subscribe' };
 }
 
 /** MUT-753 (ADR-330): after the pilot, Starter (or read-only, keeping its Subscribe) says "Pilot ended" first. */
@@ -106,6 +132,8 @@ const ENDED_OVER: ReadonlySet<BillingPanel['kind']> = new Set(['starter', 'none'
 
 function pilotEndedPanel(billing: BillingOverview, from: { panel: BillingPanel; action: BillingAction | null }): { panel: BillingPanel; action: BillingAction | null } {
   const ended = billingPilotEndedOf(billing);
+  // MUT-1106: in the grace the grant's tier is still active, so the panel would read "covered"; it says the pilot ended and offers a plan.
+  if (ended?.stage === 'grace' && ended.graceEndsAt) return { panel: { kind: 'pilotEnded', endedAt: ended.endedAt, onStarter: false, grace: { endsAt: ended.graceEndsAt } }, action: 'subscribe' };
   if (!ended || !ENDED_OVER.has(from.panel.kind)) return from;
   return { panel: { kind: 'pilotEnded', endedAt: ended.endedAt, onStarter: from.panel.kind === 'starter' }, action: from.action };
 }

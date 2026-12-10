@@ -61,6 +61,17 @@ features:
       - Hebrew opens /he/help/tax-authority right to left; the invoice page's /he address stays noindex and offers Arabic and English
       - The page's head carries one Article and one BreadcrumbList as JSON-LD and no FAQ or HowTo markup
       - The Create an account click is counted once as landing_cta_clicked with from help and help_page howto (no slug)
+  - id: promoted-guide-pages
+    title: Every promoted guide is a how-to page on the website, in Arabic and English, with its steps and art (MUT-672)
+    tier: secondary
+    tickets: [MUT-672, MUT-1375, MUT-1376, MUT-1377, MUT-1378, MUT-1379, MUT-1380, MUT-1381, MUT-1382, MUT-1383, MUT-680, MUT-681]
+    steps:
+      - With JavaScript off, open each promoted guide's /help address in Arabic
+      - Open the same address under /en/help
+    expect:
+      - Each page answers 200 and shows its title, the one-sentence lead and one list item per step, each step with its art
+      - Arabic reads right to left; the English page shows the English title and the same steps
+      - The guide is in the help index
   - id: allocation-cluster
     title: The allocation number cluster reads from the explainer to the how-to, with the threshold dated and attributed, in Arabic, English and Hebrew (MUT-695)
     tier: secondary

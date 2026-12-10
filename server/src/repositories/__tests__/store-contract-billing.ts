@@ -196,6 +196,64 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect(await store.billing.listGrants({ userId: user.id })).toEqual([]);
     });
 
+    it('MUT-1352: a trial names its giver, needs an expiry, and the giver must exist', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const { user: accountant } = await store.users.create(userInput());
+      const base = { userId: user.id, organizationId: null, tier: 'SOLO' as const, reason: 'accountant trial 30d', grantedBy: 'accountant', at: at(1), audit: [] };
+      const trial = await store.billing.createGrant({ id: randomUUID(), ...base, expiresAt: at(30), givenByUserId: accountant.id });
+      expect(trial).toMatchObject({ givenByUserId: accountant.id, cohort: null, referredByUserId: null });
+      await expect(store.billing.createGrant({ id: randomUUID(), ...base, expiresAt: null, givenByUserId: accountant.id })).rejects.toThrow(/TRIAL_NEEDS_EXPIRY/);
+      await expect(store.billing.createGrant({ id: randomUUID(), ...base, expiresAt: at(30), givenByUserId: randomUUID() })).rejects.toThrow();
+      const plain = await store.billing.createGrant({ id: randomUUID(), ...base, expiresAt: null });
+      expect(plain.givenByUserId).toBeNull();
+    });
+
+    it('MUT-1352: replaceGrant swaps a live trial of the same giver in one write; otherwise gone and nothing written', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const { user: accountant } = await store.users.create(userInput());
+      const { user: another } = await store.users.create(userInput());
+      const base = { userId: user.id, organizationId: null, tier: 'BUSINESS' as const, reason: 'accountant trial 60d', grantedBy: 'accountant', audit: [] };
+      const first = await store.billing.createGrant({ id: randomUUID(), ...base, at: at(1), expiresAt: at(60), cohort: 'accountant', referredByUserId: accountant.id, givenByUserId: accountant.id });
+      const next = { id: randomUUID(), ...base, at: at(5), expiresAt: at(90), cohort: 'accountant', referredByUserId: accountant.id, givenByUserId: accountant.id };
+      // Another accountant cannot replace it.
+      expect(await store.billing.replaceGrant(first.id, { ...next, givenByUserId: another.id, referredByUserId: another.id })).toEqual({ kind: 'gone' });
+      const replaced = await store.billing.replaceGrant(first.id, next);
+      expect(replaced).toMatchObject({ kind: 'replaced', grant: { id: next.id, expiresAt: at(90), givenByUserId: accountant.id } });
+      expect((await store.billing.getGrant(first.id))?.revokedAt).toEqual(at(5));
+      // The old one is revoked now: a second change racing on it writes nothing.
+      expect(await store.billing.replaceGrant(first.id, { ...next, id: randomUUID() })).toEqual({ kind: 'gone' });
+      // An expired trial is gone too.
+      expect(await store.billing.replaceGrant(next.id, { ...next, id: randomUUID(), at: at(91) })).toEqual({ kind: 'gone' });
+      expect((await store.billing.listGrants({ userId: user.id, activeAt: at(6) })).map((g) => g.id)).toEqual([next.id]);
+    });
+
+    it('MUT-1352: replaceGrant writes nothing when the new grant is refused', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const { user: accountant } = await store.users.create(userInput());
+      const base = { userId: user.id, organizationId: null, tier: 'SOLO' as const, reason: 'accountant trial 30d', grantedBy: 'accountant', audit: [], givenByUserId: accountant.id };
+      const first = await store.billing.createGrant({ id: randomUUID(), ...base, at: at(1), expiresAt: at(30) });
+      await expect(store.billing.replaceGrant(first.id, { id: randomUUID(), ...base, at: at(2), expiresAt: at(20), referredByUserId: accountant.id })).rejects.toThrow(/REFERRAL_NEEDS_PILOT/);
+      expect((await store.billing.getGrant(first.id))?.revokedAt).toBeNull();
+    });
+
+    it('MUT-1352: grantsOfUsers reads every own grant of these people, revoked and ended ones too', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const { user: other, personalOrganization } = await store.users.create(userInput());
+      const { user: third } = await store.users.create(userInput());
+      const base = { organizationId: null, tier: 'BUSINESS' as const, reason: 'x', grantedBy: 'admin', audit: [] };
+      const a = await store.billing.createGrant({ id: randomUUID(), userId: user.id, ...base, at: at(1), expiresAt: at(2) });
+      const b = await store.billing.createGrant({ id: randomUUID(), userId: other.id, ...base, at: at(1), expiresAt: null });
+      await store.billing.revokeGrant(b.id, at(3), []);
+      await store.billing.createGrant({ id: randomUUID(), userId: null, ...base, organizationId: personalOrganization.id, at: at(1), expiresAt: null });
+      await store.billing.createGrant({ id: randomUUID(), userId: third.id, ...base, at: at(1), expiresAt: null });
+      expect((await store.billing.grantsOfUsers([user.id, other.id])).map((g) => g.id).sort()).toEqual([a.id, b.id].sort());
+      expect(await store.billing.grantsOfUsers([])).toEqual([]);
+    });
+
     it('MUT-752: hasLivePilot: a live pilot grant only (not plain, revoked, expired, or another person’s)', async () => {
       const store = await makeStore();
       const { user } = await store.users.create(userInput());

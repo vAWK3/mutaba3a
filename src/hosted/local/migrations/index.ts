@@ -1,5 +1,5 @@
 import { CURRENT_STORE_SNAPSHOT_VERSION, type LocalSnapshotMaps } from '../../../../server/src/repositories/memory.js';
-import type { CreditRecord, CustomerRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, IntegrationRecord, MembershipRecord, Organization, PaymentRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
+import type { CreditRecord, CustomerRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, IntegrationRecord, MembershipRecord, Organization, PaymentAccountRecord, PaymentAccountTransferFields, PaymentRecord, ProjectRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
 import { backfillReceivableNumbers } from '../../../../server/src/payments/numbering.js';
 
 /**
@@ -339,6 +339,32 @@ function addOccurredTime(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, exps: new Map([...exps].map(([id, e]) => [id, { ...e, occurredTime: null }])) } };
 }
 
+/**
+ * MUT-1456 (ADR-475), 29 → 30: a project gains informational dates and notes, none on a device yet: null. (The groups →
+ * projects step comes with the projects_v2 data migration, branch feature/mut-1456-projects-full.)
+ */
+export function addProjectFields(snapshot: StoredSnapshot): StoredSnapshot {
+  const projs = snapshot.maps.projs as Map<string, Omit<ProjectRecord, 'startOn' | 'endOn' | 'notes'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, projs: new Map([...projs].map(([id, p]) => [id, { ...p, startOn: null, endOn: null, notes: null }])) } };
+}
+
+/**
+ * MUT-1472 (ADR-482), 30 → 31: a profile's cards and bank accounts, none on a device yet: an empty `paymentAccounts`
+ * map. Expenses and payments name one with an optional `paymentAccountId`, absent on older records (reads none).
+ */
+export function addPaymentAccounts(snapshot: StoredSnapshot): StoredSnapshot {
+  return { ...snapshot, maps: { ...snapshot.maps, paymentAccounts: new Map() } };
+}
+
+/**
+ * MUT-1606 (ADR-488), 31 → 32: a bank account may carry transfer details and be the one printed on invoices; none is
+ * yet on a device: every field null, nothing printed.
+ */
+export function addTransferDetails(snapshot: StoredSnapshot): StoredSnapshot {
+  const accounts = snapshot.maps.paymentAccounts as Map<string, Omit<PaymentAccountRecord, keyof PaymentAccountTransferFields | 'onDocuments'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, paymentAccounts: new Map([...accounts].map(([id, a]) => [id, { ...a, bankName: null, branchCode: null, accountNumber: null, holderName: null, iban: null, onDocuments: false }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -402,6 +428,9 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 26, to: 27, migrate: addPhone },
   { from: 27, to: 28, migrate: addSignedUpVia },
   { from: 28, to: 29, migrate: addOccurredTime },
+  { from: 29, to: 30, migrate: addProjectFields },
+  { from: 30, to: 31, migrate: addPaymentAccounts },
+  { from: 31, to: 32, migrate: addTransferDetails },
 ];
 
 /**

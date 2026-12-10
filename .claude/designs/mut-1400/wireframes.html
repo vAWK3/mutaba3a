@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1400 Wireframes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Noto+Sans+Hebrew:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface-2:#F4F2FB;--line:#E6E2ED;--text:#392F4B;--muted:#564E68;--placeholder:#8C849C;
+  --accent:#795DBA;--accent-solid:#5E439E;--accent-text:#5E439E;--on-accent:#FDF8F0;--focus:#866EC5;
+  --lav:#E0D7FF;--lav-ink:#4D387E;--mint:#BAEBD4;--mint-ink:#00513E;--butter:#F6E8B3;--butter-ink:#67450A;--rose:#FFCED5;--rose-ink:#742B35;
+  --overlay:rgba(34,27,45,.32);--shadow:0 12px 40px rgba(57,47,75,.16);
+  --font:"IBM Plex Sans Arabic","Noto Sans Hebrew",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--text:#F4EEE4;--muted:#BAB3C8;--placeholder:#8F879E;
+    --accent:#BCA9F7;--accent-solid:#C8B7FF;--accent-text:#C8B7FF;--on-accent:#2B1F3F;--focus:#B39EF2;
+    --lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--butter:#57451E;--butter-ink:#F0DE99;--rose:#62313A;--rose-ink:#FFC2CB;
+    --overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--text:#F4EEE4;--muted:#BAB3C8;--placeholder:#8F879E;
+  --accent:#BCA9F7;--accent-solid:#C8B7FF;--accent-text:#C8B7FF;--on-accent:#2B1F3F;--focus:#B39EF2;
+  --lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--butter:#57451E;--butter-ink:#F0DE99;--rose:#62313A;--rose-ink:#FFC2CB;
+  --overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 var(--font);overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1500px;margin:0 auto;padding:16px}
+.bar{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.bar h1{font-size:18px;margin:0 12px 0 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:6px 14px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);font-weight:700}
+.seg-label{font-size:13px;color:var(--muted);margin-inline-end:4px}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 20px;margin:16px 0}
+.thesis h2{margin:0 0 6px;font-size:20px}
+.thesis dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:8px 0 0;font-size:14px}
+.thesis dt{color:var(--muted)}
+.thesis dd{margin:0}
+.rec{display:inline-block;background:var(--mint);color:var(--mint-ink);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;margin-inline-start:8px}
+h2.sec{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:28px 0 10px}
+.scroller{overflow-x:auto;padding-bottom:8px}
+.frame{border:1px solid var(--line);border-radius:14px;background:var(--bg);position:relative;overflow:hidden}
+.desk-frame{width:1280px;height:800px}
+.ipad-frame{width:1180px;height:820px;border-radius:28px;border:10px solid #1d1726}
+.phones{display:flex;gap:24px;flex-wrap:nowrap}
+.phone-col{flex:0 0 auto}
+.phone-col h3{font-size:13px;color:var(--muted);margin:0 0 6px;font-weight:500}
+.phone-frame{width:390px;height:844px;border-radius:44px;border:10px solid #1d1726}
+.ph-notch{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;font-weight:700}
+.ph-body{position:absolute;inset:44px 0 0 0;overflow:auto;padding:0 16px 96px}
+.ph-sheet{position:absolute;inset:60px 0 0 0;background:var(--surface);border-radius:18px 18px 0 0;box-shadow:var(--shadow);display:flex;flex-direction:column;z-index:5}
+.ph-sheet-body{flex:1;overflow:auto;padding:12px 16px 16px}
+.ph-sheet-foot{border-top:1px solid var(--line);padding:12px 16px 28px;display:flex;gap:8px;background:var(--bg)}
+.ph-sheet-foot .btn{flex:1}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:8px auto}
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:4}
+/* portal chrome */
+.chrome{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 20px}
+.chip-prof{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:#E89960;display:inline-block}
+.pill{display:inline-flex;gap:2px;padding:4px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.pill span{padding:8px 14px;border-radius:999px;font-size:14px}
+.pill span.on{background:var(--lav);color:var(--lav-ink)}
+.you{width:44px;height:44px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-weight:700;border:1px solid var(--line)}
+.main{padding:8px 32px;height:calc(100% - 118px);overflow:auto;position:relative}
+.ptitle{font-size:28px;font-weight:700;margin:6px 0 12px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.search{display:flex;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:44px;min-width:320px}
+.search input{border:0;background:transparent;outline:none;flex:1;min-height:42px}
+.search input::placeholder{color:var(--placeholder)}
+.search.big{min-height:52px;font-size:18px;border-radius:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.fchip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;font-size:14px}
+.fchip[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:700}
+table.t{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:15px}
+.t th{font-size:13px;color:var(--muted);font-weight:500;text-align:start;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.t td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.t tr:last-child td{border-bottom:0}
+.t tr.click{cursor:pointer}
+.t tr.click:hover td,.t tr.sel td{background:var(--surface-2)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+bdi.num,.f .v bdi[dir="ltr"]{white-space:nowrap}
+.no{font-family:var(--mono);font-weight:500;background:var(--surface-2);border-radius:8px;padding:2px 8px;display:inline-block;min-width:44px;text-align:center}
+.no.empty{color:var(--muted)}
+.sub{font-size:13px;color:var(--muted)}
+.matched{display:inline-flex;gap:4px;align-items:center;font-size:12px;background:var(--lav);color:var(--lav-ink);border-radius:999px;padding:1px 8px;margin-top:2px}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:500;white-space:nowrap}
+.b-ok{background:var(--mint);color:var(--mint-ink)}
+.b-warn{background:var(--butter);color:var(--butter-ink)}
+.b-none{background:var(--surface-2);color:var(--muted)}
+.b-err{background:var(--rose);color:var(--rose-ink)}
+.b-info{background:var(--lav);color:var(--lav-ink)}
+.btn{border:1px solid transparent;border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .08s}
+.btn:active{transform:scale(.97)}
+.btn-p{background:var(--accent-solid);color:var(--on-accent)}
+.btn-s{background:var(--surface);border-color:var(--line)}
+.btn-g{background:transparent;color:var(--accent-text)}
+.btn-sm{min-height:36px;padding:0 10px;font-size:14px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.link{background:none;border:0;color:var(--accent-text);cursor:pointer;padding:0 4px;min-height:32px;font-size:14px}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);box-shadow:var(--shadow);display:flex;flex-direction:column;z-index:10;animation:din .22s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes din{from{transform:translateX(30px);opacity:.4}to{transform:none;opacity:1}}
+[dir="rtl"] .drawer{animation-name:dinr}
+@keyframes dinr{from{transform:translateX(-30px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.drawer{animation:none}.btn{transition:none}}
+.d-head{display:flex;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}
+.d-head h3{margin:0;font-size:17px;flex:1}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:transparent;cursor:pointer;font-size:20px;color:var(--muted)}
+.d-body{flex:1;overflow:auto;padding:16px 20px}
+.d-foot{border-top:1px solid var(--line);background:var(--bg);padding:12px 20px;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.card-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.card-name{font-size:20px;font-weight:700;line-height:1.3}
+.big-no{font-family:var(--mono);font-size:22px;font-weight:500;background:var(--surface-2);border-radius:12px;padding:6px 12px;min-width:72px;text-align:center}
+.grp{border:1px solid var(--line);border-radius:14px;background:var(--surface);margin:12px 0;overflow:hidden}
+.grp h4{margin:0;padding:8px 14px;font-size:13px;color:var(--muted);font-weight:500;background:var(--surface-2);display:flex;align-items:center;gap:6px}
+.f{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line);min-height:48px}
+.f:first-of-type{border-top:0}
+.f .k{flex:0 0 42%;font-size:14px;color:var(--muted)}
+.f .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.f input,.f select,.f textarea{width:100%;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);padding:6px 10px}
+.f.changed .k::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--butter-ink);margin-inline-start:6px;vertical-align:middle}
+.was{font-size:12px;color:var(--muted);text-decoration:line-through}
+.copy{border:0;background:transparent;color:var(--accent-text);cursor:pointer;min-height:36px;min-width:44px;font-size:13px}
+.stamp{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mint-ink);background:var(--mint);border-radius:10px;padding:6px 10px;margin:8px 0}
+.note{width:100%;min-height:72px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);padding:8px 10px;resize:vertical}
+.ph{display:flex;align-items:center;justify-content:center;text-align:center;border:1.5px dashed var(--accent);color:var(--accent-text);border-radius:12px;font-size:12px;padding:8px;background:color-mix(in srgb,var(--lav) 40%,transparent)}
+.banner{border-radius:12px;padding:10px 14px;margin:8px 0;font-size:14px;display:flex;gap:8px;align-items:center}
+.banner.err{background:var(--rose);color:var(--rose-ink)}
+.banner.info{background:var(--lav);color:var(--lav-ink)}
+.banner.warn{background:var(--butter);color:var(--butter-ink)}
+.toast{position:absolute;bottom:20px;inset-inline-start:20px;background:var(--text);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:30;font-size:14px;box-shadow:var(--shadow)}
+.toast .link{color:var(--lav)}
+.opt{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);min-height:48px;cursor:pointer;background:var(--surface)}
+.opt:first-child{border-top:0}
+.opt .r{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:0 0 auto}
+.opt[aria-checked="true"] .r{border:6px solid var(--accent-solid)}
+.opt[aria-checked="true"]{background:var(--surface-2)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:12px;min-height:96px;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:start}
+.tile[aria-pressed="true"]{border:2px solid var(--accent-solid);background:var(--surface-2)}
+.tile .ph{min-height:40px;font-size:10px;padding:4px}
+.segc{display:flex;background:var(--surface-2);border-radius:12px;padding:3px;gap:3px}
+.segc button{flex:1;border:0;background:transparent;border-radius:10px;min-height:40px;cursor:pointer}
+.segc button[aria-pressed="true"]{background:var(--surface);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.lbl{font-size:14px;color:var(--muted);margin:14px 0 6px;display:block}
+.inp{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);padding:8px 12px}
+.ferr{color:var(--rose-ink);font-size:13px;margin-top:4px}
+.panes{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;height:100%}
+.pane{background:var(--surface);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.pane-cap{font-size:12px;color:var(--muted);padding:8px 14px;border-bottom:1px solid var(--line);background:var(--bg)}
+.pane-body{flex:1;overflow:auto;padding:14px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 32px;margin-top:-4px}
+.tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;border-bottom:3px solid transparent;min-height:44px}
+.tabs button[aria-selected="true"]{border-color:var(--accent);color:var(--accent-text);font-weight:700}
+.ft{font-size:12px;color:var(--muted)}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line);min-height:56px;cursor:pointer}
+.li:first-child{border-top:0}
+.li.sel{background:var(--surface-2)}
+.li-main{flex:1;min-width:0}
+.li-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.queue{background:var(--butter);color:var(--butter-ink);border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:10px;margin:12px 0}
+.queue strong{flex:1}
+.queue .btn{background:var(--butter-ink);color:var(--butter)}
+.progress{height:4px;background:var(--surface-2);border-radius:2px;overflow:hidden;margin:6px 0 12px}
+.progress i{display:block;height:100%;background:var(--accent)}
+.split{display:grid;grid-template-columns:400px 1fr;gap:20px;height:calc(100% - 70px)}
+.split>div{overflow:auto}
+.detail{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 20px;position:relative}
+.doc{display:grid;grid-template-columns:1fr 340px;gap:20px}
+.pdf{background:#fff;color:#222;border-radius:8px;border:1px solid var(--line);min-height:420px;padding:20px;font-size:12px}
+.pdf .ln{height:8px;background:#e8e6ee;border-radius:4px;margin:8px 0}
+.facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:14px;margin:12px 0}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0}
+.menu{position:absolute;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);min-width:260px;z-index:20;overflow:hidden}
+.menu button{display:flex;width:100%;align-items:center;gap:8px;border:0;background:none;padding:12px 14px;min-height:48px;cursor:pointer;text-align:start;border-top:1px solid var(--line)}
+.menu button:first-child{border-top:0}
+.menu button[disabled]{color:var(--muted);cursor:not-allowed}
+.sw{width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;border:0;cursor:pointer;flex:0 0 auto}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:inset-inline-start .15s}
+.sw[aria-checked="true"]{background:var(--accent-solid)}
+.sw[aria-checked="true"]::after{inset-inline-start:21px}
+.exp td{background:var(--surface-2)}
+.expgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 24px}
+.kv{display:flex;flex-direction:column;padding:6px 0}
+.kv .k{font-size:12px;color:var(--muted)}
+.cellbtn{border:1px dashed transparent;background:none;cursor:pointer;border-radius:8px;padding:2px 6px;min-height:32px}
+.cellbtn:hover{border-color:var(--line)}
+.cellsel{min-height:32px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);padding:2px 6px;font-size:14px}
+.cellin{width:70px;min-height:32px;border:1px solid var(--accent);border-radius:8px;background:var(--surface-2);padding:2px 6px;font-family:var(--mono)}
+.ipad-body{display:grid;grid-template-columns:1fr 340px;height:100%}
+.ipad-body.noinsp{grid-template-columns:1fr}
+.ipad-main{overflow:auto;padding:16px 20px}
+.ipad-insp{border-inline-start:1px solid var(--line);background:var(--surface);overflow:auto;padding:14px 16px;position:relative}
+.offbar{background:var(--butter);color:var(--butter-ink);font-size:13px;text-align:center;padding:4px}
+.mt0{margin-top:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.icon-i{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--surface-2);color:var(--muted);font-size:11px;cursor:help}
+.lock{font-size:12px}
+.note-pane{font-size:13px;color:var(--muted);margin-top:16px}
+@media (max-width:700px){.bar h1{width:100%}}
+
+.chg{display:inline-flex;align-items:center;gap:4px;font-size:12px;background:var(--butter);color:var(--butter-ink);border-radius:999px;padding:1px 8px;margin-inline-start:6px;white-space:nowrap}
+.cdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--butter-ink);margin-inline-end:6px;vertical-align:middle}
+td.hit,.hit{background:color-mix(in srgb,var(--lav) 70%,transparent)!important;border-radius:6px}
+.full-head{display:flex;align-items:flex-start;gap:16px;margin:4px 0 8px}
+.back{background:none;border:0;color:var(--accent-text);cursor:pointer;min-height:44px;padding:0;font-size:15px}
+.notice{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+.notice .ic{width:32px;height:32px;border-radius:8px;background:var(--lav);display:grid;place-items:center;color:var(--lav-ink);flex:0 0 auto}
+.drawer .d-foot .btn{flex:1}
+@media (prefers-reduced-motion: reduce){.drawer{animation:dfade .15s}@keyframes dfade{from{opacity:0}to{opacity:1}}}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="wrap" id="app"></div>
+<script>
+(function () {
+  'use strict';
+
+  function sget(k, d) { try { var v = window.localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function sset(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* sandboxed viewer */ } }
+
+  /* ---------- copy deck (ar / en / he) ---------- */
+  var T = {
+    ar: {
+      desk: 'دفاتر العملاء', search: 'اسم، رقم، هوية أو هاتف',
+      colNo: 'رقم', colClient: 'العميل', colType: 'النوع', colReg: 'الهوية / الشركة', colWh: 'ملف الخصومات', colPhone: 'الهاتف',
+      clientNo: 'رقم العميل', legalName: 'الاسم القانوني', tradeName: 'الاسم التجاري', businessType: 'نوع المصلحة', track: 'مسار ضريبة الدخل',
+      companyNo: 'رقم الشركة (ח.פ.)', idNo: 'رقم الهوية', wh: 'ملف الخصومات', vatFile: 'ملف ضريبة القيمة المضافة', diffVat: 'ملف ضريبة مختلف',
+      owner: 'المالك', phone: 'الهاتف', email: 'البريد الإلكتروني', address: 'العنوان', notes: 'ملاحظاتك', onlyYou: 'لك وحدك',
+      reg: 'التسجيل', contact: 'التواصل', copy: 'نسخ', copied: 'نُسخ', edit: 'تعديل', cancel: 'إلغاء', save: 'حفظ', close: 'إغلاق', full: 'التفاصيل كاملة', back: 'دفاتر العملاء',
+      changedByClient: 'غيّره العميل', changedByAcc: 'غيّره المحاسب', changedNotice: 'تغيّر {field} · {name}',
+      LICENSED: 'مشتغل مرخّص', EXEMPT: 'مشتغل معفى', COMPANY: 'شركة', PARTNERSHIP: 'شراكة', NONPROFIT: 'جمعية', REGULAR: 'عادي', SMALL: 'صاحب مصلحة صغيرة',
+      noResult: 'لا دفتر يطابق «{q}».', lookingUp: 'نبحث برقم الهوية…', emptyDesk: 'لا عملاء بعد', unreachable: 'تعذّر الوصول.', retry: 'أعد المحاولة', offline: 'غير متصل',
+      taken: 'الرقم {n} مستخدم', invalid: 'رقم غير صحيح', notSaved: 'لم يُحفَظ.',
+      newProfile: 'ملف جديد', name: 'الاسم', personal: 'شخصي', business: 'أعمال', later: 'لاحقًا', create: 'إنشاء', home: 'الرئيسية',
+      bizDetails: 'تفاصيل المصلحة', setupDone: 'تمّ إنشاء {name}', bcFinding: 'نوع المصلحة غير محدد', set: 'حدّد',
+      details: 'التفاصيل', idOrCompany: 'رقم الهوية أو الشركة', sendEmail: 'أرسل بالبريد', download: 'تحميل', send: 'أرسل', to: 'إلى',
+      consent: 'وافق على استلام المستندات بالبريد', sent: 'أُرسلت', notSent: 'لم تُرسَل. حاول مجددًا.', noEmailYet: 'لا بريد بعد',
+      doc: 'فاتورة ضريبية/إيصال 1042', customer: 'الزبون', date: 'التاريخ', total: 'المجموع',
+      documents: 'المستندات', clients: 'العملاء', income: 'الدخل', spent: 'المصاريف', accountantOffice: 'مكتب سهى خطيب'
+    },
+    en: {
+      desk: 'Client books', search: 'Name, number, ID or phone',
+      colNo: 'No.', colClient: 'Client', colType: 'Type', colReg: 'ID / Company no.', colWh: 'Withholding file', colPhone: 'Phone',
+      clientNo: 'Client no.', legalName: 'Legal name', tradeName: 'Trade name', businessType: 'Business type', track: 'Income tax track',
+      companyNo: 'Company number (ח.פ.)', idNo: 'ID number', wh: 'Withholding file', vatFile: 'VAT file', diffVat: 'Different VAT file',
+      owner: 'Owner', phone: 'Phone', email: 'Email', address: 'Address', notes: 'Your notes', onlyYou: 'Only you',
+      reg: 'Registration', contact: 'Contact', copy: 'Copy', copied: 'Copied', edit: 'Edit', cancel: 'Cancel', save: 'Save', close: 'Close', full: 'Full details', back: 'Client books',
+      changedByClient: 'Changed by the client', changedByAcc: 'Changed by your accountant', changedNotice: '{field} changed · {name}',
+      LICENSED: 'Licensed dealer', EXEMPT: 'Exempt dealer', COMPANY: 'Company', PARTNERSHIP: 'Partnership', NONPROFIT: 'Nonprofit', REGULAR: 'Regular', SMALL: 'Small business',
+      noResult: 'No client book matches “{q}”.', lookingUp: 'Looking up ID…', emptyDesk: 'No clients yet', unreachable: 'Couldn’t reach MTB3A.', retry: 'Retry', offline: 'Offline',
+      taken: '{n} is taken', invalid: 'Not a valid number', notSaved: 'Not saved.',
+      newProfile: 'New profile', name: 'Name', personal: 'Personal', business: 'Business', later: 'Later', create: 'Create', home: 'Home',
+      bizDetails: 'Business details', setupDone: '{name} created', bcFinding: 'Business type not set', set: 'Set',
+      details: 'Details', idOrCompany: 'ID or company number', sendEmail: 'Send by email', download: 'Download', send: 'Send', to: 'To',
+      consent: 'Agreed to get documents by email', sent: 'Sent', notSent: 'Not sent. Try again.', noEmailYet: 'No email yet',
+      doc: 'Tax invoice/receipt 1042', customer: 'Customer', date: 'Date', total: 'Total',
+      documents: 'Documents', clients: 'Clients', income: 'Income', spent: 'Spent', accountantOffice: 'Suha Khatib office'
+    },
+    he: {
+      desk: 'כרטסות לקוחות', search: 'שם, מספר, ת.ז. או טלפון',
+      colNo: 'מס׳', colClient: 'לקוח', colType: 'סוג', colReg: 'ת.ז. / ח.פ.', colWh: 'תיק ניכויים', colPhone: 'טלפון',
+      clientNo: 'מס׳ לקוח', legalName: 'שם משפטי', tradeName: 'שם מסחרי', businessType: 'סוג העסק', track: 'מסלול מס הכנסה',
+      companyNo: 'ח.פ.', idNo: 'מספר זהות', wh: 'תיק ניכויים', vatFile: 'תיק מע״מ', diffVat: 'תיק מע״מ שונה',
+      owner: 'בעלים', phone: 'טלפון', email: 'דוא״ל', address: 'כתובת', notes: 'ההערות שלך', onlyYou: 'רק לך',
+      reg: 'רישום', contact: 'קשר', copy: 'העתקה', copied: 'הועתק', edit: 'עריכה', cancel: 'ביטול', save: 'שמירה', close: 'סגירה', full: 'כל הפרטים', back: 'כרטסות לקוחות',
+      changedByClient: 'שונה ע״י הלקוח', changedByAcc: 'שונה ע״י רואה החשבון', changedNotice: '{field} שונה · {name}',
+      LICENSED: 'עוסק מורשה', EXEMPT: 'עוסק פטור', COMPANY: 'חברה', PARTNERSHIP: 'שותפות', NONPROFIT: 'עמותה', REGULAR: 'רגיל', SMALL: 'בעל עסק זעיר',
+      noResult: 'אין כרטסת שמתאימה ל-“{q}”.', lookingUp: 'מחפש ת.ז.…', emptyDesk: 'אין לקוחות עדיין', unreachable: 'אין גישה ל-MTB3A.', retry: 'ניסיון חוזר', offline: 'אין חיבור',
+      taken: 'המספר {n} תפוס', invalid: 'מספר לא תקין', notSaved: 'לא נשמר.',
+      newProfile: 'פרופיל חדש', name: 'שם', personal: 'אישי', business: 'עסקי', later: 'אחר כך', create: 'יצירה', home: 'בית',
+      bizDetails: 'פרטי העסק', setupDone: '{name} נוצר', bcFinding: 'סוג העסק לא הוגדר', set: 'הגדרה',
+      details: 'פרטים', idOrCompany: 'ת.ז. או ח.פ.', sendEmail: 'שליחה במייל', download: 'הורדה', send: 'שליחה', to: 'אל',
+      consent: 'הסכים לקבל מסמכים במייל', sent: 'נשלח', notSent: 'לא נשלח. נסו שוב.', noEmailYet: 'אין דוא״ל עדיין',
+      doc: 'חשבונית מס/קבלה 1042', customer: 'לקוח', date: 'תאריך', total: 'סה״כ',
+      documents: 'מסמכים', clients: 'לקוחות', income: 'הכנסות', spent: 'הוצאות', accountantOffice: 'משרד סוהא ח׳טיב'
+    }
+  };
+  var ACC = { ar: 'سهى خطيب', en: 'Suha Khatib', he: 'סוהא ח׳טיב' };
+  var MONTHS = {
+    ar: ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'],
+    en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    he: ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳']
+  };
+  var TYPES = ['LICENSED', 'EXEMPT', 'COMPANY', 'PARTNERSHIP', 'NONPROFIT'];
+  var RANGE = { COMPANY: 100, LICENSED: 200, EXEMPT: 300, PARTNERSHIP: 400, NONPROFIT: 500 };
+
+  /* names as people typed them; every ID / company number passes the check digit */
+  function seed() {
+    return [
+      { id: 'c1', no: 101, name: 'نصّار للمقاولات م.ض.', trade: 'נסאר קבלנות', type: 'COMPANY', reg: '518089032', wh: '942933946', owner: 'أمير نصّار', phone: '052-6418827', email: 'office@nassar-build.co.il' },
+      { id: 'c2', no: 102, name: 'أبو شحادة للتجارة والتوزيع م.ض.', trade: '', type: 'COMPANY', reg: '513700583', wh: '938599479', owner: 'سامر أبو شحادة', phone: '054-7730192', email: 'samer@abushhadeh.com', changed: { legalName: 1 }, note: 'يدفع آخر الشهر. يفضّل واتساب.' },
+      { id: 'c3', no: 103, name: 'Galil Tech Solutions Ltd', trade: 'גליל טק', type: 'COMPANY', reg: '518510813', wh: '949192090', owner: 'Rami Haddad', phone: '04-6012233', email: 'finance@galiltech.io' },
+      { id: 'c4', no: 201, name: 'محمود دراوشة', trade: 'كراج الصفا', type: 'LICENSED', track: 'REGULAR', reg: '203439922', wh: '937833820', owner: 'محمود دراوشة', phone: '050-8817264', email: 'alsafa.garage@gmail.com' },
+      { id: 'c5', no: 202, name: 'רונית לוי', trade: 'סטודיו רונית', type: 'LICENSED', track: 'REGULAR', reg: '035201078', wh: '', owner: 'רונית לוי', phone: '052-3390415', email: 'ronit@studio-ronit.co.il' },
+      { id: 'c6', no: 203, name: 'يوسف زعبي', trade: 'زعبي للكهرباء', type: 'LICENSED', track: 'SMALL', reg: '303890578', wh: '', owner: 'يوسف زعبي', phone: '053-2208819', email: 'zoabi.elec@gmail.com', changed: { type: 1 } },
+      { id: 'c7', no: 301, name: 'ريم حداد', trade: 'Reem Design', type: 'EXEMPT', track: 'SMALL', reg: '318581857', wh: '', owner: 'ريم حداد', phone: '054-9921730', email: 'hello@reemdesign.co' },
+      { id: 'c8', no: 302, name: 'אבי כהן', trade: '', type: 'EXEMPT', track: 'SMALL', reg: '025772641', wh: '', owner: 'אבי כהן', phone: '058-7711402', email: 'avi.cohen.photo@gmail.com' },
+      { id: 'c9', no: 401, name: 'مطعم البيت – شراكة', trade: 'מסעדת אל-בית', type: 'PARTNERSHIP', reg: '559806005', wh: '945051712', owner: 'خالد عثامنة', phone: '04-6563120', email: 'albeit.rest@gmail.com' },
+      { id: 'c10', no: 501, name: 'جمعية الأمل للثقافة', trade: '', type: 'NONPROFIT', reg: '584963706', wh: '', owner: 'هالة سليمان', phone: '04-9871155', email: 'alamal.culture@gmail.com' },
+      { id: 'c11', no: null, name: 'سلمى عودة', trade: 'حلويات سلمى', type: null, reg: '', wh: '', owner: 'سلمى عودة', phone: '052-4419087', email: 'salma.sweets@gmail.com' }
+    ];
+  }
+
+  var S = { lang: sget('mut1400.lang', 'ar'), theme: sget('mut1400.theme', 'light'), mode: 'normal', portalTab: 'desk', clients: seed(), ui: {} };
+  function freshUi() {
+    return { q: '', open: null, full: null, editing: false, draft: null, err: false, copied: null,
+      setup: { name: 'كراج الصفا', kind: 'BUSINESS', type: null, done: false, later: false }, prompt: { type: null, done: false, later: false },
+      cust: { email: '', consent: false, consentSaved: false, sent: null, asking: false, err: false } };
+  }
+  function ui(f) { if (!S.ui[f]) S.ui[f] = freshUi(); return S.ui[f]; }
+
+  /* ---------- helpers ---------- */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function t(k, v) { var s = (T[S.lang] && T[S.lang][k]) || T.en[k] || k; if (v) Object.keys(v).forEach(function (n) { s = s.split('{' + n + '}').join(v[n]); }); return s; }
+  function te(k, v) { return esc(t(k, v)); }
+  function ltr(s) { return '<bdi dir="ltr" class="num">' + esc(s) + '</bdi>'; }
+  function auto(s) { return '<bdi dir="auto">' + esc(s) + '</bdi>'; }
+  function mask(s) { return s ? '••••' + s.slice(-4) : ''; }
+  var individual = function (type) { return type === 'LICENSED' || type === 'EXEMPT'; };
+  function companyReg(c) { return c.type && !individual(c.type); }
+  function regLabel(type) { return type && !individual(type) ? t('companyNo') : t('idNo'); }
+  function checkOk(s) { if (!/^\d{5,9}$/.test(s)) return false; s = ('000000000' + s).slice(-9); var tot = 0; for (var i = 0; i < 9; i++) { var d = +s[i] * ((i % 2) + 1); if (d > 9) d -= 9; tot += d; } return tot % 10 === 0; }
+  function byId(id) { for (var i = 0; i < S.clients.length; i++) if (S.clients[i].id === id) return S.clients[i]; return null; }
+  function nextFree(type) { if (!type) return null; var used = {}; S.clients.forEach(function (c) { if (c.no) used[c.no] = 1; }); for (var n = RANGE[type] + 1; n < RANGE[type] + 100; n++) if (!used[n]) return n; return null; }
+  function fold(s) {
+    return String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+      .replace(/ך/g, 'כ').replace(/ם/g, 'מ').replace(/ן/g, 'נ').replace(/ף/g, 'פ').replace(/ץ/g, 'צ').replace(/[״׳"'.\-–]/g, '')
+      .replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 1632); }).replace(/\s+/g, ' ').trim();
+  }
+  function digits(s) { return String(s || '').replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 1632); }).replace(/\D/g, ''); }
+  /* which field matched: columns get highlighted, other fields get a chip */
+  function matchOf(c, q) {
+    if (!q.trim()) return { field: null };
+    var dq = digits(q), fq = fold(q);
+    if (dq && dq.length === fq.replace(/\s/g, '').length) {
+      if (c.no && String(c.no).indexOf(dq) === 0) return { field: 'no' };
+      if (dq.length >= 3 && c.reg && companyReg(c) && c.reg.indexOf(dq) >= 0) return { field: 'reg' };
+      if (c.reg && !companyReg(c) && dq.length >= 3 && dq.length <= 4 && c.reg.slice(-4).indexOf(dq) === 0) return { field: 'reg' };
+      if (c.reg && !companyReg(c) && dq.length === 9 && c.reg === dq) return { field: 'reg' };
+      if (dq.length >= 3 && c.wh && c.wh.indexOf(dq) >= 0) return { field: 'wh' };
+      if (dq.length >= 3 && digits(c.phone).indexOf(dq) >= 0) return { field: 'phone' };
+      return null;
+    }
+    if (fold(c.name).indexOf(fq) >= 0) return { field: 'name' };
+    if (c.trade && fold(c.trade).indexOf(fq) >= 0) return { field: 'trade' };
+    if (fold(c.owner).indexOf(fq) >= 0) return { field: 'owner', chip: t('owner') + ' · ' + c.owner };
+    if (c.email.toLowerCase().indexOf(q.trim().toLowerCase()) >= 0) return { field: 'email', chip: c.email };
+    return null;
+  }
+  function rowsFor(f) {
+    var u = ui(f), out = [];
+    if (S.mode === 'empty' || S.mode === 'error') return out;
+    S.clients.forEach(function (c) { var m = matchOf(c, u.q); if (m) out.push({ c: c, m: m }); });
+    out.sort(function (a, b) { return (a.c.no || 999) - (b.c.no || 999); });
+    return out;
+  }
+  function hit(m, field) { return m && m.field === field ? ' hit' : ''; }
+  function chg(c, field) { return c.changed && c.changed[field]; }
+  function cdot(c, field) { return chg(c, field) ? '<span class="cdot" role="img" aria-label="' + te('changedByClient') + '" title="' + te('changedByClient') + '"></span>' : ''; }
+  function copyBtn(f, key, val) { var done = ui(f).copied === key; return '<button class="copy" data-act="copy" data-frame="' + f + '" data-v="' + key + '" aria-label="' + te('copy') + ' ' + esc(val) + '">' + (done ? '✓ ' + te('copied') : te('copy')) + '</button>'; }
+  function noCell(c) { return c.no ? '<span class="no">' + c.no + '</span>' : '<span class="no empty">—</span>'; }
+
+  /* ---------- shared desk pieces ---------- */
+  function searchBox(f) { return '<label class="search"><span aria-hidden="true">⌕</span><span class="vh">' + te('search') + '</span><input data-in="q" data-frame="' + f + '" value="' + esc(ui(f).q) + '" placeholder="' + te('search') + '" inputmode="search"></label>'; }
+  function deskState() {
+    if (S.mode === 'error') return '<div class="banner err" role="alert">⚠ ' + te('unreachable') + ' <button class="link" data-act="mode" data-v="normal">' + te('retry') + '</button></div>';
+    if (S.mode === 'empty') return '<div style="text-align:center;padding:48px 0"><div class="ph" style="width:160px;height:160px;margin:0 auto 12px">[D? still: empty desk, existing art]</div><strong>' + te('emptyDesk') + '</strong></div>';
+    return '';
+  }
+  function noMatch(f) { var q = ui(f).q, d = digits(q); return '<p class="sub">' + (d.length === 9 && checkOk(d) ? (S.mode === 'offline' ? te('offline') : te('lookingUp')) : te('noResult', { q: q })) + '</p>'; }
+  function table(f, rows, sel) {
+    var h = '<table class="t"><thead><tr><th>' + te('colNo') + '</th><th>' + te('colClient') + '</th><th>' + te('colType') + '</th><th>' + te('colReg') + '</th><th>' + te('colWh') + '</th><th>' + te('colPhone') + '</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var c = r.c, m = r.m;
+      h += '<tr class="click' + (sel === c.id ? ' sel' : '') + '" data-act="open" data-frame="' + f + '" data-id="' + c.id + '" tabindex="0">' +
+        '<td class="' + hit(m, 'no') + '">' + noCell(c) + '</td>' +
+        '<td class="' + hit(m, 'name') + hit(m, 'trade') + '"><div>' + cdot(c, 'legalName') + auto(c.name) + '</div>' + (c.trade ? '<div class="sub">' + auto(c.trade) + '</div>' : '') + (m.chip ? '<div><span class="matched">' + auto(m.chip) + '</span></div>' : '') + '</td>' +
+        '<td>' + cdot(c, 'type') + (c.type ? te(c.type) : '—') + '</td>' +
+        '<td class="' + hit(m, 'reg') + '">' + (c.reg ? ltr(companyReg(c) ? c.reg : mask(c.reg)) : '—') + '</td>' +
+        '<td class="' + hit(m, 'wh') + '">' + (c.wh ? ltr(c.wh) : '—') + '</td>' +
+        '<td class="' + hit(m, 'phone') + '">' + ltr(c.phone) + '</td></tr>';
+    });
+    return h + '</tbody></table>';
+  }
+  /* key info: what the accountant acts on, read-only, with copy */
+  function keyInfo(f, c) {
+    var h = '<div class="card-head"><div class="grow"><div class="card-name">' + auto(c.name) + '</div>' + (c.trade ? '<div class="sub">' + auto(c.trade) + '</div>' : '') + '</div><div style="text-align:center"><div class="sub">' + te('clientNo') + '</div><div class="big-no">' + (c.no || '—') + '</div></div></div>';
+    h += '<div class="grp">';
+    h += '<div class="f"><span class="k">' + te('businessType') + (chg(c, 'type') ? '<span class="chg">' + te('changedByClient') + '</span>' : '') + '</span><span class="v">' + (c.type ? te(c.type) : '—') + '</span></div>';
+    if (c.reg) h += '<div class="f"><span class="k">' + esc(regLabel(c.type)) + '</span><span class="v">' + ltr(c.reg) + '</span>' + copyBtn(f, c.id + 'reg', c.reg) + '</div>';
+    if (c.wh) h += '<div class="f"><span class="k">' + te('wh') + '</span><span class="v">' + ltr(c.wh) + '</span>' + copyBtn(f, c.id + 'wh', c.wh) + '</div>';
+    h += '<div class="f"><span class="k">' + te('phone') + '</span><span class="v"><a href="#" data-act="noop" style="color:inherit">' + ltr(c.phone) + '</a></span>' + copyBtn(f, c.id + 'ph', c.phone) + '</div>';
+    h += '<div class="f"><span class="k">' + te('email') + '</span><span class="v"><bdi dir="ltr">' + esc(c.email) + '</bdi></span>' + copyBtn(f, c.id + 'em', c.email) + '</div>';
+    if (chg(c, 'legalName')) h += '<div class="f"><span class="k">' + te('legalName') + '<span class="chg">' + te('changedByClient') + '</span></span><span class="v">' + auto(c.name) + '</span></div>';
+    return h + '</div>';
+  }
+  function fullBtn(f, c) { return '<button class="btn btn-p" data-act="full" data-frame="' + f + '" data-id="' + c.id + '">' + te('full') + '</button>'; }
+
+  /* full details: the one place where editing lives */
+  function draftOf(f, c) {
+    var u = ui(f);
+    if (!u.draft || u.draft.id !== c.id) u.draft = { id: c.id, name: c.name, trade: c.trade, type: c.type, track: c.track || (c.type === 'EXEMPT' ? 'SMALL' : 'REGULAR'), reg: c.reg, wh: c.wh, vat: c.vat || '', showVat: !!c.vat, no: c.no ? String(c.no) : '' };
+    return u.draft;
+  }
+  function frow(c, key, label, val, edit, copy) {
+    return '<div class="f"><span class="k">' + esc(label) + (!edit && chg(c, key) ? '<span class="chg">' + te('changedByClient') + '</span>' : '') + '</span>' + (edit || ('<span class="v">' + val + '</span>' + (copy || ''))) + '</div>';
+  }
+  function input(f, k, val, ltrDir) { return '<span class="v"><input data-in="' + k + '" data-frame="' + f + '" value="' + esc(val) + '" dir="' + (ltrDir ? 'ltr' : 'auto') + '"' + (ltrDir ? ' inputmode="numeric"' : '') + '></span>'; }
+  function fullDetails(f, c) {
+    var u = ui(f), ed = u.editing, d = ed ? draftOf(f, c) : null, type = ed ? d.type : c.type, h = '';
+    h += '<button class="back" data-act="back" data-frame="' + f + '">‹ ' + te('back') + '</button>';
+    h += '<div class="full-head"><div class="grow"><div class="ptitle" style="margin:0">' + auto(c.name) + '</div>' + (c.trade ? '<div class="sub">' + auto(c.trade) + '</div>' : '') + '</div>';
+    if (ed) {
+      var taken = d.no && S.clients.some(function (o) { return o.no === +d.no && o.id !== c.id; });
+      h += '<div style="width:120px"><span class="sub">' + te('clientNo') + '</span><input class="inp num" data-in="dno" data-frame="' + f + '" value="' + esc(d.no) + '" dir="ltr" inputmode="numeric">' + (taken ? '<div class="ferr">' + te('taken', { n: d.no }) + '</div>' : '') + '</div>';
+    } else h += '<div style="text-align:center"><div class="sub">' + te('clientNo') + '</div><div class="big-no">' + (c.no || '—') + '</div></div><button class="btn btn-s" data-act="edit" data-frame="' + f + '">' + te('edit') + '</button>';
+    h += '</div>';
+    if (u.err) h += '<div class="banner err" role="alert">⚠ ' + te('notSaved') + '</div>';
+    h += '<div class="grp"><h4>' + te('reg') + '</h4>';
+    h += frow(c, 'legalName', t('legalName'), auto(c.name), ed && input(f, 'dname', d.name));
+    h += frow(c, 'trade', t('tradeName'), c.trade ? auto(c.trade) : '—', ed && input(f, 'dtrade', d.trade));
+    var sel = '<span class="v"><select data-in="dtype" data-frame="' + f + '"><option value="">—</option>' + TYPES.map(function (k) { return '<option value="' + k + '"' + (type === k ? ' selected' : '') + '>' + te(k) + '</option>'; }).join('') + '</select></span>';
+    h += frow(c, 'type', t('businessType'), c.type ? te(c.type) : '—', ed && sel);
+    if (individual(type)) h += frow(c, 'track', t('track'), c.track ? te(c.track) : '—', ed && ('<span class="v"><select data-in="dtrack" data-frame="' + f + '"><option value="REGULAR"' + (d.track === 'REGULAR' ? ' selected' : '') + '>' + te('REGULAR') + '</option><option value="SMALL"' + (d.track === 'SMALL' ? ' selected' : '') + '>' + te('SMALL') + '</option></select></span>'));
+    var regBad = ed && d.reg && !checkOk(d.reg);
+    h += frow(c, 'reg', regLabel(type), c.reg ? ltr(c.reg) : '—', ed && (input(f, 'dreg', d.reg, true).replace('</span>', (regBad ? '<div class="ferr">' + te('invalid') + '</div>' : '') + '</span>')), c.reg ? copyBtn(f, c.id + 'freg', c.reg) : '');
+    h += frow(c, 'wh', t('wh'), c.wh ? ltr(c.wh) : '—', ed && input(f, 'dwh', d.wh, true), c.wh ? copyBtn(f, c.id + 'fwh', c.wh) : '');
+    if (ed ? d.showVat : c.vat) h += frow(c, 'vat', t('vatFile'), ltr(c.vat || ''), ed && input(f, 'dvat', d.vat, true));
+    else if (ed) h += '<div class="f"><button class="link" data-act="showVat" data-frame="' + f + '">+ ' + te('diffVat') + '</button></div>';
+    h += '</div><div class="grp"><h4>' + te('contact') + '</h4>';
+    h += frow(c, 'owner', t('owner'), auto(c.owner)) + frow(c, 'phone', t('phone'), ltr(c.phone), null, copyBtn(f, c.id + 'fph', c.phone)) + frow(c, 'email', t('email'), '<bdi dir="ltr">' + esc(c.email) + '</bdi>', null, copyBtn(f, c.id + 'fem', c.email));
+    h += '</div><div class="grp"><h4>' + te('notes') + ' <span class="lock" role="img" title="' + te('onlyYou') + '" aria-label="' + te('onlyYou') + '">🔒</span></h4><div style="padding:10px 14px"><textarea class="note" data-in="note" data-frame="' + f + '" dir="auto" aria-label="' + te('notes') + '">' + esc(c.note || '') + '</textarea></div></div>';
+    return h;
+  }
+  function fullFoot(f, c) {
+    var u = ui(f); if (!u.editing) return '';
+    var d = draftOf(f, c), bad = (d.reg && !checkOk(d.reg)) || (d.no && S.clients.some(function (o) { return o.no === +d.no && o.id !== c.id; }));
+    return '<button class="btn btn-s" data-act="cancelEdit" data-frame="' + f + '">' + te('cancel') + '</button><button class="btn btn-p" data-act="save" data-frame="' + f + '"' + (bad || S.mode === 'offline' ? ' disabled' : '') + '>' + te('save') + '</button>';
+  }
+
+  /* ---------- portal ---------- */
+  function portalChrome() {
+    return '<div class="chrome"><span class="chip-prof"><span class="dot"></span>' + te('accountantOffice') + ' ▾</span><span class="pill">' +
+      [['home', t('home')], ['clients', t('desk')], ['income', t('income')], ['spent', t('spent')], ['documents', t('documents')]].map(function (p) { return '<span class="' + (p[0] === 'clients' ? 'on' : '') + '">' + esc(p[1]) + '</span>'; }).join('') + '</span><span class="you">س</span></div>';
+  }
+  function portalDesk() {
+    var f = 'pd', u = ui(f), h = '';
+    if (u.full) {
+      var fc = byId(u.full), foot = fullFoot(f, fc);
+      return '<div class="main" style="max-width:820px;margin:0 auto">' + fullDetails(f, fc) + (foot ? '<div class="d-foot" style="position:sticky;bottom:0;margin:0 -32px">' + foot + '</div>' : '') + '</div>';
+    }
+    var rows = rowsFor(f);
+    h += '<div class="row"><div class="ptitle grow">' + te('desk') + '</div>' + searchBox(f) + '</div><div style="height:12px"></div>' + deskState();
+    if (S.mode !== 'error' && S.mode !== 'empty') h += rows.length ? table(f, rows, u.open) : noMatch(f);
+    var c = u.open && byId(u.open);
+    if (c) h += '<div class="scrim" data-act="close" data-frame="' + f + '" style="z-index:9"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="' + esc(c.name) + '"><div class="d-head"><h3>' + auto(c.name) + '</h3><button class="x" data-act="close" data-frame="' + f + '" aria-label="' + te('close') + '">✕</button></div><div class="d-body">' + keyInfo(f, c) + '</div><div class="d-foot">' + fullBtn(f, c) + '</div></aside>';
+    return '<div class="main">' + h + '</div>';
+  }
+  function typeOptions(f, cur, act) {
+    return '<div class="list" role="radiogroup" aria-label="' + te('businessType') + '">' + TYPES.map(function (k) { return '<div class="opt" role="radio" tabindex="0" aria-checked="' + (cur === k) + '" data-act="' + act + '" data-frame="' + f + '" data-v="' + k + '"><span class="r"></span>' + te(k) + '</div>'; }).join('') + '</div>';
+  }
+  function setupBody(f) {
+    var s = ui(f).setup, h = '';
+    if (s.done) {
+      h += '<div style="text-align:center;padding:24px 0"><div class="ph" style="width:120px;height:96px;margin:0 auto 10px">[D? still: profile created, existing art]</div><strong>' + te('setupDone', { name: s.name }) + '</strong>' + (s.type ? '<div class="sub">' + te(s.type) + '</div>' : '') + '</div>';
+      if (s.later) h += '<div class="sub">Books check</div><div class="grp"><div class="f"><span class="v">' + te('bcFinding') + '</span><button class="link" data-act="setupReset" data-frame="' + f + '">' + te('set') + '</button></div></div>';
+      return h + '<button class="btn btn-s btn-sm" data-act="setupReset" data-frame="' + f + '">↺</button>';
+    }
+    h += '<label class="lbl mt0" for="' + f + '-name">' + te('name') + '</label><input id="' + f + '-name" class="inp" dir="auto" value="' + esc(s.name) + '">';
+    h += '<div style="height:12px"></div><div class="segc" role="group"><button aria-pressed="' + (s.kind === 'PERSONAL') + '" data-act="setupKind" data-frame="' + f + '" data-v="PERSONAL">' + te('personal') + '</button><button aria-pressed="' + (s.kind === 'BUSINESS') + '" data-act="setupKind" data-frame="' + f + '" data-v="BUSINESS">' + te('business') + '</button></div>';
+    if (s.kind === 'BUSINESS') h += '<span class="lbl">' + te('businessType') + '</span>' + typeOptions(f, s.type, 'setupType');
+    return h;
+  }
+  function setupFoot(f) {
+    var s = ui(f).setup; if (s.done) return '';
+    return (s.kind === 'BUSINESS' ? '<button class="btn btn-g" data-act="setupLater" data-frame="' + f + '">' + te('later') + '</button>' : '') + '<span class="grow"></span><button class="btn btn-p" data-act="setupCreate" data-frame="' + f + '"' + (s.kind === 'BUSINESS' && !s.type ? ' disabled' : '') + '>' + te('create') + '</button>';
+  }
+  function promptCard(f) {
+    var p = ui(f).prompt;
+    if (p.done) return p.later ? '<div class="sub">Books check</div><div class="grp"><div class="f"><span class="v">' + te('bcFinding') + '</span><button class="link" data-act="promptReset" data-frame="' + f + '">' + te('set') + '</button></div></div>' : '<div class="grp"><div class="f"><span class="k">' + te('businessType') + '</span><span class="v">' + te(p.type) + '</span></div></div><button class="btn btn-s btn-sm" data-act="promptReset" data-frame="' + f + '">↺</button>';
+    return '<div class="grp" style="padding:14px"><div class="row"><span class="dot"></span><strong class="grow">كراج الصفا</strong></div><div style="font-weight:700;margin:10px 0 4px">' + te('businessType') + '</div><div class="chips">' +
+      TYPES.map(function (k) { return '<button class="fchip" data-act="promptType" data-frame="' + f + '" data-v="' + k + '">' + te(k) + '</button>'; }).join('') + '</div><button class="link" data-act="promptLater" data-frame="' + f + '">' + te('later') + '</button></div>';
+  }
+  function ownerDetails(f) {
+    var c = byId('c4'), seen = ui(f).ownerSeen;
+    var h = '';
+    if (!seen) h += '<div class="notice"><span class="ic">🔔</span><span class="grow">' + te('changedNotice', { field: t('businessType'), name: ACC[S.lang] }) + '</span><span class="sub num">14:32</span></div>';
+    h += '<div style="font-weight:700;font-size:17px;margin:4px 0">' + te('bizDetails') + '</div><div class="grp">' +
+      '<div class="f"><span class="k">' + te('legalName') + '</span><span class="v">' + auto(c.name) + '</span></div>' +
+      '<div class="f"><span class="k">' + te('tradeName') + '</span><span class="v">' + auto(c.trade) + '</span></div>' +
+      '<div class="f"><span class="k">' + te('businessType') + (seen ? '' : '<span class="chg">' + te('changedByAcc') + '</span>') + '</span><span class="v">' + te('LICENSED') + '</span></div>' +
+      '<div class="f"><span class="k">' + te('track') + '</span><span class="v">' + te('REGULAR') + '</span></div>' +
+      '<div class="f"><span class="k">' + te('idNo') + '</span><span class="v">' + ltr(c.reg) + '</span></div>' +
+      '<div class="f"><span class="k">' + te('wh') + '</span><span class="v">' + ltr(c.wh) + '</span></div></div>' +
+      '<div class="row" style="justify-content:flex-end"><button class="btn btn-s" data-act="ownerSeen" data-frame="' + f + '">' + te('edit') + '</button></div>';
+    return h;
+  }
+  function portalSetup() {
+    var f = 'ps';
+    return '<div class="panes" style="padding:16px 32px 24px;height:calc(100% - 130px)">' +
+      '<div class="pane"><div class="pane-cap">New profile drawer (?newProfile=1)</div><div class="d-head"><h3>' + te('newProfile') + '</h3><button class="x" aria-label="' + te('close') + '">✕</button></div><div class="pane-body">' + setupBody(f) + '</div><div class="d-foot">' + setupFoot(f) + '</div></div>' +
+      '<div class="pane"><div class="pane-cap">Existing business profile: one card on Home (moments), Later → Books check</div><div class="pane-body"><div class="sub" style="margin-bottom:6px">' + te('home') + '</div>' + promptCard(f) + '</div></div>' +
+      '<div class="pane"><div class="pane-cap">Owner: profile chip › ' + te('bizDetails') + ' after the accountant changed the type</div><div class="pane-body">' + ownerDetails(f) + '</div></div></div>';
+  }
+
+  var CUST = { name: 'رامي خوري', id: '059028233', phone: '050-2214406', addr: 'شارع الحدائق 12، حيفا' };
+  function custCard(f, compact) {
+    var em = ui(f).cust.email && ui(f).cust.sent ? ui(f).cust.email : '';
+    return '<div class="grp"><h4>' + te('details') + '<span class="grow"></span><button class="link" data-act="noop">' + te('edit') + '</button></h4>' +
+      '<div class="f"><span class="k">' + te('name') + '</span><span class="v">' + auto(CUST.name) + '</span></div>' +
+      '<div class="f"><span class="k">' + te('idOrCompany') + '</span><span class="v">' + ltr(CUST.id) + '</span>' + copyBtn(f, 'cid', CUST.id) + '</div>' +
+      '<div class="f"><span class="k">' + te('email') + '</span><span class="v">' + (em ? '<bdi dir="ltr">' + esc(em) + '</bdi>' : '<span class="sub">' + te('noEmailYet') + '</span>') + '</span></div>' +
+      '<div class="f"><span class="k">' + te('phone') + '</span><span class="v">' + ltr(CUST.phone) + '</span>' + copyBtn(f, 'cph', CUST.phone) + '</div>' +
+      (compact ? '' : '<div class="f"><span class="k">' + te('address') + '</span><span class="v">' + auto(CUST.addr) + '</span></div>') + '</div>';
+  }
+  function sendForm(f) {
+    var c = ui(f).cust, off = S.mode === 'offline';
+    var b = '<label class="lbl mt0" for="' + f + '-to">' + te('to') + '</label><input id="' + f + '-to" class="inp" type="email" dir="ltr" data-in="custEmail" data-frame="' + f + '" value="' + esc(c.email) + '" placeholder="name@example.com">';
+    if (!c.consentSaved) b += '<div class="opt" style="border:1px solid var(--line);border-radius:12px;margin-top:10px" role="checkbox" tabindex="0" aria-checked="' + c.consent + '" data-act="consent" data-frame="' + f + '"><span class="r" style="border-radius:6px"></span>' + te('consent') + '</div>';
+    if (c.err) b = '<div class="banner err" role="alert">⚠ ' + te('notSent') + '</div>' + b;
+    return { body: b, foot: '<button class="btn btn-s" data-act="sendCancel" data-frame="' + f + '">' + te('cancel') + '</button><button class="btn btn-p" data-act="sendGo" data-frame="' + f + '"' + (off || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email) || (!c.consentSaved && !c.consent) ? ' disabled' : '') + '>' + te('send') + '</button>' };
+  }
+  function docFacts(f) {
+    var c = ui(f).cust;
+    return '<dl class="facts"><dt>' + te('customer') + '</dt><dd>' + auto(CUST.name) + '</dd><dt>' + te('date') + '</dt><dd>8 ' + esc(MONTHS[S.lang][11]) + '</dd><dt>' + te('total') + '</dt><dd><bdi class="num">₪1,404.20</bdi></dd>' +
+      (c.sent ? '<dt>' + te('sent') + '</dt><dd><bdi dir="ltr">' + esc(c.sent) + '</bdi> · <span class="num">14:32</span></dd>' : '') + '</dl>';
+  }
+  function pdfMock() { return '<div class="pdf"><strong>كراج الصفا</strong><div class="ln" style="width:40%"></div><div class="ln" style="width:70%"></div><div class="ln"></div><div class="ln"></div><div class="ln" style="width:55%"></div><div class="ln"></div><div class="ln" style="width:30%"></div></div>'; }
+  function portalCustomer() {
+    var f = 'pc', c = ui(f).cust, h = '<div class="main"><div class="doc"><div><div class="row"><h2 class="grow" style="margin:0;font-size:22px">' + te('doc') + '</h2><button class="btn btn-p" data-act="sendOpen" data-frame="' + f + '">' + te('sendEmail') + '</button><button class="btn btn-s">' + te('download') + '</button></div>' + docFacts(f) + pdfMock() + '</div><div><div class="sub">' + te('customer') + '</div>' + custCard(f) + '</div></div>';
+    if (c.asking) { var s = sendForm(f); h += '<aside class="drawer" role="dialog" aria-label="' + te('sendEmail') + '"><div class="d-head"><h3>' + te('sendEmail') + '</h3><button class="x" data-act="sendCancel" data-frame="' + f + '" aria-label="' + te('close') + '">✕</button></div><div class="d-body">' + s.body + '</div><div class="d-foot">' + s.foot + '</div></aside>'; }
+    return h + '</div>';
+  }
+
+  /* ---------- phone ---------- */
+  function phoneShell(inner, overlay) {
+    return '<div class="frame phone-frame">' + (S.mode === 'offline' ? '<div class="offbar">' + te('offline') + '</div>' : '') + '<div class="ph-notch"><span class="num">14:32</span><span aria-hidden="true">●●● ▮</span></div><div class="ph-body">' + inner + '</div>' + (overlay || '') + '</div>';
+  }
+  function phoneDesk() {
+    var f = 'hd', u = ui(f);
+    if (u.full) {
+      var fc = byId(u.full), foot = fullFoot(f, fc);
+      return phoneShell(fullDetails(f, fc).replace('class="ptitle" style="margin:0"', 'class="ptitle" style="margin:0;font-size:22px"'), foot ? '<div class="ph-sheet-foot" style="position:absolute;bottom:0;left:0;right:0">' + foot + '</div>' : '');
+    }
+    var rows = rowsFor(f), h = '<div class="ptitle" style="font-size:24px">' + te('desk') + '</div>' + searchBox(f) + '<div style="height:8px"></div>' + deskState();
+    if (S.mode !== 'error' && S.mode !== 'empty') {
+      if (!rows.length) h += noMatch(f);
+      else {
+        h += '<div class="list">';
+        rows.forEach(function (r) {
+          var c = r.c, m = r.m, sub = m.field === 'reg' ? ltr(companyReg(c) ? c.reg : mask(c.reg)) : m.field === 'wh' ? ltr(c.wh) : m.field === 'phone' ? ltr(c.phone) : m.chip ? auto(m.chip) : (c.type ? te(c.type) : '—');
+          h += '<div class="li" data-act="open" data-frame="' + f + '" data-id="' + c.id + '" role="button" tabindex="0"><span class="' + hit(m, 'no') + '">' + noCell(c) + '</span><div class="li-main"><div class="li-name' + hit(m, 'name') + '">' + cdot(c, 'legalName') + cdot(c, 'type') + auto(c.name) + '</div><div class="sub li-name' + (m.field && m.field !== 'name' && m.field !== 'no' ? ' hit' : '') + '">' + sub + '</div></div><span aria-hidden="true" class="sub">›</span></div>';
+        });
+        h += '</div>';
+      }
+    }
+    var c = u.open && byId(u.open), ov = '';
+    if (c) ov = '<div class="scrim" data-act="close" data-frame="' + f + '"></div><div class="ph-sheet" role="dialog" aria-label="' + esc(c.name) + '"><div class="grab"></div><div class="row" style="padding:0 8px"><span class="grow"></span><button class="x" data-act="close" data-frame="' + f + '" aria-label="' + te('close') + '">✕</button></div><div class="ph-sheet-body">' + keyInfo(f, c) + '</div><div class="ph-sheet-foot">' + fullBtn(f, c) + '</div></div>';
+    return phoneShell(h, ov);
+  }
+  function phoneSetup() {
+    var f = 'hs', foot = setupFoot(f);
+    var h = '<div class="row" style="margin:6px 0 10px"><button class="link">' + te('cancel') + '</button><strong class="grow" style="text-align:center">' + te('newProfile') + '</strong><span style="width:56px"></span></div>' + setupBody(f);
+    return phoneShell(h, foot ? '<div class="ph-sheet-foot" style="position:absolute;bottom:0;left:0;right:0">' + foot + '</div>' : '');
+  }
+  function phoneCustomer() {
+    var f = 'hc', c = ui(f).cust;
+    var h = '<div class="row" style="margin:6px 0 10px"><button class="link" aria-label="' + te('documents') + '">‹</button><strong class="grow" style="text-align:center">' + te('doc') + '</strong><span style="width:40px"></span></div>' + docFacts(f) + '<div style="transform:scale(.9);transform-origin:top center">' + pdfMock() + '</div>' + custCard(f);
+    var ov = '<div class="ph-sheet-foot" style="position:absolute;bottom:0;left:0;right:0"><button class="btn btn-p" data-act="sendOpen" data-frame="' + f + '">' + te('sendEmail') + '</button><button class="btn btn-s" style="flex:0 0 auto">' + te('download') + '</button></div>';
+    if (c.asking) { var s = sendForm(f); ov += '<div class="scrim" data-act="sendCancel" data-frame="' + f + '"></div><div class="ph-sheet" style="top:auto;bottom:0;max-height:80%" role="dialog" aria-label="' + te('sendEmail') + '"><div class="grab"></div><div class="ph-sheet-body"><strong>' + te('sendEmail') + '</strong><div style="height:8px"></div>' + s.body + '</div><div class="ph-sheet-foot">' + s.foot + '</div></div>'; }
+    return phoneShell(h, ov);
+  }
+
+  /* ---------- iPad ---------- */
+  function ipadDesk() {
+    var f = 'id', u = ui(f), off = S.mode === 'offline' ? '<div class="offbar">' + te('offline') + '</div>' : '';
+    if (u.full) {
+      var fc = byId(u.full), foot = fullFoot(f, fc);
+      return '<div class="frame ipad-frame">' + off + '<div class="ipad-main" style="height:100%;max-width:760px;margin:0 auto">' + fullDetails(f, fc) + (foot ? '<div class="d-foot" style="position:sticky;bottom:0">' + foot + '</div>' : '') + '</div></div>';
+    }
+    var rows = rowsFor(f);
+    if (!u.open && rows.length) u.open = rows[0].c.id;
+    var main = '<div class="row"><div class="ptitle grow" style="font-size:24px">' + te('desk') + '</div>' + searchBox(f) + '</div><div style="height:12px"></div>' + deskState();
+    if (S.mode !== 'error' && S.mode !== 'empty') main += rows.length ? table(f, rows, u.open) : noMatch(f);
+    var c = u.open && byId(u.open);
+    var insp = c ? keyInfo(f, c) + '<div style="margin-top:8px">' + fullBtn(f, c).replace('class="btn btn-p"', 'class="btn btn-p" style="width:100%"') + '</div>' : '';
+    return '<div class="frame ipad-frame">' + off + '<div class="ipad-body' + (c ? '' : ' noinsp') + '"><div class="ipad-main">' + main + '</div>' + (c ? '<div class="ipad-insp">' + insp + '</div>' : '') + '</div></div>';
+  }
+
+  /* ---------- page ---------- */
+  function bar() {
+    function seg(label, key, opts) { return '<span class="seg-label">' + label + '</span><span class="seg" role="group" aria-label="' + label + '">' + opts.map(function (o) { return '<button data-act="set" data-k="' + key + '" data-v="' + o[0] + '" aria-pressed="' + (S[key] === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</span>'; }
+    return '<h1>MUT-1400 · Clients and profiles</h1>' + seg('Language', 'lang', [['ar', 'عربي'], ['en', 'EN'], ['he', 'עברית']]) + seg('Theme', 'theme', [['light', 'Light'], ['dark', 'Dark']]) + seg('State', 'mode', [['normal', 'Normal'], ['empty', 'Empty'], ['error', 'Error'], ['offline', 'Offline']]) + '<button class="btn btn-s btn-sm" data-act="reset">Reset</button>';
+  }
+  function page() {
+    var dir = S.lang === 'en' ? 'ltr' : 'rtl', h = '';
+    h += '<section class="thesis"><h2>Refined design (after Basel’s pick)</h2><p style="margin:0">A read-only table with the identifiers as columns. A row opens a drawer with the key info and one button, Full details, where editing lives. The client’s own changes are marked «' + esc(T.ar.changedByClient) + '» until the accountant opens that client.</p>' +
+      '<p class="sub" style="margin:8px 0 0">Try searching: <b>1</b> (client numbers), <b>5185</b> (company number), <b>9922</b> (ID last 4), <b>203439922</b> (full ID), <b>9385</b> (withholding), <b>دراوشه</b>, <b>סטודיו</b>, <b>054</b>. Open <b>يوسف زعبي</b> (type changed by the client) or <b>سلمى عودة</b> (no type), then Full details › Edit.</p></section>';
+    h += '<h2 class="sec">Portal · desktop (1280 × 800)</h2><div class="scroller"><div class="frame desk-frame" dir="' + dir + '" lang="' + S.lang + '">' + portalChrome() +
+      '<div class="tabs" role="tablist">' + [['desk', t('desk')], ['setup', t('newProfile') + ' · ' + t('bizDetails')], ['customer', t('customer') + ' · ' + t('sendEmail')]].map(function (p) { return '<button role="tab" data-act="ptab" data-v="' + p[0] + '" aria-selected="' + (S.portalTab === p[0]) + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>';
+    h += S.portalTab === 'desk' ? portalDesk() : S.portalTab === 'setup' ? portalSetup() : portalCustomer();
+    h += '</div></div>';
+    h += '<h2 class="sec">Phone · iPhone 16 (390 × 844)</h2><div class="scroller"><div class="phones" dir="' + dir + '" lang="' + S.lang + '">' +
+      '<div class="phone-col"><h3>Desk → key info → Full details</h3>' + phoneDesk() + '</div>' +
+      '<div class="phone-col"><h3>New profile: business type</h3>' + phoneSetup() + '</div>' +
+      '<div class="phone-col"><h3>Document: send by email</h3>' + phoneCustomer() + '</div></div></div>';
+    h += '<h2 class="sec">iPad · landscape (1180 × 820)</h2><div class="scroller"><div dir="' + dir + '" lang="' + S.lang + '">' + ipadDesk() + '</div></div>';
+    return h;
+  }
+
+  var appEl = document.getElementById('app'), barEl = document.getElementById('bar');
+  function render(focus) {
+    document.documentElement.setAttribute('data-theme', S.theme);
+    barEl.innerHTML = bar();
+    appEl.innerHTML = page();
+    if (focus) { var el = appEl.querySelector('[data-in="' + focus.k + '"][data-frame="' + focus.f + '"]'); if (el) { el.focus(); try { var L = el.value.length; el.setSelectionRange(L, L); } catch (e) { /* not text */ } } }
+  }
+
+  /* leaving a client clears its «changed by the client» marks: the accountant has seen them */
+  function leave(u) { var c = u.full ? byId(u.full) : u.open ? byId(u.open) : null; if (c && u.seen === c.id) c.changed = null; u.seen = null; }
+  function save(f) {
+    var u = ui(f), c = byId(u.full), d = u.draft;
+    if (S.mode === 'error') { u.err = true; return; }
+    if (!d || S.mode === 'offline') return;
+    if (d.reg && !checkOk(d.reg)) return;
+    if (d.no && S.clients.some(function (o) { return o.no === +d.no && o.id !== c.id; })) return;
+    c.name = d.name; c.trade = d.trade; c.type = d.type; c.track = individual(d.type) ? d.track : null; c.reg = d.reg; c.wh = d.wh; c.vat = d.showVat ? d.vat : ''; c.no = d.no ? +d.no : null;
+    u.editing = false; u.draft = null; u.err = false;
+  }
+  var ACTIONS = {
+    set: function (el) { var k = el.getAttribute('data-k'), v = el.getAttribute('data-v'); S[k] = v; if (k !== 'mode') sset('mut1400.' + k, v); },
+    reset: function () { S.ui = {}; S.clients = seed(); S.mode = 'normal'; },
+    mode: function (el) { S.mode = el.getAttribute('data-v'); },
+    ptab: function (el) { S.portalTab = el.getAttribute('data-v'); },
+    open: function (el, f) { var u = ui(f); leave(u); u.open = el.getAttribute('data-id'); u.seen = u.open; },
+    close: function (el, f) { var u = ui(f); leave(u); u.open = null; },
+    full: function (el, f) { var u = ui(f); u.full = el.getAttribute('data-id'); u.seen = u.full; u.open = f === 'id' ? u.full : null; u.editing = false; u.draft = null; },
+    back: function (el, f) { var u = ui(f); leave(u); u.full = null; u.editing = false; u.draft = null; u.err = false; },
+    edit: function (el, f) { ui(f).editing = true; },
+    cancelEdit: function (el, f) { var u = ui(f); u.editing = false; u.draft = null; u.err = false; },
+    save: function (el, f) { save(f); },
+    showVat: function (el, f) { var u = ui(f); draftOf(f, byId(u.full)).showVat = true; },
+    copy: function (el, f) { var u = ui(f), k = el.getAttribute('data-v'); u.copied = k; setTimeout(function () { if (u.copied === k) { u.copied = null; render(); } }, 1500); },
+    setupKind: function (el, f) { ui(f).setup.kind = el.getAttribute('data-v'); },
+    setupType: function (el, f) { ui(f).setup.type = el.getAttribute('data-v'); },
+    setupLater: function (el, f) { var s = ui(f).setup; s.later = true; s.type = null; s.done = true; },
+    setupCreate: function (el, f) { ui(f).setup.done = true; },
+    setupReset: function (el, f) { ui(f).setup = freshUi().setup; },
+    promptType: function (el, f) { var p = ui(f).prompt; p.type = el.getAttribute('data-v'); p.done = true; p.later = false; },
+    promptLater: function (el, f) { var p = ui(f).prompt; p.done = true; p.later = true; },
+    promptReset: function (el, f) { ui(f).prompt = freshUi().prompt; },
+    ownerSeen: function (el, f) { ui(f).ownerSeen = true; },
+    sendOpen: function (el, f) { var c = ui(f).cust; c.asking = true; c.err = false; },
+    sendCancel: function (el, f) { ui(f).cust.asking = false; },
+    sendGo: function (el, f) { var c = ui(f).cust; if (S.mode === 'error') { c.err = true; return; } c.sent = c.email; c.consentSaved = true; c.asking = false; },
+    consent: function (el, f) { var c = ui(f).cust; c.consent = !c.consent; },
+    noop: function () {}
+  };
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act]') : null; if (!el) return;
+    if (el.tagName === 'A') e.preventDefault();
+    if (e.target.closest('input,select,textarea')) return;
+    var act = el.getAttribute('data-act'); if (ACTIONS[act]) { ACTIONS[act](el, el.getAttribute('data-frame')); render(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    var tg = e.target;
+    if ((e.key === 'Enter' || e.key === ' ') && tg.hasAttribute && tg.hasAttribute('data-act') && tg.tagName !== 'BUTTON') { e.preventDefault(); tg.click(); }
+    if (e.key === 'Escape') { Object.keys(S.ui).forEach(function (k) { var u = S.ui[k]; if (u.open && k !== 'id') { leave(u); u.open = null; } u.cust.asking = false; }); render(); }
+  });
+  document.addEventListener('input', function (e) {
+    var el = e.target, k = el.getAttribute && el.getAttribute('data-in'); if (!k) return;
+    var f = el.getAttribute('data-frame'), u = ui(f), v = el.value;
+    if (k === 'q') { u.q = v; render({ k: k, f: f }); return; }
+    if (k === 'custEmail') { u.cust.email = v.trim(); render({ k: k, f: f }); return; }
+    if (k === 'note') { byId(u.full).note = v; return; }
+    if (u.full) {
+      var d = draftOf(f, byId(u.full)), num = v.replace(/\D/g, '');
+      if (k === 'dno') d.no = num; else if (k === 'dreg') d.reg = num; else if (k === 'dwh') d.wh = num; else if (k === 'dvat') d.vat = num; else if (k === 'dname') d.name = v; else if (k === 'dtrade') d.trade = v;
+      render({ k: k, f: f });
+    }
+  });
+  document.addEventListener('change', function (e) {
+    var el = e.target, k = el.getAttribute && el.getAttribute('data-in'); if (!k) return;
+    var f = el.getAttribute('data-frame'), u = ui(f); if (!u.full) return;
+    var c = byId(u.full), d = draftOf(f, c);
+    if (k === 'dtype') { d.type = el.value || null; if (!c.no && !d.no) d.no = String(nextFree(d.type) || ''); if (d.type === 'EXEMPT') d.track = 'SMALL'; }
+    if (k === 'dtrack') d.track = el.value;
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

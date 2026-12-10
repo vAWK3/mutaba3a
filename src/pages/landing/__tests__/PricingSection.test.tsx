@@ -121,7 +121,7 @@ describe('PricingSection', () => {
     expect(screen.getByRole('heading', { name: 'برامج الاشتراك' })).toBeInTheDocument();
     expect(section()).toHaveTextContent('شباط');
     expect(section().textContent).not.toMatch(/[٠-٩]/);
-    expect(card('مستقل')).toHaveTextContent('الأنسب لك');
+    expect(card('مستقل')).toHaveTextContent('موصى به');
     expect(screen.getByText('هذه الأسعار لا تشمل ضريبة القيمة المضافة')).toBeInTheDocument();
   });
 });

@@ -263,8 +263,38 @@ export function describeLedgerStoreStatementConfirmContract(name: string, makeSt
       expect(await store.expenses.setReceiptWaived(s.a.id, '00000000-0000-4000-8000-000000000001', true, at(47))).toBeNull();
       // The statement's income with no invoice, with its month.
       expect(await store.payments.statementIncomeWithoutInvoice(s.a.id, 10)).toEqual([{ payment: expect.objectContaining({ id: second.made.paymentIds[0] }), statementMonth: '2026-11' }]);
+      // MUT-1402: the real totals, per currency, whatever a page holds; the income's too.
+      expect(await store.expenses.needsReceiptCounts(s.a.id)).toEqual([{ currency: 'USD', count: 2 }]);
+      expect(await store.payments.statementIncomeWithoutInvoiceCounts(s.a.id)).toEqual([{ currency: 'ILS', count: 1 }]);
       const b2 = await org(store, 'B');
       expect((await store.expenses.needsReceipt(b2.id, { limit: 10, cursor: null })).items).toEqual([]);
+      expect(await store.expenses.needsReceiptCounts(b2.id)).toEqual([]);
+      expect(await store.payments.statementIncomeWithoutInvoiceCounts(b2.id)).toEqual([]);
+    });
+
+    it('MUT-1448: a direct expense lists only when entered at or after the switch, under the month of its date; a rejected one never', async () => {
+      const store = await makeStore();
+      const s = await setup(store);
+      const confirmed = await store.bankStatementReads.confirm(input(s, [expenseEntry('a', { occurredOn: '2026-10-03' })], { statementMonth: '2026-10' }));
+      if (confirmed.kind !== 'confirmed') throw new Error(confirmed.kind);
+      const [fromStatement] = confirmed.made.expenseIds;
+      const direct = (occurredOn: string, ms: number) =>
+        store.expenses.create({ organizationId: s.a.id, occurredOn, amountMinor: 900n, currency: 'ILS', title: 'Direct', vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: s.user.id, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, at(ms));
+      const before = await direct('2026-11-20', 40);
+      const after = await direct('2026-11-02', 60);
+      const later = await direct('2026-11-09', 61);
+      const rejected = await direct('2026-11-10', 62);
+      await store.expenses.update(s.a.id, rejected.id, rejected.version, { approval: 'REJECTED', rejectionReason: 'Not ours', decidedByUserId: s.user.id, decidedAt: at(63) }, at(63));
+      const page = async (cursor: Parameters<typeof store.expenses.needsReceipt>[1]['cursor'], limit = 10) => store.expenses.needsReceipt(s.a.id, { limit, cursor }, { directSince: at(50) });
+      const all = await page(null);
+      expect(all.items.map((x) => [x.statementMonth, x.expense.id])).toEqual([['2026-11', later.id], ['2026-11', after.id], ['2026-10', fromStatement]]);
+      expect(all.items.map((x) => x.expense.id)).not.toContain(before.id);
+      const p1 = await page(null, 2);
+      const p2 = await page(p1.nextCursor, 2);
+      expect([...p1.items, ...p2.items].map((x) => x.expense.id)).toEqual([later.id, after.id, fromStatement]);
+      expect(p2.nextCursor).toBeNull();
+      // No switch: only the statement's.
+      expect((await store.expenses.needsReceipt(s.a.id, { limit: 10, cursor: null })).items.map((x) => x.expense.id)).toEqual([fromStatement]);
     });
 
     it('the read’s sweep removes it and its choices; the Confirm, its entries and its row keys stay', async () => {

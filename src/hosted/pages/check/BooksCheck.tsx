@@ -7,7 +7,7 @@ import { ApiError, type BooksCheckLatest } from '../../api/client';
 import { trackBooksCheck } from '../../analytics/portalAnalytics';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { countBucket, daysBucket, groupsOf, kindCountsOf, pageStateOf, rowOf, ruleEvent, summaryOf, type Kind, type Row } from '../../data/booksCheckRules';
 import {
   isBooksCheckOff,
@@ -60,7 +60,7 @@ export function BooksCheck({ profileId, readOnly, leaveTo, accountant = false }:
   if (latest.isError) {
     return (
       <div className="hp-bc-error" role="alert">
-        <AlertIcon />
+        <ErrorIcon className="hp-banner-icon" />
         <span>{t('hosted.booksCheck.failed')}</span>
         <Button variant="secondary" size="sm" onClick={() => void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') })}>
           {t('hosted.booksCheck.retry')}
@@ -216,6 +216,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     const action = row.action;
     if (action.type === 'review') void navigate({ to: `/p/${profileId}/expenses/receipts/${action.receiptId}` } as never);
     else if (action.type === 'expense') void navigate({ to: `/p/${profileId}/expenses`, search: { expense: action.expenseId } } as never);
+    else if (action.type === 'businessDetails') void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, businessDetails: profileId }) } as never);
     else if (action.type === 'addReceipt') {
       addFor.current = row;
       fileInput.current?.click();
@@ -267,7 +268,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
 
   const runError = run.isError && (
     <div className="hp-bc-error" role="alert">
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <span>{t('hosted.booksCheck.failed')}</span>
       <Button variant="secondary" size="sm" onClick={startCheck}>
         {t('hosted.booksCheck.retry')}

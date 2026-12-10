@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Badge } from '../../../components/ui/Badge';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { api, ApiError, apiErrorReason, type FirmRequest, type OperatorFirmRequestDetail } from '../../api/client';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { dropFirmRequest, useOperatorFirmRequest, useOperatorFirmRequests } from '../../data/operatorQueries';
@@ -162,7 +162,7 @@ function EnableConfirm({ request, stepUpUntil, onDecided, onGone, onCancel }: De
   if (detail.isError) {
     return (
       <div className="hp-banner hp-banner-error" role="alert">
-        <AlertIcon />
+        <ErrorIcon className="hp-banner-icon" />
         <span>{t('hosted.operator.failed')}</span>
       </div>
     );
@@ -226,7 +226,7 @@ function OwnersConfirm({ request, detail, stepUpUntil, onDecided, onGone, onCanc
           )}
           {refusal && (
             <div className="hp-banner hp-banner-error" role="alert">
-              <AlertIcon />
+              <ErrorIcon className="hp-banner-icon" />
               <span>{refusal}</span>
             </div>
           )}
@@ -265,7 +265,7 @@ function DeclineConfirm({ request, stepUpUntil, onDecided, onGone, onCancel }: D
       error={
         refusal && (
           <div className="hp-banner hp-banner-error" role="alert">
-            <AlertIcon />
+            <ErrorIcon className="hp-banner-icon" />
             <span>{refusal}</span>
           </div>
         )

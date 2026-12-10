@@ -343,7 +343,7 @@ describe('PostHog stays out of the local app (ADR-090, MUT-154)', () => {
     });
   });
 
-  it.each(['https://eu.i.posthog.com', 'https://us.i.posthog.com/e/', 'PostHogPersistence', '$posthog_cookieless', 'posthog-js'])(
+  it.each(['https://eu.i.posthog.com', 'https://us.i.posthog.com/e/', 'PostHogPersistence', '$posthog_cookieless', '"posthog-js"', "'posthog-js/dist/module'"])(
     'treats %s as a PostHog marker',
     (marker) => {
       expect(POSTHOG_MARKER.test(`x ${marker} y`)).toBe(true);
@@ -352,6 +352,10 @@ describe('PostHog stays out of the local app (ADR-090, MUT-154)', () => {
 
   it('does not mistake ordinary text for PostHog', () => {
     expect(POSTHOG_MARKER.test('the post hog went to market; postal code; $pageview')).toBe(false);
+  });
+
+  it('does not mistake prose that names the package for the SDK (the contract descriptions in the portal entry)', () => {
+    expect(POSTHOG_MARKER.test('"description":"A landing page was viewed. Sent by posthog-js in cookieless mode"')).toBe(false);
   });
 });
 

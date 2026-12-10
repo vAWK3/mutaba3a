@@ -1,8 +1,8 @@
 {
   "clients": {
-    "title": "العملاء",
+    "title": "الزبائن",
     "columns": {
-      "client": "العميل",
+      "client": "الزبون",
       "owedNow": "المستحق الآن",
       "overdue": "المتأخر"
     },

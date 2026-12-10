@@ -19,6 +19,8 @@ import { personalProfileFor } from '../personal-profile.js';
 import type { LedgerStore, ProvisionedCustomerRow, UserLocale, UserRecord } from '../repositories/ports.js';
 import {
   ErrorEnvelopeSchema,
+  AccountantTrialChangeRequestSchema,
+  DeskTrialSchema,
   ProvisionChangeEmailRequestSchema,
   ProvisionCustomerParamSchema,
   ProvisionCustomerRequestSchema,
@@ -31,6 +33,20 @@ import {
 import { isRefusedInviteDomain } from './accountants.js';
 import { PERSON } from './security.js';
 import { draftFor, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
+import {
+  changedTrialOf,
+  deskTrialOf,
+  newTrialOf,
+  TRIAL_AUDIT_CHANGED,
+  trialFactsOf,
+  trialGivenAudit,
+  trialPolicyOf,
+  viewOf,
+  type AccountantTrialConfig,
+} from '../accountants/trials.js';
+import { hasFeature } from '../features.js';
+
+export type { AccountantTrialConfig };
 
 /**
  * MUT-764 (accountant channel, epic MUT-762; eng T3, CEO ACCT-2 and ACCT-7, R2 and R3): an operator-approved
@@ -41,6 +57,7 @@ import { draftFor, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../par
  *   GET  /v1/accountant/customers                    MUT-765: the accountant's customers and their claim state
  *   POST /v1/accountant/customers/{userId}/link      MUT-765: a fresh link and code (resend, new code), Idempotency-Key
  *   PUT  /v1/accountant/customers/{userId}/email     MUT-765: change the address (old link dead, old address told), Idempotency-Key
+ *   PUT  /v1/accountant/customers/{userId}/trial     MUT-1352: change the length of the trial you gave, Idempotency-Key
  *
  * MUT-765 (ACCT-10): the setup actions work only while the customer has not claimed (403 CUSTOMER_CLAIMED after);
  * another accountant's customer, or an account nobody provisioned, is 404. At most five fresh links a day per customer.
@@ -57,6 +74,7 @@ export const ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<st
   'GET /v1/accountant/customers',
   'POST /v1/accountant/customers/:userId/link',
   'PUT /v1/accountant/customers/:userId/email',
+  'PUT /v1/accountant/customers/:userId/trial',
   // MUT-766: the activation Checkout (its handler lives with billing, routes/billing.ts).
   'POST /v1/accountant/customers/:userId/checkout-session',
 ]);
@@ -76,6 +94,7 @@ const SETUP_LINK_VALID_DAYS = PROVISION_LINK_TTL_MS / DAY_MS;
 const OPERATION = 'accountant.customers.create';
 const REISSUE_OPERATION = 'accountant.customers.link';
 const EMAIL_OPERATION = 'accountant.customers.email';
+const TRIAL_OPERATION = 'accountant.customers.trial';
 const DEFAULT_PAGE = 100;
 
 export interface AccountantCustomerRouteOptions {
@@ -85,6 +104,8 @@ export interface AccountantCustomerRouteOptions {
   logger: Logger;
   /** MUT-580 (D-1): a partner's customers are his referrals (source PROVISIONED) while the switch allows. Absent = off. */
   partnerProgram?: PartnerProgramConfig;
+  /** MUT-1352 (ACCOUNTANT_TRIALS, ADR-469): the accountant's trial at set-up. Null or absent = off. */
+  trials?: AccountantTrialConfig | null;
 }
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
@@ -93,6 +114,7 @@ const utcDayStart = (at: Date) => new Date(Date.UTC(at.getUTCFullYear(), at.getU
 
 export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions): OpenAPIHono<AppEnv> {
   const { store, settings, mailer, logger } = options;
+  const trials = options.trials ?? null;
   const app = new OpenAPIHono<AppEnv>();
 
   /** The operator's approval, needed by every call here (withdrawn means no setup action either). */
@@ -138,7 +160,7 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
       path: '/v1/accountant/customers',
       tags: ['Accountants'],
       summary: 'Create a customer’s account and business profile (an approved accountant)',
-      description: `MUT-764 (accountant channel). One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same ${IDEMPOTENCY_HEADER} returns the same account without the code. An address that already has an account makes none: you get \`{ status: "exists" }\` (ask the customer to share their books with you). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.`,
+      description: `MUT-764 (accountant channel). MUT-1352 (ADR-469): with \`trial\` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the \`plan\` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same ${IDEMPOTENCY_HEADER} returns the same account without the code. An address that already has an account makes none: you get \`{ status: "exists" }\` (ask the customer to share their books with you). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.`,
       security: PERSON,
       request: { body: jsonBody(ProvisionCustomerRequestSchema) },
       responses: {
@@ -192,6 +214,8 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
         const max = approval!.createLimitPerDay ?? PROVISION_DEFAULT_CREATE_LIMIT_PER_DAY;
         if ((await store.provision.countCreatedSince(user.id, dayStart)) >= max) return refuseAtLimit('CREATE_PER_DAY', max);
 
+        // MUT-1352: the trial is checked before anything is written (422 TRIALS_OFF or a range reason).
+        const trial = body.trial ? newTrialOf(trials, body.trial, user.id, now) : null;
         const locale = body.locale ?? user.locale;
         const token = generateSetupToken();
         const code = generateClaimCode();
@@ -212,7 +236,11 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
           claimCodeDigest: claimCodeDigest(settings.pepper, email, code),
           at: now,
           referral,
-          auditFor: ({ grant }) => [grantAudit(grant, 'accountant.customer_created', user.id, requestId)],
+          trialGrant: trial?.grant ?? null,
+          auditFor: ({ grant, organizationId }) => [
+            grantAudit(grant, 'accountant.customer_created', user.id, requestId),
+            ...(trial ? [trialGivenAudit({ organizationId, accountantUserId: user.id, grantId: trial.grant.id, view: trial.view, requestId })] : []),
+          ],
         });
         if (result.kind === 'not_approved') throw new ApiError('ACCOUNTANT_NOT_APPROVED', 'The operator has not approved you to create customers');
         if (result.kind === 'account_exists') return existing();
@@ -227,6 +255,7 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
             profile: { id: result.organization.id, name: result.organization.name },
             linkExpiresAt: expiresAt.toISOString(),
             mailSent,
+            trial: trial?.view ?? null,
           },
         };
       }
@@ -254,7 +283,7 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
       tags: ['Accountants'],
       summary: 'The customers you created and where each one is in claiming their account (MUT-765)',
       description:
-        'Newest first; `limit` up to 500 (default 100), then `before` = the previous `nextBefore`. `state`: awaiting_claim, link_expired, code_locked (five wrong codes; issue a new link), or claimed (only the read access remains). 403 ACCOUNTANT_NOT_APPROVED; 404 while the feature is off. Additive since 1.160.0-mut765.',
+        'MUT-1352: each row\'s `trial` (the live trial you gave) and the page\'s `trialPolicy` (what a set-up may give today; null while trials are off). Newest first; `limit` up to 500 (default 100), then `before` = the previous `nextBefore`. `state`: awaiting_claim, link_expired, code_locked (five wrong codes; issue a new link), or claimed (only the read access remains). 403 ACCOUNTANT_NOT_APPROVED; 404 while the feature is off. Additive since 1.160.0-mut765.',
       security: PERSON,
       request: { query: ProvisionedCustomersQuerySchema },
       responses: {
@@ -270,7 +299,22 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
       const rows = await store.provision.customersOf(user.id, { limit, before: query.before ? new Date(query.before) : undefined });
       const now = c.get('now')();
       const paid = await Promise.all(rows.map(async (row) => profilePlanSubscriptions((await store.billing.summaryOf(row.userId)).subscriptions).some((s) => COVERING_STATUSES.has(s.status))));
-      return c.json({ items: rows.map((row, i) => customerView(row, now, paid[i] ?? false)), nextBefore: rows.length === limit ? rows[rows.length - 1]!.provisionedAt.toISOString() : null }, 200);
+      // MUT-1352 (plan T8): every row's trial from one grants read; the 90-day lift is read only where a trial runs.
+      const grants = await store.billing.grantsOfUsers(rows.map((row) => row.userId));
+      const trialsOfRows = await Promise.all(
+        rows.map(async (row) => {
+          const facts = trialFactsOf(grants, row.userId, user.id, now);
+          return deskTrialOf(trials, facts, facts.live ? await hasFeature(store, row.userId, 'trial_cap_90') : false, now);
+        }),
+      );
+      return c.json(
+        {
+          items: rows.map((row, i) => ({ ...customerView(row, now, paid[i] ?? false), trial: trialsOfRows[i] ?? null })),
+          nextBefore: rows.length === limit ? rows[rows.length - 1]!.provisionedAt.toISOString() : null,
+          trialPolicy: trialPolicyOf(trials, now),
+        },
+        200,
+      );
     },
   );
 
@@ -312,6 +356,75 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
     }),
     async (c) => c.json((await setupAction(c, EMAIL_OPERATION, c.req.valid('param').userId, normalizeEmail(c.req.valid('json').email))) as never, 200),
   );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/accountant/customers/{userId}/trial',
+      tags: ['Accountants'],
+      summary: 'Change the length of the trial you gave a customer (MUT-1352)',
+      description:
+        'ADR-469 (plan T7). `days` counts from the trial\'s first day, 1 up to the cap (60 in the pilot, 90 once the operator lifted this customer, 30 for a trial given after the pilot), and its last day can\'t be before today. Claimed or not. 404 without a live trial you gave this customer; 409 TRIAL_OTHER_GRANT when another live grant covers them; 403 TRIAL_WINDOW_CLOSED for a pilot trial once the pilot window has closed (it keeps its length); 422 VALIDATION_FAILED details.reason TRIAL_DAYS_RANGE (details.max) or TRIALS_OFF. Additive since 1.324.0-mut1352.',
+      security: PERSON,
+      request: { params: ProvisionCustomerParamSchema, body: jsonBody(AccountantTrialChangeRequestSchema) },
+      responses: {
+        200: { description: 'The trial, changed', content: { 'application/json': { schema: DeskTrialSchema } } },
+        403: errorResponse('ACCOUNTANT_NOT_APPROVED, or TRIAL_WINDOW_CLOSED'),
+        404: errorResponse('No live trial you gave this customer, or the feature is off'),
+        409: errorResponse('TRIAL_OTHER_GRANT: another live grant covers the customer'),
+        422: errorResponse('IDEMPOTENCY_KEY_REQUIRED, IDEMPOTENCY_KEY_REUSED, or VALIDATION_FAILED (details.reason TRIAL_DAYS_RANGE with details.max, or TRIALS_OFF)'),
+      },
+    }),
+    async (c) => {
+      const user = await approvedAccountant(c);
+      const key = requireKey(c, TRIAL_OPERATION);
+      const customerUserId = c.req.valid('param').userId;
+      const { days } = c.req.valid('json');
+      const now = c.get('now')();
+      const requestId = c.get('requestId');
+      const outcome = await runIdempotent(
+        {
+          claim: (args) => store.userIdempotency.claim({ userId: user.id, ...args }),
+          complete: (args) => store.userIdempotency.complete({ userId: user.id, ...args }),
+          fail: (args) => store.userIdempotency.fail({ userId: user.id, ...args }),
+        },
+        { key, operation: TRIAL_OPERATION, fingerprints: [requestFingerprint('PUT', c.req.path, JSON.stringify({ customerUserId, days }))], now },
+        async (): Promise<IdempotentOutcome> => {
+          const facts = trialFactsOf(await store.billing.grantsOfUsers([customerUserId]), customerUserId, user.id, now);
+          const lifted = await hasFeature(store, customerUserId, 'trial_cap_90');
+          const change = changedTrialOf(trials, facts, { days, lifted, accountantUserId: user.id, now });
+          const organizationId = await customerBusinessProfileIdOf(customerUserId);
+          const audit = [
+            {
+              organizationId,
+              actorType: 'USER' as const,
+              actorId: user.id,
+              action: TRIAL_AUDIT_CHANGED,
+              entityType: 'entitlement_grant',
+              entityId: change.grant.id,
+              metadata: { phase: change.view.phase, fromDays: change.fromDays, toDays: change.view.days, lastDay: change.view.lastDay },
+              requestId,
+            },
+          ];
+          const replaced = await store.billing.replaceGrant(facts.live!.id, { ...change.grant, audit });
+          if (replaced.kind === 'gone') throw new ApiError('NOT_FOUND', 'No trial you gave is running for this customer');
+          const after = trialFactsOf(await store.billing.grantsOfUsers([customerUserId]), customerUserId, user.id, now);
+          return { status: 200, body: deskTrialOf(trials, after, lifted, now) ?? { ...viewOf(replaced.grant, facts.startDay!), maxDays: change.view.days, changeable: false } };
+        },
+      );
+      if (outcome.replayed) c.header('Idempotent-Replayed', 'true');
+      return c.json(outcome.body as never, 200);
+    },
+  );
+
+  /** The audit's profile: the customer's own business profile (the one the set-up made), else their personal one. */
+  async function customerBusinessProfileIdOf(customerUserId: string): Promise<string> {
+    for (const membership of await store.memberships.listByUser(customerUserId)) {
+      const organization = await store.organizations.getById(membership.organizationId);
+      if (organization && organization.ownerUserId === customerUserId && organization.personalOwnerUserId === null) return organization.id;
+    }
+    return personalOrganizationIdOf(store, customerUserId);
+  }
 
   /** MUT-765: reissue or change of address, idempotent, capped, only while unclaimed. */
   async function setupAction(c: Context<AppEnv>, operation: string, customerUserId: string, newEmail: string | undefined): Promise<object> {

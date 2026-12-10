@@ -16,30 +16,35 @@ describe('destinationOf', () => {
     [`/p/${P}/owed?currency=USD`, 'income'],
     [`/p/${P}/receivables`, 'income'],
     [`/p/${P}/receivables?status=OPEN`, 'income'],
-    [`/p/${P}/payments`, 'received'],
-    [`/p/${P}/conversions`, 'received'],
-    [`/p/${P}/expenses`, 'spent'],
-    [`/p/${P}/expenses/groups`, 'spent'],
-    [`/p/${P}/expenses/groups/g1`, 'spent'],
-    [`/p/${P}/clients`, 'clients'],
-    [`/p/${P}/clients/c1?tab=documents`, 'clients'],
-    [`/p/${P}/documents`, 'clients'],
-    [`/p/${P}/firm`, 'firm'],
+    [`/p/${P}/payments`, 'income'],
+    [`/p/${P}/documents`, 'income'],
+    [`/p/${P}/documents/issued`, 'income'],
+    [`/p/${P}/documents/to-issue`, 'income'],
+    [`/p/${P}/owed/invoices`, 'income'],
+    [`/p/${P}/expenses`, 'expenses'],
+    [`/p/${P}/expenses/groups`, 'expenses'],
+    [`/p/${P}/expenses/groups/g1`, 'expenses'],
+    [`/p/${P}/expenses/bills`, 'expenses'],
+    [`/p/${P}/expenses/statements`, 'expenses'],
+    [`/p/${P}/expenses/needs-receipt`, 'expenses'],
+    [`/p/${P}/check`, 'expenses'],
+    [`/p/${P}/clients`, 'customers'],
+    [`/p/${P}/clients/c1?tab=documents`, 'customers'],
   ])('%s is %s', (path, destination) => {
     expect(destinationOf(path)).toBe(destination);
   });
 
-  it.each([`/p/${P}/reports`, `/p/${P}/you`, `/p/${P}/you/account`, '/you', '/sign-in', '/', `/p/${P}/unknown`])('%s lights no destination', (path) => {
+  it.each([`/p/${P}/reports`, `/p/${P}/conversions`, `/p/${P}/firm`, `/p/${P}/firm/vat`, `/p/${P}/you`, `/p/${P}/you/account`, '/you', '/sign-in', '/', `/p/${P}/unknown`])('%s lights no destination', (path) => {
     expect(destinationOf(path)).toBeNull();
   });
 
-  it('keeps Reports and the You page as deliberate exceptions (R2: Reports opens from its own icon)', () => {
-    expect([...NO_DESTINATION].sort()).toEqual(['reports', 'you']);
+  it('keeps Reports, the You page, Currency exchange (✦ menu) and Firm (profile chip) as deliberate exceptions', () => {
+    expect([...NO_DESTINATION].sort()).toEqual(['conversions', 'firm', 'reports', 'you']);
   });
 
-  it('lists home first, then the four destinations, in the pill order', () => {
-    expect(DESTINATIONS.map((d) => d.key)).toEqual(['home', 'income', 'received', 'spent', 'clients', 'firm']);
-    expect(DESTINATIONS.map((d) => destinationPath(P, d.key))).toEqual([`/p/${P}`, `/p/${P}/owed`, `/p/${P}/payments`, `/p/${P}/expenses`, `/p/${P}/clients`, `/p/${P}/firm`]);
+  it('lists Home · Income · Expenses · Customers in the pill order (MUT-1430)', () => {
+    expect(DESTINATIONS.map((d) => d.key)).toEqual(['home', 'income', 'expenses', 'customers']);
+    expect(DESTINATIONS.map((d) => destinationPath(P, d.key))).toEqual([`/p/${P}`, `/p/${P}/owed`, `/p/${P}/expenses`, `/p/${P}/clients`]);
   });
 });
 
@@ -47,7 +52,7 @@ describe('MUT-1296 (Q8): Income opens on Invoices while the profile issues elsew
   it('incomeFirst sends Income to /owed/invoices; the other destinations and Income without it are unchanged', () => {
     expect(destinationPath(P, 'income', { incomeFirst: true })).toBe(`/p/${P}/owed/invoices`);
     expect(destinationPath(P, 'income', { incomeFirst: false })).toBe(`/p/${P}/owed`);
-    expect(destinationPath(P, 'received', { incomeFirst: true })).toBe(`/p/${P}/payments`);
+    expect(destinationPath(P, 'expenses', { incomeFirst: true })).toBe(`/p/${P}/expenses`);
   });
 
   it('both Income paths light Income', () => {

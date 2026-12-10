@@ -17,6 +17,8 @@ export interface SectionTab {
   search?: Record<string, string>;
   /** MUT-1062: a mark before the label (Books check's icon). Decoration: the label carries the name. */
   icon?: ReactNode;
+  /** MUT-1384: a dot after the label (You › Help: a team reply not read yet); `label` names it for a screen reader. */
+  dot?: { phase: 'in' | 'out'; label: string };
 }
 
 export function SectionTabs({ label, tabs, variant = 'underline' }: { label: string; tabs: SectionTab[]; variant?: 'underline' | 'segmented' }) {
@@ -33,6 +35,7 @@ export function SectionTabs({ label, tabs, variant = 'underline' }: { label: str
         >
           {tab.icon && <span className="hp-section-tab-icon" aria-hidden="true">{tab.icon}</span>}
           {tab.label}
+          {tab.dot && <span className={`hp-section-tab-dot hp-dot-${tab.dot.phase}`} role="img" aria-label={tab.dot.label} />}
         </Link>
       ))}
     </nav>

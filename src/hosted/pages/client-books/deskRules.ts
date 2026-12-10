@@ -1,6 +1,8 @@
 import type { AccountantClientWithStats, Schemas } from '../../api/client';
-import { isEnded, matchesClient } from './clientBooksRules';
+import { isEnded } from './clientBooksRules';
+import { matchClient, type MatchField, type SearchableClient } from './clientSearch';
 import { deskStatusOf, type ClientVat } from './vatPeriodRules';
+import { daysUntil } from '../../format/dates';
 
 export type { AccountantClientWithStats };
 /** One account the accountant created for a customer (GET /v1/accountant/customers). */
@@ -42,7 +44,8 @@ function customerState(customer: DeskCustomer, activating: ReadonlySet<string>):
     case 'link_expired':
       return 'expired';
     case 'claimed':
-      if (customer.paid) return 'active';
+      // MUT-1353 (ADR-469): a trial the accountant gave covers the customer, so no card is due.
+      if (customer.paid || customer.trial) return 'active';
       return activating.has(customer.userId) ? 'activating' : 'card';
   }
 }
@@ -68,12 +71,27 @@ export function nextActionOf(row: Pick<DeskRow, 'state' | 'customer'>): NextActi
   if (row.state === 'expired') return 'resend';
   if (row.state !== 'await' || !row.customer) return null;
   if (row.customer.state === 'code_locked') return 'newCode';
-  return row.customer.paid ? null : 'takeCard';
+  // MUT-1353 (Basel Q2): no Take card while a trial runs; the client pays from their own Billing before it ends.
+  return row.customer.paid || row.customer.trial ? null : 'takeCard';
 }
 
 /** The Customer drawer's Take card: the server takes it only while unclaimed (ADR-295) and unpaid. */
 export function canTakeCardFor(row: Pick<DeskRow, 'state' | 'customer'>): boolean {
-  return Boolean(row.customer && row.customer.state !== 'claimed' && !row.customer.paid && row.state !== 'ended');
+  return Boolean(row.customer && row.customer.state !== 'claimed' && !row.customer.paid && !row.customer.trial && row.state !== 'ended');
+}
+
+// ---- MUT-1353 (epic MUT-1351, ADR-469): the accountant's trial on the desk --------------------------------------------
+
+export type DeskTrial = NonNullable<DeskCustomer['trial']>;
+/** The desk turns a trial butter this close to its last day: the accountant's cue to call the client. */
+export const TRIAL_ENDS_SOON_DAYS = 7;
+
+/** "Trial until <date>", or "Trial ends in N days" (butter) within the last week; null without a trial. */
+export function trialBadgeOf(trial: DeskTrial | null | undefined, today: string): { kind: 'until' | 'soon'; daysLeft: number } | null {
+  if (!trial) return null;
+  const daysLeft = daysUntil(today, trial.lastDay);
+  if (daysLeft < 0) return null;
+  return { kind: daysLeft <= TRIAL_ENDS_SOON_DAYS ? 'soon' : 'until', daysLeft };
 }
 
 const AWAITING: ReadonlySet<DeskState> = new Set(['await', 'expired']);
@@ -98,11 +116,21 @@ export function filterCounts(rows: readonly Pick<DeskRow, 'state'>[]): Record<De
   return { all: count('all'), awaiting: count('awaiting'), needcard: count('needcard'), active: count('active') };
 }
 
-/** The business, the owner or the email contains the query, ignoring case. */
-export function matchesDeskRow(row: Pick<DeskRow, 'name' | 'ownerName' | 'email'>, query: string): boolean {
-  if (matchesClient({ name: row.name, ownerName: row.ownerName }, query)) return true;
-  const q = query.trim().toLocaleLowerCase();
-  return (row.email ?? '').toLocaleLowerCase().includes(q);
+/**
+ * MUT-1408: which field of the row matches the query (the shared fold: case, Arabic and Hebrew letter variants, digits),
+ * or null. A row with no client book is searched by its business, owner and email only.
+ */
+export function matchDeskRow(row: Pick<DeskRow, 'name' | 'ownerName' | 'email' | 'client'>, query: string): MatchField | null {
+  if (row.client) {
+    const client = row.client as SearchableClient;
+    return matchClient({ ...client, name: row.name, ownerName: row.ownerName, ownerEmail: client.ownerEmail ?? row.email }, query);
+  }
+  return matchClient({ name: row.name, ownerName: row.ownerName, ownerEmail: row.email }, query);
+}
+
+/** The business, the owner, the email or any identifier contains the query. */
+export function matchesDeskRow(row: Pick<DeskRow, 'name' | 'ownerName' | 'email' | 'client'>, query: string): boolean {
+  return matchDeskRow(row, query) !== null;
 }
 
 // ---- Desk v2 (MUT-762): urgency, edge and the one pill ----------------------------------------------------------------

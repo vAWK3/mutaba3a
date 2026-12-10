@@ -119,7 +119,7 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
     it('MUT-1229: ladder usage counts phone entries, widget entries, receipts, browser sessions, grants and closed periods, nothing else', async () => {
       const store = await makeStore();
       const { organizationId, ownerId } = await client(store);
-      const none = { phoneEntries: 0, widgetEntries: 0, scanReceipts: 0, portalSessions: 0, accountantGrants: 0, periodsClosed: 0 };
+      const none = { phoneEntries: 0, widgetEntries: 0, scanReceipts: 0, portalSessions: 0, accountantGrants: 0, periodsClosed: 0, malafatLinks: 0, coOwners: 0, taxAuthorityConnections: 0, agentGrants: 0, issuedDocuments: 0 };
       expect(await store.reminders.ladderUsage(ownerId, [organizationId])).toEqual(none);
       const make = (captureSource: string | null) =>
         store.expenses.create(
@@ -131,6 +131,16 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
       expect(await store.reminders.ladderUsage(ownerId, [organizationId])).toEqual({ ...none, phoneEntries: 4, widgetEntries: 2 });
       expect(await store.reminders.ladderUsage('00000000-0000-4000-8000-000000000000', [organizationId])).toEqual(none);
       expect(await store.reminders.ladderUsage(ownerId, [])).toEqual(none);
+    });
+
+    it('MUT-1209: ladder usage counts a Tax Authority connection on their profile, and only theirs', async () => {
+      const store = await makeStore();
+      const { organizationId, ownerId } = await client(store);
+      const other = await client(store);
+      const none = { phoneEntries: 0, widgetEntries: 0, scanReceipts: 0, portalSessions: 0, accountantGrants: 0, periodsClosed: 0, malafatLinks: 0, coOwners: 0, taxAuthorityConnections: 0, agentGrants: 0, issuedDocuments: 0 };
+      await store.issuing.putTaxConnection({ organizationId, environment: 'sandbox', accessTokenSealed: 'x', accessExpiresAt: at(1), refreshTokenSealed: null, refreshExpiresAt: at(1), connectedByUserId: ownerId, connectedAt: at(1) });
+      expect(await store.reminders.ladderUsage(ownerId, [organizationId])).toEqual({ ...none, taxAuthorityConnections: 1 });
+      expect(await store.reminders.ladderUsage(other.ownerId, [other.organizationId])).toEqual(none);
     });
 
     it('announces a period once: the second call inserts nothing, even raced', async () => {

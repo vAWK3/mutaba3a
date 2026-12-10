@@ -131,7 +131,7 @@ export const RETIRED_TEMPLATES: readonly CategoryTemplate[] = [
   { key: 'process_service', name: 'Process Service', nameAr: 'خدمة الإجراءات', nameHe: 'המצאת מסמכים', color: '#14b8a6' },
   { key: 'expert_witnesses', name: 'Expert Witnesses', nameAr: 'الشهود الخبراء', nameHe: 'עדי מומחה', color: '#ec4899' },
   { key: 'document_management', name: 'Document Management', nameAr: 'إدارة المستندات', nameHe: 'ניהול מסמכים', color: '#10b981' },
-  { key: 'client_entertainment', name: 'Client Entertainment', nameAr: 'ضيافة العملاء', nameHe: 'אירוח לקוחות', color: '#f59e0b' },
+  { key: 'client_entertainment', name: 'Client Entertainment', nameAr: 'ضيافة الزبائن', nameHe: 'אירוח לקוחות', color: '#f59e0b' },
   { key: 'travel_expenses', name: 'Travel Expenses', nameAr: 'مصاريف السفر', nameHe: 'הוצאות נסיעה', color: '#0ea5e9' },
   { key: 'projects', name: 'Projects', nameAr: 'المشاريع', nameHe: 'פרויקטים', color: '#3b82f6' },
 ];

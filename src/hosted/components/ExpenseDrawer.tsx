@@ -7,17 +7,18 @@ import { useLanguage } from '../../lib/i18n/core';
 import type { Language } from '../../lib/i18n/types';
 import { expenseKey, useCreateExpense, useDeleteExpense, useExpense, useUpdateExpense } from '../data/expenseQueries';
 import { useToast } from './Toast';
-import { AlertIcon } from './Icons';
+import { ErrorIcon } from '../../components/icons/generated';
 import { useSavedFlashStore } from '../../lib/savedFlashStore';
 import { ReceiptUploader } from './ReceiptUploader';
 import { QueuedReceipts } from './ReceiptPickButton';
 import { Drawer, ReadOnlyFields } from './Drawer';
 import { InPlaceConfirm, useConfirmStep } from './InPlaceConfirm';
 import { formatDecimal } from '../format/DecimalAmount';
+import { formatDay } from '../format/dates';
 import { applyExpenseApiError } from './expenseApiErrors';
 import { useAttemptKey } from '../data/attemptKey';
 import { useHeldCreate } from './SaveMoment/useHeldCreate';
-import { ApiError, type CreateExpenseRequest, type Currency, type Expense, type ExpenseDetail, type UpdateExpenseRequest } from '../api/client';
+import { ApiError, apiErrorReason, type CreateExpenseRequest, type Currency, type Expense, type ExpenseDetail, type UpdateExpenseRequest } from '../api/client';
 import { HOSTED_CURRENCIES } from '../format/currencies';
 import { BrandLoader } from '../../components/brand/BrandLoader';
 import { trackPortal } from '../analytics/portalAnalytics';
@@ -27,8 +28,18 @@ import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
 import { PostedByBillNote } from './bills/PostedByBillNote';
 import { ClosedMonthNotice } from './ClosedMonthNotice';
 import { closedMonthOf } from '../data/closeRules';
-import { useOptionalProfile } from '../session/me';
+import { useMeOrNull, useOptionalProfile } from '../session/me';
+import { billingGateOf } from '../data/trialPrompt';
+import { useIsLocalMode } from '../session/mode';
+import { useMakeBill } from '../data/billQueries';
+import { effectiveDueOn, paidAnswerEvent, paidHowAsked, unpaidOffered, updatePaidWith, makeBillRefusalKey } from '../data/paidHow';
+import { termDaysOf } from '../data/billRules';
+import { updatePaymentAccountId } from '../data/paymentAccountRules';
+import { WaysToLog } from './WaysToLog';
+import { useWaysToLog, waysBeyondTyping } from './waysRules';
 import { useReceiptsAvailability } from '../data/receiptQueries';
+import { SaveFailedBanner } from '../support/SaveFailedBanner';
+import { useSaveFailure } from '../support/saveFailure';
 
 export type { HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 
@@ -65,6 +76,8 @@ export interface ExpenseDrawerProps {
   onCreated?: (expenseId: string) => void;
   /** MUT-302: the profile is a firm (`profile.firm`), so the form shows the VAT row and saves its VAT. */
   firm?: boolean;
+  /** MUT-1419: the person already chose Type it on the empty page's ways, so the drawer opens on its form, not on the ways again. */
+  startTyping?: boolean;
   /** MUT-319: the profile's `defaultCurrency`; a new expense opens in it when the drawer offers it, else USD. */
   defaultCurrency?: Currency;
   /**
@@ -83,7 +96,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
   return profileCurrency && (HOSTED_CURRENCIES as readonly string[]).includes(profileCurrency) ? profileCurrency : 'USD';
 }
 
-export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, defaultCurrency, onMove, submitter = false, approvalOn = false }: ExpenseDrawerProps) {
+export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false }: ExpenseDrawerProps) {
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
   const markSaved = (id: string, confirmed = false) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId, ...(confirmed ? { confirmed } : {}) });
@@ -98,10 +111,13 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const holdCreate = useHeldCreate();
   const updateMutation = useUpdateExpense(profileId);
   const deleteMutation = useDeleteExpense(profileId);
+  const makeBill = useMakeBill(profileId);
+  const local = useIsLocalMode();
+  const me = useMeOrNull();
 
   // MUT-319: a new expense opens in the profile's currency; an edit refills from the expense, its own currency kept.
   const expenseForm = useHostedExpenseForm({ profileId, timezone, initialValues: mode === 'create' ? { currency: newExpenseCurrency(defaultCurrency) } : undefined });
-  const { form, categoriesLoading, errorLabels, picks } = expenseForm;
+  const { form, categoriesLoading, errorLabels, picks, unpaid } = expenseForm;
   const { handleSubmit, reset, setError } = form;
   // Read while rendering, so react-hook-form tracks it (its formState is a proxy that only updates what was read).
   const { isDirty } = form.formState;
@@ -150,12 +166,38 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
     if (mode === 'edit' && latest.current) reset(valuesOf(latest.current));
   }, [mode, existingId, existingVersion, reset]);
 
+  // MUT-1420: "How was it paid?" on business and firm profiles; Not paid yet where bills may be written, signed in.
+  const asked = profile ? paidHowAsked(profile) : false;
+  const termDays = termDaysOf(profile ?? {});
+  const canUnpaid = profile && me ? unpaidOffered(profile, local, billingGateOf(me, profile) === 'open') : false;
+
+  /** Make the saved expense a bill due on the chosen date; false (and the reason on screen) when the server refuses. */
+  const toBill = async (saved: Expense, values: HostedExpenseFormValues): Promise<boolean> => {
+    const dueDate = effectiveDueOn(unpaid.dueOn, values.occurredAt, termDays);
+    try {
+      await makeBill.mutateAsync({ expenseId: saved.id, dueDate, version: String(saved.version), idempotencyKey: attempt.keyFor({ makeBill: saved.id, dueDate }) });
+      void trackPortal('expense_paid_answered', { answer: 'unpaid', source: 'manual' });
+      showToast(t('hosted.paidHow.nowBill', { date: formatDay(dueDate, language) }), { tone: 'info' });
+      return true;
+    } catch (error) {
+      showToast(t(makeBillRefusalKey(error instanceof ApiError ? apiErrorReason(error) : undefined)));
+      return false;
+    }
+  };
+
+  const saveFailure = useSaveFailure();
   const onSubmit = async (values: HostedExpenseFormValues) => {
     if (saving.current) return;
     saving.current = true;
     setConflict(false);
+    saveFailure.clear();
     setClosedMonth(null);
     try {
+      // MUT-1420: a bill has no customer; say so at the field rather than let make-bill refuse it.
+      if (unpaid.on && values.clientId) {
+        setError('clientId', { type: 'server', message: t('hosted.paidHow.errors.LINKED_TO_CUSTOMER') });
+        return;
+      }
       if (mode === 'edit' && existingExpense) {
         // MUT-277: amount and currency go together, only when one changed (the API takes a currency only with its
         // amount, ADR-096). UpdateExpenseRequest's optional fields are `string | null`, where `null` clears the field
@@ -174,11 +216,29 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           ...updateExpenseVat(existingExpense, values, { firm }),
           // MUT-557: likewise only when it changed.
           ...updateExpenseAllocationNumber(existingExpense, values, { firm }),
+          // MUT-1420: how it was paid, only when it changed (Not paid yet saves no answer).
+          ...(asked ? updatePaidWith(existingExpense, unpaid.on ? '' : (values.paidWith ?? '')) : {}),
+          ...(asked && !unpaid.on ? updatePaymentAccountId(existingExpense, values.paidWith ?? '', values.paymentAccountId ?? '') : {}),
         };
-        await updateMutation.mutateAsync({ expenseId: existingExpense.id, body, version: String(existingExpense.version) });
+        const updated = await updateMutation.mutateAsync({ expenseId: existingExpense.id, body, version: String(existingExpense.version) });
+        if (unpaid.on) {
+          if (!(await toBill(updated, values))) return;
+          close();
+          return;
+        }
+        if (asked && body.paidWith !== undefined) void trackPortal('expense_paid_answered', { answer: paidAnswerEvent(values.paidWith ?? ''), source: 'manual' });
         markSaved(existingExpense.id);
       } else {
         const body: CreateExpenseRequest = createExpenseBody(values, { firm });
+        if (unpaid.on) {
+          // MUT-1420: Not paid yet is a bill, not spend: no save confirmation to hold; the expense is made a bill at once.
+          const created = await createMutation.mutateAsync({ body: { ...body, paidWith: undefined }, idempotencyKey: attempt.keyFor(body) });
+          attempt.succeeded();
+          void trackPortal('expense_recorded', { currency: values.currency });
+          if (!(await toBill(created, values))) markSaved(created.id, true);
+          close();
+          return;
+        }
         // MUT-628: the create is held behind the save confirmation (Confirm or 6 s sends it; Undo sends nothing and
         // leaves this drawer as it was). The drawer is still open under it, so a refusal shows inline as ever.
         const idempotencyKey = attempt.keyFor(body);
@@ -195,6 +255,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         attempt.succeeded();
         // Opt-in usage counts (MUT-155): a new expense only, its currency and nothing else
         void trackPortal('expense_recorded', { currency: values.currency });
+        if (asked) void trackPortal('expense_paid_answered', { answer: paidAnswerEvent(values.paidWith ?? ''), source: 'manual' });
         if (queued.length > 0 && onCreated) {
           // MUT-491 (R3): the edit drawer opens on the new expense at once (no load), and its uploader sends the files.
           queryClient.setQueryData<ExpenseDetail>(expenseKey(profileId, created.id), { ...created, receipts: [] });
@@ -219,6 +280,8 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         setClosedMonth(closed);
         return;
       }
+      // MUT-1384: a failure the person can't fix shows in the drawer with Ask for help (desk on), not as a toast.
+      if (saveFailure.capture(error)) return;
       applyExpenseApiError(error, setError, errorLabels, showToast);
     } finally {
       saving.current = false;
@@ -256,6 +319,11 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   // MUT-1328: Move needs the receipts library (hosted, switched on); signed out there is no To review to go back to.
   const receiptsLibrary = useReceiptsAvailability(profileId).availability;
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
+  // MUT-1419: a new expense starts on the ways to log when something beside typing applies (the phone's QR on a wide screen, the person's receipts address).
+  const ways = useWaysToLog();
+  const [typing, setTyping] = useState(startTyping);
+  const { scan, email } = waysBeyondTyping(ways);
+  const showWays = mode === 'create' && !typing && !readOnly && !submitter && (scan || email) && queued.length === 0 && !isDirty;
 
   if (isLoading) {
     return (
@@ -263,6 +331,14 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         <div className="loading loading--section">
           <BrandLoader size={40} />
         </div>
+      </Drawer>
+    );
+  }
+
+  if (showWays) {
+    return (
+      <Drawer title={t('hosted.expenses.drawer.newTitle')} onClose={close} closeLabel={t('common.close')}>
+        <WaysToLog onType={() => setTyping(true)} facts={ways} />
       </Drawer>
     );
   }
@@ -286,9 +362,10 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         ) : (
         <>
           {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile ?? { id: profileId, role: null }} className="drawer-footer-banner" />}
+          <SaveFailedBanner failure={saveFailure.failure} />
           {conflict && (
             <div className="hp-banner hp-banner-error drawer-footer-banner" role="alert">
-              <AlertIcon />
+              <ErrorIcon className="hp-banner-icon" />
               <span>{errorLabels.conflict}</span>
             </div>
           )}
@@ -327,7 +404,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       {/* MUT-307 (DR7, ux §3.2): the row's state; a rejection says why */}
       {approval === 'REJECTED' && existingExpense && (
         <div className="hp-banner hp-banner-error" role="status" data-testid="expense-rejected-banner">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span dir="auto">{t('hosted.approval.rejectedBanner', { reason: existingExpense.rejectionReason ?? '' })}</span>
         </div>
       )}
@@ -341,7 +418,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       {postedBy && existingExpense && <PostedByBillNote profileId={profileId} billId={postedBy.billId} vendor={existingExpense.vendor ?? existingExpense.title ?? ''} />}
       <form id="hosted-expense-form" onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>
         <ReadOnlyFields readOnly={locked}>
-          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} />
+          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} paidHow={asked && postedBy === null ? { unpaidOffered: canUnpaid } : undefined} />
         </ReadOnlyFields>
       </form>
       {mode === 'create' && onCreated && !readOnly && <QueuedReceipts files={queued} onChange={setQueued} />}
@@ -383,6 +460,8 @@ function valuesOf(expense: Expense): HostedExpenseFormValues {
     notes: expense.notes ?? '',
     ...vatValuesOf(expense),
     allocationNumber: expense.allocationNumber ?? '',
+    paidWith: expense.paidWith ?? '',
+    paymentAccountId: expense.paymentAccountId ?? '',
   };
 }
 

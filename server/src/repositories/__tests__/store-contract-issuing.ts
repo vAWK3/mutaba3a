@@ -322,6 +322,44 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(await store.issuing.recordCopy(w.a.id, doc.id, { ...copy, requestKey: 'download-1' }, dayLater)).toEqual({ copyIndex: 6 });
     });
 
+    it('SEND copies need a GIVEN consent, or write one with the copy (MUT-1184)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const doc = await w.issued(store, w.issue());
+      const statement = { customerId: null, contactKind: 'EMAIL' as const, contact: 'dana@example.com', state: 'GIVEN' as const, givenAt: at(1), method: 'ELECTRONIC' as const, wordingVersion: 'v1', source: 'test', recordedByUserId: w.user.id };
+      const send = { producedByUserId: w.user.id, requestKey: 'send-1', contactKind: 'EMAIL' as const, recipient: 'dana@example.com', consent: null };
+      expect(await store.issuing.recordSend(w.a.id, doc.id, send, at(10))).toEqual({ kind: 'consent_required' });
+      expect(await store.issuing.recordSend(w.b.id, doc.id, send, at(10))).toBeNull();
+      expect(await store.issuing.copiesOf(w.a.id, [doc.id])).toEqual(new Map([[doc.id, []]]));
+      const inline = await store.issuing.recordSend(w.a.id, doc.id, { ...send, consent: { ...statement, requestKey: 'consent-1' } }, at(11));
+      expect(inline).toMatchObject({ kind: 'recorded', copyIndex: 0 });
+      // The same key replays: no second copy, no second consent.
+      expect(await store.issuing.recordSend(w.a.id, doc.id, { ...send, consent: { ...statement, requestKey: 'consent-2' } }, at(12))).toEqual({ ...inline, replayed: true });
+      expect(await store.issuing.consentHistory(w.a.id, { contactKind: 'EMAIL', contact: 'dana@example.com' })).toHaveLength(1);
+      // A later send needs no inline consent; a withdrawal blocks it again.
+      expect(await store.issuing.recordSend(w.a.id, doc.id, { ...send, requestKey: 'send-2' }, at(13))).toMatchObject({ kind: 'recorded', copyIndex: 1 });
+      await store.issuing.recordConsent(w.a.id, { ...statement, state: 'WITHDRAWN', requestKey: 'consent-3' }, at(14));
+      expect((await store.issuing.latestConsent(w.a.id, 'EMAIL', 'dana@example.com'))?.state).toBe('WITHDRAWN');
+      expect(await store.issuing.recordSend(w.a.id, doc.id, { ...send, requestKey: 'send-3' }, at(15))).toEqual({ kind: 'consent_required' });
+      expect((await store.issuing.copiesOf(w.a.id, [doc.id])).get(doc.id)).toMatchObject([{ channel: 'SEND', recipient: 'dana@example.com' }, { channel: 'SEND' }]);
+    });
+
+    it('keeps the delivery state of an emailed copy: retry counts, a bounce wins (MUT-1435)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const doc = await w.issued(store, w.issue());
+      expect(await store.issuing.deliveryOf(w.a.id, doc.id, 0)).toBeNull();
+      expect(await store.issuing.saveDelivery(w.a.id, doc.id, 0, { state: 'FAILED' }, at(1))).toMatchObject({ state: 'FAILED', attempts: 1, providerMessageId: null });
+      expect(await store.issuing.saveDelivery(w.a.id, doc.id, 0, { state: 'SENT', providerMessageId: 'msg-1', retry: true }, at(2))).toMatchObject({ state: 'SENT', attempts: 2, providerMessageId: 'msg-1' });
+      expect(await store.issuing.deliveryOf(w.b.id, doc.id, 0)).toBeNull();
+      expect(await store.issuing.applyDeliveryEvent('msg-1', 'DELIVERED', at(3))).toBe(true);
+      expect((await store.issuing.deliveryOf(w.a.id, doc.id, 0))?.state).toBe('DELIVERED');
+      expect(await store.issuing.applyDeliveryEvent('msg-1', 'BOUNCED', at(4))).toBe(true);
+      expect(await store.issuing.applyDeliveryEvent('msg-1', 'DELIVERED', at(5))).toBe(true);
+      expect((await store.issuing.deliveryOf(w.a.id, doc.id, 0))?.state).toBe('BOUNCED');
+      expect(await store.issuing.applyDeliveryEvent('nope', 'BOUNCED', at(6))).toBe(false);
+    });
+
     it('keeps a signed original once: the first kept is what every later call gets (MUT-641)', async () => {
       const store = await makeStore();
       const w = await world(store);

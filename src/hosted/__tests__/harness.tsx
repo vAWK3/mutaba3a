@@ -163,16 +163,22 @@ export function locationOf(router: ReturnType<typeof createPortalRouter>): strin
 }
 
 /**
- * MUT-426: the You island opens You › Profiles (it replaced MUT-425's two sidebar links); the other parts are a tab
- * away. Already on You, it only picks the part: a second press on the island would leave the page.
+ * MUT-426: the You island opens You (MUT-1389: Account, the person's page); the other parts are a tab away. Already on
+ * You, it only picks the part: a second press on the island would leave the page.
  */
-export async function openYou(user: ReturnType<typeof renderPortal>['user'], part: 'profiles' | 'account' | 'app' = 'profiles') {
+export async function openYou(user: ReturnType<typeof renderPortal>['user'], part: 'account' | 'notifications' | 'app' | 'help' = 'account') {
   const island = await screen.findByRole('link', { name: /^You/ });
   if (island.getAttribute('aria-current') !== 'page') await user.click(island);
   await screen.findByRole('navigation', { name: 'You' });
-  if (part === 'profiles') await user.click(screen.getByRole('link', { name: 'Profiles' }));
-  if (part === 'account') await user.click(screen.getByRole('link', { name: 'Account' }));
-  if (part === 'app') await user.click(screen.getByRole('link', { name: 'App' }));
+  const label = { account: 'Account', notifications: 'Notifications', app: 'App', help: 'Help' }[part];
+  await user.click(screen.getByRole('link', { name: label }));
+}
+
+/** MUT-1389: the profile chip's sheet (switch profile, This profile, New and Manage profiles). */
+export async function openProfileSheet(user: ReturnType<typeof renderPortal>['user']) {
+  const chip = await screen.findByRole('button', { name: /^Profile:/ });
+  if (chip.getAttribute('aria-expanded') !== 'true') await user.click(chip);
+  await screen.findByRole('dialog', { name: 'Profiles' });
 }
 
 /** 8523c99f: Sign out and Close my account are on Account's second screen, one row away. */

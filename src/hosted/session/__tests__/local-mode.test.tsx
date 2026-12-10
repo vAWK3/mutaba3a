@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, openYouEnd, type Handler } from '../../__tests__/harness';
+import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, openYouEnd, type Handler, openProfileSheet } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { LocalRecordsFileRefused, type PendingRestore } from '../localBackendContract';
 import { MODE_KEY, setMode, setUnhintedMode } from '../mode';
@@ -153,9 +153,9 @@ describe('first visit: the welcome (MUT-513)', () => {
 
   it('a deep link while undecided goes to sign-in, keeping where it was headed', async () => {
     stubApi({ 'GET /v1/me': nobody });
-    const { router } = renderPortal(`/p/${ORG_A}/receivables`);
+    const { router } = renderPortal(`/p/${ORG_A}/owed`);
 
-    await waitFor(() => expect(locationOf(router)).toBe(`/sign-in?next=${encodeURIComponent(`/p/${ORG_A}/receivables`)}`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/sign-in?next=${encodeURIComponent(`/p/${ORG_A}/owed`)}`));
     expect(screen.queryByRole('heading', { level: 1, name: WELCOME })).toBeNull();
   });
 
@@ -305,25 +305,25 @@ describe('the shell signed out', () => {
     expect([...asked]).toEqual(['GET /v1/self-service']);
   });
 
-  it('shows the same home and four destinations as signed in, with Currency exchange one level in under Received (MUT-287, MUT-424, MUT-657)', async () => {
+  it('shows the same home and three destinations as signed in, with Currency exchange in the ✦ menu (MUT-287, MUT-424, MUT-657, MUT-1430)', async () => {
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
     const nav = await screen.findByRole('navigation', { name: 'Sections' });
     const links = within(nav).getAllByRole('link').map((link) => link.textContent);
-    expect(links).toEqual(['Home', 'Income', 'Received', 'Spent', 'Clients']);
-    await user.click(within(nav).getByRole('link', { name: 'Received' }));
-    const deeper = await screen.findByRole('navigation', { name: 'More in Received' });
-    expect(within(deeper).getByRole('link', { name: /^Currency exchange/ })).toHaveAttribute('href', `/p/${ORG_A}/conversions`);
+    expect(links).toEqual(['Home', 'Income', 'Expenses', 'Customers']);
+    await user.click(screen.getByRole('button', { name: 'Special features' }));
+    const menu = await screen.findByRole('menu', { name: 'Special features' });
+    expect(within(menu).getByRole('menuitem', { name: /^Currency exchange/ })).toHaveAttribute('href', `/p/${ORG_A}/conversions`);
   });
 
-  it('drops the "Hosted" chip and the old local-app note from You › Profiles', async () => {
+  it('drops the "Hosted" chip and the old local-app note from the profile chip’s sheet', async () => {
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
-    await openYou(user);
-    const page = await screen.findByRole('main');
-    await within(page).findByRole('button', { name: /Personal/ });
+    await openProfileSheet(user);
+    const sheet = await screen.findByRole('dialog', { name: 'Profiles' });
+    await within(sheet).findByRole('button', { name: /Personal/ });
     expect(screen.queryByText('Hosted')).toBeNull();
-    expect(youRows(page)).toEqual(['✓Personal' + 'Your built-in profile', '+ New profile', 'Manage profiles']);
+    expect(youRows(sheet)).toEqual(['✓PersonalPersonal', 'Categories', '+ New profile', 'Manage profiles']);
   });
 
   it('shows no Malafat suggestion even on an owned business profile (AC5)', async () => {
@@ -353,7 +353,7 @@ describe('the shell signed out', () => {
     let payments = 0;
     useLocalRoutes({ 'GET /v1/payments': () => ok({ items: [], nextCursor: null }, 200, { 'x-count': String(++payments) }) });
     stubApi({});
-    renderPortal(`/p/${ORG_A}/payments`);
+    renderPortal(`/p/${ORG_A}/owed?view=received`);
     await waitFor(() => expect(remoteWriteHandler).not.toBeNull());
     await waitFor(() => expect(payments).toBeGreaterThan(0));
     const before = payments;
@@ -373,7 +373,7 @@ describe('the shell signed out', () => {
     });
     stubApi({});
 
-    renderPortal(`/p/${ORG_A}/payments`);
+    renderPortal(`/p/${ORG_A}/owed?view=received`);
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Couldn't save on this device");
@@ -454,12 +454,12 @@ describe('moving between modes', () => {
     setMode('local');
     stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me()) });
     const { queryClient } = renderPortal(`/p/${ORG_A}`);
-    expect(await screen.findByRole('link', { name: 'You · Personal' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Profile: Personal' })).toBeInTheDocument();
     queryClient.setQueryData(['p', 'device-profile', 'payments'], { items: [] });
 
     otherTabSets('remote');
 
-    await waitFor(() => expect(screen.getByRole('link', { name: 'You · Haddad & Partners' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Profile: Haddad & Partners' })).toBeInTheDocument());
     expect(queryClient.getQueryData(['p', 'device-profile', 'payments'])).toBeUndefined();
   });
 
@@ -467,11 +467,11 @@ describe('moving between modes', () => {
     setMode('remote');
     stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me()) });
     renderPortal(`/p/${ORG_A}`);
-    expect(await screen.findByRole('link', { name: 'You · Haddad & Partners' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Profile: Haddad & Partners' })).toBeInTheDocument();
 
     otherTabSets('local');
 
-    await waitFor(() => expect(screen.getByRole('link', { name: 'You · Personal' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Profile: Personal' })).toBeInTheDocument());
     expect(screen.queryByText('Nour Haddad')).toBeNull();
   });
 

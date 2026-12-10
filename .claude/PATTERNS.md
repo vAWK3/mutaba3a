@@ -3092,3 +3092,30 @@ A second mail channel reuses the first one's Worker, signed webhook, quarantine 
 ## A contract bump on a branch behind main (MUT-1297)
 When main has already taken the next analytics contract version, take main's `events.json` and its sha pin as they are, then bump on top, so the coming merge of main is clean and both pins hold.
 
+
+## One sealed-ID helper for every table that keeps a person's ID number (MUT-1406)
+`server/src/pii/sealed-id.ts` (`SealedIdVault`, `parseIdNumber`, `digestIdIn`) seals, opens and digests an ID or passport number under a caller's pair of contexts (TokenBox context, digest context). Each use has its own key and contexts (payroll: `PAYROLL_PII_KEY`, `mutaba3a/payroll-pii/v1`, `payroll-id`; the tax identity: `PROFILE_PII_KEY`, `mutaba3a/profile-pii/v1`, `profile-id`), so a seal or digest from one table is useless in another. Store the three columns (`idNumberSealed`, `idNumberDigest`, `idNumberLast4`), answer the last 4 everywhere, and the full number only from one audited read. A new table with an ID number takes a new context pair, never a copy of the code.
+
+## Two rows that must agree, written in one transaction by whichever side is saved (MUT-1406)
+When a new table becomes the source of truth for fields an older table already holds (the tax identity's business type and legal name; issuer details' dealer type and legal name), the older table's save path syncs the new one inside its own transaction (`putIssuer` → `syncTaxIdentityFromIssuer`), and the new table's write mirrors onto the old one in its transaction. The pure decision lives beside the domain (`tax-identity/sync.ts`) and both stores call it; a route test pins equality after every write path.
+
+## Ranges as data: the pack's defaults, a per-person override saved as a full set (MUT-1407)
+A rule a person may edit (client numbering) lives as the jurisdiction pack's default plus one row per category per person; reading merges them (`effectiveRanges`), saving validates the whole merged set and writes all of it, so a later change to the default never moves someone who saved. Validation is a pure function (`rangesProblem`) the route turns into 422 with `details.reason`.
+
+## One owner notice per accountant save, keyed by the version after it (MUT-1410)
+When an accountant's write changes something an owner should hear about, the route calls the notice only when the planned write changed a field (`changedFields.length > 0`), after the store write, and the mail's idempotency key is `<kind>:<profile>:<version after the save>:<owner>`: a retried request never doubles it, every changing save is its own mail, and a no-op save (which may still bump the version) sends nothing. The mail names fields, never values; it respects the accountant-notices category and carries its unsubscribe headers; it never throws into the route. The in-app side is a marker computed from `fieldChanges` and a per-reader seen stamp, not a stored notification. Use it for any accountant-to-owner change notice (`tax-identity/changed-mail.ts`, after `vat-periods/receipts-requested-mail.ts`).
+## Pure metrics over minimal rows, computed per local-day range (MUT-1246)
+The store returns only the rows a number needs (`metricRows`: dates and enums, never text); `support/metrics.ts` computes everything purely with `now` injected, and the same `supportMetricsFor` serves the operator endpoint and the Monday mail. A range is local days turned into instants with `zonedInstant`, so DST never shifts a week. Reuse it for any operator number that must hold no personal data.
+
+## One mail door, routed by recipient (MUT-1242)
+Receipts, invoice copies and the support desk share the Cloudflare Worker, the HMAC webhook, the Cloud Task and `dev-inbound`. `receipt-email-inbound.ts` decides by RCPT TO (`supportRecipientOf`, `copiesLocalPartOf`) and each owner module takes over from there (`support/inbound.ts`), with its own on/off check answered at the webhook as 410. A new address means a new matcher in that route, the Worker's acceptance regex and a module, never a new endpoint. Pure text work (`support/reply-parser.ts`) stays free of I/O so it is fixture-tested in ar, en and he.
+
+## A best-effort notifier beside a pure service, and a sweep that claims before it sends (MUT-1374)
+The desk's rules (`support/service.ts`) stay pure and know nothing of mail. A `SupportNotifier` port (`support/notify.ts`) is called by the routes after the write; it never throws (a failed mail is logged, the thread is saved), is silent when the feature is off, and tests pass a recorder. A scheduled sweep selects with a pure function (`now` injected, `nudgeStageOf`) and then claims each action in the store with one conditional update (`claimNudge`) before sending, so overlapping runs send once. Use it for any job that must not repeat an operator or customer notice.
+
+
+## A drawer any component can open, without importing the shell (MUT-1384)
+Shell overlay drawers (`?guide=`, `?ask=`, `?thread=`) are opened through a small hook that only navigates (`support/useSupportDrawers.ts`: `omitShellOverlay(prev)` + the new key), never through `shell/AccountDrawers`. A component deep in the tree (QueryView's error, a record drawer's banner, the guide) can then open one with no import cycle back to the shell, which mounts the drawers in one place. The gate (`useSupportEnabled`) lives in a parent component, so the navigating child only renders where a router exists and the feature is on.
+
+## A save failure the person can't fix goes in place, not in a toast, when there is someone to ask (MUT-1384)
+`support/saveFailure.ts`: `capture(error)` takes offline, 5xx and unknown failures (only while the support desk is on) and returns true, so the caller skips its toast; `SaveFailedBanner` shows «لم يُحفظ.» with Ask for help carrying `ApiError.requestId`. Field, conflict, lapse and role errors keep the form's own mapping.

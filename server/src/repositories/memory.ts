@@ -20,8 +20,12 @@ import { MemoryInvoiceCopies } from './memory-invoice-copies.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
+import { MemoryTaxIdentities } from './memory-tax-identities.js';
+import { MemoryClientRecords } from './memory-client-records.js';
+import { dealerTypeOf } from '../tax-identity/business-type.js';
 import { MemoryMoments } from './memory-moments.js';
 import { MemoryProductNews } from './memory-product-news.js';
+import { MemorySupport } from './memory-support.js';
 import { MemorySecurity } from './memory-security.js';
 import { paymentFactsOf } from '../partners/facts.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
@@ -63,6 +67,8 @@ import type {
   IssueResult,
   IssuedDocumentCounterRecord,
   IssuedDocumentRecord,
+  DigitalConsentRecord,
+  IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
   CancelPaymentRequestResult,
   IssuerDetailsRecord,
@@ -237,6 +243,12 @@ import type {
   ExpenseCategoryInput,
   ExpenseCategoryRecord,
   ExpenseCategoryRepository,
+  PaymentAccountKind,
+  PaymentAccountTransferFields,
+  PaymentAccountRecord,
+  PaymentAccountRepository,
+  CreatePaymentAccountInput,
+  UpdatePaymentAccountPatch,
   ExpenseCursor,
   ExpenseFilter,
   ExpenseReceiptRecord,
@@ -284,7 +296,11 @@ import type {
   OrganizationRepository,
   Page,
   PageRequest,
+  ProjectCapacity,
+  ProjectEntryChange,
+  ProjectEntryIds,
   ProjectFilter,
+  ProjectListKind,
   ProjectRecord,
   ProjectRepository,
   UpdateCustomerPatch,
@@ -321,14 +337,14 @@ import type {
   ScanTarget,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
-import { CAPTURE_UNDO_REASON, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { isFeature } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey } from '../vendors/keys.js';
 import { todayIn, type IsoDate } from '../dates.js';
 import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf, moneyDateOf } from '../entries/merge.js';
 import { allocationStateOf } from '../payments/allocation-state.js';
-import { issuesElsewhereWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
+import { issuesElsewhereWrite, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -344,10 +360,12 @@ import { changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
+import { currentConsent } from '../issuing/consent.js';
+import type { DeliveryCopy } from '../issuing/delivery.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
-import { DOC_TYPE_RANK } from '../issuing/types.js';
+import { DOC_TYPE_RANK, type DealerType } from '../issuing/types.js';
 
 /**
  * Bumped whenever a field below changes shape; the portal's local-mode migrations (Phase B) key off it.
@@ -379,8 +397,12 @@ import { DOC_TYPE_RANK } from '../issuing/types.js';
  * 25 (MUT-788, MUT-787 accountantAt): `orgs` gained `addressLine1`, `city`, `postalCode`, `addressCountry`; `people` gained `businessAt` and `accountantAt`.
  * 26 (MUT-787): `people` gained `privateChosenAt`.
  * 27 (MUT-762): `people` gained `phone`.
+ * 30 (MUT-1456, ADR-475): `projs` gained `startOn`, `endOn` and `notes`.
+ * 31 (MUT-1472, ADR-482): a new `paymentAccounts` map; `exps` and `pays` gained an optional `paymentAccountId`.
+ * 32 (MUT-1606, ADR-488): `paymentAccounts` gained `bankName`, `branchCode`, `accountNumber`, `holderName`, `iban` and
+ *    `onDocuments`. (`orgs` gained an optional `customersPayByTransfer`, written only once answered.)
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 29;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 32;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -423,6 +445,8 @@ export interface LocalSnapshotMaps {
   vendorNames: Map<string, VendorNameRecord>;
   /** MUT-643 (format 22): refunds credit notes wrote; a device never writes one (no issuing signed out). */
   refunds: Map<string, RefundRecord>;
+  /** MUT-1472 (format 31): the profile's cards and bank accounts, by their last 4 digits. */
+  paymentAccounts: Map<string, PaymentAccountRecord>;
 }
 
 export interface LocalSnapshot {
@@ -518,6 +542,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly termsAcceptances = new Map<string, TermsAcceptanceRecord>();
   private readonly exps = new Map<string, ExpenseRecord>();
   private readonly expCats = new Map<string, ExpenseCategoryRecord>();
+  /** MUT-1472 (ADR-482): payment accounts. */
+  private readonly paymentAccountMap = new Map<string, PaymentAccountRecord>();
   private readonly expReceipts = new Map<string, ExpenseReceiptRecord>();
   private readonly convs = new Map<string, ConversionRecord>();
   private readonly expGroups = new Map<string, ExpenseGroupRecord>();
@@ -589,7 +615,9 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-662: payment request cancellations by documentId, and each profile's next CX number. */
   private readonly issuedCancellations = new Map<string, IssuedDocumentCancellationRecord>();
   private readonly cancellationCounters = new Map<string, number>();
-  private readonly issuedCopies = new Map<string, { copyIndex: number; producedByUserId: string; channel: string; producedAt: Date; requestKey: string | null }[]>();
+  private readonly issuedCopies = new Map<string, { copyIndex: number; producedByUserId: string; channel: string; producedAt: Date; requestKey: string | null; recipient?: string | null; consentId?: string | null }[]>();
+  private readonly consentMap = new Map<string, DigitalConsentRecord>();
+  private readonly deliveryMap = new Map<string, IssuedDeliveryRecord>();
   /** MUT-644: the retention log (no profile foreign key, as in Postgres). */
   private readonly issuingRetentionLog: IssuingRetentionEventRecord[] = [];
   /** MUT-434: the OAuth server's rows, outside the snapshot too (local mode has no agents). Codes and tokens by digest. */
@@ -653,12 +681,24 @@ export class MemoryLedgerStore implements LedgerStore {
       if ([...this.orgs.values()].some((o) => o.slug === input.slug)) throw new UniqueViolation('organizations.slug');
       const count = this.ownedCount(ownerUserId);
       if (count >= cap) return { kind: 'limit', count };
-      const { at, address, issuesInvoicesElsewhere, ...fields } = input;
+      const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, ...fields } = input;
       // MUT-1296: written only when on (the requireApproval precedent), so the local snapshot's shape and version stay.
-      const organization: Organization = { id: randomUUID(), ...fields, ...addressColumnsFor(address), ...(issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}), personalOwnerUserId: null, ownerUserId, version: 1, firmEnabledAt: null, firmRequestedAt: null, firmRequestedByUserId: null, memberSyncAt: null, createdAt: at };
+      // MUT-1606: the transfer answer likewise, only once answered (absent reads null).
+      const organization: Organization = { id: randomUUID(), ...fields, ...addressColumnsFor(address), ...(issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}), ...(typeof customersPayByTransfer === 'boolean' ? { customersPayByTransfer } : {}), personalOwnerUserId: null, ownerUserId, version: 1, firmEnabledAt: null, firmRequestedAt: null, firmRequestedByUserId: null, memberSyncAt: null, createdAt: at };
+      if (typeof customersPayByTransfer === 'boolean' && fields.profileType !== 'BUSINESS') throw new StateConflict('organizations', 'only a business profile answers how its customers pay');
       const membership: MembershipRecord = { userId: ownerUserId, organizationId: organization.id, role: 'OWNER', createdAt: at };
       this.orgs.set(organization.id, organization);
       this.members.set(membershipKey(ownerUserId, organization.id), membership);
+      // MUT-1606 (ADR-488): the printed account comes with the profile; a refusal takes the profile back (one transaction in Postgres).
+      if (transferAccount) {
+        try {
+          await this.paymentAccounts.create({ ...transferAccount, organizationId: organization.id }, at);
+        } catch (err) {
+          this.orgs.delete(organization.id);
+          this.members.delete(membershipKey(ownerUserId, organization.id));
+          throw err;
+        }
+      }
       for (const event of ownedProfileCreatedAudit(organization, audit)) await this.audit.append(event);
       return { kind: 'created', organization: { ...organization }, membership: { ...membership } };
     },
@@ -681,6 +721,11 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-1296: Postgres' organizations_issues_elsewhere_business_check, checked before any write.
       const elsewhere = issuesElsewhereWrite(org, patch.profileType ?? from, patch.issuesInvoicesElsewhere);
       if (elsewhere === 'refuse') return { kind: 'not_business' };
+      // MUT-1468: the bill due days are a business profile's.
+      if (patch.billTermDays !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' };
+      // MUT-1606: so is the transfer answer; a change to PERSONAL clears it.
+      const payByTransfer = payByTransferWrite(org, patch.profileType ?? from, patch.customersPayByTransfer);
+      if (payByTransfer === 'refuse') return { kind: 'not_business' };
       const typeChange = retype ? this.replaceCategories(id, preset ?? [], at) : null;
       // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
       if (org.ownerUserId === null) Object.assign(org, { ownerUserId, profileType: from });
@@ -688,6 +733,9 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.defaultCurrency !== undefined) org.defaultCurrency = patch.defaultCurrency;
       if (patch.profileType !== undefined) org.profileType = patch.profileType;
       if (elsewhere.value !== undefined) org.issuesInvoicesElsewhere = elsewhere.value;
+      if (patch.billTermDays !== undefined) org.billTermDays = patch.billTermDays;
+      if (payByTransfer === null) delete org.customersPayByTransfer;
+      else if (payByTransfer !== undefined) org.customersPayByTransfer = payByTransfer;
       org.version += 1;
       const events = ownedProfileUpdatedAudit(id, { from, to: org.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 }, elsewhere.change);
       for (const event of events) await this.audit.append(event);
@@ -1676,7 +1724,7 @@ export class MemoryLedgerStore implements LedgerStore {
           .flatMap((g) => this.vatPerson(g.accountantUserId!) ?? []);
         if (owners.length === 0 || (accountants.length === 0 && this.vatKinds.get(organizationId)?.setBy !== 'OWNER')) continue;
         const org = this.orgs.get(organizationId)!;
-        out.push({ organizationId, name: org.name, timezone: org.timezone, country: this.issuerMap.get(organizationId)?.country ?? null, dealerType: this.issuerMap.get(organizationId)?.dealerType ?? null, chosenKind: this.chosenKindOf(organizationId), owners, accountants });
+        out.push({ organizationId, name: org.name, timezone: org.timezone, country: this.issuerMap.get(organizationId)?.country ?? null, dealerType: this.vatDealerTypeOf(organizationId), chosenKind: this.chosenKindOf(organizationId), owners, accountants });
       }
       return out;
     },
@@ -1714,7 +1762,7 @@ export class MemoryLedgerStore implements LedgerStore {
       for (const organizationId of organizationIds) {
         const issuer = this.issuerMap.get(organizationId);
         const rhythm = this.vatKinds.get(organizationId);
-        out.set(organizationId, { chosenKind: this.chosenKindOf(organizationId), setBy: rhythm?.setBy ?? null, recordsDueDay: rhythm?.recordsDueDay ?? null, dealerType: issuer?.dealerType ?? null, country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
+        out.set(organizationId, { chosenKind: this.chosenKindOf(organizationId), setBy: rhythm?.setBy ?? null, recordsDueDay: rhythm?.recordsDueDay ?? null, dealerType: this.vatDealerTypeOf(organizationId), country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
       }
       return out;
     },
@@ -1830,6 +1878,8 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     ladderUsage: async (userId, organizationIds) => {
       const orgs = new Set(organizationIds);
+      // Only on profiles the person is a member of: someone else's profile is not their use.
+      const mine = new Set([...this.members.values()].filter((m) => orgs.has(m.organizationId) && m.userId === userId).map((m) => m.organizationId));
       const PHONE = ['app', 'share', 'widget', 'quick_action', 'siri'];
       const WIDGET = ['widget', 'quick_action', 'siri'];
       const surfaces = [
@@ -1845,6 +1895,15 @@ export class MemoryLedgerStore implements LedgerStore {
         periodsClosed:
           [...orgs].filter((id) => this.orgs.get(id)?.closedThroughMonth).length +
           [...this.vatRecords.values()].filter((r) => orgs.has(r.organizationId) && (r.state === 'CLIENT_DONE' || r.state === 'CONFIRMED')).length,
+        malafatLinks:
+          [...this.ints.values()].filter((i) => orgs.has(i.organizationId) && i.provider === 'MALAFAT').length +
+          [...this.seats.values()].filter((s) => s.userId === userId && s.provider === 'MALAFAT').length,
+        coOwners:
+          [...this.members.values()].filter((m) => mine.has(m.organizationId) && m.userId !== userId).length +
+          [...this.ownerInviteMap.values()].filter((i) => mine.has(i.organizationId) && i.kind === 'CO_OWNER').length,
+        taxAuthorityConnections: [...this.taxConnectionMap.values()].filter((t) => orgs.has(t.organizationId)).length,
+        agentGrants: [...this.oauthGrants.values()].filter((g) => g.userId === userId && g.tenantId === null).length,
+        issuedDocuments: [...this.issuedDocMap.values()].filter((d) => orgs.has(d.organizationId)).length,
       };
     },
     unsortedCount: async (userId) => [...this.inbox.values()].filter((e) => e.userId === userId).length,
@@ -1904,6 +1963,11 @@ export class MemoryLedgerStore implements LedgerStore {
         createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
+      // MUT-1352 (ADR-469): the trial the accountant gives, with the account.
+      if (input.trialGrant) {
+        const t = input.trialGrant;
+        this.grants.set(t.id, { id: t.id, userId: user.id, organizationId: null, tier: t.tier, reason: t.reason, expiresAt: t.expiresAt, grantedBy: 'accountant', createdAt: input.at, revokedAt: null, cohort: t.cohort, referredByUserId: t.referredByUserId, givenByUserId: input.accountantUserId });
+      }
       // MUT-580 (D-1): the customer's referral to this accountant, with the account.
       if (input.referral) this.partners.recordNow(user.id, input.referral, input.at);
       this.pushEvents(input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id, organizationId: owned.organization.id, grant: { ...grant } }), input.at);
@@ -2102,6 +2166,19 @@ export class MemoryLedgerStore implements LedgerStore {
     return r;
   }
 
+  /** MUT-1406 (ADR-474 d2): VAT periods read the tax identity's business type first, the issuer's dealer type after. */
+  private vatDealerTypeOf(organizationId: string): DealerType | null {
+    const type = this.taxIdentities.businessTypeOf(organizationId);
+    return type ? dealerTypeOf(type) : (this.issuerMap.get(organizationId)?.dealerType ?? null);
+  }
+
+  /** MUT-1406 (ADR-474 d2): issuer details were saved; a business profile's tax identity takes their name and type. */
+  private syncTaxIdentity(organizationId: string, issuer: IssuerDetailsRecord, at: Date): void {
+    const org = this.orgs.get(organizationId);
+    if (!org || org.personalOwnerUserId !== null || org.profileType === 'PERSONAL') return;
+    this.taxIdentities.syncFromIssuer(organizationId, issuer, at);
+  }
+
   readonly issuing: IssuingRepository = {
     getIssuer: async (organizationId) => {
       const r = this.issuerMap.get(organizationId);
@@ -2113,11 +2190,13 @@ export class MemoryLedgerStore implements LedgerStore {
         if (existing) return { kind: 'stale', record: { ...existing } };
         const record: IssuerDetailsRecord = { organizationId, ...input, version: 1, createdAt: at, updatedAt: at };
         this.issuerMap.set(organizationId, record);
+        this.syncTaxIdentity(organizationId, record, at);
         return { kind: 'created', record: { ...record } };
       }
       if (!existing) return { kind: 'not_found' };
       if (existing.version !== expectedVersion) return { kind: 'stale', record: { ...existing } };
       Object.assign(existing, input, { version: existing.version + 1, updatedAt: at });
+      this.syncTaxIdentity(organizationId, existing, at);
       return { kind: 'updated', record: { ...existing } };
     },
     getSetup: async (organizationId) => {
@@ -2218,6 +2297,12 @@ export class MemoryLedgerStore implements LedgerStore {
       const d = this.issuedDocMap.get(id);
       return d && d.organizationId === organizationId ? cloneIssued(d) : null;
     },
+    dueHistory: async (organizationId, customerId, limit) =>
+      [...this.issuedDocMap.values()]
+        .filter((d) => d.organizationId === organizationId && (d.docType === 'TAX_INVOICE' || d.docType === 'PAYMENT_REQUEST') && (customerId === null || d.customerId === customerId))
+        .sort((a, b) => b.issuedAt.getTime() - a.issuedAt.getTime() || (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((d) => ({ documentDate: d.documentDate, dueDate: d.dueDate ?? null, receivableDueDate: (d.dueDate ?? null) === null && d.receivableId ? (this.recs.get(d.receivableId)?.dueDate ?? null) : null })),
     moneyDocumentOn: async (organizationId, paymentId, shareOf) => {
       const d = [...this.issuedDocMap.values()]
         .filter((x) => x.organizationId === organizationId && x.paymentId === paymentId && (x.docType === 'RECEIPT' || x.docType === 'TAX_INVOICE_RECEIPT') && (shareOf === undefined || x.shareReceivableId === shareOf))
@@ -2249,6 +2334,61 @@ export class MemoryLedgerStore implements LedgerStore {
       copies.push({ copyIndex: copies.length, producedByUserId: copy.producedByUserId, channel: copy.channel, producedAt: at, requestKey: again ? null : (copy.requestKey ?? null) });
       this.issuedCopies.set(documentId, copies);
       return { copyIndex: copies.length - 1 };
+    },
+    recordSend: async (organizationId, documentId, send, at) => {
+      const d = this.issuedDocMap.get(documentId);
+      if (!d || d.organizationId !== organizationId) return null;
+      const copies = this.issuedCopies.get(documentId) ?? [];
+      const again = send.requestKey ? copies.find((c) => c.requestKey === send.requestKey) : undefined;
+      if (again && again.producedByUserId === send.producedByUserId && at.getTime() - again.producedAt.getTime() <= COPY_REPLAY_MS) return { kind: 'recorded', copyIndex: again.copyIndex, consentId: again.consentId ?? '', replayed: true };
+      let covering = this.latestConsentOf(organizationId, send.contactKind, send.recipient);
+      if (covering?.state !== 'GIVEN') covering = null;
+      if (!covering && send.consent) covering = (await this.issuing.recordConsent(organizationId, send.consent, at)).record;
+      if (!covering) return { kind: 'consent_required' };
+      copies.push({ copyIndex: copies.length, producedByUserId: send.producedByUserId, channel: 'SEND', producedAt: at, requestKey: again ? null : send.requestKey, recipient: send.recipient, consentId: covering.id });
+      this.issuedCopies.set(documentId, copies);
+      return { kind: 'recorded', copyIndex: copies.length - 1, consentId: covering.id, replayed: false };
+    },
+    deliveryOf: async (organizationId, documentId, copyIndex) => {
+      const row = this.deliveryMap.get(`${documentId}:${copyIndex}`);
+      return row && row.organizationId === organizationId ? { ...row } : null;
+    },
+    saveDelivery: async (organizationId, documentId, copyIndex, patch, at) => {
+      const key = `${documentId}:${copyIndex}`;
+      const before = this.deliveryMap.get(key);
+      const row: IssuedDeliveryRecord = { documentId, copyIndex, organizationId, state: patch.state, providerMessageId: patch.providerMessageId !== undefined ? patch.providerMessageId : (before?.providerMessageId ?? null), attempts: before ? before.attempts + (patch.retry ? 1 : 0) : 1, updatedAt: at };
+      this.deliveryMap.set(key, row);
+      return { ...row };
+    },
+    applyDeliveryEvent: async (providerMessageId, state, at) => {
+      const row = [...this.deliveryMap.values()].find((r) => r.providerMessageId === providerMessageId);
+      if (!row) return false;
+      if (state === 'BOUNCED' || row.state === 'PENDING' || row.state === 'SENT') this.deliveryMap.set(`${row.documentId}:${row.copyIndex}`, { ...row, state, updatedAt: at });
+      return true;
+    },
+    recordConsent: async (organizationId, input, at) => {
+      const replay = [...this.consentMap.values()].find((c) => c.organizationId === organizationId && c.requestKey === input.requestKey);
+      if (replay) return { record: { ...replay }, replayed: true };
+      const record: DigitalConsentRecord = { ...input, id: randomUUID(), organizationId, recordedAt: at };
+      this.consentMap.set(record.id, record);
+      return { record: { ...record }, replayed: false };
+    },
+    latestConsent: async (organizationId, contactKind, contact) => {
+      const row = this.latestConsentOf(organizationId, contactKind, contact);
+      return row ? { ...row } : null;
+    },
+    consentHistory: async (organizationId, filter) =>
+      [...this.consentMap.values()]
+        .filter((c) => c.organizationId === organizationId && ('customerId' in filter ? c.customerId === filter.customerId : c.contactKind === filter.contactKind && c.contact === filter.contact))
+        .sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime() || (a.id < b.id ? -1 : 1))
+        .map((c) => ({ ...c })),
+    copiesOf: async (organizationId, documentIds) => {
+      const out = new Map<string, DeliveryCopy[]>();
+      for (const id of documentIds) {
+        const d = this.issuedDocMap.get(id);
+        if (d && d.organizationId === organizationId) out.set(id, (this.issuedCopies.get(id) ?? []).map((c) => ({ channel: c.channel, producedAt: c.producedAt, recipient: c.recipient ?? null, deliveryState: this.deliveryMap.get(`${id}:${c.copyIndex}`)?.state ?? null })));
+      }
+      return out;
     },
     attachExternal: async (input, file) => {
       const part = input.part ?? false;
@@ -2762,6 +2902,7 @@ export class MemoryLedgerStore implements LedgerStore {
       jurisdictionPackVersion: input.jurisdictionPackVersion,
       createdByUserId: input.createdByUserId,
       requestKey: input.requestKey,
+      dueDate: input.dueDate,
       lines: composed.lines.map((l) => ({
         index: l.index,
         description: l.description.trim(),
@@ -4284,10 +4425,33 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   readonly projects: ProjectRepository = {
-    create: async (input: CreateProjectInput, at, reference?: ExternalReferenceInput) => {
-      const customer = this.custs.get(input.customerId);
-      if (!customer || customer.organizationId !== input.organizationId) throw new ForeignKeyViolation('projects.customerId');
-      const record: ProjectRecord = { id: randomUUID(), ...input, vatTreatment: input.vatTreatment ?? null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+    create: async (input: CreateProjectInput, at, reference?: ExternalReferenceInput, capacity?: ProjectCapacity) => {
+      if (input.customerId !== null) {
+        const customer = this.custs.get(input.customerId);
+        if (!customer || customer.organizationId !== input.organizationId) throw new ForeignKeyViolation('projects.customerId');
+      }
+      // MUT-1456: no await between the checks and the insert, so concurrent creates serialize here as Postgres's index and count do.
+      if (input.customerId === null) {
+        const live = [...this.projs.values()].filter((p) => p.organizationId === input.organizationId && p.customerId === null && p.archivedAt === null);
+        if (live.some((p) => p.name.toLowerCase() === input.name.toLowerCase())) throw new UniqueViolation('projects_no_customer_name_key');
+        if (capacity && live.length >= capacity.noCustomerCap) throw new InsufficientCapacity(input.organizationId);
+      }
+      const record: ProjectRecord = {
+        id: randomUUID(),
+        organizationId: input.organizationId,
+        customerId: input.customerId,
+        name: input.name,
+        currency: input.currency,
+        vatTreatment: input.vatTreatment ?? null,
+        status: 'ACTIVE',
+        archivedAt: null,
+        startOn: input.startOn ?? null,
+        endOn: input.endOn ?? null,
+        notes: input.notes ?? null,
+        version: 1,
+        createdAt: at,
+        updatedAt: at,
+      };
       if (reference) {
         await this.externalReferences.link({ organizationId: input.organizationId, entityType: 'PROJECT', entityId: record.id, ...reference }, at);
       }
@@ -4303,6 +4467,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const rows = [...this.projs.values()].filter(
         (p) =>
           p.organizationId === organizationId &&
+          projectKindMatches(p, filter.kind ?? 'matters') &&
           (!filter.status || p.status === filter.status) &&
           (!filter.customerId || p.customerId === filter.customerId) &&
           (!filter.currency || p.currency === filter.currency) &&
@@ -4314,9 +4479,18 @@ export class MemoryLedgerStore implements LedgerStore {
       const p = this.projs.get(id);
       if (!p || p.organizationId !== organizationId) return { kind: 'not_found' };
       if (p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
+      if (patch.name !== undefined && p.customerId === null && p.archivedAt === null) {
+        const name = patch.name.toLowerCase();
+        if ([...this.projs.values()].some((o) => o.id !== p.id && o.organizationId === organizationId && o.customerId === null && o.archivedAt === null && o.name.toLowerCase() === name)) {
+          throw new UniqueViolation('projects_no_customer_name_key');
+        }
+      }
       if (patch.name !== undefined) p.name = patch.name;
       if (patch.currency !== undefined) p.currency = patch.currency;
       if (patch.vatTreatment !== undefined) p.vatTreatment = patch.vatTreatment;
+      if (patch.startOn !== undefined) p.startOn = patch.startOn;
+      if (patch.endOn !== undefined) p.endOn = patch.endOn;
+      if (patch.notes !== undefined) p.notes = patch.notes;
       p.version += 1;
       p.updatedAt = at;
       return { kind: 'updated', record: { ...p } };
@@ -4336,6 +4510,87 @@ export class MemoryLedgerStore implements LedgerStore {
       [...this.projs.values()].filter((p) => p.organizationId === organizationId && p.customerId === customerId && p.status === 'ACTIVE').length,
     hasPostedActivity: async (organizationId, id) =>
       [...this.agrs.values()].some((a) => a.organizationId === organizationId && a.projectId === id),
+    findActiveByName: async (organizationId, customerId, name, exceptId) => {
+      const key = name.toLowerCase();
+      const found = [...this.projs.values()].find(
+        (p) => p.organizationId === organizationId && p.customerId === customerId && p.archivedAt === null && p.id !== exceptId && p.name.toLowerCase() === key,
+      );
+      return found ? { ...found } : null;
+    },
+    unarchive: async (organizationId, id, at, capacity) => {
+      const p = this.projs.get(id);
+      if (!p || p.organizationId !== organizationId) return null;
+      if (p.status === 'ACTIVE') return { ...p };
+      if (p.customerId === null) {
+        const live = [...this.projs.values()].filter((o) => o.organizationId === organizationId && o.customerId === null && o.archivedAt === null);
+        if (live.some((o) => o.name.toLowerCase() === p.name.toLowerCase())) throw new UniqueViolation('projects_no_customer_name_key');
+        if (live.length >= capacity.noCustomerCap) return null;
+      }
+      p.status = 'ACTIVE';
+      p.archivedAt = null;
+      p.version += 1;
+      p.updatedAt = at;
+      return { ...p };
+    },
+    entryCounts: async (organizationId, id) => {
+      const on = <T extends { organizationId: string; projectId: string | null }>(rows: Iterable<T>, keep: (row: T) => boolean = () => true) =>
+        [...rows].filter((r) => r.organizationId === organizationId && r.projectId === id && keep(r)).length;
+      return {
+        expenses: on(this.exps.values(), (e) => e.deletedAt === null),
+        receivables: on(this.recs.values()),
+        payments: on(this.pays.values()),
+        agreements: on(this.agrs.values()),
+        feeProposals: on(this.props.values()),
+        attachments: on(this.files.values()),
+        externalReferences: [...this.refs.values()].filter((r) => r.organizationId === organizationId && r.entityType === 'PROJECT' && r.entityId === id).length,
+      };
+    },
+    remove: async (organizationId, id) => {
+      const p = this.projs.get(id);
+      if (!p || p.organizationId !== organizationId) return false;
+      const counts = await this.projects.entryCounts(organizationId, id);
+      if (Object.values(counts).some((n) => n > 0)) throw new ForeignKeyViolation('projects.id');
+      for (const e of this.exps.values()) if (e.organizationId === organizationId && e.projectId === id) e.projectId = null;
+      this.projs.delete(id);
+      return true;
+    },
+    setEntries: async (organizationId, projectId, ids: ProjectEntryIds, fillCustomerId, at) => {
+      if (projectId !== null && this.projs.get(projectId)?.organizationId !== organizationId) throw new ForeignKeyViolation('projects.id');
+      const rows = <T extends { organizationId: string }>(map: Map<string, T>, list: readonly string[], kind: string): T[] =>
+        list.map((rowId) => {
+          const row = map.get(rowId);
+          if (!row || row.organizationId !== organizationId) throw new ForeignKeyViolation(`${kind}.id`);
+          return row;
+        });
+      // Every id is checked before anything is written, so the call is all or nothing like the Postgres transaction.
+      const expenses = rows(this.exps, ids.expenseIds, 'expenses');
+      const receivables = rows(this.recs, ids.receivableIds, 'receivables');
+      const payments = rows(this.pays, ids.paymentIds, 'payments');
+      const changes: ProjectEntryChange[] = [];
+      for (const e of expenses) {
+        if (e.projectId === projectId) continue;
+        changes.push({ kind: 'expense', id: e.id, fromProjectId: e.projectId });
+        e.projectId = projectId;
+        if (fillCustomerId !== null && e.customerId === null) e.customerId = fillCustomerId;
+        e.version += 1;
+        e.updatedAt = at;
+      }
+      for (const r of receivables) {
+        if (r.projectId === projectId) continue;
+        changes.push({ kind: 'receivable', id: r.id, fromProjectId: r.projectId });
+        r.projectId = projectId;
+        r.version += 1;
+      }
+      for (const pay of payments) {
+        if (pay.projectId === projectId) continue;
+        changes.push({ kind: 'payment', id: pay.id, fromProjectId: pay.projectId });
+        pay.projectId = projectId;
+        if (fillCustomerId !== null && pay.customerId === null) pay.customerId = fillCustomerId;
+        pay.version += 1;
+        pay.updatedAt = at;
+      }
+      return changes;
+    },
   };
 
   readonly feeProposals: FeeProposalRepository = {
@@ -5022,6 +5277,14 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => (a.receivedOn !== b.receivedOn ? (a.receivedOn < b.receivedOn ? 1 : -1) : a.id < b.id ? 1 : -1))
         .slice(0, limit)
         .map((p) => ({ payment: { ...p }, statementMonth: this.statementConfirmMap.get(p.statementConfirmId!)?.statementMonth ?? '' })),
+    statementIncomeWithoutInvoiceCounts: async (organizationId) =>
+      tallyByCurrency(
+        [...this.pays.values()].filter(
+          (p) =>
+            p.organizationId === organizationId && p.status === 'POSTED' && p.statementConfirmId &&
+            ![...this.externalInvoiceMap.values()].some((x) => x.organizationId === organizationId && x.entryKind === 'RECEIVED' && x.entryId === p.id && !x.removedAt),
+        ),
+      ),
     findReplacedBy: async (organizationId, paymentId) => clone([...this.pays.values()].find((p) => p.organizationId === organizationId && p.replacesPaymentId === paymentId && p.status === 'POSTED')),
     capture: async (input, at) => {
       const { payment } = await this.payments.create({ ...input, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [] }, at);
@@ -5047,6 +5310,14 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!p || p.organizationId !== organizationId || (!anyMaker && (p.origin !== 'CAPTURE' || p.createdByUserId !== userId)) || p.status !== 'POSTED') return { kind: 'not_found' };
       if (p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
       Object.assign(p, { receivedOn, version: p.version + 1, updatedAt: at });
+      return { kind: 'updated', record: { ...p } };
+    },
+    setPaymentAccount: async (organizationId, paymentId, userId, expectedVersion, paymentAccountId, at, anyMaker = false) => {
+      const p = this.pays.get(paymentId);
+      if (!p || p.organizationId !== organizationId || (!anyMaker && (p.origin !== 'CAPTURE' || p.createdByUserId !== userId)) || p.status !== 'POSTED') return { kind: 'not_found' };
+      if (p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
+      if (paymentAccountId && !this.paymentAccountMap.has(paymentAccountId)) throw new ForeignKeyViolation('payments_paymentAccountId_fkey');
+      Object.assign(p, { paymentAccountId, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
     },
     linkCustomer: async (organizationId, paymentId, expectedVersion, customerId, at) => {
@@ -5232,6 +5503,28 @@ export class MemoryLedgerStore implements LedgerStore {
       await this.appendAudit(audit({ ...bill }));
       return { kind: 'created', bill: { ...bill } };
     },
+    createFromExpense: async (input, at, stillAllowed, audit) => {
+      const { organizationId, expenseId } = input;
+      const e = this.exps.get(expenseId);
+      if (!e || e.organizationId !== organizationId || e.deletedAt) return { kind: 'not_found' };
+      // The expense leaves its month and the bill enters the same one (its date is the expense's).
+      this.assertOpenMonths(organizationId, [e.occurredOn, input.bill.issueDate]);
+      if (e.version !== input.expectedVersion) return { kind: 'stale', currentVersion: e.version };
+      if (!stillAllowed({ ...e })) return { kind: 'refused', expense: { ...e } };
+      const receipts = [...this.expReceipts.values()].filter((r) => r.organizationId === organizationId && r.expenseId === expenseId && !r.deletedAt);
+      if (receipts.some((r) => r.status !== 'READY')) return { kind: 'receipt_not_ready' };
+      if (!this.vendorMap.has(input.bill.vendorId)) throw new ForeignKeyViolation('bills_vendorId_fkey');
+      if (input.bill.categoryId !== null && !this.expCats.has(input.bill.categoryId)) throw new ForeignKeyViolation('bills_categoryId_fkey');
+      const { allocationNumber, ...fields } = input.bill;
+      const bill: BillRecord = { id: randomUUID(), ...fields, ...(allocationNumber ? { allocationNumber } : {}), status: 'OPEN', paidMinor: 0n, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
+      assertBillColumns(bill);
+      if (allocationNumber) assertAllocationNumberColumn(allocationNumber);
+      this.billMap.set(bill.id, bill);
+      for (const r of receipts) Object.assign(r, { expenseId: null, billId: bill.id, filingStatus: 'FILED', version: r.version + 1 });
+      Object.assign(e, { deletedAt: at });
+      await this.appendAudit(audit({ ...bill }));
+      return { kind: 'created', bill: { ...bill }, receiptIds: receipts.map((r) => r.id) };
+    },
     getById: async (organizationId, id) => {
       const b = this.liveBill(organizationId, id);
       return b ? { ...b } : null;
@@ -5328,12 +5621,14 @@ export class MemoryLedgerStore implements LedgerStore {
         version: 1,
         createdAt: at,
         updatedAt: at,
+        ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
       };
+      if (input.paymentAccountId && !this.paymentAccountMap.has(input.paymentAccountId)) throw new ForeignKeyViolation('bill_payments_paymentAccountId_fkey');
       this.billPaymentMap.set(payment.id, payment);
       for (const [i, planned] of plan.allocations.entries()) {
         const bill = this.billMap.get(planned.billId)!;
-        const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: this.billVatPosted(bill.id), createdByUserId: input.createdByUserId });
-        const expense: ExpenseRecord = { id: randomUUID(), ...posting.expense, vendorId: bill.vendorId, allocationNumber: null, occurredTime: null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
+        const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: this.billVatPosted(bill.id), createdByUserId: input.createdByUserId, method: input.method, paymentAccountId: input.paymentAccountId ?? null });
+        const expense: ExpenseRecord = { id: randomUUID(), ...posting.expense, vendorId: bill.vendorId, occurredTime: null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
         assertExpenseVatColumns(expense);
         this.exps.set(expense.id, expense);
         const allocation: BillAllocationRecord = { id: randomUUID(), organizationId, billPaymentId: payment.id, billId: bill.id, amountMinor: planned.amountMinor, vatMinor: posting.vatMinor, expenseId: expense.id, createdAt: new Date(at.getTime() + i) };
@@ -5399,9 +5694,13 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.categoryId !== null && !this.expCats.has(input.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
       // Like Postgres' foreign key: existence only. The routes resolve or check the vendor inside the profile.
       if (input.vendorId && !this.vendorMap.has(input.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
+      if (input.paymentAccountId && !this.paymentAccountMap.has(input.paymentAccountId)) throw new ForeignKeyViolation('expenses_paymentAccountId_fkey');
       // MUT-312 (§9.2): Postgres checks it under the org row's FOR SHARE; here nothing interleaves.
       this.assertOpenMonths(input.organizationId, [input.occurredOn]);
-      const record: ExpenseRecord = { id: randomUUID(), ...input, vendorId: input.vendorId ?? null, allocationNumber: input.allocationNumber ?? null, occurredTime: input.occurredTime ?? null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
+      // MUT-1468: `paidWith` only when answered, so a device's records keep their shape (absent reads not answered);
+      // MUT-1472: `paymentAccountId` likewise.
+      const { paidWith, paymentAccountId, ...fields } = input;
+      const record: ExpenseRecord = { id: randomUUID(), ...fields, ...(paidWith ? { paidWith } : {}), ...(paymentAccountId ? { paymentAccountId } : {}), vendorId: input.vendorId ?? null, allocationNumber: input.allocationNumber ?? null, occurredTime: input.occurredTime ?? null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
       assertExpenseVatColumns(record);
       assertRejectionReasonColumn(record);
       assertAllocationNumberColumn(record.allocationNumber);
@@ -5412,13 +5711,16 @@ export class MemoryLedgerStore implements LedgerStore {
       const e = this.exps.get(id);
       return e && e.organizationId === organizationId && !e.deletedAt && (!options?.withReceipt || this.hasReadyReceipt(e.id)) && ownsRow(e, options) ? { ...e } : null;
     },
-    needsReceipt: async (organizationId, page) => {
-      const monthOf = (e: ExpenseRecord) => this.statementConfirmMap.get(e.statementConfirmId ?? '')?.statementMonth ?? '';
+    needsReceipt: async (organizationId, page, rule) => {
+      const monthOf = (e: ExpenseRecord) => (e.statementConfirmId ? (this.statementConfirmMap.get(e.statementConfirmId)?.statementMonth ?? '') : e.occurredOn.slice(0, 7));
+      const since = rule?.directSince ?? null;
+      // MUT-1448 (ADR-480): a statement's, a bill payment's, or a direct expense entered since the switch.
+      const expected = (e: ExpenseRecord) => Boolean(e.statementConfirmId) || Boolean(e.billPaymentId) || (since !== null && e.createdAt.getTime() >= since.getTime());
       const key = (month: string, occurredOn: string, id: string) => [month, occurredOn, id] as const;
       const before = (a: readonly string[], b: readonly string[]) => (a[0] !== b[0] ? a[0]! < b[0]! : a[1] !== b[1] ? a[1]! < b[1]! : a[2]! < b[2]!);
       const c = page.cursor;
       const rows = [...this.exps.values()]
-        .filter((e) => e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.statementConfirmId && !this.hasReadyReceipt(e.id))
+        .filter((e) => e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' && expected(e) && !this.hasReadyReceipt(e.id))
         .map((e) => ({ expense: e, statementMonth: monthOf(e) }))
         .filter((x) => !c || before(key(x.statementMonth, x.expense.occurredOn, x.expense.id), key(c.statementMonth, c.occurredOn, c.id)))
         .sort((a, b) => (before(key(a.statementMonth, a.expense.occurredOn, a.expense.id), key(b.statementMonth, b.expense.occurredOn, b.expense.id)) ? 1 : -1))
@@ -5426,6 +5728,17 @@ export class MemoryLedgerStore implements LedgerStore {
       const items = rows.slice(0, page.limit).map((x) => ({ expense: { ...x.expense }, statementMonth: x.statementMonth }));
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { statementMonth: last.statementMonth, occurredOn: last.expense.occurredOn, id: last.expense.id } : null };
+    },
+    needsReceiptCounts: async (organizationId, rule) => {
+      const since = rule?.directSince ?? null;
+      return tallyByCurrency(
+        [...this.exps.values()].filter(
+          (e) =>
+            e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' &&
+            (Boolean(e.statementConfirmId) || Boolean(e.billPaymentId) || (since !== null && e.createdAt.getTime() >= since.getTime())) &&
+            !this.hasReadyReceipt(e.id),
+        ),
+      );
     },
     setReceiptWaived: async (organizationId, id, waived, at) => {
       const e = this.exps.get(id);
@@ -5451,6 +5764,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (e.version !== expectedVersion) return { kind: 'stale', record: { ...e } };
       if (patch.categoryId && !this.expCats.has(patch.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
       if (patch.vendorId && !this.vendorMap.has(patch.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
+      if (patch.paymentAccountId && !this.paymentAccountMap.has(patch.paymentAccountId)) throw new ForeignKeyViolation('expenses_paymentAccountId_fkey');
       assertExpenseVatColumns({ ...e, ...definedOnly(patch) });
       assertRejectionReasonColumn({ ...e, ...definedOnly(patch) });
       if (patch.allocationNumber !== undefined) assertAllocationNumberColumn(patch.allocationNumber);
@@ -5458,6 +5772,20 @@ export class MemoryLedgerStore implements LedgerStore {
       e.version += 1;
       e.updatedAt = at;
       return { kind: 'updated', record: { ...e } };
+    },
+    setPaidWith: async (organizationId, id, expectedVersion, paidWith, at, own, paymentAccountId) => {
+      const e = this.exps.get(id);
+      if (!e || e.organizationId !== organizationId || e.deletedAt || !ownsRow(e, own)) return { kind: 'not_found' };
+      if (e.version !== expectedVersion) return { kind: 'stale', record: { ...e } };
+      if (paymentAccountId && !this.paymentAccountMap.has(paymentAccountId)) throw new ForeignKeyViolation('expenses_paymentAccountId_fkey');
+      Object.assign(e, { paidWith, ...(paymentAccountId !== undefined ? { paymentAccountId } : {}), version: e.version + 1, updatedAt: at });
+      return { kind: 'updated', record: { ...e } };
+    },
+    lastPaymentForVendor: async (organizationId, vendorId, own) => {
+      const last = [...this.exps.values()]
+        .filter((e) => e.organizationId === organizationId && e.vendorId === vendorId && !e.deletedAt && e.paidWith && ownsRow(e, own))
+        .sort((a, b) => (a.occurredOn !== b.occurredOn ? (a.occurredOn < b.occurredOn ? 1 : -1) : b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1)))[0];
+      return last ? { paidWith: last.paidWith ?? null, paymentAccountId: last.paymentAccountId ?? null } : null;
     },
     softDelete: async (organizationId, id, at, receipts, own) => {
       const e = this.exps.get(id);
@@ -5595,6 +5923,8 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     overridesForExpense: async (organizationId, expenseId) =>
       [...this.groupMarks.values()].filter((m) => m.expenseId === expenseId && m.organizationId === organizationId).map((m) => ({ ...m })),
+    // MUT-1456: a device's groups become projects only with the projects_v2 data step (branch feature/mut-1456-projects-full).
+    projectMap: async () => ({}),
   };
 
   // ---- MUT-161: conversions; MUT-194: versioned update and soft delete ------
@@ -5675,6 +6005,86 @@ export class MemoryLedgerStore implements LedgerStore {
       return { kind: 'updated', record: { ...c } };
     },
   };
+
+  /**
+   * MUT-1472 (ADR-482): payment accounts. Mirrors the Postgres indexes: one live (kind, bankCode, tail) per profile
+   * (UniqueViolation), one live default per kind (an earlier default is cleared in the same write).
+   */
+  readonly paymentAccounts: PaymentAccountRepository = {
+    create: async (input: CreatePaymentAccountInput, at) => {
+      if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('payment_accounts.organizationId');
+      if (this.liveAccountTwin(input.organizationId, input.kind, input.bankCode, input.tail, null)) throw new UniqueViolation('payment_accounts.tail');
+      const { transfer, onDocuments = false, ...fields } = input;
+      const details = { ...NO_TRANSFER_DETAILS, ...transfer };
+      this.assertTransferChecks(fields.kind, details, onDocuments, null, fields.tail);
+      if (input.isDefault) this.clearAccountDefault(input.organizationId, input.kind, at);
+      if (onDocuments) this.clearPrintedAccount(input.organizationId, null, at);
+      const record: PaymentAccountRecord = { id: randomUUID(), ...fields, ...details, onDocuments, archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+      this.paymentAccountMap.set(record.id, record);
+      return { ...record };
+    },
+    getById: async (organizationId, id) => {
+      const a = this.paymentAccountMap.get(id);
+      return a && a.organizationId === organizationId ? { ...a } : null;
+    },
+    list: async (organizationId, options) =>
+      [...this.paymentAccountMap.values()]
+        .filter((a) => a.organizationId === organizationId && (options.includeArchived || !a.archivedAt))
+        .sort((a, b) => (a.kind === b.kind ? compareByCreatedAtThenId(a, b) : a.kind === 'CARD' ? -1 : 1))
+        .map((a) => ({ ...a })),
+    defaultFor: async (organizationId, kind) => {
+      const a = [...this.paymentAccountMap.values()].find((r) => r.organizationId === organizationId && r.kind === kind && r.isDefault && !r.archivedAt);
+      return a ? { ...a } : null;
+    },
+    findByTail: async (organizationId, kind, tail) => {
+      const live = [...this.paymentAccountMap.values()].filter((r) => r.organizationId === organizationId && r.kind === kind && r.tail === tail && !r.archivedAt);
+      return live.length === 1 ? { ...live[0]! } : null;
+    },
+    update: async (organizationId, id, expectedVersion, patch: UpdatePaymentAccountPatch, at) => {
+      const a = this.paymentAccountMap.get(id);
+      if (!a || a.organizationId !== organizationId) return { kind: 'not_found' };
+      if (a.version !== expectedVersion) return { kind: 'stale', record: { ...a } };
+      const archivedAt = patch.archived === undefined ? a.archivedAt : patch.archived ? (a.archivedAt ?? at) : null;
+      const bankCode = patch.bankCode === undefined ? a.bankCode : patch.bankCode;
+      if (!archivedAt && this.liveAccountTwin(organizationId, a.kind, bankCode, a.tail, a.id)) throw new UniqueViolation('payment_accounts.tail');
+      const isDefault = archivedAt ? false : (patch.isDefault ?? a.isDefault);
+      // MUT-1606 (ADR-488 d2): an archived account is never printed; one that isn't printed keeps no full details.
+      const onDocuments = archivedAt ? false : (patch.onDocuments ?? a.onDocuments);
+      const details = { ...transferFieldsOf(a), ...definedTransferFields(patch.transfer ?? {}), ...(onDocuments ? {} : PRINTED_ONLY_CLEARED) };
+      this.assertTransferChecks(a.kind, details, onDocuments, archivedAt, a.tail);
+      if (isDefault && !a.isDefault) this.clearAccountDefault(organizationId, a.kind, at);
+      if (onDocuments && !a.onDocuments) this.clearPrintedAccount(organizationId, a.id, at);
+      if (patch.label !== undefined) a.label = patch.label;
+      if (patch.currency !== undefined) a.currency = patch.currency;
+      Object.assign(a, { bankCode, ...details, onDocuments, archivedAt, isDefault, version: a.version + 1, updatedAt: at });
+      return { kind: 'updated', record: { ...a } };
+    },
+  };
+
+  /** MUT-1606: Postgres' payment_accounts CHECKs (migration mut1606), checked before any write. */
+  private assertTransferChecks(kind: PaymentAccountKind, details: PaymentAccountTransferFields, onDocuments: boolean, archivedAt: Date | null, tail: string): void {
+    if (kind !== 'BANK' && (onDocuments || details.bankName !== null || holdsPrintedOnlyDetails(details))) throw new StateConflict('payment_accounts', 'transfer details belong to a bank account');
+    if (!onDocuments && holdsPrintedOnlyDetails(details)) throw new StateConflict('payment_accounts', 'full details only on the printed account');
+    if (onDocuments && archivedAt) throw new StateConflict('payment_accounts', 'an archived account is never printed');
+    if (details.accountNumber !== null && !details.accountNumber.endsWith(tail)) throw new StateConflict('payment_accounts', 'the account number ends with the tail');
+  }
+
+  /** MUT-1606: the profile's printed account (other than `exceptId`) stops being printed and loses its full details. */
+  private clearPrintedAccount(organizationId: string, exceptId: string | null, at: Date): void {
+    for (const r of this.paymentAccountMap.values()) {
+      if (r.organizationId === organizationId && r.onDocuments && r.id !== exceptId) Object.assign(r, { onDocuments: false, ...PRINTED_ONLY_CLEARED, version: r.version + 1, updatedAt: at });
+    }
+  }
+
+  private liveAccountTwin(organizationId: string, kind: PaymentAccountKind, bankCode: string | null, tail: string, exceptId: string | null): boolean {
+    return [...this.paymentAccountMap.values()].some((r) => r.id !== exceptId && r.organizationId === organizationId && r.kind === kind && (r.bankCode ?? '') === (bankCode ?? '') && r.tail === tail && !r.archivedAt);
+  }
+
+  private clearAccountDefault(organizationId: string, kind: PaymentAccountKind, at: Date): void {
+    for (const r of this.paymentAccountMap.values()) {
+      if (r.organizationId === organizationId && r.kind === kind && r.isDefault) Object.assign(r, { isDefault: false, version: r.version + 1, updatedAt: at });
+    }
+  }
 
   readonly vendors: VendorRepository = {
     // No await between the reads and the writes: two calls can't interleave (the memory store's stand-in for the
@@ -6478,6 +6888,17 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly billingInvoices = new MemoryBillingInvoices();
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
   readonly consents = new MemoryConsents();
+  /** MUT-1406 (ADR-474): business profiles' tax identities; issuer details mirror their legal name and business type. */
+  readonly taxIdentities: MemoryTaxIdentities = new MemoryTaxIdentities({
+    vatIdOf: (organizationId) => this.issuerMap.get(organizationId)?.vatId ?? null,
+    mirror: (organizationId, legalName, dealerType, at) => {
+      const issuer = this.issuerMap.get(organizationId);
+      if (!issuer || (issuer.legalName === legalName && issuer.dealerType === dealerType)) return;
+      Object.assign(issuer, { legalName, dealerType, version: issuer.version + 1, updatedAt: at });
+    },
+  });
+  /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
+  readonly clientRecords: MemoryClientRecords = new MemoryClientRecords({ person: (userId) => this.people.has(userId), profile: (organizationId) => this.orgs.has(organizationId) });
   /** MUT-1224 (ADR-441): the moments ledger and switches. */
   readonly moments = new MemoryMoments();
   /** MUT-1232 (ADR-444): when people did the things the goals count, from the same maps the Postgres reads join. */
@@ -6513,6 +6934,8 @@ export class MemoryLedgerStore implements LedgerStore {
   };
   /** MUT-1230 (ADR-445): the learned profile per person and when it was computed, with the job's batch pick. */
   private readonly momentProfileMap = new Map<string, { profile: Record<string, unknown>; computedAt: Date }>();
+  /** MUT-1240: the support desk. */
+  readonly support = new MemorySupport((id) => this.people.get(id), () => this.people.values());
   /** MUT-1233: the monthly product-news issues. */
   readonly productNews = new MemoryProductNews(
     () => this.people.values(),
@@ -6708,6 +7131,7 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       const confirm: StatementConfirmRecord = {
         id: confirmId, organizationId, readId, statementMonth: input.statementMonth, requestKey: input.requestKey, counts: { ...input.counts }, confirmedByUserId: userId, confirmedAt: at, undoneAt: null,
+        ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
       };
       this.statementConfirmMap.set(confirmId, confirm);
       Object.assign(r, { status: 'CONFIRMED', confirmId, confirmedAt: at, windows: [], version: r.version + 1, updatedAt: at });
@@ -6816,9 +7240,16 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(r, {
         status: outcome.status, result: outcome.status === 'DONE' ? structuredClone(outcome.result) : null, failReason: outcome.status === 'FAILED' ? outcome.failReason : null,
         windows: [], leaseUntil: null, version: r.version + 1, updatedAt: at,
-        ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal } : {}),
+        ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal, paymentAccountId: outcome.paymentAccountId ?? null } : {}),
       });
       return 'saved';
+    },
+    setPaymentAccount: async (organizationId, id, paymentAccountId, at) => {
+      const r = this.statementReadMap.get(id);
+      if (!r || r.organizationId !== organizationId) return null;
+      if (paymentAccountId && !this.paymentAccountMap.has(paymentAccountId)) throw new ForeignKeyViolation('bank_statement_reads_paymentAccountId_fkey');
+      Object.assign(r, { paymentAccountId, updatedAt: at });
+      return this.statementReadCopy(r);
     },
     release: async (id) => {
       const r = this.statementReadMap.get(id);
@@ -6956,6 +7387,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.receiptEmailSenders.forget(userId, deleted);
       // MUT-980: their message templates and office name.
       this.accountantMessageTemplates.forget(userId);
+      // MUT-1407: their client records and numbering ranges.
+      this.clientRecords.forgetPerson(userId);
       // MUT-981: their sends and mutes, the messages they received or that went to a deleted profile; their name leaves the rest.
       this.accountantMessages.forget(userId, deleted);
       // MUT-992: who added an employee or set an item, on profiles that survive (plain ids, R14).
@@ -6970,6 +7403,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.billingInvoices.forgetPerson(userId);
       // MUT-1112: their consent answers go; the anonymous counters stay.
       this.consents.forgetPerson(userId);
+      // MUT-1238 (M3): their support threads, and the ones asked from their address.
+      this.support.forgetPerson(userId, u.email);
       // MUT-1224: their moments ledger and first-eligible stamps go; switches name no person.
       this.moments.forgetPerson(userId);
       // MUT-1151: their security alerts and devices go; incidents stay, naming no one.
@@ -6999,7 +7434,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly issuingRetention: IssuingRetentionRepository = {
     listClosed: async (filter, limit) => {
       const ids = new Set<string>();
-      for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations] as Array<Map<string, { organizationId: string }>>) {
+      for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations, this.consentMap] as Array<Map<string, { organizationId: string }>>) {
         for (const row of map.values()) if (!this.orgs.has(row.organizationId)) ids.add(row.organizationId);
       }
       for (const id of this.cancellationCounters.keys()) if (!this.orgs.has(id)) ids.add(id);
@@ -7053,7 +7488,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const mine = (row: { organizationId: string }) => row.organizationId === organizationId;
     return (
       this.cancellationCounters.has(organizationId) ||
-      [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations].some((map) => [...(map as Map<string, { organizationId: string }>).values()].some(mine))
+      [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations, this.consentMap].some((map) => [...(map as Map<string, { organizationId: string }>).values()].some(mine))
     );
   }
 
@@ -7068,10 +7503,15 @@ export class MemoryLedgerStore implements LedgerStore {
       .sort((a, b) => a.retainedFrom.localeCompare(b.retainedFrom) || a.doc.id.localeCompare(b.doc.id));
   }
 
+  private latestConsentOf(organizationId: string, contactKind: string, contact: string): DigitalConsentRecord | null {
+    return currentConsent([...this.consentMap.values()].filter((c) => c.organizationId === organizationId && c.contactKind === contactKind && c.contact === contact));
+  }
+
   /** One document with its lines, copies, kept original and cancellation; the rows Postgres would count. */
   private dropRetainedDocument(doc: IssuedDocumentRecord): number {
     let rows = 1 + doc.lines.length + (this.issuedCopies.get(doc.id)?.length ?? 0);
     this.issuedCopies.delete(doc.id);
+    for (const [key, row] of this.deliveryMap) if (row.documentId === doc.id) { this.deliveryMap.delete(key); rows++; }
     if (this.issuedOriginals.delete(doc.id)) rows++;
     if (this.issuedCancellations.delete(doc.id)) rows++;
     this.issuedDocMap.delete(doc.id);
@@ -7081,7 +7521,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** The profile's own rows: business details, counters, logos, the cancellation counter. */
   private dropRetainedProfileRows(organizationId: string): number {
     let rows = 0;
-    for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap] as Array<Map<string, { organizationId: string }>>) {
+    for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.consentMap] as Array<Map<string, { organizationId: string }>>) {
       for (const [key, row] of map) if (row.organizationId === organizationId) { map.delete(key); rows++; }
     }
     if (this.cancellationCounters.delete(organizationId)) rows++;
@@ -7133,13 +7573,17 @@ export class MemoryLedgerStore implements LedgerStore {
     const maps: Array<Map<string, { organizationId: string }>> = [
       this.keys, this.ints, this.idem, this.custs, this.projs, this.refs, this.rates, this.agrs, this.insts, this.charges, this.recs, this.supps,
       this.versions, this.files, this.pays, this.allocs, this.credits, this.props, this.members, this.exps, this.expCats, this.expReceipts,
-      this.convs, this.expGroups, this.groupMarks, this.vendorMap, this.vendorNames, this.refundMap,
+      this.convs, this.expGroups, this.groupMarks, this.vendorMap, this.vendorNames, this.refundMap, this.paymentAccountMap,
       // MUT-308: a firm's bills, their payments and allocations.
       this.billMap, this.billPaymentMap, this.billAllocMap,
     ];
     for (const map of maps) for (const [key, row] of map) if (inDeleted(row)) map.delete(key);
     // MUT-992: the deleted profiles' employees and checklist items (ON DELETE CASCADE); their files went with `files`.
     this.payroll.dropProfiles(deleted);
+    // MUT-1406: the deleted profiles' tax identities (ON DELETE CASCADE).
+    this.taxIdentities.dropProfiles(deleted);
+    // MUT-1407: the deleted profiles' accountant records (ON DELETE CASCADE).
+    this.clientRecords.dropProfiles(deleted);
     // MUT-507: the deleted profiles' invoice-inbox items (their files go with the profile's prefix).
     this.incomeInvoices.dropProfiles(deleted);
     // MUT-1297: the deleted profiles' copies addresses and emails (ON DELETE CASCADE).
@@ -7178,6 +7622,7 @@ export class MemoryLedgerStore implements LedgerStore {
     }
     for (const c of this.convs.values()) if (c.createdByUserId === userId) c.createdByUserId = null;
     for (const g of this.expGroups.values()) if (g.createdByUserId === userId) g.createdByUserId = null;
+    for (const a of this.paymentAccountMap.values()) if (a.createdByUserId === userId) a.createdByUserId = null;
     for (const p of this.pays.values()) if (p.createdByUserId === userId) p.createdByUserId = null;
     for (const r of this.recs.values()) if (r.createdByUserId === userId) r.createdByUserId = null;
     for (const o of this.orgs.values()) if (o.firmRequestedByUserId === userId) o.firmRequestedByUserId = null;
@@ -7216,6 +7661,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, notice] of this.pilotEndNotices) if (notice.userId === id || !this.grants.has(notice.grantId)) this.pilotEndNotices.delete(key);
     // MUT-752: pilot grants this person referred lose the name (SET NULL).
     for (const grant of this.grants.values()) if (grant.referredByUserId === id) grant.referredByUserId = null;
+    for (const grant of this.grants.values()) if (grant.givenByUserId === id) grant.givenByUserId = null;
     for (const [key, grant] of this.featureGrants) if (grant.userId === id) this.featureGrants.delete(key);
     // MUT-559: the person's grants as an accountant (ON DELETE CASCADE), and invites to their address; those they sent
     // as an owner, on profiles that survive, lose their name (SET NULL).
@@ -7508,6 +7954,14 @@ export class MemoryLedgerStore implements LedgerStore {
           return person && person.status === 'ACTIVE' && !person.closure && inWindow ? [{ userId, email: person.email, locale: person.locale, trialStartedAt }] : [];
         })
         .sort((a, b) => a.trialStartedAt.getTime() - b.trialStartedAt.getTime() || a.userId.localeCompare(b.userId)),
+    accountantTrialCandidates: async ({ endsAfter, endsUpTo }) =>
+      [...this.grants.values()]
+        .filter((g) => g.userId !== null && g.givenByUserId !== null && g.cohort === null && g.revokedAt === null && g.expiresAt !== null && g.expiresAt > endsAfter && g.expiresAt <= endsUpTo)
+        .flatMap((grant) => {
+          const person = this.people.get(grant.userId!);
+          return person && person.status === 'ACTIVE' && !person.closure ? [{ userId: person.id, email: person.email, locale: person.locale, grant: { ...grant } }] : [];
+        })
+        .sort((a, b) => a.grant.expiresAt!.getTime() - b.grant.expiresAt!.getTime() || a.grant.id.localeCompare(b.grant.id)),
     pilotEndCandidates: async ({ endsAfter, endsUpTo }) => {
       const pilotGrants = (userId: string) => [...this.grants.values()].filter((g) => g.userId === userId && g.cohort !== null && g.tier !== 'ACCOUNTANT');
       const userIds = new Set([...this.grants.values()].filter((g) => g.userId !== null && g.cohort !== null && g.tier !== 'ACCOUNTANT' && g.expiresAt !== null && g.expiresAt > endsAfter && g.expiresAt <= endsUpTo).map((g) => g.userId!));
@@ -7579,12 +8033,31 @@ export class MemoryLedgerStore implements LedgerStore {
       if (cohort !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'PILOT_NEEDS_EXPIRY');
       if (referredByUserId !== null && cohort === null) throw new StateConflict('entitlement_grant', 'REFERRAL_NEEDS_PILOT');
       if (referredByUserId !== null && !this.people.has(referredByUserId)) throw new ForeignKeyViolation('entitlement_grants.referredByUserId');
+      const givenByUserId = input.givenByUserId ?? null;
+      // MUT-1352: the trial CHECK (a trial always ends) and its foreign key.
+      if (givenByUserId !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'TRIAL_NEEDS_EXPIRY');
+      if (givenByUserId !== null && !this.people.has(givenByUserId)) throw new ForeignKeyViolation('entitlement_grants.givenByUserId');
       if (this.grants.has(id)) throw new UniqueViolation('entitlement_grants.id');
-      const grant: EntitlementGrantRecord = { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, revokedAt: null, cohort, referredByUserId };
+      const grant: EntitlementGrantRecord = { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, revokedAt: null, cohort, referredByUserId, givenByUserId };
       this.grants.set(grant.id, grant);
       for (const event of input.audit) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       return { ...grant };
     },
+    replaceGrant: async (revokeId, input) => {
+      const old = this.grants.get(revokeId);
+      if (!old || old.revokedAt || old.givenByUserId !== input.givenByUserId || (old.expiresAt && old.expiresAt <= input.at)) return { kind: 'gone' };
+      // createGrant refuses before it writes; then the old grant's revoke is undone, so a refusal writes nothing.
+      old.revokedAt = input.at;
+      try {
+        const grant = await this.billing.createGrant(input);
+        return { kind: 'replaced', grant };
+      } catch (err) {
+        old.revokedAt = null;
+        throw err;
+      }
+    },
+    grantsOfUsers: async (userIds) =>
+      [...this.grants.values()].filter((g) => g.userId !== null && userIds.includes(g.userId)).map((g) => ({ ...g })),
     revokeGrant: async (id, at, audit) => {
       const grant = this.grants.get(id);
       if (!grant) return null;
@@ -7763,6 +8236,7 @@ export class MemoryLedgerStore implements LedgerStore {
       custs: m.custs, projs: m.projs, refs: m.refs, rates: m.rates, agrs: m.agrs, insts: m.insts, charges: m.charges, recs: m.recs, supps: m.supps, versions: m.versions,
       pays: m.pays, allocs: liveAllocations(m.allocs), credits: m.credits, counters: m.counters, props: m.props, exps: m.exps, expCats: m.expCats, expReceipts: m.expReceipts,
       convs: m.convs, expGroups: m.expGroups, groupMarks: m.groupMarks, vendors: m.vendors, vendorNames: m.vendorNames, refunds: m.refunds,
+      paymentAccounts: m.paymentAccounts,
     };
   }
 
@@ -8020,6 +8494,7 @@ export class MemoryLedgerStore implements LedgerStore {
         vendors: this.vendorMap,
         vendorNames: this.vendorNames,
         refunds: this.refundMap,
+        paymentAccounts: this.paymentAccountMap,
       },
     };
   }
@@ -8065,6 +8540,8 @@ export class MemoryLedgerStore implements LedgerStore {
     replaceMap(this.vendorMap, maps.vendors);
     replaceMap(this.vendorNames, maps.vendorNames);
     replaceMap(this.refundMap, maps.refunds);
+    // An older snapshot (format < 31) has none; the local-mode migration adds the empty map.
+    replaceMap(this.paymentAccountMap, maps.paymentAccounts ?? new Map());
   }
 }
 
@@ -8103,6 +8580,13 @@ export function bestVendorSuggestions(names: readonly VendorNameRecord[], vendor
 }
 
 /** `target.clear()` then repopulate from `source` — `target` is a `private readonly` field, so it is mutated in place, never reassigned. */
+/** MUT-1456: the list's `kind` (ports.ts ProjectListKind); 'matters' is what clients before projects read. */
+export function projectKindMatches(p: Pick<ProjectRecord, 'customerId' | 'currency'>, kind: ProjectListKind): boolean {
+  if (kind === 'all') return true;
+  if (kind === 'no-customer') return p.customerId === null;
+  return p.customerId !== null && p.currency !== null;
+}
+
 function replaceMap<K, V>(target: Map<K, V>, source: Map<K, V>): void {
   target.clear();
   for (const [key, value] of source) target.set(key, value);

@@ -162,3 +162,17 @@ export function useClientInvoice(profileId: string, documentId: string) {
     retry: false,
   });
 }
+
+/**
+ * MUT-1408 (AC 4): a typed full ID number (8 or 9 digits) that no loaded row holds: the server's digest match over the
+ * accountant's own readable books. Asked once per number (the server limits 30 a minute); a miss or a failure is not retried.
+ */
+export function useClientIdLookup(idNumber: string | null) {
+  return useQuery({
+    queryKey: [...CLIENT_BOOKS_KEY, 'idLookup', idNumber],
+    queryFn: ({ signal }) => api.clientBooksWithId(idNumber!, signal),
+    enabled: idNumber !== null,
+    staleTime: STALE_MS,
+    retry: false,
+  });
+}

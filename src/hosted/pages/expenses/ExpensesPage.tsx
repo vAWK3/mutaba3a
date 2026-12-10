@@ -1,0 +1,40 @@
+import type { BillsPageSearch, NeedsPageSearch, ExpensesPageSearch, ExpensesViewSearch, ReceiptsPageSearch } from '../../data/filters';
+import { NeedsReceiptPage } from '../statements/NeedsReceiptPage';
+import { BillsPage } from '../views/BillsList';
+import { ExpensesList } from '../views/ExpensesList';
+import { ReceiptsGallery } from '../views/ReceiptsGallery';
+import { useExpenseViewFacts } from './useExpenseViewFacts';
+import { expenseViewShown } from './expensesViews';
+import { useExpenseViewOpened } from '../../analytics/expenseViewOpened';
+import { useIsLocalMode } from '../../session/mode';
+
+/**
+ * MUT-1418 (ADR-486): Expenses, one page at `/p/:id/expenses`. To review · Bills · Receipts · Needs receipt are its views
+ * (`?view=`), each the list it was, drawn under the one heading and the one row of chips (`ExpensesNav`, which each list
+ * draws itself). Receipts is the expenses list, and `?layout=grid` is the receipts gallery (MUT-1331) over the same
+ * receipts: its preview, selection, filters and zip are the gallery's, unchanged. The old Receipts, Bills and Needs receipt
+ * addresses redirect to their views (router).
+ */
+interface ExpensesPageProps {
+  search: ExpensesViewSearch;
+  setSearch: (next: ExpensesViewSearch) => void;
+}
+
+export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
+  const facts = useExpenseViewFacts();
+  const local = useIsLocalMode();
+  // Until the receipts library has answered, a bare /expenses shows the expenses list (the library may be off).
+  // The expense drawer lives on the expenses list: a link to one record (`?expense=`, `?newExpense=`, `?moveExpense=`) opens there, not on To review.
+  const drawerLink = Boolean(search.expense || search.newExpense || search.moveExpense);
+  const view = expenseViewShown(search.view ?? (drawerLink ? 'receipts' : undefined), facts);
+  useExpenseViewOpened(facts.ready ? view : null, local);
+  const { view: _view, layout, ...rest } = search; // eslint-disable-line @typescript-eslint/no-unused-vars
+  // Every write to the URL keeps the view the person chose (none while it is the default one) and the layout.
+  const keep = (next: object) => setSearch({ ...(search.view ? { view: search.view } : {}), ...(layout ? { layout } : {}), ...next } as ExpensesViewSearch);
+  if (view === 'review' || (view === 'receipts' && layout === 'grid')) {
+    return <ReceiptsGallery active={view} search={rest as ReceiptsPageSearch} setSearch={keep} />;
+  }
+  if (view === 'bills') return <BillsPage search={rest as BillsPageSearch} setSearch={keep} />;
+  if (view === 'needs') return <NeedsReceiptPage search={rest as NeedsPageSearch} setSearch={keep} />;
+  return <ExpensesList filters={rest as ExpensesPageSearch} setFilters={keep} />;
+}

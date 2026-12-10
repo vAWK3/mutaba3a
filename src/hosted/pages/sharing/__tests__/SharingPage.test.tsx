@@ -67,16 +67,16 @@ describe('who gets the Sharing page (D8)', () => {
     portal(`/p/${ORG_B}/you/sharing`);
     expect(await screen.findByRole('heading', { level: 1, name: `Sharing ${iso('Studio')}` })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Accountants' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Profiles/ })).toHaveAttribute('href', `/p/${ORG_B}/you`);
+    expect(screen.getByRole('link', { name: /Profiles/ })).toHaveAttribute('href', `/p/${ORG_B}?profiles=1`);
   });
 
   it.each([
     ['a member of a firm profile', on([personal, firm])],
     ['a server with accountant access off', me([personal, studio])],
     ['MUT-577: a person without the accountant_access feature', { ...me([personal, studio]), clients: [] }],
-  ])('%s goes back to You › Profiles', async (_label, account) => {
+  ])('%s goes back to the profile', async (_label, account) => {
     const { router } = portal(`/p/${ORG_B}/you/sharing`, {}, account);
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}`));
     expect(screen.queryByRole('heading', { name: /Sharing/ })).not.toBeInTheDocument();
   });
 
@@ -88,17 +88,17 @@ describe('who gets the Sharing page (D8)', () => {
     expect(screen.queryByRole('heading', { name: /Links/ })).not.toBeInTheDocument();
   });
 
-  it('(h) a member of a hosted business profile (not an owner) goes back to You › Profiles', async () => {
+  it('(h) a member of a hosted business profile (not an owner) goes back to the profile', async () => {
     const member = profile({ id: ORG_B, name: 'Partner Studio', owned: false, type: 'BUSINESS', isPersonalDefault: false, writerOfRecord: null });
     const { router, stub } = portal(`/p/${ORG_B}/you/sharing`, {}, on([personal, member]));
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}`));
     expect(stub.count(`GET /v1/profiles/${ORG_B}/accountants`)).toBe(0);
   });
 });
 
 describe('the ways in', () => {
-  it('You › Profiles offers "Share with your accountant" for the open profile, to its owner', async () => {
-    const { user, router } = portal(`/p/${ORG_B}/you`);
+  it('the profile chip’s sheet offers "Share with your accountant" for the open profile, to its owner', async () => {
+    const { user, router } = portal(`/p/${ORG_B}?profiles=1`);
     const link = await screen.findByRole('link', { name: /Share with your accountant/ });
     expect(link).toHaveTextContent('Studio');
     await user.click(link);
@@ -109,14 +109,14 @@ describe('the ways in', () => {
     ['a member of a firm profile', on([personal, firm])],
     ['a server with accountant access off', me([personal, studio])],
     ['MUT-577: a person without the accountant_access feature', { ...me([personal, studio]), clients: [] }],
-  ])('You › Profiles has no such row for %s', async (_label, account) => {
-    portal(`/p/${ORG_B}/you`, {}, account);
+  ])('the chip’s sheet has no such row for %s', async (_label, account) => {
+    portal(`/p/${ORG_B}?profiles=1`, {}, account);
     await screen.findByRole('button', { name: /Manage profiles/ });
     expect(screen.queryByRole('link', { name: /Share with your accountant/ })).not.toBeInTheDocument();
   });
 
   it("Manage profiles' edit pane has a Sharing row that opens that profile's page", async () => {
-    const { user, router } = portal(`/p/${ORG_A}/you?manageProfiles=true&editProfile=${ORG_B}`);
+    const { user, router } = portal(`/p/${ORG_A}?manageProfiles=true&editProfile=${ORG_B}`);
     const dialog = await screen.findByRole('dialog', { name: 'Studio' });
     await user.click(within(dialog).getByRole('link', { name: /^Sharing/ }));
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you/sharing`));

@@ -9,12 +9,12 @@ import { youPath } from '../../shell/youRoutes';
 /**
  * You › Get started (MUT-676, ADR-345): every step that applies to the person and whether it is done, whether or not the
  * Home card is showing or was hidden. The same rows as the card. Signed out on this device, or with no steps (an
- * accountant with a grant), there is nothing to list and the part is not offered: arriving by address goes to Profiles.
+ * accountant with a grant), there is nothing to list and the part is not offered: arriving by address goes to Account.
  */
 export function YouGetStarted({ profileId }: { profileId: string | null }) {
   const local = useIsLocalMode();
   const state = useGetStarted();
-  if (local || state.data?.steps.length === 0) return <Navigate to={youPath(profileId, 'profiles')} replace />;
+  if (local || state.data?.steps.length === 0) return <Navigate to={youPath(profileId, 'account')} replace />;
   if (state.isError) return <Unreachable onRetry={() => void state.refetch()} />;
   if (!state.data) return <Skeleton rows={4} />;
   return (

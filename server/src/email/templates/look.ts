@@ -147,6 +147,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'receipt-email-gmail-confirm': { mood: 'hello', header: 'receipts-band', chip: 'email' },
   // MUT-981: a message from the person's accountant; the existing email art only.
   'accountant-message': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-1435: a document sent to a customer; the existing email art only.
+  'issued-document': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1104: the pilot's end, on a day; the existing calendar art only (Starter's start the schedule).
   'pilot-end-d30': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'pilot-end-d14': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
@@ -154,8 +156,18 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'pilot-end-d1': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'pilot-end-end': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'pilot-end-grace-over': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
+  // MUT-1355: the accountant's trial ends; the same looks as the pilot's end.
+  'accountant-trial-ending': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'accountant-trial-ended': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   // MUT-1233: the monthly product news; the existing email art only (no new picture).
   'product-news': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-1374: the support desk's mail; the existing art only (acknowledgement and reply: email; the operators' alerts: the clock).
+  'support-received': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  'support-reply': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  'support-alert-p1': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
+  'support-nudge': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
+  // MUT-1246: Monday's numbers, a week on the calendar.
+  'support-weekly': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-1212: a window on a day; the existing calendar art only.
   'move-notice': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.
@@ -164,6 +176,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'tax-authority-reconnect': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-734: a plan change on a day. Header: Claude Design, 2026-11-27.
   'plan-change-scheduled': { mood: 'trial', header: 'plan-change-scheduled', chip: 'calendar' },
+  // MUT-1410: the accountant changed the business details; the existing art only (no new picture).
+  'tax-identity-changed': { mood: 'hello', header: 'spot-email', chip: 'edit' },
 };
 
 export function isCustomerTemplate(template: MailTemplateId): template is CustomerTemplateId {

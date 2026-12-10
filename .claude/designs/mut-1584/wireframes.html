@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Issued Document Wireframes</title>
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface2:#F4F2FB;--line:#E6E2ED;--text:#392F4B;--muted:#564E68;
+  --accent:#5E439E;--onAccent:#FDF8F0;--accentText:#5E439E;
+  --lav:#E0D7FF;--lavInk:#4D387E;--mint:#BAEBD4;--mintInk:#00513E;--rose:#FFCED5;--roseInk:#742B35;
+  --butter:#F6E8B3;--butterInk:#67450A;--shadow:0 8px 28px rgba(57,47,75,.14);--scrim:rgba(34,27,45,.38);
+  --note:#8a6d00;--noteBg:#fff7d6;--glass:rgba(255,252,247,.78);
+}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface2:#3B334C;--line:#4B435A;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--onAccent:#2B1F3F;--accentText:#C8B7FF;
+  --lav:#453A64;--lavInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;
+  --butter:#57451E;--butterInk:#F0DE99;--shadow:0 8px 28px rgba(0,0,0,.45);--scrim:rgba(0,0,0,.55);
+  --note:#f0de99;--noteBg:#3d3218;--glass:rgba(46,39,60,.80);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+.num{font-family:ui-monospace,"IBM Plex Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit}
+.ctl{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;direction:ltr;font-size:13px}
+.ctl h1{font-size:15px;margin:0 8px 0 0}
+.grp{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.grp>span{color:var(--muted);margin-right:2px}
+.seg{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:4px 10px;cursor:pointer;min-height:30px}
+.seg[aria-pressed="true"]{background:var(--accent);color:var(--onAccent);border-color:var(--accent)}
+.seg[disabled]{opacity:.35;cursor:not-allowed}
+.thesis{direction:ltr;margin:12px 16px 0;padding:10px 14px;border:1px dashed var(--line);border-radius:12px;font-size:13px;color:var(--muted)}
+.thesis b{color:var(--text)}
+.evt{direction:ltr;font:12px ui-monospace,Menlo,monospace;color:var(--muted);margin:6px 16px 0}
+.stage{display:flex;flex-wrap:wrap;gap:24px;padding:16px;align-items:flex-start}
+.label{direction:ltr;font-size:12px;color:var(--muted);margin:0 0 6px}
+.portal{flex:1 1 860px;max-width:1240px;min-width:0}
+.portal.narrow{flex:0 0 375px;max-width:375px}
+.pframe{position:relative;border:1px solid var(--line);border-radius:14px;background:var(--bg);height:860px;overflow:hidden;display:flex;flex-direction:column}
+.phone{flex:0 0 390px}
+.fframe{position:relative;width:390px;height:844px;border:10px solid #1b1622;border-radius:48px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+@media (max-width:440px){.phone{flex-basis:100%}.fframe{width:100%;border-width:6px}}
+.chrome{display:flex;align-items:center;gap:10px;padding:12px 18px;flex-wrap:wrap}
+.pchip,.pill,.you,.rep{background:var(--surface);border:1px solid var(--line);border-radius:999px;min-height:44px;display:flex;align-items:center;padding:0 14px;gap:8px;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:#d98f5c}
+.pill span{padding:6px 10px;border-radius:999px;color:var(--muted)}
+.pill span.on{background:var(--lav);color:var(--lavInk)}
+.chrome .grow{flex:1}
+.you{width:44px;padding:0;justify-content:center}
+.narrow .pill{display:none}
+.ph{display:inline-flex;align-items:center;justify-content:center;border:1px dashed var(--muted);border-radius:6px;padding:0 4px;font-size:10px;color:var(--muted);white-space:nowrap;line-height:16px;direction:ltr}
+.pscroll{flex:1;overflow:auto;padding:0 32px 24px}
+.narrow .pscroll{padding:0 16px 24px}
+.back{color:var(--accentText);text-decoration:none;font-size:14px;display:inline-block;min-height:44px;line-height:44px;cursor:pointer}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font-size:.82em;font-weight:600;white-space:nowrap}
+.c-unpaid{background:var(--butter);color:var(--butterInk)}
+.c-partly,.c-cancelled,.c-cn{background:var(--surface2);color:var(--text);border:1px solid var(--line)}
+.c-overdue{background:var(--rose);color:var(--roseInk)}
+.c-paid{background:var(--mint);color:var(--mintInk)}
+.sline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:var(--muted);font-size:.9em}
+.sline .sep{opacity:.5}
+.sline b{color:var(--text);font-weight:600}
+.flash{animation:fl 1.2s ease-out}
+@keyframes fl{0%{background:var(--lav)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
+h2.t{font-size:26px;line-height:1.2;margin:4px 0 6px;font-weight:700;letter-spacing:-.01em}
+.btn{min-height:44px;border-radius:12px;padding:0 18px;border:1px solid var(--line);background:var(--surface);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn:active{transform:scale(.97);transition:transform .1s ease-out}
+.btn.main{background:var(--accent);border-color:var(--accent);color:var(--onAccent);font-weight:600}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.facts{display:grid;grid-template-columns:1fr;gap:10px;margin:0;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:18px}
+.facts div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.facts dt{color:var(--muted);font-size:.85em}
+.facts dd{margin:0;font-weight:500;text-align:end}
+/* B layout */
+.b-wrap{display:grid;grid-template-columns:minmax(0,760px) 320px;gap:28px;justify-content:center}
+.b-rail{order:2;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;align-self:start}
+.b-pdf{order:1;display:flex;flex-direction:column;gap:16px}
+.narrow .b-wrap{grid-template-columns:1fr;gap:16px}
+.narrow .b-rail{order:0;position:static}
+.page{position:relative;background:#fff;color:#392F4B;border-radius:4px;box-shadow:var(--shadow);aspect-ratio:210/297;padding:6% 7%;font-size:13px;cursor:zoom-in;overflow:hidden}
+.page:active{transform:scale(.995)}
+.narrow .page,.fframe .page{font-size:8.5px}
+.page table{width:100%;border-collapse:collapse;margin-top:16px}
+.page td,.page th{padding:5px 3px;border-bottom:1px solid #ece8f3;text-align:start}
+.page .copy{position:absolute;top:4%;inset-inline-end:6%;border:1.5px solid #b44;color:#b44;padding:0 6px;border-radius:4px;font-weight:700;transform:rotate(-6deg)}
+.page.sk{background:var(--surface2);box-shadow:none;cursor:default;animation:sk 1.2s infinite alternate}
+@keyframes sk{to{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.page.sk{animation:none}}
+.page.fail,.page.off{background:var(--surface);border:1px dashed var(--line);box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);cursor:default;font-size:15px}
+.lines .ln{height:6px;background:#ece8f3;border-radius:3px;margin:7px 0}
+/* bottom bar */
+.bar{display:flex;align-items:center;gap:10px;padding:12px 32px;background:var(--surface);border-top:1px solid var(--line)}
+.bar.glassy{background:var(--glass);backdrop-filter:blur(20px) saturate(160%)}
+.narrow .bar{padding:10px 16px}
+.bar .grow{flex:1;min-width:0;display:flex;align-items:center;gap:8px;overflow:hidden;white-space:nowrap}
+.narrow .bar .main{flex:1}
+.fframe .bar{padding:10px 16px 34px}
+.fframe .bar .main{flex:1}
+.menuwrap{position:relative;display:inline-block}
+.menu{position:absolute;bottom:calc(100% + 8px);inset-inline-end:0;min-width:250px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;z-index:20;transform-origin:bottom right;animation:pop .16s cubic-bezier(.2,.9,.3,1)}
+[dir="rtl"] .menu{transform-origin:bottom left}
+.menu.start{inset-inline-end:auto;inset-inline-start:0}
+@keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.menu{animation:none}}
+.menu button{display:flex;width:100%;align-items:center;min-height:44px;padding:0 12px;border:0;background:none;border-radius:10px;text-align:start;cursor:pointer}
+.menu button:hover{background:var(--surface2)}
+.menu .danger{color:var(--roseInk)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.moment{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;margin:4px 0 8px}
+.offbar{background:var(--surface2);color:var(--muted);text-align:center;font-size:13px;padding:6px}
+.skl{background:var(--surface2);border-radius:8px;animation:sk 1.2s infinite alternate}
+.reqblk{padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:var(--surface);font-size:.9em}
+.pbar{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;margin:8px 0}
+.pbar i{display:block;height:100%;background:var(--mintInk)}
+.note{direction:ltr;font-size:11px;color:var(--note);background:var(--noteBg);border-radius:6px;padding:2px 6px;display:inline-block}
+/* phone */
+.sbar{display:flex;justify-content:space-between;padding:12px 26px 4px;font-size:14px;font-weight:600;direction:ltr}
+.abar{display:flex;align-items:center;gap:6px;padding:4px 10px;min-height:52px}
+.abar .ttl{flex:1;font-weight:600;font-size:17px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ibtn{min-width:44px;min-height:44px;border:0;background:none;border-radius:12px;cursor:pointer;color:var(--accentText)}
+.fscroll{flex:1;overflow:auto;padding:4px 16px 16px;font-size:var(--fs,16px)}
+.strip{position:sticky;top:0;z-index:2;display:flex;flex-direction:column;gap:2px;padding:8px 12px;margin:0 -4px 10px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.strip.glassy{background:var(--glass);backdrop-filter:blur(18px) saturate(160%)}
+.fframe.ax .strip{position:static}
+.fcard{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:4px 16px;margin-top:12px}
+.frow{display:flex;justify-content:space-between;gap:10px;min-height:44px;align-items:center;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.frow:last-child{border-bottom:0}
+.frow span:first-child{color:var(--muted)}
+.fframe.ax .frow{flex-direction:column;align-items:flex-start;padding:6px 0}
+.fframe.ax .bar{font-size:24px}
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:30;display:flex}
+.drawer{margin-inline-start:auto;width:min(480px,100%);height:100%;background:var(--surface);display:flex;flex-direction:column;box-shadow:var(--shadow);animation:din .3s cubic-bezier(.2,.9,.3,1)}
+@keyframes din{from{transform:translateX(-40px);opacity:.4}}
+[dir="ltr"] .drawer{animation-name:dinl}
+@keyframes dinl{from{transform:translateX(40px);opacity:.4}}
+.sheet{margin-top:auto;width:100%;background:var(--surface);border-radius:22px 22px 0 0;display:flex;flex-direction:column;max-height:88%;animation:sin .3s cubic-bezier(.2,.9,.3,1)}
+@keyframes sin{from{transform:translateY(60px);opacity:.4}}
+@media (prefers-reduced-motion:reduce){.drawer,.sheet{animation:none}}
+.dh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:600}
+.db{padding:18px;flex:1;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.df{padding:12px 18px 22px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;background:var(--bg)}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.field .in{min-height:44px;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:10px 12px}
+.check{display:flex;gap:8px;align-items:center;font-size:14px}
+.toast{position:absolute;bottom:90px;inset-inline-end:20px;z-index:40;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;display:flex;gap:14px}
+.toast u{cursor:pointer}
+.fframe .toast{bottom:120px;inset-inline:16px}
+@media (max-width:900px){.b-wrap{grid-template-columns:1fr}.b-rail{order:0;position:static}}
+</style>
+</head>
+<body>
+<div class="ctl" id="ctl"></div>
+<div class="thesis" id="thesis"></div>
+<div class="evt" id="evt">event: —</div>
+<div class="stage">
+  <section class="portal" id="psec"><p class="label" id="plabel"></p><div class="pframe" id="portal"></div></section>
+  <section class="phone"><p class="label">Phone · Flutter iOS · 390 × 844 (home indicator 34 pt)</p><div class="fframe" id="phone"></div></section>
+</div>
+<script>
+(function(){
+'use strict';
+var S={lang:'ar',theme:'light',flag:'on',role:'owner',pay:'unpaid',deliv:'none',type:'inv',cur:'ILS',edge:'none',pdf:'loaded',width:'wide',scroll:'top',text:'default',menu:null,sheet:null,toast:null,flash:false};
+try{if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)S.theme='dark';}catch(e){}
+try{var t0=localStorage.getItem('mut1584-theme');if(t0)S.theme=t0;}catch(e){}
+
+var T={
+en:{
+ unpaid:'Unpaid',partly:'Partly paid',paid:'Paid',overdue:'Overdue · {n} days',cancelled:'Cancelled',credited:'Cancelled by credit note',cn:'Credit note',
+ owed:'Still owed {a}',owedOf:'Still owed {a} of {g}',due:'Due {d}',credits:'Credits {doc}',
+ sent:'Sent · {d} · {to}',shared:'Shared · {d}',notSent:'Not sent',delivery:'Delivery',
+ actions:'Actions',send:'Send',sendAgain:'Send again',share:'Share',pay:'Record payment',view:'View the PDF',download:'Download',print:'Print',
+ similar:'Issue a similar document',credit:'Issue a credit note',cancelReq:'Cancel payment request…',clientDocs:"This client's documents",
+ issuedT:'{doc} was issued',back:'Documents',client:'Client',date:'Date',total:'Total',stillOwed:'Still owed',alloc:'Allocation number',
+ home:'Home',income:'Income',expenses:'Expenses',customers:'Customers',profile:'Rana Studio',
+ inv:'Tax invoice 1047',req:'Payment request 312',rcpt:'Invoice-receipt 2049',cnDoc:'Credit note 88',
+ clientName:'Al-Najjar Contracting Ltd',issuedD:'12 Nov 2026',dueOk:'23 Dec 2026',dueLate:'27 Nov 2026',sentD:'12 Nov 2026 14:32',
+ offline:'Offline',notFound:'This document could not be found.',retry:'Retry',pdfFailed:"The PDF didn't load.",pdfLabel:'{doc} PDF',
+ to:'To',consent:'Agreed to get documents by email',amount:'Amount',method:'Method',bank:'Bank transfer',payDate:'Date',today:'9 Dec 2026',account:'Paid into',acct:'Leumi ••4821',
+ left:'{a} left',record:'Record',cancel:'Cancel',close:'Close',receiptIssued:'Receipt 2051 issued',show:'Show',sentToast:'Sent',
+ linked:'Issued for its payments',covered:'{c} of {g} covered',
+ lines1:'Brand identity design',lines2:'Website — landing page',net:'Before VAT',vat:'VAT 18%',
+ cancelledLine:'Cancelled by cancellation 7 · 30 Nov 2026 13:05'
+},
+ar:{
+ unpaid:'لم يُدفع',partly:'دُفع جزئياً',paid:'دُفع بالكامل',overdue:'تأخّر {n} يوماً',cancelled:'أُلغي',credited:'أُلغي بإشعار دائن',cn:'إشعار دائن',
+ owed:'المتبقي المستحق {a}',owedOf:'المتبقي المستحق {a} من {g}',due:'الاستحقاق {d}',credits:'يُلغي {doc}',
+ sent:'أُرسل · {d} · {to}',shared:'تمّت المشاركة · {d}',notSent:'لم يُرسَل',delivery:'الإرسال',
+ actions:'الإجراءات',send:'إرسال',sendAgain:'إرسال مرة أخرى',share:'مشاركة',pay:'تسجيل دفعة',view:'عرض ملف PDF',download:'تنزيل',print:'طباعة',
+ similar:'إصدار مستند مماثل',credit:'إصدار إشعار دائن',cancelReq:'إلغاء طلب الدفع…',clientDocs:'مستندات هذا العميل',
+ issuedT:'صدر {doc}',back:'المستندات',client:'العميل',date:'التاريخ',total:'المجموع',stillOwed:'المتبقي المستحق',alloc:'رقم التخصيص',
+ home:'الرئيسية',income:'الدخل',expenses:'المصاريف',customers:'العملاء',profile:'استوديو رنا',
+ inv:'فاتورة ضريبية 1047',req:'طلب دفع 312',rcpt:'فاتورة ضريبية وإيصال 2049',cnDoc:'إشعار دائن 88',
+ clientName:'شركة النجّار للمقاولات م.ض.',issuedD:'12 تشرين الثاني 2026',dueOk:'23 كانون الأول 2026',dueLate:'27 تشرين الثاني 2026',sentD:'12 تشرين الثاني 2026 14:32',
+ offline:'غير متصل',notFound:'تعذّر العثور على هذا المستند.',retry:'إعادة المحاولة',pdfFailed:'لم يُحمَّل ملف PDF.',pdfLabel:'ملف PDF ل{doc}',
+ to:'إلى',consent:'وافق على استلام المستندات بالبريد',amount:'المبلغ',method:'الطريقة',bank:'تحويل بنكي',payDate:'التاريخ',today:'9 كانون الأول 2026',account:'إلى حساب',acct:'لئومي ••4821',
+ left:'المتبقي {a}',record:'تسجيل',cancel:'إلغاء',close:'إغلاق',receiptIssued:'صدر إيصال 2051',show:'عرض',sentToast:'أُرسل',
+ linked:'صدرت لدفعاته',covered:'غُطّي {c} من {g}',
+ lines1:'تصميم هوية بصرية',lines2:'موقع إلكتروني — صفحة هبوط',net:'قبل الضريبة',vat:'ضريبة القيمة المضافة 18%',
+ cancelledLine:'أُلغي بالإلغاء 7 · 30 تشرين الثاني 2026 13:05'
+}};
+function t(k,v){var s=(T[S.lang][k]!==undefined?T[S.lang][k]:k);if(v)for(var x in v)s=s.split('{'+x+'}').join(v[x]);return s;}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function money(n){var s=n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});var sym=S.cur==='ILS'?'₪':'$';return '<bdi class="num">'+(S.lang==='ar'?s+' '+sym:sym+s)+'</bdi>';}
+function ph(n){return '<span class="ph">[icon: '+n+']</span>';}
+
+function doc(){
+  var type=S.pay==='credit'?'cn':S.type,pay=S.pay;
+  if(type==='rcpt'&&pay!=='cancelled')pay='paid';
+  if(type==='cn')pay='none';
+  var gross=S.cur==='ILS'?4680:1250;
+  var out=(pay==='unpaid'||pay==='overdue')?gross:pay==='partly'?gross/2:0;
+  var title=t(type==='inv'?'inv':type==='req'?'req':type==='rcpt'?'rcpt':'cnDoc');
+  return {type:type,pay:pay,gross:gross,out:out,owed:out>0,title:title,cancelled:pay==='cancelled',
+    deliv:S.deliv,isOut:S.deliv!=='none',sendAvail:S.flag==='on'&&S.role==='owner',owner:S.role==='owner'};
+}
+function mainAction(d,surf){
+  if(!d.owner||d.cancelled)return surf==='portal'?'download':'share';
+  if(!d.isOut&&d.sendAvail)return 'send';
+  if(!d.isOut&&surf==='phone')return 'share';
+  if(d.owed)return 'pay';
+  return surf==='portal'?'download':'share';
+}
+function menuItems(d,surf){
+  var m=mainAction(d,surf),it=[];
+  function add(a,cls){if(a!==m)it.push({a:a,cls:cls||''});}
+  if(!d.owner){add('view');if(surf==='portal')add('download');else add('share');return it;}
+  if(d.owed&&!d.cancelled)add('pay');
+  if(d.sendAvail)add(d.isOut?'sendAgain':'send');
+  if(surf==='phone')add('share');
+  it.push({hr:1});add('view');
+  if(surf==='portal'){add('download');add('print');}
+  it.push({hr:1});
+  if(d.type!=='cn')add('similar');
+  if((d.type==='inv'||d.type==='rcpt')&&!d.cancelled)add('credit');
+  if(surf==='phone')add('clientDocs');
+  if(d.type==='req'&&!d.cancelled&&d.pay!=='paid'){it.push({hr:1});add('cancelReq','danger');}
+  var out=[];it.forEach(function(x){if(x.hr&&(!out.length||out[out.length-1].hr))return;out.push(x);});
+  if(out.length&&out[out.length-1].hr)out.pop();
+  return out;
+}
+function stateKey(d){return d.type==='cn'?'credit_note':d.cancelled?'cancelled':d.pay;}
+
+function chip(d){
+  if(d.type==='cn')return '<span class="chip c-cn">'+t('cn')+'</span>';
+  if(d.cancelled)return '<span class="chip c-cancelled">'+t(d.type==='req'?'cancelled':'credited')+'</span>';
+  if(d.pay==='overdue')return '<span class="chip c-overdue">'+t('overdue',{n:'<bdi class="num">12</bdi>'})+'</span>';
+  return '<span class="chip c-'+d.pay+'">'+t(d.pay)+'</span>';
+}
+function delivText(d){
+  if(d.deliv==='sent')return t('sent',{d:'<bdi>'+t('sentD')+'</bdi>',to:'<bdi dir="ltr">rami@najjar.co.il</bdi>'});
+  if(d.deliv==='shared')return t('shared',{d:'<bdi>'+t('sentD')+'</bdi>'});
+  if(d.sendAvail)return t('notSent');
+  return '';
+}
+function owedText(d){return d.pay==='partly'?t('owedOf',{a:money(d.out),g:money(d.gross)}):t('owed',{a:money(d.out)});}
+/* full status line: portal rail */
+function sline(d,withDeliv){
+  var p=[chip(d)];
+  if(d.type==='cn')p.push('<a class="back" style="min-height:0;line-height:1.5">'+t('credits',{doc:t('inv')})+'</a>');
+  else if(d.owed)p.push('<b>'+owedText(d)+'</b>');
+  if(d.owed)p.push(t('due',{d:'<bdi>'+(d.pay==='overdue'?t('dueLate'):t('dueOk'))+'</bdi>'}));
+  var dv=delivText(d);if(dv&&withDeliv)p.push(dv);
+  return '<div class="sline'+(S.flash?' flash':'')+'" role="status">'+p.join('<span class="sep">·</span>')+'</div>';
+}
+/* compact state for the bar once the rail/strip is scrolled away */
+function compact(d,narrow){
+  var p=chip(d);
+  if(d.owed&&!narrow)p+=' <b class="sline" style="display:inline">'+money(d.out)+'</b>';
+  return p;
+}
+
+var LBL={send:'send',sendAgain:'sendAgain',share:'share',pay:'pay',view:'view',download:'download',print:'print',similar:'similar',credit:'credit',cancelReq:'cancelReq',clientDocs:'clientDocs'};
+function mainBtn(d,surf){
+  var a=mainAction(d,surf),dis=S.edge==='offline'?' disabled':'';
+  var ring=S.edge==='issued'?' style="box-shadow:0 0 0 3px var(--lav)"':'';
+  return '<button class="btn main" data-act="'+a+'" data-surf="'+surf+'" data-main="1"'+dis+ring+'>'+t(LBL[a])+'</button>';
+}
+function menuBtn(d,surf){
+  var open=S.menu===surf,iconOnly=surf==='phone'&&S.text==='ax';
+  var b='<div class="menuwrap"><button class="btn" data-menu="'+surf+'" aria-haspopup="menu" aria-expanded="'+open+'" aria-label="'+t('actions')+'">'+(iconOnly?ph('more'):t('actions'))+'</button>';
+  if(open){
+    b+='<div class="menu'+(surf==='phone'?' start':'')+'" role="menu">';
+    menuItems(d,surf).forEach(function(x){
+      if(x.hr){b+='<hr>';return;}
+      var dis=S.edge==='offline'&&['view','clientDocs','similar'].indexOf(x.a)<0;
+      b+='<button role="menuitem" class="'+x.cls+'" data-act="'+x.a+'" data-surf="'+surf+'"'+(dis?' disabled style="opacity:.45"':'')+'>'+t(LBL[x.a])+'</button>';
+    });
+    b+='</div>';
+  }
+  return b+'</div>';
+}
+function barSkeleton(){return '<div class="grow"></div><div class="skl" style="width:110px;height:44px"></div><div class="skl" style="width:150px;height:44px"></div>';}
+function bar(d,surf,narrow){
+  if(S.edge==='error')return '';
+  var glassy=S.scroll==='scrolled'?' glassy':'';
+  var h='<div class="bar'+glassy+'" role="toolbar" aria-label="'+t('actions')+'">';
+  if(S.edge==='loading')return h+barSkeleton()+'</div>';
+  var showState=S.scroll==='scrolled'&&(surf==='portal'?narrow:false);
+  if(surf==='phone'){h+=menuBtn(d,surf)+mainBtn(d,surf);}
+  else{h+='<div class="grow">'+(showState?compact(d,narrow):'')+'</div>'+menuBtn(d,surf)+mainBtn(d,surf);}
+  return h+'</div>';
+}
+
+function factsDl(d){
+  var f=[[t('client'),'<a class="back" style="min-height:0;line-height:1.5" dir="auto">'+t('clientName')+'</a>'],[t('date'),'<bdi>'+t('issuedD')+'</bdi>'],[t('total'),money(d.gross)]];
+  if(d.owed)f.push([t('stillOwed'),money(d.out)]);
+  var dv=delivText(d);if(dv)f.push([t('delivery'),dv]);
+  if(d.type!=='req')f.push([t('alloc'),'<bdi dir="ltr" class="num">203948571</bdi>']);
+  return '<dl class="facts">'+f.map(function(x){return '<div><dt>'+x[0]+'</dt><dd>'+x[1]+'</dd></div>';}).join('')+'</dl>';
+}
+function reqBlock(d){
+  if(d.type!=='req')return '';
+  var paid=d.gross-d.out,pct=Math.round(paid/d.gross*100);
+  var h='<div class="reqblk">'+t('covered',{c:money(paid),g:money(d.gross)})+'<div class="pbar"><i style="width:'+pct+'%"></i></div>';
+  if(paid>0)h+='<div>'+t('linked')+': <a class="back" style="min-height:0;line-height:1.5">'+(S.lang==='ar'?'فاتورة ضريبية وإيصال 2050':'Invoice-receipt 2050')+'</a> · '+money(paid)+'</div>';
+  if(d.cancelled)h+='<div>'+t('cancelledLine')+'</div>';
+  return h+'</div>';
+}
+function onePage(d,surf,n){
+  var r=S.cur==='ILS'?[2500,1466.10,3966.10,713.90]:[700,359.32,1059.32,190.68];
+  var lbl=t('pdfLabel',{doc:d.title});
+  if(n>1)return '<div class="page lines" role="img" aria-hidden="true" data-act="view" data-surf="'+surf+'"><span class="copy">העתק</span>'+'<div class="ln"></div>'.repeat(14)+'<div style="position:absolute;bottom:3%;inset-inline:0;text-align:center;color:#8a8399" class="num">'+n+' / 3</div></div>';
+  return '<div class="page" role="img" aria-label="'+esc(lbl)+'" data-act="view" data-surf="'+surf+'"><span class="copy">העתק</span>'+
+  '<div style="display:flex;justify-content:space-between;font-weight:700;font-size:1.25em;margin-top:2em"><span>'+t('profile')+'</span><span>'+esc(d.title)+'</span></div>'+
+  '<div style="margin-top:6px">'+t('client')+': '+t('clientName')+'</div><div>'+t('date')+': '+t('issuedD')+'</div>'+
+  '<table><tr><td>'+t('lines1')+'</td><td style="text-align:end">'+money(r[0])+'</td></tr><tr><td>'+t('lines2')+'</td><td style="text-align:end">'+money(r[1])+'</td></tr>'+
+  '<tr><td>'+t('net')+'</td><td style="text-align:end">'+money(r[2])+'</td></tr><tr><td>'+t('vat')+'</td><td style="text-align:end">'+money(r[3])+'</td></tr><tr><th>'+t('total')+'</th><th style="text-align:end">'+money(d.gross)+'</th></tr></table>'+
+  '<div style="margin-top:14px;color:#8a8399">'+t('alloc')+' <span class="num">203948571</span></div></div>';
+}
+function pdfArea(d,surf){
+  var p=S.pdf;
+  if(S.edge==='loading'||p==='loading')return '<div class="page sk" aria-busy="true" aria-label="'+esc(t('pdfLabel',{doc:d.title}))+'"></div>';
+  if(S.edge==='offline'&&p==='uncached')return '<div class="page off" role="img" aria-label="'+esc(t('pdfLabel',{doc:d.title}))+'">'+'<strong style="color:var(--text)">'+esc(d.title)+'</strong></div>';
+  if(p==='failed'&&S.edge!=='offline')return '<div class="page fail"><span>'+t('pdfFailed')+'</span><button class="btn" data-retry="1">'+t('retry')+'</button></div>';
+  var h=onePage(d,surf,1);
+  if(p==='long')h+=onePage(d,surf,2)+onePage(d,surf,3);
+  return h;
+}
+function moment(d){
+  if(S.edge!=='issued')return '';
+  return '<div class="moment" role="status"><span class="ph">[D? still: doc issued]</span><strong>'+t('issuedT',{doc:esc(d.title)})+'</strong></div>';
+}
+
+/* ---------- portal (B) ---------- */
+function portal(d){
+  var narrow=S.width==='narrow';
+  var h='<div class="chrome"><div class="rep">'+ph('reports')+'</div><div class="pchip"><span class="dot"></span>'+t('profile')+' ▾</div><div class="pill"><span>'+t('home')+'</span><span class="on">'+t('income')+'</span><span>'+t('expenses')+'</span><span>'+t('customers')+'</span></div><div class="grow"></div><div class="you">'+ph('avatar')+'</div></div>';
+  if(S.edge==='offline')h+='<div class="offbar">'+t('offline')+'</div>';
+  h+='<div class="pscroll"><a class="back">‹ '+t('back')+'</a>';
+  if(S.edge==='error')return h+'<p role="alert" style="color:var(--muted)">'+t('notFound')+'</p></div>';
+  if(S.edge==='loading'){
+    h+='<div class="b-wrap"><div class="b-rail"><div class="skl" style="height:30px;width:70%"></div><div class="skl" style="height:22px;width:90%"></div><div class="skl" style="height:180px"></div></div><div class="b-pdf">'+pdfArea(d,'portal')+'</div></div></div>'+bar(d,'portal',narrow);
+    return h;
+  }
+  h+=moment(d);
+  /* DOM order: rail (title, status, facts) first, then the PDF; CSS order places the PDF at the start on wide screens */
+  h+='<div class="b-wrap"><div class="b-rail"><h2 class="t">'+esc(d.title)+'</h2>'+sline(d,false)+factsDl(d)+reqBlock(d)+'</div>';
+  h+='<div class="b-pdf">'+pdfArea(d,'portal')+'</div></div></div>';
+  h+=bar(d,'portal',narrow);
+  return h;
+}
+
+/* ---------- phone (B) ---------- */
+function phone(d){
+  var h='<div class="sbar"><span>14:32</span><span>'+ph('signal')+' '+ph('battery')+'</span></div>';
+  h+='<div class="abar"><button class="ibtn" aria-label="'+t('back')+'">'+ph('back')+'</button><div class="ttl">'+(S.edge==='loading'||S.edge==='error'?'':esc(d.title))+'</div><span style="width:44px"></span></div>';
+  if(S.edge==='offline')h+='<div class="offbar">'+t('offline')+'</div>';
+  h+='<div class="fscroll">';
+  if(S.edge==='error')return h+'<p style="color:var(--muted)">'+t('notFound')+'</p><button class="btn">'+t('retry')+'</button></div>';
+  if(S.edge==='loading')return h+'<div class="skl" style="height:54px;margin-bottom:10px"></div>'+pdfArea(d,'phone')+'</div>'+bar(d,'phone');
+  h+=moment(d);
+  var strip='<div class="strip'+(S.scroll==='scrolled'?' glassy':'')+(S.flash?' flash':'')+'" role="status"><div>'+chip(d)+'</div>';
+  if(d.type==='cn')strip+='<div class="sline">'+t('credits',{doc:t('inv')})+'</div>';
+  else if(d.owed)strip+='<div class="sline"><b>'+owedText(d)+'</b><span class="sep">·</span>'+t('due',{d:'<bdi>'+(d.pay==='overdue'?t('dueLate'):t('dueOk'))+'</bdi>'})+'</div>';
+  strip+='</div>';
+  h+=strip+phoneFacts(d)+'<div style="height:12px"></div>'+pdfArea(d,'phone')+'<div style="height:12px"></div>'+reqBlock(d)+'</div>';
+  h+=bar(d,'phone');
+  return h;
+}
+function phoneFacts(d){
+  var r=[[t('client'),'<span dir="auto">'+t('clientName')+'</span>'],[t('total'),money(d.gross)]];
+  var dv=delivText(d);if(dv)r.push([t('delivery'),dv]);
+  return '<div class="fcard">'+r.map(function(x){return '<div class="frow"><span>'+x[0]+'</span><span>'+x[1]+'</span></div>';}).join('')+'</div>';
+}
+
+/* ---------- overlays ---------- */
+function overlay(d,surf){
+  var o='';
+  if(S.sheet&&S.sheet.surf===surf){
+    var k=S.sheet.a,body='',foot='',title=t(LBL[k]||k);
+    if(k==='send'||k==='sendAgain'){
+      title=t('send')+' · '+esc(d.title);
+      body='<span class="note">MUT-1411 §F9 drawer / MUT-1439 sheet, reused as designed</span><div class="field"><label>'+t('to')+'</label><div class="in" dir="ltr">rami@najjar.co.il</div></div><label class="check"><span class="ph">[checkbox]</span>'+t('consent')+'</label>';
+      foot='<button class="btn" data-close="1">'+t('cancel')+'</button><button class="btn main" data-done="send">'+t('send')+'</button>';
+    }else if(k==='pay'){
+      title=t('left',{a:money(d.out)});
+      body='<span class="note">existing RecordPaymentDrawer (settle-and-issue), prefilled</span><div class="field"><label>'+t('amount')+'</label><div class="in">'+money(d.out)+'</div></div><div class="field"><label>'+t('method')+'</label><div class="in">'+t('bank')+'</div></div><div class="field"><label>'+t('payDate')+'</label><div class="in"><bdi>'+t('today')+'</bdi></div></div><div class="field"><label>'+t('account')+'</label><div class="in">'+t('acct')+'</div></div>';
+      foot='<button class="btn" data-close="1">'+t('cancel')+'</button><button class="btn main" data-done="pay">'+t('record')+'</button>';
+    }else if(k==='share'){
+      body='<span class="note">iOS share sheet, anchored to the button (counted copy; completed share → "Shared")</span>';
+      foot='<button class="btn" data-close="1">'+t('cancel')+'</button><button class="btn main" data-done="share">WhatsApp</button>';
+    }else{
+      var n={view:'MUT-1583 viewer tab (viewPdfInTab) / phone full-screen pdfrx viewer; no copy counted',download:'counted copy saved; no toast on success',print:'copy endpoint → browser print dialog (2nd print reads העתק)',similar:'IssueDocumentDrawer prefilled, same type',credit:'IssueDocumentDrawer · CREDIT_NOTE',cancelReq:'shipped in-place cancel section, opens above the bar',clientDocs:"phone: This client's documents"}[k]||'';
+      body='<span class="note">'+n+'</span>';foot='<button class="btn" data-close="1">'+t('close')+'</button>';
+    }
+    o+='<div class="scrim" data-close="1"><div class="'+(surf==='portal'?'drawer':'sheet')+'" role="dialog" aria-label="'+esc(title)+'"><div class="dh"><span>'+title+'</span><button class="ibtn" data-close="1" aria-label="'+t('close')+'">✕</button></div><div class="db">'+body+'</div><div class="df">'+foot+'</div></div></div>';
+  }
+  if(S.toast&&S.toast.surf===surf)o+='<div class="toast" role="status"><span>'+S.toast.text+'</span>'+(S.toast.show?'<u>'+t('show')+'</u>':'')+'</div>';
+  return o;
+}
+
+var CTL=[
+ ['Lang','lang',[['ar','العربية'],['en','English']]],
+ ['Theme','theme',[['light','Light'],['dark','Dark']]],
+ ['Send flag','flag',[['on','On'],['off','Off']]],
+ ['Role','role',[['owner','Owner'],['accountant','Accountant']]],
+ ['Type','type',[['inv','Tax invoice'],['req','Payment request'],['rcpt','Invoice-receipt']]],
+ ['Payment','pay',[['unpaid','Unpaid'],['partly','Partly paid'],['overdue','Overdue'],['paid','Paid'],['cancelled','Cancelled'],['credit','Credit note']]],
+ ['Delivery','deliv',[['none','Not sent'],['sent','Sent'],['shared','Shared']]],
+ ['Currency','cur',[['ILS','₪'],['USD','$']]],
+ ['Edge','edge',[['none','—'],['issued','Just issued'],['loading','Loading'],['offline','Offline'],['error','Error']]],
+ ['PDF','pdf',[['loaded','Loaded'],['loading','Loading'],['failed','Failed'],['uncached','Offline, not cached'],['long','3 pages']]],
+ ['Portal width','width',[['wide','Desktop'],['narrow','375 px']]],
+ ['Scroll','scroll',[['top','At top'],['scrolled','Scrolled']]],
+ ['Phone text','text',[['default','Default'],['ax','Largest (AX5)']]]
+];
+function renderCtl(){
+  var h='<h1>MUT-1584 · B, refined</h1><div class="grp"><span>Alternative</span><button class="seg" disabled title="history">A</button><button class="seg" aria-pressed="true">B</button><button class="seg" disabled title="history">C</button></div>';
+  CTL.forEach(function(g){h+='<div class="grp"><span>'+g[0]+'</span>'+g[2].map(function(o){return '<button class="seg" data-k="'+g[1]+'" data-v="'+o[0]+'" aria-pressed="'+(S[g[1]]===o[0])+'">'+o[1]+'</button>';}).join('')+'</div>';});
+  document.getElementById('ctl').innerHTML=h;
+  document.getElementById('thesis').innerHTML='<b>B — Document first, bottom action bar (picked by Basel 2026-12-09).</b> The PDF is the page; title, status and facts sit in the rail (desktop) or above the PDF (375 px, phone). The bar holds Actions + the main button. Refined after the /apple-design pass: the bar no longer repeats the status while the status is on screen; delivery moved to the facts; menus are text-only. A and C are history (commit aa127b2ae).';
+  document.getElementById('plabel').textContent='Portal · '+(S.width==='narrow'?'375 px':'desktop')+' (app.mtb3a.com/p/…/documents/issued/…)';
+  document.getElementById('psec').className='portal'+(S.width==='narrow'?' narrow':'');
+}
+function render(){
+  document.documentElement.setAttribute('data-theme',S.theme);
+  var d=doc(),dir=S.lang==='ar'?'rtl':'ltr';
+  var p=document.getElementById('portal'),f=document.getElementById('phone');
+  [p,f].forEach(function(x){x.setAttribute('dir',dir);x.setAttribute('lang',S.lang);});
+  f.className='fframe'+(S.text==='ax'?' ax':'');
+  f.style.setProperty('--fs',S.text==='ax'?'26px':'16px');
+  renderCtl();
+  p.innerHTML=portal(d)+overlay(d,'portal');
+  f.innerHTML=phone(d)+overlay(d,'phone');
+  if(S.scroll==='scrolled'){var ps=p.querySelector('.pscroll'),fs=f.querySelector('.fscroll');if(ps)ps.scrollTop=320;if(fs)fs.scrollTop=260;}
+  S.flash=false;
+}
+function logEvent(a,surf,isMain){
+  var d=doc(),map={sendAgain:'send_again',pay:'record_payment',view:'view_pdf',credit:'credit_note',cancelReq:'cancel_request',clientDocs:'client_docs'};
+  var ev={action:map[a]||a,doc_type:d.type,state:stateKey(d),surface:surf,main:!!isMain};
+  document.getElementById('evt').textContent='event: issued_document_action '+JSON.stringify(ev);
+}
+var toastTimer=null;
+function toast(surf,text,show){S.toast={surf:surf,text:text,show:show};clearTimeout(toastTimer);toastTimer=setTimeout(function(){S.toast=null;render();},4000);}
+document.addEventListener('click',function(e){
+  var el=e.target.closest('[data-k],[data-menu],[data-act],[data-close],[data-done],[data-retry]');
+  if(!el){if(S.menu){S.menu=null;render();}return;}
+  if(el.hasAttribute('data-k')){
+    var k=el.getAttribute('data-k'),v=el.getAttribute('data-v');S[k]=v;S.menu=null;S.sheet=null;
+    if(k==='theme'){try{localStorage.setItem('mut1584-theme',v);}catch(err){}}
+    render();return;
+  }
+  if(el.hasAttribute('data-retry')){S.pdf='loaded';render();return;}
+  if(el.hasAttribute('data-menu')){var s=el.getAttribute('data-menu');S.menu=S.menu===s?null:s;render();return;}
+  if(el.hasAttribute('data-done')){
+    var w=el.getAttribute('data-done'),surf=S.sheet.surf;S.sheet=null;S.flash=true;
+    if(w==='send'){S.deliv='sent';toast(surf,t('sentToast'));}
+    else if(w==='share'){S.deliv='shared';}
+    else if(w==='pay'){S.pay='paid';toast(surf,t('receiptIssued'),true);}
+    render();return;
+  }
+  if(el.hasAttribute('data-close')){if(el.classList.contains('scrim')&&e.target!==el)return;S.sheet=null;render();return;}
+  if(el.hasAttribute('data-act')){
+    if(el.disabled)return;
+    var a=el.getAttribute('data-act'),sf=el.getAttribute('data-surf');
+    if(S.edge==='offline'&&a==='view'&&S.pdf==='uncached')return;
+    logEvent(a,sf,el.hasAttribute('data-main'));
+    S.menu=null;S.sheet={surf:sf,a:a};render();
+  }
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&(S.menu||S.sheet)){S.menu=null;S.sheet=null;render();}});
+render();
+})();
+</script>
+</body>
+</html>

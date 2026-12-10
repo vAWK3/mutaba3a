@@ -1,9 +1,14 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { MadeInCaption } from '../../components/MadeInCaption';
 import { useProfileDrawers } from '../../shell/ProfileDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import { EmptyGuide } from '../../components/emptyGuide/EmptyGuide';
+import type { EmptyGuideState } from '../../components/emptyGuide/useEmptyGuide';
+import { WaysToLog } from '../../components/WaysToLog';
+import { useWaysToLog } from '../../components/waysRules';
+import { useExpenseViewFacts } from '../expenses/useExpenseViewFacts';
 import type { Currency, Customer, Expense } from '../../api/client';
 import { CategoryFilter, ClientFilter, DateFilter, FilterBar } from '../../components/FilterControls';
 import { HostedTable, type Column } from '../../components/HostedTable';
@@ -28,8 +33,7 @@ import { mayMoveExpensesFrom } from '../../data/profileRules';
 import { mayOpenPath } from '../../data/roleAccess';
 import { SecondWayIn } from '../../components/SecondWayIn';
 import { NoMatch, PageHeader, ShowMore } from './shared';
-import { SectionTabs } from '../../components/SectionTabs';
-import { useExpensesTabs } from './ExpenseGroupsList';
+import { ExpensesNav } from '../expenses/ExpensesNav';
 import type { Language } from '../../../lib/i18n/types';
 
 /**
@@ -93,7 +97,6 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   const list = useExpenses(profile.id, filters);
   const categoriesQuery = useExpenseCategories(profile.id);
   const customers = useCustomerDirectory(profile.id);
-  const tabs = useExpensesTabs();
   const me = useMe();
   const local = useIsLocalMode();
   const movedToast = useExpenseMovedToast();
@@ -180,7 +183,16 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   );
 
   const patch = (change: Partial<ExpensesPageSearch>) => setFilters({ ...filters, ...change });
-  const openNew = () => setFilters({ ...filters, newExpense: true, expense: undefined });
+  // MUT-1419: Type it on the empty page's ways opens the form itself; Record expense opens the ways first.
+  const [typedFromWays, setTypedFromWays] = useState(false);
+  const openNew = () => {
+    setTypedFromWays(false);
+    setFilters({ ...filters, newExpense: true, expense: undefined });
+  };
+  const openTyped = () => {
+    setTypedFromWays(true);
+    setFilters({ ...filters, newExpense: true, expense: undefined });
+  };
   const openEdit = (row: ExpenseRow) => setFilters({ ...filters, expense: row.id, newExpense: undefined });
   const closeDrawer = () => setFilters({ ...filters, expense: undefined, newExpense: undefined });
   // An anchored list can't start at a record that no longer exists (the server would 404): drop the anchor with it.
@@ -199,12 +211,19 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
       {t('hosted.expenses.record')}
     </Button>
   ) : null;
+  // MUT-1419: an empty page shows every way to log, once nothing waits in To review; a read-only profile has none to offer.
+  const ways = useWaysToLog();
+  const nothingWaiting = useExpenseViewFacts().toReview === 0;
+  const emptyAction = writable && nothingWaiting ? <WaysToLog onType={openTyped} facts={ways} /> : recordButton;
+  // MUT-1432: the guide row sits under the ways to act while they are what the page shows (loaded, nothing in it, no filter, nothing waiting).
+  const narrowed = isNarrowed(filters, { newExpense: undefined, expense: undefined, moveExpense: undefined });
+  const guideState: EmptyGuideState = !rows || narrowed || queries.some((q) => q.isPending || q.isError) ? 'unknown' : rows.length > 0 ? 'data' : writable && nothingWaiting ? 'empty' : 'unknown';
   // A `?newExpense` link on a read-only profile opens nothing (review R4).
   const creating = Boolean(filters.newExpense) && writable;
 
   return (
     <>
-      <PageHeader title={t('hosted.destinations.spent')}>
+      <PageHeader title={t('hosted.destinations.expenses')}>
         {writable && (
           <button type="button" className="hp-link-button" onClick={drawers.openCategories}>
             {t('hosted.categories.title')}
@@ -215,7 +234,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
       {/* MUT-596 + MUT-305: a person who cannot open Home (a submitter) never reaches the card there, so it sits here */}
       {!mayOpenPath(profile, `/p/${profile.id}`) && <SecondWayIn />}
       {/* MUT-268 (1A): Expenses · Groups under the one heading, Spent since MUT-424 (the tabs name the lists) */}
-      <SectionTabs {...tabs} />
+      <ExpensesNav active="receipts" layout="list" />
       <FilterBar>
         <ClientFilter value={filters.customerId} options={customers.data} onChange={(customerId) => patch({ customerId })} />
         <CategoryFilter value={filters.categoryId} options={categoriesById} onChange={(categoryId) => patch({ categoryId })} />
@@ -231,7 +250,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           isNarrowed(filters, { newExpense: undefined, expense: undefined, moveExpense: undefined }) ? (
             <NoMatch onClear={() => setFilters({})} />
           ) : (
-            <Empty title={t('hosted.expenses.empty.title')} action={recordButton} />
+            <Empty title={t('hosted.expenses.empty.title')} action={emptyAction} />
           )
         }
       >
@@ -249,6 +268,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           </>
         )}
       </QueryView>
+      <EmptyGuide page="expenses" state={guideState} />
       <SavedNotice kind="expense" message={t('hosted.savedFlash.expenseSaved')} profileId={profile.id} onShow={anchored.show} anchor={filters.anchor} filtersKey={filtersKey} listInError={listInError} preset={saveFeedbackPreset(profile)} />
       {(creating || filters.expense) && (
         <ExpenseDrawer
@@ -262,6 +282,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           readOnly={!writable}
           onCreated={(id) => setFilters({ ...filters, expense: id, newExpense: undefined })}
           firm={profile.firm}
+          startTyping={typedFromWays}
           submitter={profile.role === 'SUBMITTER'}
           approvalOn={profile.requireApproval}
           defaultCurrency={profile.defaultCurrency}

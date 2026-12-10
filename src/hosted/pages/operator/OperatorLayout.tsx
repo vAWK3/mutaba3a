@@ -1,9 +1,10 @@
 import type { ReactNode, RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useT } from '../../../lib/i18n/core';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { SectionTabs } from '../../components/SectionTabs';
 import { useOperatorAccount, useOperatorFirmRequests, useOperatorSignups } from '../../data/operatorQueries';
+import { useSupportAttention } from '../../data/operatorSupportQueries';
 import { OperatorStepUpProvider } from '../../operator/OperatorStepUp';
 import { useMe } from '../../session/me';
 import { useSelfServiceDoors } from '../../session/selfServiceDoors';
@@ -21,10 +22,13 @@ export function OperatorLayout({ headingRef, children }: { headingRef: RefObject
   const firms = useOperatorFirmRequests();
   const waiting = signups.data?.data.length;
   const requests = firms.data?.data.length;
+  // MUT-1385: the support desk, with how many threads are due soon or late.
+  const attention = useSupportAttention();
   // MUT-737 (AC4): with open sign-up nothing waits for review, so Signups is a filter of Accounts, not a tab.
   const openSignup = useSelfServiceDoors().openSignup;
   const tabs = [
     ...(openSignup ? [] : [{ to: '/operator/signups', label: waiting ? t('hosted.operator.tabs.signupsCount', { count: waiting }) : t('hosted.operator.tabs.signups') }]),
+    { to: '/operator/support', label: attention ? t('hosted.operator.tabs.supportCount', { count: attention }) : t('hosted.operator.tabs.support') },
     { to: '/operator/accounts', label: t('hosted.operator.tabs.accounts') },
     { to: '/operator/firms', label: requests ? t('hosted.operator.tabs.firmsCount', { count: requests }) : t('hosted.operator.tabs.firms') },
     // MUT-735 (ADR-281): who uses what, on which plan.
@@ -62,7 +66,7 @@ function NoPasskeyBanner() {
   if (own.data?.account.passkeyCount !== 0) return null;
   return (
     <div className="hp-banner hp-banner-warning hp-operator-no-passkey" role="status">
-      <AlertIcon />
+      <ErrorIcon className="hp-banner-icon" />
       <span>
         {t('hosted.operator.noPasskey.banner')}{' '}
         <Link to="/you/account" search={{ passkeys: true }}>

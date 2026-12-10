@@ -11,8 +11,8 @@ import { stubTurnstile } from '../../support/turnstile';
 
 const PASSWORD = 'a long enough passphrase';
 const COPY = {
-  en: { choice: 'What will you track?', business: 'For a business', private: 'For my own expenses', finish: 'Finish creating your account', password: 'New password', terms: /terms of service/, create: 'Create account', yours: 'Your business', name: 'Business name', line1: 'Address', city: 'City', postal: 'Postal code (optional)', country: 'Country', next: 'Continue', getStarted: 'Get started', addClient: 'Add a client', addExpense: 'Record an expense', scanNext: 'Next', scan1: 'Photograph a receipt', scan2: 'The amount and date are read for you', scan3: 'Every receipt lands in your month', count: '12 scans a month', scanCta: 'Scan a receipt', clientName: 'Client name', add: 'Add', done: 'Done', errors: ['Enter the business name.', 'Enter the address.', 'Enter the city.', 'Choose the country.'] },
-  ar: { choice: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصروفاتي الشخصية', finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'أنشئ الحساب', yours: 'عملك', name: 'اسم العمل', line1: 'العنوان', city: 'المدينة', postal: 'الرمز البريدي (اختياري)', country: 'البلد', next: 'متابعة', getStarted: 'ابدأ', addClient: 'أضف عميلًا', addExpense: 'سجّل مصروفًا', scanNext: 'التالي', scan1: 'صوّر إيصالًا', scan2: 'المبلغ والتاريخ يُقرآن لك', scan3: 'كل إيصال يدخل شهرك', count: '12 مسحًا في الشهر', scanCta: 'صوّر إيصالًا', clientName: 'اسم العميل', add: 'أضف', done: 'تم', errors: ['أدخل اسم العمل.', 'أدخل العنوان.', 'أدخل المدينة.', 'اختر البلد.'] },
+  en: { choice: 'What will you track?', business: 'For a business', private: 'For my own expenses', finish: 'Finish creating your account', password: 'New password', terms: /terms of service/, create: 'Create account', yours: 'Your business', name: 'Business name', line1: 'Address', city: 'City', postal: 'Postal code (optional)', country: 'Country', next: 'Continue', later: 'Later', question: 'Do customers pay you by transfer?', yes: 'Yes', no: 'No', bank: 'Bank', branch: 'Branch', account: 'Account number', holder: 'Account holder', infoLabel: 'What does this mean?', info: 'MTB3A hides invoice issuing; you record here what your other program issues.', getStarted: 'Get started', addClient: 'Add a client', addExpense: 'Record an expense', scanNext: 'Next', scan1: 'Photograph a receipt', scan2: 'The amount and date are read for you', scan3: 'Every receipt lands in your month', count: '12 scans a month', scanCta: 'Scan a receipt', clientName: 'Client name', add: 'Add', done: 'Done', errors: ['Enter the business name.', 'Enter the address.', 'Enter the city.', 'Choose the country.'] },
+  ar: { choice: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصروفاتي الشخصية', finish: 'أكمل إنشاء حسابك', password: 'كلمة المرور الجديدة', terms: /شروط الخدمة/, create: 'أنشئ الحساب', yours: 'عملك', name: 'اسم العمل', line1: 'العنوان', city: 'المدينة', postal: 'الرمز البريدي (اختياري)', country: 'البلد', next: 'متابعة', later: 'لاحقًا', getStarted: 'ابدأ', addClient: 'أضف زبونًا', addExpense: 'سجّل مصروفًا', scanNext: 'التالي', scan1: 'صوّر إيصالًا', scan2: 'المبلغ والتاريخ يُقرآن لك', scan3: 'كل إيصال يدخل شهرك', count: '12 مسحًا في الشهر', scanCta: 'صوّر إيصالًا', clientName: 'اسم الزبون', add: 'أضف', done: 'تم', errors: ['أدخل اسم العمل.', 'أدخل العنوان.', 'أدخل المدينة.', 'اختر البلد.'] },
 } as const;
 type Language = keyof typeof COPY;
 
@@ -33,7 +33,7 @@ async function signUp(page: Page, email: string, language: Language, path: 'busi
 }
 
 /** The business screen: name, the full address and the country; the postal code only when given. */
-async function fillBusiness(page: Page, language: Language, postal?: string) {
+async function fillBusiness(page: Page, language: Language, postal?: string, transfer: 'later' | 'ask' = 'later') {
   const c = COPY[language];
   await expect(page.getByRole('heading', { level: 1, name: c.yours })).toBeVisible();
   await page.getByLabel(c.name).fill('QA business');
@@ -42,6 +42,8 @@ async function fillBusiness(page: Page, language: Language, postal?: string) {
   if (postal) await page.getByLabel(c.postal).fill(postal);
   await page.getByLabel(c.country, { exact: true }).selectOption('PS');
   await page.getByRole('button', { name: c.next }).click();
+  // MUT-1578 (BUSINESS_DETAILS on): the transfer question follows Your business; Later puts it off unless the flow answers it.
+  if (transfer === 'later') await page.getByRole('button', { name: c.later }).click();
 }
 
 /** The signed-in person's /v1/me and Get started, read as the page reads them (the page's own session cookie). */
@@ -75,15 +77,15 @@ test('A person chooses a business, fills the business screen with a full address
   });
 });
 
-test('On the business screen a person turns on «We issue invoices in another system»; the new business starts with it on', { tag: '@portal-selfservice.signup-path.signup-issues-elsewhere' }, async ({ page, step }) => {
+test('On the business screen a person turns on «I issue my invoices in another program»; the new business starts with it on', { tag: '@portal-selfservice.signup-path.signup-issues-elsewhere' }, async ({ page, step }) => {
   const email = address('mut1296-elsewhere');
   const c = COPY.en;
-  const toggle = page.getByRole('switch', { name: 'We issue invoices in another system' });
+  const toggle = page.getByRole('switch', { name: 'I issue my invoices in another program' });
   await step('Open the link, press "For a business", set a password and skip the passkey', async () => {
     await page.goto('/setup');
     await signUp(page, email, 'en', 'business');
   });
-  await step('Fill the business screen, turn on «We issue invoices in another system» and press Continue', async () => {
+  await step('Fill the business screen, turn on «I issue my invoices in another program» and press Continue', async () => {
     await expect(page.getByRole('heading', { level: 1, name: c.yours })).toBeVisible();
     await page.getByLabel(c.name).fill('QA business');
     await page.getByLabel(c.line1).fill('1 Test Street');
@@ -101,6 +103,114 @@ test('On the business screen a person turns on «We issue invoices in another sy
     const id = /\/p\/([0-9a-f-]{36})$/.exec(page.url())![1];
     const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; issuesInvoicesElsewhere: boolean }> };
     expect(me.profiles.find((p) => p.id === id)?.issuesInvoicesElsewhere).toBe(true);
+  });
+});
+
+/** MUT-1578: the business screen filled and Continue pressed, leaving the transfer question open (or skipped by issuing elsewhere). */
+async function toTransferStep(page: Page, email: string, elsewhere = false) {
+  const c = COPY.en;
+  await page.goto('/setup');
+  await signUp(page, email, 'en', 'business');
+  await expect(page.getByRole('heading', { level: 1, name: c.yours })).toBeVisible();
+  await page.getByLabel(c.name).fill('QA business');
+  await page.getByLabel(c.line1).fill('1 Test Street');
+  await page.getByLabel(c.city).fill('Ramallah');
+  await page.getByLabel(c.country, { exact: true }).selectOption('PS');
+  if (elsewhere) await page.getByRole('switch', { name: 'I issue my invoices in another program' }).click();
+  await page.getByRole('button', { name: c.next }).click();
+}
+
+/** The profile just created, as /v1/me carries it, and its payment accounts. */
+async function createdBusiness(page: Page) {
+  const id = /\/p\/([0-9a-f-]{36})$/.exec(page.url())![1]!;
+  const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; customersPayByTransfer?: boolean | null }> };
+  const accounts = (await (await page.request.get('/v1/payment-accounts', { headers: { 'X-Mutaba3a-Profile': id } })).json()) as { items: Array<{ onDocuments?: boolean; bankCode?: string | null; accountNumber?: string | null; tail: string }> };
+  return { answer: me.profiles.find((p) => p.id === id)?.customersPayByTransfer, accounts: accounts.items };
+}
+
+test('The (i) beside «I issue my invoices in another program» opens one line and closes it; the switch stays off', { tag: '@portal-selfservice.signup-path.signup-issues-elsewhere-info' }, async ({ page, step }) => {
+  const c = COPY.en;
+  const info = page.getByRole('button', { name: c.infoLabel });
+  await step('Sign up a business and reach Your business', async () => {
+    await page.goto('/setup');
+    await signUp(page, address('mut1578-info'), 'en', 'business');
+    await expect(page.getByRole('heading', { level: 1, name: c.yours })).toBeVisible();
+  });
+  await step('Tap the (i) beside «I issue my invoices in another program»', async () => {
+    await info.click();
+    await expect(info).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('note')).toHaveText(c.info);
+  });
+  await step('Tap it again', async () => {
+    await info.click();
+    await expect(info).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('switch', { name: 'I issue my invoices in another program' })).toHaveAttribute('aria-checked', 'false');
+  });
+});
+
+test('Yes on the transfer question saves the printed account with the new business', { tag: '@portal-selfservice.signup-path.signup-transfer-yes' }, async ({ page, step }) => {
+  const c = COPY.en;
+  await step('Sign up a business and press Continue on Your business', async () => {
+    await toTransferStep(page, address('mut1578-yes'));
+    await expect(page.getByRole('heading', { level: 1, name: c.question })).toBeVisible();
+  });
+  await step('Answer Yes, pick Hapoalim 12, branch 532, account 284417 and press Continue', async () => {
+    await page.getByRole('radio', { name: c.yes }).check();
+    await page.getByLabel(c.bank, { exact: true }).selectOption('12');
+    await page.getByLabel(c.branch).fill('532');
+    await page.getByLabel(c.account).fill('284417');
+    await expect(page.getByLabel(c.holder)).toHaveValue('QA business');
+    await page.getByRole('button', { name: c.next }).click();
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+  });
+  await step('The server holds the answer and one printed account (Business details shows it with Prints on invoices)', async () => {
+    const business = await createdBusiness(page);
+    expect(business.answer).toBe(true);
+    expect(business.accounts).toEqual([expect.objectContaining({ onDocuments: true, bankCode: '12', accountNumber: '284417' })]);
+  });
+});
+
+test('No on the transfer question continues at once and saves the answer', { tag: '@portal-selfservice.signup-path.signup-transfer-no' }, async ({ page, step }) => {
+  const c = COPY.en;
+  await step('Sign up a business and press Continue on Your business', async () => {
+    await toTransferStep(page, address('mut1578-no'));
+  });
+  await step('Answer No and press Continue: Home opens', async () => {
+    await page.getByRole('radio', { name: c.no }).check();
+    await page.getByRole('button', { name: c.next }).click();
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+  });
+  await step('The answer is false and no account was saved', async () => {
+    const business = await createdBusiness(page);
+    expect(business.answer).toBe(false);
+    expect(business.accounts).toEqual([]);
+  });
+});
+
+test('Later on the transfer question opens Home with nothing saved', { tag: '@portal-selfservice.signup-path.signup-transfer-later' }, async ({ page, step }) => {
+  const c = COPY.en;
+  await step('Sign up a business and press Continue on Your business', async () => {
+    await toTransferStep(page, address('mut1578-later'));
+  });
+  await step('Press Later: Home opens', async () => {
+    await page.getByRole('button', { name: c.later }).click();
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+  });
+  await step('The answer is unanswered and no account was saved', async () => {
+    const business = await createdBusiness(page);
+    expect(business.answer ?? null).toBeNull();
+    expect(business.accounts).toEqual([]);
+  });
+});
+
+test('A business that issues elsewhere is not asked the transfer question', { tag: '@portal-selfservice.signup-path.signup-elsewhere-skips-transfer' }, async ({ page, step }) => {
+  const c = COPY.en;
+  await step('Turn «I issue my invoices in another program» on and press Continue', async () => {
+    await toTransferStep(page, address('mut1578-skip'), true);
+  });
+  await step('Home opens with no transfer question', async () => {
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+    await expect(page.getByText(c.question)).toHaveCount(0);
   });
 });
 
@@ -207,7 +317,7 @@ test('The Get started card ticks "Add a client" once the business has a client, 
     await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
     home = page.url();
   });
-  await step('Press "أضف عميلًا": the add-client drawer opens; type a name and press أضف', async () => {
+  await step('Press "أضف زبونًا": the add-client drawer opens; type a name and press أضف', async () => {
     await page.getByRole('button', { name: c.addClient }).click();
     await page.getByLabel(c.clientName).fill('Layla');
     await page.getByRole('button', { name: c.add, exact: true }).click();

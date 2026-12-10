@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { IssuedDocumentRecord } from '../../../repositories/ports.js';
+import type { IssuedDocumentRecord, JsonObject } from '../../../repositories/ports.js';
 import { composeDocument } from '../../compose.js';
 import { INKS } from '../model.js';
 import { renderIssuedDocumentPdf } from '../render.js';
@@ -78,6 +78,7 @@ function fixture(lang: Lang, style: string, ink: 'BLACK' | 'BLUE'): IssuedDocume
     jurisdictionPackVersion: '1.0.0',
     createdByUserId: '00000000-0000-4000-8000-000000000004',
     requestKey: 'k',
+    dueDate: null,
     lines: [
       { index: 1, description: c.lines[0], kind: 'SERVICE', quantityMilli: 40_000n, unitPriceMinor: 45_000n, discountMinor: 0n, netMinor: 1_800_000n, pricesIncludeVat: false, vatRateBasisPoints: 1800, vatMinor: 324_000n },
       { index: 2, description: c.lines[1], kind: 'SERVICE', quantityMilli: 1_000n, unitPriceMinor: 770_000n, discountMinor: 0n, netMinor: 770_000n, pricesIncludeVat: false, vatRateBasisPoints: 1800, vatMinor: 120_600n },
@@ -185,5 +186,62 @@ describe('totals in the document\'s terms (review fixes 3, 4)', () => {
     expect(text).toContain(norm('חייב'));
     expect(text).toContain(norm('פטור'));
     expect(text).toContain(norm(`${(Number(composed.grossMinor) / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`));
+  });
+});
+
+// MUT-1607: the due date and the transfer block, from the document's own snapshot.
+describe('the due date and the transfer details (MUT-1607)', () => {
+  const TRANSFER = { bankCode: '12', bankName: null, branchCode: '612', accountNumber: '98765432', holderName: 'Acme Digital Ltd.', iban: 'IL620108000000099999999' };
+  const WORDS: Record<Lang, { heading: string; bank: string; due: string }> = {
+    he: { heading: 'העברה', bank: 'הפועלים', due: 'עד' },
+    ar: { heading: 'التحويل', bank: 'هبوعليم', due: 'الاستحقاق' },
+    en: { heading: 'Transfer details', bank: 'Bank Hapoalim', due: 'Due date' },
+  };
+  const withTransfer = (lang: Lang, style: string, extra: Partial<IssuedDocumentRecord> = {}, transfer: JsonObject | null = TRANSFER): IssuedDocumentRecord => {
+    const doc = fixture(lang, style, 'BLACK');
+    return { ...doc, dueDate: '2026-12-22', issuer: { ...doc.issuer, ...(transfer ? { transfer } : {}) }, ...extra };
+  };
+  const textOf = async (doc: IssuedDocumentRecord) => {
+    const pdf = await inspectPdf(await renderIssuedDocumentPdf(doc, { mark: 'ORIGINAL', originalNumber: null, logo: null }));
+    expect(pdf.notdefGlyphs).toEqual([]);
+    expect(pdf.pageCount).toBe(1);
+    return norm(pdf.pages.map(pageText).join(''));
+  };
+
+  describe.each(DOCUMENT_STYLES)('%s', (style) => {
+    it.each(['he', 'ar', 'en'] as const)('%s prints the due date, the bank, the branch, the account, the holder and the IBAN', async (lang) => {
+      const text = await textOf(withTransfer(lang, style));
+      for (const word of [WORDS[lang].due, '22/12/2026', WORDS[lang].heading, WORDS[lang].bank, '612', '98765432', 'Acme', 'IL620108000000099999999']) expect(text).toContain(norm(word));
+    });
+  });
+
+  it('leaves out a part that is not there, and prints no block with no account', async () => {
+    const partial = await textOf(withTransfer('en', 'PROFESSIONAL', {}, { bankCode: null, bankName: 'Bank of Palestine', branchCode: null, accountNumber: '4455667', holderName: null, iban: null }));
+    expect(partial).toContain(norm('Bank of Palestine'));
+    expect(partial).toContain('4455667');
+    for (const label of ['Branch', 'Accountholder', 'IBAN']) expect(partial).not.toContain(label);
+    const none = await textOf(withTransfer('en', 'PROFESSIONAL', {}, null));
+    expect(none).not.toContain(norm('Transfer details'));
+    expect(none).toContain(norm('Due date'));
+  });
+
+  it('prints no due date when the document has none, and a receipt never prints transfer details', async () => {
+    const noDue = await textOf(withTransfer('en', 'MODERN', { dueDate: null }));
+    expect(noDue).not.toContain(norm('Due date'));
+    const receipt = await textOf(withTransfer('en', 'MODERN', { docType: 'RECEIPT', dueDate: null }));
+    expect(receipt).not.toContain(norm('Transfer details'));
+    expect(receipt).not.toContain('98765432');
+  });
+
+  it('a payment request prints them too, and a long document keeps the block whole on one page', async () => {
+    expect(await textOf(withTransfer('he', 'MINIMAL', { docType: 'PAYMENT_REQUEST' }))).toContain(norm('העברה'));
+    const base = withTransfer('en', 'PROFESSIONAL');
+    const many = { ...base, lines: Array.from({ length: 26 }, (_, i) => ({ ...base.lines[0]!, index: i + 1 })) };
+    const pdf = await inspectPdf(await renderIssuedDocumentPdf(many, { mark: 'ORIGINAL', originalNumber: null, logo: null }));
+    const pages = pdf.pages.map((p) => norm(pageText(p)));
+    const holders = pages.filter((p) => p.includes('98765432'));
+    expect(holders).toHaveLength(1);
+    expect(holders[0]).toContain(norm('Transfer details'));
+    expect(holders[0]).toContain('IL620108000000099999999');
   });
 });

@@ -1,3 +1,4 @@
+import { answerAtSetup, planSetupAnswer } from '../tax-identity/service.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
@@ -22,7 +23,9 @@ import {
   UpdateProfileRequestSchema,
   UpdateProfileResponseSchema,
 } from '../schemas.js';
-import { hostedProfileFor } from '../serializers.js';
+import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
+import { checkedBankCode, checkedLabel } from '../payment-accounts/rules.js';
+import { assertBusinessDetailsOn, checkedNewTransfer } from '../payment-accounts/transfer.js';
 import { businessCapFor, creatorOwnerCap } from '../billing/owner-cap.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 
@@ -73,7 +76,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   }
 
   /** One profile as the profile routes return it (MUT-182 D1: the /v1/me builder), its owners included (outside voice OV4). */
-  async function profileView(organization: Organization, user: UserRecord, membership: MembershipRecord | null, invitesAt: Date | null) {
+  async function profileView(organization: Organization, user: UserRecord, membership: MembershipRecord | null, invitesAt: Date | null, businessDetails: boolean) {
     const [owners, logoIds, invites] = await Promise.all([
       store.memberships.listOwnersOf([organization.id]),
       store.issuing.logoOrganizationIds([organization.id]),
@@ -82,7 +85,9 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     ]);
     // MUT-704: the creator's plan decides how many owners the business may have (the legacy cap off the flag).
     const planOwnerCap = profileOwnerOf(organization) === user.id ? (await creatorOwnerCap(store, user.id, invitesAt ?? new Date())).cap : null;
-    return hostedProfileFor(organization, null, user.id, membership, owners, logoIds.has(organization.id), invites && invitesAt ? { rows: invites, at: invitesAt } : null, planOwnerCap);
+    const profile = hostedProfileFor(organization, null, user.id, membership, owners, logoIds.has(organization.id), invites && invitesAt ? { rows: invites, at: invitesAt } : null, planOwnerCap);
+    // MUT-1606 (ADR-488): the transfer answer, while BUSINESS_DETAILS is on.
+    return businessDetails ? { ...profile, customersPayByTransfer: customersPayByTransferOf(organization) } : profile;
   }
 
   /** How many people own the profile (the preview's early answer; PATCH decides under the row lock). */
@@ -103,7 +108,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/profiles',
       tags: ['Profiles'],
       summary: 'Create a standalone profile you own',
-      description: `Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to ${MAX_OWNED_PROFILES} owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless \`carriedOver\`. MUT-787: a BUSINESS profile gives you the business role (/v1/me \`user.roles.business\`) when you don't have it.`,
+      description: `Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to ${MAX_OWNED_PROFILES} owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: \`taxIdentity.businessType\` (and optionally \`taxIdentity.incomeTaxTrack\`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless \`carriedOver\`. MUT-787: a BUSINESS profile gives you the business role (/v1/me \`user.roles.business\`) when you don't have it. MUT-1606 (ADR-488, BUSINESS_DETAILS; 422 FEATURE_OFF while off): a BUSINESS profile may answer \`customersPayByTransfer\` and give its \`transferAccount\`, made its BANK account printed on invoices in the same transaction (the checks of POST /v1/payment-accounts).`,
       security: SESSION_ONLY,
       middleware: [identityIdempotent(store, 'profiles.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(CreateProfileRequestSchema) },
@@ -113,6 +118,12 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { user } = c.get('identity');
       const body = c.req.valid('json');
       const now = c.get('now')();
+      // MUT-1406 (ADR-474): setup's answer is checked before anything is made (a track that doesn't fit the type is 422).
+      const setupAnswer = body.taxIdentity && c.get('clientIdentity') ? planSetupAnswer(body.taxIdentity) : null;
+      // MUT-1606 (ADR-488): the transfer answer and the printed account, checked before anything is made.
+      assertBusinessDetailsOn(c, body.customersPayByTransfer !== undefined, 'customersPayByTransfer');
+      assertBusinessDetailsOn(c, body.transferAccount !== undefined, 'transferAccount');
+      const transferAccount = body.transferAccount ? printedAccountAtSetup(body.transferAccount, user.id) : null;
       // MUT-731 (ADR-284): Starter includes one business beside the personal profile; a carried-over business is never
       // refused for it (Basel Q9: the extras arrive read-only and the person picks).
       // MUT-734: the paid plans' counts too, with PAID_BUSINESS_CAPS on (MUT-834: one helper, shared with the handover).
@@ -133,6 +144,8 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           address: body.address ? { ...body.address, postalCode: body.address.postalCode ?? null } : null,
           // MUT-1296: chosen at signup; the schema refuses it off a BUSINESS profile.
           ...(body.issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}),
+          ...(body.customersPayByTransfer !== undefined ? { customersPayByTransfer: body.customersPayByTransfer } : {}),
+          ...(transferAccount ? { transferAccount } : {}),
           at: c.get('now')(),
         },
         cap,
@@ -144,7 +157,9 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       }
       // MUT-787 (ADR-363): a business profile gives its creator the business role (the first time is kept).
       if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
-      return c.json(await profileView(result.organization, user, result.membership, c.get('ownerInvites') ? c.get('now')() : null), 201);
+      // MUT-1406 (ADR-474): setup's business type and, when chosen there, the income-tax track; ignored while CLIENT_IDENTITY is off.
+      if (setupAnswer) await answerAtSetup(store, result.organization.id, user.id, setupAnswer, now);
+      return c.json(await profileView(result.organization, user, result.membership, c.get('ownerInvites') ? c.get('now')() : null, c.get('businessDetails')), 201);
     },
   );
 
@@ -155,7 +170,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Profiles'],
       summary: 'Rename a profile you own, change its default currency or its type',
       description:
-        'One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373). MUT-1296: `issuesInvoicesElsewhere` ("We issue invoices in another system") is for a Business profile only (409 CONFLICT, details.reason NOT_BUSINESS); changing the type to PERSONAL turns it off. MUT-787: changing the type to BUSINESS gives you the business role (/v1/me `user.roles.business`) when you don\'t have it.',
+        'One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373). MUT-1296: `issuesInvoicesElsewhere` ("We issue invoices in another system") is for a Business profile only (409 CONFLICT, details.reason NOT_BUSINESS); changing the type to PERSONAL turns it off. MUT-1468: `billTermDays` (a new bill’s default due days, 0..365) is for a Business profile only too (409 CONFLICT, details.reason NOT_BUSINESS). MUT-787: changing the type to BUSINESS gives you the business role (/v1/me `user.roles.business`) when you don\'t have it. MUT-1606 (ADR-488, BUSINESS_DETAILS; 422 FEATURE_OFF while off): `customersPayByTransfer` (true, false, or null for not asked) is for a Business profile only (409 CONFLICT, details.reason NOT_BUSINESS); changing the type to PERSONAL clears it.',
       security: SESSION_ONLY,
       middleware: [ifMatch()] as const,
       request: { params: ProfileIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(UpdateProfileRequestSchema) },
@@ -172,6 +187,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { user } = c.get('identity');
       const body = c.req.valid('json');
+      assertBusinessDetailsOn(c, body.customersPayByTransfer !== undefined, 'customersPayByTransfer');
       const current = await ownedBy(user, c.req.valid('param').profileId);
       assertRetypable(current, body.type);
       const target = body.type ? presetFor({ writerOfRecord: null, profileType: body.type }, user.locale) : null;
@@ -185,6 +201,8 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           ...(body.defaultCurrency !== undefined ? { defaultCurrency: body.defaultCurrency } : {}),
           ...(body.type !== undefined ? { profileType: body.type } : {}),
           ...(body.issuesInvoicesElsewhere !== undefined ? { issuesInvoicesElsewhere: body.issuesInvoicesElsewhere } : {}),
+          ...(body.billTermDays !== undefined ? { billTermDays: body.billTermDays } : {}),
+          ...(body.customersPayByTransfer !== undefined ? { customersPayByTransfer: body.customersPayByTransfer } : {}),
         },
         target?.categories ?? null,
         now,
@@ -194,13 +212,13 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       if (result.kind === 'co_owned') throw coOwned();
-      if (result.kind === 'not_business') throw notBusinessForElsewhere();
+      if (result.kind === 'not_business') throw body.issuesInvoicesElsewhere === true ? notBusinessForElsewhere() : body.billTermDays !== undefined ? notBusinessForBills() : new ApiError('CONFLICT', 'Only a Business profile answers how its customers pay', { reason: 'NOT_BUSINESS' });
       // MUT-787 (ADR-363): turning a profile into a business gives its owner the business role, as creating one does.
       if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
       const typeChange = result.typeChange && target ? { ...result.typeChange, preset: target.preset } : null;
       // MUT-300: an owned profile can have firm features on (eng review D4); its owner's role comes with it.
       const membership = await store.memberships.find(user.id, result.record.id);
-      return c.json({ profile: await profileView(result.record, user, membership, c.get('ownerInvites') ? c.get('now')() : null), typeChange }, 200);
+      return c.json({ profile: await profileView(result.record, user, membership, c.get('ownerInvites') ? c.get('now')() : null, c.get('businessDetails')), typeChange }, 200);
     },
   );
 
@@ -314,6 +332,11 @@ function coOwned(): ApiError {
 }
 
 /** MUT-1296 (ADR-457): "We issue invoices in another system" belongs to a Business profile (firm-request's reason). */
+/** MUT-1468: bills, and so their default due days, are a Business profile's. */
+function notBusinessForBills(): ApiError {
+  return new ApiError('CONFLICT', 'Only a Business profile has bills', { reason: 'NOT_BUSINESS' });
+}
+
 function notBusinessForElsewhere(): ApiError {
   return new ApiError('CONFLICT', 'Only a Business profile issues its invoices in another system', { reason: 'NOT_BUSINESS' });
 }
@@ -321,4 +344,17 @@ function notBusinessForElsewhere(): ApiError {
 /** MUT-594 (ADR-254 D2, AC6): what MTB3A says on a Malafat firm's settings and members. */
 function managedInMalafat(): ApiError {
   return new ApiError('READ_ONLY_PROFILE', 'This firm’s settings and members are managed in Malafat', { reason: 'MANAGED_IN_MALAFAT' });
+}
+
+/**
+ * MUT-1606 (ADR-488 d6): the receiving account given at signup or on a new business profile becomes the profile's
+ * printed BANK account (and its BANK default), with the same checks as POST /v1/payment-accounts.
+ */
+function printedAccountAtSetup(
+  input: { bankCode?: string | null | undefined; label?: string | null | undefined; currency?: string | null | undefined; bankName?: string | null | undefined; branchCode?: string | null | undefined; accountNumber?: string | null | undefined; holderName?: string | null | undefined; iban?: string | null | undefined },
+  userId: string,
+) {
+  const bankCode = checkedBankCode('BANK', input.bankCode);
+  const { tail, transfer } = checkedNewTransfer('BANK', bankCode, undefined, { ...input, onDocuments: true });
+  return { kind: 'BANK' as const, tail, label: checkedLabel(input.label), bankCode, currency: input.currency ?? null, isDefault: true, createdByUserId: userId, ...(transfer ? { transfer } : {}), onDocuments: true };
 }

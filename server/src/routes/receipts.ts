@@ -54,7 +54,7 @@ import { receiptVendorDefaults, withLiveSuggestedCategory } from '../vendors/rec
 import { booksCheckAccess, BOOKS_CHECK_NEXT_PLAN } from '../books-check/access.js';
 import { pairForApprove } from '../books-check/approve-pair.js';
 import { firmRoleOf, roleNotPermitted } from '../auth/firm-roles.js';
-import { assertReceiptExpenseWritable } from '../expenses/receipt-lock.js';
+import { assertReceiptExpenseWritable, type ReceiptChange } from '../expenses/receipt-lock.js';
 import { receiptChecksOf } from './books-check.js';
 import { loadSubjects } from '../books-check/subjects.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
@@ -158,9 +158,9 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
   }
 
   /** MUT-1327/1328 (ADR-461): the receipt's expense may change (bill payment, a submitter's approved row, closed month). */
-  function assertExpenseWritable(c: Context<AppEnv>, expenseId: string | null) {
+  function assertExpenseWritable(c: Context<AppEnv>, expenseId: string | null, mode: ReceiptChange = 'remove') {
     const { organization, membershipRole } = sessionAuth(c);
-    return assertReceiptExpenseWritable(store, organization, firmRoleOf(organization, membershipRole), expenseId);
+    return assertReceiptExpenseWritable(store, organization, firmRoleOf(organization, membershipRole), expenseId, mode);
   }
 
   function signUpload(receipt: ExpenseReceiptRecord, now: Date) {
@@ -584,7 +584,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       description:
         '`expenseId` files the receipt (filed or To review) onto that expense; null sends it back to To review. The receipt keeps its id, file, suggestion and approval; no expense field changes. ' +
         `Answers the receipt as GET /v1/receipts/{receiptId} does. The same place again changes nothing (200). 404 NOT_FOUND with details.reason RECEIPT_NOT_FOUND or EXPENSE_NOT_FOUND (an expense of another profile is not found here); ` +
-        `the receipt's current expense and the target are each checked as an edit of that expense: 409 PERIOD_CLOSED in a closed month, 409 CONFLICT POSTED_BY_BILL for a bill payment's expense, 403 ROLE_NOT_PERMITTED for a submitter's approved expense; ` +
+        `the receipt's current expense and the target are each checked as an edit of that expense: 409 PERIOD_CLOSED in a closed month, 409 CONFLICT POSTED_BY_BILL for taking a receipt off a bill payment's expense (attaching one is allowed since 1.330.0-mut1448), 403 ROLE_NOT_PERMITTED for a submitter's approved expense; ` +
         `422 ATTACHMENT_NOT_READY before the upload completes; 422 TOO_MANY_RECEIPTS once the target holds ${MAX_RECEIPTS_PER_EXPENSE}. Audited as expense_receipt.refiled. Since 1.319.0-mut1328.`,
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write')] as const,
@@ -600,7 +600,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       if (!current) throw new ApiError('NOT_FOUND', 'No such receipt', { reason: 'RECEIPT_NOT_FOUND' });
       if (current.expenseId !== targetId) {
         await assertExpenseWritable(c, current.expenseId);
-        if (targetId && !(await assertExpenseWritable(c, targetId))) throw new ApiError('NOT_FOUND', 'No such expense', { reason: 'EXPENSE_NOT_FOUND' });
+        if (targetId && !(await assertExpenseWritable(c, targetId, 'attach'))) throw new ApiError('NOT_FOUND', 'No such expense', { reason: 'EXPENSE_NOT_FOUND' });
       }
       // The store checks the closed months again under the organization row's lock, so a close racing this lands first or after.
       const result = await store.expenseReceipts.refile({ organizationId: organization.id, receiptId, expenseId: targetId, maxReceipts: MAX_RECEIPTS_PER_EXPENSE });

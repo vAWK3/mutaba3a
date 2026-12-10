@@ -65,10 +65,19 @@ function totalsBlock(k: Kit, opts: { boxed: boolean; grandSize: number; width: n
   return { columns: vm.rtl ? [block, spacer] : [spacer, block], margin: [0, 10, 0, 10] };
 }
 
+/** A "label value" line whose value is words (a bank or a holder's name), in the document's direction, not a left-to-right run. */
+function wordsPair(k: Kit, label: string, value: string, size: number): Node {
+  const name = { ...k.text(label, { fontSize: size }), width: 'auto' };
+  const words = { ...k.text(value, { fontSize: size, alignment: k.vm.rtl ? 'left' : 'right' }), width: '*' };
+  return { columns: k.vm.rtl ? [words, name] : [name, words], columnGap: 12 };
+}
+
 function closing(k: Kit, size = 9): Node[] {
   const { vm } = k;
   return [
     ...(vm.payment.length ? [{ stack: vm.payment.map((p) => k.pair(p.label, p.value, { fontSize: size })), margin: [0, 6, 0, 6] }] : []),
+    // MUT-1607: the account to pay into; one unbreakable block so it is never split across pages.
+    ...(vm.transfer ? [{ unbreakable: true, margin: [0, 6, 0, 6], stack: [k.text(vm.transfer.heading, { bold: true, fontSize: size }), ...vm.transfer.rows.map((r) => (r.words ? wordsPair(k, r.label, r.value, size) : k.pair(r.label, r.value, { fontSize: size })))] }] : []),
     ...(vm.notes ? [k.text(vm.labels.notes, { bold: true, fontSize: size }), k.text(vm.notes, { fontSize: size })] : []),
   ];
 }

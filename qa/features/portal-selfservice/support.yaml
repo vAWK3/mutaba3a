@@ -1,0 +1,168 @@
+app: portal-selfservice
+area: support
+title: Support desk mail and the reply-clock sweep
+tier: secondary
+# MUT-1374 (epic MUT-1238, ADR-476, plan D11-D13): the acknowledgement mail with the reply-by time and the nudge to
+# operators when a reply is close to its time. No portal screen: the flows ask for help over the live dev API
+# (support/selfservice-live.mjs, SUPPORT_DESK_ENABLED on, memory mailer, real Postgres) and read the mails from its dev
+# outbox; the sweep runs through its job route with the QA job token. The desk's own screens are S1c and S1d.
+paths:
+  - server/src/support/notify.ts
+  - server/src/support/inbound.ts
+  - server/src/support/inbound-address.ts
+  - server/src/support/reply-parser.ts
+  - server/src/support/sweep.ts
+  - server/src/routes/support-sweep.ts
+  - server/src/support/weekly.ts
+  - server/src/support/metrics.ts
+  - server/src/routes/operator-support-metrics.ts
+  - server/src/email/templates/support-copy.ts
+  - server/src/push/messages.ts
+features:
+  - id: ack-mail
+    title: Asking for help gets an acknowledgement with the reply-by time, and none of the question
+    tier: secondary
+    paths:
+      - server/src/routes/support.ts
+      - server/src/support/clock.ts
+    steps:
+      - A new Arabic account signs in and asks for help with how to add an expense
+      - Open the acknowledgement mail
+    expect:
+      - One Arabic mail "وصلتنا رسالتك", right to left, naming the reply-by day in Levantine months and the time in 24-hour Jerusalem time
+      - The mail carries no words of the question and no promise sentence
+  - id: nudge
+    title: An operator is nudged once when a reply is close to its time
+    tier: secondary
+    paths:
+      - server/src/repositories/prisma-support.ts
+    steps:
+      - An operator exists and a person asks a how-to question
+      - The thread is 20 minutes from its reply-by time
+      - The desk's sweep runs
+      - The sweep runs again
+    expect:
+      - The operator gets one "Reply due soon · How to" mail with a link to the thread in the console and none of the question
+      - The second run sends no second nudge
+  - id: reply-by-email
+    title: Answering a support email lands in the same thread, and a stranger cannot write into it
+    tier: secondary
+    # MUT-1242 (epic MUT-1238, ADR-477): the reply address's token is seeded in the QA database (an operator's reply needs a
+    # passkey); the mail itself goes through the dev-inbound route, the Worker's door.
+    paths:
+      - server/src/routes/receipt-email-inbound.ts
+      - server/src/repositories/prisma-support.ts
+    steps:
+      - A person asked for help and the desk has answered by mail
+      - The person answers the mail from their mail app, with the old mail quoted underneath
+      - The thread shows their answer without the quoted mail
+      - Someone else writes to the same address, so a new thread opens and this one stays as it was
+    expect:
+      - The answer is the last message in the person's thread, without the quoted mail
+      - The thread has two messages after the stranger's mail, and a separate thread was opened for the stranger
+  - id: weekly-mail
+    title: Monday's support numbers reach an operator once, as numbers only
+    tier: secondary
+    # MUT-1246 (epic MUT-1238, ADR-478): no screen; the Scheduler job's route runs with the QA job token and the mail is read from
+    # the dev outbox. The operator console page for these numbers is a later ticket.
+    paths:
+      - server/src/email/templates/support-copy.ts
+      - server/src/repositories/prisma-support.ts
+    steps:
+      - An operator exists and a person asked for help with a question
+      - The weekly job runs
+      - Open the operator's mail
+      - The weekly job runs again
+    expect:
+      - The operator gets one "Support numbers" mail naming last week's days, with rows for opened, within promise, P1 median, per customer, cost and outcomes, each beside the week before
+      - The mail carries none of the question and no name
+      - The second run sends no second mail
+  # MUT-1385 (S1d): the operator console's desk, Operator › Messages, on the live dev API. The operator mark is set in the
+  # QA database (support writes need no passkey step-up, ADR-470 d3), and the operator signs in with the password.
+  - id: operator-reply
+    title: An operator opens a thread from the queue, adds a note, inserts a saved reply and sends it; the person gets it in the app and by email
+    tier: secondary
+    tickets: [MUT-1385]
+    paths:
+      - src/hosted/pages/operator/OperatorSupportPage.tsx
+      - src/hosted/pages/operator/OperatorSupportThread.tsx
+      - src/hosted/pages/operator/OperatorSupportSettings.tsx
+      - src/hosted/pages/operator/OperatorLayout.tsx
+      - src/hosted/data/operatorSupportQueries.ts
+      - src/hosted/operator/useSupportClockText.ts
+      - src/hosted/operator/supportClock.ts
+      - src/hosted/operator/supportSettings.ts
+      - server/src/routes/operator-support.ts
+    steps:
+      - A person asks how to add an expense
+      - The operator signs in and opens Operator › Messages
+      - Open the thread
+      - Add a note
+      - Add a saved reply in Desk settings, insert it, and send
+    expect:
+      - The queue lists the thread with its reply-by time, unassigned
+      - The thread shows the question, the context and the account in brief
+      - The note is set apart and never reaches the person
+      - The saved reply goes into the box in the thread's language; Send says it went in the app and by email
+      - The person's thread shows the reply from the team, and a reply mail reaches them
+  - id: operator-close-outcome
+    title: Closing a thread asks how it ended, and a closed thread can be reopened
+    tier: secondary
+    tickets: [MUT-1385]
+    paths:
+      - src/hosted/pages/operator/OperatorSupportThread.tsx
+    steps:
+      - A person asks a question and the operator opens it
+      - Press Close thread…
+      - Choose Answered and close
+      - Choose Closed above the queue
+      - Reopen the thread
+    expect:
+      - Close thread stays off until an outcome is chosen
+      - The thread reads Closed · Answered and has no reply box
+      - The closed thread is under Closed, not in the open queue
+      - Reopen brings the reply box back
+  - id: due-soon-flag
+    title: A thread close to its reply-by says how long is left, and a late one by how much
+    tier: secondary
+    tickets: [MUT-1385]
+    paths:
+      - src/hosted/operator/useSupportClockText.ts
+      - src/hosted/operator/supportClock.ts
+    steps:
+      - Two people ask; one thread is 20 minutes from its reply-by, the other 30 minutes past it
+      - The operator opens Operator › Messages
+    expect:
+      - The Messages tab carries the count of threads due soon or late
+      - The due-soon row says "0 h … m left" and the late row "Late by 0 h … m", each in words beside its colour
+  - id: p1-security-link
+    title: An account security question is P1 and shows the incident procedure; Take makes the operator its owner
+    tier: secondary
+    tickets: [MUT-1385]
+    paths:
+      - src/hosted/pages/operator/OperatorSupportThread.tsx
+    steps:
+      - A person asks about their account's security
+      - The operator filters the queue to P1 and opens the thread
+      - Press Take
+    expect:
+      - The thread is P1 and shows the incident procedure
+      - Take makes the operator the owner, and the thread is under Mine
+  - id: ai-draft
+    title: Draft puts an AI draft in the reply box with its sources; the reply sent from it is marked as drafted
+    tier: secondary
+    tickets: [MUT-1386, MUT-1244]
+    # The live dev API runs without a model key, so the flow answers the draft route in the page with what the server
+    # sends (MUT-1244's contract); everything else is the live API.
+    paths:
+      - src/hosted/pages/operator/OperatorSupportThread.tsx
+      - src/hosted/data/operatorSupportQueries.ts
+    steps:
+      - A person asks how to add an expense and the operator opens it
+      - Press Draft
+      - Send the draft
+      - Press Draft on a question it must refuse
+    expect:
+      - The draft is in the reply box, not sent, with its guide listed
+      - The reply goes out with draftUsed and reaches the person
+      - A refusal says why and leaves the box empty

@@ -3,6 +3,11 @@ export type SetupStep = 'details' | 'logo' | 'defaults' | 'numbering' | 'taxAuth
 export const SETUP_STEPS: readonly SetupStep[] = ['details', 'logo', 'defaults', 'numbering', 'taxAuthority'];
 export const REQUIRED_STEPS: ReadonlySet<SetupStep> = new Set(['details', 'numbering']);
 
+/** MUT-1579: where the Tax Authority step's Next/Later goes: a required step still to do, else null (leave setup for the profile home). */
+export function afterTaxAuthority(steps: Partial<Record<SetupStep, string>>): SetupStep | null {
+  return SETUP_STEPS.find((step) => steps[step] === 'todo' && REQUIRED_STEPS.has(step)) ?? null;
+}
+
 /** The API's ink values (black or blue on white paper, MUT-640): wire values that happen to name colours. */
 export const INKS = ['BLACK', 'BLUE'] as const;
 export type Ink = (typeof INKS)[number];

@@ -5,7 +5,7 @@ import type { Language } from '../../../lib/i18n/types';
 import type { Currency } from '../../api/client';
 import type { Insight, InsightPart, InsightValue } from '../../data/reportInsights';
 import { formatMinor, formatMonth } from '../../format/reportFormat';
-import { LockIcon } from '../Icons';
+import { LockIcon } from '../../../components/icons/generated';
 
 /**
  * "Lately" (MUT-175, DR16/DR19/DR20): up to three plain sentences, the key
@@ -75,7 +75,7 @@ export function TeaserCard({ teaser }: { teaser: Teaser }) {
   return (
     <div className="hp-teaser">
       <span className="hp-teaser-lock" aria-hidden="true">
-        <LockIcon />
+        <LockIcon className="hp-banner-icon" />
       </span>
       <p>{teaser.text}</p>
       {teaser.onSeeAll && (

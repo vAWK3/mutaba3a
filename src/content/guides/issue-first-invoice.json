@@ -1,34 +1,64 @@
 {
   "id": "issue-first-invoice",
-  "surfaces": ["portal", "phone", "web"],
-  "title": { "ar": "إصدار أول فاتورة", "en": "Issue your first invoice" },
-  "lead": { "ar": "أصدِر أول مستند من «متابعة».", "en": "Issue your first document from MTB3A." },
+  "surfaces": [
+    "portal",
+    "phone",
+    "web"
+  ],
+  "title": {
+    "ar": "إصدار أول فاتورة",
+    "en": "Issue your first invoice",
+    "he": "הפקת החשבונית הראשונה"
+  },
+  "lead": {
+    "ar": "أصدِر أول مستند من «متابعة».",
+    "en": "Issue your first document from MTB3A.",
+    "he": "הפיקו את המסמך הראשון שלכם מ-MTB3A."
+  },
   "availability": "on-request",
   "hero": "guide-invoice-hero",
   "steps": [
     {
-      "text": { "ar": "افتح «الفوترة» في ملفك وأكمِل الإعداد.", "en": "Open Invoicing on your profile and finish the setup." },
+      "text": {
+        "ar": "افتح «الفوترة» في ملفك وأكمِل الإعداد.",
+        "en": "Open Invoicing on your profile and finish the setup.",
+        "he": "פתחו «הפקת מסמכים» בפרופיל שלכם, והשלימו את ההגדרה."
+      },
       "scene": "guide-invoice-1"
     },
     {
-      "text": { "ar": "اضغط «إصدار مستند».", "en": "Press Issue a document." },
+      "text": {
+        "ar": "اضغط «إصدار مستند».",
+        "en": "Press Issue a document.",
+        "he": "לחצו «הפקת מסמך»."
+      },
       "scene": "guide-invoice-2"
     },
     {
-      "text": { "ar": "اختر العميل ونوع المستند ثم أضِف البنود.", "en": "Choose the client and the document type, then add the lines." },
+      "text": {
+        "ar": "اختر الزبون ونوع المستند ثم أضِف البنود.",
+        "en": "Choose the client and the document type, then add the lines.",
+        "he": "בחרו את הלקוח וסוג המסמך, ואז הוסיפו את השורות."
+      },
       "scene": "guide-invoice-3"
     },
     {
-      "text": { "ar": "راجع المجاميع ثم أصدِر المستند.", "en": "Check the totals and issue." },
+      "text": {
+        "ar": "راجع المجاميع ثم أصدِر المستند.",
+        "en": "Check the totals and issue.",
+        "he": "בדקו את הסכומים, ואז הפיקו את המסמך."
+      },
       "scene": "guide-invoice-4"
     }
   ],
   "note": {
     "ar": "لا يمكن تعديل المستند بعد إصداره، وتُصحَّح الفاتورة الضريبية بإشعار دائن.",
-    "en": "An issued document can't be edited. A tax invoice is corrected with a credit note."
+    "en": "An issued document can't be edited. A tax invoice is corrected with a credit note.",
+    "he": "מסמך שהופק אי אפשר לערוך. חשבונית מס מתוקנת בחשבונית זיכוי."
   },
   "ifStuck": {
     "ar": "إن طُلب رقم تخصيص فراجع «الربط بسلطة الضرائب». وإن تعذّر الإصدار فأكمِل إعداد الفوترة.",
-    "en": "If it asks for an allocation number, see Connect to the Tax Authority. If issuing is blocked, finish the invoicing setup."
+    "en": "If it asks for an allocation number, see Connect to the Tax Authority. If issuing is blocked, finish the invoicing setup.",
+    "he": "אם מבקשים מספר הקצאה, ראו «חיבור לרשות המסים». אם ההפקה נחסמה, השלימו את הגדרת הפקת המסמכים."
   }
 }

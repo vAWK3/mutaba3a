@@ -1,8 +1,9 @@
 import { MadeInCaption } from '../../components/MadeInCaption';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { NotForInvoiceAction } from '../../components/NotForInvoiceAction';
-import { issuesElsewhere } from '../../data/issuingQueries';
+import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { Button } from '../../../components/ui/Button';
+import { useNavigate } from '@tanstack/react-router';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { Allocation, Currency, Customer, Payment, Project } from '../../api/client';
@@ -11,15 +12,18 @@ import { HostedTable, type Column } from '../../components/HostedTable';
 import { Empty, QueryView } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { useExternalInvoiceColumn } from '../../components/ExternalInvoiceColumn';
-import { isNarrowed, splitIncomeDrawer, type PaymentFilters, type PaymentsPageSearch, type PaymentStatusFilter } from '../../data/filters';
-import { canOpenPayment, incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
-import { ADD_BUTTON_ATTR, IncomeDrawerHost } from '../../components/IncomeDrawerHost';
+import { isNarrowed, type PaymentFilters, type PaymentStatusFilter } from '../../data/filters';
+import { canOpenPayment, incomeAffordancesFor } from '../../data/incomeAffordances';
+import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
+import { useCanIssue } from '../../data/issuingAccess';
+import { useDocumentsDue } from '../../data/documentsDueQueries';
 import { useCustomerDirectory, usePayments, useProjectDirectory } from '../../data/queries';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
-import { DeeperLinks } from '../../components/DeeperLinks';
-import { NoMatch, PageHeader, ShowMore, StatusBadge } from './shared';
+import { issueStartForDue } from './issueStartForDue';
+import { nextStepForReceived } from './incomeViews';
+import { NoMatch, ShowMore, StatusBadge } from './shared';
 import { CaptureSourceBadge } from '../../components/CaptureSourceBadge';
 import type { Language } from '../../../lib/i18n/types';
 
@@ -107,8 +111,42 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   );
   // MUT-660: a posted Received with no document of MTB3A's can be marked not for invoice, beside Attach.
   // MUT-1296: not while the profile issues its invoices in another system (the mark only steers To issue); Attach stays.
-  const canMark = incomeAffordancesFor(profile, writable).kinds.length > 0 && !issuesElsewhere(profile);
-  const markAction = useCallback((r: PaymentRow) => (canMark && r.posted && !r.issuedHere ? <NotForInvoiceAction kind="received" id={r.id} version={r.version} marked={r.notForInvoice} client={r.client} /> : null), [canMark]);
+  const elsewhere = issuesElsewhere(profile);
+  const canMark = incomeAffordancesFor(profile, writable).kinds.length > 0 && !elsewhere;
+  // MUT-1413: a Received whose receipt is due offers Issue receipt as its next step; the To issue list is what says it is due.
+  const setup = useIssuingSetup(profile.id, !elsewhere);
+  const canIssue = useCanIssue(profile) && !!setup.data && !elsewhere;
+  const due = useDocumentsDue(profile.id, 'to-issue', 0, canIssue);
+  const receiptDue = useMemo(() => new Map((due.data?.groups ?? []).flatMap((g) => g.items).filter((i) => i.entry.kind === 'received' && i.issuable).map((i) => [i.entry.id, i])), [due.data]);
+  const [issueStart, setIssueStart] = useState<IssueStart | null>(null);
+  const navigate = useNavigate();
+  const markAction = useCallback(
+    (r: PaymentRow) => {
+      const item = receiptDue.get(r.id);
+      const next = nextStepForReceived({ canIssue, receiptDue: !!item && r.posted });
+      return (
+        <>
+          {next === 'issue-receipt' && item && (
+            <Button
+              variant="primary"
+              size="sm"
+              className="hp-row-action"
+              data-next-step="issue-receipt"
+              data-testid={`issue-receipt-${r.id}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                setIssueStart(issueStartForDue(item, t));
+              }}
+            >
+              {t(`hosted.issue.offer.${item.kind === 'TAX_INVOICE_RECEIPT' ? 'TAX_INVOICE_RECEIPT' : 'RECEIPT'}`)}
+            </Button>
+          )}
+          {canMark && r.posted && !r.issuedHere && <NotForInvoiceAction kind="received" id={r.id} version={r.version} marked={r.notForInvoice} client={r.client} />}
+        </>
+      );
+    },
+    [canMark, canIssue, receiptDue, t],
+  );
   const external = useExternalInvoiceColumn('RECEIVED', rows, amountOf, takesExternal, markAction);
 
   const toggle = useCallback(
@@ -172,6 +210,17 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   return (
     <>
       <ReadOnlyNotice profile={profile} />
+      {issueStart && (
+        <IssueDocumentDrawer
+          profile={profile}
+          start={issueStart}
+          onClose={() => setIssueStart(null)}
+          onIssued={(doc) => {
+            setIssueStart(null);
+            void navigate({ to: `/p/${profile.id}/documents/issued/${doc.id}`, search: { issued: true } } as never);
+          }}
+        />
+      )}
       <FilterBar>
         <SegmentedTabs<PaymentStatusFilter>
           options={[
@@ -252,36 +301,5 @@ function Allocations({ row, matters }: { row: PaymentRow; matters: Map<string, P
         ))}
       </tbody>
     </table>
-  );
-}
-
-export function PaymentsPage({ search, setSearch }: { search: PaymentsPageSearch; setSearch: (next: PaymentsPageSearch) => void }) {
-  const profile = useProfile();
-  const { t } = useLanguage();
-  const { filters, drawer } = splitIncomeDrawer(search);
-  // MUT-361: nothing to add or re-date on a read-only profile.
-  const { writable } = useWriteGate();
-  const { kinds } = incomeAffordancesFor(profile, writable);
-  const redate = redateAffordancesFor(profile, writable);
-  // The header copy carries ADD_BUTTON_ATTR (focus returns there after a save); the empty state reuses it without.
-  const openAdd = () => setSearch({ ...filters, newIncome: kinds.includes('received') ? 'received' : kinds[0] });
-  const addButton = (header: boolean) =>
-    kinds.length > 0 ? (
-      <Button variant="primary" size="sm" onClick={openAdd} {...(header ? { [ADD_BUTTON_ATTR]: '' } : {})}>
-        {t('hosted.income.add')}
-      </Button>
-    ) : undefined;
-  return (
-    <>
-      <PageHeader title={t('hosted.payments.title')}>{addButton(true)}</PageHeader>
-      <PaymentsList
-        filters={filters}
-        setFilters={setSearch}
-        addAction={addButton(false)}
-        onRedate={redate.payments ? (paymentId) => setSearch({ ...filters, payment: paymentId }) : undefined}
-      />
-      <DeeperLinks destination="received" links={[{ key: 'conversions', to: `/p/${profile.id}/conversions` }]} />
-      <IncomeDrawerHost profile={profile} drawer={drawer} onClose={() => setSearch(filters)} onOpen={(next) => setSearch({ ...filters, ...next })} />
-    </>
   );
 }

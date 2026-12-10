@@ -1,7 +1,7 @@
 {
   "name": "mutaba3a",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.13.0",
   "type": "module",
   "scripts": {
     "dev": "SENTRY_ENABLED=${SENTRY_ENABLED:-false} POSTHOG_ENABLED=${POSTHOG_ENABLED:-false} vite",
@@ -35,7 +35,8 @@
     "release:oauth-client": "tsx scripts/check-oauth-client.ts",
     "icons:generate": "tsx scripts/generate-icons.ts",
     "icons:check": "tsx scripts/validate-icon-set.ts",
-    "illustrations:generate": "tsx scripts/generate-illustrations.ts"
+    "illustrations:generate": "tsx scripts/generate-illustrations.ts",
+    "guides:phone": "tsx scripts/build-phone-guides.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.2.7",
@@ -48,10 +49,12 @@
     "@tanstack/react-router-devtools": "^1.144.0",
     "jszip": "^3.10.1",
     "motion": "13.4.4",
+    "pdfjs-dist": "6.4.299",
     "posthog-js": "1.435.5",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-hook-form": "^7.70.0",
+    "uqr": "0.1.3",
     "zod": "^4.3.5",
     "zustand": "^5.0.9"
   },

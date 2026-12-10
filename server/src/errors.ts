@@ -129,6 +129,10 @@ export const ERROR_CODES = {
   CLAIM_CODE_LOCKED: 403,
   /** MUT-765 (ACCT-10): a setup action on a customer who has already claimed their account; only the read grant remains. */
   CUSTOMER_CLAIMED: 403,
+  /** MUT-1352 (ADR-469): a pilot-phase trial's length can't change once the pilot window has closed (1 Feb 2027 by default). */
+  TRIAL_WINDOW_CLOSED: 403,
+  /** MUT-1352: another live grant (an operator pilot or plan) covers the customer, so the accountant's trial can't be changed. */
+  TRIAL_OTHER_GRANT: 409,
   // MUT-782 (ADR-343): the period is past this step (a confirmed period no longer moves).
   VAT_PERIOD_STATE: 409,
   /**
@@ -163,6 +167,10 @@ export const ERROR_CODES = {
    */
   PLAN_LIMIT: 409,
   OPERATION_IN_PROGRESS: 409,
+  /** MUT-1184 (§18ב): a document can't go to this contact: no GIVEN digital-document consent, none sent inline; `details.contactKind`. Nothing was recorded. */
+  DIGITAL_CONSENT_REQUIRED: 409,
+  /** MUT-1435: the mail provider didn't take the message. The copy stays recorded as FAILED; a retry with the same key resends. */
+  SEND_FAILED: 502,
   /** MUT-737 (ADR-289): with OPEN_SIGNUP on there is no review: approve and decline are retired (the list stays as history). */
   SIGNUP_REVIEW_RETIRED: 409,
   /** MUT-733 (ADR-293): the account's once-ever over-cap gift was already taken (a later refusal is a hard cap). */
@@ -183,10 +191,17 @@ export const ERROR_CODES = {
   AI_AGREEMENT_REQUIRED: 409,
   /** MUT-1233: the product-news month was already sent; its text can no longer be changed. */
   PRODUCT_NEWS_SENT: 409,
+  /** MUT-1240: closing a support thread needs an outcome (product_fix, guide or answer). */
+  SUPPORT_OUTCOME_REQUIRED: 409,
   /** MUT-1297: the profile has no copies address yet (GET /v1/invoice-copies makes it); nothing to switch or replace. */
   NO_ADDRESS: 409,
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */
   SETUP_LINK_UNUSABLE: 410,
+  /**
+   * MUT-1456 (ADR-475): /v1/expense-groups* while PROJECTS_V2 is on: groups became projects. `details.projects` maps
+   * each of the profile's group ids to its project id; phone builds before projects show "Update the app".
+   */
+  GONE_USE_PROJECTS: 410,
   /**
    * MUT-1297 (ADR-458 decision 5): the inbound webhook, for mail to a copies address that is unknown, turned off or
    * replaced (or INVOICE_COPIES off). Nothing is stored; the Worker refuses the mail at SMTP (550), so the sending system
@@ -241,6 +256,8 @@ export const ERROR_CODES = {
   SIGNING_NOT_CONFIGURED: 503,
   /** MUT-641: the signing key or the time-stamp authority failed; nothing was sent, a retry with the same key may work. */
   SIGNING_UNAVAILABLE: 503,
+  /** MUT-1244: the AI model failed to write a support draft (timeout, quota, outage); nothing was written to the thread. */
+  SUPPORT_DRAFT_UNAVAILABLE: 502,
   /** MUT-293: the calling phone build is below the configured floor for its platform; details carry { platform, minimumBuild }. */
   APP_UPDATE_REQUIRED: 426,
   /** MUT-551 (release gate RF-2): MAINTENANCE_MODE is on; every phone request (X-App-Platform) answers this until it's off. */

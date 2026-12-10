@@ -65,14 +65,14 @@ describe('statementViewModel', () => {
 
   it('names each movement and its document', () => {
     const vm = statementViewModel(input());
-    expect(vm.lines.map((l) => l.movement)).toEqual(['Website · phase 1', 'Payment · Bank transfer', 'Phase 2', 'Payment · Bank transfer', 'Phase 1 discount', 'Payment · Bank transfer']);
+    expect(vm.lines.map((l) => l.movement)).toEqual(['Website · phase 1', 'Cash receipts · Bank transfer', 'Phase 2', 'Cash receipts · Bank transfer', 'Phase 1 discount', 'Cash receipts · Bank transfer']);
     expect(vm.lines.map((l) => l.document)).toEqual(['Tax invoice 1031', 'Receipt 2205', 'Tax invoice 1044', 'Receipt 2210', 'Credit note 3', '—']);
     expect(vm.lines[0]).toMatchObject({ date: '02/10/2026', entryNo: 'O-118', due: '01/11/2026', debit: '3,400.00', credit: '' });
   });
 
   it('the accountant copy carries the payment reference', () => {
     const vm = statementViewModel(input({ layout: 'ACCOUNTANT' }));
-    expect(vm.lines[5]!.movement).toBe('Payment · Bank transfer cheque 004512');
+    expect(vm.lines[5]!.movement).toBe('Cash receipts · Bank transfer cheque 004512');
     expect(vm.lines[5]!.docType).toBe('—');
   });
 

@@ -1,4 +1,8 @@
+import type { IssuedDocType } from '../issuing/types.js';
 import type { UserLocale } from '../repositories/ports.js';
+import type { RegistrationField } from '../tax-identity/business-type.js';
+import type { SupportPriorityLevel } from '../support/clock.js';
+import type { SupportCategory } from '../support/priority.js';
 
 /**
  * MUT-359 (ADR-159 §5): the transactional-mail port. Callers name a template, a language and its variables; the
@@ -73,10 +77,24 @@ export const TEMPLATE_IDS = [
   'pilot-end-d1',
   'pilot-end-end',
   'pilot-end-grace-over',
+  // MUT-1355 (ADR-469): the end of an after-pilot trial an accountant gave (three days before, and the day after).
+  'accountant-trial-ending',
+  'accountant-trial-ended',
   // MUT-1212 (ADR-433): the one notice before the me-west1 move (date and window). Sent by an operator command only.
   'move-notice',
   // MUT-1233 (epic MUT-1222): the monthly product-news email, approved per month by an operator; an advertisement (s.30A).
   'product-news',
+  // MUT-1410 (epic MUT-1400, ADR-474 d5): the accountant changed the owner's business details (field names only).
+  'tax-identity-changed',
+  // MUT-1374 (epic MUT-1238, ADR-476): the support desk's mail: the acknowledgement, a staff reply, a P1 alert and a nudge.
+  'support-received',
+  'support-reply',
+  'support-alert-p1',
+  'support-nudge',
+  // MUT-1246 (ADR-478): Monday's support numbers to the operators.
+  'support-weekly',
+  // MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF.
+  'issued-document',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -147,6 +165,14 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
  * the day Starter starts: calendar days, never money dates), the recap's counts and the offer's percent and last day.
  * No amount, no client's name. `offLink` is the series' own mail-off page (`pilot-end`).
  */
+/** MUT-1355 (ADR-469): the trial's plan, its last day (Asia/Jerusalem), who gave it (null once unknown) and Subscribe's link. No amount. */
+export interface AccountantTrialMailVars {
+  plan: 'solo' | 'business' | 'firm';
+  lastDay: CalendarDay;
+  accountantName: string | null;
+  link: string;
+}
+
 export interface PilotEndMailVars {
   /** `creator`: the pilot is theirs. `co-owner`: an owner of one of the creator's businesses; named `managerName`, no price. */
   role: 'creator' | 'co-owner';
@@ -167,7 +193,52 @@ export interface PilotEndMailVars {
 /** MUT-1233: a piece of a product-news paragraph: plain text, or a link's address (read left to right). */
 export type NewsInline = string | { ltr: string };
 
+/**
+ * MUT-1374 (ADR-476, ADR-159 §5 override log): the support mails name a reply-by day and time (Asia/Jerusalem, 24-hour; a
+ * calendar day and a clock time, never a money date) and, to operators, a priority and the working time left. Never a
+ * message's text except in `support-reply`, where it is the staff's own reply to that person (plain lines, escaped by
+ * the frame), and never an address or a name of the person.
+ */
+export interface SupportReplyBy {
+  day: CalendarDay;
+  /** "HH:MM", 24-hour, in the desk's time zone. */
+  time: string;
+}
+
+/** To an operator: category, priority, when the reply is due, the working minutes left (null once late) and the console link. No text. */
+export interface SupportAlertMailVars {
+  category: SupportCategory;
+  priority: SupportPriorityLevel;
+  replyBy: SupportReplyBy;
+  minutesLeft: number | null;
+  link: string;
+  /** A security thread: the incident procedure's path in the repo, shown as text. */
+  incidentProcedure: string | null;
+}
+
+/**
+ * MUT-1246 (ADR-478): one week's support numbers in the Monday mail. Counts, percentages and minutes; never a text, a name or an
+ * address. `null` = nothing to measure that week.
+ */
+export interface SupportWeeklyNumbers {
+  opened: number;
+  withinPromisePercent: number | null;
+  p1MedianMinutes: number | null;
+  threadsPerCustomer: number | null;
+  costPerCustomerMinor: number | null;
+  outcomes: { product_fix: number; guide: number; answer: number };
+}
+
 export interface TemplateVars {
+  /** MUT-1374 (D11): the acknowledgement. The reply-by time only; never the person's text or subject (the public Ask must not relay ours with theirs). */
+  'support-received': { replyBy: SupportReplyBy };
+  /** MUT-1374: a staff reply as plain lines. `staffName` null = the team (replyName `team`). `link` null for a signed-out person. */
+  'support-reply': { staffName: string | null; lines: string[]; link: string | null };
+  'support-alert-p1': SupportAlertMailVars;
+  /** MUT-1374: `due_soon` (under a quarter of the promise left) or `late`. */
+  'support-nudge': SupportAlertMailVars & { stage: 'due_soon' | 'late' };
+  /** MUT-1246: last week (Monday to Sunday, Jerusalem days) against the week before. */
+  'support-weekly': { from: CalendarDay; to: CalendarDay; last: SupportWeeklyNumbers; before: SupportWeeklyNumbers };
   /**
    * MUT-1233 (ADR-159 §5 exception, like `accountant-message`): the issue's words, written by an operator and approved for the
    * month: `subject` is the operator's line (the template adds «פרסומת:» and the month), `headline` the Markdown's first heading
@@ -181,6 +252,8 @@ export interface TemplateVars {
   'pilot-end-d1': PilotEndMailVars;
   'pilot-end-end': PilotEndMailVars;
   'pilot-end-grace-over': PilotEndMailVars;
+  'accountant-trial-ending': AccountantTrialMailVars;
+  'accountant-trial-ended': AccountantTrialMailVars;
   /** MUT-1212 (ADR-433): the move's day (Asia/Jerusalem) and its window, "HH:MM" Israel time. */
   'move-notice': { day: CalendarDay; from: string; to: string };
   /** MUT-366: a SIGNUP link to /setup. */
@@ -377,6 +450,19 @@ export interface TemplateVars {
    */
   'accountant-message': { accountantName: string; lines: string[]; link: string; offLink: string };
   /**
+   * MUT-1435 (epic MUT-1400, ADR-159 §5 override log): to a customer, an issued document as a link to its PDF (no attachment). It
+   * names the business, the document's type and its display number (an identifier, never an amount or a date) and how long
+   * the link works. The mail is in the document's language; Reply-To is the issuer's own address. No amount in the subject or the body.
+   */
+  'issued-document': { businessName: string; docType: IssuedDocType; documentNumber: string; link: string; validDays: number };
+  /**
+   * MUT-1410 (epic MUT-1400, ADR-474 d5): to every owner of a business profile when their accountant saves a change to its
+   * business details: who, which profile, and the names of the fields changed (never a value: no ID, company or file
+   * number). One mail per save that changed something. `link` opens Business details; `offLink` is the accountant-notices
+   * category's mail-off page.
+   */
+  'tax-identity-changed': { accountantName: string; profileName: string; fields: TaxIdentityMailField[]; link: string; offLink: string };
+  /**
    * MUT-535 (ADR-259): the monthly summary. `month` is the month reported; `asOf` the day owed and overdue are read on;
    * one panel per profile (never empty); `yearly` (MUT-531's line) the saving in minor units of the subscription's
    * currency and the Switch link, or null; `offLink` the opt-out page, `{portal}/mail-off#{token}`.
@@ -390,6 +476,9 @@ export interface TemplateVars {
   /** MUT-734 (ADR-291): a downgrade (or the move to Starter) was scheduled; the plan changes on `changesOn` (the period end). */
   'plan-change-scheduled': { plan: 'starter' | 'solo' | 'business' | 'firm'; changesOn: CalendarDay; manageLink: string };
 }
+
+/** MUT-1410: a field the tax-identity-changed mail names: a registration field or the trade name. */
+export type TaxIdentityMailField = RegistrationField | 'tradeName';
 
 /** MUT-535: an amount in one currency, as the API writes it (a canonical decimal); the template formats it. */
 export interface MailMoney {

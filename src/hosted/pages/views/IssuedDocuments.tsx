@@ -1,31 +1,40 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
-import { useLanguage } from '../../../lib/i18n/core';
+import { getDirection, useLanguage } from '../../../lib/i18n/core';
 import { ApiError, api, type Currency, type HostedProfile, type IssuedDocType, type IssuedDocument, type IssuedDocumentListItem } from '../../api/client';
 import { useDocumentsDue } from '../../data/documentsDueQueries';
 import { LEDGER_PERIODS, type LedgerPeriod } from '../../data/filters';
 import { periodRange } from '../../data/statementQueries';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
+import { RecordPaymentDrawer } from '../../components/RecordPaymentDrawer';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { SectionTabs } from '../../components/SectionTabs';
-import { openPdf, useCancelPaymentRequest, useIssuedDocument, useIssuedDocuments } from '../../data/issuedQueries';
+import { openPdf, printPdfBlob, useCancelPaymentRequest, viewPdfInTab, useIssuedDocument, useIssuedDocuments } from '../../data/issuedQueries';
 import { useIssuer } from '../../data/issuingQueries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay, formatInstant } from '../../format/dates';
-import { profileKey, useWritableFor } from '../../session/me';
+import { useCanIssue } from '../../data/issuingAccess';
+import { profileKey, useMeOrNull } from '../../session/me';
 import { useAttemptKey } from '../../data/attemptKey';
 import { parseAmountToMinor } from '../../../lib/utils';
 import { minorDigitsToDecimal } from '../../lib/receiptSuggestion';
 import { GuideButton } from '../../components/GuideButton';
+import { PdfPages } from '../../components/PdfPages';
+import { IssuedStatusLine } from '../../components/IssuedStatusLine';
+import { IssuedActionBar } from '../../components/IssuedActionBar';
+import { trackIssuedDocumentAction } from '../../analytics/issuedDocumentAction';
+import { formatInstantTime, todayInZone } from '../../format/dates';
+import { IssuedDocumentLayout } from './IssuedDocumentLayout';
+import { mainActionOf, menuOf, NEEDS_SERVER, type ActionId } from './issuedActions';
+import { deliveryOf, statusOf } from './issuedStatus';
 import { DocIssuedArt, DocTypeIcon } from './docTypeIcons';
 import { documentTabs } from './issuedTabs';
-import { PageHeader, useBackTo } from './shared';
 
 /**
  * MUT-570: issued documents in the portal. Documents gets two tabs where issuing is on for the profile: Issued (this
@@ -58,6 +67,10 @@ function DocStatus({ doc }: { doc: IssuedDocument }) {
 }
 const customerName = (doc: IssuedDocument) => (typeof doc.customer.name === 'string' ? doc.customer.name : '');
 
+/**
+ * The issued documents. On a client's Documents tab (`customerId`) it is the client's own list; otherwise it is Income's
+ * Documents view (MUT-1413), whose header and New document button are Income's.
+ */
 export function IssuedDocumentsPage({ profile, customerId }: { profile: HostedProfile; customerId?: string }) {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
@@ -70,7 +83,7 @@ export function IssuedDocumentsPage({ profile, customerId }: { profile: HostedPr
   const documents = useIssuedDocuments(profile.id, filter, !!setup.data);
   const due = useDocumentsDue(profile.id, 'to-issue', 0, !!customerId && !!setup.data);
   const dueHere = customerId ? (due.data?.groups.find((g) => g.customerId === customerId)?.items.length ?? 0) : 0;
-  const writable = useWritableFor(profile) && profile.owned === true;
+  const writable = useCanIssue(profile);
   // MUT-1296 (Q5): the history stays (open, PDF, cancel, credit note); New document and its guide go while the profile
   // issues its invoices in another system.
   const elsewhere = issuesElsewhere(profile);
@@ -79,18 +92,18 @@ export function IssuedDocumentsPage({ profile, customerId }: { profile: HostedPr
 
   return (
     <section className="hp-issued" aria-labelledby="hp-issued-title">
-      {!customerId && <IssuedHeader />}
-      {!customerId && <SectionTabs {...documentTabs(profile.id, t, { toIssue: !elsewhere })} />}
+      {/* Income's own chips carry To issue; here only Issued and Files */}
+      {!customerId && <SectionTabs {...documentTabs(profile.id, t, { toIssue: false })} />}
       <div className="hp-issued-head">
         <h2 id="hp-issued-title">{t('hosted.issue.listTitle')}</h2>
         {dueHere > 0 && (
-          <Link className="hp-link" to={`/p/${profile.id}/documents/to-issue`} data-testid="client-docs-due">
+          <Link className="hp-link" to={`/p/${profile.id}/owed`} search={{ view: 'to-issue' }} data-testid="client-docs-due">
             {t('hosted.client.documentsTab.toIssue', { count: String(dueHere) })}
           </Link>
         )}
-        {writable && !elsewhere && (
-          <Button onClick={() => setDrawer(customerId ? { customerId } : {})} data-testid="issue-open">
-            {customerId ? t('hosted.issue.forThisClient') : t('hosted.issue.open')}
+        {writable && !elsewhere && customerId && (
+          <Button onClick={() => setDrawer({ customerId })} data-testid="issue-open">
+            {t('hosted.issue.forThisClient')}
           </Button>
         )}
       </div>
@@ -190,12 +203,6 @@ function settlementText(t: (key: string, vars?: Record<string, string>) => strin
   return `${label} · ${t('hosted.client.documentsTab.settledOf', { settled: formatDecimal(doc.settled, currency, language), gross: formatDecimal(doc.gross, currency, language) })}`;
 }
 
-/** The Documents page's own header, as Files has it (one level in under Clients, MUT-424). */
-function IssuedHeader() {
-  const { t } = useLanguage();
-  return <PageHeader title={t('hosted.documents.title')} back={useBackTo('clients')} />;
-}
-
 /** One issued document: the PDF, what's still owed, and what can follow it. It never changes. */
 export function IssuedDocumentPage({ profile, documentId, justIssued }: { profile: HostedProfile; documentId: string; justIssued: boolean }) {
   const { t, language } = useLanguage();
@@ -207,7 +214,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
     queryFn: () => api.receivable(profile.id, receivableId!),
     enabled: !!receivableId,
   });
-  const writable = useWritableFor(profile) && profile.owned === true;
+  const writable = useCanIssue(profile);
   const [drawer, setDrawer] = useState<IssueStart | null>(null);
   const [busy, setBusy] = useState(false);
   const attempt = useAttemptKey();
@@ -217,6 +224,17 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
   const cancelAttempt = useAttemptKey();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [paying, setPaying] = useState(false);
+  // MUT-1589: the new page (PDF first, a status line, a Delivery fact) behind the DOCUMENT_ACTIONS switch.
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const documentActions = useMeOrNull()?.user.features.includes('document_actions') === true;
+  const stateKey = doc.data ? `${doc.data.settlement}|${doc.data.outstanding}|${doc.data.delivery.state}` : '';
+  const [seenState, setSeenState] = useState(stateKey);
+  const [stateChanged, setStateChanged] = useState(false);
+  if (seenState !== stateKey) {
+    setSeenState(stateKey);
+    if (seenState !== '') setStateChanged(true);
+  }
   if (doc.error) return <p className="hp-muted" role="alert">{t('hosted.issue.notFound')}</p>;
   if (!doc.data) return <Skeleton />;
   const d = doc.data;
@@ -248,9 +266,12 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
   const pdf = async (produce: boolean) => {
     setBusy(true);
     try {
-      const filename = `${docTitle(t, d)}.pdf`;
-      openPdf(produce ? await api.producePdf(profile.id, d.id, attempt.keyFor({ document: d.id })) : await api.viewPdf(profile.id, d.id), filename);
-      if (produce) attempt.succeeded();
+      if (produce) {
+        openPdf(await api.producePdf(profile.id, d.id, attempt.keyFor({ document: d.id })), `${docTitle(t, d)}.pdf`);
+        attempt.succeeded();
+      } else {
+        await viewPdfInTab(() => api.viewPdf(profile.id, d.id), { title: docTitle(t, d), loadingLabel: t('common.loading'), dir: getDirection(language) });
+      }
     } catch {
       toast(t('hosted.issue.pdfFailed'));
     } finally {
@@ -258,9 +279,223 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
     }
   };
 
+  if (documentActions) {
+    const cur = d.currency as Currency;
+    const status = statusOf(d, todayInZone(profile.timezone));
+    const delivery = deliveryOf(d, false);
+    const label = t('hosted.issue.pdf.label', { document: docTitle(t, d) });
+    const ctx = { canIssue: writable, canSend: false, canRecordPayment: writable && !issuesElsewhere(profile) && !!d.receivableId, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement };
+    const mainId = mainActionOf(d, ctx);
+    const printDoc = async () => {
+      setBusy(true);
+      try {
+        const blob = await api.printPdf(profile.id, d.id, attempt.keyFor({ print: d.id }));
+        attempt.succeeded();
+        printPdfBlob(blob, () => void viewPdfInTab(() => Promise.resolve(blob), { title: docTitle(t, d), loadingLabel: t('common.loading'), dir: getDirection(language) }).catch(() => toast(t('hosted.issue.pdfFailed'))));
+      } catch {
+        toast(t('hosted.issue.pdfFailed'));
+      } finally {
+        setBusy(false);
+      }
+    };
+    const onAction = (id: ActionId, isMain: boolean) => {
+      trackIssuedDocumentAction(id, d, status.chip.key, isMain);
+      switch (id) {
+        case 'download':
+          return void pdf(true);
+        case 'view_pdf':
+          return void pdf(false);
+        case 'print':
+          return void printDoc();
+        case 'record_payment':
+          return setPaying(true); // MUT-1591: the same Record payment drawer as Income
+        case 'similar':
+          return setDrawer({ docType: d.docType, customerId: d.customerId ?? undefined, lines, pricesIncludeVat: d.pricesIncludeVat });
+        case 'credit_note':
+          return setDrawer({ docType: 'CREDIT_NOTE', customerId: d.customerId ?? undefined, originalId: d.id, lines: creditLines, pricesIncludeVat: partly ? true : d.pricesIncludeVat });
+        case 'cancel_request':
+          setCancelOpen(true);
+          return void window.requestAnimationFrame(() => document.getElementById('hp-issued-cancel-title')?.scrollIntoView({ block: 'nearest' }));
+        default:
+          return; // send, send_again: MUT-1411 fills the slot
+      }
+    };
+    const actionLabel: Record<ActionId, string> = {
+      send: t('hosted.issue.action.send'),
+      send_again: t('hosted.issue.action.sendAgain'),
+      record_payment: t('hosted.issue.action.recordPayment'),
+      view_pdf: t('hosted.issue.viewPdf'),
+      download: t('hosted.issue.action.download'),
+      print: t('hosted.issue.action.print'),
+      similar: t('hosted.issue.similar'),
+      credit_note: t('hosted.issue.creditNote'),
+      cancel_request: t('hosted.issue.paymentRequest.cancel'),
+    };
+    const chipLabel = status.chip.key === 'OVERDUE' ? t('hosted.issue.state.overdueMany', { days: String(status.chip.days) }) : t(`hosted.issue.state.${status.chip.key}`);
+    return (
+      <article className="hp-issued-doc-page hp-issued-doc-b" aria-labelledby="hp-issued-doc-title">
+        <IssuedDocumentLayout
+          rail={
+            <>
+              <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ view: 'documents' }}>
+                <span className="hp-sharing-back-arrow" aria-hidden="true">
+                  ‹
+                </span>{' '}
+                {t('hosted.issue.backToList')}
+              </Link>
+              {justIssued && (
+                <div className="hp-issued-moment" role="status" data-testid="issued-moment">
+                  <DocIssuedArt />
+                  <strong>{t('hosted.issue.issuedTitle', { document: docTitle(t, d) })}</strong>
+                </div>
+              )}
+              {cancelOpen && d.paymentRequest && (
+                <section className="hp-issued-cancel" aria-labelledby="hp-issued-cancel-title" data-testid="payment-request-cancel-panel">
+                  <h2 id="hp-issued-cancel-title">{t('hosted.issue.paymentRequest.cancelTitle', { document: docTitle(t, d) })}</h2>
+                  {d.paymentRequest.linked.length > 0 ? (
+                    <p role="status" data-testid="payment-request-cancel-blocked">
+                      {t('hosted.issue.paymentRequest.cancelBlocked')}
+                    </p>
+                  ) : (
+                    <>
+                      <p className="hp-muted">{t('hosted.issue.paymentRequest.cancelBody')}</p>
+                      <Input label={t('hosted.issue.paymentRequest.reason')} id="hp-issued-cancel-reason" value={cancelReason} dir="auto" maxLength={300} onChange={(e) => setCancelReason(e.target.value)} />
+                      <div className="hp-issued-actions">
+                        <Button
+                          variant="danger"
+                          isLoading={cancel.isPending}
+                          data-testid="payment-request-cancel-confirm"
+                          onClick={() =>
+                            cancel.mutate(
+                              { documentId: d.id, reason: cancelReason.trim() || null, key: cancelAttempt.keyFor({ cancel: d.id }) },
+                              {
+                                onSuccess: (next) => {
+                                  cancelAttempt.succeeded();
+                                  setCancelOpen(false);
+                                  toast(t('hosted.issue.paymentRequest.cancelled', { number: docTitle(t, d), cancellation: next.paymentRequest?.cancellation?.displayNumber ?? '' }));
+                                },
+                                onError: (error) => toast(error instanceof ApiError && error.status === 409 ? t('hosted.issue.paymentRequest.cancelBlocked') : t('hosted.issue.failed')),
+                              },
+                            )
+                          }
+                        >
+                          {t('hosted.issue.paymentRequest.cancelConfirm')}
+                        </Button>
+                        <Button variant="ghost" onClick={() => setCancelOpen(false)}>
+                          {t('common.close')}
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </section>
+              )}
+              <h1 id="hp-issued-doc-title" className="hp-sharing-title" data-testid="issued-doc-title">
+                <DocTypeIcon type={d.docType} /> {docTitle(t, d)}
+              </h1>
+              <IssuedStatusLine ref={statusRef} key={stateKey} status={status} currency={cur} changed={stateChanged} />
+              <dl className="hp-issued-facts">
+                <div>
+                  <dt>{t('hosted.issue.colClient')}</dt>
+                  <dd dir="auto">{customerName(d) || '—'}</dd>
+                </div>
+                <div>
+                  <dt>{t('hosted.issue.colDate')}</dt>
+                  <dd>{formatDay(d.documentDate, language)}</dd>
+                </div>
+                <div>
+                  <dt>{t('hosted.issue.gross')}</dt>
+                  <dd>{formatDecimal(d.gross, cur, language)}</dd>
+                </div>
+                {status.owed && (
+                  <div>
+                    <dt>{t('hosted.issue.outstanding')}</dt>
+                    <dd data-testid="issued-outstanding">{formatDecimal(status.owed.amount, cur, language)}</dd>
+                  </div>
+                )}
+                {delivery && (
+                  <div className={stateChanged ? 'hp-issued-line-changed' : undefined} data-testid="issued-delivery">
+                    <dt>{t('hosted.issue.facts.delivery')}</dt>
+                    <dd>
+                      {delivery.state === 'SENT'
+                        ? t('hosted.issue.delivery.SENT', { when: formatInstantTime(delivery.at, language), to: delivery.to ?? '' })
+                        : delivery.state === 'SHARED'
+                          ? t('hosted.issue.delivery.SHARED', { when: formatInstantTime(delivery.at, language) })
+                          : t('hosted.issue.delivery.NOT_SENT')}
+                    </dd>
+                  </div>
+                )}
+                {d.allocationNumber && (
+                  <div>
+                    <dt>{t('hosted.issue.allocationNumber')}</dt>
+                    <dd dir="ltr">{d.allocationNumber}</dd>
+                  </div>
+                )}
+              </dl>
+      {d.paymentRequest && (
+        <section className="hp-issued-request" aria-labelledby="hp-issued-request-title" data-testid="payment-request-block">
+          <p data-testid="payment-request-covered">{t('hosted.issue.paymentRequest.covered', { covered: formatDecimal(d.paymentRequest.covered, cur, language), gross: formatDecimal(d.gross, cur, language) })}</p>
+          <progress className="hp-issued-request-bar" max={100} value={coveredPercent(d.paymentRequest.covered, d.gross)} aria-label={t('hosted.issue.colStatus')} />
+          {d.paymentRequest.linked.length > 0 && (
+            <>
+              <h2 id="hp-issued-request-title">{t('hosted.issue.paymentRequest.linkedTitle')}</h2>
+              <ul className="hp-issued-request-linked">
+                {d.paymentRequest.linked.map((l) => (
+                  <li key={l.id}>
+                    <Link className="hp-link" to={`/p/${profile.id}/documents/issued/${l.id}`}>
+                      {t(`hosted.issue.types.${l.docType}`)} {l.number}
+                    </Link>{' '}
+                    · {formatDecimal(l.gross, cur, language)}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {d.paymentRequest.cancellation && (
+            <p data-testid="payment-request-cancelled">
+              {t('hosted.issue.paymentRequest.cancelledLine', { number: d.paymentRequest.cancellation.displayNumber, date: formatInstant(d.paymentRequest.cancellation.cancelledAt, language) })}
+              {d.paymentRequest.cancellation.reason ? ` · ${d.paymentRequest.cancellation.reason}` : ''}
+            </p>
+          )}
+        </section>
+      )}
+            </>
+          }
+          main={<PdfPages queryKey={[profile.id, d.id]} fetchPdf={() => api.viewPdf(profile.id, d.id)} label={label} onOpen={() => onAction('view_pdf', false)} />}
+        />
+        <IssuedActionBar
+          main={{ label: actionLabel[mainId], onSelect: () => onAction(mainId, true), busy, disabled: !ctx.online && NEEDS_SERVER.includes(mainId) }}
+          actions={menuOf(d, ctx).map((id) => ({ label: actionLabel[id], onSelect: () => onAction(id, false), ...(id === 'cancel_request' ? { tone: 'danger' as const } : {}), disabled: !ctx.online && NEEDS_SERVER.includes(id) }))}
+          statusRef={statusRef}
+          chip={{ label: chipLabel, tone: status.chip.tone }}
+          owed={status.owed ? formatDecimal(status.owed.amount, cur, language) : null}
+        />
+      {paying && d.receivableId && (
+        <RecordPaymentDrawer
+          profile={profile}
+          receivableId={d.receivableId}
+          onClose={() => setPaying(false)}
+          onSettled={() => setPaying(false)}
+          onShowIssued={(documentId) => void navigate({ to: `/p/${profile.id}/documents/issued/${documentId}` })}
+        />
+      )}
+      {drawer && (
+        <IssueDocumentDrawer
+          profile={profile}
+          start={drawer}
+          onClose={() => setDrawer(null)}
+          onIssued={(next) => {
+            setDrawer(null);
+            void navigate({ to: `/p/${profile.id}/documents/issued/${next.id}`, search: { issued: true } });
+          }}
+        />
+      )}
+      </article>
+    );
+  }
+
   return (
     <article className="hp-issued-doc-page" aria-labelledby="hp-issued-doc-title">
-      <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/documents/issued`}>
+      <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ view: 'documents' }}>
         <span className="hp-sharing-back-arrow" aria-hidden="true">
           ‹
         </span>{' '}

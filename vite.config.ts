@@ -340,6 +340,11 @@ export function termsUrl(override: string | undefined): string {
   return `${assertHttpsOrigin("MUTABA3A_PUBLIC_ORIGIN", override ?? DEFAULT_PUBLIC_ORIGIN)}/terms`;
 }
 
+/** MUT-1419: the landing's get-the-app page, the QR on an empty Expenses page; a bad origin fails the build. */
+export function getAppUrl(override: string | undefined): string {
+  return `${assertHttpsOrigin("MUTABA3A_PUBLIC_ORIGIN", override ?? DEFAULT_PUBLIC_ORIGIN)}/get`;
+}
+
 /** The public /hosted page the portal's sign-in links to; a bad MUTABA3A_PUBLIC_ORIGIN fails the build (MUT-188). */
 export function hostedOfferUrl(override: string | undefined): string {
   return `${assertHttpsOrigin("MUTABA3A_PUBLIC_ORIGIN", override ?? DEFAULT_PUBLIC_ORIGIN)}${HOSTED_OFFER_URL}`;
@@ -738,6 +743,8 @@ function hostedConfig(command: "build" | "serve"): UserConfig {
       __HOSTED_OFFER_URL__: JSON.stringify(hostedOfferUrl(process.env.MUTABA3A_PUBLIC_ORIGIN)),
       // The terms the setup page, the Updated-terms step and the account menu link to (MUT-324)
       __TERMS_URL__: JSON.stringify(termsUrl(process.env.MUTABA3A_PUBLIC_ORIGIN)),
+      // The get-the-app page the ways-to-log QR points to (MUT-1419); a define, so the bundle never carries config/hosts.json
+      __GET_APP_URL__: JSON.stringify(getAppUrl(process.env.MUTABA3A_PUBLIC_ORIGIN)),
       // Opt-in, anonymous usage counts (MUT-155, ADR-090); "" turns analytics off, and so does the gate (ADR-236)
       __POSTHOG_KEY__: JSON.stringify(telemetry.posthog === "off" ? "" : configuredPosthogKey),
       // Release-only telemetry (ADR-236): each tool's mode and the production host the page checks

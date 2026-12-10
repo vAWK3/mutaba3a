@@ -130,6 +130,8 @@ describe('STORE_ACCESS', () => {
       'bankStatementReads.saveWindow',
       // MUT-358: grants, links, trial starts and Stripe's mirror are the operator's (and, from MUT-360, the webhook's).
       // MUT-360: the Stripe webhook's event bookkeeping, also on the unguarded store.
+      // MUT-1355: the daily accountant-trial end notices (a job, on the unguarded store).
+      'billing.accountantTrialCandidates',
       'billing.beginStripeEvent',
       'billing.comebackCandidates',
       'billing.createGrant',
@@ -428,6 +430,25 @@ describe('STORE_ACCESS', () => {
       // MUT-665: the public statement page reads a link by digest and counts opens beneath any guard.
       'statementLinks.findByTokenDigest',
       'statementLinks.recordOpen',
+      // MUT-1240 (ADR-470): the support queue, audited reads, saved replies, settings writes and support names: the
+      // operator console's desk on the base store.
+      'support.byReplyTokenHash',
+      'support.claimNudge',
+      'support.claimView',
+      'support.createSavedReply',
+      'support.deleteSavedReply',
+      'support.externalIdSeen',
+      'support.metricRows',
+      'support.nudgeCandidates',
+      'support.operators',
+      'support.purgeBefore',
+      'support.queue',
+      'support.saveSettings',
+      'support.savedReplies',
+      'support.setSupportName',
+      // MUT-1406: the one-off ID backfill is a job on the store beneath the guard.
+      'taxIdentities.listIdBackfill',
+      'taxIdentities.setBackfilledId',
       // MUT-1151: the operator's list of issuers still without two-step sign-in.
       'twoFactor.issuingOwnersWithoutTwoFactor',
       // MUT-710: expired two-step challenges, pruned by the server's timer.

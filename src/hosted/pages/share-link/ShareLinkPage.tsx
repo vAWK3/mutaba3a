@@ -8,7 +8,7 @@ import { Button } from '../../../components/ui/Button';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { api, type ShareLinkUnlock } from '../../api/client';
 import { countPublicPage } from '../../analytics/portalAnalytics';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { PIN_MIN, PinBoxes } from '../../components/PinBoxes';
 import { TwoPanelLayout } from '../../components/TwoPanelLayout';
 import { Scene } from '../../components/Scene';
@@ -199,7 +199,7 @@ function Unreachable({ minutes, onRetry }: { minutes?: number; onRetry: () => vo
     <TwoPanelLayout context={null}>
       <section className="hp-two-panel-ended" role="alert">
         <p className="hp-banner hp-banner-error">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{minutes ? tp('hosted.shareLink.rateLimited', minutes) : t('hosted.shareLink.unreachable')}</span>
         </p>
         <Button variant="secondary" onClick={onRetry}>

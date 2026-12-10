@@ -71,3 +71,31 @@ describe('answers', () => {
     expect(resolvePrompt('junk', 'rhythm').timesShown).toBe(0);
   });
 });
+
+/** MUT-1432: the empty-page guide row's Hide, one key per page, a stop that Undo clears. */
+describe('emptyGuide keys', () => {
+  it.each(['income', 'expenses', 'customers', 'reports'])('emptyGuide.%s is a person key that takes stop and undo, never later', (page) => {
+    const key = `emptyGuide.${page}`;
+    expect(promptPolicy(key)).toMatchObject({ scope: 'user', maxShows: null, answers: ['stop', 'undo'], stops: ['stop'] });
+    expect(applyPromptAnswer(null, key, promptPolicy(key)!, 'later', T0)).toEqual({ kind: 'invalid_answer' });
+  });
+
+  it('refuses a page that has no such family member', () => {
+    for (const key of ['emptyGuide.', 'emptyGuide.home', 'emptyGuide.Income', 'emptyGuide']) expect(promptPolicy(key)).toBeNull();
+  });
+
+  it('stop hides it for good, undo brings it back, a second stop hides it again', () => {
+    const key = 'emptyGuide.expenses';
+    const policy = promptPolicy(key)!;
+    const stopped = answer(null, key, 'stop');
+    expect(promptView(resolvePrompt(stopped.stored, key), policy, T0).due).toBe(false);
+    const undone = answer(stopped.stored, key, 'undo', new Date(T0.getTime() + 1000));
+    expect(undone.state).toMatchObject({ lastAnswer: 'undo', stoppedAt: null });
+    expect(promptView(resolvePrompt(undone.stored, key), policy, T0).due).toBe(true);
+    expect(promptView(resolvePrompt(answer(undone.stored, key, 'stop').stored, key), policy, T0).due).toBe(false);
+  });
+
+  it('undo is not an answer the other keys take', () => {
+    expect(applyPromptAnswer(null, 'notifications', promptPolicy('notifications')!, 'undo', T0)).toEqual({ kind: 'invalid_answer' });
+  });
+});

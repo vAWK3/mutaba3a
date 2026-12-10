@@ -7,6 +7,7 @@ import { registerAfterSave, registerSaveConfirmed } from '../components/SaveMome
 import { useDailyCheckin } from '../data/dailyCheckinQueries';
 import { pickShellOverlay } from '../data/filters';
 import { passkeySuggestionShows } from '../data/passkeyPrompt';
+import { typePromptDue } from '../data/taxIdentityRules';
 import { trialWelcomeDue } from '../data/trialPrompt';
 import { passkeySupport } from '../passkeys/webauthn';
 import { useMe, useMeOrNull } from '../session/me';
@@ -89,6 +90,7 @@ function useRenderFacts(hasProfile: boolean): RenderFacts {
     drawerOpen: urlOverlay || domOverlay,
     usageAsk: !local && usageAsk && onHome,
     passkeyDue: passkeySuggestionShows(me, { supported: passkeySupport(), local, now }),
+    businessTypeDue: !local && typePromptDue(me, me.profiles.find((p) => p.id === profileId)),
     checkinOfferDue: !local && checkin.data?.enabled !== false && checkin.data?.offerDue === true,
     trialWelcomeDue: hasProfile && !local && trialWelcomeOfferPending() && trialWelcomeDue(me, now),
     pilotQueued,

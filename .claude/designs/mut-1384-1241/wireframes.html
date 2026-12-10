@@ -1,0 +1,527 @@
+<title>MTB3A Ask for Help</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans+Hebrew:wght@400;600;700&family=Noto+Naskh+Arabic:wght@600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: a review sheet. Controls on top (alternative, flow step, state, language, theme), then the desktop portal
+   frame and the Flutter phone frame side by side, each showing the same step and state. Tokens from DESIGN.md. */
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--field:#F4F2FB;--line:#E6E2ED;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--primary-solid:#5E439E;--lav:#E0D7FF;--lav-ink:#4D387E;
+  --mint:#BAEBD4;--mint-ink:#00513E;--butter:#F6E8B3;--butter-ink:#67450A;--rose:#FFCED5;--rose-ink:#742B35;
+  --glass:rgba(255,252,247,.8);--scrim:rgba(57,47,75,.28);--on-accent:#fff;--bezel:#1d1726;
+  --r-sm:12px;--r-md:14px;--r-lg:18px;--r-card:24px;
+  --font:"Thmanyah Sans","IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+  --font-h:"Thmanyah Serif Display","Noto Naskh Arabic","IBM Plex Sans Hebrew",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --canvas:#221B2D;--surface:#2E273C;--field:#3B334C;--line:#4B435A;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--primary-solid:#C8B7FF;--lav:#453A64;--lav-ink:#DBCEFF;
+  --mint:#134E39;--mint-ink:#A5E9CA;--butter:#57451E;--butter-ink:#F0DE99;--rose:#62313A;--rose-ink:#FFC2CB;
+  --glass:rgba(46,39,60,.82);--scrim:rgba(0,0,0,.45);--on-accent:#221B2D;--bezel:#0e0b13;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--field:#3B334C;--line:#4B435A;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--primary-solid:#C8B7FF;--lav:#453A64;--lav-ink:#DBCEFF;
+  --mint:#134E39;--mint-ink:#A5E9CA;--butter:#57451E;--butter-ink:#F0DE99;--rose:#62313A;--rose-ink:#FFC2CB;
+  --glass:rgba(46,39,60,.82);--scrim:rgba(0,0,0,.45);--on-accent:#221B2D;--bezel:#0e0b13;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.55 var(--font)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--primary-solid);outline-offset:2px}
+.wrap{max-width:1340px;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font:700 30px/1.15 var(--font-h);margin:4px 0 6px;text-wrap:balance}
+h2{font:700 22px/1.2 var(--font-h);margin:26px 0 8px;text-wrap:balance}
+p{max-width:78ch;margin:6px 0}
+.sub{color:var(--ink2);font-size:14px}
+.rec{background:var(--surface);border:2px solid var(--primary-solid);border-radius:var(--r-lg);padding:14px 18px;margin:14px 0}
+.rec b{font-family:var(--font-h);font-size:18px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--glass)}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;flex-direction:column;gap:8px;background:var(--glass);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);padding:10px 0;margin:12px 0 0}
+.barrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.barrow .lbl{font-size:12px;color:var(--ink2);min-width:58px;letter-spacing:.03em}
+.seg{display:inline-flex;background:var(--field);border-radius:999px;padding:3px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:5px 13px;border-radius:999px;font-size:14px;min-height:34px}
+.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.14);font-weight:600}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 18px;margin:14px 0}
+.thesis .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 20px;font-size:14px;margin-top:8px}
+.thesis .grid>div{min-width:0}
+.thesis h4{margin:0 0 2px;font-size:12px;color:var(--ink2);font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.frames{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start;margin-top:12px}
+figure{margin:0;min-width:0;max-width:100%}
+figcaption{font-size:13.5px;color:var(--ink2);margin:0 0 6px;max-width:960px}
+figcaption b{color:var(--ink);font-weight:600}
+.scroller{overflow-x:auto;max-width:100%;border-radius:var(--r-card)}
+.desk{position:relative;width:960px;height:590px;background:var(--canvas);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
+.phone{position:relative;width:330px;height:680px;max-width:100%;background:var(--canvas);border:9px solid var(--bezel);border-radius:44px;overflow:hidden}
+table.cmp{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
+table.cmp th,table.cmp td{text-align:start;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+table.cmp th{color:var(--ink2);font-weight:500;font-size:13px}
+.note{font-size:13px;color:var(--ink2);margin-top:10px}
+/* icons: the product's own set (assets/icons/source), currentColor */
+.ic{width:20px;height:20px;flex:none;display:inline-block;vertical-align:middle}
+.ic.s{width:16px;height:16px}
+[dir="rtl"] .ic.dir{transform:scaleX(-1)}
+/* app pieces */
+.glass{background:var(--glass);backdrop-filter:blur(18px) saturate(160%);border:1px solid var(--line)}
+.topbar{position:absolute;top:14px;inset-inline:14px;display:flex;align-items:center;gap:10px}
+.corner{width:42px;height:42px;border-radius:999px;display:grid;place-items:center;flex:none;color:var(--ink)}
+.mid{flex:1;display:flex;justify-content:center;gap:8px;align-items:center;min-width:0}
+.chipP{display:flex;align-items:center;gap:6px;border-radius:999px;padding:7px 10px 7px 12px;font-size:14px;font-weight:600;white-space:nowrap}
+.chipP .pd{width:10px;height:10px;border-radius:99px;background:#E07A5F;flex:none}
+.pill{display:flex;gap:2px;border-radius:999px;padding:4px}
+.pill span{padding:6px 12px;border-radius:999px;font-size:13.5px;color:var(--ink2);white-space:nowrap}
+.pill span.on{background:var(--surface);color:var(--ink);font-weight:600}
+.island{display:flex;align-items:center;border-radius:999px;padding:4px;flex:none;border:1px solid var(--line)}
+.island.cur{outline:2px solid var(--primary-solid)}
+.av{width:34px;height:34px;border-radius:999px;background:var(--lav);color:var(--lav-ink);display:grid;place-items:center;font-weight:700;position:relative;flex:none;font-size:14px}
+.dot{position:absolute;top:-1px;inset-inline-end:-1px;width:11px;height:11px;border-radius:999px;background:var(--primary-solid);border:2px solid var(--surface)}
+.idot{display:inline-block;width:9px;height:9px;border-radius:99px;background:var(--primary-solid);flex:none}
+.page{position:absolute;inset:80px 40px 0 40px;overflow:hidden}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ph h3{font:700 28px/1.1 var(--font-h);margin:0}
+.ph .sp{flex:1}
+.iconbtn{border:1px solid var(--line);background:var(--surface);width:36px;height:36px;border-radius:999px;display:grid;place-items:center;flex:none;padding:0;color:var(--ink)}
+.iconbtn.hot{outline:2px solid var(--primary-solid);outline-offset:2px}
+.ytabs{display:flex;gap:4px;border-bottom:1px solid var(--line);font-size:14px;margin-bottom:14px}
+.ytabs span{padding:8px 12px;color:var(--ink2);border-bottom:2px solid transparent;display:inline-flex;gap:6px;align-items:center}
+.ytabs span.on{color:var(--ink);font-weight:600;border-color:var(--primary-solid)}
+.label{font-size:13px;color:var(--ink2);margin:14px 4px 6px;font-weight:500}
+.rows{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 14px;border-top:1px solid var(--line);font-size:15px;width:100%;text-align:start;background:none;border-inline:0;border-bottom:0}
+.rows>.row:first-child{border-top:0}
+.row .grow{flex:1;min-width:0}
+.row .s2{font-size:12.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .tail{color:var(--ink2);display:inline-flex}
+.row.act{color:var(--primary-solid);font-weight:600}
+.row.unread .t1{font-weight:700}
+.row.hot{background:var(--lav)}
+.amt{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:14px}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.b-acc{background:var(--lav);color:var(--lav-ink)}.b-neu{background:var(--field);color:var(--ink2)}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:420px;max-width:100%;background:var(--surface);border-inline-start:1px solid var(--line);display:flex;flex-direction:column;box-shadow:0 0 40px rgba(0,0,0,.18)}
+.dh{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.dh h4{font:600 18px/1.2 var(--font);margin:0;flex:1}
+.xb{border:0;background:var(--field);width:32px;height:32px;border-radius:999px;flex:none;display:grid;place-items:center;padding:0;color:var(--ink)}
+.db{flex:1;overflow:auto;padding:14px 16px}
+.df{border-top:1px solid var(--line);background:var(--canvas);padding:10px 16px;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.btn{border:0;border-radius:var(--r-md);min-height:42px;padding:0 18px;font-weight:600;background:var(--primary-solid);color:var(--on-accent)}
+.btn2{border:1px solid var(--line);border-radius:var(--r-md);min-height:42px;padding:0 16px;background:var(--surface)}
+.btn.w,.btn2.w{width:100%}
+.link{border:0;background:none;color:var(--primary-solid);font-weight:600;padding:2px 4px;font-size:14px}
+.cat{display:flex;align-items:center;min-height:44px;border:0;border-top:1px solid var(--line);font-size:15px;padding:0 4px;width:100%;background:none;text-align:start}
+.cat:first-child{border-top:0}
+.cat span{flex:1}
+.ta{width:100%;min-height:110px;border:1px solid var(--line);background:var(--field);border-radius:var(--r-md);padding:10px 12px;font-size:15px;color:var(--ink)}
+.ta.ph{color:var(--ink2)}
+.in{width:100%;min-height:44px;border:1px solid var(--line);background:var(--field);border-radius:var(--r-md);padding:10px 12px;font-size:15px;color:var(--ink);margin-bottom:10px}
+.ctx{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:var(--ink2);background:var(--canvas);border:1px solid var(--line);border-radius:var(--r-sm);padding:4px 6px 4px 10px;width:100%;text-align:start}
+.ctx .grow{flex:1;min-width:0}
+.ctxd{font-size:12.5px;color:var(--ink2);border:1px solid var(--line);border-top:0;border-radius:0 0 var(--r-sm) var(--r-sm);padding:6px 10px;margin-top:-4px;display:grid;grid-template-columns:auto 1fr;gap:2px 12px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 12px;font-size:13px;min-height:30px}
+.chip.on{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.ts{border:1.5px dashed var(--line);border-radius:var(--r-sm);font-size:12px;color:var(--ink2);padding:10px;margin-top:10px;text-align:center}
+.recv{text-align:center;padding-top:34px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.recv .okbig{font:700 24px/1.2 var(--font-h);margin-top:12px}
+.recv .when{font-size:17px}
+.banner{display:flex;gap:8px;align-items:center;border-radius:var(--r-md);padding:8px 12px;font-size:14px;margin-bottom:12px}
+.banner.err{background:var(--rose);color:var(--rose-ink)}
+.banner.inf{background:var(--field);color:var(--ink2)}
+.banner .grow{flex:1;min-width:0}
+.banner .link{color:inherit;text-decoration:underline}
+.bub{max-width:84%;padding:9px 13px;border-radius:18px;margin:3px 0;font-size:14.5px}
+.me{margin-inline-start:auto;background:var(--lav);color:var(--lav-ink);border-end-end-radius:6px}
+.them{background:var(--field);border-end-start-radius:6px}
+.who{font-size:11.5px;color:var(--ink2);margin:10px 4px 0}
+.who.mw{text-align:end}
+.byline{font-size:12.5px;color:var(--ink2);text-align:center;margin:6px 0}
+.composer{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:10px 12px;background:var(--surface)}
+.composer .inp{flex:1;min-height:40px;border:1px solid var(--line);background:var(--field);border-radius:var(--r-md);padding:8px 12px;font-size:14px;color:var(--ink2)}
+.skel{height:48px;border-top:1px solid var(--line);background:linear-gradient(90deg,var(--field),var(--surface),var(--field))}
+/* phone */
+.sb{height:40px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 26px 4px;font-size:13px;font-weight:600;font-family:var(--mono)}
+.ab{display:flex;align-items:center;gap:6px;padding:6px 12px 8px}
+.ab h5{font:700 22px/1.15 var(--font-h);margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb{position:absolute;inset:96px 0 0 0;overflow:hidden;padding:0 14px 90px}
+.tabbar{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:2px;border-radius:999px;padding:4px}
+.tabbar span{padding:7px 14px;border-radius:999px;font-size:13px;color:var(--ink2)}
+.tabbar span.on{background:var(--surface);color:var(--ink);font-weight:600}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:26px 26px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.2);display:flex;flex-direction:column}
+.grab{width:38px;height:5px;border-radius:9px;background:var(--line);margin:8px auto 2px}
+.sentence{font:500 21px/1.5 var(--font-h);margin:10px 4px}
+.ppill{display:inline-flex;align-items:center;gap:6px;background:var(--lav);color:var(--lav-ink);border-radius:999px;padding:2px 12px;font:600 17px var(--font)}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.keypad span{background:var(--surface);border:1px solid var(--line);border-radius:14px;height:46px;display:grid;place-items:center;font:500 20px var(--mono)}
+.callout{position:absolute;z-index:5;background:var(--primary-solid);color:var(--on-accent);font:600 12px var(--font);padding:3px 9px;border-radius:999px;white-space:nowrap;pointer-events:none}
+@media (prefers-reduced-motion: no-preference){.drawer,.sheet{animation:rise .28s cubic-bezier(.2,.8,.2,1)}}
+@keyframes rise{from{transform:translateY(10px);opacity:.6}to{transform:none;opacity:1}}
+</style>
+
+<div class="wrap">
+<p class="sub">MUT-1384 portal · MUT-1241 phone · epic MUT-1238 · 2026-12-08 · on Model 2 and the picked layout A (Help page)</p>
+<h1>Ask for help, Your questions, the thread</h1>
+<p>Basel already picked Model 2 and layout A (Help under You › Help). These three alternatives differ in one thing: how a person asks <b>from the page they are stuck on</b>, and where the thread opens. Every frame is clickable: tap the highlighted control, or use the Step row. Desktop portal on the left, Flutter phone on the right. Every icon comes from the product's own set (help/help-ar, chevron, close, back, error, offline, success) and the Received art is Claude Design's D2.</p>
+<div class="rec"><b>Recommendation: 2 · Ask on the page.</b>
+<div style="margin-top:4px;font-size:15px">It is A as picked, plus Ask that opens over the page where something went wrong: from an error banner, from a guide's «Need help?», and from You › Help. The screen and the error ride along without the person typing them. Your questions stays on You › Help. Ask and the thread are URL drawers (<code>?ask</code>, <code>?thread=</code>) like <code>?guide=</code> today, so the mail link <code>/support/{id}</code> needs no new page. Alternative 1 is cheaper by one small step but attaches the You page's previous screen only through <code>?back=</code>. Alternative 3 puts a ? on every page header, which is the per-page help pattern still being designed under MUT-1445, so it would wait for that.</div></div>
+
+<div class="bar" id="bar">
+  <div class="barrow"><span class="lbl">Alternative</span><div class="seg" id="altSeg"></div></div>
+  <div class="barrow"><span class="lbl">Step</span><div class="seg" id="stepSeg"></div></div>
+  <div class="barrow"><span class="lbl">State</span><div class="seg" id="stateSeg"></div>
+    <span class="lbl" style="min-width:0;margin-inline-start:8px">Language</span><div class="seg" id="langSeg"></div>
+    <span class="lbl" style="min-width:0;margin-inline-start:8px">Theme</span><div class="seg" id="themeSeg"></div></div>
+</div>
+<div id="out"></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ---------- icons, copied from assets/icons/source (portal) = assets/icons/source (Flutter) ---------- */
+var P='<svg class="ic{c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+var ICONS={
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9.25 9a2.75 2.75 0 1 1 3.9 2.5c-.7.33-1.15 1-1.15 1.8v.2"/><circle cx="12" cy="17" r="1.5" fill="currentColor" stroke="none"/>',
+ helpAr:'<circle cx="12" cy="12" r="9"/><path d="M14.75 9a2.75 2.75 0 1 0 -3.9 2.5c.7.33 1.15 1 1.15 1.8v.2"/><circle cx="12" cy="17" r="1.5" fill="currentColor" stroke="none"/>',
+ chevron:'<path d="M9 5l7 7-7 7"/>',
+ close:'<path d="M6 6l12 12"/><path d="M18 6L6 18"/>',
+ back:'<path d="M15 12H5m6-6-6 6 6 6"/><circle cx="19.5" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+ error:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5"/><circle cx="12" cy="16.5" r="1.5" fill="currentColor" stroke="none"/>',
+ offline:'<path d="M7.5 7.6A6 6 0 0 1 17.7 10a4.5 4.5 0 0 1 2.6 7.4M17 19H7a5 5 0 0 1-2.3-9.4"/><path d="M3 3l15.5 15.5"/><circle cx="20.3" cy="20.3" r="1.5" fill="currentColor" stroke="none"/>',
+ expand:'<path d="M6 9l6 6 6-6"/>',
+ chart:'<path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V6"/><path d="M17 16v-8"/>'
+};
+function ic(name,cls){
+  if(name==="helpLocal")name=(lang==="ar"?"helpAr":"help");
+  var dir=(name==="chevron"||name==="back")?" dir":"";
+  return P.replace("{c}",(cls?" "+cls:"")+dir)+ICONS[name]+'</svg>';
+}
+/* D2 support-sent (Claude Design, MUT-1238 brief, picked 2026-12-07); -rtl for ar and he */
+function sent(){
+  var rtl=lang!=="en";
+  var note=rtl?'<g transform="rotate(-4 32 44)"><path d="M21 12H38L46 20V46H18V15A3 3 0 0 1 21 12Z" fill="var(--field)" stroke="var(--primary)" stroke-width="2.5" stroke-linejoin="round"/><path d="M38 12V17A3 3 0 0 0 41 20H46" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>'
+   :'<g transform="rotate(4 32 44)"><path d="M43 12H26L18 20V46H46V15A3 3 0 0 0 43 12Z" fill="var(--field)" stroke="var(--primary)" stroke-width="2.5" stroke-linejoin="round"/><path d="M26 12V17A3 3 0 0 1 23 20H18" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>';
+  return '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">'+note+'<path d="M8 36H20.1a3 3 0 0 1 2.7 1.7l1.1 2.3a3 3 0 0 0 2.7 1.7h10.8a3 3 0 0 0 2.7-1.7l1.1-2.3A3 3 0 0 1 43.9 36H56V46a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6Z" fill="var(--field)" stroke="var(--primary)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="'+(rtl?30.7:33.3)+'" cy="25" r="4.5" fill="#E89960"/></svg>';
+}
+
+/* ---------- copy (ar first; he drafts for review) ---------- */
+var S={
+ ar:{dir:"rtl",nav:["الرئيسية","الدخل","الواصل","المصروف","العملاء"],you:"أنت",tabs:["الحساب","الإشعارات","التطبيق","مساعدة"],profile:"رنا ستوديو",init:"ر",
+  errSave:"لم يُحفظ المصروف.",retry:"أعد المحاولة",ask:"اطلب المساعدة",questions:"أسئلتك",guides:"الأدلة",needHelp:"تحتاج مساعدة؟",help:"مساعدة",
+  catQ:"عن شو بدك تسأل؟",cats:["الدخول للحساب","مبالغ لا تبدو صحيحة","سلطة الضرائب","أمان الحساب","كيف أعمل…","الاشتراك والدفع","فكرة أو اقتراح","شيء آخر"],
+  ph:"اكتب رسالتك",typed:"المجموع عند خوري للتصميم ₪ 4,200 بس الفواتير ₪ 3,800.",
+  ctx:"مرفق: الشاشة والخطة ورقم الإصدار",ctxErr:"مرفق: الشاشة والخطأ والخطة ورقم الإصدار",ctxGuide:"مرفق: الدليل والشاشة والخطة ورقم الإصدار",remove:"إزالة",
+  det:[["الشاشة","المصروف"],["الخطة","الأعمال"],["الإصدار","web 0.12.1"]],detErr:["الخطأ","req 7f3a…"],
+  send:"إرسال",cancel:"إلغاء",recv:"وصلتنا رسالتك",replyBy:"الرد حتى الثلاثاء 13:00",done:"تم",byEmail:"بالبريد إلى dana@mail.com",email:"بريدك الإلكتروني",turnstile:"[Turnstile]",
+  replied:"ردّ دعم MTB3A",closed:"مغلقة",
+  q:[["مبالغ لا تبدو صحيحة","المجموع عند خوري للتصميم ما بطابق الفواتير","09:42"],["كيف أعمل…","كيف بضيف شعار على الفاتورة؟","أمس"],["سلطة الضرائب","رقم التخصيص ما وصل","2 كانون الأول"]],
+  guideNames:["إصدار أول فاتورة","مشاركة الملف مع المحاسب","سلطة الضرائب"],
+  byline:"مبالغ لا تبدو صحيحة · من المصروف",meWho:"أنت · الإثنين 16:20",staffWho:"دعم MTB3A · الثلاثاء 09:42",
+  staff:"في دفعة مسجّلة مرتين بتاريخ 28 تشرين الثاني. احذفي وحدة منهن وبيرجع المجموع صحيح.",reply:"اكتب ردّك",
+  offErr:"لم تُرسل. أنت غير متصل.",queued:"بانتظار الإرسال",offline:"غير متصل",loadErr:"لم تُحمَّل أسئلتك.",
+  vendors:[["مطبعة النور","ورق وطباعة","₪ 420"],["Adobe","اشتراك شهري","$ 59.99"],["مقهى الزيتونة","اجتماع","₪ 64"],["شركة الكهرباء","تشرين الثاني","₪ 310"],["محطة دلك","وقود","₪ 250"]],
+  account:"الحساب",reports:"التقارير",security:"الدخول والأمان",settings:"الإعدادات",recent:"الأخيرة",receipts:"الإيصالات",spentFor:"مصروف لـ",
+  home:"إيصالات ومهام",homeRows:["إيصال مقهى الزيتونة للمراجعة","فاتورة لمكتب حداد مستحقة"],
+  receiptRows:[["مقهى الزيتونة","5 كانون الأول"],["محطة دلك","3 كانون الأول"]],readErr:"لم تُقرأ الصورة.",forPage:"لهذه الصفحة",name:"رنا خوري"},
+ en:{dir:"ltr",nav:["Home","Income","Received","Spent","Clients"],you:"You",tabs:["Account","Notifications","App","Help"],profile:"Rana Studio",init:"R",
+  errSave:"Expense not saved.",retry:"Retry",ask:"Ask for help",questions:"Your questions",guides:"Guides",needHelp:"Need help?",help:"Help",
+  catQ:"What is it about?",cats:["Sign-in","Money looks wrong","Tax Authority","Account security","How do I…","Plan and payment","Idea","Something else"],
+  ph:"Write your message",typed:"Khoury Design shows ₪ 4,200 but the invoices add up to ₪ 3,800.",
+  ctx:"Screen, plan and app version are attached",ctxErr:"Screen, error, plan and app version are attached",ctxGuide:"Guide, screen, plan and app version are attached",remove:"Remove",
+  det:[["Screen","Spent"],["Plan","Business"],["Version","web 0.12.1"]],detErr:["Error","req 7f3a…"],
+  send:"Send",cancel:"Cancel",recv:"Received",replyBy:"Reply by Tue 13:00",done:"Done",byEmail:"by email to dana@mail.com",email:"Your email",turnstile:"[Turnstile]",
+  replied:"MTB3A support replied",closed:"Closed",
+  q:[["Money looks wrong","Khoury Design's total doesn't match the invoices","09:42"],["How do I…","How do I add a logo to the invoice?","Yesterday"],["Tax Authority","The allocation number didn't arrive","2 Dec"]],
+  guideNames:["Issue your first invoice","Share a profile with your accountant","Tax Authority"],
+  byline:"Money looks wrong · from Spent",meWho:"You · Mon 16:20",staffWho:"MTB3A support · Tue 09:42",
+  staff:"A payment is recorded twice on 28 Nov. Delete one and the total is right again.",reply:"Write a reply",
+  offErr:"Not sent. You're offline.",queued:"Waiting to send",offline:"Offline",loadErr:"Your questions didn't load.",
+  vendors:[["Al-Nour Print","Paper and printing","₪ 420"],["Adobe","Monthly plan","$ 59.99"],["Zaytouna Café","Meeting","₪ 64"],["Electric Co.","November","₪ 310"],["Dalk Station","Fuel","₪ 250"]],
+  account:"Account",reports:"Reports",security:"Sign-in and security",settings:"Settings",recent:"Recent",receipts:"Receipts",spentFor:"Spent for",
+  home:"Receipts & to-dos",homeRows:["Zaytouna Café receipt to review","Haddad Law invoice is owed"],
+  receiptRows:[["Zaytouna Café","5 Dec"],["Dalk Station","3 Dec"]],readErr:"The photo wasn't read.",forPage:"For this page",name:"Rana Khoury"},
+ he:{dir:"rtl",nav:["בית","הכנסות","התקבל","הוצאות","לקוחות"],you:"אני",tabs:["חשבון","התראות","אפליקציה","עזרה"],profile:"רנא סטודיו",init:"ר",
+  errSave:"ההוצאה לא נשמרה.",retry:"ניסיון חוזר",ask:"בקשת עזרה",questions:"השאלות שלך",guides:"מדריכים",needHelp:"צריכים עזרה?",help:"עזרה",
+  catQ:"במה מדובר?",cats:["כניסה לחשבון","סכומים לא נראים נכון","רשות המסים","אבטחת החשבון","איך עושים…","מנוי ותשלום","רעיון","משהו אחר"],
+  ph:"כתבו את ההודעה",typed:"אצל ח'ורי עיצוב רשום ₪ 4,200 אבל החשבוניות ₪ 3,800.",
+  ctx:"מצורפים: מסך, מנוי וגרסה",ctxErr:"מצורפים: מסך, שגיאה, מנוי וגרסה",ctxGuide:"מצורפים: מדריך, מסך, מנוי וגרסה",remove:"הסרה",
+  det:[["מסך","הוצאות"],["מנוי","עסקי"],["גרסה","web 0.12.1"]],detErr:["שגיאה","req 7f3a…"],
+  send:"שליחה",cancel:"ביטול",recv:"ההודעה התקבלה",replyBy:"מענה עד יום ג׳ 13:00",done:"סיום",byEmail:"באימייל אל dana@mail.com",email:"האימייל שלך",turnstile:"[Turnstile]",
+  replied:"התמיכה של MTB3A השיבה",closed:"סגורה",
+  q:[["סכומים לא נראים נכון","הסכום אצל ח'ורי עיצוב לא תואם לחשבוניות","09:42"],["איך עושים…","איך מוסיפים לוגו לחשבונית?","אתמול"],["רשות המסים","מספר ההקצאה לא הגיע","2 בדצמ׳"]],
+  guideNames:["הנפקת חשבונית ראשונה","שיתוף פרופיל עם רואה החשבון","רשות המסים"],
+  byline:"סכומים לא נראים נכון · מהוצאות",meWho:"אני · יום ב׳ 16:20",staffWho:"התמיכה של MTB3A · יום ג׳ 09:42",
+  staff:"תשלום נרשם פעמיים ב-28 בנוב׳. מחקי אחד והסכום יסתדר.",reply:"כתבו תשובה",
+  offErr:"לא נשלח. אין חיבור.",queued:"ממתין לשליחה",offline:"אין חיבור",loadErr:"השאלות שלך לא נטענו.",
+  vendors:[["דפוס אל-נור","נייר והדפסה","₪ 420"],["Adobe","מנוי חודשי","$ 59.99"],["קפה זייתונה","פגישה","₪ 64"],["חברת החשמל","נובמבר","₪ 310"],["תחנת דלק","דלק","₪ 250"]],
+  account:"חשבון",reports:"דוחות",security:"כניסה ואבטחה",settings:"הגדרות",recent:"אחרונים",receipts:"קבלות",spentFor:"הוצאה עבור",
+  home:"קבלות ומשימות",homeRows:["קבלה מקפה זייתונה לבדיקה","חשבונית למשרד חדאד ממתינה"],
+  receiptRows:[["קפה זייתונה","5 בדצמ׳"],["תחנת דלק","3 בדצמ׳"]],readErr:"התמונה לא נקראה.",forPage:"לעמוד הזה",name:"רנא ח'ורי"}
+};
+
+var ALTS={
+ "1":{name:"1 · Help tab",
+  thesis:"Exactly the picked A. The only door is You › Help (and a guide's «Need help?»). The island already carries ?back= (the page it was opened from), so the Ask drawer attaches that screen. The thread opens as a drawer over You › Help.",
+  best:"Smallest build: one tab body, two drawers. One place to learn. Familiarity: rows and drawers like the rest of the You page.",
+  cost:"Asking from a stuck moment is island → Help → Ask → topic, and the person leaves the page they are stuck on. An error's request id cannot be attached (the page is gone). The mail link needs a redirect to /you/help?thread=.",
+  apple:"Familiarity ✓✓ · Simplicity ✓✓ · Spatial consistency ✓ · Purpose ~ (the stuck page is one step away)"},
+ "2":{name:"2 · Ask on the page ★",
+  thesis:"A, plus Ask opens over the page you are on. Doors where trouble shows: an error banner's «Ask for help», a guide's «Need help?», and You › Help. Ask (?ask) and the thread (?thread=) are URL drawers like ?guide=, so they open over any page, the mail link included. Your questions stays on You › Help.",
+  best:"Starts where they already are: the screen and the failed request ride along. No new page; the mail link /support/{id} just opens the thread drawer over Home. Phone mirrors it with the Ask sheet over the current screen.",
+  cost:"Touches the shared error banner (one optional action) and the guide drawer. Two drawer keys to test across pages. A person who just wants to ask still goes through You › Help.",
+  apple:"Purpose ✓✓ · Spatial consistency ✓✓ (rises over the page, closes back to it) · Familiarity ✓ · Simplicity ✓ · Responsibility ✓ (context visible, removable)"},
+ "3":{name:"3 · Help drawer",
+  thesis:"A help icon in every page header opens one Help drawer for that page: its guides, Ask for help, and Your questions. The thread pushes inside the same drawer. You › Help shows the same content as a page. Phone: the help icon in the app bar opens the same as a sheet.",
+  best:"One drawer for everything help: ask, read a reply, see guides for this page. Grows into S4 (help per feature) without moving anything.",
+  cost:"A header change on every portal page and phone screen (L, many QA flows re-recorded). It is the per-page help pattern MUT-1445 is still designing, so it waits on that and on another session's shell work. List and thread in a 420 px drawer are tight.",
+  apple:"Purpose ✓ · Simplicity ~ (one drawer, three jobs) · Familiarity ~ (new header control) · Spatial consistency ✓"}
+};
+var STEPS=[["entry","1 Entry"],["ask","2 Topic"],["message","3 Message"],["received","4 Received"],["list","5 Your questions"],["thread","6 Thread"]];
+var STATES=[["normal","Normal"],["empty","No questions yet"],["offline","Offline"],["signedout","Signed out"],["deskoff","Desk off"],["error","Load error"]];
+
+var alt="2",step="entry",state="normal",lang="ar",theme="auto",ctxOpen=false,ctxRemoved=false;
+try{var h=(location.hash||"").replace("#","");if(/^alt[123]$/.test(h))alt=h.slice(3);else if(h==="compare")alt="cmp";}catch(e){}
+
+function t(k){return S[lang][k];}
+function esc(s){return String(s);}
+
+/* ---------- desktop ---------- */
+function chrome(o){
+  o=o||{};
+  return '<div class="topbar"><div class="corner glass" title="'+t("reports")+'">'+ic("chart")+'</div><div class="mid">'+
+   (o.you?'':'<div class="chipP glass"><span class="pd"></span>'+t("profile")+ic("expand","s")+'</div>')+
+   '<div class="pill glass">'+t("nav").map(function(s,i){return '<span class="'+(i===o.on?'on':'')+'">'+s+'</span>';}).join('')+'</div></div>'+
+   '<button class="island glass'+(o.you?' cur':'')+(o.hot?' hot':'')+'" data-go="'+(o.islandGo||'')+'" aria-label="'+t("you")+'" style="'+(o.hot?'outline:2px solid var(--primary-solid);outline-offset:3px':'')+'"><span class="av">'+t("init")+(o.dot?'<i class="dot"></i>':'')+'</span></button></div>';
+}
+function spentPage(o){
+  o=o||{};
+  var h='<div class="page"><div class="ph"><h3>'+t("nav")[3]+'</h3><span class="sp"></span>'+(o.helpBtn?'<button class="iconbtn'+(o.hot?' hot':'')+'" data-go="ask" aria-label="'+t("help")+'">'+ic("helpLocal")+'</button>':'')+'</div>';
+  if(o.err)h+='<div class="banner err" role="alert">'+ic("error")+'<span class="grow">'+t("errSave")+'</span><button class="link">'+t("retry")+'</button>'+(state==="deskoff"?'':'<button class="link" data-go="ask" style="'+(o.hot?'outline:2px solid var(--rose-ink);border-radius:8px':'')+'">'+t("ask")+'</button>')+'</div>';
+  h+='<div class="rows">'+t("vendors").map(function(x){return '<div class="row"><div class="grow"><div>'+x[0]+'</div><div class="s2">'+x[1]+'</div></div><span class="amt" dir="ltr">'+x[2]+'</span></div>';}).join('')+'</div></div>';
+  return h;
+}
+function homePage(){
+  return '<div class="page"><div class="ph"><h3>'+t("nav")[0]+'</h3></div><div class="label">'+t("home")+'</div><div class="rows">'+t("homeRows").map(function(r){return '<div class="row"><div class="grow">'+r+'</div><span class="tail">'+ic("chevron","s")+'</span></div>';}).join('')+'</div></div>';
+}
+function badge(i){
+  if(i===0)return '<span class="badge b-acc">'+t("replied")+'</span>';
+  if(i===1)return '<span class="badge b-neu">'+t("replyBy")+'</span>';
+  return '<span class="badge b-neu">'+t("closed")+'</span>';
+}
+function qRows(compact,hotFirst){
+  if(state==="error")return '<div class="banner err">'+ic("error")+'<span class="grow">'+t("loadErr")+'</span><button class="link">'+t("retry")+'</button></div>';
+  return '<div class="rows">'+t("q").map(function(q,i){
+    var unread=i===0;
+    return '<button class="row'+(unread?' unread':'')+(hotFirst&&i===0?' hot':'')+'" data-go="thread">'+(unread?'<i class="idot"></i>':'')+'<div class="grow"><div class="t1">'+q[0]+'</div><div class="s2">'+(compact?(i===0?t("replied"):i===1?t("replyBy"):t("closed")):q[1])+'</div></div>'+(compact?'':badge(i))+'<span class="s2" style="flex:none">'+q[2]+'</span><span class="tail">'+ic("chevron","s")+'</span></button>';
+  }).join('')+'</div>';
+}
+function guideRows(){return '<div class="rows">'+t("guideNames").map(function(g){return '<div class="row"><div class="grow">'+g+'</div><span class="tail">'+ic("chevron","s")+'</span></div>';}).join('')+'</div>';}
+function askRow(hot){return '<div class="rows"><button class="row act'+(hot?' hot':'')+'" data-go="ask">'+ic("helpLocal")+'<div class="grow">'+t("ask")+'</div><span class="tail">'+ic("chevron","s")+'</span></button></div>';}
+function helpBody(o){
+  o=o||{};
+  if(state==="deskoff")return '<div class="label">'+t("guides")+'</div>'+guideRows();
+  var h=askRow(o.hotAsk);
+  var noQ=state==="empty"||state==="signedout";
+  if(!noQ){h+='<div class="label">'+t("questions")+'</div>';
+    if(state==="offline")h+='<div class="banner inf">'+ic("offline")+'<span class="grow">'+t("offline")+'</span></div>'+qRows(o.compact,o.hotQ);
+    else h+=qRows(o.compact,o.hotQ);}
+  h+='<div class="label">'+t("guides")+'</div>'+guideRows();
+  return h;
+}
+function youPage(body,dot){
+  return '<div class="page"><div class="ph"><h3>'+t("you")+'</h3></div><div class="ytabs">'+t("tabs").map(function(x,i){return '<span class="'+(i===3?'on':'')+'">'+x+(i===3&&dot?'<i class="idot"></i>':'')+'</span>';}).join('')+'</div><div style="max-width:640px">'+body+'</div></div>';
+}
+function drawer(title,body,foot,o){
+  o=o||{};
+  return '<div class="scrim"></div><div class="drawer" role="dialog"><div class="dh">'+(o.back?'<button class="xb" data-go="'+o.back+'" aria-label="back">'+ic("back","s")+'</button>':'')+'<h4>'+title+'</h4><button class="xb" aria-label="close">'+ic("close","s")+'</button></div><div class="db">'+body+'</div>'+(foot?'<div class="df">'+foot+'</div>':'')+'</div>';
+}
+function catList(){
+  return '<div class="label" style="margin-top:0">'+t("catQ")+'</div>'+t("cats").map(function(c,i){return '<button class="cat" data-go="message"'+(i===1?' style="background:var(--lav)"':'')+'><span>'+c+'</span><span class="tail" style="color:var(--ink2)">'+ic("chevron","s")+'</span></button>';}).join('');
+}
+function ctxLine(kind){
+  if(ctxRemoved)return '<div class="ctx"><span class="grow">'+(lang==="ar"?"لا شيء مرفق":lang==="he"?"לא מצורף דבר":"Nothing attached")+'</span><button class="link" data-ctx="undo" style="font-size:12.5px">'+(lang==="ar"?"تراجع":lang==="he"?"ביטול":"Undo")+'</button></div>';
+  var line=kind==="err"?t("ctxErr"):kind==="guide"?t("ctxGuide"):t("ctx");
+  if(state==="signedout")line=lang==="ar"?"مرفق: اللغة ورقم الإصدار":lang==="he"?"מצורפים: שפה וגרסה":"Language and app version are attached";
+  var h='<div class="ctx"><button class="link grow" data-ctx="toggle" style="font-weight:400;color:var(--ink2);font-size:12.5px;text-align:start">'+line+'</button><button class="link" data-ctx="remove" style="font-size:12.5px">'+t("remove")+'</button></div>';
+  if(ctxOpen){var d=t("det").slice();if(kind==="err")d.splice(1,0,t("detErr"));h+='<div class="ctxd">'+d.map(function(r){return '<span>'+r[0]+'</span><span dir="auto">'+r[1]+'</span>';}).join('')+'</div>';}
+  return h;
+}
+function msgBody(kind){
+  var h='';
+  if(state==="offline")h+='<div class="banner err">'+ic("offline")+'<span class="grow">'+t("offErr")+'</span><button class="link">'+t("retry")+'</button></div>';
+  h+='<div class="chips"><span class="chip on">'+t("cats")[kind==="guide"?4:1]+'</span></div>';
+  if(state==="signedout")h+='<div class="in" style="color:var(--ink2)">'+t("email")+'</div>';
+  h+='<div class="ta">'+t("typed")+'</div>'+ctxLine(kind);
+  if(state==="signedout")h+='<div class="ts">'+t("turnstile")+'</div>';
+  return h;
+}
+function sendFoot(){return '<button class="btn2">'+t("cancel")+'</button><button class="btn" data-go="received">'+t("send")+'</button>';}
+function recvBody(){return '<div class="recv">'+sent()+'<div class="okbig">'+t("recv")+'</div><div class="when">'+t("replyBy")+'</div>'+(state==="signedout"?'<div class="sub">'+t("byEmail")+'</div>':'')+'</div>';}
+function recvFoot(){return (state==="signedout"?'':'<button class="btn2" data-go="list">'+t("questions")+'</button>')+'<button class="btn">'+t("done")+'</button>';}
+function threadBody(){
+  return '<div class="byline">'+t("byline")+'</div><div class="who mw">'+t("meWho")+'</div><div class="bub me">'+t("typed")+'</div><div class="who">'+t("staffWho")+'</div><div class="bub them">'+t("staff")+'</div>';
+}
+function composer(){return '<div class="composer"><div class="inp">'+t("reply")+'</div><button class="btn" style="min-height:40px">'+t("send")+'</button></div>';}
+function threadDrawer(o){
+  o=o||{};
+  return '<div class="scrim"></div><div class="drawer" role="dialog"><div class="dh">'+(o.back?'<button class="xb" data-go="list" aria-label="back">'+ic("back","s")+'</button>':'')+'<h4>'+t("q")[0][0]+'</h4><button class="xb" aria-label="close">'+ic("close","s")+'</button></div><div class="db">'+threadBody()+'</div>'+composer()+'</div>';
+}
+function callout(text,style){return '<span class="callout" style="'+style+'">'+text+'</span>';}
+
+function deskFrame(){
+  var noThread=state==="empty"||state==="signedout"||state==="deskoff"||state==="error";
+  var s=step;
+  if(state==="deskoff"&&s!=="entry")s="list";
+  if(noThread&&s==="thread")s="list";
+  if(state==="signedout"&&s==="list")s="received";
+  var cap="",inner="";
+  var dot=!(state==="empty"||state==="signedout"||state==="deskoff");
+  if(alt==="1"){
+    if(s==="entry"){cap="<b>Entry.</b> Stuck on Spent. The island's dot means an unread reply. Island → You › Help (the island carries ?back=/p/…/expenses).";inner=chrome({on:3,dot:dot,hot:true,islandGo:"list"})+spentPage();}
+    else if(s==="ask"){cap="<b>Topic.</b> «Ask for help» on You › Help opens the Ask drawer over the You page. One tap per topic.";inner=chrome({you:true})+youPage(helpBody())+drawer(t("ask"),catList());}
+    else if(s==="message"){cap="<b>Message.</b> The context line names the page the island was opened from (Spent). Tap the line for the exact values; Remove, then Undo.";inner=chrome({you:true})+youPage(helpBody())+drawer(t("ask"),msgBody(),sendFoot(),{back:"ask"});}
+    else if(s==="received"){cap="<b>Received.</b> D2 still, plays D3 once. One line with the reply-by time.";inner=chrome({you:true})+youPage(helpBody())+drawer(t("ask"),recvBody(),recvFoot());}
+    else if(s==="list"){cap=state==="deskoff"?"<b>Desk off</b> (no <code>support</code> in /v1/me features): You › Help is Guides only, as today.":"<b>You › Help.</b> Ask, then Your questions (unread bold, dot on the tab), then Guides.";inner=chrome({you:true,dot:dot})+youPage(helpBody({hotQ:true}),dot);}
+    else {cap="<b>Thread.</b> A drawer over You › Help. Opening it marks it seen and clears the dot. Mail link /support/{id} → /you/help?thread={id}.";inner=chrome({you:true})+youPage(helpBody())+threadDrawer();}
+  } else if(alt==="2"){
+    if(s==="entry"){cap=state==="deskoff"?"<b>Desk off:</b> the banner keeps Retry only.":"<b>Entry.</b> A save failed on Spent. The error banner gains «Ask for help» (QueryView and mutation errors only). The guide's «Need help?» and You › Help are the other doors.";inner=chrome({on:3,dot:dot})+spentPage({err:true,hot:true});}
+    else if(s==="ask"){cap="<b>Topic.</b> The Ask drawer (?ask) opens over Spent itself. Closing returns to Spent as it was.";inner=chrome({on:3})+spentPage({err:true})+drawer(t("ask"),catList());}
+    else if(s==="message"){cap="<b>Message.</b> The screen and the failed request's id ride along («…the error…»). Tap the line to see them; Remove, then Undo.";inner=chrome({on:3})+spentPage({err:true})+drawer(t("ask"),msgBody("err"),sendFoot(),{back:"ask"});}
+    else if(s==="received"){cap="<b>Received</b> over Spent. Done closes back to the page.";inner=chrome({on:3})+spentPage({err:true})+drawer(t("ask"),recvBody(),recvFoot());}
+    else if(s==="list"){cap=state==="deskoff"?"<b>Desk off:</b> Guides only.":"<b>You › Help.</b> Same as 1: Ask, Your questions, Guides.";inner=chrome({you:true,dot:dot})+youPage(helpBody({hotQ:true}),dot);}
+    else {cap="<b>Thread</b> (?thread=) over whatever page you are on. From the mail link /support/{id}: the profile's Home with the thread drawer on top.";inner=chrome({on:0})+homePage()+threadDrawer();}
+  } else {
+    var root=function(){return (state==="deskoff"?'':'')+helpBody({compact:true});};
+    if(s==="entry"){cap="<b>Entry.</b> A help icon in the page header (help / help-ar from our set) on every page.";inner=chrome({on:3,dot:dot})+spentPage({helpBtn:true,hot:true});}
+    else if(s==="ask"){cap="<b>Help drawer</b> for this page: Ask for help, Your questions, then guides for the page. Tap Ask.";inner=chrome({on:3})+spentPage({helpBtn:true})+drawer(t("help"),helpBody({compact:true,hotAsk:true}));}
+    else if(s==="message"){cap="<b>Message,</b> pushed inside the Help drawer (back returns to it).";inner=chrome({on:3})+spentPage({helpBtn:true})+drawer(t("ask"),msgBody(),sendFoot(),{back:"ask"});}
+    else if(s==="received"){cap="<b>Received</b>, inside the Help drawer.";inner=chrome({on:3})+spentPage({helpBtn:true})+drawer(t("ask"),recvBody(),recvFoot());}
+    else if(s==="list"){cap=state==="deskoff"?"<b>Desk off:</b> the drawer shows guides; a page with no guide has no help icon.":"<b>Your questions</b> live in the same drawer (and on You › Help).";inner=chrome({on:3,dot:dot})+spentPage({helpBtn:true})+drawer(t("help"),root());}
+    else {cap="<b>Thread</b> pushed inside the Help drawer; back returns to the list.";inner=chrome({on:3})+spentPage({helpBtn:true})+threadDrawer({back:true});}
+  }
+  return '<figure><figcaption>Portal desktop · '+cap+'</figcaption><div class="scroller"><div class="desk" dir="'+t("dir")+'" lang="'+lang+'">'+inner+'</div></div></figure>';
+}
+
+/* ---------- phone ---------- */
+function sb(){return '<div class="sb" dir="ltr"><span>09:41</span><span>5G</span></div>';}
+function pbar(title,back,right){return '<div class="ab">'+(back?'<button class="xb" aria-label="back">'+ic("back","s")+'</button>':'')+'<h5>'+title+'</h5>'+(right||'')+'</div>';}
+function pSheet(title,body,foot,o){
+  o=o||{};
+  return '<div class="scrim"></div><div class="sheet" style="height:'+(o.h||'84%')+'"><div class="grab"></div><div class="dh" style="padding:4px 14px 10px">'+(o.back?'<button class="xb" data-go="'+o.back+'" aria-label="back">'+ic("back","s")+'</button>':'')+'<h4>'+title+'</h4><button class="xb" aria-label="close">'+ic("close","s")+'</button></div><div class="db" style="padding:10px 14px">'+body+'</div>'+(foot?'<div class="df" style="padding-bottom:28px">'+foot+'</div>':'')+'</div>';
+}
+function capture(dot,hot){
+  return sb()+'<div class="ab"><button class="av" data-go="list" style="border:0;'+(hot?'outline:2px solid var(--primary-solid);outline-offset:3px':'')+'" aria-label="'+t("account")+'">'+t("init")+(dot?'<i class="dot"></i>':'')+'</button><span style="flex:1"></span><span class="chip">'+t("recent")+'</span><span class="chip">'+t("receipts")+'</span></div>'+
+   '<div class="pb" style="top:92px"><div class="sentence">'+t("spentFor")+' <span class="ppill"><span style="width:9px;height:9px;border-radius:9px;background:#E07A5F"></span>'+t("profile")+'</span></div><div style="font:600 44px var(--mono);text-align:center;margin:18px 0" dir="ltr">₪ 64</div><div class="keypad" dir="ltr">'+[1,2,3,4,5,6,7,8,9,".",0,""].map(function(k){return '<span>'+k+'</span>';}).join('')+'</div></div>';
+}
+function receiptsScreen(o){
+  o=o||{};
+  var right=o.helpBtn?'<button class="iconbtn'+(o.hot?' hot':'')+'" data-go="ask" aria-label="'+t("help")+'">'+ic("helpLocal")+'</button>':'';
+  var h=sb()+pbar(t("receipts"),true,right)+'<div class="pb">';
+  if(o.err)h+='<div class="banner err">'+ic("error")+'<span class="grow">'+t("readErr")+'</span>'+(state==="deskoff"?'':'<button class="link" data-go="ask" style="'+(o.hot?'outline:2px solid var(--rose-ink);border-radius:8px':'')+'">'+t("ask")+'</button>')+'</div>';
+  h+='<div class="rows">'+t("receiptRows").map(function(r){return '<div class="row"><div class="grow">'+r[0]+'</div><span class="s2">'+r[1]+'</span></div>';}).join('')+'</div></div>';
+  return h;
+}
+function helpScreen(o){return sb()+pbar(t("help"),true)+'<div class="pb">'+helpBody({compact:true,hotQ:o&&o.hotQ})+'</div>';}
+function pThread(back){
+  var q=state==="offline";
+  return sb()+pbar(t("q")[0][0],true)+'<div class="pb" style="padding-bottom:80px">'+threadBody()+(q?'<div class="who mw">'+t("queued")+'</div><div class="bub me" style="opacity:.6">'+(lang==="ar"?"شكراً، زبطت.":lang==="he"?"תודה, הסתדר.":"Thanks, that fixed it.")+'</div>':'')+'</div><div style="position:absolute;inset:auto 0 0 0;padding-bottom:20px;background:var(--surface)">'+composer()+'</div>';
+}
+function pMsgBody(kind){
+  var h='';
+  if(state==="offline")h+='<div class="banner inf">'+ic("offline")+'<span class="grow">'+t("offline")+'</span></div>';
+  return h+msgBody(kind).replace(/<div class="banner err">[\s\S]*?<\/div>/,'');
+}
+function pRecvBody(){
+  if(state==="offline")return '<div class="recv">'+sent()+'<div class="okbig">'+t("queued")+'</div></div>';
+  return recvBody();
+}
+function phoneFrame(){
+  var noThread=state==="empty"||state==="signedout"||state==="deskoff"||state==="error";
+  var s=step;
+  if(state==="deskoff"&&s!=="entry")s="list";
+  if(noThread&&s==="thread")s="list";
+  var dot=!(state==="empty"||state==="signedout"||state==="deskoff");
+  var cap="",inner="";
+  if(state==="signedout"){
+    cap="<b>Signed out on the phone:</b> not in MUT-1241 v1 (Turnstile needs a web view). The sign-in screen keeps today's mail link. Open question for Basel.";
+    inner=sb()+pbar(lang==="ar"?"الدخول":lang==="he"?"כניסה":"Sign in")+'<div class="pb"><div class="in" style="color:var(--ink2)">'+t("email")+'</div><button class="btn w">'+(lang==="ar"?"متابعة":lang==="he"?"המשך":"Continue")+'</button><div style="text-align:center;margin-top:14px"><span class="link">info@mtb3a.com</span></div></div>';
+  } else if(alt==="1"){
+    if(s==="entry"){cap="<b>Entry.</b> Capture: the avatar's dot. Avatar → Account › Help.";inner=capture(dot,true);}
+    else if(s==="ask"){cap="<b>Topic.</b> Help → «Ask for help» → the Ask sheet rises from it. The screen attached is the one Account was opened from.";inner=helpScreen()+pSheet(t("ask"),catList());}
+    else if(s==="message"){cap="<b>Message</b> in the sheet. Offline: the message waits in the outbox.";inner=helpScreen()+pSheet(t("ask"),pMsgBody(),sendFoot(),{back:"ask"});}
+    else if(s==="received"){cap="<b>Received.</b> lightImpact haptic on the first frame (moments pass).";inner=helpScreen()+pSheet(t("ask"),pRecvBody(),recvFoot(),{h:"70%"});}
+    else if(s==="list"){cap="<b>Account › Help.</b>";inner=helpScreen({hotQ:true});}
+    else {cap="<b>Thread,</b> a pushed screen. A support_reply push opens it.";inner=pThread();}
+  } else if(alt==="2"){
+    if(s==="entry"){cap="<b>Entry.</b> A receipt read failed. The error banner gains «Ask for help»; the guide sheet's «Need help?» and Account › Help are the other doors.";inner=receiptsScreen({err:true,hot:true});}
+    else if(s==="ask"){cap="<b>Topic.</b> The Ask sheet rises over Receipts; swipe down returns to it.";inner=receiptsScreen({err:true})+pSheet(t("ask"),catList());}
+    else if(s==="message"){cap="<b>Message.</b> Screen and error attached. Offline: queued in the outbox.";inner=receiptsScreen({err:true})+pSheet(t("ask"),pMsgBody("err"),sendFoot(),{back:"ask"});}
+    else if(s==="received"){cap="<b>Received</b> over Receipts. lightImpact once.";inner=receiptsScreen({err:true})+pSheet(t("ask"),pRecvBody(),recvFoot(),{h:"70%"});}
+    else if(s==="list"){cap="<b>Account › Help.</b> Same list as 1.";inner=helpScreen({hotQ:true});}
+    else {cap="<b>Thread,</b> pushed screen; a push opens it from anywhere.";inner=pThread();}
+  } else {
+    if(s==="entry"){cap="<b>Entry.</b> The help icon in each main screen's app bar.";inner=receiptsScreen({helpBtn:true,hot:true});}
+    else if(s==="ask"){cap="<b>Help sheet:</b> Ask, Your questions, the screen's guides.";inner=receiptsScreen({helpBtn:true})+pSheet(t("help"),helpBody({compact:true,hotAsk:true}));}
+    else if(s==="message"){cap="<b>Message,</b> pushed inside the sheet.";inner=receiptsScreen({helpBtn:true})+pSheet(t("ask"),pMsgBody(),sendFoot(),{back:"ask"});}
+    else if(s==="received"){cap="<b>Received</b> in the sheet.";inner=receiptsScreen({helpBtn:true})+pSheet(t("ask"),pRecvBody(),recvFoot(),{h:"70%"});}
+    else if(s==="list"){cap="<b>Your questions</b> in the Help sheet.";inner=receiptsScreen({helpBtn:true})+pSheet(t("help"),helpBody({compact:true,hotQ:true}));}
+    else {cap="<b>Thread</b> pushed inside the full-height sheet.";inner=receiptsScreen({helpBtn:true})+'<div class="scrim"></div><div class="sheet" style="height:94%"><div class="grab"></div><div class="dh" style="padding:4px 14px 10px"><button class="xb" data-go="list">'+ic("back","s")+'</button><h4>'+t("q")[0][0]+'</h4><button class="xb">'+ic("close","s")+'</button></div><div class="db">'+threadBody()+'</div><div style="padding-bottom:20px">'+composer()+'</div></div>';}
+  }
+  return '<figure><figcaption>Flutter phone (375 pt class) · '+cap+'</figcaption><div class="phone" dir="'+t("dir")+'" lang="'+lang+'">'+inner+'</div></figure>';
+}
+
+function thesis(){
+  var a=ALTS[alt];
+  return '<h2>'+a.name+'</h2><div class="thesis"><div>'+a.thesis+'</div><div class="grid"><div><h4>Best at</h4>'+a.best+'</div><div><h4>Costs</h4>'+a.cost+'</div><div><h4>Apple principles</h4>'+a.apple+'</div></div></div>';
+}
+function compare(){
+  var rows=[
+   ["Ask from a stuck page","island → Help → Ask → topic (4); the page is left","error banner → topic (2); guide → topic (2); or You › Help (4)","help icon → Ask → topic (3)"],
+   ["What rides along","screen via ?back=, plan, version","screen, failed request id, guide, plan, version","screen, plan, version, guide"],
+   ["Your questions","You › Help","You › Help","Help drawer + You › Help"],
+   ["Thread","drawer over You › Help","drawer (?thread=) over any page","pushed inside the Help drawer"],
+   ["Mail link /support/{id}","redirect → /you/help?thread=","redirect → profile Home ?thread=","redirect → Home with the Help drawer on the thread"],
+   ["Phone","Account › Help, Ask sheet, thread screen","+ Ask sheet from error banners and guide sheets","help icon in every main app bar, one Help sheet"],
+   ["Fits the picked A / shell plan","exactly","yes (adds doors, no new chrome)","needs MUT-1445 help pattern and header changes"],
+   ["Size","portal M · phone M","portal M · phone M","portal L · phone L"],
+   ["QA flows re-recorded outside support","none","guide drawer, one error banner","every page header (most portal flows)"]
+  ];
+  var h='<h2>Compare</h2><div class="scroller"><table class="cmp"><tr><th></th><th>1 · Help tab</th><th>2 · Ask on the page ★</th><th>3 · Help drawer</th></tr>';
+  rows.forEach(function(r){h+='<tr><th>'+r[0]+'</th><td>'+r[1]+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td></tr>';});
+  h+='</table></div><p class="note">Icons used: help / help-ar (by language, never mirrored), chevron and back (mirrored in RTL), close, error, offline, expand, the Reports chart icon. All exist in assets/icons/source of both repos. D2 support-sent (+ -rtl) and D3 motion are Claude Design\'s, picked 2026-12-07. No new icon is needed in any alternative.</p>';
+  return h;
+}
+
+function segs(){
+  function seg(id,items,cur,attr){
+    document.getElementById(id).innerHTML=items.map(function(x){return '<button data-'+attr+'="'+x[0]+'" aria-pressed="'+(x[0]===cur)+'">'+x[1]+'</button>';}).join('');
+  }
+  seg("altSeg",[["1",ALTS["1"].name],["2",ALTS["2"].name],["3",ALTS["3"].name],["cmp","Compare"]],alt,"alt");
+  seg("stepSeg",STEPS,step,"step");
+  seg("stateSeg",STATES,state,"state");
+  seg("langSeg",[["ar","عربي"],["en","English"],["he","עברית"]],lang,"lang");
+  seg("themeSeg",[["auto","System"],["light","Light"],["dark","Dark"]],theme,"theme");
+}
+function render(){
+  segs();
+  document.getElementById("out").innerHTML=alt==="cmp"?compare():thesis()+'<div class="frames">'+deskFrame()+phoneFrame()+'</div>';
+}
+document.getElementById("bar").addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  if(b.dataset.alt){alt=b.dataset.alt;try{history.replaceState(null,"","#"+(alt==="cmp"?"compare":"alt"+alt));}catch(err){}}
+  if(b.dataset.step){step=b.dataset.step;ctxOpen=false;}
+  if(b.dataset.state)state=b.dataset.state;
+  if(b.dataset.lang)lang=b.dataset.lang;
+  if(b.dataset.theme){theme=b.dataset.theme;if(theme==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",theme);}
+  render();
+});
+document.getElementById("out").addEventListener("click",function(e){
+  var c=e.target.closest("[data-ctx]");
+  if(c){var k=c.getAttribute("data-ctx");if(k==="toggle")ctxOpen=!ctxOpen;if(k==="remove"){ctxRemoved=true;ctxOpen=false;}if(k==="undo")ctxRemoved=false;render();return;}
+  var g=e.target.closest("[data-go]");
+  if(g&&g.getAttribute("data-go")){step=g.getAttribute("data-go");render();}
+});
+render();
+})();
+</script>

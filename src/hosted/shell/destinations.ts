@@ -1,5 +1,5 @@
 /**
- * The portal's destinations (MUT-424, ADR-192; MUT-1202, ADR-426): Income, Received, Spent, Clients. Every URL stays as it was (E1: the
+ * The portal's destinations (MUT-424, ADR-192; MUT-1202, ADR-426): Home, Income, Expenses, Customers (MUT-1430, ADR-486). Every URL stays as it was (E1: the
  * phone's universal links, the mail and Stripe landings and bookmarks all point at them), so a destination is a map
  * from a path's first segment under `/p/:id`, not a URL prefix: `/receivables` lights Owed without being nested
  * under it. Pure, so every rule is a unit test; MUT-426's floating pill uses it.
@@ -11,11 +11,8 @@
 export const DESTINATIONS = [
   { key: 'home', path: '' },
   { key: 'income', path: '/owed' },
-  { key: 'received', path: '/payments' },
-  { key: 'spent', path: '/expenses' },
-  { key: 'clients', path: '/clients' },
-  // MUT-1130 (MUT-298 DR1): a firm's owner and bookkeeper only (data/roleAccess.ts `destinationsFor`)
-  { key: 'firm', path: '/firm' },
+  { key: 'expenses', path: '/expenses' },
+  { key: 'customers', path: '/clients' },
 ] as const;
 
 export type Destination = (typeof DESTINATIONS)[number]['key'];
@@ -25,21 +22,20 @@ const DESTINATION_OF_SEGMENT: Record<string, Destination> = {
   '': 'home',
   owed: 'income',
   receivables: 'income',
-  payments: 'received',
-  conversions: 'received',
-  expenses: 'spent',
-  // MUT-1062: Books check is a tab after Receipts, so Spent stays lit
-  check: 'spent',
-  clients: 'clients',
-  documents: 'clients',
-  firm: 'firm',
+  // MUT-1430: Received, To issue and Documents are Income's tabs
+  payments: 'income',
+  documents: 'income',
+  expenses: 'expenses',
+  // MUT-1062: Books check is a tab after Receipts, so Expenses stays lit
+  check: 'expenses',
+  clients: 'customers',
 };
 
 /**
- * Pages that deliberately light no destination: Reports opens from its own icon (eng review R2, MUT-426), and the You
- * page from the You island (MUT-425). A route that is neither here nor mapped above fails the route-walking test.
+ * Pages that deliberately light no destination: Reports opens from its own icon (eng review R2, MUT-426), the You
+ * page from the You island (MUT-425), Currency exchange from the ✦ Special menu and Firm from the profile chip's sheet (MUT-1430). A route that is neither here nor mapped above fails the route-walking test.
  */
-export const NO_DESTINATION: ReadonlySet<string> = new Set(['reports', 'you']);
+export const NO_DESTINATION: ReadonlySet<string> = new Set(['reports', 'you', 'conversions', 'firm']);
 
 const PROFILE_SEGMENT = 'p';
 

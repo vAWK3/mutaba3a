@@ -72,7 +72,8 @@ resource "google_secret_manager_secret_iam_member" "api_reads_anthropic_api_key"
 
 # Vertex only: the only role this adds. It lets the API's service account call models; it reads and writes none of our data.
 resource "google_project_iam_member" "api_calls_vertex" {
-  count   = local.ai_on_vertex ? 1 : 0
+  # MUT-1244: support drafts on Vertex need the same role.
+  count   = local.ai_on_vertex || local.support_drafts_on_vertex ? 1 : 0
   project = var.project_id
   role    = "roles/aiplatform.user"
   member  = "serviceAccount:${google_service_account.api.email}"

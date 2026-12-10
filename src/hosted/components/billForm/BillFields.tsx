@@ -2,7 +2,8 @@ import { useEffect, type ReactNode } from 'react';
 import { Controller, useWatch } from 'react-hook-form';
 import { Select } from '../../../components/ui/Input';
 import { useLanguage } from '../../../lib/i18n/core';
-import { addDays, DEFAULT_TERM_DAYS, TERM_CHIPS } from '../../data/billRules';
+import { addDays, termChips, termDaysOf } from '../../data/billRules';
+import { useOptionalProfile } from '../../session/me';
 import { useExpenseCategories } from '../../data/expenseQueries';
 import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { ExpenseVatRow } from '../expenseForm/ExpenseVatRow';
@@ -32,6 +33,7 @@ export interface BillFieldsProps {
 
 export function BillFields({ form, profileId, idPrefix = 'hosted-bill', locked = false, readOnly = false, showTerms = false, hints = {} }: BillFieldsProps) {
   const { t } = useLanguage();
+  const termDays = termDaysOf(useOptionalProfile() ?? {});
   const { control, formState, setValue, getFieldState } = form;
   const errors = formState.errors;
   const categories = useExpenseCategories(profileId).data ?? [];
@@ -42,8 +44,8 @@ export function BillFields({ form, profileId, idPrefix = 'hosted-bill', locked =
   // D5: while nobody picked a due date, it follows the bill date (+30 days). The form value only; no React state.
   useEffect(() => {
     if (!showTerms || !issueDate || getFieldState('dueDate').isDirty) return;
-    setValue('dueDate', addDays(issueDate, DEFAULT_TERM_DAYS));
-  }, [issueDate, showTerms, getFieldState, setValue]);
+    setValue('dueDate', addDays(issueDate, termDays));
+  }, [issueDate, showTerms, termDays, getFieldState, setValue]);
 
   const id = (name: string) => `${idPrefix}-${name}`;
   const error = (name: keyof BillFormValues) => {
@@ -143,7 +145,7 @@ export function BillFields({ form, profileId, idPrefix = 'hosted-bill', locked =
       </div>
       {showTerms && !disabled && (
         <div className="hp-bill-terms" role="group" aria-label={t('hosted.bills.terms.label')}>
-          {TERM_CHIPS.map((days) => {
+          {termChips(termDays).map((days) => {
             const target = issueDate ? addDays(issueDate, days) : '';
             return (
               <button

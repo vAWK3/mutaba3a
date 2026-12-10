@@ -6,7 +6,7 @@ import { Select } from '../../../components/ui/Input';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { api, type OperatorUsagePerson, type UsageCsvView, type UsageMeterView, type UsagePeopleFilter, type UsagePlan } from '../../api/client';
-import { AlertIcon } from '../../components/Icons';
+import { ErrorIcon } from '../../../components/icons/generated';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { saveBlobAs } from '../../data/download';
 import { useOperatorUsageOverview, useOperatorUsagePeople, useOperatorUsageRoutes } from '../../data/operatorUsageQueries';
@@ -287,7 +287,7 @@ function CsvExport({ view, month, filter }: { view: View; month: string; filter:
       {run.failure && <StepUpFailureBanner failure={run.failure} error={run.failureError} />}
       {failed && (
         <div className="hp-banner hp-banner-error" role="alert">
-          <AlertIcon />
+          <ErrorIcon className="hp-banner-icon" />
           <span>{t('hosted.operator.failed')}</span>
         </div>
       )}

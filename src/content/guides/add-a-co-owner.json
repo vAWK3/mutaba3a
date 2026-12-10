@@ -1,0 +1,54 @@
+{
+  "id": "add-a-co-owner",
+  "surfaces": [
+    "portal",
+    "web"
+  ],
+  "title": {
+    "ar": "إضافة شريك مالك",
+    "en": "Add a co-owner",
+    "he": "הוספת שותף בעלים"
+  },
+  "lead": {
+    "ar": "يرى شريكك الملف ويديره معك.",
+    "en": "A partner sees the profile and manages it with you.",
+    "he": "שותף שלכם רואה את הפרופיל ומנהל אותו איתכם."
+  },
+  "hero": "guide-coowner-hero",
+  "steps": [
+    {
+      "text": {
+        "ar": "افتح ملفك من «أنت» ثم «الملفات» وابحث عن «المالكون».",
+        "en": "Open your profile from You, then Profiles, and find Owners.",
+        "he": "פתחו את הפרופיל שלכם מ«אתם», ואז «פרופילים», ומצאו «בעלים»."
+      },
+      "scene": "guide-coowner-1"
+    },
+    {
+      "text": {
+        "ar": "اضغط «دعوة شريك»، واكتب البريد الإلكتروني لشريكك، ثم اضغط «إرسال الدعوة».",
+        "en": "Press Invite a partner, type the Partner's email and press Send invitation.",
+        "he": "לחצו «הזמנה לשותפות», הזינו את הדוא״ל של השותף, ואז לחצו «שליחת ההזמנה»."
+      },
+      "scene": "guide-coowner-2"
+    },
+    {
+      "text": {
+        "ar": "يفتح الشريك الدعوة من بريده ويضغط «قبول»، أو «إنشاء الحساب والانضمام» إن لم يكن لديه حساب.",
+        "en": "They open the invitation from their email and press Accept, or Create account and join if they have no account.",
+        "he": "השותף פותח את ההזמנה מהדוא״ל ולוחץ «אישור», או «יצירת חשבון והצטרפות» אם אין לו חשבון."
+      },
+      "scene": "guide-coowner-3"
+    }
+  ],
+  "note": {
+    "ar": "وحده المالك الرئيسي يدعو ويزيل وينقل الملكية.",
+    "en": "Only the main owner can invite, remove or hand over.",
+    "he": "רק הבעלים הראשי מזמין, מסיר ומעביר בעלות."
+  },
+  "ifStuck": {
+    "ar": "تنتهي الدعوة في التاريخ المعروض. اضغط «دعوة مجددًا» لإرسال دعوة جديدة.",
+    "en": "An invitation ends on the date shown. Press Invite again to send a new one.",
+    "he": "ההזמנה מסתיימת בתאריך המוצג. לחצו «הזמנה מחדש» כדי לשלוח הזמנה חדשה."
+  }
+}

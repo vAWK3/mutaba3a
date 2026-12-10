@@ -1,9 +1,13 @@
+import { DOC_TYPE_TITLES } from '../../issuing/labels.js';
+import type { IssuedDocType } from '../../issuing/types.js';
 import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
 import { pilotEndBody } from './pilot-end-copy.js';
+import { accountantTrialBody } from './accountant-trial-copy.js';
+import { supportAlertBody, supportReceivedBody, supportReplyBody, supportWeeklyBody } from './support-copy.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
-import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TemplateVars } from '../ports.js';
+import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TaxIdentityMailField, TemplateVars } from '../ports.js';
 import type { CustomerMailBody, Inline, MailBody } from './layout.js';
 import type { CustomerTemplateId } from './look.js';
 
@@ -929,6 +933,81 @@ const accountantAccepted: Copy<'accountant-accepted'> = {
 };
 
 /**
+ * MUT-1410 (epic MUT-1400, ADR-474 d5): the accountant changed the owner's business details. Who, which profile, which
+ * fields by name (never a value), one button to Business details. Labels as the portal's (ux.md §5 `tax.*`). The footer
+ * is the accountant-notices category's way out.
+ */
+const TAX_IDENTITY_FIELD_LABELS: Record<UserLocale, Record<TaxIdentityMailField, string>> = {
+  ar: {
+    legalName: 'الاسم القانوني',
+    tradeName: 'الاسم التجاري',
+    businessType: 'نوع المصلحة',
+    incomeTaxTrack: 'مسار ضريبة الدخل',
+    companyNumber: 'رقم الشركة',
+    idNumber: 'رقم الهوية',
+    withholdingFileNumber: 'ملف الخصومات',
+    vatFileNumber: 'ملف ضريبة القيمة المضافة',
+  },
+  en: {
+    legalName: 'Legal name',
+    tradeName: 'Trade name',
+    businessType: 'Business type',
+    incomeTaxTrack: 'Income tax track',
+    companyNumber: 'Company number',
+    idNumber: 'ID number',
+    withholdingFileNumber: 'Withholding file',
+    vatFileNumber: 'VAT file',
+  },
+  he: {
+    legalName: 'שם משפטי',
+    tradeName: 'שם מסחרי',
+    businessType: 'סוג העסק',
+    incomeTaxTrack: 'מסלול מס הכנסה',
+    companyNumber: 'מספר חברה (ח.פ.)',
+    idNumber: 'מספר זהות (ת.ז.)',
+    withholdingFileNumber: 'תיק ניכויים',
+    vatFileNumber: 'תיק מע״מ',
+  },
+};
+
+/** The changed fields' names in the mail's language, in the order the form shows them. */
+export function taxIdentityFieldNames(fields: readonly TaxIdentityMailField[], locale: UserLocale): string {
+  const labels = TAX_IDENTITY_FIELD_LABELS[locale];
+  const order = Object.keys(labels) as TaxIdentityMailField[];
+  return order.filter((f) => fields.includes(f)).map((f) => labels[f]).join(' · ');
+}
+
+const taxIdentityChanged: Copy<'tax-identity-changed'> = {
+  ar: ({ accountantName, profileName, fields, link, offLink }) => ({
+    subject: `غيّر ${accountantName} تفاصيل مصلحتك`,
+    preheader: taxIdentityFieldNames(fields, 'ar'),
+    headline: `غيّر ${accountantName} تفاصيل مصلحتك`,
+    intro: [[`غيّر ${accountantName} تفاصيل «${profileName}».`]],
+    details: [{ label: 'ما تغيّر', value: taxIdentityFieldNames(fields, 'ar') }],
+    action: { label: 'افتح تفاصيل المصلحة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ accountantName, profileName, fields, link, offLink }) => ({
+    subject: `${accountantName} changed your business details`,
+    preheader: taxIdentityFieldNames(fields, 'en'),
+    headline: `${accountantName} changed your business details`,
+    intro: [[`${accountantName} changed the business details of “${profileName}”.`]],
+    details: [{ label: 'Changed', value: taxIdentityFieldNames(fields, 'en') }],
+    action: { label: 'Open Business details', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ accountantName, profileName, fields, link, offLink }) => ({
+    subject: `${accountantName} שינה את פרטי העסק`,
+    preheader: taxIdentityFieldNames(fields, 'he'),
+    headline: `${accountantName} שינה את פרטי העסק`,
+    intro: [[`${accountantName} שינה את פרטי העסק של «${profileName}».`]],
+    details: [{ label: 'מה השתנה', value: taxIdentityFieldNames(fields, 'he') }],
+    action: { label: 'פתיחת פרטי העסק', href: link },
+    optOut: categoryOptOut('he', offLink),
+  }),
+};
+
+/**
  * MUT-618 (ADR-256 D8): the code in the subject too, where iOS Mail's one-time-code detection and a phone's
  * notification find it. No link: a code is typed, never tapped (magic links are out of scope).
  */
@@ -1452,7 +1531,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
     const panel = (p: MailSummaryProfile) => ({
       title: p.name,
       rows: [
-        { label: `Came in during ${name}`, value: p.cameIn.length > 0 ? amounts(p.cameIn) : 'Nothing recorded' },
+        { label: `Received in ${name}`, value: p.cameIn.length > 0 ? amounts(p.cameIn) : 'Nothing recorded' },
         // MUT-660: invoicing profiles only.
         ...(p.invoiceSplit
           ? [
@@ -2076,6 +2155,36 @@ const accountantMessage: Copy<'accountant-message'> = {
 };
 
 /**
+ * MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF. DRAFT Arabic and Hebrew: both wait
+ * for the copy pass (docs/i18n/arabic-copy.md). The subject names the document and the business, never an amount. A
+ * transactional mail to a customer: no opt-out line.
+ */
+const documentTitleOf = (lang: UserLocale, docType: IssuedDocType, documentNumber: string) => `${DOC_TYPE_TITLES[lang][docType]} ${documentNumber}`;
+const issuedDocument: Copy<'issued-document'> = {
+  ar: ({ businessName, docType, documentNumber, link, validDays }) => ({
+    subject: `${documentTitleOf('ar', docType, documentNumber)} · ${businessName}`,
+    preheader: documentTitleOf('ar', docType, documentNumber),
+    headline: `${businessName} أرسل لك مستندًا`,
+    intro: [[documentTitleOf('ar', docType, documentNumber)], [`الرابط صالح لمدة ${validDays} يومًا.`]],
+    action: { label: 'فتح المستند', href: link },
+  }),
+  en: ({ businessName, docType, documentNumber, link, validDays }) => ({
+    subject: `${documentTitleOf('en', docType, documentNumber)} · ${businessName}`,
+    preheader: documentTitleOf('en', docType, documentNumber),
+    headline: `${businessName} sent you a document`,
+    intro: [[documentTitleOf('en', docType, documentNumber)], [`The link works for ${validDays} days.`]],
+    action: { label: 'Open the document', href: link },
+  }),
+  he: ({ businessName, docType, documentNumber, link, validDays }) => ({
+    subject: `${documentTitleOf('he', docType, documentNumber)} · ${businessName}`,
+    preheader: documentTitleOf('he', docType, documentNumber),
+    headline: `${businessName} שלח לך מסמך`,
+    intro: [[documentTitleOf('he', docType, documentNumber)], [`הקישור תקף ל־${validDays} ימים.`]],
+    action: { label: 'פתיחת המסמך', href: link },
+  }),
+};
+
+/**
  * MUT-1212 (ADR-433): the one notice before the me-west1 move: the day and the window, and where the data is kept
  * afterwards. A date and times, never a money date (the ADR-159 §5 exception, like account-closing's day).
  * DRAFT: Basel approves the wording (MUT-1212 AC7); until then MOVE_NOTICE_APPROVED is false and the operator command
@@ -2177,6 +2286,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'upgrade-confirmed': upgradeConfirmed,
   'receipt-email-gmail-confirm': receiptEmailGmailConfirm,
   'accountant-message': accountantMessage,
+  'issued-document': issuedDocument,
   // MUT-1104: one body builder for the six stages (pilot-end-copy.ts).
   'pilot-end-d30': { en: (v) => pilotEndBody('d30', v, 'en'), ar: (v) => pilotEndBody('d30', v, 'ar'), he: (v) => pilotEndBody('d30', v, 'he') },
   'pilot-end-d14': { en: (v) => pilotEndBody('d14', v, 'en'), ar: (v) => pilotEndBody('d14', v, 'ar'), he: (v) => pilotEndBody('d14', v, 'he') },
@@ -2184,6 +2294,16 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'pilot-end-d1': { en: (v) => pilotEndBody('d1', v, 'en'), ar: (v) => pilotEndBody('d1', v, 'ar'), he: (v) => pilotEndBody('d1', v, 'he') },
   'pilot-end-end': { en: (v) => pilotEndBody('end', v, 'en'), ar: (v) => pilotEndBody('end', v, 'ar'), he: (v) => pilotEndBody('end', v, 'he') },
   'pilot-end-grace-over': { en: (v) => pilotEndBody('grace-over', v, 'en'), ar: (v) => pilotEndBody('grace-over', v, 'ar'), he: (v) => pilotEndBody('grace-over', v, 'he') },
+  // MUT-1355: the accountant's after-pilot trial ends (accountant-trial-copy.ts).
+  'accountant-trial-ending': { en: (v) => accountantTrialBody('ending', v, 'en'), ar: (v) => accountantTrialBody('ending', v, 'ar'), he: (v) => accountantTrialBody('ending', v, 'he') },
+  'accountant-trial-ended': { en: (v) => accountantTrialBody('ended', v, 'en'), ar: (v) => accountantTrialBody('ended', v, 'ar'), he: (v) => accountantTrialBody('ended', v, 'he') },
   'move-notice': moveNotice,
+  // MUT-1374 (ADR-476): the support desk's mail (support-copy.ts).
+  'support-received': { en: (v) => supportReceivedBody(v, 'en'), ar: (v) => supportReceivedBody(v, 'ar'), he: (v) => supportReceivedBody(v, 'he') },
+  'support-reply': { en: (v) => supportReplyBody(v, 'en'), ar: (v) => supportReplyBody(v, 'ar'), he: (v) => supportReplyBody(v, 'he') },
+  'support-alert-p1': { en: (v) => supportAlertBody('p1', v, 'en'), ar: (v) => supportAlertBody('p1', v, 'ar'), he: (v) => supportAlertBody('p1', v, 'he') },
+  'support-nudge': { en: (v) => supportAlertBody(v.stage, v, 'en'), ar: (v) => supportAlertBody(v.stage, v, 'ar'), he: (v) => supportAlertBody(v.stage, v, 'he') },
+  'support-weekly': { en: (v) => supportWeeklyBody(v, 'en'), ar: (v) => supportWeeklyBody(v, 'ar'), he: (v) => supportWeeklyBody(v, 'he') },
   'product-news': productNews,
+  'tax-identity-changed': taxIdentityChanged,
 };

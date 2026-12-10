@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, fail, me, ok, openYou, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler, openProfileSheet } from '../../../__tests__/harness';
 import type { HostedProfile, IssuingSetup } from '../../../api/client';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
 /**
- * MUT-1296 (P13–P16, P19): «We issue invoices in another system» on You › Profiles › Invoicing, the page around it
+ * MUT-1296 (P13–P16, P19): «I issue my invoices in another program» on You › Profiles › Invoicing, the page around it
  * while on, the way in when only the invoice inbox serves the profile, and the Arabic page.
  */
 
-const TOGGLE = 'We issue invoices in another system';
+const TOGGLE = 'I issue my invoices in another program';
 const SETUP_PATH = `/p/${ORG_A}/you/invoicing`;
 const SETUP: IssuingSetup = {
   steps: { details: 'done', logo: 'later', defaults: 'done', numbering: 'done', taxAuthority: 'later' },
@@ -119,25 +119,25 @@ describe('MUT-1296: reaching the page without invoicing (P15)', () => {
     expect(screen.queryByTestId('setup-progress')).toBeNull();
   });
 
-  it('neither: back to Profiles', async () => {
+  it('neither: back to the profile', async () => {
     const { router } = portal(SETUP_PATH, shop(), { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND') }, []);
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}/you`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}`));
   });
 });
 
-describe('MUT-1296: the way in from You › Profiles (P16)', () => {
+describe('MUT-1296: the way in from the profile chip’s sheet (P16)', () => {
   const INBOX = { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND'), 'GET /v1/income-invoices/counts': () => ok({ toReview: 0, reading: 0 }) };
 
   it('shows with the inbox only, and says «In another system» while on', async () => {
     const { user } = portal(`/p/${ORG_A}`, shop({ issuesInvoicesElsewhere: true }), INBOX, ['invoice_inbox']);
-    await openYou(user);
+    await openProfileSheet(user);
     const row = await screen.findByRole('link', { name: /^Invoicing/ });
     expect(row).toHaveTextContent('In another system');
   });
 
   it('is not there with neither invoicing nor the inbox', async () => {
     const { user } = portal(`/p/${ORG_A}`, shop(), { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND') }, []);
-    await openYou(user);
+    await openProfileSheet(user);
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Invoicing/ })).toBeNull();
   });
@@ -153,7 +153,7 @@ describe('MUT-1296: Arabic (P19)', () => {
       'GET /v1/issuer': () => ok(ISSUER),
     });
     renderPortal(SETUP_PATH);
-    expect(await screen.findByRole('switch', { name: 'نُصدر الفواتير في نظام آخر' })).toHaveAttribute('aria-checked', 'true');
+    expect(await screen.findByRole('switch', { name: 'أُصدر فواتيري من برنامج آخر' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('region', { name: 'الفواتير' })).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
   });

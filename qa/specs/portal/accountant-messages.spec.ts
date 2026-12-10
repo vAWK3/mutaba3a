@@ -93,6 +93,29 @@ const withTemplate = (messages: MessagesStub) => {
   return messages;
 };
 
+test('A message sent at night says push and email go at 08:30, before and after sending', { tag: '@portal.accountant-messages.send-night-hold' }, async ({ page, step }) => {
+  const messages = withTemplate(new MessagesStub());
+  messages.holdUntil = '2099-01-15T06:30:00.000Z';
+  const api = new ClientBooksApi({ clients: [RANA, LINA_ACTIVE], messages });
+
+  await step('Press Send a message, pick Receipts and All clients: Check says push and email go at 08:30', async () => {
+    await openSendFlow(page, api);
+    await pickReceiptsAndAll(page);
+    await expect(page.getByTestId('hold-note')).toContainText('Push and email at 08:30');
+  });
+
+  await step('Next: Send now says the same, then send', async () => {
+    await page.getByTestId('send-next').click();
+    await expect(page.getByTestId('hold-note')).toContainText('Push and email at 08:30');
+    await page.getByTestId('send-submit').click();
+    await expect(page.getByTestId('msg-tab-sent')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  await step('Sent: the row says push and email go at 08:30', async () => {
+    await expect(page.getByTestId('send-row').first()).toContainText('Push and email at 08:30');
+  });
+});
+
 test('Send a template to all clients, check who goes, and see each client in Sent', { tag: '@portal.accountant-messages.send-now' }, async ({ page, step }) => {
   const api = new ClientBooksApi({ clients: [RANA, LINA_ACTIVE], messages: withTemplate(new MessagesStub()) });
 
@@ -170,5 +193,27 @@ test('A send past this month\'s limit is refused with the limit line', { tag: '@
     await page.getByTestId('send-next').click();
     await page.getByTestId('send-submit').click();
     await expect(page.getByTestId('send-banner')).toContainText('299 of 300');
+  });
+});
+
+/** MUT-1408: the Who step's Pick list searches the clients it lists, with the number before each name. */
+test('Pick can be searched by company number and the ticks stay', { tag: '@portal.accountant-messages.send-who-search' }, async ({ page, step }) => {
+  const idRow = (over: Record<string, unknown>) => ({ ...RANA, status: 'active' as const, ...over });
+  const rana = idRow({ clientNumber: 101, identity: { legalName: 'Rana Ltd', tradeName: null, businessType: 'COMPANY', companyNumber: '515234567', idLast4: null, withholdingFileNumber: null } });
+  const lina = idRow({ profileId: LINA_ACTIVE.profileId, name: 'Bakery', ownerName: 'Lina Sabbagh', clientNumber: 204, identity: { legalName: null, tradeName: null, businessType: 'LICENSED', companyNumber: null, idLast4: '1234', withholdingFileNumber: null } });
+  const api = new ClientBooksApi({ clients: [rana, lina] as never, messages: withTemplate(new MessagesStub()), features: ['client_identity'] });
+  await step('Open Send, choose a message, choose Who, then Pick', async () => {
+    await api.open(page, '/client-books?view=messages&send=1');
+    await page.getByTestId('source-template').click();
+    await page.getByTestId('send-next').click();
+    await page.getByTestId('who-pick').click();
+    await expect(page.getByRole('checkbox', { name: /101/ })).toBeVisible();
+  });
+  await step('Tick one client, then search a company number', async () => {
+    await page.getByRole('checkbox', { name: /Bakery/ }).check();
+    await page.getByPlaceholder('Name, number, ID or phone').fill('515-234');
+    await expect(page.getByRole('checkbox', { name: /Bakery/ })).toHaveCount(0);
+    await page.getByPlaceholder('Name, number, ID or phone').fill('');
+    await expect(page.getByRole('checkbox', { name: /Bakery/ })).toBeChecked();
   });
 });

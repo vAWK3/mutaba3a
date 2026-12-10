@@ -1,5 +1,6 @@
 import { assertIsoDate, assertNotAbsurdDate, assertNotTooOld, validationError } from '../agreements/compose.js';
 import { addDays, compareIsoDates, type IsoDate } from '../dates.js';
+import { MAX_NO_CUSTOMER_PROJECTS } from '../projects/rules.js';
 import type { ExpenseGroupFilter, ExpenseGroupOverrideMode } from '../repositories/ports.js';
 
 /**
@@ -14,8 +15,8 @@ export const MAX_GROUP_SPAN_DAYS = 366;
 
 export const GROUP_NAME_MAX = 120;
 
-/** Live groups a profile may hold: bounds the list's per-group aggregates (pre-landing review). */
-export const MAX_GROUPS_PER_PROFILE = 200;
+/** Live groups a profile may hold: bounds the list's per-group aggregates (pre-landing review). MUT-1456: the projects' no-customer cap. */
+export const MAX_GROUPS_PER_PROFILE = MAX_NO_CUSTOMER_PROJECTS;
 
 export interface GroupRange {
   startOn: IsoDate;

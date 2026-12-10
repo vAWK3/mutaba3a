@@ -10,7 +10,7 @@
 
 export type PromptScope = 'user' | 'profile';
 
-export const PROMPT_ANSWERS = ['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored'] as const;
+export const PROMPT_ANSWERS = ['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'undo'] as const;
 export type PromptAnswer = (typeof PROMPT_ANSWERS)[number];
 
 export interface PromptPolicy {
@@ -49,13 +49,21 @@ const BACKOFF: PromptPolicy = { scope: 'user', hideDays: 0, maxShows: null, answ
 /** A feature prompt (MUT-611): Later 30 days, at most 3; dismissing (stop) or trying it (accept) ends it. */
 const FEATURE: PromptPolicy = { scope: 'user', hideDays: 30, maxShows: 3, answers: ['later', 'accept', 'stop'], stops: ['accept', 'stop'] };
 
+/**
+ * MUT-1432: the empty page's quiet guide row, one key per page. Hide (or the page having had data) is `stop`, for good;
+ * `undo` (the Hide toast) clears it. No `later`, no show limit: the row is passive and spends no moment.
+ */
+const EMPTY_GUIDE: PromptPolicy = { scope: 'user', hideDays: 0, maxShows: null, answers: ['stop', 'undo'], stops: ['stop'] };
+
 const FEATURE_KEY = /^feature\.[a-z0-9][a-z0-9-]{0,39}$/;
+const EMPTY_GUIDE_KEY = /^emptyGuide\.(income|expenses|customers|reports)$/;
 
 /** The policy of a key, or null for a key no client may write (a 404 on the routes). */
 export function promptPolicy(key: string): PromptPolicy | null {
   if (Object.prototype.hasOwnProperty.call(FIXED, key)) return FIXED[key]!;
   if (key.startsWith('backoff.') && (REMINDER_KINDS as readonly string[]).includes(key.slice('backoff.'.length))) return BACKOFF;
   if (FEATURE_KEY.test(key)) return FEATURE;
+  if (EMPTY_GUIDE_KEY.test(key)) return EMPTY_GUIDE;
   return null;
 }
 
@@ -134,6 +142,11 @@ export function applyPromptAnswer(stored: unknown, key: string, policy: PromptPo
       : { timesShown: current.timesShown, hiddenUntil: new Date(at.getTime() + IGNORED_HIDE_DAYS * DAY_MS).toISOString(), lastAnswer: 'ignored', stoppedAt: current.stoppedAt };
     all[key] = ignored;
     return { kind: 'ok', stored: all, state: ignored };
+  }
+  if (answer === 'undo') {
+    const undone: PromptState = { timesShown: current.timesShown, hiddenUntil: null, lastAnswer: 'undo', stoppedAt: null };
+    all[key] = undone;
+    return { kind: 'ok', stored: all, state: undone };
   }
   const next: PromptState = {
     timesShown: current.timesShown + 1,

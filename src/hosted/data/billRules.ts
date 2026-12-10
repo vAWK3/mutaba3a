@@ -12,22 +12,44 @@ import { amountToMinor, minorToDecimal } from '../lib/expenseVat';
 export const DUE_SOON_DAYS = 7;
 /** D5: a new bill is due this many days after its bill date unless changed. */
 export const DEFAULT_TERM_DAYS = 30;
-/** The due-date chips in the bill form (0 = on the bill date). */
-export const TERM_CHIPS = [0, 30, 60] as const;
+/** The profile's "Bills due after N days" is a whole number of days from 0 to 365 (MUT-1468, `billTermDays`). */
+export const TERM_DAYS_MAX = 365;
+
+/** The profile's setting, or the fallback while an older server has none (MUT-1420). */
+export function termDaysOf(profile: { billTermDays?: number | null }): number {
+  return typeof profile.billTermDays === 'number' ? profile.billTermDays : DEFAULT_TERM_DAYS;
+}
+
+/** The due-date chips in the bill form: on the bill date, the profile's N days, and 60 (90 once N reaches 60). */
+export function termChips(days: number): number[] {
+  const far = days >= 60 ? 90 : 60;
+  return [...new Set([0, days, far])].sort((a, b) => a - b);
+}
+
+/** The setting as typed: a whole number of days in range, else null. */
+export function parseTermDays(text: string): number | null {
+  if (!/^\d{1,3}$/.test(text.trim())) return null;
+  // A whole number of days, not an amount: read digit by digit (the portal reads no money with Number).
+  const days = [...text.trim()].reduce((sum, digit) => sum * 10 + (digit.charCodeAt(0) - 48), 0);
+  return days <= TERM_DAYS_MAX ? days : null;
+}
 /** How many bills Home's Bills due group names. */
 export const HOME_BILLS_SHOWN = 5;
 
-type BillAccess = Pick<HostedProfile, 'firm' | 'access'>;
+type BillAccess = Pick<HostedProfile, 'access'>;
 
-/** Bills exist on a firm profile whose role may read them, signed in; a device never has a firm (ADR-360 d8). */
+/**
+ * Bills exist on every business profile whose role may read them, signed in (MUT-1423, ADR-480: the server publishes
+ * `access.bills: none` on a personal profile); a device never has them (ADR-360 d8).
+ */
 export function billsVisible(profile: BillAccess, local: boolean): boolean {
   const access = profile.access.bills;
-  return !local && profile.firm === true && (access === 'read' || access === 'read-write');
+  return !local && (access === 'read' || access === 'read-write');
 }
 
 /** Adding, paying, editing and reversing need read-write bills on a profile the lapse gate leaves writable. */
 export function billsWritable(profile: BillAccess, writable: boolean): boolean {
-  return writable && profile.firm === true && profile.access.bills === 'read-write';
+  return writable && profile.access.bills === 'read-write';
 }
 
 const DAY_MS = 86_400_000;
@@ -47,8 +69,8 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((utc(to) - utc(from)) / DAY_MS);
 }
 
-export function defaultDueDate(issueDate: string): string {
-  return addDays(issueDate, DEFAULT_TERM_DAYS);
+export function defaultDueDate(issueDate: string, days: number = DEFAULT_TERM_DAYS): string {
+  return addDays(issueDate, days);
 }
 
 type BillState = Pick<Bill, 'status' | 'dueDate' | 'paid' | 'outstanding'>;
@@ -115,8 +137,12 @@ export function leftAfter(outstanding: string, amount: string, currency: Currenc
   return minorToDecimal(left - paying, exponent);
 }
 
+/** The ways a bill is paid, in the order the pane lists them (MUT-1423; a cheque records the method only, MUT-1424). */
+export const BILL_PAY_METHODS = ['BANK', 'CASH', 'CARD', 'CHEQUE'] as const;
+export type BillPayMethod = (typeof BILL_PAY_METHODS)[number];
+
 /** One bill's payment, fully allocated to it (B308-4, D4: one bill per payment from the portal). */
-export function billPaymentBody(bill: Pick<Bill, 'id' | 'currency'>, values: { amount: string; paidOn: string; method: 'BANK' | 'CASH'; reference: string }): CreateBillPaymentRequest {
+export function billPaymentBody(bill: Pick<Bill, 'id' | 'currency'>, values: { amount: string; paidOn: string; method: BillPayMethod; reference: string; paymentAccountId?: string | null }): CreateBillPaymentRequest {
   const amount = canonicalAmount(values.amount, bill.currency) ?? values.amount;
   const reference = values.reference.trim();
   return {
@@ -124,6 +150,7 @@ export function billPaymentBody(bill: Pick<Bill, 'id' | 'currency'>, values: { a
     amount,
     paidOn: values.paidOn,
     method: values.method,
+    ...(values.paymentAccountId && (values.method === 'CARD' || values.method === 'BANK') ? { paymentAccountId: values.paymentAccountId } : {}),
     ...(reference ? { reference } : {}),
     allocations: [{ billId: bill.id, amount }],
   };

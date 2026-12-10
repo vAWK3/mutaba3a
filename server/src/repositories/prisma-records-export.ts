@@ -19,6 +19,7 @@ import type {
   InboxEntryRecord,
   InstallmentRecord,
   PaymentRecord,
+  PaymentAccountRecord,
   ProfileExportField,
   ProfileExportRecords,
   ProjectRecord,
@@ -45,7 +46,7 @@ type Columns<R> = { [K in keyof R]-?: true };
 const cols = <R>() => <S extends Columns<R>>(select: S & Record<Exclude<keyof S, keyof R>, never>) => select;
 
 const CUSTOMER = cols<CustomerRecord>()({ id: true, organizationId: true, name: true, email: true, phone: true, notes: true, status: true, vatTreatment: true, taxId: true, address: true, documentsPreference: true, archivedAt: true, version: true, createdAt: true, updatedAt: true });
-const PROJECT = cols<ProjectRecord>()({ id: true, organizationId: true, customerId: true, name: true, currency: true, status: true, vatTreatment: true, archivedAt: true, version: true, createdAt: true, updatedAt: true });
+const PROJECT = cols<ProjectRecord>()({ id: true, organizationId: true, customerId: true, name: true, currency: true, status: true, vatTreatment: true, archivedAt: true, startOn: true, endOn: true, notes: true, version: true, createdAt: true, updatedAt: true });
 const EXTERNAL_REFERENCE = cols<ExternalReferenceRecord>()({ id: true, organizationId: true, provider: true, entityType: true, entityId: true, externalId: true, createdAt: true });
 const VAT_RATE = cols<VatRateRecord>()({ id: true, organizationId: true, rateBasisPoints: true, effectiveFrom: true, createdAt: true });
 const AGREEMENT = cols<AgreementRecord>()({
@@ -79,6 +80,8 @@ const PAYMENT = cols<Omit<PaymentRecord, 'statementConfirmId'>>()({
   id: true, organizationId: true, customerId: true, projectId: true, number: true, currency: true, amountMinor: true, allocatedMinor: true, receivedOn: true,
   method: true, reference: true, receiptNumber: true, notes: true, origin: true, status: true, replacesPaymentId: true, reversedAt: true, reversalReason: true, reversalReasonCode: true, captureSource: true,
   notForInvoice: true, createdByUserId: true, requestId: true, version: true, createdAt: true, updatedAt: true, clientRequestKey: true,
+  // MUT-1484: the account the money went into (format 31).
+  paymentAccountId: true,
 });
 // MUT-444 (R14, TD-287): the records file holds the live ledger; `releasedAt` is server-only and released rows stay out.
 // MUT-1015: so is an apply's `clientRequestKey` (a retry marker, not a record).
@@ -105,6 +108,8 @@ const EXPENSE = cols<Omit<ExpenseRecord, 'captureSource' | 'billPaymentId' | 'bi
   vatTreatment: true, vatRateBasisPoints: true, netMinor: true, vatMinor: true,
   // MUT-557
   allocationNumber: true,
+  // MUT-1484: how it was paid and with which card or account (MUT-1468, MUT-1472; format 31).
+  paidWith: true, paymentAccountId: true,
 });
 const EXPENSE_CATEGORY = cols<ExpenseCategoryRecord>()({ id: true, organizationId: true, name: true, color: true, archivedAt: true, version: true, createdAt: true, updatedAt: true });
 // MUT-56: the scan state stays on the server too.
@@ -129,6 +134,11 @@ const VENDOR = cols<VendorRecord>()({
 });
 /** MUT-643: a refund with its sources (the one nested read: a refund is never without them). */
 const REFUND = { id: true, organizationId: true, customerId: true, currency: true, amountMinor: true, refundedOn: true, method: true, reference: true, issuedDocumentId: true, requestId: true, createdByUserId: true, createdAt: true, sources: { select: { paymentId: true, amountMinor: true }, orderBy: { paymentId: 'asc' } } } as unknown as Record<string, true>;
+// MUT-1472: a card or bank account, last 4 digits only; MUT-1606 (ADR-488): the printed account's full transfer details.
+const PAYMENT_ACCOUNT = cols<PaymentAccountRecord>()({
+  id: true, organizationId: true, kind: true, label: true, tail: true, bankCode: true, currency: true, isDefault: true, archivedAt: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
+  bankName: true, branchCode: true, accountNumber: true, holderName: true, iban: true, onDocuments: true,
+});
 const VENDOR_NAME = cols<VendorNameRecord>()({ id: true, organizationId: true, vendorId: true, name: true, nameKey: true, createdAt: true });
 const INBOX_ENTRY = cols<InboxEntryRecord>()({ id: true, userId: true, kind: true, amountMinor: true, currency: true, occurredOn: true, note: true, captureSource: true, version: true, createdAt: true, updatedAt: true });
 
@@ -141,7 +151,7 @@ export const EXPORT_COLUMNS: ReadonlyArray<{ model: string; select: Record<strin
   { model: 'ReceivableCredit', select: CREDIT }, { model: 'FeeProposal', select: FEE_PROPOSAL }, { model: 'Expense', select: EXPENSE },
   { model: 'ExpenseCategory', select: EXPENSE_CATEGORY }, { model: 'ExpenseReceipt', select: EXPENSE_RECEIPT }, { model: 'Conversion', select: CONVERSION },
   { model: 'ExpenseGroup', select: EXPENSE_GROUP }, { model: 'ExpenseGroupOverride', select: GROUP_MARK }, { model: 'InboxEntry', select: INBOX_ENTRY },
-  { model: 'Vendor', select: VENDOR }, { model: 'VendorName', select: VENDOR_NAME },
+  { model: 'Vendor', select: VENDOR }, { model: 'VendorName', select: VENDOR_NAME }, { model: 'PaymentAccount', select: PAYMENT_ACCOUNT },
 ];
 
 /** The rows one Prisma delegate returns for `findMany`: what every id-keyed export read needs from it. */
@@ -174,6 +184,7 @@ function idKeyed(prisma: PrismaClient): { [F in Exclude<ProfileExportField, 'cou
     vendors: { delegate: d(prisma.vendor), select: VENDOR },
     vendorNames: { delegate: d(prisma.vendorName), select: VENDOR_NAME },
     refunds: { delegate: d(prisma.refund), select: REFUND },
+    paymentAccounts: { delegate: d(prisma.paymentAccount), select: PAYMENT_ACCOUNT },
   };
 }
 

@@ -16,12 +16,11 @@ export function isSubmitter(profile: RoleProfile): boolean {
 }
 
 /**
- * DR2: a submitter's nav is Expenses only. MUT-1130 (DR1): Firm is the owner's and the bookkeeper's, on a profile where
- * roles apply; everywhere else the pill is as it was.
+ * DR2: a submitter's nav is Expenses only. MUT-1430: Firm left the pill for the profile chip's sheet (`maySeeFirmPage`).
  */
 export function destinationsFor(profile: RoleProfile): ReadonlyArray<(typeof DESTINATIONS)[number]> {
-  if (isSubmitter(profile)) return DESTINATIONS.filter((d) => d.key === 'spent');
-  return maySeeFirmPage(profile) ? DESTINATIONS : DESTINATIONS.filter((d) => d.key !== 'firm');
+  if (isSubmitter(profile)) return DESTINATIONS.filter((d) => d.key === 'expenses');
+  return DESTINATIONS;
 }
 
 /** MUT-1130: the Firm page (Members) is for an owner, and read-only for a bookkeeper. The server's role, never a list here. */

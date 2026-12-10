@@ -47,11 +47,28 @@ export function ownsProfile(organization: Pick<Organization, 'ownerUserId' | 'pe
 }
 
 /**
+ * MUT-1260: whether `userId` may issue documents (and cancel a payment request) on the profile: its owners and a
+ * BOOKKEEPER member. FIRM_ROLE_MATRIX's `issuing` row says owners and bookkeepers issue
+ * (Basel, 2026-11-29) and a submitter never does. Profile settings stay behind `ownsProfile`.
+ */
+export function canIssueOn(organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'memberSyncAt'>, userId: string, role: MembershipRole | null): boolean {
+  return ownsProfile(organization, userId, role) || role === 'BOOKKEEPER';
+}
+
+/**
  * MUT-721 (ADR-367 d6): whether an organization may be connected to Malafat. The one place that reads it, so MUT-963
  * (business and firm unified) changes this alone: today only an organization with no profile type, a firm.
  */
 export function canConnectToMalafat(organization: Pick<Organization, 'profileType' | 'personalOwnerUserId'>): boolean {
   return profileTypeOf(organization) === null;
+}
+
+/**
+ * A business profile: not a person's Personal profile (a firm, an owned Business profile, an operator's firm). Bills
+ * (MUT-1448) and the Books check's VAT rules (R4, R7) read it.
+ */
+export function isBusinessProfile(organization: Pick<Organization, 'personalOwnerUserId' | 'profileType'>): boolean {
+  return organization.personalOwnerUserId === null && organization.profileType !== 'PERSONAL';
 }
 
 /** MUT-594: a firm whose members Malafat syncs: they are read-only in MTB3A, and partners own it. */
@@ -160,6 +177,17 @@ export function issuesElsewhereWrite(
   const value = cleared ? false : asked;
   if (value === undefined) return { value, change: null };
   return { value, change: value === from ? null : { from, to: value, reason: cleared && asked === undefined ? 'type_changed' : 'owner' } };
+}
+
+/**
+ * MUT-1606 (ADR-488 d6): what an owned-profile write does to "customers pay by transfer". `refuse` when it asks for an
+ * answer on a profile that is not, or would not stay, BUSINESS (the CHECK would refuse it); otherwise the value to write
+ * (undefined = leave it, null = not asked). A change to PERSONAL clears it.
+ */
+export function payByTransferWrite(current: Pick<Organization, 'customersPayByTransfer'>, nextType: ProfileType | null, asked: boolean | null | undefined): 'refuse' | boolean | null | undefined {
+  if (typeof asked === 'boolean' && nextType !== 'BUSINESS') return 'refuse';
+  if (nextType !== 'BUSINESS') return (current.customersPayByTransfer ?? null) !== null || asked === null ? null : undefined;
+  return asked;
 }
 
 /** The rows `organizations.updateOwned` writes in its own transaction (qa-reconcile D3/D4). */

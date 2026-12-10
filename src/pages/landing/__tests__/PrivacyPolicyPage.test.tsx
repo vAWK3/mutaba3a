@@ -322,7 +322,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     const sharing = headings.indexOf('Who else handles your data');
     expect(headings.slice(sharing + 1, sharing + 3)).toEqual(['Sharing with your accountant', 'Share links']);
-    expect(document.querySelector('main')?.textContent).toContain('Last updated December 7, 2026');
+    expect(document.querySelector('main')?.textContent).toContain('Last updated December 10, 2026');
   });
 
   it('says what an accountant reads, for how long an invite works, that they change nothing, and who ends it', () => {
@@ -374,7 +374,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     expect(links).toContain('بعد مرور 30 يومًا على انتهاء الرابط، نحذف سجلات أجهزته');
     expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('رابط مشاركة ورمزه');
     expect(sectionOf('إحصاءات استخدام مجهولة')).toContain('صفحتا روابط المشاركة ودعوات المحاسبين');
-    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 7 كانون الأول 2026');
+    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 10 كانون الأول 2026');
   });
 });
 
@@ -595,7 +595,7 @@ describe('PrivacyPolicyPage moments and product news (MUT-1234)', () => {
       expect(hostedOf()).toContain('europe-west1 region (Belgium)');
       expect(hostedOf()).not.toContain('me-west1');
       expect(hostedOf()).not.toContain('il-central-1');
-      expect(document.querySelector('main')?.textContent).toContain('Last updated December 7, 2026');
+      expect(document.querySelector('main')?.textContent).toContain('Last updated December 10, 2026');
     });
 
     it('names me-west1, the weekly AWS copy in Tel Aviv and receipt AI by Anthropic (off by default), and never europe-west1, once staged (en)', () => {
@@ -621,5 +621,32 @@ describe('PrivacyPolicyPage moments and product news (MUT-1234)', () => {
       expect(hosted).not.toContain('europe-west1');
       expect(document.documentElement.dir).toBe('rtl');
     });
+  });
+});
+
+/** MUT-1238 (support desk): what we keep when you write to support, for how long, and that it goes with the account. */
+describe('PrivacyPolicyPage writing to support (MUT-1238)', () => {
+  const sectionOf = (name: string) => screen.getByRole('heading', { level: 2, name }).parentElement?.textContent ?? '';
+
+  it('follows the moments section and gives the thread, screenshot and account-deletion terms (en)', () => {
+    renderPage('en');
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings[headings.indexOf('How we time tips and notices') + 1]).toBe('Writing to support');
+    const support = sectionOf('Writing to support');
+    expect(support).toContain('24 months after its last message');
+    expect(support).not.toMatch(/screenshot/i);
+    expect(support).toContain('When your account is deleted, your threads are deleted with it');
+    expect(support).toContain('holds no amount, name or document');
+    expect(support).toContain("Anthropic's AI model");
+    expect(support).toContain('your documents are never sent');
+  });
+
+  it('says the same in Arabic', () => {
+    renderPage('ar');
+    const support = sectionOf('عند مراسلة الدعم');
+    expect(support).toContain('24 شهرًا');
+    expect(support).not.toContain('لقطة');
+    expect(support).toContain('عند حذف حسابك');
+    expect(support).toContain('Anthropic');
   });
 });

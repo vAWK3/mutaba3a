@@ -27,6 +27,8 @@ export interface PortalReporter {
   /** A crash an error boundary or the router caught. */
   reportBoundary: (error: unknown, componentStack?: string) => void;
   setUser: (id: string | null) => void;
+  /** MUT-1384 (AC5): the id of the last event sent, for a support question; null before any. */
+  lastEventId: () => string | null;
   stop: () => void;
 }
 
@@ -116,6 +118,7 @@ export function startPortalSentry(hooks: PortalSentryHooks, config: PortalSentry
     setUser: (id) => {
       if (!stopped) Sentry.setUser(id ? { id } : null);
     },
+    lastEventId: () => (stopped ? null : (Sentry.lastEventId() ?? null)),
     stop: () => {
       stopped = true;
       Sentry.setUser(null);

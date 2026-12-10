@@ -105,6 +105,8 @@ export const SUBMITTER_OWN_WRITES: ReadonlySet<string> = new Set([
   'expenses.create',
   'expenses.update',
   'expenses.softDelete',
+  /** MUT-1468: how their own expense was paid. */
+  'expenses.setPaidWith',
   'expenseCategories.seed',
   /** MUT-964 (Basel, 2026-11-30): every role that can open a firm's expenses adds, renames, archives and restores categories. */
   'expenseCategories.create',
@@ -121,6 +123,8 @@ export const SUBMITTER_OWN_WRITES: ReadonlySet<string> = new Set([
   'expenseReceipts.refile',
   'expenseReceipts.completeOnExpense',
   'inboxEntries.fileAsExpense',
+  /** MUT-1456: their own expenses onto a project with no customer (the route checks both). */
+  'projects.setEntries',
 ]);
 
 /** O7: every other `{ write: 'expenses' }` method: the firm's tagging data (groups, vendors; categories are open to every role since MUT-964) and moves out of the firm. */
@@ -157,6 +161,10 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'bankStatementReads.confirm',
   'bankStatementReads.undoConfirm',
   'bankStatementReads.fileRemoved',
+  /** MUT-1472 (Basel, 2026-12-08): a submitter picks a card or bank account but never adds or changes one. */
+  'paymentAccounts.create',
+  'paymentAccounts.update',
+  'bankStatementReads.setPaymentAccount',
 ]);
 
 type MethodAccessLike = 'read' | 'control' | 'operator' | 'sessionOnly' | 'provision' | { read: Domain } | { write: Domain };
@@ -196,6 +204,9 @@ export function ownRowsView(userId: string): (repo: string, method: string, args
       case 'expenses.countsByCategory':
         return merged(1, own);
       case 'expenses.getById':
+        return merged(2, own);
+      // MUT-1472: a submitter's "As last time" is from their own expenses.
+      case 'expenses.lastPaymentForVendor':
         return merged(2, own);
       case 'expenses.update':
         return merged(5, own);
