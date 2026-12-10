@@ -7399,23 +7399,26 @@ export const IssueDocumentRequestSchema = z
     notes: z.string().max(1000).nullable().optional(),
     transfer: z
       .object({
-        paymentAccountId: uuid.openapi({ description: 'A live BANK account of the profile.' }),
+        paymentAccountId: uuid.optional().openapi({ description: 'A live BANK account of the profile. Left out: `details` name the account for this document alone (MUT-1620).' }),
         iban: z.boolean().optional().openapi({ description: 'Print the IBAN too. Omitted: yes on an English document, when the account has one.' }),
         details: z
           .object({
+            bankCode: z.string().max(8).nullable().optional(),
+            bankName: z.string().max(200).nullable().optional(),
             branchCode: z.string().max(10).nullable().optional(),
             accountNumber: z.string().max(40).nullable().optional(),
             holderName: z.string().max(80).nullable().optional(),
             iban: z.string().max(50).nullable().optional(),
           })
           .optional()
-          .openapi({ description: 'For an account that is not the one printed on invoices: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. The number must end with the account\'s last 4 digits.' }),
+          .openapi({ description: 'For an account that is not the one printed on invoices, or for no saved account: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. With `paymentAccountId` the number must end with that account\'s last 4 digits and a bank named here must be the account\'s; without it a bank (`bankCode` or `bankName`) and the account number are required. Never saved, logged or audited. Since 1.349.0-mut1620.' }),
       })
+      .refine((value) => value.paymentAccountId !== undefined || value.details !== undefined, { message: 'name an account or type its details', path: ['paymentAccountId'] })
       .nullable()
       .optional()
       .openapi({
         description:
-          'MUT-1607 (ADR-488, BUSINESS_DETAILS; 422 VALIDATION_FAILED reason FEATURE_OFF while off): the account this tax invoice or payment request asks to be paid into. Omitted: the profile\'s printed account when its customers pay by transfer (older clients land here); null: none. Frozen on the document at issue (`issuer.transfer`). 422 reason TRANSFER_ACCOUNT_INVALID (not a live bank account of the profile, or no details), TRANSFER_DETAILS_REQUIRED, DETAILS_NOT_NEEDED, TRANSFER_NOT_FOR_TYPE (any other type, receipts included), and the bank-detail checks (BANK_DETAILS_INVALID, IBAN_INVALID, IBAN_MISMATCH, TAIL_MISMATCH, never echoing a value). Since 1.345.0-mut1607.',
+          'MUT-1607 (ADR-488, BUSINESS_DETAILS; 422 VALIDATION_FAILED reason FEATURE_OFF while off): the account this tax invoice or payment request asks to be paid into. Omitted: the profile\'s printed account when its customers pay by transfer (older clients land here); null: none. Frozen on the document at issue (`issuer.transfer`). 422 reason TRANSFER_ACCOUNT_INVALID (not a live bank account of the profile, or no details), TRANSFER_DETAILS_REQUIRED, DETAILS_NOT_NEEDED, TRANSFER_NOT_FOR_TYPE (any other type, receipts included), and the bank-detail checks (BANK_DETAILS_INVALID, IBAN_INVALID, IBAN_MISMATCH, TAIL_MISMATCH, never echoing a value). MUT-1620: `details` alone (no saved account) types one invoice\'s account. Since 1.345.0-mut1607.',
       }),
     withoutAllocation: z
       .object({ heldKey: z.string().min(8).max(128) })

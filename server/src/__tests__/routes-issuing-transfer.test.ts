@@ -93,6 +93,43 @@ describe('the transfer details on an issued document (MUT-1607)', () => {
     expect(await w.reason(await w.issue(w.invoice({ documentDate: '2026-11-06', transfer: { paymentAccountId: (await printedOf(w)).id, details: TYPED } })))).toEqual({ status: 422, reason: 'DETAILS_NOT_NEEDED' });
   });
 
+  it('MUT-1620: details typed for one invoice need no saved account: a bank code or a bank name, frozen on the document and written nowhere else', async () => {
+    const w = await world();
+    const before = JSON.stringify(await w.accounts());
+    const byCode = await w.issued(w.invoice({ transfer: { details: { bankCode: '10', ...TYPED } } }));
+    expect(byCode.issuer.transfer).toEqual({ bankCode: '10', bankName: null, branchCode: '800', accountNumber: '9984455', holderName: 'Rana Saleh', iban: null });
+    const byName = await w.issued(w.invoice({ documentDate: '2026-11-06', transfer: { details: { bankName: 'Bank of Palestine', branchCode: '1234', accountNumber: '123456789012', holderName: 'Rana Saleh' } } }));
+    expect(byName.issuer.transfer).toMatchObject({ bankCode: null, bankName: 'Bank of Palestine', accountNumber: '123456789012' });
+    expect(JSON.stringify(await w.accounts())).toBe(before);
+    const request = await w.issued({ ...w.invoice({ documentDate: '2026-11-06', transfer: { details: { bankCode: '11', ...TYPED } } }), docType: 'PAYMENT_REQUEST' });
+    expect(request.issuer.transfer).toMatchObject({ bankCode: '11', accountNumber: '9984455' });
+  });
+
+  it('MUT-1620: typed details need a bank and an account number, pass the account checks, and refuse what the type or the flag refuses', async () => {
+    const w = await world();
+    const refused = async (transfer: unknown) => w.reason(await w.issue(w.invoice({ documentDate: '2026-11-08', transfer })));
+    expect(await refused({ details: TYPED })).toEqual({ status: 422, reason: 'TRANSFER_DETAILS_REQUIRED' });
+    expect(await refused({ details: { bankCode: '10', branchCode: '800', holderName: 'Rana' } })).toEqual({ status: 422, reason: 'TRANSFER_DETAILS_REQUIRED' });
+    expect(await refused({ details: { bankCode: '10', ...TYPED, accountNumber: '12ab' } })).toEqual({ status: 422, reason: 'BANK_DETAILS_INVALID' });
+    expect(await refused({ details: { bankCode: '10', ...TYPED, iban: 'IL12' } })).toEqual({ status: 422, reason: 'IBAN_INVALID' });
+    expect(await refused({ details: { bankCode: '10', ...TYPED, iban: IL_IBAN } })).toEqual({ status: 422, reason: 'IBAN_MISMATCH' });
+    expect(await refused({ details: { bankCode: 'xx', ...TYPED } })).toEqual({ status: 422, reason: 'BANK_DETAILS_INVALID' });
+    expect((await w.issue(w.invoice({ transfer: {} }))).status).toBe(422);
+    const receipt = { docType: 'RECEIPT', documentDate: '2026-11-05', currency: 'ILS', language: 'en', payment: { method: 'BANK', receivedOn: '2026-11-05' }, lines: [{ description: 'Payment', kind: 'SERVICE', quantity: '1', unitPrice: '500.00' }] };
+    expect(await w.reason(await w.issue({ ...receipt, transfer: { details: { bankCode: '10', ...TYPED } } }))).toEqual({ status: 422, reason: 'TRANSFER_NOT_FOR_TYPE' });
+    const off = await world(false);
+    expect(await off.reason(await off.issue(off.invoice({ transfer: { details: { bankCode: '10', ...TYPED } } })))).toEqual({ status: 422, reason: 'FEATURE_OFF' });
+  });
+
+  it('MUT-1620: with an account id, a typed bank that is not the account’s is BANK_DETAILS_INVALID; the account’s own bank may be repeated', async () => {
+    const w = await world();
+    const other = await w.addAccount({ kind: 'BANK', bankCode: '10', tail: OTHER_TAIL });
+    expect(await w.reason(await w.issue(w.invoice({ transfer: { paymentAccountId: other.id, details: { bankCode: '12', ...TYPED } } })))).toEqual({ status: 422, reason: 'BANK_DETAILS_INVALID' });
+    expect(await w.reason(await w.issue(w.invoice({ transfer: { paymentAccountId: other.id, details: { bankName: 'Other', ...TYPED } } })))).toEqual({ status: 422, reason: 'BANK_DETAILS_INVALID' });
+    const doc = await w.issued(w.invoice({ transfer: { paymentAccountId: other.id, details: { bankCode: '10', ...TYPED } } }));
+    expect(doc.issuer.transfer).toMatchObject({ bankCode: '10', accountNumber: '9984455' });
+  });
+
   it('an account that is a card, archived or not the profile’s is TRANSFER_ACCOUNT_INVALID; a receipt and every other type refuse transfer', async () => {
     const w = await world();
     const card = await w.addAccount({ kind: 'CARD', tail: '1111' });
@@ -157,6 +194,14 @@ describe('the transfer details on an issued document (MUT-1607)', () => {
     await w.issue(w.invoice({ documentDate: '2026-11-06', transfer: { paymentAccountId: other.id, details: { ...TYPED, accountNumber: '9981111' } } }));
     const all = w.logs.join('\n');
     for (const secret of ['284417', '9984455', '9981111', IL_IBAN]) expect(all).not.toContain(secret);
+  });
+
+  it('MUT-1620: never logs typed details of an invoice with no saved account, nor stores them as an audit value', async () => {
+    const w = await world();
+    await w.issued(w.invoice({ transfer: { details: { bankName: 'Bank of Palestine', branchCode: '1234', accountNumber: '123456789012', holderName: 'Rana Saleh', iban: 'PS92PALS000000000400123456702' } } }));
+    await w.issue(w.invoice({ documentDate: '2026-11-06', transfer: { details: { bankCode: '10', branchCode: '800', accountNumber: '77665544', holderName: 'Rana Saleh', iban: 'IL12' } } }));
+    const all = w.logs.join('\n');
+    for (const secret of ['123456789012', '77665544', 'PS92PALS000000000400123456702']) expect(all).not.toContain(secret);
   });
 });
 

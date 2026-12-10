@@ -3,6 +3,18 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — The rewritten privacy policy and terms are published: terms 2026-12-07, everyone accepts again (MUT-732, epic MUT-566, ADR-468), website + server
+**Why:** Basel approved publishing them with the lawyer's answers; publishing them comes before filing MUT-567 with the Tax Authority.
+- **Terms 2026-12-07** (`src/content/legal/terms/2026-12-07.{en,ar}.json`): the 2026-11-25 rewrite with every lawyer note resolved: Israeli law and Jerusalem courts, the card-trial reminder emails promised (3 days before, on the day before the charge, after it), no software house named. `server/src/legal.ts` `CURRENT_TERMS` and `scripts/__tests__/legal-terms.test.ts` carry its fingerprints.
+- **Privacy policy:** the rewrite's sections (who is responsible, law and purposes, local mode, issued documents, connected apps, data outside Israel, security, pilot sessions, cookies, retention, your rights) merged with the sections that went live after it (receipts by email, reminders, moments, the FCM line, the product-news mail). Barmajiyat Ltd is the promotional mail's sender. "Information stored outside Israel" is staged like where-records-live (`abroad` / `abroadIsrael`, `STAGED_FOR_ISRAEL` in `PrivacyPolicyPage.tsx`). Last updated December 10, 2026, the merge date (the staged Israel date too; the cutover release resets it); main's support-desk section (MUT-1238) kept after moments.
+- `docs/legal/drafts/{terms,privacy-policy}-2026-11-25.*.json` removed (published); the other drafts there stay.
+- **Tests:** `PrivacyPolicyPage` (MUT-732 block, wording pins moved), `TermsPage`, `legal-terms` (new frozen row; the drafts guard now checks nothing is left behind). QA: `web.legal` reads the new version.
+
+## 2026-12-10 — Transfer details typed for one invoice with no saved account (MUT-1620)
+**Why:** MUT-1607 already took typed details for another saved account (bf6b7ba8a); the gap was an invoice-only account with no saved row (Add with Save for next off, a similar document whose source account is gone) and a bank typed or named with the details. API 1.349.0-mut1620.
+- `transfer: { details }` without `paymentAccountId`: `bankCode` (1-3 digits) or `bankName`, branch, number, holder, IBAN, checked as an account write (`BANK_DETAILS_INVALID`, `IBAN_INVALID`, `IBAN_MISMATCH`, `TRANSFER_DETAILS_REQUIRED`); frozen in `issuer.transfer`, written nowhere else. With an account id a typed bank must be the account's own (`BANK_DETAILS_INVALID`). `transfer: {}` is a 422. `branchCode` was already in the log redaction list.
+- Files: `server/src/issuing/transfer.ts`, `server/src/schemas.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `server/src/__tests__/routes-issuing-transfer.test.ts`.
+
 ## 2026-12-10 — Send an issued document to a customer by email, server (MUT-1435, flag DOCUMENT_SEND)
 **Why:** a business owner sends an issued document to the customer in one call, recorded on the document and covered by the customer's digital-document consent (MUT-1184).
 - `POST /v1/issued-documents/{id}/send` `{ channel: EMAIL, to, consent?, saveToCustomer? }` (Idempotency-Key, owners and bookkeepers who may issue, 60 an hour per profile): records the SEND copy, mails `issued-document` (the document's language, reply-to the issuer, subject = type + number + business, no amount, a 30-day signed link, no attachment). No consent: 409 `DIGITAL_CONSENT_REQUIRED`, nothing recorded or sent. Mail failure: copy kept as FAILED, 502 `SEND_FAILED`, the same key resends (and never sends twice once it went out). Metered `DOCUMENT_SENT_EMAIL`, no cap.
