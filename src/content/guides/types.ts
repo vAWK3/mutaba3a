@@ -3,6 +3,8 @@
  * website's help pages (MUT-678) and the phone (MUT-677), so it is plain JSON: no code, no i18n keys, copy inline.
  */
 
+import type { HelpFeature } from './features';
+
 /** Where a guide is shown: the portal's drawer, the phone app, the public website's help pages. */
 export type GuideSurface = 'portal' | 'phone' | 'web';
 
@@ -23,12 +25,16 @@ export interface GuideSource {
   /** https only: a guide never links to a page that can run script or downgrade the connection. */
   url: string;
   label: LocalizedText;
+  /** ISO date (`YYYY-MM-DD`) a person last checked the page against this guide. Required for a Tax Authority (gov.il) page: no rule shows without its source and review date (MUT-1243). */
+  reviewedAt?: string;
 }
 
 export interface Guide {
   /** The file's name without `.json`: the `?guide=` value and the analytics value. */
   id: string;
   surfaces: GuideSurface[];
+  /** The features this guide explains: what the portal's "?" Help drawer lists for a page or a drawer (MUT-1243). */
+  features?: HelpFeature[];
   title: LocalizedText;
   lead: LocalizedText;
   hero: string;

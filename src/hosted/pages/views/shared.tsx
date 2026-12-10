@@ -3,7 +3,9 @@ import type { ReactNode, Ref } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Badge, type BadgeVariant } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import type { HelpFeature } from '../../../content/guides/features';
 import { useT } from '../../../lib/i18n/core';
+import { HelpButton } from '../../help/HelpButton';
 import { useProfile } from '../../session/me';
 import { destinationPath, type Destination } from '../../shell/destinations';
 
@@ -51,9 +53,11 @@ interface PageHeaderProps {
   headingRef?: Ref<HTMLHeadingElement>;
   /** A page one level in links back to where it sits (MUT-424 E5: Receivables → Owed; a client → All clients). */
   back?: { to: string; label: string; search?: Record<string, unknown> };
+  /** MUT-1243: this page's "?": Help for the feature, on the head's trailing edge. */
+  help?: HelpFeature;
 }
 
-export function PageHeader({ title, children, headingRef, back }: PageHeaderProps) {
+export function PageHeader({ title, children, headingRef, back, help }: PageHeaderProps) {
   return (
     <header className="hp-page-header">
       {back && (
@@ -66,6 +70,7 @@ export function PageHeader({ title, children, headingRef, back }: PageHeaderProp
         {title}
       </h1>
       {children}
+      {help && <HelpButton feature={help} place="page" />}
     </header>
   );
 }

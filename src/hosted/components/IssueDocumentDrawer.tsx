@@ -346,6 +346,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
 
   return (
     <Drawer
+      help="issue-document"
       title={t('hosted.issue.title')}
       onClose={onClose}
       closeLabel={t('common.close')}

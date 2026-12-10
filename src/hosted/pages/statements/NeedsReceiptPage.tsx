@@ -45,7 +45,7 @@ export function NeedsReceiptPage({ search = {}, setSearch = () => undefined }: N
   const { t } = useLanguage();
   return (
     <>
-      <PageHeader title={t('hosted.destinations.expenses')} />
+      <PageHeader help="needs-receipt" title={t('hosted.destinations.expenses')} />
       <ExpensesNav active={'needs'} />
       <NeedsBody search={search} setSearch={setSearch} />
     </>

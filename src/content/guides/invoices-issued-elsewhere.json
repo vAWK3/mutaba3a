@@ -4,6 +4,10 @@
     "portal",
     "web"
   ],
+  "features": [
+    "income",
+    "documents"
+  ],
   "title": {
     "ar": "فواتير أصدرتها في نظام آخر",
     "en": "Invoices issued in another system",

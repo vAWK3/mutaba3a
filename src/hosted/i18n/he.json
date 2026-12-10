@@ -7141,7 +7141,8 @@
           "version": "גרסה",
           "error": "שגיאה",
           "guide": "מדריך",
-          "language": "שפה"
+          "language": "שפה",
+          "feature": "תכונה"
         }
       },
       "received": {
@@ -7337,6 +7338,33 @@
     "pdfPages": {
       "failed": "ה-PDF לא נטען.",
       "retry": "ניסיון חוזר"
+    },
+    "help": {
+      "title": "עזרה",
+      "open": "עזרה",
+      "search": "חיפוש במדריכים",
+      "ask": "בקשת עזרה",
+      "feature": {
+        "home": "בית",
+        "income": "הכנסות",
+        "expenses": "הוצאות",
+        "customers": "לקוחות",
+        "customer": "לקוח",
+        "reports": "דוחות",
+        "owed": "חובות",
+        "documents": "מסמכים",
+        "bills": "חשבוניות ספק",
+        "needs-receipt": "ללא קבלה",
+        "statements": "דפי חשבון",
+        "client-books": "ספרי לקוחות",
+        "projects": "פרויקטים",
+        "income-drawer": "הכנסה",
+        "expense-drawer": "הוצאה",
+        "customer-drawer": "לקוח",
+        "issue-document": "הפקת מסמך",
+        "bill-payment": "חשבונית ספק",
+        "settings": "הגדרות"
+      }
     }
   }
 }

@@ -1,3 +1,4 @@
+import { isHelpFeature } from './features';
 import type { Guide, GuideSurface } from './types';
 
 export type { Guide, GuideSource, GuideStep, GuideSurface, LocalizedText } from './types';
@@ -14,9 +15,9 @@ export type ParseResult = { ok: true; guide: Guide } | { ok: false; problems: st
 export const GUIDE_ID_SHAPE = /^[a-z0-9-]{1,40}$/;
 
 const SURFACES: readonly GuideSurface[] = ['portal', 'phone', 'web'];
-const GUIDE_KEYS = ['id', 'surfaces', 'title', 'lead', 'hero', 'steps', 'note', 'ifStuck', 'source', 'availability'];
+const GUIDE_KEYS = ['id', 'surfaces', 'features', 'title', 'lead', 'hero', 'steps', 'note', 'ifStuck', 'source', 'availability'];
 const STEP_KEYS = ['text', 'scene'];
-const SOURCE_KEYS = ['url', 'label'];
+const SOURCE_KEYS = ['url', 'label', 'reviewedAt'];
 const TEXT_KEYS = ['ar', 'en', 'he'];
 
 type Raw = Record<string, unknown>;
@@ -56,10 +57,26 @@ function isHttps(url: unknown): boolean {
   }
 }
 
+const isIsoDate = (value: unknown): boolean => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+
+/** A Tax Authority rule is cited from gov.il: such a source must say when it was last checked (MUT-1243 AC6). */
+function isTaxAuthorityUrl(url: unknown): boolean {
+  if (!isHttps(url)) return false;
+  const host = new URL(url as string).hostname;
+  return host === 'gov.il' || host.endsWith('.gov.il');
+}
+
+function featureProblems(raw: unknown): string[] {
+  if (!Array.isArray(raw) || raw.length === 0) return ['features: needs at least one feature, or leave the key out'];
+  return raw.filter((f) => !isHelpFeature(f)).map((f) => `features: "${String(f)}" is not in HELP_FEATURES`);
+}
+
 function sourceProblems(raw: unknown): string[] {
   if (!isObject(raw)) return ['source: needs { url, label }'];
   const problems = [...unknownKeys('source', raw, SOURCE_KEYS), ...textProblems('source.label', raw.label)];
   if (!isHttps(raw.url)) problems.push('source: url must be an https link');
+  if (raw.reviewedAt !== undefined && !isIsoDate(raw.reviewedAt)) problems.push('source: reviewedAt must be a YYYY-MM-DD date');
+  else if (raw.reviewedAt === undefined && isTaxAuthorityUrl(raw.url)) problems.push('source: a Tax Authority page needs reviewedAt (the date it was last checked)');
   return problems;
 }
 
@@ -95,6 +112,7 @@ function problemsOf(raw: unknown, fileId: string): string[] {
   problems.push(...surfaceProblems(raw.surfaces), ...textProblems('title', raw.title), ...textProblems('lead', raw.lead), ...sceneProblems('hero', raw.hero));
   if (!Array.isArray(raw.steps) || raw.steps.length === 0) problems.push('steps: needs at least one step');
   else raw.steps.forEach((step, i) => problems.push(...stepProblems(`steps[${i}]`, step)));
+  if (raw.features !== undefined) problems.push(...featureProblems(raw.features));
   if (raw.note !== undefined) problems.push(...textProblems('note', raw.note));
   if (raw.ifStuck !== undefined) problems.push(...textProblems('ifStuck', raw.ifStuck));
   if (raw.source !== undefined) problems.push(...sourceProblems(raw.source));

@@ -7548,7 +7548,8 @@
           "version": "رقم الإصدار",
           "error": "الخطأ",
           "guide": "الدليل",
-          "language": "اللغة"
+          "language": "اللغة",
+          "feature": "الميزة"
         }
       },
       "received": {
@@ -7744,6 +7745,33 @@
     "pdfPages": {
       "failed": "تعذّر تحميل الملف.",
       "retry": "إعادة المحاولة"
+    },
+    "help": {
+      "title": "مساعدة",
+      "open": "مساعدة",
+      "search": "ابحث في الأدلة",
+      "ask": "اطلب المساعدة",
+      "feature": {
+        "home": "الرئيسية",
+        "income": "الدخل",
+        "expenses": "المصروفات",
+        "customers": "الزبائن",
+        "customer": "الزبون",
+        "reports": "التقارير",
+        "owed": "المستحقات",
+        "documents": "المستندات",
+        "bills": "الفواتير",
+        "needs-receipt": "بلا إيصال",
+        "statements": "الكشوفات",
+        "client-books": "دفاتر العملاء",
+        "projects": "المشاريع",
+        "income-drawer": "الدخل",
+        "expense-drawer": "المصروف",
+        "customer-drawer": "الزبون",
+        "issue-document": "إصدار مستند",
+        "bill-payment": "الفاتورة",
+        "settings": "الإعدادات"
+      }
     }
   }
 }

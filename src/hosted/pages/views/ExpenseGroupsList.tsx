@@ -65,7 +65,7 @@ export function ExpenseGroupsList({ search, setSearch }: ExpenseGroupsListProps)
 
   return (
     <>
-      <PageHeader title={t('hosted.destinations.expenses')}>{newButton}</PageHeader>
+      <PageHeader help="expenses" title={t('hosted.destinations.expenses')}>{newButton}</PageHeader>
       <ExpensesNav active={null} />
       <QueryView
         queries={[groups]}

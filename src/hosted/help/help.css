@@ -1,0 +1,18 @@
+/* MUT-1243: the "?" button and the Help drawer. */
+.hp-help-button { display: inline-flex; align-items: center; justify-content: center; inline-size: 44px; block-size: 44px; padding: 0; background: none; border: 0; border-radius: var(--radius-md); color: var(--muted); cursor: pointer; }
+.hp-help-button:hover { background: var(--surface-hover); color: var(--text); }
+.hp-help-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* In a page head the button holds the trailing edge, in a gutter the head reserves, so actions never sit under it. */
+.hp-page-header:has(> .hp-help-button-page) { position: relative; padding-inline-end: 52px; }
+.hp-help-button-page { position: absolute; inset-block-start: calc(-1 * var(--space-2)); inset-inline-end: 0; }
+.hp-help-button-drawer { margin-inline-start: auto; margin-inline-end: var(--space-1); }
+
+.hp-help { display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-help-search-input { inline-size: 100%; min-block-size: 44px; padding: 0 var(--space-3); font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.hp-help-search-input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-help-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.hp-help-rows > li + li { border-block-start: 1px solid var(--border); }
+.hp-help-row { display: flex; align-items: center; gap: var(--space-3); inline-size: 100%; min-block-size: 52px; padding: var(--space-2) 0; font: inherit; font-weight: var(--weight-medium); color: var(--text); background: none; border: 0; text-align: start; text-decoration: none; cursor: pointer; }
+.hp-help-row:hover { color: var(--accent-text); }
+.hp-help-row:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
+.hp-help-row svg { flex: none; color: var(--muted); }

@@ -77,7 +77,7 @@ function ApprovalQueue({ profile }: { profile: HostedProfile }) {
 
   return (
     <>
-      <PageHeader title={t('hosted.destinations.expenses')} headingRef={heading} />
+      <PageHeader help="expenses" title={t('hosted.destinations.expenses')} headingRef={heading} />
       <ExpensesNav active={null} />
       <p className="sr-only" role="status" aria-live="polite">
         {announce}

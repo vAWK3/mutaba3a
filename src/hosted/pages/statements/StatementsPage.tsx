@@ -31,7 +31,7 @@ export function StatementsPage() {
   const { availability } = useStatementsAvailability(profile.id);
   return (
     <>
-      <PageHeader title={t('hosted.destinations.expenses')} />
+      <PageHeader help="statements" title={t('hosted.destinations.expenses')} />
       <ExpensesNav active={null} />
       {availability === 'checking' && <Skeleton rows={SKELETON_ROWS} />}
       {availability === 'off' && <Empty title={t('hosted.receipts.unavailable.title')} />}

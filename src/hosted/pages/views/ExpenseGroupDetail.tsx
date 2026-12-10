@@ -324,7 +324,7 @@ function GroupBody({ group, summary: served, members: servedMembers, today, sear
 
   return (
     <>
-      <PageHeader title={group.name} headingRef={headingRef}>
+      <PageHeader help="expenses" title={group.name} headingRef={headingRef}>
         {actions}
       </PageHeader>
       <p className="hp-group-meta-line">

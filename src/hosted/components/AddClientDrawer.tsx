@@ -33,7 +33,7 @@ export function AddClientDrawer({ profileId, onClose }: { profileId: string; onC
   }
 
   return (
-    <Drawer title={t('hosted.getStarted.addClientTitle')} onClose={onClose} closeLabel={t('hosted.getStarted.close')}
+    <Drawer help="customer-drawer" title={t('hosted.getStarted.addClientTitle')} onClose={onClose} closeLabel={t('hosted.getStarted.close')}
       footer={
         <button type="submit" form={`${ids}-form`} className="btn btn-primary btn-md" disabled={createCustomer.isPending}>
           {t('hosted.getStarted.add')}

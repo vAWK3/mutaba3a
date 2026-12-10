@@ -72,7 +72,7 @@ export function ClientsPage({ filters, setFilters }: { filters: ClientsFilters; 
 
   return (
     <>
-      <PageHeader title={t('hosted.clients.title')}>
+      <PageHeader help="customers" title={t('hosted.clients.title')}>
         <div className="hp-search" ref={searchBox}>
           <SearchInput value={filters.q ?? ''} onChange={(q) => setFilters({ ...filters, q: q || undefined })} placeholder={t('hosted.clients.search')} />
         </div>

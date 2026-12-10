@@ -259,6 +259,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
 
   return (
     <Drawer
+      help="income-drawer"
       title={t('hosted.income.drawerTitle')}
       onClose={onClose}
       closeLabel={t('common.close')}

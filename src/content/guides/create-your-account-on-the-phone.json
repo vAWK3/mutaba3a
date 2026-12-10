@@ -1,6 +1,9 @@
 {
   "id": "create-your-account-on-the-phone",
   "surfaces": ["web"],
+  "features": [
+    "home"
+  ],
   "title": { "ar": "إنشاء حساب من الهاتف", "en": "Create your account on the phone" },
   "lead": { "ar": "أنشئ حسابك من التطبيق نفسه وابدأ بما تريد أن تتابعه.", "en": "Create your account in the app and start with what you want to track." },
   "hero": "guide-signup-hero",
