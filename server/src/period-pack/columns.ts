@@ -75,6 +75,7 @@ export const SUMMARY_LABELS = {
   from: { en: 'From', ar: 'من', he: 'מתאריך' },
   to: { en: 'To', ar: 'إلى', he: 'עד תאריך' },
   generatedAt: { en: 'Generated at', ar: 'أُنشئ في', he: 'הופק ב' },
+  activity: { en: 'Line of business', ar: 'مجال العمل', he: 'תחום פעילות' },
   firstRecord: { en: 'First record', ar: 'أول قيد', he: 'רשומה ראשונה' },
 } as const satisfies Record<string, Words>;
 
@@ -169,6 +170,12 @@ export const SOURCE_LABELS = {
   CAPTURE: { en: 'MTB3A', ar: 'متابعة', he: 'MTB3A' },
   INTEGRATION: { en: 'Malafat', ar: 'Malafat', he: 'Malafat' },
   ISSUED_DOCUMENT: { en: 'Issued document', ar: 'مستند صادر', he: 'מסמך שהופק' },
+} as const satisfies Record<string, Words>;
+
+/** MUT-1416: the Summary's Line of business value, in the downloader's language. */
+export const ACTIVITY_LABELS = {
+  SERVICES: { en: 'Services', ar: 'خدمات', he: 'מתן שירותים' },
+  LIBERAL_PROFESSION: { en: 'Liberal profession', ar: 'مهنة حرة', he: 'מקצוע חופשי' },
 } as const satisfies Record<string, Words>;
 
 export const headersOf = (columns: readonly Column[], lang: Lang): string[] => columns.map((c) => c.label[lang]);

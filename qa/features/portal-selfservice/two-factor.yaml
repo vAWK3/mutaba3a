@@ -35,10 +35,11 @@ features:
   - id: enrol-resume
     title: Leaving for the authenticator app and coming back (the page reloads) resumes the setup on the same key
     tier: secondary
-    tickets: [MUT-710]
+    tickets: [MUT-710, MUT-1627]
     paths:
       - src/hosted/twoFactor/enrolmentResume.ts
       - src/hosted/twoFactor/TwoFactorDrawer.tsx
+      - src/hosted/session/keptStep.ts
     steps:
       - Sign in, open You › Account › Two-step sign-in, choose the authenticator app, type the password and press Next
       - The browser reloads the page while the app shows the code
@@ -93,3 +94,33 @@ features:
     expect:
       - The setup page first asks to confirm it is you
       - Signing in with the new password asks for the second step, then lands on Home
+  - id: change-resume
+    title: A change waiting for the current code (turn off, new codes, switch) comes back after the page reloads, with the same challenge
+    tier: secondary
+    tickets: [MUT-1627]
+    paths:
+      - src/hosted/twoFactor/confirmResume.ts
+      - src/hosted/twoFactor/TwoFactorDrawer.tsx
+      - src/hosted/session/keptStep.ts
+    steps:
+      - With two-step on by email, open You › Account › Two-step sign-in and press Turn off two-step sign-in
+      - The browser reloads the page while you read the mail
+      - Type the current password and the mail's code, and press Turn off two-step sign-in
+    expect:
+      - After the reload the drawer is on Turn off, the password and code fields empty
+      - No second code is mailed
+      - Two-step sign-in turns off
+  - id: sign-in-resume
+    title: The sign-in's second step comes back after the page reloads, while its challenge is live
+    tier: secondary
+    tickets: [MUT-1627]
+    paths:
+      - src/hosted/pages/auth/signInResume.ts
+      - src/hosted/pages/auth/SignInPage.tsx
+    steps:
+      - Sign in with the password of an account that has two-step on
+      - The browser reloads the page while you open the authenticator app
+      - Type the app's code
+    expect:
+      - After the reload the page is on Two-step sign-in, not the password form
+      - The code lands on Home

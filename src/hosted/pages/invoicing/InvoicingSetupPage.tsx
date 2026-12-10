@@ -6,7 +6,8 @@ import { ApiError, type HostedProfile, type IssuerDetails, type IssuingSetup } f
 import { Skeleton } from '../../components/QueryView';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
 import { issuesElsewhere, useIntroSeen, useIssuer, useIssuerLogoUrl, useIssuingCounters, useIssuingSetup } from '../../data/issuingQueries';
-import { useWritableFor } from '../../session/me';
+import { useMeOrNull, useWritableFor } from '../../session/me';
+import { businessDetailsOn } from '../../data/transferRules';
 import { profileSheetPath } from '../../shell/youRoutes';
 import { isolate } from '../sharing/sharingRules';
 import { DefaultsStep, DetailsStep, LogoStep, NumberingStep, TaxAuthorityStep } from './InvoicingSteps';
@@ -112,7 +113,7 @@ function Intro({ profileId }: { profileId: string }) {
 
 const doneSteps = (setup: IssuingSetup): Set<SetupStep> => new Set(SETUP_STEPS.filter((step) => setup.steps[step] === 'done'));
 
-function paperOf(issuer: IssuerDetails | null, logoUrl: string | null, nextNumber: number): PaperModel {
+function paperOf(issuer: IssuerDetails | null, logoUrl: string | null, nextNumber: number, detailsOn: boolean): PaperModel {
   return {
     legalName: issuer?.legalName ?? '',
     vatId: issuer?.vatId ?? '',
@@ -124,7 +125,8 @@ function paperOf(issuer: IssuerDetails | null, logoUrl: string | null, nextNumbe
     style: (issuer?.documentStyle ?? 'PROFESSIONAL') as PaperModel['style'],
     ink: (issuer?.ink ?? DEFAULT_INK) as PaperModel['ink'],
     language: (issuer?.defaultLanguage ?? 'he') as PaperModel['language'],
-    bankDetails: issuer?.bankDetails ?? '',
+    // MUT-1580: with the business's details on, the preview prints no bank line (the transfer block is per document).
+    bankDetails: detailsOn ? '' : (issuer?.bankDetails ?? ''),
     footerNote: issuer?.footerNote ?? '',
     logoUrl,
     nextNumber,
@@ -143,7 +145,7 @@ function Workspace({ profile, setup, issuer, owner, initialStep }: { profile: Ho
   // What the open step's form holds, over what is saved: the letterhead follows the typing (AC3).
   const [draft, setDraft] = useState<Partial<PaperModel>>({});
   const nextNumber = counters.data?.counters.find((c) => c.docType === 'TAX_INVOICE')?.next ?? 1;
-  const model = { ...paperOf(issuer, logoUrl, nextNumber), ...draft, logoUrl };
+  const model = { ...paperOf(issuer, logoUrl, nextNumber, businessDetailsOn(useMeOrNull())), ...draft, logoUrl };
 
   const go = (step: SetupStep) => {
     setDraft({});

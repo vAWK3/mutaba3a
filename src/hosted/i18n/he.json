@@ -7255,7 +7255,14 @@
         "account": "ספרות בלבד",
         "iban": "IBAN שגוי",
         "tail": "צריך להסתיים ב־{tail}"
-      }
+      },
+      "transferLabel": "פרטי העברה",
+      "transferAdd": "+ פרטי העברה",
+      "notPrinted": "לא מודפס",
+      "removeOne": "לא להדפיס במסמך הזה",
+      "saveNext": "שמירה לחשבוניות הבאות",
+      "printFromNow": "להדפיס בחשבוניות הבאות",
+      "oneOff": "למסמך הזה בלבד"
     },
     "taxIdentity": {
       "title": "פרטי העסק",
@@ -7265,6 +7272,11 @@
       "hide": "הסתרה",
       "reload": "טעינה מחדש",
       "offline": "לא מחובר",
+      "activity": {
+        "label": "תחום פעילות",
+        "SERVICES": "מתן שירותים",
+        "LIBERAL_PROFESSION": "מקצוע חופשי"
+      },
       "types": {
         "LICENSED": "עוסק מורשה",
         "EXEMPT": "עוסק פטור",

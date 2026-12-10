@@ -80,6 +80,7 @@ function Loaded({ profileId, identity, onDirty }: { profileId: string; identity:
         onSuccess: (saved) => {
           onDirty(false);
           if (patch.businessType && saved.businessType) void trackPortal('tax_identity_answered', { business_type: saved.businessType.toLowerCase(), at: 'settings' });
+          if (patch.activity && saved.businessType) void trackPortal('tax_identity_answered', { business_type: saved.businessType.toLowerCase(), at: 'settings', field: 'activity' });
         },
         onError: (error) => setProblem(saveProblemOf(error)),
       },

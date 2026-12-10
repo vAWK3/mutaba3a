@@ -169,6 +169,22 @@ describe('invoicing setup steps (MUT-646)', () => {
     expect(api.saveDefaults).toHaveBeenCalledWith('p1', 1, { documentStyle: 'MODERN', ink: 'BLUE', defaultLanguage: 'en', pricesIncludeVat: false, paymentTermsDays: 30, bankDetails: null, footerNote: null, offerAfterSave: true, defaultDocumentsPreference: 'ON_PAYMENT' });
   });
 
+  it('defaults with the business details on (MUT-1580): no payment terms or bank box; the stored values go back unchanged', async () => {
+    const m = meOf();
+    m.user.features = [...m.user.features, 'business_details'];
+    const stored = { ...ISSUER, paymentTermsDays: 45, bankDetails: 'Bank 12-532-284417' } as IssuerDetails;
+    api.saveDefaults.mockResolvedValue({ ...stored, version: 2 });
+    wrap(
+      <MeProvider me={m}>
+        <DefaultsStep profileId="p1" issuer={stored} onPreview={() => undefined} onDone={() => undefined} />
+      </MeProvider>,
+    );
+    expect(screen.queryByLabelText('Payment terms, in days')).toBeNull();
+    expect(screen.queryByLabelText(/Bank details/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(api.saveDefaults).toHaveBeenCalledWith('p1', 1, expect.objectContaining({ paymentTermsDays: 45, bankDetails: 'Bank 12-532-284417' }));
+  });
+
   it('defaults: waits for the details', () => {
     wrap(<DefaultsStep profileId="p1" issuer={null} onPreview={() => undefined} onDone={() => undefined} />);
     expect(screen.getByText('Complete the business details first.')).toBeInTheDocument();

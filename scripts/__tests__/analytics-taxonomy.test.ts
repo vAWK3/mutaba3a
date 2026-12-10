@@ -158,8 +158,12 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.65.0': '9b179ef6dcbe0cc32d9a39acbe4e5e04029c4f373b8603aa7a1ebb94e0f44157',
   // MUT-1578 (epic MUT-1404, plan mut-1580-1578): issues_elsewhere_info_opened, business_details_answered, payment_account_print_mark_moved (portal, ios, android).
   '2.66.0': '47835150a1020ef9e3dcaabee6fbfea29101a4b9acf5fcdd47092993e135b8fc',
+  // MUT-1416 (epic MUT-1401): tax_identity_answered gains the optional `field` (business_type | activity), portal.
+  '2.67.0': '147578a88f1d4f24e97a5e5acb3ff8aa32a75bb74f5b7e863acbfa7777476aea',
+  // MUT-1580 (epic MUT-1404, plan mut-1580-1578): issue_document_transfer (portal, ios, android): doc_type, state, international, due_source, due_changed.
+  '2.68.0': 'bd1d754f5f18071a8238f75f783b2e5f2e9022c6a3767f9ed28a523e4c3b8ebe',
   // MUT-1486: expense_view_opened.filter gains vat_period (the Date preset).
-  '2.67.0': 'a4671bbae099e963d4456820352fcdc1509e149b8a49842ec86633963d803b56',
+  '2.69.0': '79a7285bb2303abb73617b9e305fdfd0e1ffb371332ed7650299511cd26c2427',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -365,6 +369,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
       business_details_answered: ['portal', 'ios', 'android'],
       payment_account_print_mark_moved: ['portal', 'ios', 'android'],
+      issue_document_transfer: ['portal', 'ios', 'android'],
       // MUT-1566 (contract 2.62.0): the MUT-1534 clutter round.
       expenses_place_opened: ['ios', 'android'],
       customer_statement_opened: ['ios', 'android'],

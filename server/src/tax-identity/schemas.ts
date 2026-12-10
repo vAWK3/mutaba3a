@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import { BusinessTypeSchema, IncomeTaxTrackSchema } from '../schemas.js';
+import { BusinessTypeSchema, IncomeTaxTrackSchema, ProfileActivitySchema } from '../schemas.js';
 import { REGISTRATION_FIELDS } from './business-type.js';
 
 /** MUT-1406 (ADR-474): the tax identity routes' bodies and answers. */
@@ -11,6 +11,7 @@ export const UpdateTaxIdentityRequestSchema = z
     tradeName: nullableText.openapi({ description: 'The name customers know (at most 200 characters).' }),
     businessType: BusinessTypeSchema.nullable().optional(),
     incomeTaxTrack: IncomeTaxTrackSchema.nullable().optional().openapi({ description: 'A company’s is COMPANY (set for it); a nonprofit has none; others REGULAR or SMALL_BUSINESS.' }),
+    activity: ProfileActivitySchema.optional().openapi({ description: 'MUT-1416: the line of business (Services, Liberal profession). Absent keeps it; it cannot be cleared. Changes no document set.' }),
     companyNumber: nullableText.openapi({ description: 'ח.פ. (a company’s, nonprofit’s or partnership’s number): 9 digits with the check digit; shorter is left-padded, dashes ignored.' }),
     idNumber: nullableText.openapi({ description: 'ת.ז.: 9 digits with the check digit. Sealed at rest; answered back only as its last 4.' }),
     withholdingFileNumber: nullableText.openapi({ description: 'תיק ניכויים: 9 digits. One that doesn’t start with 9 saves with the warning WITHHOLDING_FILE_UNUSUAL.' }),
@@ -28,6 +29,7 @@ export const TaxIdentitySchema = z
     tradeName: z.string().nullable(),
     businessType: BusinessTypeSchema.nullable(),
     incomeTaxTrack: IncomeTaxTrackSchema.nullable(),
+    activity: ProfileActivitySchema,
     companyNumber: z.string().nullable(),
     /** The ID number's last 4 only; the full number is GET …/tax-identity/id-number (audited). */
     idNumber: z.object({ last4: z.string() }).nullable(),

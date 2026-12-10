@@ -1,59 +1,44 @@
 import type { Schemas } from '../api/client';
+import { CODE_STEP_WINDOW_MS, keptStep } from '../session/keptStep';
 
 /**
- * Two-step sign-in setup survives leaving the portal for the authenticator app (MUT-710). On a phone the browser can
- * reload the page while the person is in the app that shows the code, and the drawer would then open on its first
- * step. So the step in progress is kept in this tab's sessionStorage, for three minutes after the page was last left.
- * A browser-storage convenience: without it the setup starts again from the choice. The server's own enrolment ends
- * at its `expiresAt`, and a kept step past that is not restored.
+ * Two-step sign-in setup survives leaving the portal for the authenticator app (MUT-710): the step in progress is kept
+ * in this tab for ten minutes after the page was last left (MUT-1627, as every code step), for the same person, while
+ * the server's own enrolment is live (`expiresAt`).
  */
 
 const KEY = 'mtb3a.twoFactor.enrolment';
-export const ENROLMENT_RESUME_WINDOW_MS = 3 * 60_000;
+export const ENROLMENT_RESUME_WINDOW_MS = CODE_STEP_WINDOW_MS;
 
 type Enrolment = Schemas['TwoFactorEnrolment'];
 interface Kept {
   userId: string;
-  at: number;
   enrolment: Enrolment;
 }
 
-function read(): Kept | null {
-  try {
-    const parsed = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Partial<Kept> | null;
-    if (!parsed || typeof parsed.userId !== 'string' || typeof parsed.at !== 'number') return null;
-    if (typeof parsed.enrolment?.enrolmentToken !== 'string') return null;
-    return parsed as Kept;
-  } catch {
-    return null;
-  }
+function isKept(value: unknown): value is Kept {
+  const kept = value as Partial<Kept> | null;
+  return typeof kept?.userId === 'string' && typeof kept.enrolment?.enrolmentToken === 'string' && typeof kept.enrolment.expiresAt === 'string';
 }
 
-function write(kept: Kept | null): void {
-  try {
-    if (kept) sessionStorage.setItem(KEY, JSON.stringify(kept));
-    else sessionStorage.removeItem(KEY);
-  } catch {
-    // Storage blocked or full: the setup starts again from the choice.
-  }
-}
+const store = keptStep(KEY, isKept, (kept, now) => Date.parse(kept.enrolment.expiresAt) > now);
 
 /** Keeps the step for `userId`, from `now` (called on each step's start and again when the page is left). */
 export function keepEnrolment(userId: string, enrolment: Enrolment, now = Date.now()): void {
-  write({ userId, at: now, enrolment });
+  store.keep({ userId, enrolment }, now);
 }
 
 export function dropEnrolment(): void {
-  write(null);
+  store.drop();
 }
 
-/** The step kept for this person, if it was left less than three minutes ago and the server's enrolment is still live. */
+/** The step kept for this person, if it was left less than ten minutes ago and the server's enrolment is still live. */
 export function keptEnrolment(userId: string, now = Date.now()): Enrolment | null {
-  const kept = read();
+  const kept = store.kept(now);
   if (!kept) return null;
-  if (kept.userId !== userId || now - kept.at >= ENROLMENT_RESUME_WINDOW_MS) {
-    dropEnrolment();
+  if (kept.userId !== userId) {
+    store.drop();
     return null;
   }
-  return Date.parse(kept.enrolment.expiresAt) > now ? kept.enrolment : null;
+  return kept.enrolment;
 }

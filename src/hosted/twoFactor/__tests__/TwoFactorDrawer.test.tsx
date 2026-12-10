@@ -81,6 +81,41 @@ describe('Two-step sign-in drawer (MUT-710)', () => {
     expect(within(prove).getByText('JBSW Y3DP EHPK 3PXP 7QMR')).toBeInTheDocument();
   });
 
+  it('keeps a change when the page is reloaded while the person reads the code, with no second challenge (MUT-1627)', async () => {
+    const challenge = { challengeToken: 'manage-1', method: 'email', expiresAt: '2099-11-24T10:10:00.000Z', emailHint: 'n•••@firm.ps' };
+    const routes = { 'POST /v1/me/two-factor/challenge': () => ok(challenge, 201), 'DELETE /v1/me/two-factor': () => new Response(null, { status: 204 }) };
+    const first = portal(`/p/${ORG_A}?twoFactor=true`, { ...ON, method: 'email' }, routes);
+    await first.user.click(await screen.findByRole('button', { name: 'Turn off two-step sign-in' }));
+    const before = await screen.findByRole('dialog', { name: 'Turn off two-step sign-in' });
+    await first.user.type(within(before).getByLabelText('Current password'), 'my password');
+    await within(before).findByLabelText('Code');
+    first.unmount();
+
+    const again = portal(`/p/${ORG_A}?twoFactor=true`, { ...ON, method: 'email' }, routes);
+    const confirm = await screen.findByRole('dialog', { name: 'Turn off two-step sign-in' });
+    expect(within(confirm).getByLabelText('Current password')).toHaveValue('');
+    await again.user.type(within(confirm).getByLabelText('Current password'), 'my password');
+    await again.user.type(within(confirm).getByLabelText('Code'), '654321');
+    expect(again.api.count('POST /v1/me/two-factor/challenge')).toBe(0);
+    await again.user.click(within(confirm).getAllByRole('button', { name: 'Turn off two-step sign-in' }).at(-1)!);
+    expect(await screen.findByText('Two-step sign-in is off.')).toBeInTheDocument();
+    expect(again.api.calls.find((c) => c.method === 'DELETE')?.body).toEqual({ currentPassword: 'my password', challengeToken: 'manage-1', code: '654321' });
+    expect(sessionStorage.getItem('mtb3a.twoFactor.confirm')).toBeNull();
+  });
+
+  it('Cancel on a change forgets it (MUT-1627)', async () => {
+    const challenge = { challengeToken: 'manage-1', method: 'totp', expiresAt: '2099-11-24T10:10:00.000Z' };
+    const first = portal(`/p/${ORG_A}?twoFactor=true`, ON, { 'POST /v1/me/two-factor/challenge': () => ok(challenge, 201) });
+    await first.user.click(await screen.findByRole('button', { name: 'Turn off two-step sign-in' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Turn off two-step sign-in' });
+    await within(confirm).findByLabelText('Code from your app');
+    await first.user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await screen.findByRole('dialog', { name: 'Two-step sign-in' });
+    first.unmount();
+    portal(`/p/${ORG_A}?twoFactor=true`, ON);
+    expect(await screen.findByRole('dialog', { name: 'Two-step sign-in' })).toBeInTheDocument();
+  });
+
   it('a wrong current password is said, and nothing moves on', async () => {
     const { user } = portal(`/p/${ORG_A}?twoFactor=true`, OFF, { 'POST /v1/me/two-factor/enrolment': () => fail(403, 'CURRENT_PASSWORD_WRONG') });
     const choose = await screen.findByRole('dialog', { name: 'Turn on two-step sign-in' });

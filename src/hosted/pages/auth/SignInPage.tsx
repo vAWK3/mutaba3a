@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { SignInAskDoor } from '../../support/SignedOutAsk';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,6 +17,8 @@ import { CheckingSession } from './BootScreens';
 import { EMAIL_SHAPE } from './selfService';
 import { UnderReviewNotice } from './UnderReviewNotice';
 import { SignInCodeStep } from './SignInCodeStep';
+import { keptSignIn, type KeptSignIn } from './signInResume';
+import { useKeepWhileAway } from '../../session/keptStep';
 import { ErrorIcon, InfoIcon } from '../../../components/icons/generated';
 import { PasskeyIcon } from '../../components/Icons';
 import { MalafatMark } from '../../components/MalafatMark';
@@ -101,16 +103,21 @@ function SignInForm({ next, reason }: SignInPageProps) {
   const [fieldErrors, setFieldErrors] = useState<{ email?: FieldError; password?: FieldError }>({});
   const [banner, setBanner] = useState<Banner | null>(null);
   const [underReview, setUnderReview] = useState(false);
+  /** MUT-1627: a code step left less than ten minutes ago (this tab reloaded meanwhile) comes back where it was. */
+  const [resumed] = useState(() => keptSignIn.kept());
   /** MUT-618: the emailed-code step, in place of the form, for the address typed here. */
-  const [codeFor, setCodeFor] = useState<string | null>(null);
+  const [codeFor, setCodeFor] = useState<string | null>(resumed?.kind === 'code' ? resumed.email : null);
+  /** MUT-1627: when that step's code was sent (null while it is still being asked for). */
+  const [codeSentAt, setCodeSentAt] = useState<number | null>(resumed?.kind === 'code' ? resumed.sentAt : null);
   /** MUT-710: the first step passed; the second step's challenge, in the form's place. */
-  const [twoFactor, setTwoFactor] = useState<TwoFactorChallenge | null>(null);
+  const [twoFactor, setTwoFactor] = useState<TwoFactorChallenge | null>(resumed?.kind === 'twoFactor' ? resumed.challenge : null);
   const showToast = useToast();
   const doors = useSelfServiceDoors();
   const continueOnThisDevice = useContinueOnThisDevice();
 
   /** One success path for the password and the passkey (MUT-115 §11.11): remote mode, the account's language, `next`. */
   function onSignedIn(me: Me) {
+    keptSignIn.drop();
     setMode('remote');
     // Nothing cached on this device (the local person, their figures) belongs to the account.
     queryClient.removeQueries();
@@ -124,6 +131,7 @@ function SignInForm({ next, reason }: SignInPageProps) {
   function askSecondStep(challenge: TwoFactorChallenge) {
     setPassword('');
     setCodeFor(null);
+    setCodeSentAt(null);
     passkey.pause();
     setTwoFactor(challenge);
   }
@@ -159,6 +167,21 @@ function SignInForm({ next, reason }: SignInPageProps) {
   }
 
   const passkey = usePasskeySignIn({ onSignedIn, onError: (error) => showRefusal(error, 'passkey') });
+
+  // MUT-1627: the step on screen is kept while it is open, and again each time the page is left; any other screen drops it.
+  const step: KeptSignIn | null = twoFactor ? { kind: 'twoFactor', challenge: twoFactor } : codeFor !== null && codeSentAt !== null ? { kind: 'code', email: codeFor, sentAt: codeSentAt } : null;
+  const stepKey = step ? JSON.stringify(step) : null;
+  useEffect(() => {
+    if (stepKey) keptSignIn.keep(JSON.parse(stepKey) as KeptSignIn);
+    else keptSignIn.drop();
+  }, [stepKey]);
+  useKeepWhileAway(keptSignIn, step);
+  // A resumed step has the floor, as when it was opened: no passkey autofill under it.
+  useEffect(() => {
+    if (resumed) passkey.pause();
+    // Once, on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const signIn = useMutation({
     mutationFn: api.signIn,
@@ -202,12 +225,14 @@ function SignInForm({ next, reason }: SignInPageProps) {
     }
     setBanner(null);
     passkey.pause();
+    setCodeSentAt(null);
     setCodeFor(trimmed);
   }
 
   /** Back to the password, the email kept. */
   function leaveCode() {
     setCodeFor(null);
+    setCodeSentAt(null);
     passkey.resume();
   }
 
@@ -231,9 +256,12 @@ function SignInForm({ next, reason }: SignInPageProps) {
       <AuthLayout>
         <SignInCodeStep
           email={codeFor}
+          sentAt={codeSentAt}
+          onSent={setCodeSentAt}
           onSignedIn={onSignedIn}
           onUnderReview={() => {
             setCodeFor(null);
+            setCodeSentAt(null);
             setUnderReview(true);
           }}
           onUsePassword={leaveCode}

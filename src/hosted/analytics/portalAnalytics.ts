@@ -40,7 +40,7 @@ export function trackReceipts(event: ReceiptsLibraryEvent, properties: Record<st
   void trackPortal(event, properties);
 }
 /** MUT-1578 (contract 2.66.0, plan mut-1580-1578): the (i) on "I issue my invoices in another program", the transfer question answered or put off, and the printed account moved. Never a bank or a digit. */
-export type BusinessDetailsEvent = 'issues_elsewhere_info_opened' | 'business_details_answered' | 'payment_account_print_mark_moved';
+export type BusinessDetailsEvent = 'issues_elsewhere_info_opened' | 'business_details_answered' | 'payment_account_print_mark_moved' | 'issue_document_transfer';
 /** MUT-1409 (epic MUT-1400, contract 2.57.0): the business type answered at setup, from the Home prompt or in Business details, or put off. Never a number or a name. */
 export type TaxIdentityEvent = 'tax_identity_answered' | 'tax_identity_later';
 /** MUT-1408 (contract 2.58.0): the desk or the Who step's search found a client. Which field matched, never the query. */

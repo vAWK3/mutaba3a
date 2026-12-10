@@ -585,3 +585,153 @@ features:
     expect:
       - The line shows, then hides
       - The switch is unchanged
+  - id: issue-transfer-prefilled
+    title: "The transfer line starts with the printed account in full (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Open Issue a document and fill a client and a line
+      - Press Issue
+    expect:
+      - The line reads Transfer details with the printed account and its branch and number
+      - The preview and the issue send transfer with the printed account
+  - id: issue-transfer-other-once
+    title: "Change to another saved account asks its number for this invoice only (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Press Change and choose Leumi ••4417
+      - Type branch 610 and account 554417
+      - Press Issue
+    expect:
+      - The line says This invoice only
+      - The typed details are sent and no payment account is written
+  - id: issue-transfer-other-print
+    title: "Print it on future invoices moves the mark, then issues with the account (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Choose Leumi ••4417 and type its number
+      - Turn on Print it on future invoices
+      - Press Issue
+    expect:
+      - One line says only the last 4 digits of the old account will be kept
+      - The account is patched to printed first, then the invoice issues with its id
+  - id: issue-transfer-tail-mismatch
+    title: "A number not ending in the account’s last 4 is refused inline (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Choose Leumi ••4417 and type 554418
+      - Press Issue
+    expect:
+      - The field reads Must end in 4417
+      - Nothing is issued
+  - id: issue-transfer-change
+    title: "Change lists the printed account, the others, Don’t print and Add (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Press Change
+      - Choose Leumi, type a number, then choose the printed account again
+    expect:
+      - The list shows the printed account, Leumi ••4417, Don’t print on this one and + Add account
+      - The typed fields fold away and the printed account is sent
+  - id: issue-transfer-remove
+    title: "Don’t print on this one sends no transfer (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Press Change and Don’t print on this one
+      - Press Issue
+    expect:
+      - The line reads Not printed
+      - The request carries transfer null
+  - id: issue-transfer-add-save-next
+    title: "With no account saved, + Transfer details adds one for the next invoices (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Press + Transfer details
+      - Pick Hapoalim 12, branch 532, account 284417 and press Issue
+    expect:
+      - Save for next invoices is on
+      - The account is created as the printed one and the answer becomes Yes
+  - id: issue-due-as-last
+    title: "The due date starts from the suggestion (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Open Issue and choose Client 1
+    expect:
+      - The due date is filled with As last time
+      - Issue sends it
+  - id: issue-transfer-bookkeeper
+    title: "A bookkeeper picks, removes or types another account’s number, with no Add or switch (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Open Issue and press Change
+      - Choose Leumi
+    expect:
+      - No + Add account
+      - The number fields show without the print switch
+  - id: defaults-no-terms-bank
+    title: "Style and defaults asks no payment terms or bank box (MUT-1580)"
+    tier: secondary
+    tickets: [MUT-1580]
+    paths:
+      - src/hosted/components/TransferLine.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/transferLineRules.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Open Invoicing › Style and defaults
+    expect:
+      - No payment terms field
+      - No bank details field

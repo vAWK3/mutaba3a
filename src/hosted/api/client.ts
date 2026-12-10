@@ -169,6 +169,8 @@ export type StatementDocumentTag = Schemas['StatementDocumentTag'];
 export type IssuedDocumentPreview = Schemas['IssuedDocumentPreview'];
 export type IssueDocumentRequest = Schemas['IssueDocumentRequest'];
 export type IssuedDocType = Schemas['IssuedDocType'];
+/** MUT-1607: the due date a new invoice starts with, as days after its date and where it came from. */
+export type DueSuggestion = Schemas['DueSuggestion'];
 export type IssuingStyles = Schemas['IssuingStyles'];
 // MUT-660: documents due.
 export type DocumentsDue = Schemas['DocumentsDue'];
@@ -337,6 +339,7 @@ export type TaxIdentity = Schemas['TaxIdentity'];
 export type UpdateTaxIdentityRequest = Schemas['UpdateTaxIdentityRequest'];
 export type BusinessType = NonNullable<Schemas['BusinessType']>;
 export type IncomeTaxTrack = Schemas['IncomeTaxTrack'];
+export type ProfileActivity = Schemas['ProfileActivity'];
 export type TaxIdentityField = Schemas['TaxIdentityField'];
 export type UpdateProfileRequest = Schemas['UpdateProfileRequest'];
 export type UpdateProfileResponse = Schemas['UpdateProfileResponse'];
@@ -1242,6 +1245,8 @@ export const api = {
   /** The totals a document would have; nothing is written and no number is taken. */
   previewDocument: (profileId: string, body: IssueDocumentRequest, signal?: AbortSignal) =>
     request<IssuedDocumentPreview>('POST', '/v1/issued-documents/preview', { profileId, body, signal }),
+  dueSuggestion: (profileId: string, customerId: string | null, signal?: AbortSignal) =>
+    request<DueSuggestion>('GET', `/v1/issuing/due-suggestion${customerId ? `?customerId=${encodeURIComponent(customerId)}` : ''}`, { profileId, signal }),
   /** Irreversible: the document takes the next number. A retry with the same key returns the same document. */
   issueDocument: (profileId: string, body: IssueDocumentRequest, idempotencyKey: string) =>
     request<IssuedDocument>('POST', '/v1/issued-documents', { profileId, body, idempotencyKey }),
