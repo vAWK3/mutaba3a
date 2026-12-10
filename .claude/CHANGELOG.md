@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Documents list: search, sort and month (MUT-1596, epic MUT-1585)
+**Why:** find a document by client, number or amount, order by date or amount, and narrow to a month.
+- One search field (300 ms, `q`), a Sort menu (narrow screens) and sortable Date and Amount headers with `aria-sort` (wide), and a Month menu (this month and the 11 before, month names through `getLocale`, Levantine in Arabic), all in the URL beside MUT-1594's keys (`q`, `sort`, `month`; the default sort has no key). The month becomes `from` / `to`. Chips and counts follow the search and month; Clear filters clears chips, Not sent, search and month and keeps the sort; offline disables the controls.
+- Deviations: the month menu offers the last 12 months, not "months that have documents" (no such read exists); the sorted header is only bold, since the icon set has no sort-direction icon (needs sort-direction icon, Claude Design).
+- Tests: three more list tests (search, sort, month and Clear filters) and `documentsListSearch.test.ts` (URL parse, month bounds, the month menu across a year end).
 ## 2026-12-10 — Documents list: state chips with counts, state per row, every document (MUT-1594, epic MUT-1585)
 **Why:** Income > Documents and a client's Documents tab showed only the newest 50, with no state and no filter.
 - Chips All · Unpaid · Overdue · Paid · Cancelled with counts from `GET /v1/issued-documents/counts`, and a Not sent toggle that combines with any chip (only while `document_send` is on and the person may issue). The list's state is in the URL (`state`, `notSent`, later `q`, `sort`, `month`, `doc`) on `/p/$profileId/owed?view=documents` and the client's Documents tab; defaults carry no key.

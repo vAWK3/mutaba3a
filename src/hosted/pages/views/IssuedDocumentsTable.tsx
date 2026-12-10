@@ -9,8 +9,10 @@ import { IssuedDocumentChips } from '../../components/IssuedDocumentChips';
 import { stateLabel } from '../../components/IssuedStatusLine';
 import { Skeleton } from '../../components/QueryView';
 import { DocTypeIcon } from './docTypeIcons';
-import { DEFAULT_DOC_SORT, type DocumentsListSearch } from '../../data/filters';
-import { countFiltersOf, listQueryOf } from '../../data/issuedListQuery';
+import { SearchInput } from '../../../components/filters/SearchInput';
+import { getLocale } from '../../../lib/i18n/core';
+import { DEFAULT_DOC_SORT, DOC_SORTS, type DocSort, type DocumentsListSearch } from '../../data/filters';
+import { countFiltersOf, listQueryOf, recentMonths } from '../../data/issuedListQuery';
 import { useIssuedDocumentCounts, useIssuedDocumentList } from '../../data/issuedQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
@@ -42,6 +44,14 @@ export interface IssuedDocumentsTableProps {
 
 const customerName = (doc: IssuedDocumentListItem) => (typeof doc.customer.name === 'string' ? doc.customer.name : '');
 const FILTER_EVENT_DEBOUNCE_MS = 800;
+const SEARCH_DEBOUNCE_MS = 300;
+const monthName = (value: string, language: Parameters<typeof getLocale>[0]) => {
+  const [year, month] = value.split('-').map(Number) as [number, number];
+  return new Intl.DateTimeFormat(getLocale(language), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)));
+};
+/** A header sorts both ways: its first click is the default direction of the pair. */
+const flipSort = (current: DocSort, desc: DocSort, asc: DocSort): DocSort => (current === desc ? asc : desc);
+const ariaSort = (current: DocSort, desc: DocSort, asc: DocSort): 'ascending' | 'descending' | 'none' => (current === desc ? 'descending' : current === asc ? 'ascending' : 'none');
 
 export function IssuedDocumentsTable({ profile, customerId, base, search, change, canSend, onIssue, emptyExtra, docHref }: IssuedDocumentsTableProps) {
   const { t, language } = useLanguage();
@@ -62,10 +72,30 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
     return () => window.clearTimeout(timer);
   }, [filteredKey]);
 
+  const sort = search.sort ?? DEFAULT_DOC_SORT;
+  const months = useMemo(() => recentMonths(today), [today]);
   const notFound = list.error instanceof ApiError && list.error.status === 404;
   if (notFound) return null;
   return (
     <>
+      <div className="hp-issued-toolbar" data-testid="issued-toolbar">
+        <SearchInput value={search.q ?? ''} onChange={(value) => change({ q: value.trim() || undefined })} placeholder={t('hosted.issue.list.search')} debounceMs={SEARCH_DEBOUNCE_MS} />
+        <select className="hp-issued-sort-menu" aria-label={t('hosted.issue.list.sort.label')} value={sort} disabled={!online} onChange={(e) => change({ sort: e.target.value === DEFAULT_DOC_SORT ? undefined : (e.target.value as DocumentsListSearch['sort']) })} data-testid="issued-sort">
+          {DOC_SORTS.map((key) => (
+            <option key={key} value={key}>
+              {t(`hosted.issue.list.sort.${key}`)}
+            </option>
+          ))}
+        </select>
+        <select aria-label={t('hosted.issue.list.month.label')} value={search.month ?? ''} disabled={!online} onChange={(e) => change({ month: e.target.value || undefined })} data-testid="issued-month">
+          <option value="">{t('hosted.issue.list.month.all')}</option>
+          {(search.month && !months.includes(search.month) ? [search.month, ...months] : months).map((value) => (
+            <option key={value} value={value}>
+              {monthName(value, language)}
+            </option>
+          ))}
+        </select>
+      </div>
       <IssuedDocumentChips
         counts={counts.data}
         state={search.state}
@@ -86,6 +116,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
         <Skeleton />
       ) : rows.length === 0 && !narrowed ? (
         <div data-testid="issued-empty">
+          {/* TODO(MUT-1585 empty state): the Claude Design still for "No documents yet" goes here; text only until it is picked. */}
           <p className="hp-muted">{t('hosted.issue.list.empty.title')}</p>
           {onIssue && (
             <Button variant="secondary" size="sm" onClick={onIssue} data-testid="issued-empty-issue">
@@ -108,11 +139,17 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
               <tr>
                 <th scope="col">{t('hosted.issue.colDocument')}</th>
                 {!customerId && <th scope="col">{t('hosted.issue.colClient')}</th>}
-                <th scope="col">{t('hosted.issue.colDate')}</th>
+                <th scope="col" aria-sort={ariaSort(sort, 'date_desc', 'date_asc')}>
+                  <button type="button" className="hp-issued-sort" disabled={!online} onClick={() => change({ sort: flipSort(sort, 'date_desc', 'date_asc') === DEFAULT_DOC_SORT ? undefined : (flipSort(sort, 'date_desc', 'date_asc') as DocumentsListSearch['sort']) })} data-testid="issued-sort-date">
+                    {t('hosted.issue.colDate')}
+                  </button>
+                </th>
                 <th scope="col">{t('hosted.issue.colStatus')}</th>
                 {canSend && <th scope="col">{t('hosted.issue.list.col.delivery')}</th>}
-                <th scope="col" className="hp-num">
-                  {t('hosted.issue.colAmount')}
+                <th scope="col" className="hp-num" aria-sort={ariaSort(sort, 'amount_desc', 'amount_asc')}>
+                  <button type="button" className="hp-issued-sort" disabled={!online} onClick={() => change({ sort: flipSort(sort, 'amount_desc', 'amount_asc') as DocumentsListSearch['sort'] })} data-testid="issued-sort-amount">
+                    {t('hosted.issue.colAmount')}
+                  </button>
                 </th>
               </tr>
             </thead>
