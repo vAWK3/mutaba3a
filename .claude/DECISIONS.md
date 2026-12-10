@@ -9550,3 +9550,10 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 9. **Contract.** API 1.363.0-mut1651, additive: three routes, two desk fields, `DueItem.action`. The read endpoints are additive and need no flag; the since-date change takes effect with the release (check the release notes: every business profile's Needs receipt grows to its old direct expenses).
 
 **Consequences:** `NeedsReceiptRule` and the `rule` argument of `needsReceipt` / `needsReceiptCounts` are gone. `loadSnapshot`'s store needs `expenses.needsReceiptIds`. R4 keeps its `billPosted` exclusion (D13) on top of the shared query.
+
+## ADR-498: Issued documents are kept for 7 full tax years after the end of the year they were issued (MUT-1450, epic MUT-566; overrides ADR-277 D1 as amended 2026-11-25 and the issuing-retention rule "7 years from each document's date"), 2026-12-10
+
+- **Why:** the bookkeeping directives count from the end of the tax year (MUT-1417 note section 2, D9), so a document issued early in a year was erased too soon. Basel, 2026-12-08: keep every issued document for 7 full tax years after the end of its year; a 2026 document is kept through 2033-12-31. The legal advisor confirms (note section 6).
+- **Rule:** `retainedUntil(date)` is 1 January of year + 8 (the first day it may be deleted); `sweepCutoff(now)` is 1 January of the UTC year minus 7. A cancelled payment request still counts from the later of its date and its cancellation's Israel date. Profile rows (issuer details, logos, counters, consents) go with the last document. No migration: dates are computed.
+- **Unchanged:** the sweep, the operator's archive, and erasure only after an archive carrying the keep notice was handed over (ADR-277 D7). The notice's wording changed in substance, so `ARCHIVE_KEEP_NOTICE_VERSION` is 2 and an archive exported under version 1 (7 years from the date) no longer counts as handed over; the operator exports again.
+- **Wording:** privacy policy (retention and deleting sections) and the portal's keepsIssued line follow; the published Terms 2026-12-07 still say "7 years from each document's date", a new Terms version is Basel's call (inbox).

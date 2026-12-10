@@ -9,6 +9,11 @@
 - Portal: `ManualAllocationPanel` shows `hosted.issue.allocation.automaticSoon` and hides How to connect when `automaticAvailable` is false; the setup's Tax Authority step shows the same line on a 404 `TAX_AUTHORITY_OFF`, with no Connect.
 - Analytics: `allocation_manual_entered`, `allocation_step_abandoned` (portal, ios, android; `doc_type`, `opened_link`).
 - QA: `portal.invoicing.manual-allocation` gains the boundary, the line and the setup step; `portal.guides.guide-over-issue-drawer` now runs with the connection on.
+## 2026-12-10 — Issued documents kept 7 full tax years after the end of their year (MUT-1450, epic MUT-566, ADR-498)
+**Why:** the bookkeeping directives count from the end of the tax year; a document issued early in a year was erased too soon.
+- `server/src/issuing/retention.ts`: `retainedUntil` = 1 January of year + 8, `sweepCutoff` = 1 January of (UTC year - 7); `ARCHIVE_KEEP_NOTICE_VERSION` 2 (the archive README says 7 full tax years, en/ar/he; version-1 exports no longer count as handed over). Sweep, listing and erasure code unchanged.
+- Wording: privacy policy en/ar (landing.json), portal `keepsIssued` en/ar/he, OpenAPI descriptions. ar/he are drafts for the copy pass. Terms 2026-12-07 not edited (a new version is Basel's call).
+- Tests: retention, sweep (2026-01-05 and 2026-12-31 both kept through 2033-12-31, gone 2034-01-01, after account closure), store contract, routes, privacy and close-account tests.
 ## 2026-12-10 — Audit rows commit with their money writes; stale conversion edit is 409 (MUT-881, MUT-456, MUT-294, epic MUT-1372)
 **Why:** an audit appended after the write commits could fail and leave a reversal, credit or currency move with no record (and a 5xx for a write that landed); undo read "who reversed it" from whichever row came first; a stale conversion edit answered a field error instead of 409.
 - Store: `payments.reverse` and `receivables.credit` take `{ auditFor }` and write its rows in the write's own transaction (Prisma `writeAudit(tx)`; memory builds the rows before any write). `reverse` returns `allocationsUndone`, counted inside the transaction. `expenses.update` and `conversions.update` take the same option (written only when the update applied); `conversions.update` now runs in one transaction.

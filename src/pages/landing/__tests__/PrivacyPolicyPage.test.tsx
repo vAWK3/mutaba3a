@@ -59,8 +59,8 @@ describe('PrivacyPolicyPage', () => {
     expect(section).toMatch(/the records you added stay, without your name/);
     expect(section).toMatch(/a random internal ID, never your name or email/);
     expect(section).toMatch(/invoices for what you paid/);
-    // MUT-644 (ADR-277 D1/D7 as amended 2026-11-25): each issued document outlives the account by 7 years from its date.
-    expect(section).toMatch(/the tax documents you issued with MTB3A and the business details printed on them, each for 7 years from its own date/);
+    // MUT-644 (ADR-277 D1/D7 as amended 2026-11-25): each issued document outlives the account by 7 full tax years after its year (MUT-1450).
+    expect(section).toMatch(/the tax documents you issued with MTB3A and the business details printed on them, each for 7 full tax years after the year it was issued/);
     expect(section).toMatch(/write to us and we'll send you the full archive/);
     expect(section).toMatch(/once you have it, you can ask us to delete them sooner/);
     expect(section).toMatch(/before version 0\.1\.13/);
