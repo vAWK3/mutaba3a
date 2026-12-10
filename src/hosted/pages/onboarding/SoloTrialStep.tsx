@@ -5,7 +5,7 @@ import { Button } from '../../../components/ui/Button';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { api } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
-import { LanguageSwitch, Wordmark } from '../../components/Brand';
+import { LanguageControl, Wordmark } from '../../components/Brand';
 import { BillingAddressFields } from '../../components/BillingPlanPicker';
 import { addressOf, draftOf, EMPTY_ADDRESS, monthlyPriceOf, savedAddressOf, type AddressDraft } from '../../data/billingPlans';
 import { billingQuery, useStartCheckout } from '../../data/billingQueries';
@@ -72,9 +72,9 @@ export function SoloTrialStep() {
 
   return (
     <div className="hp-signin">
-      <div className="hp-signin-top">
-        <LanguageSwitch />
-      </div>
+      <header className="hp-signin-top">
+        <LanguageControl source="first_run" />
+      </header>
       <main className="hp-signin-body">
         <Wordmark />
         {asking ? (

@@ -9441,3 +9441,43 @@ Basel's calls: "Email now, SMS later via an Israeli provider, metered" (2026-12-
 6. **Audit** keeps the last three digits of the number. **Analytics:** the server never emits (contract); `document_sent.channel` gains `sms` for the clients (contract 2.78.0).
 7. **Secrets** only in Secret Manager (`SMS_PROVIDER_API_KEY`, `SMS_DLR_SECRET`); config refuses a half-configured provider at startup and `log` or `memory` in production.
 
+
+## ADR-494: Settings is one list behind the avatar on the portal and the phone, language first; the phone gets a language control before sign-in (MUT-1577, MUT-1626, epic MUT-1404; overrides MUT-682 ux D2; amends the You page of MUT-425/MUT-1389), 2026-12-09
+
+**Status:** Accepted (Basel, 2026-12-09, wireframe A, "take all recommendations").
+
+**Override log:**
+- **What changes:** MUT-682 ux decision D2 (`.claude/designs/mut-682/ux.md` §Decisions, D2:
+  "No new signed-out picker on the phone; declare `he` for iOS/Android per-app language instead";
+  also its surface table: "We do not add a signed-out picker to the phone"). D2 lives only in
+  that design doc; ADR-376 is silent on pickers, so no ADR text is replaced.
+- **Why:** a watched user could not find how to leave Arabic. A person in the wrong language
+  can't read the labels that lead to the fix, and the OS per-app setting is invisible to most people.
+- **What replaces it:** the phone's welcome, sign-in and sign-up screens carry the same control
+  as the portal's sign-in header: the globe (`language.svg`) and the endonyms «العربية · עברית ·
+  English» (MUT-682 D1 order) inside the screen's header. The per-app language declaration for
+  iOS and Android stays.
+- **Date / who:** 2026-12-09, Basel.
+
+**Decision:**
+1. One Settings home on both surfaces, opened by the avatar (portal You island, phone Capture
+   avatar), accessible name «الإعدادات» / Settings / הגדרות. Order: person card · Language ·
+   Get started (when there are steps) · Sign-in & security · Plan · Notifications · Privacy & data ·
+   Ways to log · About MTB3A · Help · Sign out or close account. Each person-level setting has
+   exactly one home in it; contextual doors (prompts, offers, strips) stay and write the same state.
+2. Profile settings stay on the profile chip (ADR-472, Model 2); the chip is hidden on Settings.
+3. Language is an inline radio group of endonyms with the globe, never translated names, two
+   options when the Hebrew build flag is off (ADR-376 §3). A press switches at once; no confirm.
+4. Language resolution is unchanged (ADR-077 as amended by ADR-376 §2). A choice made before sign-in
+   is an explicit device choice, so it wins over the account locale; signed in, a choice also sets
+   the account locale (ADR-376 §8).
+5. Portal: the You tabs (Account · Notifications · App · Help) become `/…/settings[/<group>]`
+   (list + pane at ≥ 760 px, list then page below); old paths redirect. Phone: the Settings level
+   under Account is removed; `/capture/account` is Settings home; old paths redirect.
+6. Unclaimed-account alerts move from Privacy to Notifications (phone).
+7. A switch whose effect is not obvious carries the (i) one-line pattern of MUT-1578.
+8. Before sign-in the portal's first screens (sign-in, sign-up, setup, recover, welcome, share link, terms update, account closing, trial step) carry `LanguageControl` in a `<header>` landmark with `source: first_run`; the phone's welcome, sign-in and sign-up screens carry the same control. A choice made there is kept through sign-in and sign-up: a new account is created in it and an existing account's locale is set to it when it differs (ADR-376 §8). The phone sends `language_changed` only when the person has opted in to usage counts.
+
+**Consequences:** the sign-in header control sits in a landmark (closes MUT-941; the `portalSignIn` axe known list is empty). MUT-897 is
+obsolete (`UserMenu` is gone). Events: `language_changed` gains phone emitters, `from` and
+`source`; new `settings_opened` and `setting_info_opened`. No server change.
