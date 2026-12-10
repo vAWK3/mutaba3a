@@ -7594,6 +7594,107 @@
       "clear": "مسح",
       "none": "—"
     },
+    "review": {
+        "title": "للمراجعة",
+        "tab": "للمراجعة",
+        "tabCount": "للمراجعة · {count}",
+        "seeAll": "للمراجعة",
+        "views": {
+          "label": "عرض",
+          "all": "الكل",
+          "income": "الدخل",
+          "expenses": "المصروفات"
+        },
+        "question": "دخل أم مصروف؟",
+        "chip": {
+          "reading": "قيد القراءة…",
+          "failed": "تعذّرت القراءة",
+          "DIRECTION": "دخل أم مصروف؟",
+          "PROFILE": "أي ملف؟",
+          "AMOUNT": "بلا مبلغ",
+          "DATE": "بلا تاريخ",
+          "NUMBER": "بلا رقم",
+          "PARTY": "بلا اسم",
+          "PAID_HOW": "كيف دُفع؟"
+        },
+        "source": {
+          "SCAN": "مسح",
+          "UPLOAD": "رفع",
+          "EMAIL": "بريد",
+          "SHARE": "مشاركة",
+          "POS": "من نظامك",
+          "STATEMENT": "من كشف حساب",
+          "CLAUDE": "من Claude",
+          "CAPTURE": "مكتوب على الهاتف"
+        },
+        "kind": {
+          "RECEIPT": "إيصال",
+          "BILL": "فاتورة مورّد",
+          "TAX_INVOICE": "فاتورة ضريبية",
+          "INVOICE_COPY": "نسخة فاتورة",
+          "CHEQUE": "شيك",
+          "STATEMENT": "كشف حساب",
+          "BATCH": "دفعة",
+          "ENTRY": "قيد",
+          "UNKNOWN": "مستند"
+        },
+        "rows": {
+          "zero": "لا أسطر",
+          "one": "سطر واحد",
+          "two": "سطران",
+          "few": "{count} أسطر",
+          "many": "{count} سطرًا",
+          "other": "{count} سطر"
+        },
+        "expires": "حتى {date}",
+        "action": {
+          "confirm": "تأكيد",
+          "open": "مراجعة",
+          "file": "سجّل هنا",
+          "income": "دخل",
+          "expense": "مصروف"
+        },
+        "select": "تحديد {name}",
+        "confirmN": {
+          "zero": "لا شيء للتأكيد",
+          "one": "تأكيد واحد",
+          "two": "تأكيد اثنين",
+          "few": "تأكيد {count}",
+          "many": "تأكيد {count}",
+          "other": "تأكيد {count}"
+        },
+        "confirmed": {
+          "zero": "لم يُؤكَّد شيء",
+          "one": "تم تأكيد واحد",
+          "two": "تم تأكيد اثنين",
+          "few": "تم تأكيد {count}",
+          "many": "تم تأكيد {count}",
+          "other": "تم تأكيد {count}"
+        },
+        "refused": {
+          "zero": "لا شيء يحتاج نظرة",
+          "one": "واحد يحتاج نظرة",
+          "two": "اثنان يحتاجان نظرة",
+          "few": "{count} تحتاج نظرة",
+          "many": "{count} تحتاج نظرة",
+          "other": "{count} تحتاج نظرة"
+        },
+        "failed": "تعذّر الحفظ. حاول مرة أخرى.",
+        "moved": "انتقل إلى المصروفات",
+        "movedIncome": "انتقل إلى الدخل",
+        "empty": "لا شيء للمراجعة",
+        "unreachable": "تعذّر التحميل",
+        "count": {
+          "zero": "لا شيء للمراجعة",
+          "one": "واحد للمراجعة",
+          "two": "اثنان للمراجعة",
+          "few": "{count} للمراجعة",
+          "many": "{count} للمراجعة",
+          "other": "{count} للمراجعة"
+        },
+        "loadMore": "عرض المزيد",
+        "unnamed": "بلا اسم"
+      },
     "paidHow": {
       "question": "كيف دُفعت؟",
       "unpaid": "لم تُدفع بعد",

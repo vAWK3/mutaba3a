@@ -32,6 +32,8 @@ import { RhythmCard } from './RhythmCard';
 import { periodCardOf, rhythmAskDue } from './periodCardRules';
 import { usePeriodStatus } from '../../data/periodStatusQueries';
 import { BillsDueGroup } from './BillsDueGroup';
+import { ReviewGroup } from './ReviewGroup';
+import { useReviewCounts, useReviewInbox } from '../../data/reviewQueries';
 import { useBillsDue } from '../../data/billQueries';
 import { billsVisible, homeBillsDue } from '../../data/billRules';
 import { todayInZone } from '../../format/dates';
@@ -112,7 +114,10 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   const summary = useOrganizationSummary(profile.id);
   const names = useCustomerDirectory(profile.id);
   const local = useIsLocalMode();
-  const reviewing = availability === 'on' ? toReview : 0;
+  // MUT-1491: with To review on, one group stands for the receipts, invoice copies and statements that wait.
+  const reviewOn = useReviewInbox();
+  const reviewCount = useReviewCounts(profile.id, reviewOn).data?.total ?? 0;
+  const reviewing = !reviewOn && availability === 'on' ? toReview : 0;
   const overdue = summary.data ? overdueClientCount(summary.data) : 0;
   // MUT-660: null where invoicing is off (and on this device), so the group never shows there.
   // MUT-1296: and never asked while the profile issues its invoices in another system.
@@ -120,7 +125,7 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   const toIssue = toIssueCount.data ?? 0;
   // MUT-1296 (Q7): in To issue's place while on, the inbox's invoices to review, where the inbox serves the profile.
   const elsewhereInbox = useInboxWhileElsewhere(profile);
-  const invoicesToReview = elsewhereInbox.availability === 'on' ? (elsewhereInbox.toReview ?? 0) : 0;
+  const invoicesToReview = !reviewOn && elsewhereInbox.availability === 'on' ? (elsewhereInbox.toReview ?? 0) : 0;
   // MUT-783: the client's VAT period; never read on this device (no accountant there), and nothing while the switch is off.
   const vat = useCurrentVatPeriod(profile.id, !local).data ?? null;
   // MUT-604 (MUT-601): the owner's period card and rhythm question, where the server has reminders on for a Business profile.
@@ -138,7 +143,7 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   const needs = useNeedsReceipt(profile.id, statements.availability === 'on');
   const needsCount = needsCountOf(needs.data);
   const needsItems = needs.data?.groups.flatMap((g) => g.items) ?? [];
-  const statementsShown = statements.toReview.length > 0 || needsCount > 0;
+  const statementsShown = (!reviewOn && statements.toReview.length > 0) || needsCount > 0;
   // MUT-307 (DR3): submitters' expenses waiting for an owner or a bookkeeper; never asked on this device or of others.
   const toApprove = usePendingExpenses(profile.id, mayApproveExpenses(profile) && !local).data?.length ?? 0;
   // MUT-1062: the books check's findings that need the person; a count, hidden at 0 and where the check is off.
@@ -149,14 +154,15 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   let body;
   if (summary.isError) body = <Unreachable onRetry={() => void summary.refetch()} />;
   else if (summary.isPending || availability === 'checking') body = <Skeleton rows={2} />;
-  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown && periodCard === null && !rhythmAsk && toApprove === 0 && !notClosed && !statementsShown && booksCheckCount === 0 && invoicesToReview === 0) body = <CalmLine />;
+  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown && periodCard === null && !rhythmAsk && toApprove === 0 && !notClosed && !statementsShown && booksCheckCount === 0 && invoicesToReview === 0 && reviewCount === 0) body = <CalmLine />;
   else
     body = (
       <>
         {toApprove > 0 && <ToApproveGroup profileId={profile.id} count={toApprove} />}
         {notClosed && <NotClosedGroup profileId={profile.id} month={notClosed} />}
+        {reviewCount > 0 && <ReviewGroup profileId={profile.id} count={reviewCount} />}
         {reviewing > 0 && <ToReviewGroup profileId={profile.id} count={reviewing} />}
-        {statements.toReview.length > 0 && <StatementToReviewGroup profileId={profile.id} reads={statements.toReview} />}
+        {!reviewOn && statements.toReview.length > 0 && <StatementToReviewGroup profileId={profile.id} reads={statements.toReview} />}
         {booksCheckCount > 0 && <BooksCheckGroup profileId={profile.id} count={booksCheckCount} />}
         {needsCount > 0 && <NeedsReceiptGroup profileId={profile.id} page={needs.data} items={needsItems} />}
         {overdue > 0 && summary.data && <OverdueGroup profileId={profile.id} count={overdue} clients={overdueClients(summary.data, OVERDUE_SHOWN)} names={names.data} />}
