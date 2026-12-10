@@ -84,12 +84,14 @@ describe('MUT-1443: recording a cheque with its money', () => {
     const { post } = await setup();
     const paid = await read(await post('/v1/income', { kind: 'received', amount: '50.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE' }));
     expect(paid.cheque).toBeUndefined();
-    const added = await post('/v1/cheques', { paymentId: paid.id, ...cheque({ maturityOn: '2026-12-08' }) });
+    // MUT-1623 G6: If-Match on the payment's version.
+    const on = (v: { version: number }) => ({ 'if-match': String(v.version) });
+    const added = await post('/v1/cheques', { paymentId: paid.id, ...cheque({ maturityOn: '2026-12-08' }) }, on(paid));
     expect(added.status).toBe(201);
     expect(await read(added)).toMatchObject({ paymentId: paid.id, amount: '50.00', postDated: false });
-    expect((await read(await post('/v1/cheques', { paymentId: paid.id, ...cheque() }))).error.details.reason).toBe('CHEQUE_EXISTS');
+    expect((await read(await post('/v1/cheques', { paymentId: paid.id, ...cheque() }, on(paid)))).error.details.reason).toBe('CHEQUE_EXISTS');
     const cash = await read(await post('/v1/income', { kind: 'received', amount: '5.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CASH' }));
-    expect((await read(await post('/v1/cheques', { paymentId: cash.id, ...cheque() }))).error.details.reason).toBe('CHEQUE_METHOD_MISMATCH');
+    expect((await read(await post('/v1/cheques', { paymentId: cash.id, ...cheque() }, on(cash)))).error.details.reason).toBe('CHEQUE_METHOD_MISMATCH');
   });
 });
 

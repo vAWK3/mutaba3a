@@ -6221,6 +6221,21 @@ export interface ChequeFilter {
   customerId?: string;
   /** The cheques handed over together (POST /v1/cheque-bundles). */
   bundleId?: string;
+  /**
+   * MUT-1623 G7: the same cheque recorded before (the duplicate warning): bank, branch and number, digits as stored.
+   * Never the account: it would sit in a URL, and URLs reach the platform's request logs (AC 9).
+   */
+  same?: { bankCode: string; branch: string; number: string };
+}
+
+/**
+ * MUT-1623 G3: a list row: the cheque, who is on the other side (the bill payment's or expense's vendor, the income
+ * payment's client) and what it opens, read with the cheque in one query (no read per row).
+ */
+export interface ChequeRow extends ChequeRecord {
+  counterparty: { kind: 'VENDOR' | 'CUSTOMER'; id: string | null; name: string } | null;
+  /** BILL: the first bill a bill payment paid (its oldest allocation); EXPENSE: the expense; PAYMENT: the income payment. */
+  opens: { kind: 'BILL' | 'EXPENSE' | 'PAYMENT'; id: string } | null;
 }
 
 /** Keyset order of the list: maturity first, then id. */
@@ -6238,7 +6253,9 @@ export type AttachChequeResult =
   | { kind: 'exists'; record: ChequeRecord }
   /** No such payment in this profile, a reversed or deleted one, or one whose method isn't CHEQUE. */
   | { kind: 'not_found' }
-  | { kind: 'not_cheque' };
+  | { kind: 'not_cheque' }
+  /** MUT-1623 G6: the money moved since the version the client read (If-Match on the payment). */
+  | { kind: 'stale'; currentVersion: number };
 
 export type ChequePatch = Partial<ChequeDetails>;
 
@@ -6275,10 +6292,10 @@ export interface ChequeRepository {
    * Records the cheque of money already written (a CHEQUE payment saved with no details: "Add cheque details"). Its
    * amount, currency and direction come from that money, in one write; a second cheque on the same money is `exists`.
    */
-  attach(organizationId: string, owner: ChequeOwner, cheque: NewCheque, createdByUserId: string | null, at: Date): Promise<AttachChequeResult>;
+  attach(organizationId: string, owner: ChequeOwner, cheque: NewCheque, createdByUserId: string | null, at: Date, expectedOwnerVersion?: number): Promise<AttachChequeResult>;
   getById(organizationId: string, id: string): Promise<ChequeRecord | null>;
-  /** Maturity first, then id; `limit` + 1 read to know whether there is more. */
-  list(organizationId: string, filter: ChequeFilter, page: { limit: number; cursor: ChequeCursor | null }): Promise<{ items: ChequeRecord[]; nextCursor: ChequeCursor | null }>;
+  /** Maturity first, then id; `limit` + 1 read to know whether there is more. MUT-1623 G3: rows carry their other side. */
+  list(organizationId: string, filter: ChequeFilter, page: { limit: number; cursor: ChequeCursor | null }): Promise<{ items: ChequeRow[]; nextCursor: ChequeCursor | null }>;
   /** The cheques on these payments (income), bill payments or expenses, by their owner's id. */
   forPayments(organizationId: string, paymentIds: readonly string[]): Promise<Map<string, ChequeRecord>>;
   forBillPayments(organizationId: string, billPaymentIds: readonly string[]): Promise<Map<string, ChequeRecord>>;
@@ -8521,6 +8538,12 @@ export interface RecordBillPaymentInput {
   paymentAccountId?: string | null;
   /** MUT-1443 (ADR-493): method CHEQUE only: the cheque it was paid with, written in the same transaction (direction ISSUED). */
   cheque?: NewCheque | null;
+  /**
+   * MUT-1623 G2: several cheques for these bills. The allocation is planned once for the whole `amountMinor`, then cut
+   * in the order sent into one BillPayment per part (its amount, its cheque), all in one transaction; `cheque` is then
+   * ignored. The parts add up to `amountMinor` (the route checks). `clientRequestKey` goes on the first payment.
+   */
+  parts?: ReadonlyArray<{ amountMinor: bigint; cheque: NewCheque }>;
 }
 
 export interface BillAllocationRefusal {
@@ -8530,7 +8553,8 @@ export interface BillAllocationRefusal {
   excessMinor?: bigint;
 }
 
-export type RecordBillPaymentResult = { kind: 'recorded'; view: BillPaymentView } | { kind: 'refused'; error: BillAllocationRefusal };
+/** `view` is the first payment; `views` every payment written (one, or one per part, in order). */
+export type RecordBillPaymentResult = { kind: 'recorded'; view: BillPaymentView; views: BillPaymentView[] } | { kind: 'refused'; error: BillAllocationRefusal };
 
 export type ReverseBillPaymentResult = { kind: 'reversed'; view: BillPaymentView } | { kind: 'already_reversed'; view: BillPaymentView } | { kind: 'not_found' };
 

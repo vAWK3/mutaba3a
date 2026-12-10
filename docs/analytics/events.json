@@ -1428,7 +1428,9 @@
         "source": { "type": "enum", "values": ["scan", "manual"], "description": "Read from a photo (MUT-1478) or typed." },
         "count": { "type": "integer", "description": "How many cheques this save recorded: 1, or a bundle's size." },
         "post_dated": { "type": "boolean", "description": "Whether any of them is dated after the day it was handed over." },
-        "place": { "type": "enum", "values": ["income", "owed", "bundle", "bill_payment", "expense", "issue", "cheques"], "description": "Where it was recorded (the shared `surface` says which app)." }
+        "place": { "type": "enum", "values": ["income", "owed", "bundle", "bill_payment", "expense", "issue", "cheques"], "description": "Where it was recorded (the shared `surface` says which app)." },
+        "on": { "type": "enum", "values": ["bill_payment", "expense"], "description": "MUT-1623: an issued cheque's money: a bill payment (one or several cheques for bills) or an expense paid directly. Absent on a received cheque." },
+        "amount_differed": { "type": "boolean", "description": "MUT-1623: the amount read from the photo differed from what was left to pay and the person kept or changed it. Never the amounts." }
       }
     },
     "cheque_read": {
@@ -1436,7 +1438,9 @@
       "description": "MUT-1443/MUT-1478: a cheque photo was read and the person confirmed it. Counts only, never a value.",
       "properties": {
         "fields_read": { "type": "integer", "description": "How many of the cheque's fields the reading filled." },
-        "fields_edited": { "type": "integer", "description": "How many of those the person changed before saving." }
+        "fields_edited": { "type": "integer", "description": "How many of those the person changed before saving." },
+        "not_a_cheque": { "type": "boolean", "description": "MUT-1623: the photo was not a cheque and was offered back as the receipt." },
+        "direction": { "type": "enum", "values": ["received", "issued"], "description": "MUT-1623: which way the reading sorted it (issued: the business's own cheque)." }
       }
     },
     "cheque_state_changed": {
