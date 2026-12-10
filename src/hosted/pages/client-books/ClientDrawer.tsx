@@ -108,6 +108,7 @@ function Loaded({ client, identity }: { client: AccountantClientWithStats; ident
       <Fact label={t('hosted.taxIdentity.tradeName')} value={identity.tradeName ?? null} ltr={false} />
       <Fact label={t('hosted.desk.identity.number')} value={client.clientNumber != null ? String(client.clientNumber) : null} />
       <Fact label={t('hosted.taxIdentity.type')} value={type} changed={has('businessType')} ltr={false} />
+      <Fact label={t('hosted.taxIdentity.activity.label')} value={identity.activity ? t(`hosted.taxIdentity.activity.${identity.activity}`) : null} changed={has('activity')} ltr={false} />
       <Fact label={t('hosted.taxIdentity.track.title')} value={track} changed={has('incomeTaxTrack')} ltr={false} />
       <Fact label={t('hosted.taxIdentity.companyNumber')} value={identity.companyNumber} field="company_number" changed={has('companyNumber')} />
       <Fact

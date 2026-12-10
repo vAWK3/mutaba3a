@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Client desk, part 2 (MUT-1631, epic MUT-1400, API 1.360.0-mut1631)
+**Why:** MUT-1412 left gaps: the old columns beside the identity ones, no Settings door for Client numbers, "Keep" remembered per browser, search hints repeating a column, no line of business in the drawer.
+- Server: `GET/PUT /v1/clients/numbering` answers `saved` (the accountant has saved ranges: any override row). No migration.
+- Portal: with client identity on, the desk is the plan's table (No., Client, Type, ID / Company no., Withholding file, Phone, plus the VAT status, payslips and action columns of their own features); Invoices, Receipts, Contact email and Last filed stay on the old desk. A match on a column lights its cell and adds no hint under the name (`ON_IDENTITY_COLUMN`); the phone list keeps its hints. The ranges row shows until the server says `saved`; `RANGES_KEPT_KEY` and `rangesAreDefault` are gone. Settings › Sign-in & security › Client numbers (`clientNumbers` in `SETTINGS_ROWS`) opens `/client-books?ranges=true`; the desk's header button stays. The client drawer shows Line of business.
+- QA: manual features `client-numbers-settings-row`, `desk-identity-columns`; first-run feature text updated. No new events.
+- Decision to confirm: Status (VAT) and Payslips columns kept, as the plan's list names neither.
+
 ## 2026-12-10 — Client books: gallery of a client's documents (MUT-1451, epic MUT-1400, API 1.359.0-mut1451, contract 2.83.0)
 **Why:** an accountant checks a client's documents card by card (Basel picked A, 2026-12-09).
 - Server: `GET /v1/issuing/external-invoices` also answers `from`/`to` (no ids): every live invoice issued elsewhere dated in the range, newest first, at most 500 (`issuing.listExternalBetween` in ports, memory and Prisma; store guard `read: issuing`). The only list there was by entry ids. Same route, same scope, accountant-readable as before. No migration, no local format change.
