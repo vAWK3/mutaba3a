@@ -8,15 +8,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** MUT-324: the terms are one click away from You › App (MUT-425; was the account menu) and the sign-in page. */
 describe('Terms links (MUT-324)', () => {
-  it('You › App links the terms in a new tab, before the app downloads', async () => {
+  it('Settings › About links the terms in a new tab', async () => {
     vi.stubGlobal('__TERMS_URL__', TERMS_URL);
     stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me()) });
-    renderPortal(`/p/${ORG_A}/you/app`);
+    renderPortal(`/p/${ORG_A}/settings/about`);
     const terms = await screen.findByRole('link', { name: /Terms of service/ });
     expect(terms).toHaveAttribute('href', `${TERMS_URL}?lang=en`);
     expect(terms).toHaveAttribute('target', '_blank');
-    const rows = [...document.querySelectorAll('.hp-you-row')];
-    expect(rows.indexOf(terms)).toBeLessThan(rows.findIndex((row) => /Get the iPhone app/.test(row.textContent ?? '')));
   });
 
   it('the sign-in page links the terms', async () => {

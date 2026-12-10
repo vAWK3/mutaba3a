@@ -73,7 +73,7 @@ afterEach(() => {
 
 describe('with the desk off (AC1)', () => {
   it('You › Help is Guides only, and a load error has no Ask', async () => {
-    portal(`/p/${ORG_B}/you/help`, account({}, []));
+    portal(`/p/${ORG_B}/settings/help`, account({}, []));
     expect(await screen.findByRole('region', { name: 'Guides' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ask for help' })).not.toBeInTheDocument();
   });
@@ -93,14 +93,14 @@ describe('with the desk off (AC1)', () => {
 
 describe('You › Help (AC2, AC11)', () => {
   it('offers Ask for help above the guides, and no Your questions without a question', async () => {
-    portal(`/p/${ORG_B}/you/help`);
+    portal(`/p/${ORG_B}/settings/help`);
     expect(await screen.findByRole('button', { name: 'Ask for help' })).toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'Guides' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Your questions' })).not.toBeInTheDocument();
   });
 
   it('lists the questions with their state words; an unread one is bold with a dot', async () => {
-    portal(`/p/${ORG_B}/you/help`, account(), {
+    portal(`/p/${ORG_B}/settings/help`, account(), {
       'GET /v1/support/threads': () =>
         ok({ threads: [row({ id: THREAD, unread: true, status: 'waiting_on_person' }), row({ id: '55555555-5555-4555-8555-555555555555', category: 'idea', status: 'closed', preview: 'Dark mode' })], nextCursor: null }),
     });
@@ -115,7 +115,7 @@ describe('You › Help (AC2, AC11)', () => {
   });
 
   it('a row opens its thread over the page', async () => {
-    const { user, router } = portal(`/p/${ORG_B}/you/help`, account(), {
+    const { user, router } = portal(`/p/${ORG_B}/settings/help`, account(), {
       'GET /v1/support/threads': () => ok({ threads: [row()], nextCursor: null }),
       [`GET /v1/support/threads/${THREAD}`]: () => ok(thread()),
       [`POST /v1/support/threads/${THREAD}/seen`]: () => new Response(null, { status: 204 }),
@@ -123,7 +123,7 @@ describe('You › Help (AC2, AC11)', () => {
     const list = await screen.findByRole('region', { name: 'Your questions' });
     await user.click(within(list).getByRole('button', { name: /Money looks wrong/ }));
     expect(await screen.findByRole('dialog', { name: 'Money looks wrong' })).toBeInTheDocument();
-    expect(locationOf(router)).toBe(`/p/${ORG_B}/you/help?thread=${THREAD}`);
+    expect(locationOf(router)).toBe(`/p/${ORG_B}/settings/help?thread=${THREAD}`);
   });
 });
 
@@ -131,7 +131,7 @@ describe('Ask for help (AC3–AC9)', () => {
   const created = (replyBy = '2026-12-09T11:00:00.000Z') => () => ok({ ...thread(), replyBy }, 201);
 
   it('opens over the page by URL, picks a topic, sends with the context, and shows the reply-by time', async () => {
-    const { user, router, api } = portal(`/p/${ORG_B}/you/help?back=${encodeURIComponent(`/p/${ORG_B}/expenses`)}`, account(), { 'POST /v1/support/threads': created() });
+    const { user, router, api } = portal(`/p/${ORG_B}/settings/help?back=${encodeURIComponent(`/p/${ORG_B}/expenses`)}`, account(), { 'POST /v1/support/threads': created() });
     await user.click(await screen.findByRole('button', { name: 'Ask for help' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ask for help' });
     expect(locationOf(router)).toContain('ask=help');
@@ -286,7 +286,7 @@ describe('the thread (AC12, AC13)', () => {
 
   it('someone else’s or an unknown thread goes to Your questions', async () => {
     const { router } = portal(`${PAGE}?thread=${THREAD}`, account(), { [`GET /v1/support/threads/${THREAD}`]: () => fail(404, 'NOT_FOUND') });
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you/help`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/settings/help`));
   });
 });
 
@@ -305,36 +305,36 @@ describe('the mail’s link (AC15)', () => {
       [`GET /v1/support/threads/${THREAD}`]: () => ok(thread()),
       [`POST /v1/support/threads/${THREAD}/seen`]: () => new Response(null, { status: 204 }),
     });
-    await waitFor(() => expect(locationOf(router)).toBe(`/you/help?thread=${THREAD}`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/settings/help?thread=${THREAD}`));
   });
 });
 
 describe('the reply dot (AC14)', () => {
   it('shows on the You island and the Help tab from /v1/me', async () => {
     portal(`/p/${ORG_B}/you/account`, account({ supportUnread: true }));
-    const island = await screen.findByRole('link', { name: /^You/ });
+    const island = await screen.findByRole('link', { name: /^Settings/ });
     expect(within(island).getByRole('img', { name: /./ })).toBeInTheDocument();
-    const help = within(screen.getByRole('navigation', { name: 'You' })).getByRole('link', { name: /Help/ });
+    const help = await within(await screen.findByRole('navigation', { name: 'Settings' })).findByRole('link', { name: /Help/ });
     expect(help.querySelector('.hp-section-tab-dot')).not.toBeNull();
   });
 
   it('no dot when /v1/me says nothing is unread, without asking for the list', async () => {
     const { api } = portal(PAGE, account({ supportUnread: false }));
-    const island = await screen.findByRole('link', { name: /^You/ });
+    const island = await screen.findByRole('link', { name: /^Settings/ });
     expect(island.querySelector('.hp-island-dot')).toBeNull();
     expect(api.count('GET /v1/support/threads')).toBe(0);
   });
 
   it('no dot with the desk off', async () => {
     portal(PAGE, account({ supportUnread: true }, []));
-    const island = await screen.findByRole('link', { name: /^You/ });
+    const island = await screen.findByRole('link', { name: /^Settings/ });
     expect(island.querySelector('.hp-island-dot')).toBeNull();
   });
 });
 
 describe('Arabic (AC17)', () => {
   it('reads right to left with Arabic words and the Arabic help icon', async () => {
-    portal(`/p/${ORG_B}/you/help`, account({}, ['support'], 'ar'));
+    portal(`/p/${ORG_B}/settings/help`, account({}, ['support'], 'ar'));
     const ask = await screen.findByRole('button', { name: 'اطلب المساعدة' });
     expect(document.documentElement.dir).toBe('rtl');
     expect(ask.querySelector('[data-icon="help-ar"]')).not.toBeNull();

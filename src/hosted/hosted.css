@@ -3435,3 +3435,32 @@ div.hp-msg-row-main { cursor: default; }
 .hp-transfer-legacy { align-items: center; }
 .hp-transfer-add > .hp-you-row--action { inline-size: 100%; }
 @media (max-width: 420px) { .hp-transfer-row { grid-template-columns: 1fr; } }
+
+/* MUT-1577: the language control (globe + endonyms, radio group) and Settings. */
+.hp-langctl { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; min-block-size: 44px; }
+.hp-langctl-icon { flex: none; color: var(--muted); }
+.hp-langctl-options { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.hp-langctl button { min-block-size: 44px; min-inline-size: 44px; padding: 0 var(--space-3); font: inherit; font-size: var(--text-body); color: var(--text-secondary); background: none; border: 0; border-radius: var(--radius-md); cursor: pointer; }
+.hp-langctl button[lang="ar"] { font-family: var(--font-ar); }
+.hp-langctl button[lang="he"] { font-family: var(--font-he); }
+.hp-langctl button[lang="en"] { font-family: var(--font-en); }
+.hp-langctl .hp-langctl-on { background: var(--accent-subtle); color: var(--on-accent-subtle); font-weight: var(--weight-semibold); }
+.hp-langctl button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.hp-settings { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.hp-settings-list { display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-settings-pane { min-inline-size: 0; }
+.hp-settings-back { display: none; }
+.hp-settings-pane-title { font-size: var(--text-headline); font-weight: var(--weight-semibold); margin: 0 0 var(--space-4); }
+.hp-settings-lang { padding: var(--space-2) var(--space-4); }
+@media (max-width: 759px) {
+  .hp-settings { grid-template-columns: minmax(0, 1fr); }
+  .hp-settings[data-view="list"] .hp-settings-pane { display: none; }
+  .hp-settings[data-view="group"] .hp-settings-list { display: none; }
+  .hp-settings[data-view="group"] .hp-settings-back { display: inline-flex; align-items: center; min-block-size: 44px; margin-block-end: var(--space-2); }
+}
+@media (min-width: 760px) {
+  .hp-settings-pane-title { display: none; }
+}
+.hp-you-row[aria-current="page"] { background: var(--accent-subtle); color: var(--on-accent-subtle); }
+.hp-settings-person { display: flex; align-items: center; gap: var(--space-3); }

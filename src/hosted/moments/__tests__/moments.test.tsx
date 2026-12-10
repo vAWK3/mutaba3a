@@ -92,7 +92,7 @@ describe('the arbiter on Home (MUT-1226)', () => {
   it('AC1: a tab that already showed a moment asks for nothing and draws nothing', async () => {
     sessionStorage.setItem(TAB_MOMENT_KEY, JSON.stringify({ id: 'ask.passkey', at: '2026-12-05T08:00:00.000Z' }));
     const { api } = portal({ moment: TIP });
-    await screen.findByRole('link', { name: /^You/ });
+    await screen.findByRole('link', { name: /^Settings/ });
     await wait(150);
     expect(nexts(api.calls)).toHaveLength(0);
     expect(screen.queryByRole('region', { name: TIP_TITLE })).toBeNull();

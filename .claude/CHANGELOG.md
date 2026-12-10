@@ -3,6 +3,16 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Portal Settings: one list behind the You island, language first (MUT-1577, epic MUT-1404, contract 2.74.0)
+**Why:** a watched user could not find how to leave Arabic (3 clicks, behind the word "App"). Basel picked A (2026-12-09). The ADR (next free number, overriding MUT-682 D2) is written with MUT-1626.
+- Routes: `/p/:id/settings[/<group>]` and `/settings[/<group>]` (`SETTINGS_GROUPS`, `settingsPath`, `legacyYouRedirect`, `isSettingsPath` in `youRoutes.ts`); every old `/you/<part>` path replaces to its group with the search kept; `youPath` now returns Settings addresses. The island opens Settings (name Settings) and the chip stays hidden there.
+- `pages/settings/`: `SettingsPage` (list: person, Language, Get started, groups, Help, Sign out or close; pane beside it at 760 px and up, own route with a back link below), `SettingsPanes` (security, plan, privacy, ways, about), `settingsRows.ts` (each person setting once). `pages/you/YouPage|YouAccount|YouApp` removed.
+- `LanguageControl` (Brand.tsx): globe and endonyms, radiogroup, roving tabindex, arrows follow the visual direction, 200 ms cross-fade (instant under reduced motion); exported for MUT-1626 (`source: first_run`).
+- (i) (MUT-1578 `InfoToggleHint`) on Share usage counts, Read receipts with AI, Tips and Quiet days. `privacy.svg` ported to the portal icon set. The Notifications row has no icon until Claude Design's bell arrives.
+- Events: `language_changed` gains `from`, `source` and the phone; `settings_opened`, `setting_info_opened`; 2.74.0 pinned.
+- QA: `qa/features/portal/settings.yaml` and `settings.spec.ts` written, not recorded; `qa/support/you.ts` remapped to Settings; MUT-897 had no axe entry to remove. Old you.spec flows that click rows by their old tab (Billing, Your data under Account) need QA to remap their group.
+- ar/he strings are drafts for the copy pass.
+
 ## 2026-12-10 — The "?" Help drawer on every page and record drawer (MUT-1243, epic MUT-1404, contract 2.73.0, API 1.352.0)
 **Why:** help for the feature a person is on, from the existing guide content (help pattern MUT-1445, option A).
 - `src/content/guides/features.ts` (`HELP_FEATURES`), guide JSON gains `features` and `source.reviewedAt` (gov.il sources require it; tax-authority.json carries 2026-12-08, Basel's sign-off date, to confirm), `topics.ts` (`topicsFor`, `searchGuides`, Arabic/Hebrew-folding search), `loadAllGuides`. 16 guides tagged.

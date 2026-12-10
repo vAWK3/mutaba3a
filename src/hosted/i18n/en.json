@@ -13,6 +13,31 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "settings": {
+      "title": "Settings",
+      "language": "Language",
+      "group": {
+        "security": "Sign-in & security",
+        "plan": "Plan",
+        "notifications": "Notifications",
+        "privacy": "Privacy & data",
+        "ways": "Ways to log",
+        "about": "About MTB3A"
+      },
+      "help": "Help",
+      "end": "Sign out or close account",
+      "getStarted": "Get started",
+      "info": {
+        "a11y": "What does this mean?",
+        "usage": "Anonymous counts of what you use. No names or amounts.",
+        "receiptAi": "When the normal reading misses a field, AI fills it.",
+        "tips": "How many tips you see.",
+        "quietDays": "A nudge after days with nothing logged."
+      },
+      "back": "Settings",
+      "signIn": "Sign in",
+      "version": "Version"
+    },
     "brand": "MTB3A",
     "crash": {
       "title": "This page stopped working",

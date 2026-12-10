@@ -282,7 +282,7 @@ features:
     paths:
       - src/hosted/components/ReceiptAiSwitchRow.tsx
       - src/hosted/components/ReceiptAiOffer.tsx
-      - src/hosted/pages/you/YouApp.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
     steps:
       - Open the half-empty receipt as a person on Solo and press Not now
       - Open You › App and see the switch off

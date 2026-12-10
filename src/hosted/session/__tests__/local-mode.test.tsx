@@ -66,7 +66,7 @@ afterEach(() => {
 
 /** MUT-425: the account menu became You › Account; the You island opens the page (MUT-426). Returns the page. */
 async function openAccount(user: ReturnType<typeof renderPortal>['user']) {
-  await openYou(user, 'account');
+  await openYou(user, 'privacy');
   return screen.getByRole('main');
 }
 
@@ -217,7 +217,8 @@ describe('the welcome, reopened (MUT-513)', () => {
     setMode('local');
     stubApi({});
     const { user, router } = renderPortal(`/p/${ORG_A}`);
-    const page = await openAccount(user);
+    await openYou(user, 'about');
+    const page = screen.getByRole('main');
 
     await user.click(within(page).getByRole('button', { name: 'What is MTB3A?' }));
     expect(await screen.findByRole('heading', { level: 1, name: WELCOME })).toBeInTheDocument();
@@ -268,27 +269,31 @@ describe('the shell signed out', () => {
     const { user } = renderPortal(`/p/${ORG_A}`);
     await openYou(user);
     const page = screen.getByRole('main');
-    expect(within(page).getByRole('heading', { level: 1 })).toHaveTextContent('On this device');
+    expect(within(page).getByText('On this device')).toBeInTheDocument();
     expect(page).not.toHaveTextContent('local@device.invalid');
   });
 
-  it('offers Sign in and Your data, and nothing that needs an account or a phone', async () => {
+  it('offers Language, Sign in, Privacy & data, About and Help, and nothing that needs an account or a phone (MUT-1577 AC8)', async () => {
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
-    const page = await openAccount(user);
-    expect(youRows(page)).toEqual(['Sign in', 'Your dataDownload my records', 'What is MTB3A?']);
-    expect(within(page).getByRole('heading', { level: 1 })).toHaveTextContent('On this device');
-    expect(within(page).queryByText(/Sign out|Change password|Billing|iPhone|Android|Malafat|local@device.invalid/)).toBeNull();
+    await openYou(user, 'app');
+    const list = screen.getByRole('navigation', { name: 'Settings' });
+    expect(within(list).getByRole('radiogroup', { name: 'Language' })).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    expect(within(list).getAllByRole('link').map((link) => link.textContent?.replace('›', ''))).toEqual(['Privacy & data', 'About MTB3A', 'Help']);
+    expect(screen.getByRole('main')).not.toHaveTextContent(/Sign out|Change password|Billing|iPhone|Android|Malafat|local@device.invalid/);
+    await openYou(user, 'privacy');
+    expect(within(screen.getByRole('main')).getByRole('button', { name: /^Your data/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).queryByRole('switch')).toBeNull();
   });
 
-  it('You › App has Language and the terms only: no usage switch, no Malafat, no phone apps (MUT-425)', async () => {
+  it('About has the terms: no Malafat, no phone apps (MUT-425)', async () => {
     vi.stubGlobal('__TERMS_URL__', 'https://mutaba3a.example/terms');
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
-    const page = await openAccount(user);
-    await user.click(within(page).getByRole('link', { name: 'App' }));
-    await within(page).findByRole('group', { name: 'Language' });
-    expect(youRows(page)).toEqual(['LanguageعربيEN', expect.stringMatching(/^Terms of service/)]);
+    await openYou(user, 'about');
+    const page = screen.getByRole('main');
+    expect(within(page).getByRole('link', { name: /^Terms of service/ })).toBeInTheDocument();
     expect(within(page).queryByRole('switch')).toBeNull();
   });
 
@@ -331,10 +336,9 @@ describe('the shell signed out', () => {
     useLocalRoutes({ 'GET /v1/me': () => ok({ ...localMe, profiles: [business] }) });
     stubApi({});
     const { user, container } = renderPortal(`/p/${ORG_A}`);
-    const page = await openAccount(user);
-    await user.click(within(page).getByRole('link', { name: 'App' }));
-    await within(page).findByRole('group', { name: 'Language' });
-    expect(within(page).queryByText(/Malafat/)).toBeNull();
+    await openYou(user, 'app');
+    await screen.findByRole('radiogroup', { name: 'Language' });
+    expect(screen.getByRole('main')).not.toHaveTextContent(/Malafat/);
     expect(container.textContent).not.toMatch(/Malafat/);
   });
 

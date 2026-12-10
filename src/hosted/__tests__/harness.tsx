@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createPortalQueryClient } from '../queryClient';
 import { createMemoryHistory } from '@tanstack/react-router';
@@ -163,15 +163,16 @@ export function locationOf(router: ReturnType<typeof createPortalRouter>): strin
 }
 
 /**
- * MUT-426: the You island opens You (MUT-1389: Account, the person's page); the other parts are a tab away. Already on
- * You, it only picks the part: a second press on the island would leave the page.
+ * MUT-426, MUT-1577: the island opens Settings (the list, Sign-in & security beside it); a group is one link away. Already on
+ * Settings, it only picks the group: a second press on the island would leave the page. `app` is the list itself.
  */
-export async function openYou(user: ReturnType<typeof renderPortal>['user'], part: 'account' | 'notifications' | 'app' | 'help' = 'account') {
-  const island = await screen.findByRole('link', { name: /^You/ });
+export type SettingsPart = 'account' | 'security' | 'plan' | 'notifications' | 'privacy' | 'ways' | 'about' | 'app' | 'help';
+export async function openYou(user: ReturnType<typeof renderPortal>['user'], part: SettingsPart = 'account') {
+  const island = await screen.findByRole('link', { name: /^Settings/ });
   if (island.getAttribute('aria-current') !== 'page') await user.click(island);
-  await screen.findByRole('navigation', { name: 'You' });
-  const label = { account: 'Account', notifications: 'Notifications', app: 'App', help: 'Help' }[part];
-  await user.click(screen.getByRole('link', { name: label }));
+  const list = await screen.findByRole('navigation', { name: 'Settings' });
+  const label = { account: 'Sign-in & security', security: 'Sign-in & security', plan: 'Plan', notifications: 'Notifications', privacy: 'Privacy & data', ways: 'Ways to log', about: 'About MTB3A', app: null, help: 'Help' }[part];
+  if (label) await user.click(within(list).getByRole('link', { name: new RegExp(`^${label.replace(/[&]/g, '\\$&')}`) }));
 }
 
 /** MUT-1389: the profile chip's sheet (switch profile, This profile, New and Manage profiles). */
@@ -183,7 +184,7 @@ export async function openProfileSheet(user: ReturnType<typeof renderPortal>['us
 
 /** 8523c99f: Sign out and Close my account are on Account's second screen, one row away. */
 export async function openYouEnd(user: ReturnType<typeof renderPortal>['user']) {
-  await openYou(user, 'account');
+  await openYou(user, 'app');
   await user.click(await screen.findByRole('link', { name: /^Sign out or close account/ }));
   await screen.findByRole('button', { name: /^Sign out$/ });
 }

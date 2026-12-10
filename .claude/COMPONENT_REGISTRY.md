@@ -30,6 +30,9 @@
 
 ---
 
+## LanguageControl, SettingsPage (MUT-1577)
+`LanguageControl` in `components/Brand.tsx`: globe + endonyms radio group (`source` settings | first_run). `pages/settings/SettingsPage.tsx` + `SettingsPanes.tsx`: the Settings list and panes; links to Settings use `settingsPath` / `youPath(profileId, part)`.
+
 ## HelpButton, HelpDrawer (MUT-1243)
 `src/hosted/help/`. `PageHeader help="<feature>"` / `Drawer help="<feature>"` show the "?"; it opens `?help=<feature>` (guides for the feature from `topicsFor`, search, Ask row with door `page`). Features: `src/content/guides/features.ts`. `DrawerFrame headerExtra` is the shared slot.
 

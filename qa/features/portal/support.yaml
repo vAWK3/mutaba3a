@@ -6,8 +6,8 @@ tier: secondary
 # lists their questions; `/support/<id>` (the reply mail's link) opens Home with the thread. Arabic first.
 paths:
   - src/hosted/support/**
-  - src/hosted/pages/you/YouHelp.tsx
-  - src/hosted/pages/you/YouPage.tsx
+  - src/hosted/pages/settings/YouHelp.tsx
+  - src/hosted/pages/settings/SettingsPage.tsx
   - src/hosted/components/GuideDrawer.tsx
   - src/hosted/components/QueryView.tsx
   - src/hosted/components/SectionTabs.tsx

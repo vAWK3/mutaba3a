@@ -69,7 +69,7 @@ function NoPasskeyBanner() {
       <ErrorIcon className="hp-banner-icon" />
       <span>
         {t('hosted.operator.noPasskey.banner')}{' '}
-        <Link to="/you/account" search={{ passkeys: true }}>
+        <Link to="/settings/security" search={{ passkeys: true }}>
           {t('hosted.operator.noPasskey.link')}
         </Link>
       </span>

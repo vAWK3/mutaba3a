@@ -4,7 +4,7 @@ import type { HostedProfile } from '../api/client';
 import { useMe } from '../session/me';
 import { useDotPhase, useSupportUnread } from '../support/useSupport';
 import { initialsOf } from './initials';
-import { islandTarget, isYouPath, parseYouSearch, sectionOf, sectionPath, youPath } from './youRoutes';
+import { islandTarget, isYouPath, parseYouSearch, sectionOf, sectionPath, settingsPath } from './youRoutes';
 
 /**
  * The six ring colours (MUT-426 eng D2): theme tokens over the brand's `--m-ring1…6` primitives, each at least 3:1
@@ -59,10 +59,10 @@ export function YouIsland({ profile, attention }: { profile: HostedProfile | nul
 
   return (
     <Link
-      to={onYou ? islandTarget(profileId, kept) : youPath(profileId, 'account')}
+      to={onYou ? islandTarget(profileId, kept) : settingsPath(profileId)}
       search={onYou ? undefined : { ...(from ? { from } : {}), ...(back ? { back } : {}) }}
       className={`hp-island hp-glass press${onYou ? ' hp-island-on' : ''}`}
-      aria-label={t('hosted.you.title')}
+      aria-label={t('hosted.settings.title')}
       aria-current={onYou ? 'page' : undefined}
     >
       <span className="hp-avatar hp-island-avatar" aria-hidden="true">

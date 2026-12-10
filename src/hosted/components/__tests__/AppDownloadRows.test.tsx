@@ -11,7 +11,7 @@ const business = profile({ id: ORG_A, name: 'Nour Studio', writerOfRecord: null,
 describe('You › App, app download (MUT-261)', () => {
   it('links the iPhone and Android apps, last', async () => {
     stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me([business])) });
-    renderPortal(`/p/${ORG_A}/you/app`);
+    renderPortal(`/p/${ORG_A}/settings/ways`);
 
     const iosLink = await screen.findByRole('link', { name: /Get the iPhone app/ });
     // MUT-155: the portal's store links name their source, as the landing's do (A6)

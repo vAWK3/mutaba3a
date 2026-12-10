@@ -83,7 +83,7 @@ features:
   - id: opt-out-last-note
     title: Turning sharing off on You › App sends one last note, then nothing, and forgets the random ID
     paths:
-      - src/hosted/pages/you/YouApp.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
     steps:
       - With sharing on, open You › App and turn off "Share usage counts"
       - Reload the page

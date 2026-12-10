@@ -64,8 +64,8 @@ function serve(consents?: ReturnType<typeof consentOf>[], putAs?: ReturnType<typ
 
 /** MUT-425: the switch lives on You › App (was the account menu); the You island opens the page (MUT-426). */
 async function openApp(user: ReturnType<typeof renderPortal>['user']) {
-  await openYou(user, 'app');
-  await screen.findByRole('group', { name: 'Language' });
+  await openYou(user, 'privacy');
+  await screen.findByRole('switch', { name: 'Share usage counts' });
 }
 
 beforeEach(() => {
@@ -124,7 +124,7 @@ describe('The usage ask (MUT-155, MUT-1115)', () => {
     resetPortalUsageForTests();
     serve([consentOf({ version: 2, choice: 'no' }, false)]);
     renderPortal(`/p/${ORG_A}`);
-    await screen.findByRole('link', { name: /^You/ });
+    await screen.findByRole('link', { name: /^Settings/ });
     expect(region()).toBeNull();
     expect(sdk.init).not.toHaveBeenCalled();
   });
@@ -153,7 +153,7 @@ describe('The usage ask (MUT-155, MUT-1115)', () => {
   it('does not ask when the server copy is missing', async () => {
     serve(undefined);
     renderPortal(`/p/${ORG_A}`);
-    await screen.findByRole('link', { name: /^You/ });
+    await screen.findByRole('link', { name: /^Settings/ });
     expect(region()).toBeNull();
     expect(sdk.init).not.toHaveBeenCalled();
   });
