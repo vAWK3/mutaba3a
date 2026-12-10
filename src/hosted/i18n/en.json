@@ -4415,6 +4415,7 @@
           "next": "Next document"
         },
         "sel": {
+          "bar": "Selected documents",
           "row": "Select {name}",
           "all": "Select all documents",
           "count": "{n} selected",

@@ -2967,3 +2967,6 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ## IssuedDocumentChips and IssuedDocumentsTable (MUT-1594, epic MUT-1585)
 - `src/hosted/components/IssuedDocumentChips.tsx`: the state chips with counts and the Not sent toggle. `src/hosted/pages/views/IssuedDocumentsTable.tsx`: the list (chips, rows, states, Show more) for Income > Documents and a client's Documents tab; its filters come from `DocumentsListSearch` (URL) through `data/issuedListQuery.ts`. Later tickets add search, sort, month, the panel and selection here.
+
+## IssuedSelectionBar and BulkSendDrawer (MUT-1595, epic MUT-1585)
+- `IssuedSelectionBar`: the documents list's floating bar (count, Select all, Clear, Download, Send). `BulkSendDrawer`: the confirmation, progress and result of a bulk send. State in `IssuedDocumentsTable`; pure parts in `data/issuedBulkSend.ts` and `data/issuedZip.ts`. The selection is `useReceiptSelection`.

@@ -1,14 +1,22 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Drawer } from '../../components/Drawer';
 import { rememberDocumentsList } from '../../data/documentsListMemory';
 import { useLanguage } from '../../../lib/i18n/core';
-import { ApiError, type Currency, type HostedProfile, type IssuedDocumentListItem, type IssuedDocumentsQuery } from '../../api/client';
+import { ApiError, api, type Schemas, type Currency, type HostedProfile, type IssuedDocumentListItem, type IssuedDocumentsQuery } from '../../api/client';
 import { trackDocumentsList } from '../../analytics/portalAnalytics';
+import { BulkSendDrawer, type BulkPhase } from '../../components/BulkSendDrawer';
 import { IssuedDocumentChips } from '../../components/IssuedDocumentChips';
-import { stateLabel } from '../../components/IssuedStatusLine';
+import { IssuedSelectionBar } from '../../components/IssuedSelectionBar';
+import { bulkSentProps, BULK_SEND_MAX, type BulkPlan, type BulkResult } from '../../data/issuedBulkSend';
+import { ISSUED_ZIP_MAX_FILES, useIssuedZip } from '../../data/issuedZip';
+import { useReceiptSelection } from '../../data/receiptSelection';
+import { createAttemptKey } from '../../data/attemptKey';
+import { profileKey } from '../../session/me';
+import { stateLabel } from '../../components/stateLabel';
 import { Skeleton } from '../../components/QueryView';
 import { DocTypeIcon } from './docTypeIcons';
 import { SearchInput } from '../../../components/filters/SearchInput';
@@ -64,7 +72,12 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
   const query = listQueryOf(search, canSend, customerId, base);
   const list = useIssuedDocumentList(profile.id, query);
   const counts = useIssuedDocumentCounts(profile.id, countFiltersOf(query));
-  const rows = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
+  const listRows = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
+  // MUT-1595: "Show them": the documents a bulk send skipped, each with its reason, in place of the list until cleared.
+  const [skipped, setSkipped] = useState<Array<{ id: string; reason: string }> | null>(null);
+  const skippedDocs = useQueries({ queries: (skipped ?? []).map((s) => ({ queryKey: profileKey(profile.id, 'issued', 'doc', s.id), queryFn: ({ signal }: { signal: AbortSignal }) => api.issuedDocument(profile.id, s.id, signal) })) });
+  const rows = useMemo(() => (skipped ? skippedDocs.flatMap((q) => (q.data ? [q.data as IssuedDocumentListItem] : [])) : listRows), [skipped, skippedDocs, listRows]);
+  const reasonOf = useMemo(() => new Map((skipped ?? []).map((s) => [s.id, s.reason])), [skipped]);
   const navigate = useNavigate();
   const router = useRouter();
   // MUT-1593: the open document is the URL's `doc`; opening pushes a history entry, so Back closes it.
@@ -112,6 +125,62 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
     return () => window.clearTimeout(timer);
   }, [filteredKey]);
 
+  // MUT-1595: the selection belongs to this result (chip, search, month, sort); another result starts it over.
+  const loadedIds = useMemo(() => rows.map((row) => row.id), [rows]);
+  const selection = useReceiptSelection(JSON.stringify(query), loadedIds);
+  const pickedIds = useMemo(() => selection.state.ids.filter((id) => loadedIds.includes(id)), [selection.state.ids, loadedIds]);
+  const matching = counts.data?.[search.state ?? 'all'] ?? null;
+  const selectedCount = selection.state.allMatching ? (matching ?? 0) : pickedIds.length;
+  const allLoadedPicked = loadedIds.length > 0 && loadedIds.every((id) => selection.isSelected(id));
+  const selectAllCount = !skipped && allLoadedPicked && list.hasNextPage && matching !== null && matching > loadedIds.length ? matching : null;
+  const zip = useIssuedZip(profile.id, JSON.stringify(query) + selectedCount);
+  const filterBody = (): Schemas['IssuedSelectionFilter'] =>
+    ({ ...(query.state ? { state: query.state } : {}), ...(query.notSent ? { notSent: true } : {}), ...(query.q ? { q: query.q } : {}), ...(query.from ? { from: query.from } : {}), ...(query.to ? { to: query.to } : {}), ...(query.docType ? { docType: query.docType } : {}), ...(query.customerId ? { customerId: query.customerId } : {}), ...(query.currency ? { currency: query.currency } : {}) }) as Schemas['IssuedSelectionFilter'];
+  const download = () => void zip.download(selection.state.allMatching ? { filter: filterBody(), locale: language } : { ids: pickedIds, locale: language }, selectedCount, selection.state.allMatching);
+  const pick = (id: string, shift: boolean) => (shift ? selection.range(id, loadedIds) : selection.toggle(id));
+  useEffect(() => {
+    if (!selection.active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('.drawer')) selection.clear();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [selection]);
+
+  const queryClient = useQueryClient();
+  const [bulk, setBulk] = useState<BulkPhase | null>(null);
+  const sendBody = useRef<{ ids: string[] } | { filter: Schemas['IssuedSelectionFilter'] }>({ ids: [] });
+  const attempt = useRef(createAttemptKey());
+  const startSend = async (ids?: string[]) => {
+    sendBody.current = ids ? { ids: ids.slice(0, BULK_SEND_MAX) } : selection.state.allMatching ? { filter: filterBody() } : { ids: pickedIds.slice(0, BULK_SEND_MAX) };
+    setBulk({ kind: 'planning' });
+    try {
+      setBulk({ kind: 'confirm', plan: (await api.sendIssuedBatch(profile.id, { ...sendBody.current, dryRun: true }, null)) as BulkPlan });
+    } catch {
+      setBulk({ kind: 'error' });
+    }
+  };
+  const confirmSend = async () => {
+    if (bulk?.kind !== 'confirm') return;
+    const { plan } = bulk;
+    setBulk({ kind: 'sending', plan });
+    try {
+      const result = (await api.sendIssuedBatch(profile.id, sendBody.current, attempt.current.keyFor(sendBody.current))) as BulkResult;
+      trackDocumentsList('documents_bulk_sent', bulkSentProps(result, plan.alreadySent.length > 0, plan.capped || selectedCount > BULK_SEND_MAX));
+      if (selection.state.allMatching) selection.clear();
+      else selection.drop(result.sent.map((x) => x.id));
+      void queryClient.invalidateQueries({ queryKey: profileKey(profile.id, 'issued') });
+      setBulk({ kind: 'result', plan, result });
+    } catch {
+      setBulk({ kind: 'error' });
+    }
+  };
+  const titleOf = (id: string, docType: string, number: number) => {
+    const row = rows.find((r) => r.id === id);
+    return `${t(`hosted.issue.types.${docType}`)} ${row?.displayNumber ?? number}`;
+  };
+  const sendFirst = search.state === 'unpaid' || search.state === 'overdue' || search.notSent === true;
+
   const sort = search.sort ?? DEFAULT_DOC_SORT;
   const months = useMemo(() => recentMonths(today), [today]);
   const notFound = list.error instanceof ApiError && list.error.status === 404;
@@ -136,6 +205,13 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
           ))}
         </select>
       </div>
+      {skipped && (
+        <div className="hp-doc-chips" data-testid="issued-skipped-chip">
+          <button type="button" className="hp-doc-chip" aria-pressed="true" onClick={() => setSkipped(null)}>
+            {t('hosted.issue.list.chipSkipped', { n: String(skipped.length) })} <bdi className="hp-doc-chip-count">{t('hosted.issue.list.chipSkippedClear')}</bdi>
+          </button>
+        </div>
+      )}
       <IssuedDocumentChips
         counts={counts.data}
         state={search.state}
@@ -177,6 +253,16 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
           <table className="hp-issued-table" data-testid="issued-table">
             <thead>
               <tr>
+                <th scope="col" className="hp-issued-check">
+                  <input
+                    type="checkbox"
+                    aria-label={t('hosted.issue.list.sel.all')}
+                    checked={allLoadedPicked}
+                    disabled={!online}
+                    onChange={() => (allLoadedPicked ? selection.clear() : selection.selectLoaded(loadedIds))}
+                    data-testid="issued-check-all"
+                  />
+                </th>
                 <th scope="col">{t('hosted.issue.colDocument')}</th>
                 {!customerId && <th scope="col">{t('hosted.issue.colClient')}</th>}
                 <th scope="col" aria-sort={ariaSort(sort, 'date_desc', 'date_asc')}>
@@ -199,11 +285,27 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
                 const delivery = deliveryOf(doc, canSend);
                 return (
                   <tr key={doc.id} className="hp-issued-row" tabIndex={-1} data-doc-id={doc.id} aria-selected={doc.id === docId} data-testid="issued-row" onClick={renderDocument ? (e) => { if (!(e.target as HTMLElement).closest('a,button,input,select')) openDoc(doc.id); } : undefined}>
+                    <td className="hp-issued-check">
+                      <input
+                        type="checkbox"
+                        aria-label={t('hosted.issue.list.sel.row', { name: `${t(`hosted.issue.types.${doc.docType}`)} ${doc.displayNumber ?? doc.number}` })}
+                        checked={selection.isSelected(doc.id)}
+                        disabled={!online}
+                        onChange={() => undefined}
+                        onClick={(e) => pick(doc.id, e.shiftKey)}
+                        data-testid="issued-check"
+                      />
+                    </td>
                     <td>
                       <Link className="hp-link hp-issued-doc" to={docHref(doc)} onClick={renderDocument ? (e) => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); openDoc(doc.id); } } : undefined}>
                         <DocTypeIcon type={doc.docType} />
                         {`${t(`hosted.issue.types.${doc.docType}`)} ${doc.displayNumber ?? doc.number}`}
                       </Link>
+                      {reasonOf.get(doc.id) && (
+                        <div className="hp-muted" data-testid="issued-skip-reason">
+                          {t(`hosted.issue.list.bulk.rowReason.${reasonOf.get(doc.id)}`)}
+                        </div>
+                      )}
                     </td>
                     {!customerId && <td dir="auto">{customerName(doc)}</td>}
                     <td>{formatDay(doc.documentDate, language)}</td>
@@ -223,14 +325,45 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
               })}
             </tbody>
           </table>
-          {list.hasNextPage && (
+          {!skipped && list.hasNextPage && (
             <Button variant="secondary" size="sm" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage} data-testid="issued-more">
               {t('hosted.issue.list.showMore')}
             </Button>
           )}
         </>
       )}
-    {docId && renderDocument && (
+          <IssuedSelectionBar
+        open={selection.active}
+        count={selectedCount}
+        allMatching={selection.state.allMatching}
+        selectAllCount={selectAllCount}
+        overCount={selectedCount > ISSUED_ZIP_MAX_FILES}
+        canSend={canSend}
+        sendFirst={sendFirst}
+        offline={!online}
+        phase={zip.phase}
+        onClear={selection.clear}
+        onSelectAll={selection.selectAllMatching}
+        onDownload={download}
+        onSend={() => void startSend()}
+      />
+      {bulk && (
+        <BulkSendDrawer
+          phase={bulk}
+          selected={selectedCount}
+          titleOf={titleOf}
+          onConfirm={() => void confirmSend()}
+          onCancel={() => setBulk(null)}
+          onShowSkipped={(ids) => {
+            const all = bulk.kind === 'result' ? bulk.result.skipped : bulk.kind === 'confirm' ? bulk.plan.skipped : [];
+            setSkipped(all.filter((x) => ids.includes(x.id)));
+            setBulk(null);
+            selection.clear();
+          }}
+          onRetry={(ids) => void startSend(ids)}
+        />
+      )}
+      {docId && renderDocument && (
         <Drawer title={at >= 0 ? `${t(`hosted.issue.types.${rows[at]!.docType}`)} ${rows[at]!.displayNumber ?? rows[at]!.number}` : t('hosted.issue.listTitle')} onClose={closeDoc} closeLabel={t('hosted.issue.list.panel.close')} size="document">
           <div
             data-testid="issued-panel"

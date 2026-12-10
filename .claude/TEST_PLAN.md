@@ -6198,3 +6198,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Documents panel (MUT-1593)
 - `IssuedDocumentsList.test.tsx`: opens in a panel with `doc` in the URL, Next moves, Back closes with the filters kept, a pasted `doc` link, the deep-link page's back link returns to the last list URL.
+
+## Documents bulk send and zip (MUT-1595)
+- `IssuedBulkSend.test.tsx`: the confirmation (skip line, already-sent line, "Send 2, skip 1"), the dry run without a key and the real send with one, the result and Show them with the reason per row, Download only without `document_send`, the zip ticket by ids and by the filter, over 200 turns Download off; the helpers (reason counts, retryable, analytics props, buckets).
