@@ -19,3 +19,4 @@ change spans both.
 | Icon | File | Multi-part | RTL-mirrored | Ticket |
 |---|---|---|---|---|
 | keypad | `assets/icons/source/keypad.svg` (`KeypadIcon`), mirrored byte for byte from Claude Design (framed pad, Basel's pick C, 2026-12-08); the phone wires it in MUT-1441 | yes (`body`, `keys`, `nuqta`) | no | MUT-1465 |
+| bell | `assets/icons/source/bell.svg` (`BellIcon`), byte for byte from Claude Design (Basel picked B, Tulip, 2026-12-10) | yes (body + rim + nuqta) | no | Settings home Notifications row (MUT-1577); the phone wires `MBellIcon` on its row |
