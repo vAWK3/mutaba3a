@@ -12,6 +12,7 @@ export const NumberingRangesSchema = z.object(Object.fromEntries(NUMBERING_CATEG
 export const ClientNumberingSchema = z
   .object({
     ranges: NumberingRangesSchema.openapi({ description: 'The ranges in force: yours, else the default.' }),
+    saved: z.boolean().openapi({ description: 'MUT-1631: the accountant has saved ranges (Edit or Keep), so the desk no longer offers them. Since 1.360.0-mut1631.' }),
     defaults: NumberingRangesSchema.openapi({ description: 'What every accountant starts with (the jurisdiction pack’s): companies 100s, licensed dealers 200s, exempt dealers 300s, partnerships 400s, nonprofits 500s, other 600s; 700 and above are free.' }),
   })
   .openapi('ClientNumbering');

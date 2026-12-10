@@ -22,7 +22,7 @@ const IDENTITY = {
   legalName: 'Amal Design Ltd', tradeName: 'Amal', businessType: 'COMPANY', incomeTaxTrack: 'COMPANY', activity: 'SERVICES', companyNumber: '516123452', idNumber: null, withholdingFileNumber: '912345678', vatFileNumber: null,
   answeredAt: null, laterAt: null, fieldChanges: {}, changedByAccountant: [], version: 3, warnings: [], changedByClient: ['withholdingFileNumber'],
 };
-const NUMBERING = { ranges: { COMPANY: { start: 100, end: 199 }, LICENSED: { start: 200, end: 299 }, EXEMPT: { start: 300, end: 399 }, PARTNERSHIP: { start: 400, end: 499 }, NONPROFIT: { start: 500, end: 599 }, OTHER: { start: 600, end: 699 } } };
+const NUMBERING = { saved: false, ranges: { COMPANY: { start: 100, end: 199 }, LICENSED: { start: 200, end: 299 }, EXEMPT: { start: 300, end: 399 }, PARTNERSHIP: { start: 400, end: 499 }, NONPROFIT: { start: 500, end: 599 }, OTHER: { start: 600, end: 699 } } };
 
 function portal(path: string, routes: Record<string, Handler> = {}) {
   const api = stubApi({
@@ -65,6 +65,14 @@ describe('the desk table (MUT-1412)', () => {
     expect(within(rowsOf()[2]!).getAllByText('—').length).toBeGreaterThanOrEqual(3);
   });
 
+  it('is the plan\'s smaller table: No., Client, Type, ID / Company no., Withholding file, Phone, and no counts or email column', async () => {
+    portal('/client-books');
+    const table = await screen.findByRole('table', { name: 'Client books' });
+    const headers = within(table).getAllByRole('columnheader').map((h) => h.textContent?.trim());
+    expect(headers).toEqual(expect.arrayContaining(['No.', 'Client', 'Type', 'ID / Company no.', 'Withholding file', 'Phone']));
+    for (const gone of ['Invoices', 'Receipts', 'Contact', 'Last filed']) expect(headers).not.toContain(gone);
+  });
+
   it('sorts by No. on a tap of its header, and back on a second tap', async () => {
     const { user } = portal('/client-books');
     await screen.findByRole('table', { name: 'Client books' });
@@ -74,12 +82,21 @@ describe('the desk table (MUT-1412)', () => {
   });
 
   it('shows the first-run ranges row, and Keep saves the defaults and hides it', async () => {
-    const { user, api } = portal('/client-books', { 'PUT /v1/clients/numbering': () => ok({ ...NUMBERING, defaults: NUMBERING.ranges }) });
+    const { user, api } = portal('/client-books', { 'PUT /v1/clients/numbering': () => ok({ ...NUMBERING, saved: true, defaults: NUMBERING.ranges }) });
     const bar = await screen.findByTestId('client-numbers-row');
     expect(bar).toHaveTextContent('100 companies · 200 licensed · 300 exempt · 400 partnerships · 500 nonprofits · 600 other');
     await user.click(within(bar).getByRole('button', { name: 'Keep' }));
     await waitFor(() => expect(screen.queryByTestId('client-numbers-row')).toBeNull());
     expect(api.calls.some((c) => c.method === 'PUT' && c.url.pathname === '/v1/clients/numbering')).toBe(true);
+    expect(localStorage.getItem('mut-desk-ranges-kept')).toBeNull();
+  });
+
+  it('shows no ranges row once the server says they are saved, whatever this browser remembers', async () => {
+    localStorage.clear();
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+    portal('/client-books', { 'GET /v1/clients/numbering': () => ok({ ...NUMBERING, saved: true, defaults: NUMBERING.ranges }) });
+    await screen.findByRole('table', { name: 'Client books' });
+    expect(screen.queryByTestId('client-numbers-row')).toBeNull();
   });
 });
 
@@ -90,6 +107,7 @@ describe('the client drawer (MUT-1412)', () => {
     await user.click(within(rowsOf()[1]!).getByTestId('client-open-drawer'));
     const drawer = await screen.findByTestId('client-drawer');
     expect(drawer).toHaveTextContent('516123452');
+    expect(within(drawer).getByText('Line of business').closest('div')).toHaveTextContent('Services');
     expect(within(drawer).getByTestId('client-changed-withholding_file')).toHaveTextContent('Changed by client');
     await user.click(within(drawer).getByRole('button', { name: 'Copy Company number (ח.פ.)' }));
     expect(await navigator.clipboard.readText()).toBe('516123452');

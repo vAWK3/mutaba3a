@@ -1,4 +1,4 @@
-import type { AccountantClientWithStats, ClientNumbering, TaxIdentityField } from '../../api/client';
+import type { AccountantClientWithStats, TaxIdentityField } from '../../api/client';
 import { maskedId } from '../../data/taxIdentityRules';
 
 /**
@@ -40,13 +40,5 @@ export function sortRows<T extends { name: string; client: Pick<AccountantClient
 /** The ranges as the first-run row says them: "100 companies · 200 licensed · …". */
 export const RANGE_ORDER = ['COMPANY', 'LICENSED', 'EXEMPT', 'PARTNERSHIP', 'NONPROFIT', 'OTHER'] as const;
 
-/** Whether the ranges in force are still the defaults (the server does not say whether they were saved). */
-export function rangesAreDefault(numbering: Pick<ClientNumbering, 'ranges' | 'defaults'>): boolean {
-  return RANGE_ORDER.every((key) => numbering.ranges[key].start === numbering.defaults[key].start && numbering.ranges[key].end === numbering.defaults[key].end);
-}
-
 /** Rows' numbers that lie outside their category's range, so the table can mark them. */
 export const numberOutOfRange = (client: Pick<AccountantClientWithStats, 'numberOutOfRange'> | null): boolean => client?.numberOutOfRange === true;
-
-/** Per-viewer memory that "Keep" was chosen on this browser (the server does not say whether the defaults were saved). */
-export const RANGES_KEPT_KEY = 'mut-desk-ranges-kept';
