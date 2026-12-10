@@ -8,7 +8,7 @@ import { summarizePeriod } from '../../statements/period.js';
 import type { IssueDocumentInput, LedgerStore, Organization } from '../ports.js';
 import { IL_PACK } from '../../jurisdictions/il/index.js';
 
-const ISSUER_DEFAULTS = { country: 'IL', vatIdScheme: 'IL_TAX_ID', ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, defaultDocumentsPreference: 'ON_PAYMENT' as const };
+const ISSUER_DEFAULTS = { country: 'IL', vatIdScheme: 'IL_TAX_ID', ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, accent: null, signLine: false, signerName: null, defaultDocumentsPreference: 'ON_PAYMENT' as const };
 
 /** MUT-568 (ADR-260) storage contract: issued documents, gap-free numbers, their ledger rows, copies and gaps. */
 export function describeLedgerStoreIssuingContract(name: string, makeStore: () => Promise<LedgerStore>): void {
@@ -714,6 +714,25 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(kept).toMatchObject({ contentType: 'image/png', sha256: 'a'.repeat(64) });
       expect([...kept!.bytes]).toEqual([...png]);
       expect(await store.issuing.getLogo(w.b.id, first.id)).toBeNull();
+    });
+
+    it('MUT-1633: keeps every signature and stamp, each in its own slot; an id reads only as its own kind', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4, 5, 6]);
+      const signature = await store.issuing.addSignImage(w.a.id, 'signature', { contentType: 'image/png', bytes: png, sha256: 'c'.repeat(64) }, at(1));
+      const stamp = await store.issuing.addSignImage(w.a.id, 'stamp', { contentType: 'image/jpeg', bytes: new Uint8Array([0xff, 0xd8, 0xff, 9]), sha256: 'd'.repeat(64) }, at(2));
+      expect(signature.kind).toBe('signature');
+      expect(await store.issuing.getSetup(w.a.id)).toMatchObject({ signatureId: signature.id, stampId: stamp.id, logoId: null });
+      // A signature id is never a stamp, nor the other way round; another profile never reads either.
+      expect(await store.issuing.getSignImage(w.a.id, 'stamp', signature.id)).toBeNull();
+      expect(await store.issuing.getSignImage(w.a.id, 'signature', stamp.id)).toBeNull();
+      expect(await store.issuing.getSignImage(w.b.id, 'signature', signature.id)).toBeNull();
+      await store.issuing.clearSignImage(w.a.id, 'signature', at(3));
+      expect(await store.issuing.getSetup(w.a.id)).toMatchObject({ signatureId: null, stampId: stamp.id });
+      const kept = await store.issuing.getSignImage(w.a.id, 'signature', signature.id);
+      expect(kept).toMatchObject({ kind: 'signature', contentType: 'image/png', sha256: 'c'.repeat(64) });
+      expect([...kept!.bytes]).toEqual([...png]);
     });
 
     it('a tax invoice from a recorded Owed takes it over: no second Owed, the document’s VAT split (I1-a)', async () => {

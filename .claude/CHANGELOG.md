@@ -3,13 +3,36 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-10 — Issued documents: one status model (MUT-1641, epic MUT-1585, ADR-495, API 1.361.0-mut1641)
+## 2026-12-10 — Issued documents: one status model (MUT-1641, epic MUT-1585, ADR-496, API 1.362.0-mut1641)
 **Why:** the documents list chips and counts, bulk send, every send channel, payment lines and the document log need one state each reads the same way, filterable past a page.
 - Server: migration `20261210200000_mut1641_issued_document_states` (view `issued_document_states` + two indexes); `deriveStates` (one derivation for every document read), `matchesStatus`/`countStates`, `documentEventsOf`, `sendCountOf`; store `list` takes `status {state, notSent, today}`, new `counts` and `documentEvents` (memory and Prisma, store guard `read: issuing`).
 - Routes: `GET /v1/issued-documents?state=&notSent=`, `GET /v1/issued-documents/counts`, `GET /v1/issued-documents/{id}/events`; `delivery.sendCount` on every read; recipients hidden from accountants. `sendIssuedDocument` (`issuing/send-action.ts`) is the one send action (behaviour unchanged; 429 adds `retryAt`).
 - Tests: parity of the view vs the pure derivation and a 5,000-document EXPLAIN/timing check (`test:db`); a shared store contract for filters, counts and the log (memory and Prisma); route tests incl. the Asia/Jerusalem midnight; a source scan for SEND writers.
 - No screen: the user-visible flows are recorded by MUT-1594, MUT-1595 and MUT-1598.
 
+
+## 2026-12-10 — Letterhead data: accent, signature and stamp images, sign-by-hand line (MUT-1633, epic MUT-1611, API 1.361.0-mut1633, ADR-495)
+**Why:** issued documents need colour and a signature area to look finished (epic MUT-1611, direction B). This is the data layer only; printing it waits for `DOCUMENT_LOOK_V2` (MUT-1614).
+- `ACCENTS` (blue, graphite, green, violet, wine, copper; hex + solid tint), `STYLE_DEFAULT_ACCENT` (Professional blue, Modern green, Minimal graphite), `accentOf` (a document from before: BLACK → graphite, BLUE → blue) and `issueAccent` in `server/src/issuing/types.ts`.
+- Migration `20261210200000_mut1633_letterhead_sign` (additive): `issuer_details.accent/signLine/signerName`, `issuing_setup.signatureId/stampId`, table `issuer_sign_images` (kind signature | stamp, append-only, retained 7 years like `issuer_logos`).
+- `PUT /v1/issuer/defaults` takes `accent`, `signLine`, `signerName` (each unchanged when omitted, so older phone builds keep them); `GET /v1/issuer` returns them; `GET /v1/issuing/setup` gains `hasSignature`, `hasStamp`.
+- `GET/PUT/DELETE /v1/issuer/signature` and `/v1/issuer/stamp`, the logo's checks (256 KB, PNG/JPEG by bytes, trial print), optional If-Match on the business details' version (409). An id reads only as its own kind.
+- Each issued document freezes `accent` (resolved), `signLine`, `signatureId`, `signerName` (with a signature only) and `stampId` in its issuer JSON.
+- Files: `server/prisma/*`, `server/src/issuing/types.ts`, `server/src/routes/issuing.ts`, `server/src/schemas.ts`, `server/src/serializers.ts`, `server/src/repositories/{ports,memory,prisma,prisma-purge-tables}.ts`, `server/src/auth/store-guard.ts`, OpenAPI, `src/hosted/api/schema.d.ts`, tests (`routes-issuing-letterhead`, `issuing/__tests__/accents`, the store contract).
+
+## 2026-12-10 — The feed sheet's openings in the contract (MUT-1554, contract 2.84.0)
+**Why:** MUT-1554 opens What you logged as a sheet from the phone's Capture bar: by a swipe up, from the Saved chip after a save, and by the bar's VoiceOver action.
+- `entries_sheet_opened.from` gains `swipe`, `chip` and `a11y_action`. Version 2.84.0, sha pinned. No server, portal or API change.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+## 2026-12-10 — Business customers on the portal, multi-recipient Send drawer, send after issuing (MUT-1582, epic MUT-1400, contract 2.84.0)
+**Why:** the portal could only add a person as a customer and send a document to one address. A business needs its own details and a contact, and a send often goes to several people.
+- `CustomerForm`, `ClientBusinessDetails`, `customerFormValues.ts`: customer is a person or a business (business: number, contact person); used by `AddClientDrawer`, `ClientPicker` and `ClientDetailPage`.
+- `SendDocumentDrawer`: up to five addresses; contact line from the customer; opens by itself after issuing when the profile offers to email after issuing (`InvoicingSteps`, `IssuedDocuments`).
+- Events (contract 2.84.0; 2.83.0 went to MUT-1451 first): `document_sent` gains `recipients`; new `customer_saved`, `send_after_issue_opened`, `send_after_issue_closed` (`analytics/customerSaved.ts`, `documentSent.ts`, `docs/analytics/events.json`).
+- `serverErrorCodes.ts`: `SMS_NOT_CONFIGURED` added to the portal's copy of the server's error codes.
+- Tests: `documentSent.test.ts` (recipients), `serverErrorCodes.test.ts`, `ClientBusinessDetails`, `ClientPicker`, `SendDocumentDrawer`, `InvoicingSteps`, `AddClientDrawer`, `IssuedDocumentPage`, analytics taxonomy.
+- QA: `qa/features/portal/invoicing.yaml` updated; not recorded (builder sprint, QA after merge).
+- ar/he strings are drafts for the copy pass.
 ## 2026-12-10 — Client desk, part 2 (MUT-1631, epic MUT-1400, API 1.360.0-mut1631)
 **Why:** MUT-1412 left gaps: the old columns beside the identity ones, no Settings door for Client numbers, "Keep" remembered per browser, search hints repeating a column, no line of business in the drawer.
 - Server: `GET/PUT /v1/clients/numbering` answers `saved` (the accountant has saved ranges: any override row). No migration.

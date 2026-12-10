@@ -22,7 +22,7 @@ import { idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
 import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/compose.js';
 import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
-import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, type IssuedDocType } from '../issuing/types.js';
+import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { deriveStates } from '../issuing/derive-states.js';
 import { recordSendCopy, sendConsentKey, sendIssuedDocument, type SendActionContext } from '../issuing/send-action.js';
@@ -96,8 +96,12 @@ const versionStamp = (pack: JurisdictionPack): JsonObject => ({ coreVersion: ISS
 const customerSnapshot = (customer: CustomerRecord | null): JsonObject =>
   customer ? { name: customer.name, ...(customer.taxId ? { taxId: customer.taxId } : {}), ...(customer.address ? { address: customer.address } : {}), ...(customer.contactName ? { contactName: customer.contactName } : {}) } : {};
 
-/** The business details printed on a document, frozen on it at issue (MUT-646: with the logo it prints, by id). */
-const issuerSnapshot = (issuer: IssuerDetailsRecord, logoId: string | null, transfer: JsonObject | null = null): JsonObject => ({
+/**
+ * The business details printed on a document, frozen on it at issue (MUT-646: with the logo it prints, by id). MUT-1633
+ * (ADR-495): with its accent (always, resolved), its signature and stamp images (by id), the signer's name and the
+ * sign-by-hand line. A document from before has none of these keys; its accent follows its ink (`accentOf`).
+ */
+const issuerSnapshot = (issuer: IssuerDetailsRecord, setup: Pick<IssuingSetupRecord, 'logoId' | 'signatureId' | 'stampId'> | null, transfer: JsonObject | null = null): JsonObject => ({
   legalName: issuer.legalName,
   vatId: issuer.vatId,
   // MUT-742: the country and the tax ID's scheme, frozen with it (a snapshot from before reads as IL and IL_TAX_ID).
@@ -113,7 +117,12 @@ const issuerSnapshot = (issuer: IssuerDetailsRecord, logoId: string | null, tran
   // transfer the person chose for this document, frozen whole.
   ...(transfer ? { transfer } : {}),
   ...(issuer.footerNote ? { footerNote: issuer.footerNote } : {}),
-  ...(logoId ? { logoId } : {}),
+  ...(setup?.logoId ? { logoId: setup.logoId } : {}),
+  accent: issueAccent(issuer.accent, issuer.ink, issuer.documentStyle),
+  signLine: issuer.signLine,
+  ...(setup?.signatureId ? { signatureId: setup.signatureId } : {}),
+  ...(setup?.signatureId && issuer.signerName ? { signerName: issuer.signerName } : {}),
+  ...(setup?.stampId ? { stampId: setup.stampId } : {}),
 });
 
 /**
@@ -263,7 +272,7 @@ export function setupMissing(issuer: IssuerDetailsRecord | null, setup: IssuingS
 }
 
 /** The details' defaults before the defaults step is saved. */
-const DEFAULTS: Pick<IssuerDetailsInput, 'ink' | 'documentStyle' | 'defaultLanguage' | 'paymentTermsDays' | 'bankDetails' | 'footerNote' | 'pricesIncludeVat' | 'offerAfterSave' | 'defaultDocumentsPreference' | 'offerSendAfterIssue'> = {
+const DEFAULTS: Pick<IssuerDetailsInput, 'ink' | 'documentStyle' | 'defaultLanguage' | 'paymentTermsDays' | 'bankDetails' | 'footerNote' | 'pricesIncludeVat' | 'offerAfterSave' | 'defaultDocumentsPreference' | 'offerSendAfterIssue' | 'accent' | 'signLine' | 'signerName'> = {
   ink: 'BLACK',
   documentStyle: 'PROFESSIONAL',
   defaultLanguage: 'he',
@@ -274,7 +283,23 @@ const DEFAULTS: Pick<IssuerDetailsInput, 'ink' | 'documentStyle' | 'defaultLangu
   offerSendAfterIssue: false,
   defaultDocumentsPreference: DEFAULT_DOCUMENTS_PREFERENCE,
   pricesIncludeVat: false,
+  accent: null,
+  signLine: false,
+  signerName: null,
 };
+
+/** MUT-1633: the letterhead fields of a defaults save; an omitted one keeps the saved value (older phone builds send none). */
+const letterheadOf = (body: z.infer<typeof IssuerDefaultsRequestSchema>, current: IssuerDetailsRecord): Pick<IssuerDetailsInput, 'accent' | 'signLine' | 'signerName'> => ({
+  accent: body.accent === undefined ? current.accent : body.accent,
+  signLine: body.signLine ?? current.signLine,
+  signerName: body.signerName === undefined ? current.signerName : body.signerName || null,
+});
+
+/** MUT-1633 (ADR-495): the signature and stamp routes, the logo's over issuer_sign_images by kind. */
+const SIGN_IMAGE_ROUTES = [
+  { kind: 'signature', path: '/v1/issuer/signature', name: 'signature image' },
+  { kind: 'stamp', path: '/v1/issuer/stamp', name: 'stamp image' },
+] as const satisfies ReadonlyArray<{ kind: SignImageKind; path: string; name: string }>;
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
@@ -431,7 +456,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         documentDate,
         currency: body.currency,
         composed,
-        issuer: issuerSnapshot(issuer, setup?.logoId ?? null, transfer),
+        issuer: issuerSnapshot(issuer, setup, transfer),
         customerId: customer?.id ?? null,
         customer: customerSnapshot(customer),
         language: body.language,
@@ -701,7 +726,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       }
       const vatId = packFor(country).taxId.normalize(body.vatId);
       if (vatId === null) throw validationError('VAT_ID_INVALID', 'This is not a valid Israeli VAT or company number', { field: 'vatId' });
-      const kept = current ? { ink: current.ink, documentStyle: current.documentStyle, defaultLanguage: current.defaultLanguage, paymentTermsDays: current.paymentTermsDays, bankDetails: current.bankDetails, footerNote: current.footerNote, offerAfterSave: current.offerAfterSave, offerSendAfterIssue: current.offerSendAfterIssue, defaultDocumentsPreference: current.defaultDocumentsPreference } : DEFAULTS;
+      const kept = current ? { ink: current.ink, documentStyle: current.documentStyle, defaultLanguage: current.defaultLanguage, paymentTermsDays: current.paymentTermsDays, bankDetails: current.bankDetails, footerNote: current.footerNote, offerAfterSave: current.offerAfterSave, offerSendAfterIssue: current.offerSendAfterIssue, defaultDocumentsPreference: current.defaultDocumentsPreference, accent: current.accent, signLine: current.signLine, signerName: current.signerName } : DEFAULTS;
       const input: IssuerDetailsInput = { ...kept, legalName: body.legalName, vatId, vatIdScheme: packFor(country).taxId.scheme, country, dealerType: body.dealerType, address: body.address ?? null, city: body.city ?? null, phone: body.phone ?? null, email: body.email ?? null, website: body.website ?? null, pricesIncludeVat: body.pricesIncludeVat ?? current?.pricesIncludeVat ?? false };
       const result = await store.issuing.putIssuer(organization.id, input, expectedVersion, c.get('now')());
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No business details yet; send them without If-Match');
@@ -717,7 +742,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       path: '/v1/issuer/defaults',
       tags: ['Issuing'],
       summary: 'Set the defaults new documents start with',
-      description: 'MUT-646: the style, ink, language, VAT pricing, payment terms, bank details and footer. Needs the business details first (422 ISSUER_DETAILS_REQUIRED) and their version in If-Match. Issued documents keep what they were issued with.',
+      description: 'MUT-646: the style, ink, language, VAT pricing, payment terms, bank details and footer; MUT-1633: the accent, the signer’s name and the sign-by-hand line (each unchanged when omitted, so older clients keep them). Needs the business details first (422 ISSUER_DETAILS_REQUIRED) and their version in If-Match. Issued documents keep what they were issued with.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write')] as const,
       request: { body: jsonBody(IssuerDefaultsRequestSchema) },
@@ -730,7 +755,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       if (expectedVersion === null) throw new ApiError('VALIDATION_FAILED', 'Send the details’ version in If-Match', { field: 'If-Match' });
       const current = await mustIssuer(organization.id);
       const details = { legalName: current.legalName, vatId: current.vatId, vatIdScheme: current.vatIdScheme, country: current.country, dealerType: current.dealerType, address: current.address, city: current.city, phone: current.phone, email: current.email, website: current.website };
-      const input: IssuerDetailsInput = { ...details, documentStyle: body.documentStyle, ink: body.ink, defaultLanguage: body.defaultLanguage, pricesIncludeVat: body.pricesIncludeVat, paymentTermsDays: body.paymentTermsDays ?? null, bankDetails: body.bankDetails || null, footerNote: body.footerNote || null, offerAfterSave: body.offerAfterSave ?? current.offerAfterSave, offerSendAfterIssue: body.offerSendAfterIssue ?? current.offerSendAfterIssue, defaultDocumentsPreference: body.defaultDocumentsPreference ?? current.defaultDocumentsPreference };
+      const input: IssuerDetailsInput = { ...details, documentStyle: body.documentStyle, ink: body.ink, defaultLanguage: body.defaultLanguage, pricesIncludeVat: body.pricesIncludeVat, paymentTermsDays: body.paymentTermsDays ?? null, bankDetails: body.bankDetails || null, footerNote: body.footerNote || null, offerAfterSave: body.offerAfterSave ?? current.offerAfterSave, offerSendAfterIssue: body.offerSendAfterIssue ?? current.offerSendAfterIssue, defaultDocumentsPreference: body.defaultDocumentsPreference ?? current.defaultDocumentsPreference, ...letterheadOf(body, current) };
       const now = c.get('now')();
       const result = await store.issuing.putIssuer(organization.id, input, expectedVersion, now);
       if (result.kind === 'not_found') throw new ApiError('VALIDATION_FAILED', 'Add the business details printed on documents first', { reason: 'ISSUER_DETAILS_REQUIRED' });
@@ -815,6 +840,84 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     },
   );
 
+  /** MUT-1633: If-Match, when sent, is the business details' version the client last read; 409 once they moved. */
+  async function assertDetailsVersion(c: Context<AppEnv>, organizationId: string): Promise<void> {
+    const expected = ifMatch(c);
+    if (expected === null) return;
+    const current = await store.issuing.getIssuer(organizationId);
+    if (!current || current.version !== expected) throw versionMismatch(current?.version ?? 0);
+  }
+
+  const imageContent = { 'image/png': { schema: z.string().openapi({ format: 'binary' }) }, 'image/jpeg': { schema: z.string().openapi({ format: 'binary' }) } };
+  for (const { kind, path, name } of SIGN_IMAGE_ROUTES) {
+    const tooLarge = () => new ApiError('PAYLOAD_TOO_LARGE', `A ${name} is at most ${ISSUER_LOGO_MAX_BYTES / 1024} KB`);
+    app.use(path, bodyLimit({ maxSize: ISSUER_LOGO_MAX_BYTES, onError: (c) => c.json(tooLarge().toEnvelope(c.get('requestId')), tooLarge().status) }));
+
+    app.openapi(
+      createRoute({
+        method: 'put',
+        path,
+        tags: ['Issuing'],
+        summary: `Set the ${name} printed on documents`,
+        description: `MUT-1633: the raw PNG or JPEG file, at most ${ISSUER_LOGO_MAX_BYTES / 1024} KB (413 beyond). The type is read from the file itself (422 NOT_AN_IMAGE). An optional If-Match carries the business details' version (409 VERSION_MISMATCH once they changed). Each upload is kept unchanged, so documents already issued go on printing the one they were issued with.`,
+        security: PERSON_OR_MALAFAT,
+        middleware: [requireScope('issuing:write')] as const,
+        request: { body: { required: true, content: imageContent } },
+        responses: { 204: { description: 'Saved' }, 413: logoError('PAYLOAD_TOO_LARGE'), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
+      }),
+      async (c) => {
+        const organization = await issuingProfile(c, 'settings');
+        await assertDetailsVersion(c, organization.id);
+        const bytes = new Uint8Array(await c.req.arrayBuffer());
+        if (bytes.length > ISSUER_LOGO_MAX_BYTES) throw tooLarge();
+        const contentType = logoTypeOf(bytes);
+        if (!contentType || (issuedPdf && !(await issuedPdf.logoPrints(bytes)))) throw new ApiError('VALIDATION_FAILED', `A ${name} is a PNG or a JPEG file`, { field: 'body', reason: 'NOT_AN_IMAGE' });
+        const image = await store.issuing.addSignImage(organization.id, kind, { contentType, bytes, sha256: createHash('sha256').update(bytes).digest('hex') }, c.get('now')());
+        await audit(c, `issuer_${kind}.saved`, 'issuer_details', organization.id, { [`${kind}Id`]: image.id, bytes: bytes.length });
+        return c.body(null, 204);
+      },
+    );
+
+    app.openapi(
+      createRoute({
+        method: 'get',
+        path,
+        tags: ['Issuing'],
+        summary: `The ${name} printed on new documents`,
+        security: PERSON_OR_MALAFAT,
+        middleware: [requireScope('issuing:read')] as const,
+        responses: { 200: { description: 'The image', content: imageContent }, ...notFoundResponse, ...errorResponses },
+      }),
+      async (c) => {
+        const organization = await issuingProfile(c, 'read');
+        const id = (await store.issuing.getSetup(organization.id))?.[SIGN_IMAGE_SLOT[kind]];
+        const image = id ? await store.issuing.getSignImage(organization.id, kind, id) : null;
+        if (!image) throw new ApiError('NOT_FOUND', `No ${name}`);
+        return c.body(image.bytes as Uint8Array<ArrayBuffer>, 200, { 'Content-Type': image.contentType, 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff' });
+      },
+    );
+
+    app.openapi(
+      createRoute({
+        method: 'delete',
+        path,
+        tags: ['Issuing'],
+        summary: `Print new documents without a ${name}`,
+        description: 'MUT-1633: issued documents keep theirs. An optional If-Match carries the business details\' version (409 VERSION_MISMATCH once they changed).',
+        security: PERSON_OR_MALAFAT,
+        middleware: [requireScope('issuing:write')] as const,
+        responses: { 204: { description: 'Removed' }, ...conflictResponse, ...notFoundResponse, ...errorResponses },
+      }),
+      async (c) => {
+        const organization = await issuingProfile(c, 'settings');
+        await assertDetailsVersion(c, organization.id);
+        await store.issuing.clearSignImage(organization.id, kind, c.get('now')());
+        await audit(c, `issuer_${kind}.removed`, 'issuer_details', organization.id);
+        return c.body(null, 204);
+      },
+    );
+  }
+
   app.openapi(
     createRoute({
       method: 'put',
@@ -867,6 +970,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       missing,
       introSeen: !!setup?.introSeenAt,
       hasLogo: !!setup?.logoId,
+      hasSignature: !!setup?.signatureId,
+      hasStamp: !!setup?.stampId,
       country: issuer?.country ?? null,
       countryLocked: counters.some((k) => k.next > k.start),
       liveJurisdictions: [...live],
@@ -1102,7 +1207,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       tags: ['Issuing'],
       summary: 'How many documents each status chip holds',
       description:
-        'MUT-1641: the list\'s filters minus `state`; `notSent=true` counts only documents not sent. Counts only, never money (ADR-004), and equal to what the list returns for each state. `notSent` is null while sending documents is off. Accountants (read grant) too. Since 1.361.0-mut1641.',
+        'MUT-1641: the list\'s filters minus `state`; `notSent=true` counts only documents not sent. Counts only, never money (ADR-004), and equal to what the list returns for each state. `notSent` is null while sending documents is off. Accountants (read grant) too. Since 1.362.0-mut1641.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { query: IssuedDocumentCountsQuerySchema },
@@ -1143,7 +1248,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       tags: ['Issuing'],
       summary: "A document's log",
       description:
-        'MUT-1641 (M5): every change in its life, oldest first, each with its time and who did it: ISSUED, SENT (channel EMAIL or SMS, `to`), SEND_FAILED, BOUNCED, SHARED, DOWNLOADED (copyIndex 0 is the original), PAYMENT, PAYMENT_REVERSED (a reversed payment, e.g. a bounced cheque), CREDITED (a credit note), CANCELLED (a payment request). Paid and Partly paid are not entries: the state after each payment follows from them. Read from the rows the state stands on, never a log of its own. Accountants (read grant) get it with every `to` null. Since 1.361.0-mut1641.',
+        'MUT-1641 (M5): every change in its life, oldest first, each with its time and who did it: ISSUED, SENT (channel EMAIL or SMS, `to`), SEND_FAILED, BOUNCED, SHARED, DOWNLOADED (copyIndex 0 is the original), PAYMENT, PAYMENT_REVERSED (a reversed payment, e.g. a bounced cheque), CREDITED (a credit note), CANCELLED (a payment request). Paid and Partly paid are not entries: the state after each payment follows from them. Read from the rows the state stands on, never a log of its own. Accountants (read grant) get it with every `to` null. Since 1.362.0-mut1641.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { params: IssuedDocumentIdParamSchema },
@@ -1344,7 +1449,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           vatMinor: composed.vatMinor,
           grossMinor: composed.grossMinor,
           pricesIncludeVat: composed.pricesIncludeVat,
-          issuer: issuerSnapshot(issuer, (await store.issuing.getSetup(organization.id))?.logoId ?? null, transfer),
+          issuer: issuerSnapshot(issuer, await store.issuing.getSetup(organization.id), transfer),
           customerId: customer?.id ?? null,
           customer: customerSnapshot(customer),
           language: body.language,

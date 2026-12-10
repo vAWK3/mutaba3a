@@ -58,6 +58,9 @@ const ALLOWED_GETS = [
   'GET /v1/issuer',
   // MUT-646: the setup and the logo.
   'GET /v1/issuer/logo',
+  // MUT-1633: the signature and stamp images, like the logo.
+  'GET /v1/issuer/signature',
+  'GET /v1/issuer/stamp',
   'GET /v1/issuing/setup',
   'GET /v1/issuing/rules',
   // MUT-647: invoices issued elsewhere, and their files.
@@ -218,6 +221,8 @@ beforeAll(async () => {
   await h.app.request('/v1/issuer', json({ legalName: 'Sader Studio', vatId: '123456782', dealerType: 'COMPANY' }, owner.on(profileId), 'PUT'));
   await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, owner.on(profileId), 'PUT'));
   await h.store.issuing.addLogo(profileId, { contentType: 'image/png', bytes: new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')), sha256: '0'.repeat(64) }, h.now());
+  // MUT-1633: a signature and a stamp, so their GETs answer 200.
+  for (const kind of ['signature', 'stamp'] as const) await h.store.issuing.addSignImage(profileId, kind, { contentType: 'image/png', bytes: new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')), sha256: '0'.repeat(64) }, h.now());
   ids.documentId = (await seed('/v1/issued-documents', { docType: 'TAX_INVOICE', documentDate: '2026-11-01', currency: 'ILS', language: 'en', customerId: customer.id, lines: [{ description: 'Logo', kind: 'SERVICE', quantity: '1', unitPrice: '100.00' }] })).id;
   // MUT-647: an invoice issued elsewhere on the Owed, so its list and its file read a real one.
   const externalKey = `attachments/${profileId}/00000000-0000-4000-8000-0000000000e7`;

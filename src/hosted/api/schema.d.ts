@@ -22153,7 +22153,7 @@ export interface paths {
         get?: never;
         /**
          * Set the defaults new documents start with
-         * @description MUT-646: the style, ink, language, VAT pricing, payment terms, bank details and footer. Needs the business details first (422 ISSUER_DETAILS_REQUIRED) and their version in If-Match. Issued documents keep what they were issued with.
+         * @description MUT-646: the style, ink, language, VAT pricing, payment terms, bank details and footer; MUT-1633: the accent, the signer’s name and the sign-by-hand line (each unchanged when omitted, so older clients keep them). Needs the business details first (422 ISSUER_DETAILS_REQUIRED) and their version in If-Match. Issued documents keep what they were issued with.
          */
         put: {
             parameters: {
@@ -22427,6 +22427,462 @@ export interface paths {
                 };
                 /** @description No such entity in this organization */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issuer/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signature image printed on new documents */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The image */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/png": string;
+                        "image/jpeg": string;
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Set the signature image printed on documents
+         * @description MUT-1633: the raw PNG or JPEG file, at most 256 KB (413 beyond). The type is read from the file itself (422 NOT_AN_IMAGE). An optional If-Match carries the business details' version (409 VERSION_MISMATCH once they changed). Each upload is kept unchanged, so documents already issued go on printing the one they were issued with.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                };
+            };
+            responses: {
+                /** @description Saved */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Print new documents without a signature image
+         * @description MUT-1633: issued documents keep theirs. An optional If-Match carries the business details' version (409 VERSION_MISMATCH once they changed).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issuer/stamp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stamp image printed on new documents */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The image */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/png": string;
+                        "image/jpeg": string;
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Set the stamp image printed on documents
+         * @description MUT-1633: the raw PNG or JPEG file, at most 256 KB (413 beyond). The type is read from the file itself (422 NOT_AN_IMAGE). An optional If-Match carries the business details' version (409 VERSION_MISMATCH once they changed). Each upload is kept unchanged, so documents already issued go on printing the one they were issued with.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                };
+            };
+            responses: {
+                /** @description Saved */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Print new documents without a stamp image
+         * @description MUT-1633: issued documents keep theirs. An optional If-Match carries the business details' version (409 VERSION_MISMATCH once they changed).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -23214,9 +23670,9 @@ export interface paths {
                     from?: string;
                     /** @description MUT-664: documentDate on or before */
                     to?: string;
-                    /** @description MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile's timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.361.0-mut1641. */
+                    /** @description MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile's timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.362.0-mut1641. */
                     state?: "unpaid" | "overdue" | "paid" | "cancelled";
-                    /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.361.0-mut1641. */
+                    /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641. */
                     notSent?: "true" | "false";
                     limit?: number;
                     cursor?: string;
@@ -23384,7 +23840,7 @@ export interface paths {
         };
         /**
          * How many documents each status chip holds
-         * @description MUT-1641: the list's filters minus `state`; `notSent=true` counts only documents not sent. Counts only, never money (ADR-004), and equal to what the list returns for each state. `notSent` is null while sending documents is off. Accountants (read grant) too. Since 1.361.0-mut1641.
+         * @description MUT-1641: the list's filters minus `state`; `notSent=true` counts only documents not sent. Counts only, never money (ADR-004), and equal to what the list returns for each state. `notSent` is null while sending documents is off. Accountants (read grant) too. Since 1.362.0-mut1641.
          */
         get: {
             parameters: {
@@ -23398,7 +23854,7 @@ export interface paths {
                     from?: string;
                     /** @description MUT-664: documentDate on or before */
                     to?: string;
-                    /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.361.0-mut1641. */
+                    /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641. */
                     notSent?: "true" | "false";
                 };
                 header?: never;
@@ -23563,7 +24019,7 @@ export interface paths {
         };
         /**
          * A document's log
-         * @description MUT-1641 (M5): every change in its life, oldest first, each with its time and who did it: ISSUED, SENT (channel EMAIL or SMS, `to`), SEND_FAILED, BOUNCED, SHARED, DOWNLOADED (copyIndex 0 is the original), PAYMENT, PAYMENT_REVERSED (a reversed payment, e.g. a bounced cheque), CREDITED (a credit note), CANCELLED (a payment request). Paid and Partly paid are not entries: the state after each payment follows from them. Read from the rows the state stands on, never a log of its own. Accountants (read grant) get it with every `to` null. Since 1.361.0-mut1641.
+         * @description MUT-1641 (M5): every change in its life, oldest first, each with its time and who did it: ISSUED, SENT (channel EMAIL or SMS, `to`), SEND_FAILED, BOUNCED, SHARED, DOWNLOADED (copyIndex 0 is the original), PAYMENT, PAYMENT_REVERSED (a reversed payment, e.g. a bounced cheque), CREDITED (a credit note), CANCELLED (a payment request). Paid and Partly paid are not entries: the state after each payment follows from them. Read from the rows the state stands on, never a log of its own. Accountants (read grant) get it with every `to` null. Since 1.362.0-mut1641.
          */
         get: {
             parameters: {
@@ -59352,6 +59808,15 @@ export interface components {
             defaultDocumentsPreference: components["schemas"]["DocumentsPreference"] & unknown;
             /** @description MUT-1621: after issuing, clients open the Send drawer (off by default; honoured by clients only while DOCUMENT_SEND is on) */
             offerSendAfterIssue: boolean;
+            /**
+             * @description MUT-1633: the accent preset new documents print in; null = the style’s default (blue while ink is BLUE). Additive since 1.361.0-mut1633.
+             * @enum {string|null}
+             */
+            accent: "blue" | "graphite" | "green" | "violet" | "wine" | "copper" | null;
+            /** @description MUT-1633: new documents end with a line to sign by hand. Additive since 1.361.0-mut1633. */
+            signLine: boolean;
+            /** @description MUT-1633: printed under the signature image. Additive since 1.361.0-mut1633. */
+            signerName: string | null;
             version: number;
         };
         /**
@@ -59399,6 +59864,15 @@ export interface components {
             defaultDocumentsPreference?: components["schemas"]["DocumentsPreference"] & unknown;
             /** @description MUT-1621: after issuing, clients offer the Send drawer (unchanged when omitted) */
             offerSendAfterIssue?: boolean;
+            /**
+             * @description MUT-1633: an accent preset, or null for the style’s default (unchanged when omitted)
+             * @enum {string|null}
+             */
+            accent?: "blue" | "graphite" | "green" | "violet" | "wine" | "copper" | null;
+            /** @description MUT-1633: end new documents with a line to sign by hand (unchanged when omitted) */
+            signLine?: boolean;
+            /** @description MUT-1633: printed under the signature image; empty or null clears it (unchanged when omitted) */
+            signerName?: string | null;
         };
         /** @enum {string} */
         DocumentLanguage: "ar" | "he" | "en";
@@ -59420,6 +59894,10 @@ export interface components {
             missing: ("DETAILS" | "NUMBERING")[];
             introSeen: boolean;
             hasLogo: boolean;
+            /** @description MUT-1633: a signature image is set. Additive since 1.361.0-mut1633. */
+            hasSignature: boolean;
+            /** @description MUT-1633: a stamp image is set. Additive since 1.361.0-mut1633. */
+            hasStamp: boolean;
             /** @description MUT-740: the issuer details’ country; null before they are saved */
             country: string | null;
             /** @description MUT-740: a document has been issued, so the country can no longer change (409 COUNTRY_LOCKED). Additive since 1.147.0-mut740. */
@@ -59792,7 +60270,7 @@ export interface components {
              * @enum {string|null}
              */
             emailState: "SENT" | "DELIVERED" | "BOUNCED" | "FAILED" | null;
-            /** @description MUT-1641: how many times MTB3A sent it (EMAIL and SMS sends that did not fail or bounce). Since 1.361.0-mut1641. */
+            /** @description MUT-1641: how many times MTB3A sent it (EMAIL and SMS sends that did not fail or bounce). Since 1.362.0-mut1641. */
             sendCount: number;
         };
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
@@ -59900,7 +60378,7 @@ export interface components {
         };
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
         IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & Record<string, never>;
-        /** @description MUT-1641: how many documents each status chip holds, for the same filters as the list. Counts only, never money (ADR-004). With notSent=true every count is of documents not sent. Since 1.361.0-mut1641. */
+        /** @description MUT-1641: how many documents each status chip holds, for the same filters as the list. Counts only, never money (ADR-004). With notSent=true every count is of documents not sent. Since 1.362.0-mut1641. */
         IssuedDocumentCounts: {
             all: number;
             /** @description Open and partly paid, overdue or not */
@@ -59911,7 +60389,7 @@ export interface components {
             /** @description Null while sending documents is off (no Not sent filter). */
             notSent: number | null;
         };
-        /** @description MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, credit notes, a cancellation. Read from the rows its state stands on. Since 1.361.0-mut1641. */
+        /** @description MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641. */
         IssuedDocumentEvents: {
             items: components["schemas"]["IssuedDocumentEvent"][];
         };

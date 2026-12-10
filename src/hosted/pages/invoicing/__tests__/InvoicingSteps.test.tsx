@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -183,6 +183,35 @@ describe('invoicing setup steps (MUT-646)', () => {
     expect(screen.queryByLabelText(/Bank details/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(api.saveDefaults).toHaveBeenCalledWith('p1', 1, expect.objectContaining({ paymentTermsDays: 45, bankDetails: 'Bank 12-532-284417' }));
+  });
+
+  it('defaults (MUT-1582): "Offer to email after issuing" shows only with document_send, defaults to No, and saves with the choice', async () => {
+    const without = meOf();
+    api.saveDefaults.mockResolvedValue({ ...ISSUER, version: 2 });
+    wrap(
+      <MeProvider me={without}>
+        <DefaultsStep profileId="p1" issuer={ISSUER} onPreview={() => undefined} onDone={() => undefined} />
+      </MeProvider>,
+    );
+    expect(screen.queryByText('Offer to email after issuing')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(api.saveDefaults.mock.calls[0]![2]).not.toHaveProperty('offerSendAfterIssue');
+  });
+
+  it('defaults (MUT-1582): with document_send the row is there, off by default, and its choice is saved', async () => {
+    const m = meOf();
+    m.user.features = [...m.user.features, 'document_send'];
+    api.saveDefaults.mockResolvedValue({ ...ISSUER, version: 2 });
+    wrap(
+      <MeProvider me={m}>
+        <DefaultsStep profileId="p1" issuer={ISSUER} onPreview={() => undefined} onDone={() => undefined} />
+      </MeProvider>,
+    );
+    const row = screen.getByRole('radiogroup', { name: 'Offer to email after issuing' });
+    expect(within(row).getByRole('radio', { name: 'No' })).toBeChecked();
+    await userEvent.click(within(row).getByRole('radio', { name: 'Yes' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(api.saveDefaults).toHaveBeenCalledWith('p1', 1, expect.objectContaining({ offerSendAfterIssue: true }));
   });
 
   it('defaults: waits for the details', () => {

@@ -9482,7 +9482,34 @@ Basel's calls: "Email now, SMS later via an Israeli provider, metered" (2026-12-
 obsolete (`UserMenu` is gone). Events: `language_changed` gains phone emitters, `from` and
 `source`; new `settings_opened` and `setting_info_opened`. No server change.
 
-## ADR-495: An issued document's state is derived from its insert-only rows: one definition (the pure `stateOf` / `deliveryOf`), mirrored by one SQL view and held to it by a parity test; the document log is a read over the same rows; one send action writes every SEND (MUT-1641, epic MUT-1585), 2026-12-10
+---
+
+## ADR-495: Issued documents carry one accent colour, a signature and a stamp; the letterhead preview is the PDF (MUT-1633, epic MUT-1611; overrides ADR-261's ink-only rule and ADR-263 item 6), 2026-12-10
+
+**Status:** Accepted (Basel, 2026-12-10: direction B, the six presets and their style defaults, the stamp in v1). Data landed with MUT-1633; printing waits for `DOCUMENT_LOOK_V2` (MUT-1614), the PDF preview for MUT-1615.
+
+**Context.** ADR-261 (MUT-640) fixed three styles that never differ in colour (black or blue ink on white). ADR-263 item 6 made the letterhead an HTML mock that follows the forms. A first-time potential user called the demo documents basic; the spike (MUT-1612) traced most of that to the missing colour and the weak table structure. Epic MUT-1611 asks for colour, headers, titles, styled tables, and a preview that matches the PDF.
+
+**Override log:**
+
+| Overridden | By | Date | Why | What replaces it |
+|---|---|---|---|---|
+| ADR-261: "black or blue ink only" | ADR-495 | 2026-12-10 | Basel, MUT-1611: documents need colour to look finished | One accent per profile from `ACCENTS`, plus its tint |
+| ADR-263 item 6: "the letterhead is HTML" | ADR-495 | 2026-12-10 | The preview must match the PDF | A draft PDF of a sample document (MUT-1615) |
+| MUT-640 AC3: "no other colour appears" | ADR-495 | 2026-12-10 | The gate now allows the text ink, white, the accent and its tint | MUT-1614/1616 change the gate's colour assertion |
+
+**Decision.**
+1. Each style has a default accent (Professional blue, Modern green, Minimal graphite). A profile may pick one of six presets (`server/src/issuing/types.ts ACCENTS`: blue `#1B3A8C`, graphite `#2E3138`, green `#0F5C55`, violet `#5E439E`, wine `#8A2340`, copper `#8A4A12`, each with a solid light tint). Presets live in code; the column is a string, so a new preset needs no migration. Every accent reaches at least 4.5:1 on white (unit test). The accent and its tint are the only colours besides the near-black text and white.
+2. `issuer_details.accent` null means the style's default, except that BLUE ink (an older phone's choice) keeps blue. `ink` stays in the API for older phone builds.
+3. Each issued document freezes in its issuer JSON: `accent` (resolved at issue), `signLine`, and when set `signatureId`, `signerName` (only with a signature) and `stampId`. A document without `accent` prints in its ink: BLACK → graphite, BLUE → blue (`accentOf`). No migration of `issued_documents`.
+4. Signature and stamp images live in one append-only table, `issuer_sign_images`, with `kind` (signature | stamp); `issuing_setup.signatureId`/`stampId` name the current ones. Routes `GET/PUT/DELETE /v1/issuer/signature` and `/v1/issuer/stamp` mirror the logo's (256 KB, PNG/JPEG by their bytes, a trial print), with an optional If-Match on the business details' version. An id is read only as its own kind. Rows are retained 7 years like `issuer_logos` (ADR-277).
+5. Already-issued documents print with the current layouts on their next copy; their content is unchanged, only the look moves.
+6. The letterhead preview is a draft PDF of a sample document rendered by `layoutDocument` and drawn with pdfjs, so preview and print cannot drift (MUT-1615).
+7. A visible "digitally signed" text mark prints wherever the PAdES signature is applied (ADR-265); the signature field stays invisible. Drafts and the preview read "Draft · not signed".
+
+**Consequences.** The phone keeps sending `ink`/`documentStyle` and keeps working: the new defaults fields are optional and unchanged when omitted. The gate test's colour assertion changes with MUT-1614. Accents must read in greyscale. Design docs: `.claude/designs/mut-1611/`.
+
+## ADR-496: An issued document's state is derived from its insert-only rows: one definition (the pure `stateOf` / `deliveryOf`), mirrored by one SQL view and held to it by a parity test; the document log is a read over the same rows; one send action writes every SEND (MUT-1641, epic MUT-1585), 2026-12-10
 
 **Context:** the documents list (chips, counts, filters), bulk send, sending by any channel, payment lines (MUT-1481) and the document log (MUT-1598) all read the same states. Until now each read computed them in memory per page, so a list could not filter or count by state past a page.
 

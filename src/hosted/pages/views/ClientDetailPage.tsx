@@ -95,6 +95,11 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
               {addButton(true)}
             </span>
           </PageHeader>
+          {client.kind === 'BUSINESS' && client.contactName && (
+            <p className="hp-muted" dir="auto" data-testid="client-contact-line">
+              {t('hosted.client.business.contact', { name: client.contactName })}
+            </p>
+          )}
           <SegmentedTabs<ClientTab>
             className="hp-tabs"
             options={CLIENT_TAB_ORDER.map((value) => ({ value, label: t(`hosted.client.tabs.${value}`) }))}

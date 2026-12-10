@@ -72,7 +72,7 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
     const lower = trimmed.toLowerCase();
     const list = Array.from(customers.values());
     const matched = lower ? list.filter((c) => c.name.toLowerCase().includes(lower)) : list;
-    const results: TypeaheadOption<Customer>[] = matched.map((c) => ({ id: c.id, label: c.name, isNew: false, item: c }));
+    const results: TypeaheadOption<Customer>[] = matched.map((c) => ({ id: c.id, label: c.name, isNew: false, item: c, ...(c.kind === 'BUSINESS' && c.contactName ? { secondary: c.contactName } : {}) }));
     if (canCreate && trimmed && !list.some((c) => c.name.toLowerCase() === lower)) {
       results.push({ id: NEW_OPTION_ID, label: trimmed, isNew: true });
     }

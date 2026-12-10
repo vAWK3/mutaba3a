@@ -1,0 +1,378 @@
+<title>MTB3A Without Receipt</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* MUT-1650 wireframes. Layout: a sticky control bar (option · screen · language), then the desktop portal frame and the
+   phone frame side by side, with the option's notes beside them. Tokens follow MTB3A MColors (light and dark), as in
+   the MUT-1530 wireframes. Icons are from assets/icons/source only; the camera icon is missing there, so Scan has no icon slot. */
+:root {
+  --canvas:#FCF6ED; --surface:#FFFCF7; --line:#E6E2ED; --field:#F4F2FB; --ink:#392F4B; --ink2:#564E68;
+  --primary:#795DBA; --primary-hover:#5E439E; --on-primary:#FDF8F0; --lav:#E0D7FF; --lav-ink:#4D387E;
+  --mint:#BAEBD4; --mint-ink:#00513E; --rose:#FFCED5; --rose-ink:#742B35;
+  --butter:#F6E8B3; --butter-ink:#67450A; --glass:rgba(255,252,247,.86); --shadow:0 6px 24px rgba(57,47,75,.14);
+  --scrim:rgba(34,27,45,.32); --page:#EFE9F4; --frame:#1c1726; --bar1:#795DBA; --bar2:#9C86D0; --bar3:#BBAAE0; --bar4:#D6CBEF; --bar5:#E6E2ED;
+  --sans:"IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --primary-hover:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB;
+  --butter:#57451E; --butter-ink:#F0DE99; --glass:rgba(46,39,60,.86); --shadow:0 6px 24px rgba(0,0,0,.45);
+  --scrim:rgba(0,0,0,.5); --page:#1A1422; --frame:#0d0a12; --bar1:#BCA9F7; --bar2:#9C86D0; --bar3:#7A67A8; --bar4:#5E5180; --bar5:#4B435A; color-scheme:dark } }
+:root[data-theme="dark"] {
+  --canvas:#221B2D; --surface:#2E273C; --line:#4B435A; --field:#3B334C; --ink:#F4EEE4; --ink2:#BAB3C8;
+  --primary:#BCA9F7; --primary-hover:#C8B7FF; --on-primary:#2B1F3F; --lav:#453A64; --lav-ink:#DBCEFF;
+  --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB;
+  --butter:#57451E; --butter-ink:#F0DE99; --glass:rgba(46,39,60,.86); --shadow:0 6px 24px rgba(0,0,0,.45);
+  --scrim:rgba(0,0,0,.5); --page:#1A1422; --frame:#0d0a12; --bar1:#BCA9F7; --bar2:#9C86D0; --bar3:#7A67A8; --bar4:#5E5180; --bar5:#4B435A; color-scheme:dark }
+* { box-sizing:border-box; }
+body { background:var(--page); color:var(--ink); font-family:var(--sans); font-size:14px; line-height:1.5;
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); padding-block:0 48px; }
+body::before { content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top, 0px); z-index:30; background:var(--page); }
+button { font:inherit; color:inherit; }
+button:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+.wrap { max-width:1500px; margin:0 auto; }
+h1 { font-size:22px; margin:18px 0 2px; text-wrap:balance; }
+.sub { color:var(--ink2); margin:0 0 10px; max-width:90ch; }
+.controls { position:sticky; top:env(safe-area-inset-top, 0px); z-index:20; background:var(--page); padding-block:8px; display:flex; flex-wrap:wrap; gap:8px 16px; border-bottom:1px solid var(--line); }
+.grp { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.grp > span { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink2); }
+.seg { display:inline-flex; flex-wrap:wrap; background:var(--surface); border:1px solid var(--line); border-radius:999px; padding:2px; }
+.seg button { border:0; background:transparent; color:var(--ink2); padding:4px 10px; border-radius:999px; cursor:pointer; font-size:12.5px; min-height:30px; }
+.seg button[aria-pressed="true"] { background:var(--lav); color:var(--lav-ink); font-weight:600; }
+.main { display:flex; gap:20px; align-items:flex-start; margin-top:16px; flex-wrap:wrap; }
+.notes { flex:1 1 300px; max-width:420px; display:flex; flex-direction:column; gap:12px; min-width:0; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:14px; }
+.card h2 { font-size:15px; margin:0 0 6px; }
+.card p, .card li { font-size:13px; color:var(--ink2); margin:0; }
+.card ul { margin:0; padding-inline-start:18px; display:flex; flex-direction:column; gap:4px; }
+.rec { display:inline-block; font-size:10.5px; padding:0 7px; border-radius:999px; background:var(--mint); color:var(--mint-ink); margin-inline-start:6px; vertical-align:1px; }
+.frames { flex:3 1 760px; display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start; min-width:0; }
+.flabel { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink2); margin:0 0 6px; }
+.desk-wrap { flex:1 1 560px; min-width:0; overflow-x:auto; }
+.phone-wrap { flex:0 0 auto; }
+
+/* Desktop portal frame */
+.desk { position:relative; width:820px; height:640px; background:var(--canvas); border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:var(--shadow); }
+.chrome { display:flex; justify-content:center; gap:10px; padding:12px; }
+.pill { display:flex; gap:2px; background:var(--glass); border:1px solid var(--line); border-radius:999px; padding:3px; font-size:13px; }
+.pill span { padding:5px 12px; border-radius:999px; color:var(--ink2); }
+.pill span.on { background:var(--lav); color:var(--lav-ink); font-weight:600; }
+.pchip { display:flex; align-items:center; gap:6px; background:var(--glass); border:1px solid var(--line); border-radius:999px; padding:5px 12px; font-size:13px; }
+.dot { width:9px; height:9px; border-radius:50%; background:var(--mint-ink); }
+.page { padding:4px 28px 28px; height:calc(100% - 58px); overflow:auto; }
+.ptitle { font-size:26px; font-weight:700; margin:4px 0 10px; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+.chip { border:1px solid var(--line); background:var(--surface); border-radius:999px; padding:4px 12px; font-size:13px; color:var(--ink2); cursor:pointer; }
+.chip.on { background:var(--lav); color:var(--lav-ink); border-color:transparent; font-weight:600; }
+.chip .n { font-family:var(--mono); font-size:11.5px; margin-inline-start:4px; }
+.list { background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+.mhead { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 14px; background:var(--field); font-size:12.5px; color:var(--ink2); font-weight:600; flex-wrap:wrap; }
+.row { display:flex; align-items:center; gap:12px; padding:10px 14px; border-top:1px solid var(--line); min-height:52px; }
+.row:first-child { border-top:0; }
+.thumb { width:34px; height:42px; border-radius:6px; background:var(--field); border:1px solid var(--line); display:grid; place-items:center; color:var(--ink2); flex:none; }
+.thumb.empty { background:transparent; border-style:dashed; }
+.rmain { flex:1; min-width:0; }
+.rname { font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rmeta { font-size:12px; color:var(--ink2); }
+.amt { font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:nowrap; direction:ltr; unicode-bidi:isolate; }
+.lb { border:0; background:transparent; color:var(--primary-hover); font-size:13px; cursor:pointer; padding:6px 4px; min-height:32px; white-space:nowrap; }
+:root[data-theme="dark"] .lb { color:var(--primary); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lb { color:var(--primary); } }
+.ico { width:18px; height:18px; flex:none; }
+.ico svg { width:100%; height:100%; display:block; }
+.mir { transform:scaleX(1); }
+[dir="rtl"] .mir { transform:scaleX(-1); }
+
+/* The bucket row, three treatments */
+.bucket { cursor:pointer; background:transparent; width:100%; text-align:start; border:0; border-top:1px solid var(--line); }
+.bucket:hover { background:var(--field); }
+.bucket .rname { color:var(--ink); }
+.bamts { display:flex; flex-direction:column; align-items:flex-end; gap:0; }
+.stack { display:flex; height:6px; border-radius:3px; overflow:hidden; margin-top:6px; max-width:260px; }
+.stack i { display:block; height:100%; }
+.secthead { display:flex; align-items:baseline; justify-content:space-between; margin:18px 2px 6px; font-size:13px; color:var(--ink2); font-weight:600; }
+.cchips { display:flex; gap:8px; flex-wrap:wrap; }
+.cchip { display:flex; align-items:center; gap:8px; border:1px dashed var(--line); background:var(--surface); border-radius:12px; padding:8px 12px; cursor:pointer; }
+.cchip:hover { background:var(--field); }
+
+/* Drawer and phone sheet */
+.scrim { position:absolute; inset:0; background:var(--scrim); }
+.drawer { position:absolute; top:0; bottom:0; inset-inline-end:0; width:430px; background:var(--surface); border-inline-start:1px solid var(--line); box-shadow:var(--shadow); display:flex; flex-direction:column; }
+.dhead { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--line); }
+.dtitle { font-weight:600; font-size:16px; }
+.xbtn { border:0; background:transparent; width:36px; height:36px; border-radius:50%; cursor:pointer; display:grid; place-items:center; color:var(--ink2); }
+.dbody { flex:1; overflow:auto; padding:14px 16px; display:flex; flex-direction:column; gap:14px; }
+.ctabs { display:flex; gap:6px; }
+.big { font-family:var(--mono); font-size:26px; font-weight:500; direction:ltr; unicode-bidi:isolate; }
+.bars { display:flex; flex-direction:column; gap:8px; }
+.bar { display:grid; grid-template-columns:minmax(0,1fr) auto 44px; gap:4px 10px; align-items:center; font-size:13px; }
+.bar .track { grid-column:1 / -1; height:6px; border-radius:3px; background:var(--field); overflow:hidden; }
+.bar .track i { display:block; height:100%; background:var(--bar1); border-radius:3px; }
+.bar .pc { font-family:var(--mono); color:var(--ink2); text-align:end; font-size:12px; }
+.legend { display:flex; flex-direction:column; gap:6px; }
+.legend div { display:grid; grid-template-columns:10px minmax(0,1fr) auto 44px; gap:8px; align-items:center; font-size:13px; }
+.legend b { width:10px; height:10px; border-radius:3px; display:block; }
+.legend .pc { font-family:var(--mono); color:var(--ink2); text-align:end; font-size:12px; }
+.lbl { font-size:12px; color:var(--ink2); font-weight:600; }
+.drow { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+.drow .acts { display:flex; gap:4px; width:100%; justify-content:flex-end; }
+.toast { position:absolute; inset-inline-start:50%; transform:translateX(-50%); bottom:18px; background:var(--ink); color:var(--canvas); border-radius:12px; padding:9px 14px; font-size:13px; display:flex; gap:14px; align-items:center; white-space:nowrap; }
+[dir="rtl"] .toast { transform:translateX(50%); }
+.toast button { border:0; background:transparent; color:inherit; font-weight:600; cursor:pointer; text-decoration:underline; }
+.ways { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+.way { display:flex; align-items:center; gap:10px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--surface); min-height:48px; font-size:13.5px; }
+.way .ico { color:var(--primary-hover); }
+.addr { font-family:var(--mono); font-size:12px; color:var(--ink2); direction:ltr; unicode-bidi:isolate; word-break:break-all; }
+.empty-state { display:flex; flex-direction:column; gap:12px; align-items:stretch; padding:18px; }
+.empty-state .et { font-size:16px; font-weight:600; }
+
+/* Phone frame */
+.phone { position:relative; width:375px; height:740px; border-radius:44px; background:var(--frame); padding:12px; box-shadow:var(--shadow); }
+.screen { position:relative; width:100%; height:100%; border-radius:34px; background:var(--canvas); overflow:hidden; display:flex; flex-direction:column; }
+.status { height:40px; flex:none; }
+.ptop { display:flex; align-items:center; justify-content:space-between; padding:0 16px 6px; }
+.pscroll { flex:1; overflow:auto; padding:0 14px 90px; }
+.pscroll .ptitle { font-size:24px; margin:2px 0 8px; }
+.pscroll .chips { flex-wrap:nowrap; overflow-x:auto; padding-bottom:2px; }
+.pscroll .chip { white-space:nowrap; }
+.pscroll .row { padding:10px 12px; gap:10px; }
+.pscroll .drawer, .screen .sheet { }
+.tabbar { position:absolute; inset:auto 12px 14px 12px; height:58px; border-radius:29px; background:var(--glass); border:1px solid var(--line); display:flex; justify-content:space-around; align-items:center; font-size:11px; color:var(--ink2); }
+.tabbar span.on { color:var(--lav-ink); font-weight:700; }
+.sheet { position:absolute; inset:auto 0 0 0; height:82%; background:var(--surface); border-radius:22px 22px 0 0; box-shadow:var(--shadow); display:flex; flex-direction:column; }
+.grab { width:38px; height:5px; border-radius:3px; background:var(--line); margin:8px auto 0; }
+.sheet .dbody { padding:10px 14px 24px; }
+.screen .toast { bottom:86px; }
+.draftnote { font-size:12px; color:var(--ink2); margin-top:14px; }
+@media (prefers-reduced-motion: no-preference) { .drawer, .sheet { animation:rise .28s cubic-bezier(.32,.72,0,1); } }
+@keyframes rise { from { opacity:.4; transform:translateY(12px); } to { opacity:1; transform:none; } }
+</style>
+
+<div class="wrap">
+  <h1>MUT-1650 · Without receipt</h1>
+  <p class="sub">Decisions D1–D10 are fixed (MUT-1650 comment 16814). The three options differ only in how the Without receipt row and its drawer look. Pick one for MUT-1652 (portal) and MUT-1653 (phone). Every amount is an example. Arabic and Hebrew are drafts for the copy pass.</p>
+
+  <div class="controls" role="toolbar" aria-label="Wireframe controls">
+    <div class="grp"><span>Option</span><div class="seg" id="optSeg"></div></div>
+    <div class="grp"><span>Screen</span><div class="seg" id="scrSeg"></div></div>
+    <div class="grp"><span>Language</span><div class="seg" id="langSeg"></div></div>
+    <div class="grp"><span>Theme</span><div class="seg" id="themeSeg"></div></div>
+  </div>
+
+  <div class="main">
+    <div class="frames">
+      <div class="desk-wrap"><p class="flabel">Portal · desktop</p><div class="desk" id="desk"></div></div>
+      <div class="phone-wrap"><p class="flabel">Phone · iPhone 16</p><div class="phone"><div class="screen" id="phone"></div></div></div>
+    </div>
+    <aside class="notes" id="notes"></aside>
+  </div>
+</div>
+
+<script>
+const ICON = {
+  receipt:'<path d="M5 3h14v18l-2.3-1.5L14.3 21 12 19.5 9.7 21l-2.4-1.5L5 21z"/><path d="M9 8h6M9 12h6M9 16h2"/><circle cx="15" cy="16" r="1.5" fill="currentColor" stroke="none"/>',
+  attach:'<path d="M20 11.5l-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15 7"/><circle cx="19.5" cy="4.5" r="1.4" fill="currentColor" stroke="none"/>',
+  upload:'<path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/><path d="M12 3v8M7 8l5-5 5 5"/><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"/>',
+  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><circle cx="12" cy="14.5" r="1.6" fill="currentColor" stroke="none"/>',
+  emailIn:'<rect x="6" y="4" width="12" height="9" rx="2.5"/><path d="M6.8 5.3L12 9l5.2-3.7"/><path d="M3 11v7a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-7"/><circle cx="12" cy="17.2" r="1.4" fill="currentColor" stroke="none"/>',
+  chevron:'<path d="M9 5l7 7-7 7"/>',
+  undo:'<path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H12"/><circle cx="8.5" cy="20" r="1.5" fill="currentColor" stroke="none"/>',
+  close:'<path d="M6 6l12 12"/><path d="M18 6L6 18"/>',
+  taxInvoice:'<path d="M17 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/><path d="M14.5 8.5l-5 7"/><circle cx="9.5" cy="9" r="1.25" fill="currentColor" stroke="none"/><circle cx="14.5" cy="15" r="1.25" fill="currentColor" stroke="none"/>',
+};
+const ic = (n, cls='') => `<span class="ico ${cls}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg></span>`;
+
+const T = {
+  en: { dir:'ltr', expenses:'Expenses', income:'Income', home:'Home', customers:'Customers', profile:'Rana Studio',
+    toReview:'To review', bills:'Bills', receipts:'Receipts', needs:'Needs receipt',
+    toIssue:'To issue', toAttach:'To attach', documents:'Documents', received:'Received',
+    without:'Without receipt', withoutDoc:'Without document', items:n=>`${n} expenses`, itemsIn:n=>`${n} payments`,
+    attach:'Attach receipt', needsBack:'Needs a receipt', noReceipt:'No receipt', noReceiptMonth:'No receipt for this month',
+    undo:'Undo', marked:n=>`${n} marked No receipt`, byCat:'By category', theseExp:'Expenses',
+    attachInv:'Attach invoice', waysTitle:'Attach the invoice', ways:['Scan','Photo','File or PDF','Forward by email'],
+    emptyAttach:'Nothing attached yet', emailAddr:'rana-studio@in.mtb3a.com', dec:'December 2026', nov:'November 2026',
+    cats:{fuel:'Fuel',meals:'Meals',parking:'Parking',office:'Office supplies',none:'No category',software:'Software'} },
+  ar: { dir:'rtl', expenses:'المصاريف', income:'الدخل', home:'الرئيسية', customers:'الزبائن', profile:'استوديو رنا',
+    toReview:'للمراجعة', bills:'فواتير', receipts:'إيصالات', needs:'ينقصه إيصال',
+    toIssue:'للإصدار', toAttach:'للإرفاق', documents:'المستندات', received:'المستلَم',
+    without:'بلا إيصال', withoutDoc:'بلا مستند', items:n=>`مصاريف · ${n}`, itemsIn:n=>`دفعات · ${n}`,
+    attach:'أرفق إيصالًا', needsBack:'ينقصه إيصال', noReceipt:'بلا إيصال', noReceiptMonth:'هذا الشهر بلا إيصالات',
+    undo:'تراجع', marked:n=>`${n} بلا إيصال`, byCat:'حسب الفئة', theseExp:'المصاريف',
+    attachInv:'أرفق الفاتورة', waysTitle:'أرفق الفاتورة', ways:['امسح','صورة','ملف أو PDF','أعد توجيهها بالبريد'],
+    emptyAttach:'لم يُرفق شيء بعد', emailAddr:'rana-studio@in.mtb3a.com', dec:'كانون الأول 2026', nov:'تشرين الثاني 2026',
+    cats:{fuel:'وقود',meals:'وجبات',parking:'مواقف',office:'لوازم مكتبية',none:'بلا فئة',software:'برمجيات'} },
+  he: { dir:'rtl', expenses:'הוצאות', income:'הכנסות', home:'בית', customers:'לקוחות', profile:'סטודיו ראנה',
+    toReview:'לבדיקה', bills:'חשבונות', receipts:'קבלות', needs:'חסרה קבלה',
+    toIssue:'להפקה', toAttach:'לצירוף', documents:'מסמכים', received:'התקבל',
+    without:'ללא קבלה', withoutDoc:'ללא מסמך', items:n=>`${n} הוצאות`, itemsIn:n=>`${n} תשלומים`,
+    attach:'צירוף קבלה', needsBack:'חסרה קבלה', noReceipt:'ללא קבלה', noReceiptMonth:'כל החודש ללא קבלה',
+    undo:'ביטול', marked:n=>`${n} סומנו ללא קבלה`, byCat:'לפי קטגוריה', theseExp:'הוצאות',
+    attachInv:'צירוף חשבונית', waysTitle:'צירוף החשבונית', ways:['סריקה','תמונה','קובץ או PDF','העברה במייל'],
+    emptyAttach:'עוד לא צורף דבר', emailAddr:'rana-studio@in.mtb3a.com', dec:'דצמבר 2026', nov:'נובמבר 2026',
+    cats:{fuel:'דלק',meals:'ארוחות',parking:'חניה',office:'ציוד משרדי',none:'ללא קטגוריה',software:'תוכנה'} },
+};
+
+const DOCS = [
+  { v:'Bezeq', m:'4 Dec', a:'₪249.00' }, { v:'Office Depot', m:'3 Dec', a:'₪412.50' },
+  { v:'Google Workspace', m:'1 Dec', a:'$14.40' }, { v:'Paz', m:'29 Nov', a:'₪300.00' },
+  { v:'Adobe', m:'27 Nov', a:'$59.99' }, { v:'IKEA', m:'22 Nov', a:'₪1,180.00' },
+];
+const BUCKET = [
+  { cur:'₪', total:'₪1,240.00', n:19, cats:[['fuel','₪471.20',38],['meals','₪334.80',27],['parking','₪186.00',15],['office','₪148.80',12],['none','₪99.20',8]] },
+  { cur:'$', total:'$80.00', n:4, cats:[['software','$60.00',75],['none','$20.00',25]] },
+];
+const BROWS = [ { v:'Paz', c:'fuel', m:'2 Dec', a:'₪180.00' }, { v:'Cafe Landwer', c:'meals', m:'30 Nov', a:'₪96.40' }, { v:'Ahuzot HaHof', c:'parking', m:'28 Nov', a:'₪42.00' } ];
+const NEEDS = { dec:[ { v:'Sonol', m:'6 Dec', a:'₪220.00' }, { v:'Aroma', m:'5 Dec', a:'₪58.00' } ],
+                nov:[ { v:'Dor Alon', m:'25 Nov', a:'₪260.00' }, { v:'Pango', m:'21 Nov', a:'₪18.00' }, { v:'Zoom', m:'15 Nov', a:'$15.99' } ] };
+const INCOME = [ { v:'Nadi Design', m:'5 Dec', a:'₪3,200.00' }, { v:'Al-Quds Bakery', m:'2 Dec', a:'₪850.00' }, { v:'Haifa Labs', m:'28 Nov', a:'$1,200.00' } ];
+const BARCOL = ['var(--bar1)','var(--bar2)','var(--bar3)','var(--bar4)','var(--bar5)'];
+
+const OPTIONS = {
+  A: { name:'A · Quiet row', rec:true,
+    lines:['The last row of the list looks like a receipt row with an empty dashed thumbnail: the name, a count, and totals stacked per currency.',
+      'The drawer has a currency switch when there is more than one, a big total, then ranked category bars with % (CategoryBars as on Reports), then the expenses.',
+      'It is the closest to existing patterns (HostedTable row + CategoryBars) and adds no new component.'] },
+  B: { name:'B · Row with a category strip',
+    lines:['The same last row, with a thin stacked bar under the name showing the category split of the largest currency.',
+      'The drawer has one stacked bar and a legend with amounts and % per currency, both currencies shown one under the other, then the expenses.',
+      'You see the split without opening anything. The stacked bar is a new component, and it carries colour meaning across categories.'] },
+  C: { name:'C · A section after the list',
+    lines:['The list ends, then a small section heading “Without receipt” with one dashed chip per currency (total + count).',
+      'A chip opens the drawer for that currency only: ranked bars, then the expenses.',
+      'Each currency is a separate object (ADR-004 made visible). It reads less like part of the list, and with one currency it is a lone chip.'] },
+};
+const SCREENS = { list:'Expenses list', drawer:'Drawer', needs:'Needs receipt', income:'Income · To attach', empty:'To attach · empty' };
+
+let S = { opt:'A', scr:'list', lang:'ar', theme:'system', toast:false };
+try { const s = JSON.parse(localStorage.getItem('mut1650') || 'null'); if (s) S = { ...S, ...s, toast:false }; } catch (e) {}
+const save = () => { try { localStorage.setItem('mut1650', JSON.stringify(S)); } catch (e) {} };
+
+function seg(el, entries, key) {
+  el.innerHTML = entries.map(([k, label]) => `<button type="button" data-k="${k}" aria-pressed="${S[key]===k}">${label}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; S[key] = b.dataset.k; S.toast = false; save(); render(); };
+}
+
+function bucketRow(t, phone) {
+  const totals = `<span class="bamts">${BUCKET.map(b=>`<span class="amt">${b.total}</span>`).join('')}</span>`;
+  const n = BUCKET.reduce((s,b)=>s+b.n,0);
+  if (S.opt === 'C') {
+    return `<div class="secthead"><span>${t.without}</span></div><div class="cchips">${BUCKET.map(b=>
+      `<button type="button" class="cchip" data-open="drawer">${ic('receipt')}<span><span class="amt" style="display:block;font-weight:500">${b.total}</span><span class="rmeta">${t.items(b.n)}</span></span>${ic('chevron','mir')}</button>`).join('')}</div>`;
+  }
+  const strip = S.opt === 'B' ? `<div class="stack">${BUCKET[0].cats.map((c,i)=>`<i style="width:${c[2]}%;background:${BARCOL[i]}"></i>`).join('')}</div>` : '';
+  return `<button type="button" class="row bucket" data-open="drawer"><span class="thumb empty">${ic('receipt')}</span>
+    <span class="rmain"><span class="rname" style="display:block">${t.without}</span><span class="rmeta">${t.items(n)}</span>${strip}</span>${totals}${ic('chevron','mir')}</button>`;
+}
+
+function chipsExp(t, on) {
+  return `<div class="chips"><span class="chip">${t.toReview}<span class="n">2</span></span><span class="chip">${t.bills}</span>
+    <span class="chip ${on==='receipts'?'on':''}" data-go="list">${t.receipts}</span><span class="chip ${on==='needs'?'on':''}" data-go="needs">${t.needs}<span class="n">5</span></span></div>`;
+}
+
+function listScreen(t, phone) {
+  const rows = DOCS.map(d=>`<div class="row"><span class="thumb">${ic('receipt')}</span><span class="rmain"><span class="rname" style="display:block">${d.v}</span><span class="rmeta">${d.m}</span></span><span class="amt">${d.a}</span></div>`).join('');
+  const inList = S.opt !== 'C';
+  return `<div class="ptitle">${t.expenses}</div>${chipsExp(t,'receipts')}
+    <div class="list"><div class="mhead"><span>${t.dec}</span></div>${rows}${inList ? bucketRow(t, phone) : ''}</div>${inList ? '' : bucketRow(t, phone)}`;
+}
+
+function needsScreen(t) {
+  const grp = (k, items) => `<div class="mhead"><span>${t[k]}</span><button type="button" class="lb" data-toast="${items.length}">${t.noReceiptMonth}</button></div>` +
+    items.map(d=>`<div class="row" style="flex-wrap:wrap"><span class="thumb empty">${ic('receipt')}</span><span class="rmain"><span class="rname" style="display:block">${d.v}</span><span class="rmeta">${d.m}</span></span><span class="amt">${d.a}</span>
+      <span style="display:flex;gap:2px;width:100%;justify-content:flex-end"><button type="button" class="lb">${t.attach}</button><button type="button" class="lb">${t.noReceipt}</button></span></div>`).join('');
+  return `<div class="ptitle">${t.expenses}</div>${chipsExp(t,'needs')}<div class="list">${grp('dec',NEEDS.dec)}${grp('nov',NEEDS.nov)}</div>`;
+}
+
+function incomeChips(t) {
+  return `<div class="chips"><span class="chip">${t.documents}</span><span class="chip">${t.received}</span><span class="chip on">${t.toAttach}<span class="n">3</span></span></div>`;
+}
+function incomeScreen(t) {
+  const rows = INCOME.map(d=>`<div class="row" style="flex-wrap:wrap"><span class="thumb empty">${ic('taxInvoice')}</span><span class="rmain"><span class="rname" style="display:block">${d.v}</span><span class="rmeta">${d.m}</span></span><span class="amt">${d.a}</span>
+    <span style="display:flex;width:100%;justify-content:flex-end"><button type="button" class="lb" data-go="empty">${t.attachInv}</button></span></div>`).join('');
+  return `<div class="ptitle">${t.income}</div>${incomeChips(t)}<div class="list">${rows}</div>`;
+}
+function waysBlock(t) {
+  const w = [[null,t.ways[0]],['upload',t.ways[1]],['file',t.ways[2]],['emailIn',t.ways[3]]];
+  return `<div class="ways">${w.map(([i,l])=>`<div class="way">${i?ic(i):''}<span>${l}</span></div>`).join('')}</div><div class="addr">${t.emailAddr}</div>`;
+}
+function emptyScreen(t) {
+  return `<div class="ptitle">${t.income}</div>${incomeChips(t).replace('<span class="n">3</span>','')}<div class="list empty-state"><div class="et">${t.emptyAttach}</div>${waysBlock(t)}</div>`;
+}
+
+function drawerBody(t) {
+  const rows = BROWS.map(r=>`<div class="drow"><span class="rmain"><span class="rname" style="display:block">${r.v}</span><span class="rmeta">${t.cats[r.c]} · ${r.m}</span></span><span class="amt">${r.a}</span>
+    <span class="acts"><button type="button" class="lb">${t.attach}</button><button type="button" class="lb">${t.needsBack}</button></span></div>`).join('');
+  let top;
+  if (S.opt === 'B') {
+    top = BUCKET.map(b=>`<div style="display:flex;flex-direction:column;gap:8px"><div class="big">${b.total}</div>
+      <div class="stack" style="height:10px;max-width:none;margin:0">${b.cats.map((c,i)=>`<i style="width:${c[2]}%;background:${BARCOL[i]}"></i>`).join('')}</div>
+      <div class="legend">${b.cats.map((c,i)=>`<div><b style="background:${BARCOL[i]}"></b><span>${t.cats[c[0]]}</span><span class="amt">${c[1]}</span><span class="pc">${c[2]}%</span></div>`).join('')}</div></div>`).join('<hr style="border:0;border-top:1px solid var(--line);margin:0">');
+  } else {
+    const b = BUCKET[0];
+    const tabs = S.opt === 'A' ? `<div class="ctabs">${BUCKET.map((x,i)=>`<span class="chip ${i===0?'on':''}">${x.cur}</span>`).join('')}</div>` : '';
+    top = `${tabs}<div><div class="big">${b.total}</div><div class="rmeta">${t.items(b.n)}</div></div><div class="lbl">${t.byCat}</div>
+      <div class="bars">${b.cats.map(c=>`<div class="bar"><span>${t.cats[c[0]]}</span><span class="amt">${c[1]}</span><span class="pc">${c[2]}%</span><span class="track"><i style="width:${c[2]}%"></i></span></div>`).join('')}</div>`;
+  }
+  return `${top}<div class="lbl">${t.theseExp}</div><div>${rows}</div>`;
+}
+function drawerTitle(t) { return S.opt === 'C' ? `${t.without} · ₪` : t.without; }
+
+function deskHTML(t) {
+  const pill = `<div class="pchip"><span class="dot"></span>${t.profile}</div><div class="pill"><span>${t.home}</span><span class="${S.scr==='income'||S.scr==='empty'?'on':''}">${t.income}</span><span class="${S.scr==='income'||S.scr==='empty'?'':'on'}">${t.expenses}</span><span>${t.customers}</span></div>`;
+  let body = { list:listScreen, drawer:listScreen, needs:needsScreen, income:incomeScreen, empty:emptyScreen }[S.scr](t, false);
+  let over = '';
+  if (S.scr === 'drawer') over = `<div class="scrim" data-go="list"></div><div class="drawer" role="dialog" aria-label="${t.without}"><div class="dhead"><span class="dtitle">${drawerTitle(t)}</span><button type="button" class="xbtn" data-go="list" aria-label="Close">${ic('close')}</button></div><div class="dbody">${drawerBody(t)}</div></div>`;
+  if (S.toast) over += toastHTML(t);
+  return `<div class="chrome">${pill}</div><div class="page">${body}</div>${over}`;
+}
+function phoneHTML(t) {
+  const inc = S.scr==='income'||S.scr==='empty';
+  let body = { list:listScreen, drawer:listScreen, needs:needsScreen, income:incomeScreen, empty:emptyScreen }[S.scr](t, true);
+  let over = '';
+  if (S.scr === 'drawer') over = `<div class="scrim" data-go="list" style="position:absolute;inset:0"></div><div class="sheet" role="dialog" aria-label="${t.without}"><div class="grab"></div><div class="dhead" style="border:0;padding:8px 14px 0"><span class="dtitle">${drawerTitle(t)}</span><button type="button" class="xbtn" data-go="list" aria-label="Close">${ic('close')}</button></div><div class="dbody">${drawerBody(t)}</div></div>`;
+  if (S.toast) over += toastHTML(t);
+  return `<div class="status"></div><div class="ptop"><div class="pchip"><span class="dot"></span>${t.profile}</div></div><div class="pscroll">${body}</div>
+    <div class="tabbar"><span>${t.home}</span><span class="${inc?'on':''}">${t.income}</span><span class="${inc?'':'on'}">${t.expenses}</span><span>${t.customers}</span></div>${over}`;
+}
+function toastHTML(t) { return `<div class="toast" role="status"><span>${t.marked(S.toast)}</span><button type="button" data-untoast="1">${ic('undo')}${t.undo}</button></div>`; }
+
+function notesHTML() {
+  const o = OPTIONS[S.opt];
+  const fixed = ['Same in all options: the row sits last in the list for the same period (D7). It is hidden when empty. Totals are per currency and never added across currencies.',
+    'Needs receipt: “No receipt for this month” on each month header, with one undo for the whole month (D6).',
+    'Income To attach (D9): on a profile that issues its invoices elsewhere. Ways to attach: scan, photo, file or PDF, or forward by email. Scan has no icon until Claude Design draws a camera icon in our set.',
+    'Phone: the drawer becomes a sheet from the bottom. Accountant desk: totals and % only, no rows (D10).'];
+  return `<div class="card"><h2>${o.name}${o.rec?'<span class="rec">recommended</span>':''}</h2><ul>${o.lines.map(l=>`<li>${l}</li>`).join('')}</ul></div>
+    <div class="card"><h2>In every option</h2><ul>${fixed.map(l=>`<li>${l}</li>`).join('')}</ul></div>
+    <p class="draftnote">Tap the Without receipt row to open the drawer. Tap “No receipt for this month” to see the undo.</p>`;
+}
+
+function wire(root) {
+  root.onclick = e => {
+    const g = e.target.closest('[data-open],[data-go],[data-toast],[data-untoast]'); if (!g) return;
+    if (g.dataset.open) S.scr = g.dataset.open;
+    if (g.dataset.go) S.scr = g.dataset.go;
+    S.toast = g.dataset.toast ? Number(g.dataset.toast) : false;
+    save(); render();
+  };
+}
+
+function render() {
+  const t = T[S.lang];
+  document.documentElement.removeAttribute('data-theme');
+  if (S.theme !== 'system') document.documentElement.setAttribute('data-theme', S.theme);
+  seg(document.getElementById('optSeg'), Object.keys(OPTIONS).map(k=>[k, OPTIONS[k].name]), 'opt');
+  seg(document.getElementById('scrSeg'), Object.entries(SCREENS), 'scr');
+  seg(document.getElementById('langSeg'), [['ar','العربية'],['en','English'],['he','עברית']], 'lang');
+  seg(document.getElementById('themeSeg'), [['system','System'],['light','Light'],['dark','Dark']], 'theme');
+  const desk = document.getElementById('desk'), phone = document.getElementById('phone');
+  for (const el of [desk, phone]) { el.dir = t.dir; el.lang = S.lang; }
+  desk.innerHTML = deskHTML(t); phone.innerHTML = phoneHTML(t);
+  document.getElementById('notes').innerHTML = notesHTML();
+}
+wire(document.getElementById('desk')); wire(document.getElementById('phone'));
+render();
+</script>

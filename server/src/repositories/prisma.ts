@@ -110,6 +110,7 @@ import type {
   PaymentMethod,
   RefundRepository,
   IssuerLogoRecord,
+  IssuerSignImageRecord,
   AttachExternalInvoiceInput,
   CreateCustomerInput,
   ExternalInvoiceDocType,
@@ -368,7 +369,7 @@ import type { IssuedDocumentCounts, StatusFilter } from '../issuing/document-sta
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
-import { DOC_TYPE_RANK, type IssuedDocType } from '../issuing/types.js';
+import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { subscriptionChangeAudit, subscriptionChanged } from './billing-audit.js';
 import { createdAtCursorOf, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf } from '../entries/merge.js';
 
@@ -385,12 +386,14 @@ const toExternal = (row: { entryKind: string; docType: string | null } & Omit<Ex
 /** MUT-646 */
 /** MUT-569: documents per lines query (Postgres takes at most 32,767 bind parameters). */
 const ISSUED_LINES_CHUNK = 5_000;
-const SETUP_SELECT = { organizationId: true, logoId: true, numberingAnsweredAt: true, introSeenAt: true, defaultsSavedAt: true } as const;
+const SETUP_SELECT = { organizationId: true, logoId: true, signatureId: true, stampId: true, numberingAnsweredAt: true, introSeenAt: true, defaultsSavedAt: true } as const;
 const toLogo = (row: { id: string; organizationId: string; contentType: string; bytes: Uint8Array; sha256: string; createdAt: Date }): IssuerLogoRecord => ({
   ...row,
   contentType: row.contentType === 'image/png' ? 'image/png' : 'image/jpeg',
   bytes: new Uint8Array(row.bytes),
 });
+/** MUT-1633: a sign image row, read back under the kind it was asked for (the query already filtered on it). */
+const toSignImage = (row: { id: string; organizationId: string; contentType: string; bytes: Uint8Array; sha256: string; createdAt: Date }, kind: SignImageKind): IssuerSignImageRecord => ({ ...toLogo(row), kind });
 
 /**
  * Production LedgerStore over Postgres.
@@ -2165,6 +2168,20 @@ export class PrismaLedgerStore implements LedgerStore {
     getLogo: async (organizationId, logoId) => {
       const row = await this.prisma.issuerLogo.findFirst({ where: { id: logoId, organizationId } });
       return row ? toLogo(row) : null;
+    },
+    addSignImage: (organizationId, kind, image, at) =>
+      this.prisma.$transaction(async (tx) => {
+        const row = await tx.issuerSignImage.create({ data: { organizationId, kind, contentType: image.contentType, bytes: Buffer.from(image.bytes), sha256: image.sha256, createdAt: at } });
+        const slot = SIGN_IMAGE_SLOT[kind];
+        await tx.issuingSetup.upsert({ where: { organizationId }, create: { organizationId, [slot]: row.id, updatedAt: at }, update: { [slot]: row.id, updatedAt: at } });
+        return toSignImage(row, kind);
+      }),
+    clearSignImage: async (organizationId, kind, at) => {
+      await this.prisma.issuingSetup.updateMany({ where: { organizationId }, data: { [SIGN_IMAGE_SLOT[kind]]: null, updatedAt: at } });
+    },
+    getSignImage: async (organizationId, kind, id) => {
+      const row = await this.prisma.issuerSignImage.findFirst({ where: { id, organizationId, kind } });
+      return row ? toSignImage(row, kind) : null;
     },
     getTaxConnection: (organizationId) => this.prisma.taxAuthorityConnection.findUnique({ where: { organizationId }, select: TAX_CONNECTION_SELECT }),
     putTaxConnection: (record) =>

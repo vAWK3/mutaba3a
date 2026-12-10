@@ -1,5 +1,5 @@
 {
-  "version": "2.83.0",
+  "version": "2.86.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -388,7 +388,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person opened the entries sheet (What you logged) on the phone's Capture. Once per opening.",
       "properties": {
-        "from": { "type": "enum", "values": ["strip_tap", "strip_drag", "deep_link", "grabber"], "description": "How it opened: a tap on the Last saved strip, a drag up on it, a link to /capture?sheet=entries, or (MUT-1536, contract 2.61.0) a tap on the Capture bar's grabber, which opens the entries as a page until the sheet ships." }
+        "from": { "type": "enum", "values": ["strip_tap", "strip_drag", "deep_link", "grabber", "swipe", "chip", "a11y_action"], "description": "How it opened: a tap on the Last saved strip, a drag up on it, a link to /capture?sheet=entries, (MUT-1536, contract 2.61.0) a tap on the Capture bar's grabber, or (MUT-1554, contract 2.84.0) a swipe up on the Capture bar, a tap on the Saved chip after a save, or the bar's VoiceOver action." }
       }
     },
     "expenses_place_opened": {
@@ -1339,7 +1339,29 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1411 (epic MUT-1400, contract 2.69.0): an issued document was sent to a customer, once the server accepted it. Never an address, an amount or a document.",
       "properties": {
-        "channel": { "type": "enum", "values": ["email", "sms"], "description": "How it was sent. MUT-1436 (contract 2.78.0): sms added; clients send it with their SMS channel (MUT-1411 / MUT-1439). The server never emits." }
+        "channel": { "type": "enum", "values": ["email", "sms"], "description": "How it was sent. MUT-1436 (contract 2.78.0): sms added; clients send it with their SMS channel (MUT-1411 / MUT-1439). The server never emits." },
+        "recipients": { "type": "integer", "description": "MUT-1582 (contract 2.84.0): how many addresses the send went to (1 to 5); the portal sends it, the phone follows." }
+      }
+    },
+    "customer_saved": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1582 (epic MUT-1400, contract 2.84.0): a customer was created or changed on the portal, once the server accepted it. Never a name, a number, an address or a contact. MUT-1622 (contract 2.86.0): the phone sends it too.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["person", "business"], "description": "Whether the customer is a person or a business." },
+        "created": { "type": "boolean", "description": "True when it was created, false when an existing customer was changed." },
+        "has_contact": { "type": "boolean", "description": "Whether a business has a contact person." },
+        "has_mail": { "type": "boolean", "description": "Whether it has an email address on file." }
+      }
+    },
+    "send_after_issue_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1582 (contract 2.84.0): the Send drawer opened by itself after a document was issued, because the profile's \"Offer to email after issuing\" is on. Once per issued document."
+    },
+    "send_after_issue_closed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1582 (contract 2.84.0): that drawer was closed. Tells whether the setting helps. MUT-1622 (contract 2.86.0): the phone sends it too. MUT-1622 (contract 2.86.0): the phone sends it too.",
+      "properties": {
+        "sent": { "type": "boolean", "description": "True when at least one address was sent to before it closed." }
       }
     },
     "client_drawer_opened": {

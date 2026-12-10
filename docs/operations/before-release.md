@@ -39,6 +39,10 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
       body); route `/d/*` on the portal origin to the API (the short link in the text). `SMS_PROVIDER=http` expects
       `POST {url}` with a bearer key and `{ to, text, sender }`, answering `{ id }`: confirm the chosen provider's API matches
       or adapt `server/src/sms/transports/http.ts`. Allowances are plan data (`documentSmsPerMonth`: Business 50, Firm 200).
+- [ ] **MUT-1633 (API 1.361.0-mut1633, ADR-495): migration `20261210200000_mut1633_letterhead_sign`.** Additive only:
+      `issuer_details.accent` (null), `signLine` (default false), `signerName` (null); `issuing_setup.signatureId` and
+      `stampId` (null); new table `issuer_sign_images`. Nothing to run by hand; merging it restarts the main dev server. No
+      flag for the data; printing it waits for `DOCUMENT_LOOK_V2` (MUT-1614).
 - [ ] **MUT-1621 (API 1.353.0-mut1621, ADR-492): migration `20261210120000_mut1621_customer_kind`.** Additive (a `CustomerKind`
       enum, `customers.kind` default PERSON, `customers.contactName`, `issuer_details.offerSendAfterIssue` default false) and
       a backfill UPDATE: customers whose tax number starts 51, 52 or 58 become BUSINESS. Nothing to run by hand; merging it

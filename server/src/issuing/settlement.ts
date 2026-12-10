@@ -2,7 +2,7 @@ import type { IssuedDocumentRecord, ReceivableRecord } from '../repositories/por
 import type { PaymentRequestFacts } from './payment-request.js';
 
 /**
- * MUT-1641 (ADR-495): Postgres mirrors this file, `deliveryOf` and `paymentRequestFacts` in the view
+ * MUT-1641 (ADR-496): Postgres mirrors this file, `deliveryOf` and `paymentRequestFacts` in the view
  * `issued_document_states`. Change a rule here and replace the view in a new migration in the same commit; the parity
  * test (`store-prisma-issued-states.test.ts`) fails until they agree.
  *

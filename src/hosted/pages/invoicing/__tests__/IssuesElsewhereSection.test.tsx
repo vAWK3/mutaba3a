@@ -17,6 +17,8 @@ const SETUP: IssuingSetup = {
   missing: [],
   introSeen: false,
   hasLogo: false,
+  hasSignature: false,
+  hasStamp: false,
   country: 'IL',
   countryLocked: false,
   liveJurisdictions: ['IL'],

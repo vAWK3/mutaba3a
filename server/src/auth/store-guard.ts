@@ -622,6 +622,10 @@ export const STORE_ACCESS: StoreAccess = {
     addLogo: { write: 'issuing' },
     clearLogo: { write: 'issuing' },
     getLogo: { read: 'issuing' },
+    // MUT-1633: signature and stamp images, like the logo.
+    addSignImage: { write: 'issuing' },
+    clearSignImage: { write: 'issuing' },
+    getSignImage: { read: 'issuing' },
     // MUT-660: documents due (reads), the books split (reads) and the not-for-invoice mark (an issuing write).
     dueInputs: { read: 'issuing' },
     incomeContext: { read: 'issuing' },
