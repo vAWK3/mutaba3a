@@ -122,3 +122,49 @@ features:
       - The list shows each document, its client, date and total; the pane shows the totals and View PDF, and no issue, cancel or edit control
       - A client the server answers 404 for has no Invoices choice and no error
 
+  - id: documents-gallery
+    title: Entries switch to a gallery of the client's documents, kept in the URL (MUT-1451 AC1, AC2, AC4)
+    tier: secondary
+    tickets: [MUT-1451]
+    steps:
+      - Open a client book and choose Gallery
+      - Reload the page
+    expect:
+      - Every receipt, issued document and invoice issued elsewhere of the period shows newest first, with the count line "5 documents · 2 income · 3 expenses"
+      - The URL carries layout=gallery and the reload still shows the gallery; Table is unchanged without it
+  - id: documents-filter
+    title: The gallery filters All / Income / Expenses with the table's kind param (MUT-1451 AC3, AC7)
+    tier: secondary
+    tickets: [MUT-1451]
+    steps:
+      - In the gallery choose Income, then Expenses
+      - Open a client with no income documents and choose Income
+    expect:
+      - Income shows only the issued and issued-elsewhere tiles ("2 documents"), Expenses only the receipts ("3 documents"), and the URL carries kind
+      - The empty filtered state reads "No income documents in this period."
+  - id: documents-preview-step
+    title: A document opens in a preview that steps with the arrow keys (MUT-1451 AC5)
+    tier: secondary
+    tickets: [MUT-1451]
+    steps:
+      - In the gallery choose Expenses and open the first receipt
+      - Press the right arrow, then Escape
+    expect:
+      - The drawer shows "1 of 3", Previous is disabled, the URL carries doc
+      - The right arrow shows "2 of 3"; Escape closes the drawer and removes doc
+  - id: documents-not-previewable
+    title: A file the browser cannot draw shows its name and Download only (MUT-1451 AC6)
+    tier: secondary
+    tickets: [MUT-1451]
+    steps:
+      - Open a receipt that is a HEIC photo
+    expect:
+      - The drawer shows the file name and a Download button, and no image or frame
+  - id: documents-revoked
+    title: When the owner stops sharing while the gallery is open, the book says so (MUT-1451 AC8, AC9)
+    tier: secondary
+    tickets: [MUT-1451]
+    steps:
+      - Open the gallery, the owner stops sharing, change the period
+    expect:
+      - '"No longer shared" shows; no write request was made'

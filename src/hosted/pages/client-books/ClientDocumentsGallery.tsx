@@ -62,6 +62,7 @@ export function ClientDocumentsGallery({ profileId, period, kind, openKey, onKin
   const missing = openKey !== undefined && openIndex < 0 && !docs.isPending;
   useEffect(() => {
     if (!missing) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read on until a deep-linked document shows
     if (docs.hasMore) setTarget((n) => n + DOCUMENTS_PAGE);
     else onOpen(undefined);
   }, [missing, docs.hasMore, onOpen]);

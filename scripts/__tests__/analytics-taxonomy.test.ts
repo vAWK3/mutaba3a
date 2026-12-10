@@ -186,6 +186,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.80.0': 'dc76bba8c16c1cbcd08b17b1ea4b05c185a2b64d739ae6168807f0ebf03690a6',
   // MUT-1437 / MUT-1438 (epic MUT-1400): tax_identity_answered, tax_identity_later and client_search_used gain the phone (ios, android).
   '2.82.0': 'f2e6bfa94061b2ed7aff151990f827cf4e0a0f700932360ca28642820485ca36',
+  // MUT-1451 (epic MUT-1400): client_documents_opened (layout), client_document_previewed (kind), client_documents_filtered (kind).
+  '2.83.0': 'e01e75b06e02d6e875ff042c849bbaa1c52b73c7831c3a515eb2db9775482f06',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -527,6 +529,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       daily_checkin_setting_changed: ['portal', 'ios', 'android'],
       mail_prefs_changed: ['portal'],
       receipt_preview_opened: ['portal'],
+      client_documents_opened: ['portal'],
+      client_document_previewed: ['portal'],
+      client_documents_filtered: ['portal'],
       receipts_filtered: ['portal'],
       receipts_selected_downloaded: ['portal'],
       receipts_zip_refused: ['portal'],

@@ -162,6 +162,7 @@ function IssuedBody({ profileId, id, name }: { profileId: string; id: string; na
   useEffect(() => {
     if (!pdf.data) return;
     const objectUrl = URL.createObjectURL(pdf.data);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- an object URL is made from the blob and released with it
     setUrl(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
   }, [pdf.data]);
