@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { AppEnv } from '../auth/middleware.js';
-import { todayIn } from '../dates.js';
+import { addDays, todayIn } from '../dates.js';
 import { ownedProfileOf } from '../personal-profile.js';
 import { promptPolicy, promptView, resolvePrompt, type PROFILE_PROMPT_KEYS } from '../prompts/policy.js';
 import type { LedgerStore, VatPeriodRecord } from '../repositories/ports.js';
@@ -31,6 +31,9 @@ const errorResponse = (description: string) => ({ description, content: { 'appli
 type PeriodBlock = z.infer<typeof PeriodStatusResponseSchema>['period'];
 type PeriodOut = NonNullable<NonNullable<PeriodBlock>['current']>;
 
+
+/** MUT-1443: how far ahead the deposit reminders are planned. */
+const CHEQUE_REMINDER_DAYS = 60;
 export function periodStatusRoutes(options: { store: LedgerStore; reminders?: ReminderServerSettings }): OpenAPIHono<AppEnv> {
   const { store } = options;
   const settings = options.reminders ?? REMINDERS_OFF;
@@ -120,6 +123,8 @@ export function periodStatusRoutes(options: { store: LedgerStore; reminders?: Re
           prompts: { rhythm: prompt('rhythm'), inviteAccountant: prompt('inviteAccountant') },
           schedulesReminders: session !== null && session.kind === 'device' && latestPhone === session.id,
           reminderDefaults: { slot: settings.slot, caps: { ...settings.caps }, flags: { reminders: settings.enabled, dailyCheckin: settings.dailyCheckin } },
+          // MUT-1443 AC 7: cheques in hand by deposit day, for the phone's reminder engine (MUT-601 caps).
+          cheques: c.get('cheques') ? { toDeposit: await store.cheques.toDepositByDay(organization.id, today, addDays(today, CHEQUE_REMINDER_DAYS)) } : null,
         } as const,
         200,
       );

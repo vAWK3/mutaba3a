@@ -13,7 +13,8 @@ import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { checkCredit, splitCredit } from '../payments/credit.js';
 import { InsufficientCapacity, LockConflict } from '../repositories/memory.js';
-import type { AllocationRecord, LedgerStore, PaymentAccountSummary, PaymentMethod, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { AllocationRecord, LedgerStore, NewCheque, PaymentAccountSummary, PaymentMethod, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
+import { chequeFromBody, type ChequeBody } from '../cheques/service.js';
 import { validateAllocations } from '../payments/allocate.js';
 import { splitsByEntry } from '../issuing/documents-due.js';
 import { allocationFailure } from '../payments/allocation-error.js';
@@ -67,6 +68,8 @@ export async function settleOwed(
       const method = body.method ?? 'CASH';
       // MUT-1476 (ADR-482): the bank account it went into; absent takes the BANK default for a card or bank payment.
       const paymentAccountId = (await resolvePaymentAccount(store, organization.id, 'income', method, body.paymentAccountId, { defaultWhenAbsent: true })) ?? null;
+      // MUT-1443: the cheque's details, saved with the payment in one write.
+      const cheque = (await chequeFromBody(c, store, organization.id, method, body.cheque, paidAt, today)) ?? null;
       const created = await recordSettle(store, c, {
         customerId: receivable.customerId,
         projectId: receivable.projectId,
@@ -77,6 +80,7 @@ export async function settleOwed(
         allocations: [{ receivableId: receivable.id, amountMinor }],
         clientRequestKey,
         paymentAccountId,
+        cheque,
       }, { receivableId: receivable.id });
       const settled = created.receivables[0];
       if (!settled) throw new ApiError('INTERNAL', 'The receivable vanished mid-settle');
@@ -93,7 +97,7 @@ export async function settleOwed(
 async function recordSettle(
   store: LedgerStore,
   c: Context<AppEnv>,
-  input: { customerId: string; projectId: string | null; currency: Currency; receivedOn: string; method: PaymentMethod; captureSource: string | null; allocations: Array<{ receivableId: string; amountMinor: bigint }>; clientRequestKey: string | null; paymentAccountId: string | null },
+  input: { customerId: string; projectId: string | null; currency: Currency; receivedOn: string; method: PaymentMethod; captureSource: string | null; allocations: Array<{ receivableId: string; amountMinor: bigint }>; clientRequestKey: string | null; paymentAccountId: string | null; cheque: NewCheque | null },
   auditMetadata: { receivableId: string } | { receivableIds: string[]; entries: number },
 ): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[]; receivables: ReceivableRecord[] }> {
   const { organization, user } = sessionAuth(c);
@@ -122,6 +126,7 @@ async function recordSettle(
         captureSource: input.captureSource,
         allocations: input.allocations,
         ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
+        ...(input.cheque ? { cheque: input.cheque } : {}),
         clientRequestKey: input.clientRequestKey,
       },
       now,
@@ -276,7 +281,7 @@ export async function applyReceived(
 export async function settleOwedBatch(
   store: LedgerStore,
   c: Context<AppEnv>,
-  body: { customerId: string; currency: Currency; allocations: Array<{ receivableId: string; amount: string }>; paidAt?: string | undefined; method?: PaymentMethod | undefined; captureSource?: string | undefined; paymentAccountId?: string | null | undefined },
+  body: { customerId: string; currency: Currency; allocations: Array<{ receivableId: string; amount: string }>; paidAt?: string | undefined; method?: PaymentMethod | undefined; captureSource?: string | undefined; paymentAccountId?: string | null | undefined; cheque?: ChequeBody | undefined },
 ): Promise<{ payment: ReturnType<typeof serializePayment>; receivables: ReceivableRecord[]; earlier: boolean }> {
   const { organization, user } = sessionAuth(c);
   const today = todayFor(organization, c.get('now')());
@@ -308,10 +313,12 @@ export async function settleOwedBatch(
   const method = body.method ?? 'CASH';
   // MUT-1476 (ADR-482): the bank account it went into; absent takes the BANK default for a card or bank payment.
   const paymentAccountId = (await resolvePaymentAccount(store, organization.id, 'income', method, body.paymentAccountId, { defaultWhenAbsent: true })) ?? null;
+  // MUT-1443: the cheque's details, saved with the payment in one write.
+  const cheque = (await chequeFromBody(c, store, organization.id, method, body.cheque, paidAt, today)) ?? null;
   const created = await recordSettle(
     store,
     c,
-    { customerId: body.customerId, projectId: matters.size === 1 ? (only ?? null) : null, currency, receivedOn: paidAt, method, captureSource: body.captureSource ?? null, allocations: checked.value.allocations, clientRequestKey, paymentAccountId },
+    { customerId: body.customerId, projectId: matters.size === 1 ? (only ?? null) : null, currency, receivedOn: paidAt, method, captureSource: body.captureSource ?? null, allocations: checked.value.allocations, clientRequestKey, paymentAccountId, cheque },
     { receivableIds: ids, entries: ids.length },
   );
   return { payment: await view(created.payment, created.allocations, created.receivables), receivables: created.receivables, earlier: false };

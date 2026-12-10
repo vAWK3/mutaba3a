@@ -261,7 +261,8 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       language,
       customerId: owed.customerId,
       appliesToDocumentId: document.id,
-      payment: { method: body.method ?? 'CASH', receivedOn: body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today },
+      // MUT-1443: a cheque prints on the receipt (and is recorded with the payment it posts).
+      payment: { method: body.method ?? 'CASH', receivedOn: body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today, ...(body.cheque ? { cheque: { number: body.cheque.number, bankCode: body.cheque.bankCode, branch: body.cheque.branch, account: body.cheque.account, maturityOn: body.cheque.maturityOn } } : {}) },
       pricesIncludeVat: true,
       lines: [{ description: owed.title?.trim() || DEFAULT_LINE_DESCRIPTION[language], kind: 'SERVICE', quantity: '1', unitPrice: formatMoney({ minor: amountMinor, currency: base }), pricesIncludeVat: true }],
     } as IssueRequest;

@@ -31,6 +31,8 @@ export const USAGE_KINDS = [
   'PAYSLIP_UPLOADED',
   // MUT-1435 (epic MUT-1400): an issued document emailed to a customer. Metered, no cap in v1.
   'DOCUMENT_SENT_EMAIL',
+  // MUT-1436: an issued document sent by SMS. Counted on DOC_SMS, a hard cap per plan.
+  'DOCUMENT_SENT_SMS',
 ] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
@@ -38,7 +40,7 @@ export type UsageKind = (typeof USAGE_KINDS)[number];
  * The capped monthly meters (MUT-731/733 read them). Businesses and partners are stock counts, read live (§2.5).
  * MUT-1013: AI_READS, always hard-capped, never lifted by the over-cap gift (caps.ts `hardCapOf`).
  */
-export const USAGE_METERS = ['DOCUMENTS', 'SCANS', 'AI_READS', 'EMAIL_RECEIPTS', 'ACCT_MESSAGES'] as const;
+export const USAGE_METERS = ['DOCUMENTS', 'SCANS', 'AI_READS', 'EMAIL_RECEIPTS', 'ACCT_MESSAGES', 'DOC_SMS'] as const;
 export type UsageMeter = (typeof USAGE_METERS)[number];
 /**
  * MUT-1013: the meters the plan's usage lines and the over-cap gift know (AI reads are never gifted). MUT-1072: nor are
@@ -46,7 +48,7 @@ export type UsageMeter = (typeof USAGE_METERS)[number];
  * accountant messages (a hard cap: messages go to other people, so the cap is also an abuse limit). The meter's name
  * is short because usage_counters.meter is 16 characters.
  */
-export type PlanUsageMeter = Exclude<UsageMeter, 'AI_READS' | 'EMAIL_RECEIPTS' | 'ACCT_MESSAGES'>;
+export type PlanUsageMeter = Exclude<UsageMeter, 'AI_READS' | 'EMAIL_RECEIPTS' | 'ACCT_MESSAGES' | 'DOC_SMS'>;
 
 /** How the action reached the server. */
 export const USAGE_DOORS = ['PORTAL', 'PHONE', 'MCP', 'MALAFAT', 'OPERATOR', 'JOB'] as const;
@@ -84,6 +86,7 @@ export const DETAIL_VOCABULARY: Readonly<Record<UsageKind, readonly string[] | n
   // MUT-994/997: one payslip, or one of a bulk upload.
   PAYSLIP_UPLOADED: ['SINGLE', 'BULK'],
   DOCUMENT_SENT_EMAIL: null,
+  DOCUMENT_SENT_SMS: null,
 };
 
 /** Throws on a detail outside the kind's vocabulary (a programming error, never a person's input). */
@@ -103,6 +106,7 @@ export function meterOf(kind: UsageKind): UsageMeter | null {
   if (kind === 'AI_READ') return 'AI_READS';
   if (kind === 'EMAIL_RECEIPT') return 'EMAIL_RECEIPTS';
   if (kind === 'ACCOUNTANT_MESSAGE') return 'ACCT_MESSAGES';
+  if (kind === 'DOCUMENT_SENT_SMS') return 'DOC_SMS';
   return null;
 }
 

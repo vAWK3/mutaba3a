@@ -24,6 +24,10 @@ import { googleIdTokenHeaders } from './receipts/reading/id-token.js';
 import { googleOidcVerifier } from './receipts/reading/oidc.js';
 import { startServer } from './listen.js';
 import { createLogger } from './logger.js';
+import type { SmsTransport } from './sms/ports.js';
+import { HttpSmsTransport } from './sms/transports/http.js';
+import { LogSmsTransport } from './sms/transports/log.js';
+import { MemorySmsTransport } from './sms/transports/memory.js';
 import { shutdownAndFlush } from './observability/reporter.js';
 import { apiRelease, createSentryReporter, serverPackageVersion } from './observability/sentry-node.js';
 import { parseTelemetryFlag, POSTHOG_ENABLED_FLAG, SENTRY_ENABLED_FLAG, serverPostHogEnabled, serverSentryEnabled } from './observability/telemetry-gate.js';
@@ -115,6 +119,11 @@ const mailTransport: MailTransport =
   config.MAILER === 'resend' ? createResendTransport({ apiKey: config.RESEND_API_KEY! })
   : config.MAILER === 'log' ? createLogTransport(logger)
   : memoryOutbox ?? NOOP_TRANSPORT;
+// MUT-1436: config has already refused a half-configured provider.
+const smsTransport: SmsTransport =
+  config.SMS_PROVIDER === 'http' ? new HttpSmsTransport({ url: config.SMS_PROVIDER_URL!, apiKey: config.SMS_PROVIDER_API_KEY! })
+  : config.SMS_PROVIDER === 'memory' ? new MemorySmsTransport()
+  : new LogSmsTransport(logger);
 const mailer = createMailer({
   transport: mailTransport,
   store,
@@ -382,10 +391,15 @@ const app = createApp({
   documentActions: config.DOCUMENT_ACTIONS,
   // MUT-1435 (epic MUT-1400): sending an issued document to a customer by email, dark unless DOCUMENT_SEND.
   documentSend: config.DOCUMENT_SEND,
+  // MUT-1436: the SMS channel of that send, dark unless DOCUMENT_SMS; the provider's receipts verify under SMS_DLR_SECRET.
+  documentSms: config.DOCUMENT_SMS ? { transport: smsTransport, senderId: config.SMS_SENDER_ID } : null,
+  smsDlr: config.SMS_DLR_SECRET ? { secret: config.SMS_DLR_SECRET } : null,
   // MUT-1489 (epic MUT-1402): To review's routes and its feature name, dark unless REVIEW_INBOX.
   reviewInbox: config.REVIEW_INBOX,
   // MUT-1606 (ADR-488): the business's transfer details and answer, dark unless BUSINESS_DETAILS.
   businessDetails: config.BUSINESS_DETAILS,
+  // MUT-1443 (ADR-493): cheques, dark unless CHEQUES.
+  cheques: config.CHEQUES,
   // MUT-1244 (ADR-471): AI drafts for staff, dark unless SUPPORT_AI_DRAFTS_ENABLED.
   ...(config.SUPPORT_AI_DRAFTS_ENABLED ? { supportDraftModel: new ClaudeSupportDraftModel(claudeMessagesClientFrom(config), config.SUPPORT_AI_MODEL) } : {}),
   // MUT-1073: receipts@mtb3a.cloud's intake; the task rides the read queue, on its own job route.

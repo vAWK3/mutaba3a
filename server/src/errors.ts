@@ -246,6 +246,7 @@ export const ERROR_CODES = {
   BILLING_NOT_CONFIGURED: 503,
   /** MUT-359: the Resend webhook has no signing secret on this server. */
   MAILER_NOT_CONFIGURED: 503,
+  SMS_NOT_CONFIGURED: 503,
   /** MUT-360 D2: no job token on this server; /jobs/* refuses everything rather than compare an empty one. */
   JOBS_NOT_CONFIGURED: 503,
   /** MUT-434: no PORTAL_ORIGIN (the issuer) or no OAUTH_DERIVE_KEY, so the OAuth endpoints and /mcp are off. */

@@ -301,7 +301,7 @@ describe('the shell signed out', () => {
   it('Sign in opens the sign-in form instead of bouncing back to the app', async () => {
     const server = stubApi({});
     const { user, router } = renderPortal(`/p/${ORG_A}`);
-    const page = await openAccount(user);
+    await openAccount(user);
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByLabelText('Email')).toBeInTheDocument();
     expect(locationOf(router)).toBe('/sign-in');

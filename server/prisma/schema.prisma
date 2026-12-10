@@ -261,6 +261,8 @@ model Organization {
   expenseCategories     ExpenseCategory[]
   /// MUT-1472 (ADR-482): the profile's cards and bank accounts.
   paymentAccounts       PaymentAccount[]
+  /// MUT-1443 (ADR-493): cheques received and paid with.
+  cheques               Cheque[]
   vendors               Vendor[]
   vendorNames           VendorName[]
   expenseReceipts       ExpenseReceipt[]
@@ -1481,6 +1483,8 @@ model Receivable {
   notForInvoice      Boolean             @default(false)
   /// MUT-478: CHG-YYYY-NNNN, gap-free per organization and year of postingDate (receivable_counters).
   number             String
+  /// MUT-1443 (ADR-493): the bounced cheque this Owed was raised for (a Received with nothing to reopen). No FK, like customerId.
+  bouncedChequeId    String?             @db.Uuid
   version            Int                 @default(1)
   createdAt          DateTime            @default(now())
   allocations        PaymentAllocation[]
@@ -1576,6 +1580,8 @@ model Payment {
   paymentAccount     PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
 
   allocations PaymentAllocation[]
+  /// MUT-1443 (ADR-493): its cheque's details, when the method is CHEQUE and they were given.
+  cheque      Cheque?
 
   @@unique([organizationId, number])
   @@unique([organizationId, clientRequestKey])
@@ -1891,6 +1897,8 @@ model Expense {
   billAllocations BillAllocation[]
   /// MUT-267: keep/leave-out marks on this expense, one per group at most.
   groupOverrides  ExpenseGroupOverride[]
+  /// MUT-1443 (ADR-493): the cheque a direct expense was paid with (paidWith CHEQUE).
+  cheque          Cheque?
 
   /// The ledger and the summary: newest first by date within an organization.
   @@index([organizationId, occurredOn(sort: Desc), id(sort: Desc)])
@@ -2248,6 +2256,8 @@ model BillPayment {
 
   allocations    BillAllocation[]
   postedExpenses Expense[]
+  /// MUT-1443 (ADR-493): the cheque it was paid with.
+  cheque         Cheque?
 
   @@unique([organizationId, number])
   @@unique([organizationId, clientRequestKey])
@@ -4997,4 +5007,69 @@ model PaymentAccount {
 
   @@index([organizationId, kind, createdAt, id])
   @@map("payment_accounts")
+}
+
+/// MUT-1443 (epic MUT-1401, ADR-493): which way a cheque went: one handed to the business, or one it paid with.
+enum ChequeDirection {
+  RECEIVED
+  ISSUED
+}
+
+/// MUT-1443 (ADR-493): RECEIVED goes IN_HAND → DEPOSITED → CLEARED | BOUNCED; ISSUED goes ISSUED → CLEARED | RETURNED.
+enum ChequeState {
+  IN_HAND
+  DEPOSITED
+  CLEARED
+  BOUNCED
+  ISSUED
+  RETURNED
+}
+
+/// MUT-1443 (epic MUT-1401, ADR-493): a cheque's details on its payment, 1:1. Exactly one of paymentId (RECEIVED),
+/// billPaymentId or expenseId (ISSUED) is set (raw-SQL CHECK). Its amount and currency are its payment's. The account
+/// number is kept whole (the receipt and the uniform file's field 1309 need it) and is customer data: never in a log,
+/// an audit row or analytics. "To clear" is derived from the state, never stored.
+model Cheque {
+  id              String          @id @default(uuid()) @db.Uuid
+  organizationId  String          @db.Uuid
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  direction       ChequeDirection
+  paymentId       String?         @unique @db.Uuid
+  payment         Payment?        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  billPaymentId   String?         @unique @db.Uuid
+  billPayment     BillPayment?    @relation(fields: [billPaymentId], references: [id], onDelete: Restrict)
+  expenseId       String?         @unique @db.Uuid
+  expense         Expense?        @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  number          String          @db.VarChar(12)
+  bankCode        String          @db.VarChar(3)
+  branch          String          @db.VarChar(5)
+  account         String          @db.VarChar(20)
+  amountMinor     BigInt
+  currency        String          @db.VarChar(3)
+  /// The date written on the cheque; post-dated when after `handedOn`.
+  maturityOn      String          @db.VarChar(10)
+  /// The day it was handed over or paid with: its payment's date.
+  handedOn        String          @db.VarChar(10)
+  drawerName      String?         @db.VarChar(80)
+  payeeName       String?         @db.VarChar(80)
+  state           ChequeState
+  /// The state before a bounce or a return: where its same-day undo goes back to. Null otherwise.
+  previousState   ChequeState?
+  /// The organization's day of the last state change (the same-day undo reads it).
+  stateOn         String          @db.VarChar(10)
+  /// Cheques handed over together (POST /v1/cheque-bundles).
+  bundleId        String?         @db.Uuid
+  /// The photo (an attachment of the profile) and the reading that filled it (MUT-1478).
+  imageFileId     String?         @db.Uuid
+  readId          String?         @db.Uuid
+  /// Who recorded it; a plain id (anonymized on account deletion).
+  createdByUserId String?         @db.Uuid
+  version         Int             @default(1)
+  createdAt       DateTime
+  updatedAt       DateTime
+
+  /// To clear and the list: by direction and state, maturity first.
+  @@index([organizationId, direction, state, maturityOn])
+  @@index([organizationId, bundleId])
+  @@map("cheques")
 }

@@ -1,3 +1,4 @@
+import { chequeFromBody, chequeOf } from '../cheques/service.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { actorOf, keyAuth, lazyPostingOf, requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
@@ -96,7 +97,9 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     // MUT-643: only a document's money can be refunded (a credit note releases what issuing allocated).
     const refunds = payment.origin === 'ISSUED_DOCUMENT' ? await store.refunds.list(organizationId, { paymentIds: [payment.id] }) : [];
     const refundedMinor = refunds.flatMap((f) => f.sources).filter((x) => x.paymentId === payment.id).reduce((sum, x) => sum + x.amountMinor, 0n);
-    return serializePayment(
+    // MUT-1443: a cheque payment carries its cheque (read only for that method).
+    const cheque = payment.method === 'CHEQUE' ? chequeOf(await store.cheques.forPayments(organizationId, [payment.id]), payment.id) : null;
+    const view = serializePayment(
       payment,
       allocations.map((a) => serializeAllocation(a, receivables.get(a.receivableId) ?? null, payment.currency, today)),
       replacedBy?.id ?? null,
@@ -107,6 +110,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-1472: the bank account it went into (the profile's accounts are read only when one is named).
       payment.paymentAccountId ? await accountSummaries(store, organizationId) : NO_ACCOUNTS,
     );
+    return { ...view, cheque };
   }
 
   /**
@@ -290,10 +294,12 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const paymentAccountId = body.paymentAccountId === undefined ? null : await resolvePaymentAccount(store, organization.id, 'income', body.method, body.paymentAccountId, { defaultWhenAbsent: false });
       // MUT-481 (D1): a correction that leaves the field out keeps the reversed payment's number.
       const receipt = carriedReceiptNumber({ given: givenReceiptNumber, replaced });
+      // MUT-1443: the cheque's details, saved with the payment in one write.
+      const cheque = await chequeFromBody(c, store, organization.id, body.method, body.cheque, body.receivedOn, today);
       let created;
       try {
         created = await store.payments.create(
-          { organizationId: organization.id, customerId: src.customerId, projectId: null, currency: src.currency, amountMinor: src.amountMinor, receivedOn: body.receivedOn, method: body.method, reference: body.reference ?? null, receiptNumber: receipt.value, notes: body.notes ?? null, replacesPaymentId: body.replacesPaymentId ?? null, requestId: actor.requestId, createdByUserId: createdByOf(c), origin: 'INTEGRATION', captureSource: null, allocations: value.allocations, clientRequestKey, ...(paymentAccountId ? { paymentAccountId } : {}) },
+          { organizationId: organization.id, customerId: src.customerId, projectId: null, currency: src.currency, amountMinor: src.amountMinor, receivedOn: body.receivedOn, method: body.method, reference: body.reference ?? null, receiptNumber: receipt.value, notes: body.notes ?? null, replacesPaymentId: body.replacesPaymentId ?? null, requestId: actor.requestId, createdByUserId: createdByOf(c), origin: 'INTEGRATION', captureSource: null, allocations: value.allocations, clientRequestKey, ...(paymentAccountId ? { paymentAccountId } : {}), ...(cheque ? { cheque } : {}) },
           now,
         );
       } catch (err) {
