@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Required business details at issue time (MUT-1617, epic MUT-1611)
+**Why:** a document must print the business's address, city and a phone or an email; issuing without them is already wrong on a tax invoice. Optional details print only when filled.
+- Server: `detailsGaps(issuer)` (`routes/issuing.ts`) returns `address`, `city`, `phone|email` for what a saved row lacks; `setupMissing` returns `DETAILS` also when it is non-empty. The 409 `ISSUING_SETUP_INCOMPLETE` gains `details.fields`; `GET /v1/issuing/setup` gains `fields` and shows the Details step `todo` until complete. `PUT /v1/issuer` stays permissive (older clients that save partial details are not refused); the response shape is otherwise unchanged, so older phone builds keep working. The setup `fields` array is additive in the OpenAPI schema (no version bump here; MUT-1633 bumps the contract).
+- Portal: the Details step marks address, city and phone-or-email Required, disables Next until they are filled, adds a Website field, and opens with the missing fields flagged when the server holds a saved row back. The issue drawer links to the Details step on a 409.
+- Tests: `routes-issuing-setup.test.ts` (gaps, 409 with `fields`, PUT permissive); `InvoicingSteps.test.tsx`. ~35 server test fixtures that saved partial issuer details now carry an address and a phone.
+- QA: `portal.invoicing.issue-gate-details` added; `portal.invoicing.setup` extended (Next disabled, website saved). `FakeApi` mirrors the gate (`invoicing: 'ready-no-contact'`).
+
 ## 2026-12-10 — Client desk, part 2 (MUT-1631, epic MUT-1400, API 1.360.0-mut1631)
 **Why:** MUT-1412 left gaps: the old columns beside the identity ones, no Settings door for Client numbers, "Keep" remembered per browser, search hints repeating a column, no line of business in the drawer.
 - Server: `GET/PUT /v1/clients/numbering` answers `saved` (the accountant has saved ranges: any override row). No migration.

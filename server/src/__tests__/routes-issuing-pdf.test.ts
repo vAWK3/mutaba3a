@@ -6,7 +6,7 @@ import { checkSignedPdf } from '../issuing/pdf/sign/verify.js';
 import { ADMIN, issuingHarness, businessOf, idem, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
 
 /** MUT-640: the PDF routes. A view copy (GET) counts nothing; a produced copy (POST) is counted, the first the original. */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 
 async function invoicing(h: AccountantHarness) {
   const owner = await person(h);

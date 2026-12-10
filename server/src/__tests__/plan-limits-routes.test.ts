@@ -12,7 +12,7 @@ import { ADMIN, businessOf, idem, issuingHarness, json, person, read, type Accou
  * MUT-950 (epic MUT-949): plan limits as data. The public plans list, an operator change taking effect (now for an
  * increase, next month for a decrease), Starter's 409 at the new numbers, and the person's notice shown once.
  */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 
 function harness() {
   return issuingHarness({

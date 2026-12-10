@@ -10,7 +10,7 @@ import { ADMIN, accountantHarness, businessOf, idem, json, person, read, type Ac
  * it was requested for is only a preview: the numbering never has a gap, and a number requested for another invoice
  * number is never printed.
  */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '777777715', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '777777715', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const box = new TokenBox('route-test-secret-with-at-least-32-characters');
 
 async function profile(h: AccountantHarness) {

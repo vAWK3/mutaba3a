@@ -7442,6 +7442,7 @@ export const IssuingSetupSchema = z
     steps: z.object({ details: SetupStepSchema, logo: SetupStepSchema, defaults: SetupStepSchema, numbering: SetupStepSchema, taxAuthority: SetupStepSchema }),
     canIssue: z.boolean(),
     missing: z.array(z.enum(['DETAILS', 'NUMBERING'])).openapi({ description: 'What blocks issuing (empty when canIssue)' }),
+    fields: z.array(z.enum(['address', 'city', 'phone|email'])).openapi({ description: 'MUT-1617: what the business details still lack to issue (a missing row lacks all three); empty when the details are complete. Additive.' }),
     introSeen: z.boolean(),
     hasLogo: z.boolean(),
     country: z.string().nullable().openapi({ description: 'MUT-740: the issuer details’ country; null before they are saved' }),

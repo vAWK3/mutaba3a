@@ -55,12 +55,17 @@ test('set up issuing: three cards, then each step saved on its own until the let
     await expect(page.getByLabel('Legal name')).toHaveValue('נור סטודיו בע״מ');
     await expect(page.getByLabel('Address')).toHaveValue('הרמון 12, נצרת');
     await page.getByLabel('City').fill('נצרת');
+    // MUT-1617: a phone or an email is required too; Next waits for it.
+    await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await page.getByLabel('Phone').fill('0501234567');
+    await page.getByLabel('Website').fill('nour.example.com');
+    await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled();
     await expect(paper).toContainText('נור סטודיו בע״מ');
     await expect(paper).toContainText('ח.פ. 516123452');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(region(1)).toHaveAttribute('data-done', 'true');
     const put = api.last('PUT', /^\/v1\/issuer$/);
-    expect(put?.body).toMatchObject({ country: 'IL', vatId: '516123452', legalName: 'נור סטודיו בע״מ', dealerType: 'COMPANY', address: 'הרמון 12, נצרת', city: 'נצרת' });
+    expect(put?.body).toMatchObject({ country: 'IL', vatId: '516123452', legalName: 'נור סטודיו בע״מ', dealerType: 'COMPANY', address: 'הרמון 12, נצרת', city: 'נצרת', phone: '0501234567', website: 'nour.example.com' });
     await expect(page.getByTestId('setup-blocked')).toHaveText('Issuing opens once these are complete: Numbering');
   });
 
@@ -367,6 +372,38 @@ test('issuing waits for the setup; a client page issues for that client', { tag:
     const off = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1 });
     await off.open(page, `/p/${OFFICE_A}/documents`);
     await expect(page.getByRole('link', { name: 'Issued' })).toHaveCount(0);
+  });
+});
+
+test('a profile missing its phone and email is stopped at issue; the Details step flags the field; once filled the document is issued', { tag: '@portal.invoicing.issue-gate-details' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, clientPreference: 'TAX_INVOICE_FIRST', invoicing: 'ready-no-contact' });
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+
+  await step('Issue a document: the drawer says Business details are incomplete and links to the setup', async () => {
+    await api.open(page, `/p/${OFFICE_A}/documents/issued`);
+    await page.getByTestId('issue-open').click();
+    await expect(page.getByTestId('issue-blocked')).toContainText('Business details');
+    await drawer.getByRole('link', { name: 'Open the invoicing setup' }).click();
+  });
+
+  await step('The Details step opens with the phone-or-email line flagged and Next disabled', async () => {
+    await expect(page.getByRole('heading', { level: 2, name: 'Business details' })).toBeVisible();
+    await expect(page.getByTestId('details-contact-required')).toHaveAttribute('role', 'alert');
+    await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+  });
+
+  await step('Fill the phone; Next saves and issuing opens', async () => {
+    await page.getByLabel('Phone').fill('0501234567');
+    await page.getByRole('button', { name: 'Next' }).click();
+    expect(api.last('PUT', /^\/v1\/issuer$/)?.body).toMatchObject({ phone: '0501234567' });
+    await expect(page.getByTestId('setup-ready')).toBeVisible();
+  });
+
+  await step('Issue a document again: the drawer is the form, not the block', async () => {
+    await page.goto(`/p/${OFFICE_A}/documents/issued`);
+    await page.getByTestId('issue-open').click();
+    await expect(page.getByTestId('issue-blocked')).toHaveCount(0);
+    await expect(drawer.getByRole('button', { name: /^Issue / })).toBeVisible();
   });
 });
 

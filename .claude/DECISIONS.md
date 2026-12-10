@@ -9481,3 +9481,6 @@ Basel's calls: "Email now, SMS later via an Israeli provider, metered" (2026-12-
 **Consequences:** the sign-in header control sits in a landmark (closes MUT-941; the `portalSignIn` axe known list is empty). MUT-897 is
 obsolete (`UserMenu` is gone). Events: `language_changed` gains phone emitters, `from` and
 `source`; new `settings_opened` and `setting_info_opened`. No server change.
+
+## MUT-1617 (2026-12-10): required business details are enforced at issue time
+The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS` when the saved row lacks an address, a city, or both phone and email, and the 409 `ISSUING_SETUP_INCOMPLETE` body adds `details.fields`. The save stays permissive so older clients that save partial details are not broken; older phone builds handle the same 409 as before. One function, `detailsGaps`, serves the gate and the setup status. Epic MUT-1611 plan decision 8.

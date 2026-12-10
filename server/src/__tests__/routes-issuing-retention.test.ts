@@ -6,7 +6,7 @@ import { ADMIN, accountantHarness, businessOf, DAY, idem, json, person, read, T0
  * MUT-644 (ADR-277, amended 2026-11-25): the operator's doors to a closed profile's issued documents: find it, export
  * its archive for the former owner, erase on request once the archive was handed over, and the per-document sweep.
  */
-const ISSUER = { legalName: 'Kept Studio Ltd.', vatId: '516161619', country: 'IL', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Kept Studio Ltd.', vatId: '516161619', country: 'IL', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const line = (description: string) => ({ description, kind: 'SERVICE', quantity: '1', unitPrice: '100.00' });
 
 async function closedIssuer(h: AccountantHarness) {

@@ -76,7 +76,7 @@ function StepActions({ pending, blocked = false, onLater }: { pending: boolean; 
 }
 
 /** Step 1: the details every document prints. A company or nonprofit number fills the name and address from the registry. */
-export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: StepProps & { issuer: IssuerDetails | null; setup: Pick<IssuingSetup, 'liveJurisdictions' | 'countryLocked'> }) {
+export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: StepProps & { issuer: IssuerDetails | null; setup: Pick<IssuingSetup, 'liveJurisdictions' | 'countryLocked'> & Partial<Pick<IssuingSetup, 'fields'>> }) {
   const t = useT();
   const { language } = useLanguage();
   const save = useSaveIssuer(profileId);
@@ -95,8 +95,10 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
     city: issuer?.city ?? '',
     phone: issuer?.phone ?? '',
     email: issuer?.email ?? '',
+    website: issuer?.website ?? '',
   });
-  const [tried, setTried] = useState(false);
+  // MUT-1617: a saved row that the server still holds back for its address, city or contact opens with those flagged.
+  const [tried, setTried] = useState(issuer !== null && (setup.fields?.length ?? 0) > 0);
   const number = completeNumber(form.vatId);
   const lookup = useBusinessLookup(profileId, number);
   const found = number && lookup.data ? lookup.data : null;
@@ -126,8 +128,16 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
   const set = (key: keyof typeof form) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const value = event.target.value;
     setForm({ ...form, [key]: value });
-    onPreview({ [key]: value } as Partial<PaperModel>);
+    if (key !== 'website') onPreview({ [key]: value } as Partial<PaperModel>);
   };
+  // MUT-1617: the server's gate, mirrored: address, city, and a phone or an email.
+  const noAddress = !form.address.trim();
+  const noCity = !form.city.trim();
+  const noContact = !form.phone.trim() && !form.email.trim();
+  const incomplete = noAddress || noCity || noContact;
+  const requiredText = t('hosted.invoicing.details.required');
+  const addressError = tried && noAddress ? requiredText : undefined;
+  const cityError = tried && noCity ? requiredText : undefined;
   const invalid = lookup.error instanceof ApiError && apiErrorReason(lookup.error) === 'TAX_ID_INVALID';
   const numberError = (tried && !number) || invalid ? t('hosted.invoicing.details.invalid') : undefined;
   const countryError = tried && !country ? t('hosted.invoicing.details.countryRequired') : undefined;
@@ -137,7 +147,7 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (!countryLive || !number || invalid || !form.legalName.trim() || emailError || (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))) return;
+    if (incomplete || !countryLive || !number || invalid || !form.legalName.trim() || emailError || (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))) return;
     const body = {
       country,
       vatId: number,
@@ -147,6 +157,7 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
       city: form.city.trim() || null,
       phone: form.phone.trim() || null,
       email: form.email.trim() || null,
+      website: form.website.trim() || null,
     };
     save.mutate({ version: issuer?.version ?? null, body }, { onSuccess: onDone });
   };
@@ -202,14 +213,18 @@ export function DetailsStep({ profileId, issuer, setup, onPreview, onDone }: Ste
           ))}
         </Select>
       )}
-      <Input id="issuer-address" label={t('hosted.invoicing.details.address')} value={form.address} dir="auto" maxLength={300} onChange={set('address')} />
-      <Input id="issuer-city" label={t('hosted.invoicing.details.city')} value={form.city} dir="auto" maxLength={100} onChange={set('city')} />
+      <Input id="issuer-address" label={t('hosted.invoicing.details.address')} value={form.address} dir="auto" maxLength={300} onChange={set('address')} error={addressError} hint={requiredText} required />
+      <Input id="issuer-city" label={t('hosted.invoicing.details.city')} value={form.city} dir="auto" maxLength={100} onChange={set('city')} error={cityError} hint={requiredText} required />
+      <p className={tried && noContact ? 'input-error-message' : 'hp-muted'} role={tried && noContact ? 'alert' : undefined} data-testid="details-contact-required">
+        {t('hosted.invoicing.details.phoneOrEmail')} · {requiredText}
+      </p>
       <div className="hp-setup-pair">
         <Input id="issuer-phone" label={t('hosted.invoicing.details.phone')} value={form.phone} dir="ltr" type="tel" maxLength={40} onChange={set('phone')} />
         <Input id="issuer-email" label={t('hosted.invoicing.details.email')} value={form.email} dir="ltr" type="email" maxLength={200} onChange={set('email')} error={emailError} />
       </div>
+      <Input id="issuer-website" label={t('hosted.invoicing.details.website')} value={form.website} dir="ltr" type="url" maxLength={200} onChange={set('website')} />
       <SaveError error={save.error} />
-      <StepActions pending={save.isPending} blocked={country !== '' && !countryLive} />
+      <StepActions pending={save.isPending} blocked={(country !== '' && !countryLive) || incomplete} />
     </form>
   );
 }
