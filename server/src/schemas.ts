@@ -7594,6 +7594,7 @@ export const IssueAllocationSchema = z
       .enum(['solo', 'business', 'firm'])
       .nullable()
       .openapi({ description: 'MUT-736 (ADR-282): MANUAL because the payer’s plan has no Tax Authority connection; the plan on which numbers come automatically. Null otherwise. Additive since 1.143.0-mut736.' }),
+    automaticAvailable: z.boolean().openapi({ description: 'MUT-1642: false while this server has no Tax Authority connection (the pilot, before MTB3A\'s software registration): no profile can connect, so the panel offers no connect guide and says automatic numbers are on the way. Additive since 1.363.0-mut1642.' }),
   })
   .openapi('IssueAllocation');
 

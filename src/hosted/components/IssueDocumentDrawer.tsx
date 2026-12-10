@@ -250,6 +250,19 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const allocationNumber = manual ? allocationDigits(allocationInput) : null;
   const awaitingAllocation = !!manual && allocationNumber === null;
   const allocationInvalid = !!manual && allocationNumber === null && (allocationInput.trim() !== '' || tried);
+  // MUT-1642: whether pilot testers get stuck at the manual allocation step. Shown and left without issuing = abandoned.
+  const allocationStep = useRef({ shown: false, openedLink: false, issued: false, docType: docType as string });
+  useEffect(() => {
+    if (!manual) return;
+    allocationStep.current.shown = true;
+    allocationStep.current.docType = docType;
+  }, [manual, docType]);
+  useEffect(() => {
+    const step = allocationStep.current;
+    return () => {
+      if (step.shown && !step.issued) void trackPortal('allocation_step_abandoned', { doc_type: step.docType.toLowerCase(), opened_link: step.openedLink });
+    };
+  }, []);
 
   /**
    * «Print it on future invoices» / «Save for next invoices»: the account is written first (the mark moves, the old
@@ -303,6 +316,10 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
       {
         onSuccess: (doc) => {
           attempt.succeeded();
+          if (sent.manualAllocation) {
+            allocationStep.current.issued = true;
+            void trackPortal('allocation_manual_entered', { doc_type: docType.toLowerCase(), opened_link: allocationStep.current.openedLink });
+          }
           if (detailsOn && TRANSFER_LINE_TYPES.includes(docType)) {
             void trackPortal('issue_document_transfer', {
               doc_type: docType.toLowerCase(),
@@ -617,6 +634,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               invalid={allocationInvalid}
               inputId={`${formId}-allocation`}
               onChangeAmount={() => document.getElementById(`${formId}-price-0`)?.focus()}
+              onOpenLink={() => {
+                allocationStep.current.openedLink = true;
+              }}
             />
           )}
 
