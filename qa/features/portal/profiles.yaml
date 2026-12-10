@@ -360,7 +360,7 @@ features:
       - The ID number reads •••••1234 until Show, which is an audited read
       - A wrong number reads "Not a valid ID number" under the field and nothing is sent
   - id: business-details-activity
-    title: The owner sets the line of business in Business details: Services by default, Liberal profession after Save, and it is there when reopened (MUT-1416)
+    title: The owner sets the line of business in Business details (Services by default, Liberal profession after Save) and finds it when reopened (MUT-1416)
     tier: secondary
     tickets: [MUT-1416]
     paths:
