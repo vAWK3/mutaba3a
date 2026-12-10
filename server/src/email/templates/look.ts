@@ -168,6 +168,9 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'support-nudge': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   // MUT-1246: Monday's numbers, a week on the calendar.
   'support-weekly': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  // MUT-1245: a call's alerts to operators; the clock and the calendar.
+  'support-call-booked': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  'support-call-reminder': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   // MUT-1212: a window on a day; the existing calendar art only.
   'move-notice': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.

@@ -34,6 +34,9 @@ function recordingEvents() {
     threadClosed: (payload) => seen.push({ name: 'support_thread_closed', payload }),
     draftRequested: (payload) => seen.push({ name: 'support_draft_requested', payload }),
     draftUsed: (payload) => seen.push({ name: 'support_draft_used', payload }),
+    callOffered: (payload) => seen.push({ name: 'support_call_offered', payload }),
+    callPicked: (payload) => seen.push({ name: 'support_call_picked', payload }),
+    callOutcome: (payload) => seen.push({ name: 'support_call_outcome', payload }),
   };
   return { seen, events };
 }
@@ -330,7 +333,7 @@ describe('Support desk: the operator’s desk (MUT-1240 AC 7, 10)', () => {
     const p = await signedIn(h);
     const op = await operator(h);
     const defaults = await read(await get(h, '/v1/operator/support/settings', op.token));
-    expect(defaults).toEqual({ timezone: 'Asia/Jerusalem', workingDays: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1020, holidays: [], replyName: 'team', retentionMonths: 24, screenshotRetentionMonths: 12, hourlyCostMinor: 6000, updatedAt: null });
+    expect(defaults).toEqual({ timezone: 'Asia/Jerusalem', workingDays: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1020, holidays: [], replyName: 'team', retentionMonths: 24, screenshotRetentionMonths: 12, hourlyCostMinor: 6000, callAllowance: { starter: 0, solo: null, business: 1, firm: 4 }, updatedAt: null });
     const put = (body: Loose) => h.app.request('/v1/operator/support/settings', json(body, withSession(op.token), 'PUT'));
     expect((await put({ ...defaults, updatedAt: undefined, workingDays: [] })).status).toBe(422);
     expect((await put({ ...defaults, updatedAt: undefined, endMinute: 500 })).status).toBe(422);

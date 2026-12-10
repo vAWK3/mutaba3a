@@ -28,6 +28,9 @@ function recorder() {
     threadClosed: () => {},
     draftRequested: (e) => seen.push(`requested:${e.refused}`),
     draftUsed: () => seen.push('used'),
+    callOffered: () => {},
+    callPicked: () => {},
+    callOutcome: () => {},
   };
   return { seen, events };
 }
