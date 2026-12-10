@@ -9,6 +9,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "phone",
       "web"
     ],
+    "features": [
+      "settings",
+      "client-books"
+    ],
     "title": {
       "ar": "دعوة المحاسب",
       "en": "Invite your accountant",
@@ -62,6 +66,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "surfaces": [
       "portal",
       "web"
+    ],
+    "features": [
+      "settings",
+      "client-books"
     ],
     "title": {
       "ar": "إضافة شريك مالك",
@@ -117,6 +125,11 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "phone",
       "web"
+    ],
+    "features": [
+      "expenses",
+      "reports",
+      "statements"
     ],
     "title": {
       "ar": "افحص دفاترك بعد رفع دفعة",
@@ -179,6 +192,9 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "surfaces": [
       "portal",
       "web"
+    ],
+    "features": [
+      "settings"
     ],
     "title": {
       "ar": "ربط Claude",
@@ -244,6 +260,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "web"
     ],
+    "features": [
+      "income-drawer",
+      "expense-drawer"
+    ],
     "title": {
       "ar": "التحويل بين العملات",
       "en": "Convert between currencies",
@@ -305,6 +325,9 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "surfaces": [
       "web"
     ],
+    "features": [
+      "home"
+    ],
     "title": {
       "ar": "إنشاء حساب من الهاتف",
       "en": "Create your account on the phone"
@@ -354,6 +377,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "surfaces": [
       "portal",
       "web"
+    ],
+    "features": [
+      "income",
+      "documents"
     ],
     "title": {
       "ar": "فواتير أصدرتها في نظام آخر",
@@ -419,6 +446,11 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "phone",
       "web"
     ],
+    "features": [
+      "income",
+      "documents",
+      "issue-document"
+    ],
     "title": {
       "ar": "إصدار أول فاتورة",
       "en": "Issue your first invoice",
@@ -483,6 +515,11 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "phone",
       "web"
     ],
+    "features": [
+      "owed",
+      "income",
+      "customer"
+    ],
     "title": {
       "ar": "المستحق والدفعات",
       "en": "Owed and payments",
@@ -545,6 +582,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "web"
     ],
+    "features": [
+      "expenses",
+      "expense-drawer"
+    ],
     "title": {
       "ar": "الإيصالات بالبريد",
       "en": "Receipts by email",
@@ -600,6 +641,13 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "phone",
       "web"
+    ],
+    "features": [
+      "home",
+      "income",
+      "expenses",
+      "income-drawer",
+      "expense-drawer"
     ],
     "title": {
       "ar": "تسجيل الدخل والمصروفات",
@@ -663,6 +711,11 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "phone",
       "web"
     ],
+    "features": [
+      "expenses",
+      "expense-drawer",
+      "needs-receipt"
+    ],
     "title": {
       "ar": "مسح إيصال",
       "en": "Scan a receipt"
@@ -718,6 +771,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "web"
     ],
+    "features": [
+      "statements",
+      "needs-receipt"
+    ],
     "title": {
       "ar": "اعرف كم تبقّى لك",
       "en": "See what you kept",
@@ -771,6 +828,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "surfaces": [
       "portal",
       "web"
+    ],
+    "features": [
+      "reports",
+      "home"
     ],
     "title": {
       "ar": "اعرف أين ذهب مالك ومن دفع",
@@ -834,6 +895,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "phone",
       "web"
     ],
+    "features": [
+      "statements",
+      "needs-receipt"
+    ],
     "title": {
       "ar": "مشاركة رسالة البنك",
       "en": "Share a bank text"
@@ -881,6 +946,10 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "portal",
       "phone",
       "web"
+    ],
+    "features": [
+      "issue-document",
+      "settings"
     ],
     "title": {
       "ar": "الربط بسلطة الضرائب",
@@ -940,6 +1009,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     },
     "source": {
       "url": "https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page",
+      "reviewedAt": "2026-12-08",
       "label": {
         "ar": "صفحة سلطة الضرائب",
         "en": "The Tax Authority's page",
