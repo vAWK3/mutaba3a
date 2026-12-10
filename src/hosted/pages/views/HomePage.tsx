@@ -33,7 +33,7 @@ export function HomePage({ search, setSearch }: HomePageProps) {
 
   return (
     <>
-      <PageHeader title={t('hosted.destinations.home')} headingRef={heading}>
+      <PageHeader help="home" title={t('hosted.destinations.home')} headingRef={heading}>
         <HomeViewSwitch view={filters.view ?? 'todo'} onChange={(view) => setSearch({ ...filters, view: view === 'in-out' ? 'in-out' : undefined })} />
       </PageHeader>
       <LandingNotices heading={heading} />

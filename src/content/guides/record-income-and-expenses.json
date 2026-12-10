@@ -5,6 +5,13 @@
     "phone",
     "web"
   ],
+  "features": [
+    "home",
+    "income",
+    "expenses",
+    "income-drawer",
+    "expense-drawer"
+  ],
   "title": {
     "ar": "تسجيل الدخل والمصروفات",
     "en": "Record income and expenses",

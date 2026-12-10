@@ -9,9 +9,16 @@
 - `server/src/cheques/` (`rules.ts`, `states.ts`, `service.ts`), `routes/cheques.ts` (list, one, attach, PATCH, deposit/clear/bounce/undo-bounce/return/undo-return, bundles); `ChequeRepository` in both stores; `payments.createMany`; `cheque` on income, settle, lump-sum settle, payments, bill payments and expenses; payments, bill payments and an expense embed their cheque.
 - Issuing: `payment.cheque` makes CHEQUE issuable; `paymentDetails.cheque` on the document; the PDF cheque line; D120 1307–1311.
 - Reminder feed `period-status.cheques.toDeposit` and reminder kind `cheques`.
-- Flag `CHEQUES` (Terraform `cheques`), `cheques` in /v1/me features; local format 33; records file and hosted export; purge; store guard; contract 2.73.0 (four events). API 1.352.0-mut1443.
+- Flag `CHEQUES` (Terraform `cheques`), `cheques` in /v1/me features; local format 33; records file and hosted export; purge; store guard; contract 2.74.0 (four events). API 1.353.0-mut1443.
 - Tests: `routes-cheques.test.ts`, `routes-issuing-cheque.test.ts`, `cheques/__tests__/states.test.ts`, store contract (memory + Postgres), export parity, D120 fields, local mode (`src/hosted/local/__tests__/cheques.test.ts`), fingerprint, route inventories.
 
+## 2026-12-10 — The "?" Help drawer on every page and record drawer (MUT-1243, epic MUT-1404, contract 2.73.0, API 1.352.0)
+**Why:** help for the feature a person is on, from the existing guide content (help pattern MUT-1445, option A).
+- `src/content/guides/features.ts` (`HELP_FEATURES`), guide JSON gains `features` and `source.reviewedAt` (gov.il sources require it; tax-authority.json carries 2026-12-08, Basel's sign-off date, to confirm), `topics.ts` (`topicsFor`, `searchGuides`, Arabic/Hebrew-folding search), `loadAllGuides`. 16 guides tagged.
+- Portal: `src/hosted/help/` (`HelpButton`, `HelpDrawer`, `helpTelemetry`, `help.css`); URL key `?help=<feature>`; `PageHeader help` on 19 page heads, `Drawer help` on the income, expense, customer, issue-document and bill drawers (via `DrawerFrame headerExtra`). A guide opened from Help returns to Help. `DrawerFrame`: Escape closes only the topmost frame.
+- Ask: door `page` (`?ask=page&askFeature=`), context pack `feature` (server allow-list, OpenAPI description, API_VERSION 1.352.0).
+- Phone bundle format 2 (carries `features`, `reviewedAt`); new sha pinned. Events: help_opened, help_topic_opened, help_search_used, help_topic_gap; support door gains `page`.
+- QA: `portal.help.{page-help,drawer-help,help-search,help-gap,ask-from-page}` written, not recorded. ar/he strings are drafts for the copy pass.
 ## 2026-12-10 — Guide `invoices-issued-elsewhere` names the new switch label (MUT-1578)
 **Why:** the issues-elsewhere switch was relabelled in MUT-1578; the guide's note still quoted the old label.
 - `src/content/guides/invoices-issued-elsewhere.json` note: ar «أُصدر فواتيري من برنامج آخر», en "I issue my invoices in another program", he «החשבוניות שלי מופקות בתוכנה אחרת» (exactly as `hosted.invoicing.elsewhere.toggle`). Regenerated `server/src/support/ai/guides.generated.ts`. The guide is portal and web only, so the phone bundle and both sha256 pins are unchanged (verified: rebuilt bundle is byte-identical). The PDF «Transfer details» labels and the ar/he bank names (MUT-1606/1607) went through the Arabic copy pass: checker clean, no code change; proposals are on the Review Desk (inbox mut-1607-1210190016). Flutter: `invoicingElsewhereInfo` (ar) no longer carries a Latin name, same wording as the portal's info line.

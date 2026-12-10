@@ -29,11 +29,12 @@ export function SupportDrawers({ state, signedOutAsk = false }: { state: Profile
         key={`${state.ask}|${state.askCategory ?? ''}`}
         door={state.ask}
         guideId={state.askGuide}
+        feature={state.askFeature}
         errorRequestId={state.askError}
         category={state.askCategory ?? (state.ask === 'guide' ? 'how_to' : undefined)}
         signedOut={!enabled}
         onClose={drawers.close}
-        onBack={state.ask === 'guide' ? () => router.history.back() : undefined}
+        onBack={state.ask === 'guide' || state.ask === 'page' ? () => router.history.back() : undefined}
       />
     );
   }

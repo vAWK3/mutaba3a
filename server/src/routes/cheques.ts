@@ -58,7 +58,7 @@ export const CHEQUE_ENDPOINTS: ReadonlySet<string> = new Set([
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
-const SINCE = 'Since 1.352.0-mut1443; 404 while CHEQUES is off.';
+const SINCE = 'Since 1.353.0-mut1443; 404 while CHEQUES is off.';
 const CURSOR = /^(\d{4}-\d{2}-\d{2})_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 const encodeCursor = (c: ChequeCursor): string => `${c.maturityOn}_${c.id}`;

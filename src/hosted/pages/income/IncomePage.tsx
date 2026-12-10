@@ -64,7 +64,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
   const waitsForSetup = requested === 'to-issue' && !facts.ready;
   return (
     <>
-      <PageHeader title={t('hosted.destinations.income')}>
+      <PageHeader help={view === 'owed' ? 'owed' : 'income'} title={t('hosted.destinations.income')}>
         <span className="hp-page-header-actions">
           {canIssue && (
             <Button variant="secondary" size="sm" onClick={() => setIssuing(true)} data-testid="issue-open">

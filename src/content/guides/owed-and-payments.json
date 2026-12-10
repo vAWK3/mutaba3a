@@ -5,6 +5,11 @@
     "phone",
     "web"
   ],
+  "features": [
+    "owed",
+    "income",
+    "customer"
+  ],
   "title": {
     "ar": "المستحق والدفعات",
     "en": "Owed and payments",

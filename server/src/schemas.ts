@@ -4954,7 +4954,7 @@ export const paymentAccountIdInput = uuid.nullable().optional();
 
 // ---- MUT-1443 (epic MUT-1401, ADR-492): cheques ---------------------------------------------------------------------
 
-const CHEQUES_SINCE = 'Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF).';
+const CHEQUES_SINCE = 'Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF).';
 
 export const ChequeInputSchema = z
   .object({
@@ -7459,7 +7459,7 @@ export const IssueDocumentRequestSchema = z
           .object({ number: ChequeInputSchema.shape.number, bankCode: ChequeInputSchema.shape.bankCode, branch: ChequeInputSchema.shape.branch, account: ChequeInputSchema.shape.account, maturityOn: IsoDateSchema })
           .strict()
           .optional()
-          .openapi({ description: 'MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.352.0-mut1443.' }),
+          .openapi({ description: 'MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.353.0-mut1443.' }),
       })
       .optional()
       .openapi({ description: 'An invoice-receipt or a receipt: how the money came in. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it.' }),
@@ -7582,7 +7582,7 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
       method: z.string(),
       reference: z.string().nullable(),
       receivedOn: IsoDateSchema,
-      cheque: z.object({ number: z.string(), bankCode: z.string(), branch: z.string(), account: z.string(), maturityOn: IsoDateSchema }).optional().openapi({ description: 'MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.352.0-mut1443.' }),
+      cheque: z.object({ number: z.string(), bankCode: z.string(), branch: z.string(), account: z.string(), maturityOn: IsoDateSchema }).optional().openapi({ description: 'MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443.' }),
     })
     .nullable(),
   allocationNumber: z.string().nullable(),
@@ -8250,13 +8250,13 @@ export const PeriodStatusResponseSchema = z
       })
       .nullable()
       .optional()
-      .openapi({ description: 'MUT-1443 AC 7: while CHEQUES is on; null otherwise. Since 1.352.0-mut1443.' }),
+      .openapi({ description: 'MUT-1443 AC 7: while CHEQUES is on; null otherwise. Since 1.353.0-mut1443.' }),
   })
   .openapi('PeriodStatusResponse');
 
 export const ReminderPrefsSchema = z
   .object({
-    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean(), streak: z.boolean().openapi({ description: 'MUT-1193: the logging-streak reminder (personal books only, on the phone). Off by default (opt-in, MUT-608). Additive since 1.297.0-mut1193.' }), cheques: z.boolean().openapi({ description: 'MUT-1443: "Deposit the cheque" on a received cheque\'s date (period-status `cheques.toDeposit`). On by default. Additive since 1.352.0-mut1443.' }) }),
+    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean(), streak: z.boolean().openapi({ description: 'MUT-1193: the logging-streak reminder (personal books only, on the phone). Off by default (opt-in, MUT-608). Additive since 1.297.0-mut1193.' }), cheques: z.boolean().openapi({ description: 'MUT-1443: "Deposit the cheque" on a received cheque\'s date (period-status `cheques.toDeposit`). On by default. Additive since 1.353.0-mut1443.' }) }),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])),
     tips: z.boolean().openapi({ description: 'MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null). Since MUT-1224 it mirrors `tipsLevel !== off`.' }),

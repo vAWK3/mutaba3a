@@ -20169,7 +20169,7 @@ export interface paths {
         };
         /**
          * Cheques received and paid with, by maturity date
-         * @description toClear=true: RECEIVED in hand or deposited, ISSUED not yet cleared or returned (derived, never stored). Since 1.352.0-mut1443; 404 while CHEQUES is off.
+         * @description toClear=true: RECEIVED in hand or deposited, ISSUED not yet cleared or returned (derived, never stored). Since 1.353.0-mut1443; 404 while CHEQUES is off.
          */
         get: {
             parameters: {
@@ -20242,7 +20242,7 @@ export interface paths {
         put?: never;
         /**
          * Add cheque details to a CHEQUE payment saved without them
-         * @description Exactly one of paymentId (income, RECEIVED), billPaymentId or expenseId (paid with, ISSUED) (422 CHEQUE_OWNER_REQUIRED). The money must be POSTED (404) and paid by CHEQUE (422 CHEQUE_METHOD_MISMATCH); a second cheque on it is 409 CHEQUE_EXISTS. Its amount and currency are the money's. Since 1.352.0-mut1443; 404 while CHEQUES is off.
+         * @description Exactly one of paymentId (income, RECEIVED), billPaymentId or expenseId (paid with, ISSUED) (422 CHEQUE_OWNER_REQUIRED). The money must be POSTED (404) and paid by CHEQUE (422 CHEQUE_METHOD_MISMATCH); a second cheque on it is 409 CHEQUE_EXISTS. Its amount and currency are the money's. Since 1.353.0-mut1443; 404 while CHEQUES is off.
          */
         post: {
             parameters: {
@@ -20340,7 +20340,7 @@ export interface paths {
         };
         /**
          * One cheque
-         * @description Since 1.352.0-mut1443; 404 while CHEQUES is off.
+         * @description Since 1.353.0-mut1443; 404 while CHEQUES is off.
          */
         get: {
             parameters: {
@@ -20416,7 +20416,7 @@ export interface paths {
         head?: never;
         /**
          * Correct a cheque’s details
-         * @description The fields only, never its amount or state. While it is in hand, deposited or issued (409 CHEQUE_STATE once cleared, bounced or returned). Validation as on recording (422 CHEQUE_NUMBER_INVALID, BANK_CODE_INVALID, BRANCH_INVALID, ACCOUNT_INVALID, MATURITY_INVALID). If-Match. Since 1.352.0-mut1443; 404 while CHEQUES is off.
+         * @description The fields only, never its amount or state. While it is in hand, deposited or issued (409 CHEQUE_STATE once cleared, bounced or returned). Validation as on recording (422 CHEQUE_NUMBER_INVALID, BANK_CODE_INVALID, BRANCH_INVALID, ACCOUNT_INVALID, MATURITY_INVALID). If-Match. Since 1.353.0-mut1443; 404 while CHEQUES is off.
          */
         patch: {
             parameters: {
@@ -20514,7 +20514,7 @@ export interface paths {
         put?: never;
         /**
          * Deposit, clear, bounce or return a cheque, or undo a bounce or return the same day
-         * @description RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `?dueDate=`, default the return day, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money. 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. Since 1.352.0-mut1443; 404 while CHEQUES is off.
+         * @description RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `?dueDate=`, default the return day, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money. 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. Since 1.353.0-mut1443; 404 while CHEQUES is off.
          */
         post: {
             parameters: {
@@ -20616,7 +20616,7 @@ export interface paths {
         put?: never;
         /**
          * Several cheques from one client at once: one payment each, in one write
-         * @description Each cheque is its own CHEQUE payment of the client (own maturity, own bounce), sharing one bundleId, all written in one transaction (all or nothing). receivableIds names the client's Owed entries they pay (each one a person recorded, origin ADJUSTMENT, in this currency; 404 otherwise): the cheques fill them oldest first, in the order sent; what is left stays unallocated. The Idempotency-Key covers the whole bundle; a retry after a 5xx answers with the bundle recorded before. 422 as on each cheque (cheques[i].…). One receipt for the bundle is MUT-1481. Since 1.352.0-mut1443; 404 while CHEQUES is off.
+         * @description Each cheque is its own CHEQUE payment of the client (own maturity, own bounce), sharing one bundleId, all written in one transaction (all or nothing). receivableIds names the client's Owed entries they pay (each one a person recorded, origin ADJUSTMENT, in this currency; 404 otherwise): the cheques fill them oldest first, in the order sent; what is left stays unallocated. The Idempotency-Key covers the whole bundle; a retry after a 5xx answers with the bundle recorded before. 422 as on each cheque (cheques[i].…). One receipt for the bundle is MUT-1481. Since 1.353.0-mut1443; 404 while CHEQUES is off.
          */
         post: {
             parameters: {
@@ -54584,7 +54584,7 @@ export interface components {
             };
             schedulesReminders: boolean;
             reminderDefaults: components["schemas"]["ReminderDefaults"];
-            /** @description MUT-1443 AC 7: while CHEQUES is on; null otherwise. Since 1.352.0-mut1443. */
+            /** @description MUT-1443 AC 7: while CHEQUES is on; null otherwise. Since 1.353.0-mut1443. */
             cheques?: {
                 /** @description Received cheques still in hand, by the day they can be deposited (one already due counts today), the next 60 days. Counts only. The phone plans one "Deposit the cheque" reminder per day under the caps (kind `cheques`). */
                 toDeposit: {
@@ -54766,7 +54766,7 @@ export interface components {
                 owed: boolean;
                 /** @description MUT-1193: the logging-streak reminder (personal books only, on the phone). Off by default (opt-in, MUT-608). Additive since 1.297.0-mut1193. */
                 streak: boolean;
-                /** @description MUT-1443: "Deposit the cheque" on a received cheque's date (period-status `cheques.toDeposit`). On by default. Additive since 1.352.0-mut1443. */
+                /** @description MUT-1443: "Deposit the cheque" on a received cheque's date (period-status `cheques.toDeposit`). On by default. Additive since 1.353.0-mut1443. */
                 cheques: boolean;
             };
             /** @enum {string} */
@@ -56206,7 +56206,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
             cheque?: {
                 /** Format: uuid */
                 id: string;
@@ -56330,7 +56330,7 @@ export interface components {
              * @description MUT-1472: `received` only, the bank account the money went into; null for `owed` or none named. Optional: a replay stored before 1.337.0 has none. Since 1.337.0-mut1472.
              */
             paymentAccountId?: string | null;
-            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
             cheque?: {
                 /** Format: uuid */
                 id: string;
@@ -57195,7 +57195,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
             cheque?: {
                 /** Format: uuid */
                 id: string;
@@ -57282,7 +57282,7 @@ export interface components {
             paymentAccountId?: string | null;
             cheque?: components["schemas"]["ChequeInput"];
         };
-        /** @description MUT-1443: method CHEQUE only: its details, saved with the payment in one write. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+        /** @description MUT-1443: method CHEQUE only: its details, saved with the payment in one write. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
         ChequeInput: {
             /**
              * @description The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.
@@ -58519,7 +58519,7 @@ export interface components {
             items: components["schemas"]["Cheque"][];
             nextCursor: string | null;
         };
-        /** @description MUT-1443 (ADR-492): one cheque on its payment. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+        /** @description MUT-1443 (ADR-492): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
         Cheque: {
             /** Format: uuid */
             id: string;
@@ -59206,7 +59206,7 @@ export interface components {
                 reference?: string | null;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 receivedOn: string;
-                /** @description MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.352.0-mut1443. */
+                /** @description MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.353.0-mut1443. */
                 cheque?: {
                     /**
                      * @description The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.
@@ -59416,7 +59416,7 @@ export interface components {
                 reference: string | null;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 receivedOn: string;
-                /** @description MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.352.0-mut1443. */
+                /** @description MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443. */
                 cheque?: {
                     number: string;
                     bankCode: string;
@@ -61787,7 +61787,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
             cheque?: {
                 /** Format: uuid */
                 id: string;
@@ -64389,7 +64389,7 @@ export interface components {
             category: components["schemas"]["SupportCategory"];
             /** @description Plain text; rendered as text everywhere, never as HTML. */
             body: string;
-            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
+            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
             context?: {
                 [key: string]: unknown;
             } | null;
@@ -64442,7 +64442,7 @@ export interface components {
             body: string;
             /** @enum {string} */
             locale?: "ar" | "en" | "he";
-            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
+            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
             context?: {
                 [key: string]: unknown;
             } | null;
@@ -65154,7 +65154,7 @@ export interface components {
              * @description MUT-1472: `received` only, the bank account the money went into; null for `owed` or none named. Optional: a replay stored before 1.337.0 has none. Since 1.337.0-mut1472.
              */
             paymentAccountId?: string | null;
-            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
             cheque?: {
                 /** Format: uuid */
                 id: string;

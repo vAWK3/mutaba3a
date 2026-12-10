@@ -30,6 +30,9 @@
 
 ---
 
+## HelpButton, HelpDrawer (MUT-1243)
+`src/hosted/help/`. `PageHeader help="<feature>"` / `Drawer help="<feature>"` show the "?"; it opens `?help=<feature>` (guides for the feature from `topicsFor`, search, Ask row with door `page`). Features: `src/content/guides/features.ts`. `DrawerFrame headerExtra` is the shared slot.
+
 ## IssuedActionBar (MUT-1590)
 `src/hosted/components/IssuedActionBar.tsx`: the bar at the bottom of the issued document page: compact chip once the watched status line is out of view, `MoreActionsMenu` (now with `placement: 'up'`, `tone: 'danger'`, `disabled`) and one main button. Rules in `pages/views/issuedActions.ts` (`mainActionOf`, `menuOf`). Tests: `IssuedActionBar.test.tsx`, `issuedActions.test.ts`.
 

@@ -5,6 +5,10 @@
     "phone",
     "web"
   ],
+  "features": [
+    "settings",
+    "client-books"
+  ],
   "title": {
     "ar": "دعوة المحاسب",
     "en": "Invite your accountant",

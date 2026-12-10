@@ -137,3 +137,105 @@ test('The guide row reads right to left in Arabic, in the dark theme', { tag: '@
     expect(hide!.height).toBeGreaterThanOrEqual(44);
   });
 });
+
+/**
+ * MUT-1243: the "?" in a page head and in a record drawer head opens Help (the page's guides, then Ask for help).
+ * Written for QA to record; none of it has been run yet.
+ */
+const helpApi = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], support: { threads: [] } });
+const helpDrawer = (page: Page, name: string) => page.getByRole('dialog', { name: `Help · ${name}` });
+
+test('The ? in the Expenses head opens Help, a guide opens over it and goes back, and closing Help leaves the page', { tag: '@portal.help.page-help' }, async ({ page, step }) => {
+  await page.setViewportSize(WIDE);
+  const api = helpApi();
+  await api.open(page, EXPENSES);
+
+  await step('Open Expenses and press the ? in the head', async () => {
+    await page.getByTestId('help-button').click();
+    await expect(helpDrawer(page, 'Expenses')).toBeVisible();
+    await expect(helpDrawer(page, 'Expenses').getByRole('button', { name: 'Ask for help' })).toBeVisible();
+  });
+
+  await step('Press the Receipts by email row', async () => {
+    await helpDrawer(page, 'Expenses').getByRole('button', { name: 'Receipts by email' }).click();
+    await expect(page.getByRole('dialog', { name: 'Receipts by email' })).toBeVisible();
+  });
+
+  await step('Press back in the guide', async () => {
+    await page.getByRole('dialog', { name: 'Receipts by email' }).getByRole('button', { name: 'Close' }).click();
+    await expect(helpDrawer(page, 'Expenses')).toBeVisible();
+  });
+
+  await step('Close Help', async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('help-button')).toBeFocused();
+    await expect(page.getByTestId('way-type')).toBeVisible();
+  });
+});
+
+test('The ? in the Record expense drawer opens Help over it and closing Help keeps what was typed', { tag: '@portal.help.drawer-help' }, async ({ page, step }) => {
+  await page.setViewportSize(WIDE);
+  const api = helpApi();
+  const drawer = page.getByRole('dialog', { name: 'Record expense' });
+  await api.open(page, EXPENSES);
+
+  await step('Open Record expense and type an amount', async () => {
+    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await drawer.getByLabel('Amount').fill('12.50');
+  });
+
+  await step('Press the ? in the drawer head', async () => {
+    await drawer.getByTestId('help-button').click();
+    await expect(helpDrawer(page, 'Expense')).toBeVisible();
+    await expect(helpDrawer(page, 'Expense').getByRole('button', { name: 'Receipts by email' })).toBeVisible();
+  });
+
+  await step('Close Help', async () => {
+    await page.keyboard.press('Escape');
+    await expect(helpDrawer(page, 'Expense')).toHaveCount(0);
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByLabel('Amount')).toHaveValue('12.50');
+  });
+});
+
+test('Searching Help for a word finds the guide that holds it', { tag: '@portal.help.help-search' }, async ({ page, step }) => {
+  await page.setViewportSize(WIDE);
+  await helpApi().open(page, EXPENSES);
+
+  await step('Open Help on Expenses and type co-owner', async () => {
+    await page.getByTestId('help-button').click();
+    await helpDrawer(page, 'Expenses').getByRole('searchbox', { name: 'Search guides' }).fill('co-owner');
+    await expect(helpDrawer(page, 'Expenses').getByRole('button', { name: 'Add a co-owner' })).toBeVisible();
+    await expect(helpDrawer(page, 'Expenses').getByRole('button', { name: 'Ask for help' })).toBeVisible();
+  });
+});
+
+test('A page with no guide shows only Ask for help', { tag: '@portal.help.help-gap' }, async ({ page, step }) => {
+  await page.setViewportSize(WIDE);
+  await helpApi().open(page, `/p/${OFFICE_A}/clients`);
+
+  await step('Open Customers and press the ?', async () => {
+    await page.getByTestId('help-button').click();
+    const help = helpDrawer(page, 'Customers');
+    await expect(help.getByRole('button', { name: 'Ask for help' })).toBeVisible();
+    await expect(help.locator('.hp-help-row')).toHaveCount(1);
+  });
+});
+
+test('Ask for help from Help opens Ask over the page with the page in what is attached', { tag: '@portal.help.ask-from-page' }, async ({ page, step }) => {
+  await page.setViewportSize(WIDE);
+  await helpApi().open(page, EXPENSES);
+
+  await step('Open Help on Expenses and press Ask for help', async () => {
+    await page.getByTestId('help-button').click();
+    await helpDrawer(page, 'Expenses').getByRole('button', { name: 'Ask for help' }).click();
+    await expect(page.getByRole('dialog', { name: 'Ask for help' })).toBeVisible();
+  });
+
+  await step('Open the context line', async () => {
+    await page.getByRole('dialog', { name: 'Ask for help' }).getByRole('button', { name: 'Something else' }).click();
+    await page.getByRole('dialog', { name: 'Ask for help' }).getByRole('button', { name: /attached/ }).click();
+    await expect(page.getByRole('group', { name: 'What we send with your message' })).toContainText('expenses');
+  });
+});

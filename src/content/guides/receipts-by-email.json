@@ -4,6 +4,10 @@
     "portal",
     "web"
   ],
+  "features": [
+    "expenses",
+    "expense-drawer"
+  ],
   "title": {
     "ar": "الإيصالات بالبريد",
     "en": "Receipts by email",

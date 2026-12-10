@@ -1,6 +1,10 @@
 {
   "id": "share-a-bank-text",
   "surfaces": ["phone", "web"],
+  "features": [
+    "statements",
+    "needs-receipt"
+  ],
   "title": { "ar": "مشاركة رسالة البنك", "en": "Share a bank text" },
   "lead": { "ar": "ابدأ مصروفًا من رسالة وصلتك من البنك أو من تطبيق دفع، دون أن تكتب المبلغ.", "en": "Start an expense from a message from your bank or a payment app, without typing the amount." },
   "hero": "guide-banktext-hero",

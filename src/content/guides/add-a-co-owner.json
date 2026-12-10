@@ -4,6 +4,10 @@
     "portal",
     "web"
   ],
+  "features": [
+    "settings",
+    "client-books"
+  ],
   "title": {
     "ar": "إضافة شريك مالك",
     "en": "Add a co-owner",

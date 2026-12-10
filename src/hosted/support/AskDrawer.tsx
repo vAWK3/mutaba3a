@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 're
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
+import type { HelpFeature } from '../../content/guides/features';
 import { BackIcon, ErrorIcon, OfflineIcon } from '../../components/icons/generated';
 import { APP_VERSION } from '../../lib/appVersion';
 import { getLocale, useLanguage, useT } from '../../lib/i18n/core';
@@ -34,6 +35,7 @@ import './support.css';
 export interface AskDrawerProps {
   door: SupportDoor;
   guideId?: string;
+  feature?: HelpFeature;
   errorRequestId?: string;
   category?: SupportCategory;
   signedOut?: boolean;
@@ -65,7 +67,7 @@ function failureOf(error: unknown): Failure {
   return { kind: 'send' };
 }
 
-export function AskDrawer({ door, guideId, errorRequestId, category: chosen, signedOut = false, onClose, onBack }: AskDrawerProps) {
+export function AskDrawer({ door, guideId, feature, errorRequestId, category: chosen, signedOut = false, onClose, onBack }: AskDrawerProps) {
   const t = useT();
   const { language } = useLanguage();
   const me = useMeOrNull();
@@ -85,7 +87,7 @@ export function AskDrawer({ door, guideId, errorRequestId, category: chosen, sig
   const [sent, setSent] = useState<Sent | null>(null);
   const key = useRef<string | null>(null);
   const [pack] = useState<SupportContextPack>(() =>
-    buildContextPack({ appVersion: APP_VERSION, pathname: from.pathname, requestIds: recentRequestIds(), lastErrorId: lastReportedEventId(), guideId, errorRequestId }),
+    buildContextPack({ appVersion: APP_VERSION, pathname: from.pathname, requestIds: recentRequestIds(), lastErrorId: lastReportedEventId(), guideId, feature, errorRequestId }),
   );
   // Signed out only: the check's token, and a count that asks the check for a new one after each answer (single use).
   const [token, setToken] = useState<string | null>(null);
@@ -340,6 +342,7 @@ function ContextLine({ door, signedOut, attached, details, pack, plan, errorRequ
       ]
     : [
         ...(pack.guideId ? ([['guide', pack.guideId]] as [string, string][]) : []),
+        ...(pack.feature ? ([['feature', pack.feature]] as [string, string][]) : []),
         ['screen', pack.screen],
         ...(plan ? ([['plan', t(`hosted.plan.name.${plan}`)]] as [string, string][]) : []),
         ['version', pack.appVersion],

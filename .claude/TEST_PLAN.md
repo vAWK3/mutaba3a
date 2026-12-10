@@ -6154,3 +6154,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 - MUT-1416: `server/src/__tests__/routes-tax-identity-activity.test.ts` (default Services, owner and accountant writes, absent keeps, 422 on a bad value, setup records no activity change, flag off 404, document set pinned per business type, issuer untouched), the tax-identity store contract (`activity`), `period-pack/__tests__/report-activity.test.ts`, `hosted/components/__tests__/BusinessType.test.tsx` (Line of business select, PUT body, analytics), `taxIdentityRules.test.ts`; QA `portal.profiles.business-details-activity`.
 - MUT-1414: `server/src/__tests__/routes-income-both-orders.test.ts` (both orders, no double count, one numbering sequence, Card receipt), `IncomeCaptureDrawer.test.tsx` (method row Cash, Card, Bank transfer; Card sent as CARD; income_recorded.method), `incomeForm.test.ts` (`incomeMethodsFor`); QA `portal.income.issue-document-first`, `record-then-issue`, `received-card`.
+
+## Help drawer (MUT-1243)
+`src/content/guides/__tests__/{topics,guideSchema}.test.ts` (features, search folding, reviewedAt), `src/hosted/help/__tests__/HelpDrawer.test.tsx` (page head, guide round trip, Ask door, gap once, search), `scripts/__tests__/phone-guides.test.ts` (format 2, sha), server `context-pack.test.ts` (feature). QA specs `portal.help.*` written, not recorded.
