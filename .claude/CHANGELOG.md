@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — TWO_FACTOR_SEAL_KEY rotates without re-enrolment (MUT-838, TD-325, epic MUT-1372)
+**Why:** one key sealed every authenticator secret and keyed every recovery-code digest, with no key list, so a rotation forced everyone to enrol again.
+- `TwoFactorKeys` takes a key list (newest first): seals under the newest, opens under any (AES-GCM refuses a wrong key, so no key id is stored), and `recoveryDigests` gives a code's digest under every key; sign-in tries each. Config: `TWO_FACTOR_SEAL_KEY_PREVIOUS` (comma separated, each a real secret, never the current one), `twoFactorSealKeys(config)`.
+- Re-seal job: `npm run two-factor:reseal [-- --dry]` (`scripts/reseal-two-factor.ts`) moves every `two_factor.totpSecretSealed` under the newest key by compare-and-set (`twoFactor.listTotpSecrets` / `resealTotp`, sessionOnly in the store guard), prints counts and the user id of any secret no listed key opens, exits 1 then. Recovery codes cannot be re-keyed (only their digest is stored): they keep matching while the old key is listed; after it is dropped those people regenerate theirs.
+- Docs: `docs/operations/incident-procedure.md` (the rotation steps). No API change, no migration, no new required env var.
+- Tests: `auth/__tests__/two-factor-seal-rotation.test.ts`, `config.test.ts`.
 ## 2026-12-10 — The passkey sign-in button's challenge is fetched before the tap (MUT-810, TD-268, epic MUT-1372)
 **Why:** on iOS Safari a slow challenge answer (Cloud Run cold start) between the tap and `credentials.get` could lapse the gesture, and the NotAllowedError read as a cancel with nothing shown.
 - `passkeys/usePasskeySignIn.ts`: the hook fetches the button's challenge when it mounts (and again after each ceremony) and the tap takes it while it is under 4 minutes old (single use, the server keeps 5), else fetches. The operator step-up already did this (`prefetchStepUpOptions`, opened confirms), unchanged. One extra `POST /v1/passkey-challenges` per sign-in page visit where passkeys work.

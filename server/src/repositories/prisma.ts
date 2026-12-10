@@ -3195,6 +3195,11 @@ export class PrismaLedgerStore implements LedgerStore {
       return { used: count === 1, left };
     },
     recoveryCodesLeft: (userId) => this.prisma.twoFactorRecoveryCode.count({ where: { userId, usedAt: null } }),
+    listTotpSecrets: async () => {
+      const rows = await this.prisma.twoFactor.findMany({ where: { totpSecretSealed: { not: null } }, select: { userId: true, totpSecretSealed: true } });
+      return rows.flatMap((row) => (row.totpSecretSealed ? [{ userId: row.userId, sealed: row.totpSecretSealed }] : []));
+    },
+    resealTotp: async (userId, from, to) => (await this.prisma.twoFactor.updateMany({ where: { userId, totpSecretSealed: from }, data: { totpSecretSealed: to } })).count === 1,
     createChallenge: async (input) =>
       toTwoFactorChallenge(
         await translate(() =>
