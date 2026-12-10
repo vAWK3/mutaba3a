@@ -6198,3 +6198,7 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `AccountantMessages.test.tsx`: the row after Notifications in Settings.
 - Not run: the 15 skipped ProfilesManageDrawer tests are gone with it; recorded QA for `portal.profile.chip-*` and `settings-person-only` waits for QA.
 
+## Reports in More (MUT-1661)
+- `specialItems.test.ts` (Reports first for every role, submitter = Reports only), `SpecialCorner.test.tsx` (row order, Reports opens the Glance with `back`, lit there, second press returns, arrow keys), `HostedShell.test.tsx` and `destinations.test.tsx` (reading order without a Reports corner, lit row), `firmRoles.test.tsx`, `Reports.test.tsx`.
+- Not run: recorded QA of `portal.shell.reports-in-more`.
+

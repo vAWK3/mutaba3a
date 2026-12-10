@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Reports moves from the chrome corner into the ✦ More menu (MUT-1661, You area Y4, epic MUT-1404; Basel's pick A, inbox mut-1298-1210210534)
+**Why:** one rule on both surfaces: Reports lives in More.
+- `specialItems`: `reports` is the first row for every role (a firm submitter's menu is Reports only); it has a name and no sub-line, address `/reports` with `back` (the Glance). Its row is lit on `/reports` and on a profile's own Reports; pressed on the Glance it returns to the page it came from (MUT-448). `SpecialCorner` emits `more_item_opened {item}` (contract 2.90.0, no change); HostedShell loses the `hp-reports` corner link and its CSS, the ✦ corner is first and Client books steps to slot 2.
+- No new strings: the row reuses `hosted.reports.title`.
+- Tests: `specialItems`, `SpecialCorner`, `HostedShell`, `destinations`, `Reports`, `firmRoles` suites; `reportsRow(user)` in the harness. QA: `portal.shell.reports-in-more`, `special-menu` updated, reports-glance and shell specs open Reports from More (written, not recorded).
+
 ## 2026-12-10 — The chip's sheet gets a door and a gear; Manage profiles and «This profile» leave it (MUT-1658, You area Y2, epic MUT-1404, amends ADR-499)
 **Why:** a profile's settings are one page (MUT-1657), so the sheet only needs to switch and to point at it.
 - `ProfileSheet`: profile rows, then «<open profile> settings» (the door) and «+ New profile». Every other profile row has a quiet gear (`.hp-profile-gear`, its own 44 px target, label «<name> settings») to `/p/<work>/profiles/<that>?entry=gear|chip`; the work profile never changes. The sheet fades out 150 ms (none under Reduce motion) and focus lands on the page heading. `profile_settings_opened {entry}` already carries `chip` and `gear` (contract 2.90.0); no contract change here.

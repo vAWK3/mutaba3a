@@ -19,6 +19,15 @@ export async function openProfileSheet(page: Page): Promise<void> {
   await expect(page.getByRole('dialog').locator('.hp-you-box').first()).toBeVisible();
 }
 
+/** MUT-1661: Reports is the first row of the ✦ More menu. Opens the menu and returns that row (the menu is left open). */
+export async function openReportsRow(page: Page, language: 'en' | 'ar' | 'he' = 'en') {
+  const corner = page.locator('#hp-special');
+  if ((await corner.getAttribute('aria-expanded')) !== 'true') await corner.click();
+  const row = page.getByRole('menu').getByRole('menuitem', { name: language === 'ar' ? 'التقارير' : language === 'he' ? 'דוחות' : 'Reports' });
+  await expect(row).toBeVisible();
+  return row;
+}
+
 /** MUT-1658: the sheet's door: the open profile's settings page. */
 export async function openOpenProfileSettings(page: Page): Promise<void> {
   await openProfileSheet(page);

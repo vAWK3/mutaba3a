@@ -191,3 +191,9 @@ export async function openYouEnd(user: ReturnType<typeof renderPortal>['user']) 
 
 /** MUT-1657: a profile's settings are a page, not a drawer; its root stands where the dialog stood in older suites. */
 export const findProfilePage = (): Promise<HTMLElement> => screen.findByTestId('profile-page');
+
+/** MUT-1661: Reports is the first row of the ✦ More menu; this opens the menu and returns that row. */
+export async function reportsRow(user: ReturnType<typeof import('@testing-library/user-event').default.setup>): Promise<HTMLElement> {
+  await user.click(await screen.findByRole('button', { name: 'Special features' }));
+  return within(await screen.findByRole('menu', { name: 'Special features' })).getByRole('menuitem', { name: 'Reports' });
+}

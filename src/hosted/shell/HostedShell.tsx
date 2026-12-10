@@ -8,7 +8,7 @@ import { MomentsProvider } from '../moments/MomentsProvider';
 import { UsageAskMoment } from '../moments/UsageAskMoment';
 import { setReporterUser } from '../observability/errorReporting';
 import type { HostedProfile } from '../api/client';
-import { ClientBooksIcon, HomeIcon, InsightsIcon } from '../../components/icons/generated';
+import { ClientBooksIcon, HomeIcon } from '../../components/icons/generated';
 import { useInboxWhileElsewhere } from '../data/incomeInvoiceQueries';
 import { billingGateOf } from '../data/trialPrompt';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
@@ -30,7 +30,7 @@ import { ProfileSheet } from './ProfileSheet';
 import { useReviewInbox, useReviewWaiting } from '../data/reviewQueries';
 import { useTp } from '../../lib/i18n/plural';
 import { YouIsland } from './YouIsland';
-import { backOf, isProfilePagePath, isYouPath, sectionOf } from './youRoutes';
+import { isProfilePagePath, isYouPath } from './youRoutes';
 
 /**
  * `HostedShell` (hosted-portal.md §7.1, MUT-426): no sidebar and no header bar. Three glass objects float over the
@@ -67,8 +67,6 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   const userId = me.user.id;
   const local = useIsLocalMode();
   const pathname = useLocation({ select: (location) => location.pathname });
-  // MUT-448: the Reports icon opens the Glance with the page it was pressed on, and a second press returns there
-  const backParam = useLocation({ select: (location) => (location.search as Record<string, unknown>).back });
   const onGlance = pathname === GLANCE_PATH;
   // MUT-1389: the profile chip is on a profile's pages and the Glance; never on the You pages (the person's) or the operator console.
   // MUT-1657: nor on a profile's settings page, which names its own profile (a chip there could name another one).
@@ -80,7 +78,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   const waiting = useReviewWaiting(profile?.id, lit === 'home' || pathname.endsWith('/review'));
   // MUT-361: a LOCKED profile has one page (ProfileLayout's LockedScreen), so no sections to move between.
   const sections = profile !== null && billingGateOf(me, profile) !== 'locked';
-  // MUT-1430: the ✦ Special corner beside Reports, while some row applies to the role
+  // MUT-1430, MUT-1661: the ✦ More corner (Reports is its first row, so it always shows on a profile that is not locked)
   const special = sections && profile !== null && specialItems(profile).length > 0;
   // MUT-562 (13246): the Client books corner while any client is listed (active, or ended and not yet removed)
   const onDesk = pathname === CLIENT_BOOKS_PATH || pathname.startsWith(`${CLIENT_BOOKS_PATH}/`);
@@ -109,22 +107,11 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
       <nav className="hp-chrome" aria-label={t('hosted.brand')}>
         <div className="hp-fade hp-fade-top" />
         <div className="hp-fade hp-fade-bottom" />
-        {sections && (
-          <Link
-            to={onGlance ? (backOf(backParam) ?? `/p/${profile.id}`) : GLANCE_PATH}
-            search={onGlance ? undefined : { back: pathname }}
-            className="hp-reports hp-glass press"
-            aria-label={t('hosted.reports.title')}
-            aria-current={onGlance || sectionOf(pathname) === 'reports' ? 'page' : undefined}
-          >
-            <InsightsIcon className="hp-chart-icon" size={18} />
-          </Link>
-        )}
-        {special && <SpecialCorner profile={profile} />}
+        {special && <SpecialCorner profile={profile} first />}
         {clientBooks && (
           <Link
             to={CLIENT_BOOKS_PATH}
-            className={`hp-client-books-corner hp-glass press${sections ? (special ? ' hp-corner-slot-2' : '') : ' hp-corner-first'}`}
+            className={`hp-client-books-corner hp-glass press${special ? ' hp-corner-slot-2' : ' hp-corner-first'}`}
             aria-label={t('hosted.clientBooks.corner')}
             aria-current={onDesk ? 'page' : undefined}
           >
