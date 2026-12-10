@@ -66,11 +66,11 @@ const monthName = (value: string, language: Parameters<typeof getLocale>[0]) => 
 /** A header sorts both ways: its first click is the default direction of the pair. */
 const flipSort = (current: DocSort, desc: DocSort, asc: DocSort): DocSort => (current === desc ? asc : desc);
 /** The sorted header's direction mark: decorative, `aria-sort` carries the meaning. */
-function SortMark({ dir }: { dir: 'ascending' | 'descending' | 'none' }) {
-  if (dir === 'none') return null;
+function SortMark({ direction }: { direction: 'ascending' | 'descending' | 'none' }) {
+  if (direction === 'none') return null;
   return (
-    <span className="hp-issued-sort-mark" aria-hidden="true" data-sort-icon={dir}>
-      {dir === 'descending' ? <SortDownIcon size={16} /> : <SortUpIcon size={16} />}
+    <span className="hp-issued-sort-mark" aria-hidden="true" data-sort-icon={direction}>
+      {direction === 'descending' ? <SortDownIcon size={16} /> : <SortUpIcon size={16} />}
     </span>
   );
 }
@@ -281,7 +281,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
                 <th scope="col" aria-sort={ariaSort(sort, 'date_desc', 'date_asc')}>
                   <button type="button" className="hp-issued-sort" disabled={!online} onClick={() => change({ sort: flipSort(sort, 'date_desc', 'date_asc') === DEFAULT_DOC_SORT ? undefined : (flipSort(sort, 'date_desc', 'date_asc') as DocumentsListSearch['sort']) })} data-testid="issued-sort-date">
                     {t('hosted.issue.colDate')}
-                    <SortMark dir={ariaSort(sort, 'date_desc', 'date_asc')} />
+                    <SortMark direction={ariaSort(sort, 'date_desc', 'date_asc')} />
                   </button>
                 </th>
                 <th scope="col">{t('hosted.issue.colStatus')}</th>
@@ -289,7 +289,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
                 <th scope="col" className="hp-num" aria-sort={ariaSort(sort, 'amount_desc', 'amount_asc')}>
                   <button type="button" className="hp-issued-sort" disabled={!online} onClick={() => change({ sort: flipSort(sort, 'amount_desc', 'amount_asc') as DocumentsListSearch['sort'] })} data-testid="issued-sort-amount">
                     {t('hosted.issue.colAmount')}
-                    <SortMark dir={ariaSort(sort, 'amount_desc', 'amount_asc')} />
+                    <SortMark direction={ariaSort(sort, 'amount_desc', 'amount_asc')} />
                   </button>
                 </th>
               </tr>
