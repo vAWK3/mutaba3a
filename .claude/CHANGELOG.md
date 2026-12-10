@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Support by hand: shared mailbox, one-working-day rule, saved replies, contact log (MUT-1239, epic MUT-1238)
+**Why:** S0 of the support desk: until (and beside) the desk, mail to info@, WhatsApp and calls need the same promise, owner and log as desk threads. No code.
+- `docs/operations/support-mailbox.md`: the shared mailbox and its P1/P2/P3/owner categories (the desk's D6 split), the one-working-day rule on the desk's clock (Mon-Fri 09:00-17:00 Asia/Jerusalem; P1 4 working hours), the sweeps (Basel Mon/Wed/Fri, the assistant Tue/Thu pending), the contact log's columns (the desk's categories and outcomes), and §6 what only Basel can do.
+- `docs/operations/support-saved-replies.md`: cancellation, failed card, pilot price, password reset in en/ar/he, using the portal's own labels (Arabic through arabic-copy-pass; ar and he are drafts until approved). `support-contact-log-template.csv`.
+- `docs/commercial/pilot-offer.md` §4 and `pilot-runbook.md` §6 say one working day. The terms and privacy policy still say 2 working days: Basel's call (a terms change is a re-accept). `before-release.md`: the checklist item.
 ## 2026-12-10 — Portal To review, part 2: wide review drawer, Home dot, Invoices redirect, motion (MUT-1630, epic MUT-1402)
 **Why:** MUT-1491's first cut listed and confirmed in place; what was left of MUT-1444's layout A (refined) is the drawer that walks the list, the Home signal, and retiring Income › Invoices. All behind `review_inbox`.
 - `ReviewDrawer.tsx` (URL key `?item=<id>`; `review` is the shell's own key): wide (1040) beside the original for a receipt, narrow for the rest; ‹ "i of n" › and J/K walk the list in the page's order, Enter confirms a clean item and the drawer moves to the next (the previous at the end); a route strip answers Kind (receipts), Income or Expense, and Profile through `POST /v1/review/{id}/route`, and the drawer follows the item to its new record. Pure walk in `data/reviewRows.ts` (`walkTo`, `placeInWalk`, `afterConfirm`). Statements keep their own page; invoice copies open the invoice review as before.

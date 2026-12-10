@@ -32,6 +32,14 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
+- [ ] **MUT-1239 (epic MUT-1238): the shared support mailbox, the one-working-day rule and the contact log. No code, nothing in the
+      release.** Basel's steps, in order, are in `docs/operations/support-mailbox.md` §6: share `info@mtb3a.com` with the assistant (Read
+      and manage + Send as), create the P1/P2/P3/Owner/Done categories, add the four saved replies
+      (`support-saved-replies.md`; approve the Arabic and Hebrew first) as My Templates on both accounts and, once `support_desk`
+      is on, in the desk's saved replies, create the contact log sheet from `support-contact-log-template.csv` and back-fill it
+      from the start date, agree the assistant's sweep days (Tue/Thu proposed). The internal pilot offer now says one working
+      day; the terms and the privacy policy still say 2 working days and change only on his word (a new terms version is a
+      re-accept). After ten log rows, share the sheet in MUT-1238.
 - [ ] **MUT-1436 (API 1.357.0-mut1436, ADR-493), dark: flag `document_sms` (Terraform), needs `document_send`. No migration.**
       Before turning it on: open the SMS provider account (Israeli provider) and register sender id `MTB3A`; add a version to
       the secrets `mutaba3a-api-sms-provider-api-key` and `mutaba3a-api-sms-dlr-secret`; set `sms_provider_url`; give the
