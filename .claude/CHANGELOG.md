@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — The phone app's User-Agent names its platform, so a second phone is a "new device" (MUT-1168, MUT-1151, epic MUT-1372)
+**Why:** the app sent Dart's default agent, which names no OS, so every phone of a person was one device and a sign-in on a second phone raised no `new_device` alert.
+- Server: `security/device.ts` already reads `MTB3A/<version> (iOS|Android <os version>)` as the MTB3A family on that OS (versions stay out of the digest); comment and tests (`device.test.ts`) now pin it: Android after iPhone is a new device ("MTB3A · Android"), an app update on the same phone is not. No server behaviour change, no API change.
+- Phone: the app sends that agent (mutaba3a-flutter, same ticket). Existing phone sessions carry the old Dart-agent digest, so the first sign-in after an update from an old build raises one new-device alert.
 ## 2026-12-10 — TWO_FACTOR_SEAL_KEY rotates without re-enrolment (MUT-838, TD-325, epic MUT-1372)
 **Why:** one key sealed every authenticator secret and keyed every recovery-code digest, with no key list, so a rotation forced everyone to enrol again.
 - `TwoFactorKeys` takes a key list (newest first): seals under the newest, opens under any (AES-GCM refuses a wrong key, so no key id is stored), and `recoveryDigests` gives a code's digest under every key; sign-in tries each. Config: `TWO_FACTOR_SEAL_KEY_PREVIOUS` (comma separated, each a real secret, never the current one), `twoFactorSealKeys(config)`.
