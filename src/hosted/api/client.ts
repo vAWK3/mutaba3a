@@ -211,7 +211,7 @@ export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
 export type Bill = Schemas['Bill'];
 /** MUT-1491: a To review row (MUT-1489). */
 export type ReviewItem = Schemas['ReviewItem'];
-export type ReceiptDocumentKind = Schemas['ReceiptDocumentKind'];
+export type ReceiptDocumentKind = NonNullable<Schemas['ReceiptDocumentKind']>;
 export type ReviewCounts = Schemas['ReviewCounts'];
 export type ReviewConfirmResult = Schemas['ReviewConfirmResult'];
 export type BillDetail = Schemas['BillDetail'];
