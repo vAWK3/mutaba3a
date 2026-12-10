@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — The passkey sign-in button's challenge is fetched before the tap (MUT-810, TD-268, epic MUT-1372)
+**Why:** on iOS Safari a slow challenge answer (Cloud Run cold start) between the tap and `credentials.get` could lapse the gesture, and the NotAllowedError read as a cancel with nothing shown.
+- `passkeys/usePasskeySignIn.ts`: the hook fetches the button's challenge when it mounts (and again after each ceremony) and the tap takes it while it is under 4 minutes old (single use, the server keeps 5), else fetches. The operator step-up already did this (`prefetchStepUpOptions`, opened confirms), unchanged. One extra `POST /v1/passkey-challenges` per sign-in page visit where passkeys work.
+- Test in `SignInPasskey.test.tsx`. Still open: the real-iPhone check after deploy (needs a device).
 ## 2026-12-10 — Typed-over picker text no longer saves the earlier client or matter (MUT-848, TD-175, epic MUT-1372)
 **Why:** ClientPicker and ProjectPicker dropped their value only when the box was emptied, so typing over a picked client or matter and saving filed the earlier one while the box showed the new text.
 - `ClientPicker.tsx`, `ProjectPicker.tsx`: text that differs from the picked label calls `onChange('')` (the sync effect is told through `prevValue` so it doesn't wipe the box); the add-new and add-failed paths already did this. Tests in `ClientPicker.test.tsx`, `ProjectPicker.test.tsx`. No API change.
