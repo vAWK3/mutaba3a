@@ -564,6 +564,10 @@ export interface DeskSearch {
   pane?: 'card';
   /** MUT-783: a client's VAT period drawer (the client's profile id). */
   vat?: string;
+  /** MUT-1412: a client's drawer, key facts and Full details (the client's profile id). */
+  client?: string;
+  /** MUT-1412: the accountant's client-number ranges drawer. */
+  ranges?: true;
   /** MUT-762: a client's contact drawer (the client's profile id): email, phone, the accountant's phone note. */
   contact?: string;
   /** MUT-583: the Partner tab (partners only; anyone else sees Clients). */
@@ -588,6 +592,8 @@ export const parseDeskSearch = (raw: Raw): DeskSearch => {
     pane: raw.pane === 'card' ? ('card' as const) : undefined,
     vat: id(raw.vat),
     contact: id(raw.contact),
+    client: id(raw.client),
+    ranges: flag(raw.ranges),
     view,
     tab: view === 'messages' ? tab ?? 'templates' : undefined,
     template: view === 'messages' ? (text(raw.template) === 'new' ? 'new' : id(raw.template)) : undefined,

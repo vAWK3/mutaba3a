@@ -5245,7 +5245,37 @@
         }
       },
       "search": "שם, מספר, ת.ז. או טלפון",
-      "lookingUp": "מחפש ת.ז.…"
+      "lookingUp": "מחפש ת.ז.…",
+      "identity": {
+        "cols": {
+          "no": "מס׳",
+          "type": "סוג",
+          "reg": "ת.ז. / ח.פ.",
+          "wh": "תיק ניכויים"
+        },
+        "details": "פרטים",
+        "openAria": "פתיחת הפרטים של {profile}",
+        "copy": "העתקה",
+        "copied": "הועתק",
+        "copyAria": "העתקת {field}",
+        "fullDetails": "פרטים מלאים",
+        "changedByClient": "שונה ע״י הלקוח",
+        "number": "מספר לקוח",
+        "useProposed": "להשתמש ב־{n}",
+        "numberInvalid": "הזינו מספר שלם.",
+        "numberTaken": "תפוס אצל {client}",
+        "outOfRange": "מחוץ לטווח של הסוג.",
+        "notes": "הערות",
+        "onlyYou": "רק אתם",
+        "ranges": {
+          "title": "מספרי לקוחות",
+          "line": "{COMPANY} חברות · {LICENSED} מורשים · {EXEMPT} פטורים · {PARTNERSHIP} שותפויות · {NONPROFIT} עמותות · {OTHER} אחר",
+          "keep": "להשאיר",
+          "invalid": "בדקו את המספרים.",
+          "from": "מ־",
+          "to": "עד"
+        }
+      }
     },
     "accountantChannel": {
       "code": {
@@ -7385,7 +7415,8 @@
         "EXEMPT": "עוסק פטור",
         "COMPANY": "חברה",
         "PARTNERSHIP": "שותפות",
-        "NONPROFIT": "עמותה"
+        "NONPROFIT": "עמותה",
+        "OTHER": "אחר"
       },
       "track": {
         "title": "מסלול מס הכנסה",
