@@ -6195,3 +6195,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Documents list search, sort, month (MUT-1596)
 - `IssuedDocumentsList.test.tsx` (search with the URL and counts, header and menu sort, month and Clear filters) and `data/__tests__/documentsListSearch.test.ts`.
+
+## Documents panel (MUT-1593)
+- `IssuedDocumentsList.test.tsx`: opens in a panel with `doc` in the URL, Next moves, Back closes with the filters kept, a pasted `doc` link, the deep-link page's back link returns to the last list URL.

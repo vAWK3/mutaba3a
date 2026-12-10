@@ -80,6 +80,7 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
   - `drawer-footer-left` holds a record's Delete (`Button variant="danger"`), on edit only. Example: `ExpenseDrawer.tsx`.
   - The primary submits the drawer's `<form>` by `form={FORM_ID}`. While it saves it is busy (`aria-busy` / `isLoading`, `keepLabelWhileLoading` where the label must stay), never removed.
 - **Wide drawer (MUT-509):** `Drawer size="wide"` (class `hp-drawer-wide`, `--drawer-width: 1040px`, still capped at the viewport) is only for a review beside an original: Income › Invoices' `InvoiceReviewDrawer`. The body is the `hp-receipt-review` grid (original | form); under 760 px the original stacks on top.
+- **Document panel (MUT-1593):** `Drawer size="document"` (class `hp-drawer-document`, `--drawer-width: 760px`, still capped at the viewport) is a document beside its list: Income > Documents and a client's Documents tab open the issued document (the same view as its deep-link page, one column, rail first) in it, with the URL's `doc` key; opening pushes one history entry so Back closes it. Previous / Next and the up and down arrows move through the list's rows without closing.
 - **Panes inside a drawer:** a drawer that needs a second step swaps its body (list → edit in `ProfilesManageDrawer.tsx`; `CorrectionPane.tsx` in `RedateDrawer`) rather than opening a drawer on a drawer.
 
 ### The banner slot

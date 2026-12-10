@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Documents list: a document opens beside the list (MUT-1593, epic MUT-1585)
+**Why:** open a document, act on it and come back to the same filters, search, sort and month.
+- A row (click or Enter on its link) opens the issued document in a 760 px panel (`Drawer size="document"`) with the URL's `doc` key; Back, the close button and Esc close it, and focus returns to the row. The panel is the same `IssuedDocumentPage` as the deep link (`embedded`: no back link, one column). Previous / Next buttons and the arrow keys move through the loaded rows with no new history entry; a pasted `doc` link opens straight onto the list. Middle-click and a new tab still go to the deep-link page, whose back link now returns to the list's last URL (sessionStorage, try/catch) instead of a fixed `view=documents`.
+- Actions in the panel refresh the rows and the counts in place (the document queries invalidate the `issued` scope). `document_preview_opened {doc_type, from}` once per open.
+- Files: `IssuedDocumentsTable.tsx`, `IssuedDocuments.tsx`, `components/Drawer.tsx`, `data/documentsListMemory.ts`, `hosted.css`, DESIGN.md (the 760 px panel). Tests: panel open, Previous / Next, Back closes with filters kept, a pasted `doc` link, the deep-link back link.
+- Motion, haptics and the reduced-motion fade are the drawer's own; the moments pass has no panel-specific motion yet.
 ## 2026-12-10 — Documents list: search, sort and month (MUT-1596, epic MUT-1585)
 **Why:** find a document by client, number or amount, order by date or amount, and narrow to a month.
 - One search field (300 ms, `q`), a Sort menu (narrow screens) and sortable Date and Amount headers with `aria-sort` (wide), and a Month menu (this month and the 11 before, month names through `getLocale`, Levantine in Arabic), all in the URL beside MUT-1594's keys (`q`, `sort`, `month`; the default sort has no key). The month becomes `from` / `to`. Chips and counts follow the search and month; Clear filters clears chips, Not sent, search and month and keeps the sort; offline disables the controls.

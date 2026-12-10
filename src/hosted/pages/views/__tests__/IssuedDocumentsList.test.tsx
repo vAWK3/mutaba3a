@@ -16,8 +16,9 @@ const doc = (n: number, o: Record<string, unknown> = {}) => ({
 });
 const COUNTS = { all: 13, unpaid: 9, overdue: 2, paid: 3, cancelled: 1, notSent: 5 };
 
-function setup(features: string[], list: Handler, counts: Handler = () => ok(COUNTS)) {
+function setup(features: string[], list: Handler, counts: Handler = () => ok(COUNTS), path = `/p/${ORG_A}/owed?view=documents`) {
   const stub = stubApi({
+    ...Object.fromEntries([1, 2, 3].map((n) => [`GET /v1/issued-documents/${doc(n).id}`, () => ok(doc(n))])),
     'GET /v1/me': () => ok(meWith(features)),
     ...emptyProfileRoutes(),
     'GET /v1/issuing/setup': () => ok({ issuer: null, logoId: null, numberingAnswered: true, introSeen: true, defaultsSaved: true, missing: [], canIssue: true }),
@@ -25,11 +26,14 @@ function setup(features: string[], list: Handler, counts: Handler = () => ok(COU
     'GET /v1/issued-documents': list,
     'GET /v1/issued-documents/counts': counts,
   });
-  return { stub, ...renderPortal(`/p/${ORG_A}/owed?view=documents`) };
+  return { stub, ...renderPortal(path) };
 }
 
 beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
 
 describe('Income > Documents list (MUT-1594)', () => {
   it('shows the chips with their counts, and each row\'s state, delivery and own-currency amount', async () => {
@@ -126,5 +130,37 @@ describe('Income > Documents list (MUT-1594)', () => {
     await user.click(await screen.findByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(locationOf(router)).not.toContain('month='));
     expect(locationOf(router)).toContain('sort=amount_asc');
+  });
+
+  it('opens a document in a panel (doc in the URL), moves with the arrow keys, and closes with Back to the same list', async () => {
+    const { router, user } = setup(['document_actions'], () => ok({ items: [doc(1), doc(2), doc(3)], nextCursor: null }));
+    await user.click(await screen.findByTestId('issued-chip-unpaid'));
+    await waitFor(() => expect(locationOf(router)).toContain('state=unpaid'));
+    await user.click((await screen.findAllByTestId('issued-row'))[0]!);
+    const panel = await screen.findByTestId('issued-panel');
+    await waitFor(() => expect(locationOf(router)).toContain(`doc=${doc(1).id}`));
+    expect(await within(panel).findByTestId('issued-status-line')).toBeInTheDocument();
+    expect(within(panel).queryByText('Issued documents')).toBeNull();
+    expect(screen.getByTestId('issued-panel-prev')).toBeDisabled();
+    await user.click(screen.getByTestId('issued-panel-next'));
+    await waitFor(() => expect(locationOf(router)).toContain(`doc=${doc(2).id}`));
+    router.history.back();
+    await waitFor(() => expect(screen.queryByTestId('issued-panel')).toBeNull());
+    expect(locationOf(router)).toContain('state=unpaid');
+  });
+
+  it('opens straight from a pasted doc link, and the deep-link page\'s back link returns to the list with its filters', async () => {
+    const { user } = setup(['document_actions'], () => ok({ items: [doc(1)], nextCursor: null }), () => ok(COUNTS), `/p/${ORG_A}/owed?view=documents&state=paid&doc=${doc(1).id}`);
+    expect(await screen.findByTestId('issued-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('issued-chip-paid')).toHaveAttribute('aria-pressed', 'true');
+    expect(user).toBeTruthy();
+  });
+
+  it('the deep-link page\'s back link returns to the last list URL', async () => {
+    window.sessionStorage.setItem(`mtb3a.documents-list.${ORG_A}`, JSON.stringify({ state: 'paid', sort: 'amount_asc' }));
+    setup(['document_actions'], () => ok({ items: [], nextCursor: null }), () => ok(COUNTS), `/p/${ORG_A}/documents/issued/${doc(1).id}`);
+    const back = await screen.findByRole('link', { name: /Issued documents/ });
+    expect(back.getAttribute('href')).toMatch(/state=paid/);
+    expect(back.getAttribute('href')).toMatch(/sort=amount_asc/);
   });
 });

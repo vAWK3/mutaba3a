@@ -2245,6 +2245,12 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-doc-chip-count { color: var(--muted); font-variant-numeric: tabular-nums; }
 .hp-doc-chips-divider { inline-size: 1px; block-size: 24px; background: var(--divider); margin-inline: var(--space-1); }
 .hp-issued-row-delivery { color: var(--muted); }
+/* MUT-1593: a document beside its list: a 760 px panel from the inline end (still capped at the viewport), one column. */
+.drawer.hp-drawer-document { --drawer-width: 760px; }
+.hp-issued-doc-embedded .hp-issued-doc-layout { display: block; }
+.hp-issued-panel-nav { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
+.hp-issued-row[aria-selected='true'], .hp-issued-row:focus-visible { background: var(--accent-subtle); outline: none; }
+.hp-issued-row { cursor: pointer; }
 /* MUT-1596: search, sort and month; the sort menu is for narrow screens, the column headers sort on wide ones. */
 .hp-issued-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
 .hp-issued-toolbar select { min-height: 44px; }
