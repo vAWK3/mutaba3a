@@ -4,7 +4,7 @@ title: Change your own password
 tier: secondary
 # Change password (MUT-237), You › Account's drawer (MUT-425; was the account menu).
 paths:
-  - src/hosted/pages/you/YouAccount.tsx
+  - src/hosted/pages/settings/SettingsPanes.tsx
   - src/hosted/components/ChangePasswordDrawer.tsx
   - src/hosted/pages/auth/setupLink.ts
 features:
@@ -51,7 +51,7 @@ features:
       - src/hosted/pages/auth/AccountClosingPage.tsx
       - src/hosted/session/AuthGate.tsx
       - src/hosted/shell/AccountDrawers.tsx
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
       - src/hosted/data/filters.ts
       - src/hosted/api/client.ts
       - src/hosted/hosted.css

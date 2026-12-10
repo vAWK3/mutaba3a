@@ -43,7 +43,7 @@ import { StatementPage } from './pages/statements/StatementPage';
 import { StatementsPage } from './pages/statements/StatementsPage';
 import { ApprovalQueuePage } from './pages/views/ApprovalQueue';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
-import { YouPage } from './pages/you/YouPage';
+import { SettingsPage } from './pages/settings/SettingsPage';
 import { InvoicingSetupPage } from './pages/invoicing/InvoicingSetupPage';
 import { parseSetupStepSearch } from './components/setupHint';
 import { IssuedDocumentPage } from './pages/views/IssuedDocuments';
@@ -73,7 +73,7 @@ import { parseClientBookSearch, type ClientBookSearch } from './pages/client-boo
 import { parseConsentSearch } from './pages/connect/consentSearch';
 import { HostedShell } from './shell/HostedShell';
 import { supportsViewTransitionTypes, viewTransitionOption } from './shell/pageMotion';
-import { LEGACY_PROFILES_SEGMENT, YOU_PARTS, parseYouSearch, profileSheetPath, youPath } from './shell/youRoutes';
+import { LEGACY_PROFILES_SEGMENT, YOU_PARTS, isSettingsGroup, legacyYouPath, legacyYouRedirect, parseYouSearch, profileSheetPath, youPath, type SettingsGroup } from './shell/youRoutes';
 import { useMe, useProfile } from './session/me';
 import { useIsOperator } from './session/features';
 import { OperatorLayout } from './pages/operator/OperatorLayout';
@@ -536,24 +536,55 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
    * otherwise reach the page past `validateSearch` (the same reason pages take `omitShellOverlay(search)`).
    */
   const youRoutes = YOU_PARTS.map((part) => {
-    const path = youPath(null, part);
+    // MUT-1577: the You tabs are Settings now: every old path redirects (replace) to its group, search kept (`from`, `back`, drawer keys).
+    const path = legacyYouPath(null, part);
+    const inProfile = createRoute({
+      getParentRoute: () => profileRoute,
+      path,
+      component: function YouPartRedirect() {
+        const profile = useProfile();
+        const search = inProfile.useSearch() as Raw;
+        return <Navigate to={legacyYouRedirect(profile.id, part)} search={search as never} replace />;
+      },
+    });
+    const noProfile = createRoute({
+      getParentRoute: () => authedRoute,
+      path,
+      component: function YouPartWithoutProfileRedirect() {
+        const search = noProfile.useSearch() as Raw;
+        return <Navigate to={legacyYouRedirect(null, part)} search={search as never} replace />;
+      },
+    });
+    return { inProfile, noProfile };
+  });
+
+  /**
+   * MUT-1577 (ADR-49x): Settings, `/p/:id/settings[/<group>]` inside the open profile and `/settings[/<group>]` without one
+   * (a person with no profile, one they lost, or this device signed out). An unknown group is the list. `from` and `back`
+   * are the only searches the page reads, parsed again at the page (TanStack carries every raw key into a route's search).
+   */
+  const settingsRoutes = [undefined, '$group'].map((segment) => {
+    const path = segment ? `/settings/${segment}` : '/settings';
+    const groupOf = (params: Record<string, string>): SettingsGroup | null => (isSettingsGroup(params.group) ? params.group : null);
     const inProfile = createRoute({
       getParentRoute: () => profileRoute,
       ...PAGE_CRASH,
       path,
       validateSearch: parseYouSearch,
-      component: function YouInProfile() {
-        return <YouPage part={part} profile={useProfile()} search={parseYouSearch(inProfile.useSearch())} />;
+      component: function SettingsInProfile() {
+        const group = groupOf(inProfile.useParams() as Record<string, string>);
+        return <SettingsPage group={group} profile={useProfile()} search={parseYouSearch(inProfile.useSearch())} />;
       },
     });
     const noProfile = createRoute({
       getParentRoute: () => authedRoute,
       path,
       validateSearch: parseYouSearch,
-      component: function YouWithoutProfile() {
+      component: function SettingsWithoutProfile() {
+        const group = groupOf(noProfile.useParams() as Record<string, string>);
         return (
           <HostedShell profile={null}>
-            <YouPage part={part} profile={null} search={parseYouSearch(noProfile.useSearch())} />
+            <SettingsPage group={group} profile={null} search={parseYouSearch(noProfile.useSearch())} />
           </HostedShell>
         );
       },
@@ -995,6 +1026,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       operatorFirmsRoute,
       operatorYouRoute,
       ...youRoutes.map((route) => route.noProfile),
+      ...settingsRoutes.map((route) => route.noProfile),
       ...youProfilesRedirects.map((route) => route.noProfile),
       profileRoute.addChildren([
         homeRoute,
@@ -1023,6 +1055,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         approvalRoute,
         conversionsRoute,
         ...youRoutes.map((route) => route.inProfile),
+        ...settingsRoutes.map((route) => route.inProfile),
         ...youProfilesRedirects.map((route) => route.inProfile),
         sharingRoute,
         employeesRoute,

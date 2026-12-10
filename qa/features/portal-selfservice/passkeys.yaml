@@ -16,7 +16,7 @@ features:
     title: Add a passkey from You › Account right after signing in, with no password prompt
     tier: core
     paths:
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
       - src/hosted/shell/AccountDrawers.tsx
     steps:
       - Sign in with your password

@@ -6,6 +6,8 @@ import { isAgreementRefusal, useReceiptAiAgreement } from '../consent/useReceipt
 import { setReceiptAiInMe } from '../data/receiptAi';
 import { formatDay } from '../format/dates';
 import { useMe } from '../session/me';
+import { InfoToggleHint } from './InfoToggleHint';
+import { trackSettingInfoOpened } from '../analytics/settingsAnalytics';
 import { RowSwitch } from './YouRows';
 
 /**
@@ -41,13 +43,15 @@ export function ReceiptAiSwitchRow() {
   const capLine = !on || !cap ? null : cap.level === 'at_cap' ? t('hosted.receiptAi.atCap', { date: formatDay(cap.resetsOn, language) }) : t('hosted.receiptAi.used', { used: cap.used, cap: cap.limit });
   return (
     <>
-      <RowSwitch
-        label={t('hosted.receiptAi.toggle')}
-        sub={capLine ?? undefined}
-        on={on}
-        busy={change.isPending}
-        onToggle={toggle}
-      />
+      <InfoToggleHint line={t('hosted.settings.info.receiptAi')} label={t('hosted.settings.info.a11y')} onOpen={() => trackSettingInfoOpened('receipt_ai')}>
+        <RowSwitch
+          label={t('hosted.receiptAi.toggle')}
+          sub={capLine ?? undefined}
+          on={on}
+          busy={change.isPending}
+          onToggle={toggle}
+        />
+      </InfoToggleHint>
       {agreement.sheet}
       {failed && (
         <p role="status" className="hp-you-row-note">

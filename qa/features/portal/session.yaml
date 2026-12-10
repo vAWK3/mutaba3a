@@ -26,7 +26,7 @@ features:
     tier: secondary
     paths:
       - src/hosted/session/useSignOut.ts
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
       - src/hosted/components/Toast.tsx
     steps:
       - Sign out from You › Account while offline

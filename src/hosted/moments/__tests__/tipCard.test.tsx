@@ -216,7 +216,7 @@ describe('leaving with the card up', () => {
     await saveConfirmed(api);
     await screen.findByRole('region', { name: TITLE });
     await waitFor(() => expect(events(api.calls)).toHaveLength(1));
-    await user.click(screen.getByRole('link', { name: /^You/ }));
+    await user.click(screen.getByRole('link', { name: /^Settings/ }));
     await waitFor(() => expect(events(api.calls).at(-1)).toMatchObject({ kind: 'answered', answer: 'ignored' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: TITLE })).toBeNull());
   });
@@ -226,7 +226,7 @@ describe('leaving with the card up', () => {
     const { api, user } = portal('after_save');
     await saveConfirmed(api);
     await screen.findByRole('region', { name: TITLE });
-    await user.click(screen.getByRole('link', { name: /^You/ }));
+    await user.click(screen.getByRole('link', { name: /^Settings/ }));
     await waitFor(() => expect(events(api.calls).at(-1)).toMatchObject({ kind: 'suppressed', meta: { reason: 'not_seen' } }));
   });
 });

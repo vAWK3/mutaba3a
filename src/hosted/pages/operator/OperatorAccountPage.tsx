@@ -120,7 +120,7 @@ function OwnAccountNote() {
       text={
         <>
           {t('hosted.operator.accounts.ownNote')}{' '}
-          <Link to="/you/account">{t('hosted.operator.accounts.ownLink')}</Link>
+          <Link to="/settings/security">{t('hosted.operator.accounts.ownLink')}</Link>
         </>
       }
     />

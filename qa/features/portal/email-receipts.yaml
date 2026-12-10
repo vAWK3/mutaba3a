@@ -94,7 +94,7 @@ features:
     tier: secondary
     tickets: [MUT-1141]
     paths:
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
     steps:
       - As a paid person, open Expenses › Receipts, press the strip and turn "Receive by email" off
       - Close the drawer, reload Receipts, then open You › Account

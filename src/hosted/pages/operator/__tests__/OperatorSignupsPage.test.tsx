@@ -105,14 +105,14 @@ describe('who sees the console (AC5)', () => {
 
   it('You › Account links to the console for an operator only', async () => {
     const { user, router } = portal({ path: '/you' });
-    await openYou(user, 'account');
+    await openYou(user, 'about');
     await user.click(screen.getByRole('link', { name: /Operator/ }));
     await waitFor(() => expect(locationOf(router)).toBe('/operator/signups'));
   });
 
   it('You › Account has no Operator row for anyone else', async () => {
     const { user } = portal({ account: me([profile()]), path: '/you' });
-    await openYou(user, 'account');
+    await openYou(user, 'about');
     expect(screen.queryByRole('link', { name: /Operator/ })).toBeNull();
   });
 
@@ -344,7 +344,7 @@ describe('the passkey step-up (design 1A, 10A)', () => {
     await user.click(within(row('rana@gmail.com')).getByRole('button', { name: 'Approve with passkey' }));
     const alert = await within(row('rana@gmail.com')).findByRole('alert');
     expect(alert).toHaveTextContent('Operator actions need a passkey.');
-    expect(within(alert).getByRole('link', { name: 'Add one in Account › Passkeys' })).toHaveAttribute('href', '/you/account?passkeys=true');
+    expect(within(alert).getByRole('link', { name: 'Add one in Account › Passkeys' })).toHaveAttribute('href', '/settings/security?passkeys=true');
   });
 
   it('a 403 on a direct approve never starts the sheet: it offers “Confirm with passkey”', async () => {

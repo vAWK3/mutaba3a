@@ -9,7 +9,7 @@ paths:
   - src/hosted/pages/auth/SignInPage.tsx
   - src/hosted/pages/auth/SetupPage.tsx
   - src/hosted/pages/auth/malafat/MalafatReturnPage.tsx
-  - src/hosted/pages/you/YouAccount.tsx
+  - src/hosted/pages/settings/SettingsPanes.tsx
   - src/hosted/shell/AccountDrawers.tsx
   - server/src/auth/two-factor.ts
   - server/src/auth/totp.ts

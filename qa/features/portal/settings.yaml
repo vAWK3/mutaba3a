@@ -1,0 +1,79 @@
+app: portal
+area: settings
+title: Settings, one list behind the You island, language first (MUT-1577, ADR-49x)
+tier: secondary
+paths:
+  - src/hosted/pages/settings/**
+  - src/hosted/shell/youRoutes.ts
+  - src/hosted/shell/YouIsland.tsx
+  - src/hosted/components/Brand.tsx
+  - src/hosted/components/InfoToggleHint.tsx
+  - src/hosted/components/UsageSwitchRow.tsx
+  - src/hosted/components/ReceiptAiSwitchRow.tsx
+  - src/hosted/components/PhoneRemindersGroup.tsx
+  - src/hosted/analytics/settingsAnalytics.ts
+features:
+  - id: settings-language-two-clicks
+    title: From any page, the island then a language switches the portal in two presses, staying on Settings
+    tier: secondary
+    tickets: [MUT-1577]
+    steps:
+      - Open Expenses and press the You island
+      - Press English in the Language row
+      - Press the island again
+    expect:
+      - Settings opens with Language as the first row and the globe with العربية · English
+      - The page switches at once to English left to right, and focus stays on the English option
+      - The second press returns to Expenses
+  - id: settings-groups
+    title: The list shows the groups in order and each opens its pane beside the list
+    tier: secondary
+    tickets: [MUT-1577]
+    steps:
+      - Open Settings on a desktop-width portal
+      - Press Plan, Notifications, Privacy & data, Ways to log, About MTB3A and Help in turn
+    expect:
+      - Sign-in & security is open by default
+      - Each group's pane shows its own rows and the pressed row is the selected one
+  - id: settings-legacy-redirects
+    title: The old You addresses land in their group with the search kept
+    tier: secondary
+    tickets: [MUT-1577]
+    steps:
+      - Open /you/account, /you/notifications, /you/help and /you/app
+    expect:
+      - Each lands on /settings/security, /settings/notifications, /settings/help and /settings
+  - id: settings-info-line
+    title: The (i) beside Share usage counts opens its one line and a second press closes it
+    tier: secondary
+    tickets: [MUT-1577]
+    steps:
+      - Open Privacy & data and press the (i) beside Share usage counts
+      - Press it again
+    expect:
+      - The one line shows under the row and the (i) reports expanded
+      - The line closes
+  - id: settings-hebrew-rtl
+    title: In Hebrew and Arabic the list and the language control read right to left and the arrows follow the visual direction
+    tier: secondary
+    tickets: [MUT-1577]
+    steps:
+      - Open Settings in Arabic and press the Right arrow on the selected option
+    expect:
+      - The previous option in reading order is chosen
+  - id: settings-local-mode
+    title: Signed out on this device, Settings shows only Language, Privacy & data, About and Help
+    tier: secondary
+    tickets: [MUT-1577]
+    steps:
+      - Open Settings with nobody signed in
+    expect:
+      - The list holds Language, Privacy & data, About MTB3A and Help; Plan and sign-in rows are not there
+  - id: settings-narrow
+    title: At 375 px the list is the page and a group opens with a back link, with no sideways scroll
+    tier: secondary
+    tickets: [MUT-1577]
+    steps:
+      - Open Settings at 375 px and press Notifications, then the back link
+    expect:
+      - The group opens alone with a link named Settings, and the back link returns to the list

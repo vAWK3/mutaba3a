@@ -64,8 +64,8 @@ function serve(consents?: ReturnType<typeof consentOf>[], putAs?: ReturnType<typ
 
 /** MUT-425: the switch lives on You › App (was the account menu); the You island opens the page (MUT-426). */
 async function openApp(user: ReturnType<typeof renderPortal>['user']) {
-  await openYou(user, 'app');
-  await screen.findByRole('group', { name: 'Language' });
+  await openYou(user, 'privacy');
+  await screen.findByRole('radiogroup', { name: 'Language' });
 }
 
 beforeEach(() => {
@@ -124,7 +124,7 @@ describe('The usage ask (MUT-155, MUT-1115)', () => {
     resetPortalUsageForTests();
     serve([consentOf({ version: 2, choice: 'no' }, false)]);
     renderPortal(`/p/${ORG_A}`);
-    await screen.findByRole('link', { name: /^You/ });
+    await screen.findByRole('link', { name: /^Settings/ });
     expect(region()).toBeNull();
     expect(sdk.init).not.toHaveBeenCalled();
   });
@@ -153,7 +153,7 @@ describe('The usage ask (MUT-155, MUT-1115)', () => {
   it('does not ask when the server copy is missing', async () => {
     serve(undefined);
     renderPortal(`/p/${ORG_A}`);
-    await screen.findByRole('link', { name: /^You/ });
+    await screen.findByRole('link', { name: /^Settings/ });
     expect(region()).toBeNull();
     expect(sdk.init).not.toHaveBeenCalled();
   });
@@ -227,7 +227,7 @@ describe('You › App toggle (MUT-155, MUT-425)', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     await user.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
-    expect(captured()).toEqual(['portal_opened', 'analytics_opted_out']);
+    expect(captured().filter((event) => event !== 'settings_opened')).toEqual(['portal_opened', 'analytics_opted_out']);
     expect(sdk.opt_out_capturing).toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem(USAGE_RECORD_KEY)!)).toEqual({ owner: USER_ID, choice: 'off' });
   });
@@ -256,7 +256,7 @@ describe('Sign-out (MUT-155, README rule 6)', () => {
     await screen.findByRole('button', { name: /^Sign in/ });
     expect(JSON.parse(localStorage.getItem(USAGE_RECORD_KEY)!)).toEqual({ owner: USER_ID, choice: 'on' });
     expect(localStorage.getItem('ph_phc_test_posthog')).not.toBeNull();
-    expect(captured()).toEqual(['portal_opened']);
+    expect(captured().filter((event) => event !== 'settings_opened')).toEqual(['portal_opened']);
     expect(sdk.reset).not.toHaveBeenCalled();
   });
 });
