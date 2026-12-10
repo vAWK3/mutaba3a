@@ -69,6 +69,7 @@
     "security:incidents": "tsx src/scripts/users.ts security-incidents",
     "security:incident-close": "tsx src/scripts/users.ts security-incident-close",
     "two-factor:reset": "tsx src/scripts/users.ts two-factor-reset",
+    "two-factor:reseal": "tsx src/scripts/reseal-two-factor.ts",
     "two-factor:coverage": "tsx src/scripts/users.ts two-factor-coverage",
     "accountant:create": "tsx src/scripts/users.ts accountant-create",
     "billing:link": "tsx src/scripts/users.ts billing-link",

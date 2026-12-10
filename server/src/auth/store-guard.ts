@@ -310,6 +310,8 @@ export const STORE_ACCESS: StoreAccess = {
     replaceRecoveryCodes: { write: 'identity' },
     useRecoveryCode: 'sessionOnly',
     recoveryCodesLeft: 'sessionOnly',
+    listTotpSecrets: 'sessionOnly',
+    resealTotp: 'sessionOnly',
     createChallenge: 'sessionOnly',
     findChallenge: 'sessionOnly',
     spendAttempt: 'sessionOnly',

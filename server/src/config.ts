@@ -140,6 +140,12 @@ const envSchema = z.object({
    */
   TWO_FACTOR_SEAL_KEY: secret('TWO_FACTOR_SEAL_KEY').optional(),
   /**
+   * MUT-838: earlier seal keys, comma separated, still used to open what they sealed and to look up recovery codes
+   * (TWO_FACTOR_SEAL_KEY is always the newest). Rotate: put the new key in TWO_FACTOR_SEAL_KEY and the old one here,
+   * deploy, run `npm run two-factor:reseal`, then drop the old key.
+   */
+  TWO_FACTOR_SEAL_KEY_PREVIOUS: z.string().optional(),
+  /**
    * MUT-710 (ADR-274 D10): enforce the issuing gate (403 TWO_FACTOR_SETUP_REQUIRED on PUT /v1/issuer, issuing, the Tax
    * Authority connect and allocation decisions) only when exactly "true". Off by default until the portal and phone
    * screens that turn two-step sign-in on have shipped, so nobody already issuing is locked out. The second step at
@@ -816,6 +822,15 @@ const MIN_BUILD_PLATFORMS = [
 ] as const;
 
 /** `loadConfig` fills SENTRY_ENVIRONMENT in from NODE_ENV and the mail caps from their defaults, so they are always set. */
+function previousSealKeys(raw: string | undefined): string[] {
+  return (raw ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+}
+
+/** MUT-838: the two-step keys, newest first: TWO_FACTOR_SEAL_KEY (elsewhere derived from the pepper), then the earlier ones. */
+export function twoFactorSealKeys(config: { TWO_FACTOR_SEAL_KEY?: string | undefined; TWO_FACTOR_SEAL_KEY_PREVIOUS?: string | undefined; SESSION_TOKEN_PEPPER: string }): string[] {
+  return [config.TWO_FACTOR_SEAL_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, ...previousSealKeys(config.TWO_FACTOR_SEAL_KEY_PREVIOUS)];
+}
+
 export type Config = Omit<z.infer<typeof envSchema>, 'SENTRY_ENVIRONMENT' | 'MAIL_DAILY_CAP' | 'MAIL_SECURITY_RESERVE' | 'EMAIL_DOMAIN_CHECKER'> & {
   SENTRY_ENVIRONMENT: string;
   EMAIL_DOMAIN_CHECKER: 'dns' | 'fixture';
@@ -997,6 +1012,10 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   }
   if (config.PAYROLL && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PAYROLL_PII_KEY) {
     refuse('PAYROLL_PII_KEY', `employees' ID numbers need their own key on ${config.NODE_ENV}`);
+  }
+  for (const previous of previousSealKeys(config.TWO_FACTOR_SEAL_KEY_PREVIOUS)) {
+    if (previous.length < 32 || PLACEHOLDER_SECRET.test(previous)) refuse('TWO_FACTOR_SEAL_KEY_PREVIOUS', 'each earlier key must be a real secret of at least 32 characters (openssl rand -hex 32), comma separated');
+    if (previous === config.TWO_FACTOR_SEAL_KEY) refuse('TWO_FACTOR_SEAL_KEY_PREVIOUS', 'lists the current key; it holds only the earlier ones');
   }
   if ((config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.TWO_FACTOR_SEAL_KEY) {
     refuse('TWO_FACTOR_SEAL_KEY', `two-step sign-in secrets need their own key on ${config.NODE_ENV}`);

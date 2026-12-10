@@ -3355,6 +3355,13 @@ export class MemoryLedgerStore implements LedgerStore {
       return { used: row !== undefined, left: this.twoFactorCodesLeft(userId) };
     },
     recoveryCodesLeft: async (userId) => this.twoFactorCodesLeft(userId),
+    listTotpSecrets: async () => [...this.twoFactorRows.values()].flatMap((row) => (row.totpSecretSealed ? [{ userId: row.userId, sealed: row.totpSecretSealed }] : [])),
+    resealTotp: async (userId, from, to) => {
+      const row = this.twoFactorRows.get(userId);
+      if (!row || row.totpSecretSealed !== from) return false;
+      row.totpSecretSealed = to;
+      return true;
+    },
     createChallenge: async (input) => {
       if (!this.people.has(input.userId)) throw new ForeignKeyViolation('two_factor_challenges.userId');
       for (const row of this.twoFactorChallengeRows.values()) if (row.tokenDigest === input.tokenDigest) throw new UniqueViolation('two_factor_challenges.tokenDigest');

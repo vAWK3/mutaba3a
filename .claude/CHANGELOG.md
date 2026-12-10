@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — TWO_FACTOR_SEAL_KEY rotates without re-enrolment (MUT-838, TD-325, epic MUT-1372)
+**Why:** one key sealed every authenticator secret and keyed every recovery-code digest, with no key list, so a rotation forced everyone to enrol again.
+- `TwoFactorKeys` takes a key list (newest first): seals under the newest, opens under any (AES-GCM refuses a wrong key, so no key id is stored), and `recoveryDigests` gives a code's digest under every key; sign-in tries each. Config: `TWO_FACTOR_SEAL_KEY_PREVIOUS` (comma separated, each a real secret, never the current one), `twoFactorSealKeys(config)`.
+- Re-seal job: `npm run two-factor:reseal [-- --dry]` (`scripts/reseal-two-factor.ts`) moves every `two_factor.totpSecretSealed` under the newest key by compare-and-set (`twoFactor.listTotpSecrets` / `resealTotp`, sessionOnly in the store guard), prints counts and the user id of any secret no listed key opens, exits 1 then. Recovery codes cannot be re-keyed (only their digest is stored): they keep matching while the old key is listed; after it is dropped those people regenerate theirs.
+- Docs: `docs/operations/incident-procedure.md` (the rotation steps). No API change, no migration, no new required env var.
+- Tests: `auth/__tests__/two-factor-seal-rotation.test.ts`, `config.test.ts`.
 ## 2026-12-10 — Bulk send: many documents through the one send action (MUT-1636 part 1, epic MUT-1585, API 1.366.0-mut1636)
 **Why:** the documents list's "Send {n}" (MUT-1595, MUT-1637) needs one request, a dry run for its confirmation dialog, and no second send path.
 - `POST /v1/issued-documents/send-batch` (flag DOCUMENT_SEND, `issuing:write`; accountants 403): `ids` (1 to 50) or the list's `filter` (over 50 matches is 422 `TOO_MANY {count, max}`). Each document goes through `sendIssuedDocument` to the customer's email on record (never from the request); bulk never records consent. Skipped, not errors: NO_EMAIL, NO_CONSENT, CANCELLED, NOT_FOUND, RATE_LIMITED (sends what fits, `retryAt`), FAILED. Sent-before documents are sent again. At most 4 run at once. Audit `issued_document.batch_sent {count, skipped}`; each send writes its own `issued_document.sent`.

@@ -662,6 +662,10 @@ export interface TwoFactorRepository {
   /** Uses one unused code; false when no unused code has this digest. Returns the codes left on success. */
   useRecoveryCode(userId: string, digest: string, at: Date): Promise<{ used: boolean; left: number }>;
   recoveryCodesLeft(userId: string): Promise<number>;
+  /** MUT-838: every stored authenticator secret, sealed, for the re-seal job (never read by a route). */
+  listTotpSecrets(): Promise<Array<{ userId: string; sealed: string }>>;
+  /** MUT-838: swaps one person's sealed secret for the same secret sealed under a newer key, only while it is still `from`. */
+  resealTotp(userId: string, from: string, to: string): Promise<boolean>;
   createChallenge(input: CreateTwoFactorChallengeInput): Promise<TwoFactorChallengeRecord>;
   /** The live challenge with this token digest, else null. */
   findChallenge(tokenDigest: string, at: Date): Promise<TwoFactorChallengeRecord | null>;

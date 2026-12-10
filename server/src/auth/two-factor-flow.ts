@@ -205,8 +205,12 @@ export class TwoFactorFlow {
     if (presented.recoveryCode !== undefined) {
       const code = normalizeRecoveryCode(presented.recoveryCode);
       if (!code) return null;
-      const result = await store.twoFactor.useRecoveryCode(challenge.userId, this.options.keys.recoveryDigest(challenge.userId, code), now);
-      return result.used ? { used: 'recovery_code', recoveryCodesLeft: result.left } : null;
+      // MUT-838: a stored code carries the digest of the key it was made under; try the newest first, then the earlier ones.
+      for (const digest of this.options.keys.recoveryDigests(challenge.userId, code)) {
+        const result = await store.twoFactor.useRecoveryCode(challenge.userId, digest, now);
+        if (result.used) return { used: 'recovery_code', recoveryCodesLeft: result.left };
+      }
+      return null;
     }
     const code = (presented.code ?? '').replace(/\s/g, '');
     if (challenge.method === 'email') return this.emailCodeMatches(challenge, code) ? { used: 'email' } : null;
