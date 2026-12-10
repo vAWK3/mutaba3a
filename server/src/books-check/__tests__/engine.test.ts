@@ -97,12 +97,9 @@ describe('MUT-1060 hostile set: never confidently wrong (AC2)', () => {
     expect(by(findings, 'R3')).toHaveLength(1);
   });
 
-  it('a bill payment’s expense is never a candidate and never a duplicate; R4 lists it only as Needs receipt does (MUT-1651: until its receipt is attached or marked)', () => {
+  it('a bill payment’s expense is never a candidate, never missing a receipt in Books check (R12 asks, MUT-1650 D13), never a duplicate', () => {
     const { findings } = runBooksCheck(snapshot({ receipts: [BILL_POSTED.receipt], expenses: [BILL_POSTED.expense, { ...BILL_POSTED.expense, id: 'h-bill-e2' }] }));
-    expect(findings.map((f) => f.rule)).toEqual(['R3', 'R4', 'R4']);
-    expect(findings.map((f) => f.rule)).not.toContain('R5');
-    expect(findings.map((f) => f.rule)).not.toContain('R6');
-    expect(by(runBooksCheck(snapshot({ receipts: [BILL_POSTED.receipt], expenses: [BILL_POSTED.expense], needsReceiptIds: new Set() })).findings, 'R4')).toEqual([]);
+    expect(findings.map((f) => f.rule)).toEqual(['R3']);
   });
 
   it('two candidate expenses: suggested, both kept, nearest first', () => {
@@ -250,10 +247,10 @@ describe('MUT-1060 rules one by one', () => {
     expect(r2).toMatchObject({ confidence: 'EXACT', actionArgs: { expenseId: 'e-filed' } });
   });
 
-  it('MUT-1651 (ADR-495 D2): R4 has no rule of its own: it flags exactly the ids Needs receipt answered, minus the expenses a receipt may belong to', () => {
+  it('MUT-1651 (ADR-495 D2, D13): R4 flags the ids Needs receipt answered, minus the expenses a receipt may belong to and those a bill payment posted (R12 asks for that קבלה)', () => {
     const expenses = [expense({ id: 'listed', occurredOn: '2026-11-05', amountMinor: 100n }), expense({ id: 'not-listed', occurredOn: '2026-11-06', amountMinor: 200n }), expense({ id: 'bill', occurredOn: '2026-11-07', amountMinor: 300n, billPosted: true })];
     const run = (needsReceiptIds: string[]) => by(runBooksCheck(snapshot({ expenses, needsReceiptIds: new Set(needsReceiptIds) })).findings, 'R4').map((f) => f.actionArgs.expenseId);
-    expect(run(['listed', 'bill'])).toEqual(['bill', 'listed']);
+    expect(run(['listed', 'bill'])).toEqual(['listed']);
     expect(run([])).toEqual([]);
     expect(run(['not-listed'])).toEqual(['not-listed']);
   });

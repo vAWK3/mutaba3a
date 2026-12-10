@@ -15,12 +15,13 @@ export function monthsBack(today: IsoDate, months: number): IsoDate {
 /**
  * R4 (plan D4, aligned by MUT-1651 / ADR-495 D2): what Needs receipt lists. There is no rule body here: the snapshot
  * carries `needsReceiptIds`, the ids the store's own Needs receipt query (`expenses.needsReceiptIds`, one function with
- * the page, the counts and the month waive) answered for the window. R4 only drops the expenses a receipt may already
- * belong to (any R5 or R2 candidate). One finding per expense; the views group them.
+ * the page, the counts and the month waive) answered for the window. R4 drops the expenses a receipt may already
+ * belong to (any R5 or R2 candidate) and those a bill payment posted: R12 is their one reminder (MUT-1650 D13).
+ * One finding per expense; the views group them.
  */
 export function r4Findings(expenses: readonly SnapExpense[], needsReceiptIds: ReadonlySet<string>, candidateIds: ReadonlySet<string>): DraftFinding[] {
   return expenses
-    .filter((e) => needsReceiptIds.has(e.id) && !candidateIds.has(e.id))
+    .filter((e) => needsReceiptIds.has(e.id) && !e.billPosted && !candidateIds.has(e.id))
     .map((e) => ({
       rule: 'R4',
       confidence: 'SUGGESTED',
