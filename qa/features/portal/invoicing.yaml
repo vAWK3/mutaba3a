@@ -457,7 +457,7 @@ features:
     expect:
       - The Country field shows Israel, disabled, with the line that the country can't be changed after the first document
   - id: issues-elsewhere-on
-    title: Turn on «We issue invoices in another system»; Home, Owed and Documents stop offering to issue, Attach stays (MUT-1296)
+    title: Turn on «I issue my invoices in another program»; Home, Owed and Documents stop offering to issue, Attach stays (MUT-1296)
     tier: secondary
     tickets: [MUT-1296]
     paths:
@@ -475,7 +475,7 @@ features:
       - server/src/routes/profiles.ts
     steps:
       - Nour Studio has invoicing set up and two Owed due a tax invoice
-      - Open the profile chip's sheet › Invoicing and turn on «We issue invoices in another system»
+      - Open the profile chip's sheet › Invoicing and turn on «I issue my invoices in another program»
       - Open Home
       - Open Owed
       - Open Documents
@@ -485,7 +485,7 @@ features:
       - The Owed rows have no Issue tax invoice and no Not for invoice; Attach invoice is still on each row
       - Documents has no To issue tab
   - id: issues-elsewhere-no-offer
-    title: Saving income while «We issue invoices in another system» is on offers no Issue and no setup hint (MUT-1296)
+    title: Saving income while «I issue my invoices in another program» is on offers no Issue and no setup hint (MUT-1296)
     tier: secondary
     tickets: [MUT-1296]
     paths:
@@ -497,7 +497,7 @@ features:
     expect:
       - The save toast says Saved, with no Issue a tax invoice and no Finish setting up invoicing
   - id: issues-elsewhere-off
-    title: Turn «We issue invoices in another system» off again; To issue and Issue tax invoice come back (MUT-1296)
+    title: Turn «I issue my invoices in another program» off again; To issue and Issue tax invoice come back (MUT-1296)
     tier: secondary
     tickets: [MUT-1296]
     paths:
@@ -514,7 +514,7 @@ features:
       - Home shows To issue with 2 documents
       - Issue tax invoice is back on both Owed rows
   - id: issued-document-page
-    title: The issued document is the page: its PDF beside a status line and facts, state before the pages (MUT-1589, epic MUT-1584)
+    title: "The issued document is the page: its PDF beside a status line and facts, state before the pages (MUT-1589, epic MUT-1584)"
     tier: secondary
     tickets: [MUT-1589, MUT-1610]
     # Behind the DOCUMENT_ACTIONS switch. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
@@ -536,7 +536,7 @@ features:
       - The chips read Credit note, Paid and Cancelled, and only Sent or Shared shows under Delivery
       - The rail comes first and the PDF below it
   - id: issued-actions-bar
-    title: The issued document's bar: the main button follows the state and the Actions menu holds the rest (MUT-1590, epic MUT-1584)
+    title: "The issued document's bar: the main button follows the state and the Actions menu holds the rest (MUT-1590, epic MUT-1584)"
     tier: secondary
     tickets: [MUT-1590]
     # Behind the DOCUMENT_ACTIONS switch. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
@@ -570,3 +570,18 @@ features:
       - The drawer opens with what is owed in the amount; saving closes it and the status line reads Partly paid, then Paid
       - A toast names the receipt with Show, which opens it
       - The payment request gets the invoice-receipt that refers to it
+  - id: settings-elsewhere-info
+    title: The (i) beside «I issue my invoices in another program» in Invoices settings opens one line and closes it (MUT-1578)
+    tier: secondary
+    tickets: [MUT-1578]
+    paths:
+      - src/hosted/pages/invoicing/IssuesElsewhereSection.tsx
+      - src/hosted/components/ElsewhereSwitchRow.tsx
+      - src/hosted/components/InfoToggleHint.tsx
+    steps:
+      - Open the profile chip's sheet › Invoicing
+      - Tap the (i) beside the switch
+      - Tap it again
+    expect:
+      - The line shows, then hides
+      - The switch is unchanged

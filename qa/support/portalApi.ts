@@ -528,6 +528,8 @@ export interface FakeApiSeed {
   bills?: StubBill[];
   /** MUT-1472: the profile's cards and bank accounts (last 4 digits only); none when absent. */
   paymentAccounts?: StubPaymentAccount[];
+  /** MUT-1578 (BUSINESS_DETAILS on, ADR-488): `/v1/me` names `business_details`; payment accounts carry the transfer fields and the print mark. */
+  businessDetails?: boolean;
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
   vatPeriod?: StubVatPeriod;
   /**
@@ -622,6 +624,8 @@ export interface FakeApiSeed {
   periodDownloads?: boolean;
   /** MUT-646: issuing on for every business profile (the invoicing setup answers); off, every issuing call is 404. */
   invoicing?: boolean | 'ready' | 'details';
+  /** MUT-1578: the issuer's old free-text bank box (`bankDetails`), which Business details offers to review; null when absent. */
+  issuerBankDetails?: string;
   /**
    * MUT-676 (ADR-344): the Get started state. `steps` are the ones that apply, in the server's order; `done` are those
    * finished (the invoicing step is not listed here: it follows the invoicing setup the person actually finishes);
@@ -1146,10 +1150,13 @@ export class FakeApi {
   private readonly billsFake: FakeBills;
   /** MUT-1472: the profile's payment accounts. */
   private readonly accounts: Required<StubPaymentAccount>[];
+  private readonly businessDetails: boolean;
+  private readonly issuerBankDetails: string | null;
 
   constructor(seed: FakeApiSeed) {
     this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
     this.identity = seed.identity ? new IdentityStub(seed.identity) : null;
+    this.businessDetails = seed.businessDetails === true;
     // MUT-1053/1054: a fix moves the library the way the server does: a match files the receipt, a copy leaves, Undo reverses both.
     if (this.booksCheck) {
       const removed = new Map<string, StubLibraryReceipt>();
@@ -1213,7 +1220,7 @@ export class FakeApi {
     this.termsAccepted = seed.termsAccepted ?? true;
     this.closure = seed.closure ?? null;
     this.libraryReceipts = seed.receipts ? [...seed.receipts] : null;
-    this.accounts = (seed.paymentAccounts ?? []).map((a) => ({ bankCode: null, isDefault: false, archived: false, ...a }));
+    this.accounts = (seed.paymentAccounts ?? []).map((a) => ({ bankCode: null, isDefault: false, archived: false, onDocuments: false, bankName: null, branchCode: null, accountNumber: null, holderName: null, iban: null, ...a }));
     this.billsFake = new FakeBills(seed.bills ?? [], {
       today: this.today,
       postExpense: (x) => {
@@ -1242,6 +1249,7 @@ export class FakeApi {
     this.accountants = seed.accountants ? new Map(Object.entries(seed.accountants).map(([id, grants]) => [id, [...grants]])) : null;
     this.periodDownloads = seed.periodDownloads ?? false;
     this.issuing = seed.invoicing ? new Map() : null;
+    this.issuerBankDetails = seed.issuerBankDetails ?? null;
     this.invoicingReady = seed.invoicing === 'ready';
     this.invoicingDetailsOnly = seed.invoicing === 'details';
     this.usageAnswer = seed.usageConsent ? (seed.usageConsent.choice ? { version: seed.usageConsent.version ?? 2, choice: seed.usageConsent.choice, source: seed.usageConsent.source ?? 'prompt' } : null) : { version: 2, choice: 'no', source: 'prompt' };
@@ -1446,7 +1454,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : [])] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
@@ -2604,10 +2612,10 @@ export class FakeApi {
     if (!state) {
       state = { issuer: null, logo: profile.stub.hasLogo ? { type: 'image/png', bytes: PNG_1PX } : null, introSeen: false, numbering: false, defaults: false, starts: {}, docs: [], owed: new Map(), external: [] };
       if (this.invoicingReady) {
-        state.issuer = { ...ISSUER_DEFAULTS, offerAfterSave: this.offerAfterSave, legalName: 'Nour Studio Ltd.', vatId: '516123452', dealerType: 'COMPANY', address: '12 Hermon St', city: 'Nazareth', phone: null, email: null, website: null, version: 1 };
+        state.issuer = { ...ISSUER_DEFAULTS, bankDetails: this.issuerBankDetails, offerAfterSave: this.offerAfterSave, legalName: 'Nour Studio Ltd.', vatId: '516123452', dealerType: 'COMPANY', address: '12 Hermon St', city: 'Nazareth', phone: null, email: null, website: null, version: 1 };
         Object.assign(state, { introSeen: true, numbering: true, defaults: true });
       } else if (this.invoicingDetailsOnly) {
-        state.issuer = { ...ISSUER_DEFAULTS, offerAfterSave: this.offerAfterSave, legalName: 'Nour Studio Ltd.', vatId: '516123452', dealerType: 'COMPANY', address: '12 Hermon St', city: 'Nazareth', phone: null, email: null, website: null, version: 1 };
+        state.issuer = { ...ISSUER_DEFAULTS, bankDetails: this.issuerBankDetails, offerAfterSave: this.offerAfterSave, legalName: 'Nour Studio Ltd.', vatId: '516123452', dealerType: 'COMPANY', address: '12 Hermon St', city: 'Nazareth', phone: null, email: null, website: null, version: 1 };
         state.introSeen = true;
       }
       this.issuing.set(profileId!, state);
@@ -3065,9 +3073,12 @@ export class FakeApi {
   private profileAnswer(e: Logged, id?: string, sub?: string, subId?: string) {
     const state = this.profiles.find((p) => p.stub.id === id);
     if (e.method === 'POST' && !id) {
-      const body = e.body as { name: string; type: 'BUSINESS' | 'PERSONAL'; defaultCurrency?: Currency; issuesInvoicesElsewhere?: boolean };
+      const body = e.body as { name: string; type: 'BUSINESS' | 'PERSONAL'; defaultCurrency?: Currency; issuesInvoicesElsewhere?: boolean; customersPayByTransfer?: boolean | null; transferAccount?: { bankCode?: string | null; bankName?: string | null; branchCode?: string | null; accountNumber?: string | null; holderName?: string | null; iban?: string | null } };
       // MUT-1296: as the server, true needs a Business profile (422 there; the portal never sends it otherwise).
-      const stub: StubProfile = { id: this.nextId(0x7), name: body.name, type: body.type, owned: true, writerOfRecord: null, ...(body.type === 'BUSINESS' && body.issuesInvoicesElsewhere ? { issuesInvoicesElsewhere: true } : {}) };
+      const stub: StubProfile = { id: this.nextId(0x7), name: body.name, type: body.type, owned: true, writerOfRecord: null, ...(body.type === 'BUSINESS' && body.issuesInvoicesElsewhere ? { issuesInvoicesElsewhere: true } : {}), ...(this.businessDetails && body.type === 'BUSINESS' ? { customersPayByTransfer: body.customersPayByTransfer ?? null } : {}) };
+      // MUT-1578: the transfer account of a create is its printed BANK account.
+      const transfer = this.businessDetails ? body.transferAccount : undefined;
+      if (transfer?.accountNumber) this.accounts.push({ id: this.nextId(0xa), kind: 'BANK', label: null, tail: transfer.accountNumber.slice(-4), bankCode: transfer.bankCode ?? null, isDefault: true, archived: false, onDocuments: true, bankName: transfer.bankName ?? null, branchCode: transfer.branchCode ?? null, accountNumber: transfer.accountNumber, holderName: transfer.holderName ?? null, iban: transfer.iban ?? null });
       this.profiles.unshift({ stub, defaultCurrency: body.defaultCurrency ?? 'ILS', version: 1 });
       this.identity?.create(stub.id, (e.body as { taxIdentity?: Parameters<IdentityStub['create']>[1] }).taxIdentity);
       return json(this.me().profiles[0], 201);
@@ -3098,13 +3109,13 @@ export class FakeApi {
     }
     if (e.method === 'PATCH') {
       if (e.headers['if-match'] !== String(state.version)) return conflict('VERSION_MISMATCH');
-      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL'; issuesInvoicesElsewhere?: boolean; billTermDays?: number };
+      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL'; issuesInvoicesElsewhere?: boolean; billTermDays?: number; customersPayByTransfer?: boolean | null };
       const typeChanged = body.type !== undefined && body.type !== state.stub.type;
       const nextType = body.type ?? state.stub.type;
       // MUT-1296: only a Business profile issues elsewhere (409 NOT_BUSINESS); leaving Business clears it.
       if (body.issuesInvoicesElsewhere === true && nextType !== 'BUSINESS') return conflict('NOT_BUSINESS');
       const elsewhere = nextType === 'BUSINESS' && (body.issuesInvoicesElsewhere ?? state.stub.issuesInvoicesElsewhere === true);
-      state.stub = { ...state.stub, name: body.name ?? state.stub.name, type: nextType, issuesInvoicesElsewhere: elsewhere, ...(body.billTermDays !== undefined ? { billTermDays: body.billTermDays } : {}) };
+      state.stub = { ...state.stub, name: body.name ?? state.stub.name, type: nextType, issuesInvoicesElsewhere: elsewhere, ...(body.billTermDays !== undefined ? { billTermDays: body.billTermDays } : {}), ...(body.customersPayByTransfer !== undefined ? { customersPayByTransfer: body.customersPayByTransfer } : {}) };
       state.defaultCurrency = body.defaultCurrency ?? state.defaultCurrency;
       state.version += 1;
       const profile = this.me().profiles.find((p) => p.id === id);
@@ -3364,16 +3375,35 @@ export class FakeApi {
   }
 
   private paymentAccountAnswer(e: Logged, id?: string) {
-    const wire = (a: Required<StubPaymentAccount>) => ({ ...a, currency: 'ILS', version: 1, createdAt: STAMP, updatedAt: STAMP });
-    const refuse = (reason: string) => json({ error: { code: 'VALIDATION_FAILED', message: reason, details: { reason } } }, 422);
+    // MUT-1578 (ADR-488): only the account printed on invoices carries its branch, number, holder and IBAN.
+    const wire = (a: Required<StubPaymentAccount>) => ({ ...(this.businessDetails ? a : { ...a, onDocuments: undefined, bankName: undefined, branchCode: undefined, accountNumber: undefined, holderName: undefined, iban: undefined }), currency: 'ILS', version: 1, createdAt: STAMP, updatedAt: STAMP });
+    const refuse = (reason: string, field?: string) => json({ error: { code: 'VALIDATION_FAILED', message: reason, details: { reason, ...(field ? { field } : {}) } } }, 422);
+    type Write = { kind?: 'CARD' | 'BANK'; tail?: string; label?: string | null; bankCode?: string | null; isDefault?: boolean; archived?: boolean; bankName?: string | null; branchCode?: string | null; accountNumber?: string | null; holderName?: string | null; iban?: string | null; onDocuments?: boolean };
+    /** The transfer fields' checks (the server's), or the refusal. */
+    const transferRefusal = (b: Write, target: { tail: string }) => {
+      if (b.branchCode && !/^\d{1,3}$/.test(b.branchCode)) return refuse('BANK_DETAILS_INVALID', 'branchCode');
+      if (b.accountNumber) {
+        if (!/^\d{4,9}$/.test(b.accountNumber)) return refuse('BANK_DETAILS_INVALID', 'accountNumber');
+        if (!b.accountNumber.endsWith(target.tail)) return refuse('TAIL_MISMATCH', 'accountNumber');
+      }
+      return null;
+    };
+    const unprint = () => {
+      for (const a of this.accounts) if (a.onDocuments) Object.assign(a, { onDocuments: false, branchCode: null, accountNumber: null, holderName: null, iban: null });
+    };
     if (!id && e.method === 'GET') return json({ items: this.accounts.filter((a) => !a.archived && (!e.query.get('kind') || a.kind === e.query.get('kind'))).map(wire) });
     if (!id && e.method === 'POST') {
-      const b = e.body as { kind: 'CARD' | 'BANK'; tail: string; label?: string | null; bankCode?: string | null; isDefault?: boolean };
-      if (!/^\d{4}$/.test(b.tail)) return refuse(/^\d{5,}$/.test(b.tail) ? 'LOOKS_LIKE_ACCOUNT_NUMBER' : 'TAIL_INVALID');
+      const b = e.body as Write & { kind: 'CARD' | 'BANK' };
+      const tail = b.tail ?? b.accountNumber?.slice(-4) ?? '';
+      if (!/^\d{4}$/.test(tail)) return refuse(/^\d{5,}$/.test(tail) ? 'LOOKS_LIKE_ACCOUNT_NUMBER' : 'TAIL_INVALID');
       if (/\d{5,}/.test((b.label ?? '').replace(/[\s.-]/g, ''))) return refuse('LOOKS_LIKE_ACCOUNT_NUMBER');
-      if (this.accounts.some((a) => a.kind === b.kind && a.tail === b.tail && !a.archived)) return json({ error: { code: 'CONFLICT', message: 'DUPLICATE_ACCOUNT', details: { reason: 'DUPLICATE_ACCOUNT' } } }, 409);
+      if (this.accounts.some((a) => a.kind === b.kind && a.tail === tail && !a.archived)) return json({ error: { code: 'CONFLICT', message: 'DUPLICATE_ACCOUNT', details: { reason: 'DUPLICATE_ACCOUNT' } } }, 409);
+      const refused = transferRefusal(b, { tail });
+      if (refused) return refused;
       const first = !this.accounts.some((a) => a.kind === b.kind && !a.archived);
-      const made: Required<StubPaymentAccount> = { id: this.nextId(0xa), kind: b.kind, label: b.label ?? null, tail: b.tail, bankCode: b.bankCode ?? null, isDefault: first || b.isDefault === true, archived: false };
+      const printed = b.onDocuments === true;
+      if (printed) unprint();
+      const made: Required<StubPaymentAccount> = { id: this.nextId(0xa), kind: b.kind, label: b.label ?? null, tail, bankCode: b.bankCode ?? null, isDefault: first || b.isDefault === true, archived: false, onDocuments: printed, bankName: b.bankName ?? null, branchCode: printed ? (b.branchCode ?? null) : null, accountNumber: printed ? (b.accountNumber ?? null) : null, holderName: printed ? (b.holderName ?? null) : null, iban: printed ? (b.iban ?? null) : null };
       if (made.isDefault) for (const a of this.accounts) if (a.kind === b.kind) a.isDefault = false;
       this.accounts.push(made);
       return json(wire(made), 201);
@@ -3381,12 +3411,27 @@ export class FakeApi {
     const found = this.accounts.find((a) => a.id === id);
     if (!found) return notFound();
     if (e.method === 'PATCH') {
-      const b = e.body as { label?: string | null; isDefault?: boolean; archived?: boolean };
+      const b = e.body as Write;
+      const refused = transferRefusal(b, found);
+      if (refused) return refused;
       if (b.label !== undefined) found.label = b.label;
+      if (b.bankCode !== undefined) found.bankCode = b.bankCode;
+      if (b.bankName !== undefined) found.bankName = b.bankName;
       if (b.isDefault) for (const a of this.accounts) if (a.kind === found.kind) a.isDefault = a === found;
+      if (b.onDocuments === true) {
+        // ADR-488: the earlier printed account keeps only its last 4 digits.
+        if (!found.onDocuments) unprint();
+        found.onDocuments = true;
+      }
+      if (found.onDocuments) {
+        if (b.branchCode !== undefined) found.branchCode = b.branchCode;
+        if (b.accountNumber !== undefined) found.accountNumber = b.accountNumber;
+        if (b.holderName !== undefined) found.holderName = b.holderName;
+        if (b.iban !== undefined) found.iban = b.iban;
+      }
       if (b.archived !== undefined) {
         found.archived = b.archived;
-        if (b.archived) found.isDefault = false;
+        if (b.archived) Object.assign(found, { isDefault: false, onDocuments: false, branchCode: null, accountNumber: null, holderName: null, iban: null });
       }
       return json(wire(found));
     }
@@ -3690,6 +3735,13 @@ export interface StubPaymentAccount {
   bankCode?: string | null;
   isDefault?: boolean;
   archived?: boolean;
+  /** MUT-1578 (ADR-488): the printed account's details; only the account marked `onDocuments` ever holds a number. */
+  onDocuments?: boolean;
+  bankName?: string | null;
+  branchCode?: string | null;
+  accountNumber?: string | null;
+  holderName?: string | null;
+  iban?: string | null;
 }
 
 export function apiError(status: number, code: string, details: Json = {}): OnceAnswer {

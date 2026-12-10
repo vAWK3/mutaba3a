@@ -10,7 +10,7 @@ export interface BusinessForm {
   city: string;
   postalCode: string;
   country: string;
-  /** MUT-1296: «We issue invoices in another system», off unless chosen. */
+  /** MUT-1296: «I issue my invoices in another program», off unless chosen. */
   issuesElsewhere: boolean;
 }
 
