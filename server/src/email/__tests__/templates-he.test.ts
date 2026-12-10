@@ -101,6 +101,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'paid-trial-welcome': { address: 'receipts@mtb3a.cloud' },
   'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: LINK },
+  'issued-document': { businessName: 'קפה נור', docType: 'TAX_INVOICE', documentNumber: '1042', link: LINK, validDays: 30 },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['שלום סאמר,', 'נא לשלוח את הקבלות של התקופה.'], link: LINK, offLink: LINK },
   'tax-identity-changed': { accountantName: 'Hadi Khatib', profileName: 'Sader Studio', fields: ['incomeTaxTrack', 'withholdingFileNumber'], link: LINK, offLink: LINK },
 };

@@ -7489,6 +7489,7 @@ export const IssuedDeliverySchema = z
     at: z.string().datetime().nullable().openapi({ description: 'When the latest SENT or SHARED copy was produced; null when NOT_SENT' }),
     channel: z.enum(['EMAIL', 'SHARE']).nullable().openapi({ description: 'EMAIL: sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT' }),
     to: z.string().nullable().openapi({ description: 'The address MTB3A sent it to; null for a share and when NOT_SENT' }),
+    emailState: z.enum(['SENT', 'DELIVERED', 'BOUNCED', 'FAILED']).nullable().openapi({ description: 'MUT-1435: what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435.' }),
   })
   .openapi('IssuedDelivery');
 
@@ -7552,6 +7553,25 @@ export const IssuedCopyRequestSchema = z
     z.object({ channel: z.literal('SEND'), recipient: ConsentContactInputSchema, consent: InlineConsentSchema.optional() }),
   ])
   .openapi('IssuedCopyRequest', { description: 'MUT-1184: SEND records a copy handed to a recipient (a partner app on the owner\'s session); it needs a GIVEN consent for that contact or an inline one, else 409 DIGITAL_CONSENT_REQUIRED.' });
+// ---- MUT-1435: send an issued document to a customer by email ----
+export const SendIssuedDocumentRequestSchema = z
+  .object({
+    channel: z.literal('EMAIL'),
+    to: z.string().min(3).max(254),
+    consent: InlineConsentSchema.optional(),
+    saveToCustomer: z.boolean().optional().openapi({ description: 'Store the address on the document\'s customer when it has none; never overwrites.' }),
+  })
+  .strict()
+  .openapi('SendIssuedDocumentRequest');
+export const SentIssuedDocumentSchema = z
+  .object({
+    copyIndex: z.number().int(),
+    to: z.string(),
+    deliveryState: z.enum(['PENDING', 'SENT', 'DELIVERED', 'BOUNCED']).openapi({ description: 'SENT: the mail provider accepted it. DELIVERED and BOUNCED follow from its webhook.' }),
+    sentAt: z.string().datetime(),
+    linkExpiresAt: z.string().datetime(),
+  })
+  .openapi('SentIssuedDocument');
 export const IssuingGapsSchema = z
   .object({ types: z.array(z.object({ docType: IssuedDocTypeSchema, start: z.number().int(), last: z.number().int(), missing: z.array(z.number().int()) })) })
   .openapi('IssuingGaps');

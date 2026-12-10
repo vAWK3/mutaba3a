@@ -24,10 +24,14 @@ import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, type IssuedDocType } from '../issuin
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { stateOf } from '../issuing/settlement.js';
 import { deliveryOf } from '../issuing/delivery.js';
+import { checkDocumentLink, documentLinkUrl, DOCUMENT_LINK_TTL_DAYS, linkExpiryOf } from '../issuing/send.js';
+import { isPlainAddress, type Mailer } from '../email/ports.js';
+import type { RateLimiter } from '../rate-limit.js';
 import { assertIssuablePaymentMethod } from '../issuing/payment-method.js';
 import { formatMoney, type Currency } from '../money.js';
 import { creditCap } from '../issuing/credit-split.js';
 import { registerDocumentsDueRoutes } from './documents-due.js';
+import { usageEvent } from '../usage/event.js';
 import { consentInputOf, contactOf, registerDocumentConsentRoutes } from './document-consents.js';
 import { rulesFor } from '../issuing/rules.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
@@ -40,6 +44,8 @@ import {
   ErrorEnvelopeSchema,
   IssueDocumentRequestSchema,
   IssuedCopyRequestSchema,
+  SendIssuedDocumentRequestSchema,
+  SentIssuedDocumentSchema,
   IssuedDocTypeParamSchema,
   IssuedDocumentIdParamSchema,
   IssuedDocumentPageSchema,
@@ -354,7 +360,21 @@ export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, a
   return organization;
 }
 
-export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false): OpenAPIHono<AppEnv> {
+/**
+ * MUT-1435 (epic MUT-1400): what sending an issued document by email needs; hosted only (the signed-out portal has no mailer).
+ * `enabled` is DOCUMENT_SEND: off, the send route answers the switched-off 404 and the link route still serves links already mailed.
+ */
+export interface DocumentSendDeps {
+  enabled: boolean;
+  mailer: Mailer;
+  /** The session pepper: signs the links. */
+  pepper: string;
+  /** The origin the link is built on (the portal's, where /v1 is served). Null: sending answers 503 MAILER_NOT_CONFIGURED. */
+  linkOrigin: string | null;
+  limiter: RateLimiter;
+}
+
+export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   const issuingProfile = (c: Context<AppEnv>, access: IssuingAccess) => issuingProfileOf(store, c, access);
@@ -1376,6 +1396,111 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         }
         if (!copy) throw new ApiError('NOT_FOUND', 'No such document');
         const bytes = await producedPdf(c, doc, copy.copyIndex);
+        return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
+      },
+    );
+
+    // MUT-1435: send an issued document to a customer by email, as a link to its PDF (no attachment).
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: '/v1/issued-documents/{documentId}/send',
+        tags: ['Issuing'],
+        summary: 'Send an issued document to a customer by email',
+        description:
+          'MUT-1435 (flag DOCUMENT_SEND). Records a SEND copy (the first copy ever produced is the original) covered by the address\'s digital-document consent (MUT-1184): none on record and none inline is 409 DIGITAL_CONSENT_REQUIRED, and nothing is recorded or sent. The mail is in the document\'s language, replies go to the issuer\'s address, the subject names the document and the business and never an amount, and it carries a signed link to the PDF that works for 30 days. A mail the provider did not take leaves the copy recorded as FAILED and answers 502 SEND_FAILED; the same Idempotency-Key sends again, and sends once when it already went out. `saveToCustomer` stores the address on the customer only when it has none. 60 sends an hour per profile. Owners and bookkeepers who may issue; accountants get 403. Metered as DOCUMENT_SENT_EMAIL (no cap). Additive since 1.347.0-mut1435.',
+        security: PERSON_OR_MALAFAT,
+        middleware: [requireScope('issuing:write')] as const,
+        request: { headers: IdempotencyHeaderSchema, params: IssuedDocumentIdParamSchema, body: jsonBody(SendIssuedDocumentRequestSchema) },
+        responses: {
+          200: json('Sent', SentIssuedDocumentSchema),
+          ...notFoundResponse,
+          409: { description: 'DIGITAL_CONSENT_REQUIRED', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+          ...validationResponse,
+          502: { description: 'SEND_FAILED: the mail provider did not take it; the copy is recorded as FAILED', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+          503: { description: 'MAILER_NOT_CONFIGURED, or the signing outage as on the copy route', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+          ...errorResponses,
+        },
+      }),
+      async (c) => {
+        const organization = await issuingProfile(c, 'issue');
+        if (!send?.enabled) throw new ApiError('NOT_FOUND', 'Not found');
+        const { user } = sessionAuth(c);
+        const { documentId } = c.req.valid('param');
+        const body = c.req.valid('json');
+        const key = c.req.valid('header')['idempotency-key'];
+        const now = c.get('now')();
+        const doc = await store.issuing.getById(organization.id, documentId);
+        if (!doc) throw new ApiError('NOT_FOUND', 'No such document');
+        if (!send.linkOrigin) throw new ApiError('MAILER_NOT_CONFIGURED', 'Sending documents is not configured on this server');
+        // A server that can't sign records no copy (as the copy route).
+        signer();
+        const budget = await send.limiter.check(`document-send:${organization.id}`, now);
+        if (!budget.allowed) {
+          c.header('Retry-After', String(budget.retryAfterSeconds));
+          throw new ApiError('RATE_LIMITED', 'Too many documents sent; try again later', { retryAfterSeconds: budget.retryAfterSeconds });
+        }
+        const contact = await contactOf(store, organization.id, { email: body.to });
+        const consent = body.consent ? consentInputOf(body.consent, contact, { state: 'GIVEN', customerId: doc.customerId ?? null, userId: user.id, requestKey: `send:${createHash('sha256').update(key).digest('hex').slice(0, 40)}` }, now) : null;
+        const sent = await store.issuing.recordSend(organization.id, documentId, { producedByUserId: user.id, requestKey: key, contactKind: 'EMAIL', recipient: contact.contact, consent }, now);
+        if (!sent) throw new ApiError('NOT_FOUND', 'No such document');
+        if (sent.kind === 'consent_required') throw new ApiError('DIGITAL_CONSENT_REQUIRED', 'This address has not agreed to receive documents digitally', { contactKind: 'EMAIL' });
+        const expiresAt = linkExpiryOf(now);
+        const answer = (state: 'PENDING' | 'SENT' | 'DELIVERED' | 'BOUNCED', at: Date) => c.json({ copyIndex: sent.copyIndex, to: contact.contact, deliveryState: state, sentAt: at.toISOString(), linkExpiresAt: new Date(expiresAt * 1000).toISOString() }, 200);
+        const before = await store.issuing.deliveryOf(organization.id, documentId, sent.copyIndex);
+        // The same key again, and it already went out: nothing is sent twice.
+        if (sent.replayed && before && before.state !== 'FAILED') return answer(before.state, before.updatedAt);
+        // The original is signed and kept before any link points at it.
+        await producedPdf(c, doc, sent.copyIndex);
+        const attempt = (before?.attempts ?? 0) + 1;
+        const issuerEmail = typeof doc.issuer.email === 'string' && isPlainAddress(doc.issuer.email) ? doc.issuer.email : null;
+        const link = documentLinkUrl(send.linkOrigin, send.pepper, { organizationId: organization.id, documentId, copyIndex: sent.copyIndex, expiresAt });
+        const result = await send.mailer.send({
+          to: contact.contact,
+          template: 'issued-document',
+          locale: doc.language === 'ar' || doc.language === 'en' ? doc.language : 'he',
+          vars: { businessName: String(doc.issuer.legalName ?? ''), docType: doc.docType, documentNumber: documentNumberLabel(doc.docType, doc.number), link, validDays: DOCUMENT_LINK_TTL_DAYS },
+          idempotencyKey: `issued-document:${documentId}:${sent.copyIndex}:${attempt}`,
+          ...(issuerEmail ? { replyTo: issuerEmail } : {}),
+        });
+        if (result.status !== 'sent' && result.status !== 'duplicate') {
+          await store.issuing.saveDelivery(organization.id, documentId, sent.copyIndex, { state: 'FAILED', retry: Boolean(before) }, now);
+          throw new ApiError('SEND_FAILED', 'The email could not be sent', { reason: result.status === 'failed' ? result.reason : result.status });
+        }
+        await store.issuing.saveDelivery(organization.id, documentId, sent.copyIndex, { state: 'SENT', ...(result.status === 'sent' ? { providerMessageId: result.id } : {}), retry: Boolean(before) }, now);
+        if (body.saveToCustomer && doc.customerId) {
+          const customer = await store.customers.getById(organization.id, doc.customerId);
+          if (customer && !customer.email) await store.customers.update(organization.id, customer.id, customer.version, { email: contact.contact }, now);
+        }
+        if (metering) await store.usage.record(usageEvent(await requestUsage(store, c, organization)(), { kind: 'DOCUMENT_SENT_EMAIL', detail: null, entityKey: `document-sent:${documentId}:${sent.copyIndex}`, organizationId: organization.id }, now), null);
+        await audit(c, 'issued_document.sent', 'issued_document', documentId, { channel: 'EMAIL', contactKind: 'EMAIL', copyIndex: sent.copyIndex });
+        return answer('SENT', now);
+      },
+    );
+
+    // MUT-1435: the link in the mail. Public: the signature is the credential. It serves the copy that was sent (the original
+    // for the first, a signed copy otherwise), and answers one calm 404 for anything it does not know.
+    app.openapi(
+      createRoute({
+        method: 'get',
+        path: '/v1/document-links/{organizationId}/{documentId}/{copyIndex}/{expires}/{signature}',
+        tags: ['Issuing'],
+        summary: 'A document a business sent: its PDF',
+        description: 'MUT-1435. Public; the signed path is the credential and works until its expiry (30 days from the send). An unknown, forged or expired link is 404. Additive since 1.347.0-mut1435.',
+        security: [],
+        request: { params: z.object({ organizationId: z.string().uuid(), documentId: z.string().uuid(), copyIndex: z.coerce.number().int().min(0), expires: z.coerce.number().int().min(0), signature: z.string().min(8).max(64) }) },
+        responses: { 200: pdfResponse, ...notFoundResponse, ...signingResponse },
+      }),
+      async (c) => {
+        const p = c.req.valid('param');
+        const gone = () => new ApiError('NOT_FOUND', 'This link is no longer active', { reason: 'DOCUMENT_LINK_UNAVAILABLE' });
+        const now = c.get('now')();
+        if (!send || checkDocumentLink(send.pepper, { organizationId: p.organizationId, documentId: p.documentId, copyIndex: p.copyIndex, expiresAt: p.expires }, p.signature, now) !== 'ok') throw gone();
+        const doc = await store.issuing.getById(p.organizationId, p.documentId);
+        const delivery = await store.issuing.deliveryOf(p.organizationId, p.documentId, p.copyIndex);
+        if (!doc || !delivery) throw gone();
+        const keeper = await store.issuing.originalCopyIndex(doc.organizationId, doc.id);
+        const bytes = keeper === p.copyIndex ? (await store.issuing.getOriginalPdf(doc.organizationId, doc.id))!.bytes : await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(doc.organizationId, doc), cancelledAs: await cancelledAsOf(doc.organizationId, doc) }));
         return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
       },
     );

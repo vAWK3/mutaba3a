@@ -131,6 +131,7 @@ export const PURGE_PROFILE_TABLES_EXEMPT: Readonly<Record<string, string>> = {
   issued_documents: 'kept 7 years from each document\'s date: legal records, INSERT-only (MUT-644)',
   issued_document_lines: 'kept 7 years from each document\'s date: legal records, INSERT-only (MUT-644)',
   issued_document_copies: 'kept 7 years from each document\'s date: legal records, INSERT-only (MUT-644)',
+  issued_document_deliveries: 'kept 7 years from each document\'s date: the delivery state of a copy MTB3A emailed (MUT-1435, MUT-644)',
   issued_document_cancellations: 'kept 7 years from each document\'s date: a payment request\'s cancellation, INSERT-only (MUT-662, MUT-644)',
   issued_cancellation_counters: 'kept 7 years, until its last document goes: numbering of the retained cancellations (MUT-662, MUT-644)',
   issuer_logos: 'kept 7 years, until its last document goes: the logo each retained document prints (MUT-646, MUT-644)',
@@ -150,6 +151,7 @@ export const PURGE_PROFILE_TABLES_EXEMPT: Readonly<Record<string, string>> = {
 export const RETAINED_ISSUING_DOCUMENT_TABLES = [
   ['issued_document_lines', 'documentId'],
   ['issued_document_copies', 'documentId'],
+  ['issued_document_deliveries', 'documentId'],
   ['issued_document_originals', 'documentId'],
   ['issued_document_cancellations', 'documentId'],
   ['issued_documents', 'id'],
