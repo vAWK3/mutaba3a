@@ -21,6 +21,8 @@ export type IssuedStateFilter = (typeof ISSUED_STATE_FILTERS)[number];
 export interface StatusRow {
   settlement: Settlement | null;
   overdue: boolean;
+  /** MUT-1635: what is still owed (searched as an amount); null where the document has none. */
+  outstandingMinor?: bigint | null;
   delivery: DeliveryState;
 }
 
