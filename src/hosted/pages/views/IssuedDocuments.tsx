@@ -9,6 +9,7 @@ import { ApiError, api, type Currency, type HostedProfile, type IssuedDocType, t
 import { useDocumentsDue } from '../../data/documentsDueQueries';
 import { LEDGER_PERIODS, type DocumentsListSearch, type LedgerPeriod } from '../../data/filters';
 import { IssuedDocumentsTable } from './IssuedDocumentsTable';
+import { lastDocumentsList } from '../../data/documentsListMemory';
 import { periodRange } from '../../data/statementQueries';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
 import { RecordPaymentDrawer } from '../../components/RecordPaymentDrawer';
@@ -155,6 +156,7 @@ export function IssuedDocumentsPage({ profile, customerId, search, setSearch }: 
         onIssue={writable && !elsewhere ? () => setDrawer(customerId ? { customerId } : {}) : undefined}
         emptyExtra={!elsewhere ? <GuideButton guide="issue-first-invoice" label={t('hosted.issue.guide')} /> : undefined}
         docHref={(doc) => `/p/${profile.id}/documents/issued/${doc.id}`}
+        renderDocument={(id) => <IssuedDocumentPage key={id} profile={profile} documentId={id} justIssued={false} embedded />}
       />
       {drawer && (
         <IssueDocumentDrawer
@@ -189,7 +191,7 @@ function rememberSendAfterIssue(documentId: string): void {
 }
 
 /** One issued document: the PDF, what's still owed, and what can follow it. It never changes. */
-export function IssuedDocumentPage({ profile, documentId, justIssued }: { profile: HostedProfile; documentId: string; justIssued: boolean }) {
+export function IssuedDocumentPage({ profile, documentId, justIssued, embedded = false }: { profile: HostedProfile; documentId: string; justIssued: boolean; /** In the list's panel: no back link (the panel closes). */ embedded?: boolean }) {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const doc = useIssuedDocument(profile.id, documentId);
@@ -339,16 +341,18 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
     };
     const chipLabel = status.chip.key === 'OVERDUE' ? t('hosted.issue.state.overdueMany', { days: String(status.chip.days) }) : t(`hosted.issue.state.${status.chip.key}`);
     return (
-      <article className="hp-issued-doc-page hp-issued-doc-b" aria-labelledby="hp-issued-doc-title">
+      <article className={`hp-issued-doc-page hp-issued-doc-b${embedded ? ' hp-issued-doc-embedded' : ''}`} aria-labelledby="hp-issued-doc-title">
         <IssuedDocumentLayout
           rail={
             <>
-              <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ view: 'documents' }}>
-                <span className="hp-sharing-back-arrow" aria-hidden="true">
-                  ‹
-                </span>{' '}
-                {t('hosted.issue.backToList')}
-              </Link>
+              {!embedded && (
+                <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ ...lastDocumentsList(profile.id), view: 'documents' } as never}>
+                  <span className="hp-sharing-back-arrow" aria-hidden="true">
+                    ‹
+                  </span>{' '}
+                  {t('hosted.issue.backToList')}
+                </Link>
+              )}
               {justIssued && (
                 <div className="hp-issued-moment" role="status" data-testid="issued-moment">
                   <DocIssuedArt />
@@ -527,12 +531,14 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
 
   return (
     <article className="hp-issued-doc-page" aria-labelledby="hp-issued-doc-title">
-      <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ view: 'documents' }}>
-        <span className="hp-sharing-back-arrow" aria-hidden="true">
-          ‹
-        </span>{' '}
-        {t('hosted.issue.backToList')}
-      </Link>
+      {!embedded && (
+        <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ ...lastDocumentsList(profile.id), view: 'documents' } as never}>
+          <span className="hp-sharing-back-arrow" aria-hidden="true">
+            ‹
+          </span>{' '}
+          {t('hosted.issue.backToList')}
+        </Link>
+      )}
       {justIssued && (
         <div className="hp-issued-moment" role="status" data-testid="issued-moment">
           <DocIssuedArt />

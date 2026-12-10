@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import { Drawer } from '../../components/Drawer';
+import { rememberDocumentsList } from '../../data/documentsListMemory';
 import { useLanguage } from '../../../lib/i18n/core';
 import { ApiError, type Currency, type HostedProfile, type IssuedDocumentListItem, type IssuedDocumentsQuery } from '../../api/client';
 import { trackDocumentsList } from '../../analytics/portalAnalytics';
@@ -38,8 +40,10 @@ export interface IssuedDocumentsTableProps {
   onIssue?: (() => void) | undefined;
   /** Where the empty profile's guide goes. */
   emptyExtra?: React.ReactNode;
-  /** Opens a document: a link by default. */
+  /** Opens a document: its deep link (a new tab, a pasted link). */
   docHref: (doc: IssuedDocumentListItem) => string;
+  /** MUT-1593: the document's own view, shown in the panel over the list (the same component as the deep-link page). */
+  renderDocument?: ((documentId: string) => React.ReactNode) | undefined;
 }
 
 const customerName = (doc: IssuedDocumentListItem) => (typeof doc.customer.name === 'string' ? doc.customer.name : '');
@@ -53,7 +57,7 @@ const monthName = (value: string, language: Parameters<typeof getLocale>[0]) => 
 const flipSort = (current: DocSort, desc: DocSort, asc: DocSort): DocSort => (current === desc ? asc : desc);
 const ariaSort = (current: DocSort, desc: DocSort, asc: DocSort): 'ascending' | 'descending' | 'none' => (current === desc ? 'descending' : current === asc ? 'ascending' : 'none');
 
-export function IssuedDocumentsTable({ profile, customerId, base, search, change, canSend, onIssue, emptyExtra, docHref }: IssuedDocumentsTableProps) {
+export function IssuedDocumentsTable({ profile, customerId, base, search, change, canSend, onIssue, emptyExtra, docHref, renderDocument }: IssuedDocumentsTableProps) {
   const { t, language } = useLanguage();
   const online = useOnline();
   const today = useMemo(() => todayInZone(profile.timezone), [profile.timezone]);
@@ -61,6 +65,42 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
   const list = useIssuedDocumentList(profile.id, query);
   const counts = useIssuedDocumentCounts(profile.id, countFiltersOf(query));
   const rows = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
+  const navigate = useNavigate();
+  const router = useRouter();
+  // MUT-1593: the open document is the URL's `doc`; opening pushes a history entry, so Back closes it.
+  const docId = search.doc;
+  const openedHere = useRef(false);
+  const goDoc = (id: string | undefined, replace: boolean) => void navigate({ to: '.', search: ((prev: Record<string, unknown>) => ({ ...prev, doc: id })) as never, replace });
+  const openDoc = (id: string) => {
+    openedHere.current = true;
+    goDoc(id, false);
+  };
+  const closeDoc = () => {
+    const id = docId;
+    if (openedHere.current) {
+      openedHere.current = false;
+      router.history.back();
+    } else goDoc(undefined, true);
+    if (id) window.setTimeout(() => document.querySelector<HTMLElement>(`[data-doc-id="${id}"]`)?.focus(), 0);
+  };
+  const at = docId ? rows.findIndex((row) => row.id === docId) : -1;
+  const neighbour = (step: -1 | 1) => (at >= 0 ? rows[at + step] : undefined);
+  // MUT-1593 AC7: once per open (not per previous/next), never carrying a number or a client.
+  const openedType = at >= 0 ? rows[at]!.docType.toLowerCase() : null;
+  const trackedOpen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!docId) {
+      trackedOpen.current = null;
+      return;
+    }
+    if (trackedOpen.current === null && openedType) {
+      trackedOpen.current = docId;
+      trackDocumentsList('document_preview_opened', { doc_type: openedType, from: customerId ? 'client' : 'income' });
+    }
+  }, [docId, openedType, customerId]);
+  // The deep-link page's back link returns to this list with its filters.
+  const rememberKey = JSON.stringify({ ...search, doc: undefined });
+  useEffect(() => rememberDocumentsList(profile.id, JSON.parse(rememberKey) as Record<string, unknown>), [profile.id, rememberKey]);
   const narrowed = Boolean(search.state || search.notSent || search.q || search.month);
 
   // MUT-1594 AC7: which controls are on (never a term or a month), once the person stops changing them; never on first load.
@@ -158,9 +198,9 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
                 const status = statusOf(doc, today);
                 const delivery = deliveryOf(doc, canSend);
                 return (
-                  <tr key={doc.id} data-testid="issued-row">
+                  <tr key={doc.id} className="hp-issued-row" tabIndex={-1} data-doc-id={doc.id} aria-selected={doc.id === docId} data-testid="issued-row" onClick={renderDocument ? (e) => { if (!(e.target as HTMLElement).closest('a,button,input,select')) openDoc(doc.id); } : undefined}>
                     <td>
-                      <Link className="hp-link hp-issued-doc" to={docHref(doc)}>
+                      <Link className="hp-link hp-issued-doc" to={docHref(doc)} onClick={renderDocument ? (e) => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); openDoc(doc.id); } } : undefined}>
                         <DocTypeIcon type={doc.docType} />
                         {`${t(`hosted.issue.types.${doc.docType}`)} ${doc.displayNumber ?? doc.number}`}
                       </Link>
@@ -189,6 +229,34 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
             </Button>
           )}
         </>
+      )}
+    {docId && renderDocument && (
+        <Drawer title={at >= 0 ? `${t(`hosted.issue.types.${rows[at]!.docType}`)} ${rows[at]!.displayNumber ?? rows[at]!.number}` : t('hosted.issue.listTitle')} onClose={closeDoc} closeLabel={t('hosted.issue.list.panel.close')} size="document">
+          <div
+            data-testid="issued-panel"
+            onKeyDown={(e) => {
+              const target = e.target as HTMLElement;
+              if (target.closest('input,textarea,select,[contenteditable="true"]')) return;
+              const next = e.key === 'ArrowDown' ? neighbour(1) : e.key === 'ArrowUp' ? neighbour(-1) : undefined;
+              if (next) {
+                e.preventDefault();
+                goDoc(next.id, true);
+              }
+            }}
+          >
+            {at >= 0 && (
+              <div className="hp-issued-panel-nav">
+                <Button variant="secondary" size="sm" disabled={!neighbour(-1)} onClick={() => goDoc(neighbour(-1)!.id, true)} data-testid="issued-panel-prev">
+                  {t('hosted.issue.list.panel.prev')}
+                </Button>
+                <Button variant="secondary" size="sm" disabled={!neighbour(1)} onClick={() => goDoc(neighbour(1)!.id, true)} data-testid="issued-panel-next">
+                  {t('hosted.issue.list.panel.next')}
+                </Button>
+              </div>
+            )}
+            {renderDocument(docId)}
+          </div>
+        </Drawer>
       )}
     </>
   );
