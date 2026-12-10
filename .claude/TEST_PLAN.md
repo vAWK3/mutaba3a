@@ -6192,3 +6192,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Documents list chips (MUT-1594)
 - `src/hosted/pages/views/__tests__/IssuedDocumentsList.test.tsx`: chips and counts, row state and delivery, Not sent only with sending, URL and counts' filters, Show more, empty, no match, error.
+
+## Documents list search, sort, month (MUT-1596)
+- `IssuedDocumentsList.test.tsx` (search with the URL and counts, header and menu sort, month and Clear filters) and `data/__tests__/documentsListSearch.test.ts`.

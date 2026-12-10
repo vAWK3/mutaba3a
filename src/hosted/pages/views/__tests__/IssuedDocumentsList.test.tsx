@@ -90,4 +90,41 @@ describe('Income > Documents list (MUT-1594)', () => {
     expect(await screen.findByTestId('issued-error', {}, { timeout: 10_000 })).toHaveTextContent("Couldn't load documents.");
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   }, 15_000);
+
+  it('searches after a pause, keeps the term in the URL, and counts the same search', async () => {
+    const { stub, router, user } = setup([], () => ok({ items: [doc(1)], nextCursor: null }));
+    const box = await screen.findByPlaceholderText('Search');
+    await user.type(box, '1,250');
+    await waitFor(() => expect(locationOf(router)).toContain('q=1%2C250'));
+    const last = stub.calls.filter((c) => c.url.pathname === '/v1/issued-documents').at(-1)!;
+    expect(last.url.searchParams.get('q')).toBe('1,250');
+    const counted = stub.calls.filter((c) => c.url.pathname === '/v1/issued-documents/counts').at(-1)!;
+    expect(counted.url.searchParams.get('q')).toBe('1,250');
+  });
+
+  it('sorts by the headers and the menu, and the default sort has no key', async () => {
+    const { stub, router, user } = setup([], () => ok({ items: [doc(1)], nextCursor: null }));
+    await user.click(await screen.findByTestId('issued-sort-amount'));
+    await waitFor(() => expect(locationOf(router)).toContain('sort=amount_desc'));
+    expect(screen.getByRole('columnheader', { name: 'Amount' })).toHaveAttribute('aria-sort', 'descending');
+    await user.click(screen.getByTestId('issued-sort-amount'));
+    await waitFor(() => expect(locationOf(router)).toContain('sort=amount_asc'));
+    await user.selectOptions(screen.getByTestId('issued-sort'), 'date_desc');
+    await waitFor(() => expect(locationOf(router)).not.toContain('sort='));
+    const sorted = stub.calls.filter((c) => c.url.pathname === '/v1/issued-documents' && c.url.searchParams.get('sort') === 'amount_asc');
+    expect(sorted.length).toBeGreaterThan(0);
+  });
+
+  it('narrows to a month with from and to, keeps the other filters, and Clear filters keeps the sort', async () => {
+    const { stub, router, user } = setup([], () => ok({ items: [], nextCursor: null }));
+    await user.selectOptions(await screen.findByTestId('issued-month'), screen.getAllByRole('option').find((o) => /20\d\d/.test(o.textContent ?? ''))!.getAttribute('value')!);
+    await waitFor(() => expect(locationOf(router)).toMatch(/month=\d{4}-\d{2}/));
+    const last = stub.calls.filter((c) => c.url.pathname === '/v1/issued-documents').at(-1)!;
+    expect(last.url.searchParams.get('from')).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(last.url.searchParams.get('to')).toMatch(/^\d{4}-\d{2}-(28|29|30|31)$/);
+    await user.selectOptions(screen.getByTestId('issued-sort'), 'amount_asc');
+    await user.click(await screen.findByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(locationOf(router)).not.toContain('month='));
+    expect(locationOf(router)).toContain('sort=amount_asc');
+  });
 });
