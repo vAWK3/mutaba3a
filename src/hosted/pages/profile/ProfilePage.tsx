@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { EmployeesIcon } from '../../../components/icons/generated';
 import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
@@ -140,7 +141,14 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
 function PageRow({ row, work, edited, kept, current, value }: { row: ProfilePageRow; work: HostedProfile; edited: HostedProfile; kept: Record<string, unknown>; current: boolean; value?: string }) {
   const t = useT();
   if (row.kind === 'firm') return <RowNavLink label={t('hosted.profilePage.sections.firm')} to={`/p/${edited.id}/firm`} />;
-  return <RowNavLink label={t(`hosted.profilePage.sections.${row.id}`)} sub={value} to={profilePagePath(work.id, edited.id, row.id)} search={kept} current={current} />;
+  // The Employees row carries Basel's Claude Design icon (MUT-1404); the other sections' rows carry none.
+  const lead =
+    row.id === 'employees' ? (
+      <span className="hp-you-row-icon" aria-hidden="true">
+        <EmployeesIcon size={22} />
+      </span>
+    ) : undefined;
+  return <RowNavLink label={t(`hosted.profilePage.sections.${row.id}`)} sub={value} to={profilePagePath(work.id, edited.id, row.id)} search={kept} current={current} lead={lead} />;
 }
 
 function Pane({ section, edited, search }: { section: ProfileSection; edited: HostedProfile; search: ProfilePageSearch }) {

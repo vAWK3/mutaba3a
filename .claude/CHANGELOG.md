@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Employees icon on the profile page; two suites follow Profiles off You (MUT-1657 follow-up)
+- `employees.svg` (Claude Design, Basel's pick, byte for byte) → `EmployeesIcon` on the profile page's Employees row; inventory row added (multi-part, not RTL-mirrored, tie-shaped nuqta).
+- `MalafatAccountScreens.test.tsx` reads the Members section on the firm's settings page; `MembersPage.test.tsx` reaches Firm through the chip's door and the page.
+
 ## 2026-12-10 — Bookkeepers and accountants keep Business details on the profile page (MUT-1657 fix, Basel's decision)
 - `profilePageRows`: the Business details section shows for any role except a firm submitter on a business profile with `client_identity` on (`businessDetailsOpen`), as the drawer was reachable before; Invoicing stays owner-only. The two TransferGroup role tests are back; `profileSections.test.ts` and `ProfilePageDetails.test.tsx` cover a bookkeeper and an accountant.
 
