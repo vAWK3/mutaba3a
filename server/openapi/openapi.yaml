@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.349.0-mut1490
+  version: 1.350.0-mut1486
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9252,6 +9252,32 @@ components:
         - notes
         - version
         - statementMonth
+    VatPeriodNow:
+      type: object
+      properties:
+        period:
+          type: object
+          nullable: true
+          properties:
+            periodKey:
+              type: string
+            kind:
+              type: string
+              enum:
+                - MONTHLY
+                - BIMONTHLY
+                - YEARLY
+            startDate:
+              type: string
+            endDate:
+              type: string
+          required:
+            - periodKey
+            - kind
+            - startDate
+            - endDate
+      required:
+        - period
     ReceiptWaivedResponse:
       type: object
       properties:
@@ -40158,6 +40184,28 @@ paths:
           required: false
           name: cursor
           in: query
+        - schema:
+            type: string
+            format: uuid
+            description: "MUT-1486: only this supplier's expenses. The counts stay the profile's totals."
+          required: false
+          description: "MUT-1486: only this supplier's expenses. The counts stay the profile's totals."
+          name: vendorId
+          in: query
+        - schema:
+            type: string
+            description: "MUT-1486: only expenses dated on or after this day (YYYY-MM-DD, inclusive)."
+          required: false
+          description: "MUT-1486: only expenses dated on or after this day (YYYY-MM-DD, inclusive)."
+          name: from
+          in: query
+        - schema:
+            type: string
+            description: "MUT-1486: only expenses dated on or before this day (YYYY-MM-DD, inclusive)."
+          required: false
+          description: "MUT-1486: only expenses dated on or before this day (YYYY-MM-DD, inclusive)."
+          name: to
+          in: query
       responses:
         "200":
           description: A page
@@ -40179,6 +40227,40 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expenses/vat-period:
+    get:
+      tags:
+        - Expenses
+      summary: The VAT period the profile files for now, for the Date filter's VAT period preset (MUT-1486)
+      description: "The period that holds today, by the profile's own rhythm: what its accountant or owner chose, else its business type's default (Israel: monthly, 2-monthly or yearly). `period` is null while the profile files no VAT (no rhythm, or none). Before the expenses routes, so `vat-period` is never read as an expense id. 403 ROLE_NOT_PERMITTED for a firm's submitter."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VatPeriodNow"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
           content:
             application/json:
               schema:
@@ -53828,6 +53910,22 @@ paths:
           required: false
           description: Bills due on or before this day (the phone's "due this week")
           name: dueOnOrBefore
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: "MUT-1486: bills due on or after this day (the Date filter, inclusive)."
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: "MUT-1486: bills due on or before this day (inclusive; the same as dueOnOrBefore, which wins when both are sent is not defined: send one)."
+          name: to
           in: query
         - schema:
             type: string

@@ -13032,6 +13032,12 @@ export interface paths {
                 query?: {
                     limit?: number;
                     cursor?: string;
+                    /** @description MUT-1486: only this supplier's expenses. The counts stay the profile's totals. */
+                    vendorId?: string;
+                    /** @description MUT-1486: only expenses dated on or after this day (YYYY-MM-DD, inclusive). */
+                    from?: string;
+                    /** @description MUT-1486: only expenses dated on or before this day (YYYY-MM-DD, inclusive). */
+                    to?: string;
                 };
                 header?: never;
                 path?: never;
@@ -13068,6 +13074,72 @@ export interface paths {
                 };
                 /** @description Validation or idempotency-key failure */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expenses/vat-period": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The VAT period the profile files for now, for the Date filter's VAT period preset (MUT-1486)
+         * @description The period that holds today, by the profile's own rhythm: what its accountant or owner chose, else its business type's default (Israel: monthly, 2-monthly or yearly). `period` is null while the profile files no VAT (no rhythm, or none). Before the expenses routes, so `vat-period` is never read as an expense id. 403 ROLE_NOT_PERMITTED for a firm's submitter.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The period */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VatPeriodNow"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -32719,6 +32791,10 @@ export interface paths {
                     currency?: components["schemas"]["Currency"];
                     /** @description Bills due on or before this day (the phone's "due this week") */
                     dueOnOrBefore?: string;
+                    /** @description MUT-1486: bills due on or after this day (the Date filter, inclusive). */
+                    from?: string;
+                    /** @description MUT-1486: bills due on or before this day (inclusive; the same as dueOnOrBefore, which wins when both are sent is not defined: send one). */
+                    to?: string;
                     /** @description Only OPEN bills due before the profile's today */
                     overdue?: "true";
                 };
@@ -55784,6 +55860,15 @@ export interface components {
             notes: string | null;
             version: number;
             statementMonth: string;
+        };
+        VatPeriodNow: {
+            period: {
+                periodKey: string;
+                /** @enum {string} */
+                kind: "MONTHLY" | "BIMONTHLY" | "YEARLY";
+                startDate: string;
+                endDate: string;
+            } | null;
         };
         ReceiptWaivedResponse: {
             /** Format: uuid */

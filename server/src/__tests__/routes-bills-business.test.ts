@@ -227,3 +227,58 @@ describe('MUT-1448: Needs receipt widens without flooding', () => {
     expect(second.counts).toEqual(first.counts);
   });
 });
+
+describe('MUT-1486: Supplier and Date filters are the server\'s', () => {
+  it('Bills: from and to narrow by due date on the whole list, and a supplier by id', async () => {
+    const { app, as, addBill } = await setup();
+    const a = await addBill({ vendor: 'Alpha Print', dueDate: '2026-11-10' });
+    const b = await addBill({ vendor: 'Beta Paper', dueDate: '2026-12-10' });
+    const c = await addBill({ vendor: 'Alpha Print', dueDate: '2027-01-10' });
+    const ids = async (q: string) => (await read(await app.request(`/v1/bills?${q}`, { headers: as }))).items.map((x: Loose) => x.id).sort();
+    expect(await ids('')).toEqual([a.body.id, b.body.id, c.body.id].sort());
+    expect(await ids('from=2026-12-01&to=2026-12-31')).toEqual([b.body.id]);
+    expect(await ids('from=2026-12-01')).toEqual([b.body.id, c.body.id].sort());
+    expect(await ids('to=2026-11-10')).toEqual([a.body.id]);
+    expect(await ids(`vendorId=${a.body.vendorId}`)).toEqual([a.body.id, c.body.id].sort());
+    expect(await ids(`vendorId=${a.body.vendorId}&from=2026-12-01`)).toEqual([c.body.id]);
+    expect((await app.request('/v1/bills?from=2026-12-31&to=2026-12-01', { headers: as })).status).toBe(422);
+  });
+
+  it('Needs receipt: a supplier and a date range narrow the page, never the totals; rows beyond the first page are found', async () => {
+    const { app, as, addBill } = await setup();
+    const pay = async (billId: string, paidOn: string) =>
+      expect((await app.request('/v1/bill-payments', json({ currency: 'ILS', amount: '585.00', paidOn, method: 'BANK', allocations: [{ billId, amount: '585.00' }] }, { ...as, ...idem() }))).status).toBe(201);
+    const a = await addBill({ vendor: 'Alpha Print' });
+    const b = await addBill({ vendor: 'Beta Paper' });
+    const c = await addBill({ vendor: 'Alpha Print' });
+    await pay(a.body.id, '2026-11-02');
+    await pay(b.body.id, '2026-11-10');
+    await pay(c.body.id, '2026-11-20');
+    const get = async (q: string) => read(await app.request(`/v1/expenses/needs-receipt?${q}`, { headers: as }));
+    const days = (page: Loose) => (page.groups as Loose[]).flatMap((g) => g.items.map((e: Loose) => e.occurredOn as string)).sort();
+    const all = await get('');
+    expect(days(all)).toEqual(['2026-11-02', '2026-11-10', '2026-11-20']);
+    const alpha = await get(`vendorId=${a.body.vendorId}`);
+    expect(days(alpha)).toEqual(['2026-11-02', '2026-11-20']);
+    expect(days(await get('from=2026-11-05&to=2026-11-15'))).toEqual(['2026-11-10']);
+    expect(days(await get(`vendorId=${a.body.vendorId}&from=2026-11-05`))).toEqual(['2026-11-20']);
+    // The totals stay the profile's own, whatever the page is narrowed to.
+    expect(alpha.counts.receipts).toBe(3);
+    // A narrowed page that pages: the first row, then the cursor leads to the rest of the same narrowing.
+    const first = await get(`vendorId=${a.body.vendorId}&limit=1`);
+    expect(days(first)).toEqual(['2026-11-20']);
+    expect(days(await get(`vendorId=${a.body.vendorId}&limit=1&cursor=${first.nextCursor}`))).toEqual(['2026-11-02']);
+    expect((await app.request('/v1/expenses/needs-receipt?from=nope', { headers: as })).status).toBe(422);
+  });
+
+  it('the VAT period: none until the profile has a rhythm, then the one that holds today', async () => {
+    const { app, store, business, as, clock } = await setup();
+    const now = async () => read(await app.request('/v1/expenses/vat-period', { headers: as }));
+    expect((await now()).period).toBeNull();
+    const userId = (await store.organizations.getById(business))!.ownerUserId;
+    await store.vatPeriods.setKind({ organizationId: business, kind: 'BIMONTHLY', userId: userId!, at: clock.now });
+    expect((await now()).period).toMatchObject({ kind: 'BIMONTHLY', startDate: '2026-11-01', endDate: '2026-12-31', periodKey: '2026-B6' });
+    await store.vatPeriods.setKind({ organizationId: business, kind: 'MONTHLY', userId: userId!, at: clock.now });
+    expect((await now()).period).toMatchObject({ kind: 'MONTHLY', startDate: '2026-11-01', endDate: '2026-11-30' });
+  });
+});
