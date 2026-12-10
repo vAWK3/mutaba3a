@@ -5,11 +5,11 @@ import type { HostedProfile, IssuingSetup } from '../../../api/client';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
 /**
- * MUT-1296 (P13–P16, P19): «We issue invoices in another system» on You › Profiles › Invoicing, the page around it
+ * MUT-1296 (P13–P16, P19): «I issue my invoices in another program» on You › Profiles › Invoicing, the page around it
  * while on, the way in when only the invoice inbox serves the profile, and the Arabic page.
  */
 
-const TOGGLE = 'We issue invoices in another system';
+const TOGGLE = 'I issue my invoices in another program';
 const SETUP_PATH = `/p/${ORG_A}/you/invoicing`;
 const SETUP: IssuingSetup = {
   steps: { details: 'done', logo: 'later', defaults: 'done', numbering: 'done', taxAuthority: 'later' },
@@ -153,7 +153,7 @@ describe('MUT-1296: Arabic (P19)', () => {
       'GET /v1/issuer': () => ok(ISSUER),
     });
     renderPortal(SETUP_PATH);
-    expect(await screen.findByRole('switch', { name: 'نُصدر الفواتير في نظام آخر' })).toHaveAttribute('aria-checked', 'true');
+    expect(await screen.findByRole('switch', { name: 'أُصدر فواتيري من برنامج آخر' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('region', { name: 'الفواتير' })).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
   });

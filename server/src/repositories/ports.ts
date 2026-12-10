@@ -9711,6 +9711,13 @@ export interface IncomeInvoiceCounts {
   reading: number;
 }
 
+/** MUT-1489: the To-review copies by direction: a supplier's bill is out, a typed copy in, an untyped one unknown. */
+export interface IncomeInvoiceDirectionCounts {
+  out: number;
+  in: number;
+  unknown: number;
+}
+
 /** A write a person makes on a TO_REVIEW item. `not_reviewable`: it is not To review (any more). */
 export type IncomeInvoiceWriteResult =
   | { kind: 'updated'; record: IncomeInvoiceRecord }
@@ -9815,6 +9822,8 @@ export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
    */
   list(organizationId: string, filter: { status?: IncomeInvoiceStatus | readonly IncomeInvoiceStatus[] }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage>;
   counts(organizationId: string): Promise<IncomeInvoiceCounts>;
+  /** MUT-1489: To-review items by direction, from the effective document type (`edited ?? read`), in one read of three columns. */
+  directionCounts(organizationId: string): Promise<IncomeInvoiceDirectionCounts>;
   /** A person's corrections replace `edited`, only at `expectedVersion` and while TO_REVIEW; the version moves. */
   saveEdited(organizationId: string, id: string, expectedVersion: number, edited: JsonObject, at: Date): Promise<IncomeInvoiceWriteResult>;
   /** TO_REVIEW → DISCARDED; its file goes after `purgeAfter`. The scan stays counted. A second discard answers `updated` again. */

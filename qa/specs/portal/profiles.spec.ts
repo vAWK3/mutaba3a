@@ -855,3 +855,101 @@ test('An existing business profile with no business type gets one Home card; Lat
     expect(api.last('PUT', `/v1/profiles/${SAFA}/tax-identity`)?.body).toEqual({ businessType: 'LICENSED', incomeTaxTrack: 'REGULAR' });
   });
 });
+
+/**
+ * MUT-1578 (ADR-488, BUSINESS_DETAILS on): Business details › Bank transfer, and the transfer question in New profile.
+ * The in-memory API keeps the one printed account's number and clears it when the mark moves.
+ */
+const hapoalim = { id: 'a0000000-0000-4000-8000-0000000000a1', kind: 'BANK' as const, label: null, tail: '4417', bankCode: '12', isDefault: true, onDocuments: true, branchCode: '532', accountNumber: '284417', holderName: 'Safa Garage' };
+const leumi = { id: 'a0000000-0000-4000-8000-0000000000a2', kind: 'BANK' as const, label: null, tail: '4417', bankCode: '10' };
+const transferApi = (extra: ConstructorParameters<typeof FakeApi>[0] = {}, profile: Partial<StubProfile> = { customersPayByTransfer: true }) =>
+  new FakeApi({ profiles: [{ ...office(SAFA, 'Safa Garage'), ...profile }], identity: { [SAFA]: { legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', version: 1 } }, businessDetails: true, ...extra });
+async function openTransfer(page: import('@playwright/test').Page, api: FakeApi) {
+  await api.open(page, `/p/${SAFA}`);
+  await openProfileSheet(page);
+  await youRow(page, 'Business details').click();
+  return page.getByRole('dialog', { name: 'Business details' }).getByRole('region', { name: 'Bank transfer' });
+}
+
+test('Moving the print mark to another account asks its number, says what the old one keeps, and re-orders the rows', { tag: '@portal.profiles.business-details-transfer-edit' }, async ({ page, step }) => {
+  const api = transferApi({ paymentAccounts: [hapoalim, leumi] });
+  let group: Awaited<ReturnType<typeof openTransfer>>;
+  await step('Open Business details: the printed account in full, the other by bank and last 4', async () => {
+    group = await openTransfer(page, api);
+    await expect(group.getByText('532 · 284417')).toBeVisible();
+    await expect(group.getByText('Prints on invoices')).toBeVisible();
+    await expect(group.getByText('••4417')).toBeVisible();
+  });
+  await step('Press Print on invoices on the other account', async () => {
+    await group.getByRole('button', { name: 'Print on invoices' }).click();
+    await expect(group.getByText('Only the last 4 digits of Hapoalim ••4417 will be kept.')).toBeVisible();
+  });
+  await step('Type branch 610 and account 554418: the number must end in 4417', async () => {
+    await group.getByLabel('Branch').fill('610');
+    await group.getByLabel('Account number').fill('554418');
+    await group.getByRole('button', { name: 'Print on invoices' }).last().click();
+    await expect(group.getByText('Must end in 4417')).toBeVisible();
+  });
+  await step('Correct it to 554417 and press Print on invoices', async () => {
+    await group.getByLabel('Account number').fill('554417');
+    await group.getByRole('button', { name: 'Print on invoices' }).last().click();
+    await expect.poll(() => api.calls('PATCH', /^\/v1\/payment-accounts\//).length).toBe(1);
+    expect(api.last('PATCH', /^\/v1\/payment-accounts\//)?.body).toMatchObject({ onDocuments: true, branchCode: '610', accountNumber: '554417' });
+    await expect(group.getByText('610 · 554417')).toBeVisible();
+    await expect(group.getByText('284417')).toHaveCount(0);
+  });
+});
+
+test('Answering No in Business details hides the account rows', { tag: '@portal.profiles.business-details-transfer-no' }, async ({ page, step }) => {
+  const api = transferApi({ paymentAccounts: [hapoalim] });
+  let group: Awaited<ReturnType<typeof openTransfer>>;
+  await step('Open Business details: the printed account shows', async () => {
+    group = await openTransfer(page, api);
+    await expect(group.getByText('532 · 284417')).toBeVisible();
+  });
+  await step('Press No', async () => {
+    await group.getByRole('button', { name: 'No' }).click();
+    await expect.poll(() => api.calls('PATCH', new RegExp(`^/v1/profiles/${SAFA}$`)).length).toBe(1);
+    expect(api.last('PATCH', new RegExp(`^/v1/profiles/${SAFA}$`))?.body).toEqual({ customersPayByTransfer: false });
+    await expect(group.getByText('532 · 284417')).toHaveCount(0);
+    await expect(group.getByRole('button', { name: '+ Add account' })).toHaveCount(0);
+  });
+});
+
+test('A profile with old bank text and no account gets a Review row that prefills the form', { tag: '@portal.profiles.business-details-legacy-review' }, async ({ page, step }) => {
+  const api = transferApi({ invoicing: 'ready', issuerBankDetails: 'Bank Hapoalim 12-532-284417' });
+  let group: Awaited<ReturnType<typeof openTransfer>>;
+  await step('Open Business details: the row names the old text with Review', async () => {
+    group = await openTransfer(page, api);
+    await expect(group.getByText('From invoice settings')).toBeVisible();
+  });
+  await step('Press Review: the bank, branch and number are prefilled', async () => {
+    await group.getByRole('button', { name: 'Review' }).click();
+    await expect(group.getByLabel('Bank', { exact: true })).toHaveValue('12');
+    await expect(group.getByLabel('Branch')).toHaveValue('532');
+    await expect(group.getByLabel('Account number')).toHaveValue('284417');
+  });
+  await step('Press Add: the printed account is created', async () => {
+    await group.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect.poll(() => api.calls('POST', /^\/v1\/payment-accounts$/).length).toBe(1);
+    expect(api.last('POST', /^\/v1\/payment-accounts$/)?.body).toMatchObject({ onDocuments: true, bankCode: '12', accountNumber: '284417' });
+  });
+});
+
+test('A new business profile asks «Do customers pay you by transfer?» and sends the answer with the one create', { tag: '@portal.profiles.create-business-transfer' }, async ({ page, step }) => {
+  const api = transferApi({}, {});
+  let drawer: Awaited<ReturnType<typeof startNewBusiness>>;
+  await step('Open New profile, name it and choose Business', async () => {
+    drawer = await startNewBusiness(page, api);
+    await expect(drawer.getByText('Do customers pay you by transfer?')).toBeVisible();
+  });
+  await step('Answer Yes, pick Hapoalim 12, branch 532, account 284417 and press Create profile', async () => {
+    await drawer.getByRole('radio', { name: 'Yes' }).check();
+    await drawer.getByLabel('Bank', { exact: true }).selectOption('12');
+    await drawer.getByLabel('Branch').fill('532');
+    await drawer.getByLabel('Account number').fill('284417');
+    await drawer.getByRole('button', { name: 'Create profile' }).click();
+    await expect(drawer).toHaveCount(0);
+    expect(api.last('POST', /^\/v1\/profiles$/)?.body).toMatchObject({ type: 'BUSINESS', customersPayByTransfer: true, transferAccount: { bankCode: '12', branchCode: '532', accountNumber: '284417' } });
+  });
+});

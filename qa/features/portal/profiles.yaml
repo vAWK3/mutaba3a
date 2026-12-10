@@ -18,6 +18,16 @@ paths:
   - src/hosted/components/BusinessTypeChoice.tsx
   - src/hosted/components/BusinessTypePrompt.tsx
   - src/hosted/components/BusinessDetailsDrawer.tsx
+  - src/hosted/components/TransferGroup.tsx
+  - src/hosted/components/TransferQuestion.tsx
+  - src/hosted/components/TransferDetailsFields.tsx
+  - src/hosted/components/Unfold.tsx
+  - src/hosted/components/ElsewhereSwitchRow.tsx
+  - src/hosted/components/InfoToggleHint.tsx
+  - src/hosted/data/transferRules.ts
+  - src/hosted/data/useTransferDraft.ts
+  - src/lib/banking/legacyBankText.ts
+  - server/src/payment-accounts/transfer.ts
   - src/hosted/components/BusinessDetailsEntryRow.tsx
   - src/hosted/components/TaxIdentityForm.tsx
   - src/hosted/data/taxIdentityQueries.ts
@@ -392,3 +402,46 @@ features:
       - The card shows the profile's name, the business types and Later
       - The income tax track is asked after a dealer type, and Save sends both
       - The card is gone afterwards, and tax_identity_answered is counted with at prompt
+  - id: business-details-transfer-edit
+    title: Moving the print mark to another bank account asks its number and says the old one keeps only its last 4 (MUT-1578, ADR-488)
+    tier: secondary
+    tickets: [MUT-1578]
+    steps:
+      - Open Business details of a profile with two bank accounts
+      - Press Print on invoices on the other account
+      - Type branch 610 and an account number that does not end in its last 4, then the right one, and press Print on invoices
+    expect:
+      - The printed account shows in full with Prints on invoices; the other shows bank and ••last 4
+      - The line says only the last 4 digits of the old one will be kept; a wrong ending reads "Must end in 4417" and nothing is sent
+      - One PATCH moves the mark; the new account shows in full and the old one shows ••last 4
+  - id: business-details-transfer-no
+    title: Answering No in Business details hides the account rows (MUT-1578)
+    tier: secondary
+    tickets: [MUT-1578]
+    steps:
+      - Open Business details of a profile with a printed account
+      - Press No
+    expect:
+      - PATCH sends customersPayByTransfer false
+      - The account rows and Add account are hidden; the accounts stay stored
+  - id: business-details-legacy-review
+    title: A profile with old bank text and no account gets a Review row that prefills the form (MUT-1578)
+    tier: secondary
+    tickets: [MUT-1578]
+    steps:
+      - Open Business details of a profile whose invoice settings hold old bank text
+      - Press Review, then Add
+    expect:
+      - The row reads "From invoice settings" with Review
+      - The bank, branch and number are prefilled from the text
+      - The printed account is created; the text is not printed
+  - id: create-business-transfer
+    title: A new business profile asks «Do customers pay you by transfer?» (MUT-1578)
+    tier: secondary
+    tickets: [MUT-1578]
+    steps:
+      - Open New profile, name it and choose Business
+      - Answer Yes, pick Hapoalim 12, branch 532, account 284417 and press Create profile
+    expect:
+      - The question shows under the type
+      - One POST carries the answer and the transfer account

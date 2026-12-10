@@ -26276,6 +26276,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything waiting before the books, money in and out, newest first
+         * @description One list over every intake source (receipts, invoice copies, statement reads, your own unsorted entries), each a row with what was read, what it still lacks (`missing`) and which existing review opens it. Nothing here is money until a person confirms it. `direction=UNKNOWN` lists rows that lack their direction. A source the caller or the deployment has closed contributes nothing. 404 while REVIEW_INBOX is off and for an accountant.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page size, 1–200. */
+                    limit?: number;
+                    /** @description Opaque `nextCursor` from the previous page. */
+                    cursor?: string;
+                    /** @description `UNKNOWN` lists the rows whose direction is the thing they lack (`missing` has DIRECTION). */
+                    direction?: components["schemas"]["ReviewDirection"] & unknown;
+                    kind?: components["schemas"]["ReviewKind"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/review/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many items wait To review, in total and by direction
+         * @description One count per source, added: `total`, `unknownDirection` (rows lacking their direction) and `byDirection`. Statement reads count in `total` only: they hold both directions.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewCounts"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -58393,6 +58542,66 @@ export interface components {
         ReopenMonthRequest: {
             month: string;
             reason: string;
+        };
+        ReviewPage: {
+            items: components["schemas"]["ReviewItem"][];
+            nextCursor: string | null;
+        };
+        ReviewItem: {
+            /** @description `<source>:<uuid>`: receipt, invoice, statement or inbox, then the record's id. Opaque to clients except as the key of route and confirm. */
+            id: string;
+            /** @enum {string} */
+            source: "SCAN" | "UPLOAD" | "EMAIL" | "SHARE" | "POS" | "STATEMENT" | "CLAUDE" | "CAPTURE";
+            kind: components["schemas"]["ReviewKind"];
+            direction: components["schemas"]["ReviewDirection"];
+            /**
+             * Format: uuid
+             * @description Null for a person-level item (an unsorted entry): it shows in every profile the person can file in, missing PROFILE.
+             */
+            profileId: string | null;
+            /** @description What was read, each part nullable. Money in minor units of `currency` (ADR-004). */
+            read: {
+                party: string | null;
+                amountMinor: string | null;
+                currency: string | null;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                date: string | null;
+            };
+            /** @enum {string} */
+            readState: "READING" | "READ" | "FAILED";
+            /** @description What the row lacks, in the order it shows it: the first is its one chip. Empty = the row confirms as it is. */
+            missing: ("DIRECTION" | "PROFILE" | "AMOUNT" | "DATE" | "NUMBER" | "PARTY" | "PAID_HOW")[];
+            /** @description Reserved for MUT-1363: another profile of the person holds the same file. Null today. */
+            alsoIn: {
+                profileName: string;
+            } | null;
+            /** @description A statement's or a batch's row count. */
+            rows: number | null;
+            /** @description A statement read's last day; null for the rest. */
+            expiresOn: string | null;
+            /** Format: date-time */
+            arrivedAt: string;
+            /** @description The existing review the client opens for the row. */
+            opens: {
+                /** @enum {string} */
+                kind: "RECEIPT" | "INVOICE_COPY" | "STATEMENT" | "INBOX_ENTRY";
+                /** Format: uuid */
+                id: string;
+            };
+            /** @description The record's version, the If-Match of route and confirm. */
+            version: number;
+        };
+        /** @enum {string} */
+        ReviewKind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "INVOICE_COPY" | "CHEQUE" | "STATEMENT" | "BATCH" | "ENTRY" | "UNKNOWN";
+        /** @enum {string} */
+        ReviewDirection: "IN" | "OUT" | "UNKNOWN";
+        ReviewCounts: {
+            total: number;
+            unknownDirection: number;
+            byDirection: {
+                IN: number;
+                OUT: number;
+            };
         };
         SignupChoiceRequest: {
             /** @enum {string} */

@@ -3,15 +3,24 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-09 — A business profile's line of business, server + portal (MUT-1416, epic MUT-1401, ADR-489, API 1.347.0-mut1416, contract 2.65.0)
+## 2026-12-09 — The business's details in the portal: the (i), the transfer question, Bank transfer in Business details (MUT-1578)
+**Why:** invoices need the business's receiving account (ADR-488), asked once at setup; and the issues-elsewhere switch was not understood. Plan `mut-1580-1578`; copy approved by Basel as drafted (ux.md §5).
+- The switch reads «أُصدر فواتيري من برنامج آخر» with an (i) (`InfoToggleHint`, `ElsewhereSwitchRow`): sign-up, New profile, Invoices settings. Unflagged. Event `issues_elsewhere_info_opened {source}`.
+- Behind `business_details` (`/v1/me` features): sign-up gets a second card «Do customers pay you by transfer?» (Yes opens the account's fields, No, Later) after Your business, skipped when the switch is on; Continue on Your business only moves to it and the one profile create carries `customersPayByTransfer` + `transferAccount`. The same question in New profile (a business). `business_details_answered {pays_by_transfer, source}`.
+- Business details › Bank transfer (`TransferGroup`): the answer, the printed account in full, other accounts as bank + last 4, strict mark move (number ending in its last 4, the old one keeps its last 4, one line, no dialog; `payment_account_print_mark_moved {from: settings}`), add account, legacy free-text Review row (`parseLegacyBankText`), roles by ADR-488 d4. Owners and co-owners write.
+- Reusable: `Unfold`, `InfoToggleHint`, `TransferDetailsFields` (the shared `server/src/banking` checks), `TransferQuestion`, `useTransferDraft`, `transferRules`. Signed-out mode follows `VITE_BUSINESS_DETAILS` (deploy.sh, default false).
+- Analytics contract 2.66.0 (three events, pinned). QA: 10 features and specs (signup-path, profiles, invoicing), the live selfservice API runs with `BUSINESS_DETAILS=true` and the three flows that cross the business step press Later; `qa/features/portal/invoicing.yaml` had unquoted titles with colons (invalid YAML since MUT-1589/1590), quoted.
+- Not here: the accountant's own read of the group (the group is in the owner's Business details drawer only); the guide `invoices-issued-elsewhere` still names the old label.
+- Files: `src/hosted/components/{Unfold,InfoToggleHint,ElsewhereSwitchRow,TransferDetailsFields,TransferQuestion,TransferGroup}.tsx`, `src/hosted/data/{transferRules,useTransferDraft}.ts`, `src/lib/banking/legacyBankText.ts`, `SignupBusinessStep.tsx`, `ProfileCreateDrawer.tsx`, `BusinessDetailsDrawer.tsx`, `IssuesElsewhereSection.tsx`, locales ar/en/he, `hosted.css`, `docs/analytics/events.json`.
+## 2026-12-09 — A business profile's line of business, server + portal (MUT-1416, epic MUT-1401, ADR-489, API 1.348.0-mut1416, contract 2.67.0)
 **Why:** the directives pick the bookkeeping appendix by main activity and the accountant and the ledger's chart template need it; the business type (legal and VAT form) is a different answer.
 - `profile_tax_identities.activity` (`ProfileActivity` SERVICES | LIBERAL_PROFESSION, default SERVICES); migration `20261209240000_mut1416_line_of_business` (additive). Registration field in `fieldChanges`, the owner's changed marker and the owner mail (`activity` label in ar/en/he).
 - `tax-identity/`: `PROFILE_ACTIVITIES`, plan-write, service, schemas; both repositories; the desk's `ClientIdentity.activity`; OpenAPI + `schema.d.ts` regenerated.
 - Period report Summary: a "Line of business" line (`period-pack/rows.ts`, `report.ts`, `columns.ts`), own downloads with CLIENT_IDENTITY on.
-- Portal: `TaxIdentityForm` gets one select "Line of business" (`taxIdentity.activity.*` in ar/en/he, ar/he drafts for the copy pass); `tax_identity_answered` gains `field` (events.json 2.65.0, pinned).
+- Portal: `TaxIdentityForm` gets one select "Line of business" (`taxIdentity.activity.*` in ar/en/he, ar/he drafts for the copy pass); `tax_identity_answered` gains `field` (events.json 2.67.0, pinned).
 - QA: `portal.profiles.business-details-activity` (feature + spec); `qa/support/identityStub.ts` carries it.
 - Tests: `routes-tax-identity-activity.test.ts` (default, owner, accountant, setup, flag, document set pinned), store contract, `report-activity.test.ts`, `BusinessType.test.tsx`, `taxIdentityRules.test.ts`.
-- Re-pin note: MUT-1578 also takes contract 2.65.0 and a minor API bump; whichever merges second renumbers (events.json, the pinned hash, `API_VERSION`).
+- Re-pin note: MUT-1578 also takes contract 2.67.0 and a minor API bump; whichever merges second renumbers (events.json, the pinned hash, `API_VERSION`).
 ## 2026-12-09 — Digital-document consent per customer contact, and SEND copies, server (MUT-1184, §18ב)
 **Why:** a document handed to a customer by SMS, WhatsApp or email needs that contact's consent on record (epic MUT-1175; MUT-1435 sends through it).
 - `POST /v1/issuing/document-consents` (Idempotency-Key, owners) and `GET /v1/issuing/document-consents?phone|email|customerId`: append-only log per contact (E.164 phone or lowercased email), withdrawing is a new row; audited `document_consent.recorded|withdrawn`.
@@ -31,6 +40,14 @@
 - Local mode: signed-out mode has no issuing routes, so nothing to mirror. API 1.345.0-mut1607; `openapi.yaml` and `src/hosted/api/schema.d.ts` regenerated.
 - Tests: `server/src/__tests__/routes-issuing-transfer.test.ts` (omitted/null/id, typed details, never saved, invalid accounts, receipt refusal, flag off, immutability after the account moves, no number in logs, suggestion order), PDF gate cases in `issuing/pdf/__tests__/gate.test.ts` (he/ar/en x 3 styles, missing parts, receipt, one-page block), `routes-issuing-setup.test.ts` (no bankDetails copied).
 - Files: `server/prisma/{schema.prisma,migrations/20261209230000_mut1607_issued_due_date}`, `server/src/issuing/{transfer,due-suggestion}.ts`, `server/src/issuing/pdf/*`, `server/src/routes/issuing.ts`, `server/src/{schemas,serializers,app}.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/store-guard.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
+
+## 2026-12-09 — To review: one read model over every intake source, server (MUT-1489, ADR-489, epic MUT-1402)
+**Why:** receipts, invoice copies, statement reads and unsorted entries each wait somewhere different; Basel picked one To review for money in and out (MUT-1444, layout A). The server answers one list and one count.
+- `server/src/review/`: `ReviewItem` and the adapter interface (`types.ts`), one adapter per source (`sources/receipts|income-invoices|bank-statements|inbox.ts`), the keyset merge across sources (`merge.ts`, `cursor.ts`: each source gets a cursor translated into the merged order, so rows sharing an instant page without a gap or repeat), `gaps.ts` (`missing` = what the source's approval refuses).
+- `GET /v1/review`, `GET /v1/review/counts` (`routes/review.ts`, in `PORTAL_ROUTES`: signed out every source is closed, so empty and zero); accountants excluded; flag `REVIEW_INBOX` (Terraform `review_inbox`, `review_inbox` in /v1/me features); no migration.
+- `incomeInvoices.directionCounts` (memory, Postgres, store guard): To-review copies by direction from `edited ?? read`.
+- Analytics contract 2.67.0: `review_opened`, `review_item_opened`, `review_item_confirmed`, `review_item_rerouted`, `review_item_dismissed`, `review_undo`. API 1.345.0-mut1489.
+- Tests: `server/src/__tests__/routes-review.test.ts`, route-security, writability, portal coverage, analytics taxonomy, local `review.test.ts`.
 
 ## 2026-12-09 — Suite green after the MUT-1584 merge (fix/mut-1584-suite)
 **Why:** three test files failed on mac-main after the issued-document-page epic merged.

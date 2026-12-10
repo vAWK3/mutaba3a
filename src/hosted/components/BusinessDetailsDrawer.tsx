@@ -10,6 +10,9 @@ import { useOnline } from '../data/useOnline';
 import { Drawer } from './Drawer';
 import { QueryView } from './QueryView';
 import { TaxIdentityForm } from './TaxIdentityForm';
+import { TransferGroup } from './TransferGroup';
+import { businessDetailsOn } from '../data/transferRules';
+import { useMe } from '../session/me';
 
 /**
  * MUT-1409 (epic MUT-1400, ADR-474): Business details, the profile's registration fields in a URL drawer
@@ -53,6 +56,8 @@ function Loaded({ profileId, identity, onDirty }: { profileId: string; identity:
   const t = useT();
   const online = useOnline();
   const update = useUpdateTaxIdentity(profileId);
+  const me = useMe();
+  const profile = me.profiles.find((p) => p.id === profileId);
   const reveal = useRevealIdNumber(profileId);
   const seen = useMarkTaxIdentitySeen(profileId);
   const [changed] = useState(() => new Set<string>(identity.changedByAccountant));
@@ -115,6 +120,7 @@ function Loaded({ profileId, identity, onDirty }: { profileId: string; identity:
         onSubmit={save}
         onDirty={onDirty}
       />
+      {profile?.type === 'BUSINESS' && businessDetailsOn(me) && <TransferGroup profile={profile} />}
     </>
   );
 }

@@ -1254,10 +1254,10 @@ test('on Solo the profile connects and a 6,000 invoice gets its allocation numbe
 });
 
 /**
- * MUT-1296 (ADR-457): «We issue invoices in another system». Two Owed due a tax invoice on a ready profile; the switch
+ * MUT-1296 (ADR-457): «I issue my invoices in another program». Two Owed due a tax invoice on a ready profile; the switch
  * on the setup page hides every Issue offer and To issue, keeps Attach, and turning it off brings them back.
  */
-const ELSEWHERE_TOGGLE = 'We issue invoices in another system';
+const ELSEWHERE_TOGGLE = 'I issue my invoices in another program';
 const owedOne = receivable(21, { customerId: C1, gross: '1180.00' });
 const owedTwo = receivable(22, { customerId: C2, gross: '2360.00' });
 const elsewhereWorld = (on: boolean) =>
@@ -1270,10 +1270,10 @@ const elsewhereWorld = (on: boolean) =>
     documentsDue: [owedOne, owedTwo].map((r, i) => ({ kind: 'TAX_INVOICE' as const, entry: { kind: 'owed' as const, id: r.id, number: `CHG-2026-00${21 + i}` }, customerId: r.customerId, amount: r.gross, date: daysAgo(5) })),
   });
 
-test('turning on «We issue invoices in another system» hides To issue and every Issue offer; Attach stays', { tag: '@portal.invoicing.issues-elsewhere-on' }, async ({ page, step }) => {
+test('turning on «I issue my invoices in another program» hides To issue and every Issue offer; Attach stays', { tag: '@portal.invoicing.issues-elsewhere-on' }, async ({ page, step }) => {
   const api = elsewhereWorld(false);
 
-  await step('Open the profile chip’s sheet › Invoicing and turn on «We issue invoices in another system»', async () => {
+  await step('Open the profile chip’s sheet › Invoicing and turn on «I issue my invoices in another program»', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
     await openProfileSheet(page);
     await page.getByRole('link', { name: /^Invoicing/ }).click();
@@ -1311,7 +1311,7 @@ test('turning on «We issue invoices in another system» hides To issue and ever
   });
 });
 
-test('saving income while «We issue invoices in another system» is on offers no Issue and no setup hint', { tag: '@portal.invoicing.issues-elsewhere-no-offer' }, async ({ page, step }) => {
+test('saving income while «I issue my invoices in another program» is on offers no Issue and no setup hint', { tag: '@portal.invoicing.issues-elsewhere-no-offer' }, async ({ page, step }) => {
   const api = elsewhereWorld(true);
   const income = page.getByRole('dialog', { name: 'New income' });
   const toast = page.getByTestId('toast-live');
@@ -1333,7 +1333,7 @@ test('saving income while «We issue invoices in another system» is on offers n
   });
 });
 
-test('turning «We issue invoices in another system» off brings To issue and Issue tax invoice back', { tag: '@portal.invoicing.issues-elsewhere-off' }, async ({ page, step }) => {
+test('turning «I issue my invoices in another program» off brings To issue and Issue tax invoice back', { tag: '@portal.invoicing.issues-elsewhere-off' }, async ({ page, step }) => {
   const api = elsewhereWorld(true);
 
   await step('Open the invoicing setup and turn the switch off', async () => {
@@ -1354,5 +1354,26 @@ test('turning «We issue invoices in another system» off brings To issue and Is
   await step('Open Owed: Issue tax invoice is back on both rows', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
     for (const r of [owedOne, owedTwo]) await expect(page.getByTestId(`issue-from-${r.id}`)).toBeVisible();
+  });
+});
+
+test('the (i) beside «I issue my invoices in another program» in Invoices settings opens one line and closes it', { tag: '@portal.invoicing.settings-elsewhere-info' }, async ({ page, step }) => {
+  const api = elsewhereWorld(false);
+  const info = page.getByRole('button', { name: 'What does this mean?' });
+  await step('Open the profile chip’s sheet › Invoicing', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await openProfileSheet(page);
+    await page.getByRole('link', { name: /^Invoicing/ }).click();
+    await expect(page).toHaveURL(new RegExp(`${setupPath}$`));
+  });
+  await step('Tap the (i) beside the switch', async () => {
+    await info.click();
+    await expect(info).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('note')).toHaveText('MTB3A hides invoice issuing; you record here what your other program issues.');
+  });
+  await step('Tap it again: the line goes and the switch is unchanged', async () => {
+    await info.click();
+    await expect(info).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('switch', { name: ELSEWHERE_TOGGLE })).toHaveAttribute('aria-checked', 'false');
   });
 });
