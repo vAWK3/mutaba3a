@@ -23472,6 +23472,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/d/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A short link in a document text: redirects to the document link
+         * @description MUT-1436. Public. 302 to the signed `/v1/document-links/...` path while the link is live; an unknown, forged or expired token is 404. Additive since 1.357.0-mut1436.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description To the document link */
+                302: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issuing/external-invoices/read": {
         parameters: {
             query?: never;
@@ -47975,6 +48023,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sms/dlr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SMS provider webhook: a document text was delivered or failed
+         * @description MUT-1436. Called by the SMS provider only. The raw body is verified against `x-sms-signature` (hex HMAC-SHA256 under the endpoint secret); anything else is 401 and nothing is stored. `{ id, status }`: `delivered` marks the document copy DELIVERED; `failed`, `undelivered`, `rejected` and `expired` mark it BOUNCED; every other status is acknowledged and ignored. Additive since 1.357.0-mut1436.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Applied, or acknowledged and ignored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmsDlrResponse"];
+                    };
+                };
+                /** @description INVALID_WEBHOOK_SIGNATURE */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SMS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/oauth/requests/{requestId}": {
         parameters: {
             query?: never;
@@ -58488,14 +58602,14 @@ export interface components {
              */
             at: string | null;
             /**
-             * @description EMAIL: sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT
+             * @description EMAIL or SMS (MUT-1436): sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT
              * @enum {string|null}
              */
-            channel: "EMAIL" | "SHARE" | null;
+            channel: "EMAIL" | "SMS" | "SHARE" | null;
             /** @description The address MTB3A sent it to; null for a share and when NOT_SENT */
             to: string | null;
             /**
-             * @description MUT-1435: what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435.
+             * @description MUT-1435 (MUT-1436: also the SMS provider): what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435.
              * @enum {string|null}
              */
             emailState: "SENT" | "DELIVERED" | "BOUNCED" | "FAILED" | null;
@@ -58646,6 +58760,15 @@ export interface components {
             to: string;
             consent?: components["schemas"]["InlineConsent"];
             /** @description Store the address on the document's customer when it has none; never overwrites. */
+            saveToCustomer?: boolean;
+        } | {
+            /** @enum {string} */
+            channel: "SMS";
+            to: {
+                phone: string;
+            };
+            consent?: components["schemas"]["InlineConsent"];
+            /** @description Store the number on the document's customer when it has none; never overwrites. */
             saveToCustomer?: boolean;
         };
         ExternalInvoiceReading: {
@@ -58844,10 +58967,10 @@ export interface components {
         };
         PlanLimitDetails: {
             /**
-             * @description MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.
+             * @description MUT-1436: `documentSms` (monthly; documents sent by SMS) additive since 1.357.0-mut1436. MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.
              * @enum {string}
              */
-            limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority" | "members" | "accountantMessages" | "employees";
+            limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority" | "members" | "accountantMessages" | "documentSms" | "employees";
             plan: string;
             /** @enum {string|null} */
             nextPlan: "solo" | "business" | "firm" | null;
@@ -59570,7 +59693,7 @@ export interface components {
         };
         PlanNotice: {
             /** @enum {string} */
-            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
             from: number;
             to: number;
             /** @enum {string} */
@@ -59617,6 +59740,8 @@ export interface components {
             emailReceiptsPerMonth?: number;
             /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
             accountantMessagesPerMonth?: number;
+            /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436. */
+            documentSmsPerMonth?: number;
             /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
             members?: number;
             /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
@@ -59694,6 +59819,8 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436. */
+                    documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
@@ -59899,6 +60026,7 @@ export interface components {
                 aiReadsPerMonth?: number;
                 emailReceiptsPerMonth?: number;
                 accountantMessagesPerMonth?: number;
+                documentSmsPerMonth?: number;
                 members?: number;
                 employees?: number;
             };
@@ -59921,6 +60049,7 @@ export interface components {
                 aiReadsPerMonth?: number;
                 emailReceiptsPerMonth?: number;
                 accountantMessagesPerMonth?: number;
+                documentSmsPerMonth?: number;
                 members?: number;
                 employees?: number;
             };
@@ -60006,7 +60135,7 @@ export interface components {
                 /** @description Announced changes, soonest first. A decrease lists here until the first of next month. */
                 scheduled: {
                     /** @enum {string} */
-                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                     value: number;
                     /** Format: date-time */
                     effectiveFrom: string;
@@ -62049,7 +62178,7 @@ export interface components {
         };
         UsageMeterView: {
             /** @enum {string} */
-            meter: "documents" | "scans" | "ai_reads" | "email_receipts" | "acct_messages";
+            meter: "documents" | "scans" | "ai_reads" | "email_receipts" | "acct_messages" | "doc_sms";
             used: number;
             limit: number | null;
             /** @enum {string} */
@@ -62654,7 +62783,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -62665,7 +62794,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -62687,7 +62816,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -62712,7 +62841,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -62723,7 +62852,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -62750,6 +62879,8 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436. */
+                    documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
@@ -62766,6 +62897,8 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436. */
+                    documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
@@ -62782,6 +62915,8 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436. */
+                    documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
@@ -62798,6 +62933,8 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436. */
+                    documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
@@ -63983,6 +64120,12 @@ export interface components {
             received: true;
             /** @enum {string} */
             result: "suppressed" | "ignored";
+        };
+        SmsDlrResponse: {
+            /** @enum {boolean} */
+            received: true;
+            /** @enum {string} */
+            result: "applied" | "ignored";
         };
         OAuthAuthorizationRequest: {
             /** Format: uuid */

@@ -70,7 +70,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -206,6 +206,8 @@ export async function buildMe(
   documentSendOn = false,
   /** MUT-1489 (REVIEW_INBOX): `review_inbox` in features, so the clients read To review's list and count. */
   reviewInboxOn = false,
+  /** MUT-1436 (DOCUMENT_SMS): `document_sms` in features (and only with `document_send`). */
+  documentSmsOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -304,6 +306,7 @@ export async function buildMe(
   // MUT-1606 (ADR-488): the business's details, for everyone at once.
   if (businessDetailsOn && !features.includes('business_details')) features.push('business_details');
   if (documentSendOn && !features.includes('document_send')) features.push('document_send');
+  if (documentSendOn && documentSmsOn && !features.includes('document_sms')) features.push('document_sms');
   // MUT-1489: To review, one list and one count over every intake source.
   if (reviewInboxOn && !features.includes('review_inbox')) features.push('review_inbox');
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.

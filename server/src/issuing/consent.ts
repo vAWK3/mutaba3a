@@ -39,6 +39,14 @@ function normalizePhone(raw: string, country: string): string | null {
   return digits;
 }
 
+/**
+ * MUT-1436: a mobile number a text can reach: Israeli and Palestinian mobiles are +9725x (050..059) with eight more digits.
+ * A landline (02, 03, 04, 08, 09, 07x) is not one.
+ */
+export function isMobilePhone(e164: string): boolean {
+  return /^\+9725[0-9]{8}$/.test(e164);
+}
+
 export function normalizeContact(input: { phone: string } | { email: string }, country: string): NormalizedContact | null {
   if ('phone' in input) {
     const contact = normalizePhone(input.phone, country);

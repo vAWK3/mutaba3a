@@ -178,6 +178,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.75.0': 'f1c5d74f27aea7e211ccb0e1867336c88b11e77636731dca4eb709d83f77c3b3',
   // MUT-1422: books_check_fix_opened and its twin gain the rules r10-r13 (2.76.0 is MUT-1443's).
   '2.77.0': '8e42b7da5b453eb00a51d78393869e1dd5a90dd9da55252e0da72edd447a7264',
+  // MUT-1436 (epic MUT-1400): document_sent.channel gains sms (2.76.0 is reserved for MUT-1443).
+  '2.78.0': '94df8b62f5a629b04bd7e7402d976e036702aa15fe950cdb6511fbce3e792fa9',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

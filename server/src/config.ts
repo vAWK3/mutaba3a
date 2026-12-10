@@ -428,6 +428,21 @@ const envSchema = z.object({
   DOCUMENT_ACTIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1435 (epic MUT-1400): `document_send` in /v1/me features, and POST /v1/issued-documents/{id}/send answers instead of 404. Off: no send. */
   DOCUMENT_SEND: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1436 (epic MUT-1400): sending an issued document by SMS (POST /v1/issued-documents/{id}/send with channel SMS) and
+   * `document_sms` in /v1/me features. Needs DOCUMENT_SEND. Off: the SMS channel answers 404. On, SMS_PROVIDER names the transport.
+   */
+  DOCUMENT_SMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1436: `log` (development: writes the text to the log), `memory` (tests and QA), `http` (the provider; production). */
+  SMS_PROVIDER: z.enum(['log', 'memory', 'http']).default('log'),
+  /** MUT-1436: the provider's send endpoint (SMS_PROVIDER=http). */
+  SMS_PROVIDER_URL: z.string().url().refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)').optional(),
+  /** MUT-1436: the provider's API key. Secret Manager only, never the repo or a .env. */
+  SMS_PROVIDER_API_KEY: z.string().min(8).optional(),
+  /** MUT-1436: verifies the provider's delivery receipts (POST /v1/sms/dlr, x-sms-signature). Secret Manager only. */
+  SMS_DLR_SECRET: z.string().min(16).optional(),
+  /** MUT-1436: the registered alphanumeric sender id (3 to 11 characters, a letter among them). */
+  SMS_SENDER_ID: z.string().regex(/^(?=.*[A-Za-z])[A-Za-z0-9]{3,11}$/, 'must be 3 to 11 letters and digits, with a letter').default('MTB3A'),
   /** MUT-1489 (epic MUT-1402): To review, one list and one count over every intake source (`/v1/review*`), and `review_inbox` in /v1/me features. Off: the routes answer 404 before auth and clients keep today's views. */
   REVIEW_INBOX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -1070,6 +1085,12 @@ function mailConfig(config: z.infer<typeof envSchema>): { MAIL_DAILY_CAP: number
   if (config.MAILER === 'noop' && config.SELF_SIGNUP_ENABLED) refuse('SELF_SIGNUP_ENABLED', 'signup mails a link, so it needs a MAILER other than noop');
   if (config.NODE_ENV === 'production' && (config.MAILER === 'log' || config.MAILER === 'memory')) {
     refuse('MAILER', `${config.MAILER} is for development and tests only: in production it would ${config.MAILER === 'log' ? 'write setup links into the logs' : 'keep mail in memory and send nothing'}`);
+  }
+  // MUT-1436: SMS rides the document send, and the real provider needs its url, key and receipt secret.
+  if (config.DOCUMENT_SMS) {
+    if (!config.DOCUMENT_SEND) refuse('DOCUMENT_SMS', 'sending by SMS needs DOCUMENT_SEND');
+    if (config.SMS_PROVIDER === 'http') for (const name of ['SMS_PROVIDER_URL', 'SMS_PROVIDER_API_KEY', 'SMS_DLR_SECRET'] as const) if (config[name] === undefined) refuse(name, 'SMS_PROVIDER=http needs it');
+    if (config.NODE_ENV === 'production' && config.SMS_PROVIDER !== 'http') refuse('SMS_PROVIDER', `${config.SMS_PROVIDER} is for development and tests only: in production it would send no text`);
   }
   if (config.MAILER === 'resend') {
     for (const name of RESEND_REQUIRED) if (config[name] === undefined) refuse(name, 'MAILER=resend needs it');
