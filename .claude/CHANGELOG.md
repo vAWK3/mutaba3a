@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — A leaving drawer is no longer found as a live one (MUT-1526)
+- Cause: the drawer's exit animation plays on a clone of the panel (`exitSnapshot.ts`), and the clone kept its `data-testid`s, so after issuing, the leaving drawer's disabled `issue-submit` was still found while the receipt drawer opened. The real drawer is already unmounted on `onIssued`. The clone now drops every `data-testid`, as it already drops ids (MUT-82).
+- Files: `src/components/ui/drawer/exitSnapshot.ts`, `__tests__/exitSnapshot.test.ts`.
+
 ## 2026-12-11 — Sort-direction icons on the documents table (MUT-1596)
 - Claude Design's `sort-up` / `sort-down` (byte for byte, symmetric, no RTL file) join the icon set (`SortUpIcon`, `SortDownIcon`, inventory rows added). The sorted header (Date or Amount) of `IssuedDocumentsTable` shows the matching 16 px mark after its text, `aria-hidden`; `aria-sort` stays the accessible state. Test: IssuedDocumentsList (right icon per direction, none on the unsorted header). Icons only, no API or contract change.
 ## 2026-12-10 — Documents list: the empty-state illustration (MUT-1585, MUT-1594's placeholder)
