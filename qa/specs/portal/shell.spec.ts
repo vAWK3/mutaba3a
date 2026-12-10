@@ -384,17 +384,18 @@ test('a client’s VAT or company number fills its name and address from the reg
       { taxId: '510000045', kind: 'company', name: 'ישנה בע״מ', nameEn: null, status: 'מחוקה', active: false, address: null },
     ],
   });
-  const card = page.getByRole('region', { name: 'Business details' });
+  const card = page.getByRole('region', { name: 'Details' });
 
   await step('Open Client 1 and choose Add business details', async () => {
     // MUT-664: business details are on the client's Details tab
     await api.open(page, `/p/${OFFICE_A}/clients/${C1}?tab=details`);
     await expect(page.getByRole('heading', { level: 1, name: 'Client 1' })).toBeVisible();
-    await card.getByRole('button', { name: 'Add business details' }).click();
+    await card.getByRole('button', { name: 'Add details' }).click();
   });
 
-  await step('Type a company number: the registry name shows and its address fills Address', async () => {
-    await card.getByLabel('VAT or company number').fill('51-612345-2');
+  await step('Choose Business and type a company number: the registry name shows and its address fills Address', async () => {
+    await card.getByRole('radio', { name: 'Business' }).check();
+    await card.getByLabel('VAT file or company number').fill('51-612345-2');
     await expect(card.getByText('Registrar of Companies: אקמי דיגיטל בע״מ')).toBeVisible();
     await expect(card.getByLabel('Address')).toHaveValue('הרצל 5, חיפה');
     await expect(card.getByRole('checkbox', { name: /Rename this client to the registered name/ })).toBeChecked();
@@ -406,14 +407,14 @@ test('a client’s VAT or company number fills its name and address from the reg
     await expect(card.getByText('516123452')).toBeVisible();
     await expect(card.getByText('הרצל 5, חיפה')).toBeVisible();
     const patch = api.last('PATCH', new RegExp(`^/v1/customers/${C1}$`));
-    expect(patch?.body).toEqual({ taxId: '516123452', address: 'הרצל 5, חיפה', name: 'אקמי דיגיטל בע״מ' });
+    expect(patch?.body).toEqual({ kind: 'BUSINESS', taxId: '516123452', address: 'הרצל 5, חיפה', name: 'אקמי דיגיטל בע״מ', contactName: null, email: null, phone: null });
     await expect(page.getByRole('heading', { level: 1, name: 'אקמי דיגיטל בע״מ' })).toBeVisible();
     expect(patch?.headers['if-match']).toBe('1');
   });
 
   await step('A dissolved company warns with its status; a sole dealer is not in the registry', async () => {
     await card.getByRole('button', { name: 'Edit' }).click();
-    const number = card.getByLabel('VAT or company number');
+    const number = card.getByLabel('VAT file or company number');
     await number.fill('510000045');
     await expect(card.getByRole('alert')).toContainText('“מחוקה”');
     await number.fill('000000018');
@@ -421,12 +422,12 @@ test('a client’s VAT or company number fills its name and address from the reg
     await card.getByRole('button', { name: 'Cancel' }).click();
   });
 
-  await step('In Arabic the card reads بيانات المنشأة, right to left, the number left to right', async () => {
+  await step('In Arabic the card reads التفاصيل, right to left, the number left to right', async () => {
     await api.open(page, `/p/${OFFICE_A}/clients/${C1}?tab=details`, 'ar');
-    const ar = page.getByRole('region', { name: 'بيانات المنشأة' });
+    const ar = page.getByRole('region', { name: 'التفاصيل' });
     await expect(ar).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(ar.locator('dd[dir="ltr"]')).toHaveText('516123452');
+    await expect(ar.locator('dd[dir="ltr"]').filter({ hasText: '516123452' })).toHaveCount(1);
   });
 });
 
@@ -537,6 +538,7 @@ test('sign-in, the tab title and You › App name the product MTB3A in English a
     await expect(page.locator('.hp-chrome .hp-wordmark')).toHaveCount(0);
     await expect(page).toHaveTitle('MTB3A');
     await openYou(page, 'app');
+    await page.locator('nav.hp-settings-list a[href*="/settings/about"]').click();
     const lockup = page.locator('.hp-you-wordmark');
     await expect(lockup.getByRole('img', { name: 'MTB3A' })).toBeVisible();
     await expect(lockup.locator('img')).toHaveAttribute('width', '32');
@@ -677,7 +679,7 @@ test('the You island is the person only, opens You › Account lit, and a second
   await step('Open a client: the island is the avatar, with no profile name or ring; the profile is the chip’s', async () => {
     await page.setViewportSize(DESKTOP);
     await api.open(page, `/p/${OFFICE_A}/clients/${C1}`);
-    await expect(island).toHaveAttribute('aria-label', 'You');
+    await expect(island).toHaveAttribute('aria-label', 'Settings');
     await expect(island).not.toContainText('Nour Studio');
     await expect(page.locator('#hp-profile-chip')).toContainText('Nour Studio');
     await expect(island).not.toHaveAttribute('aria-current', 'page');
@@ -685,9 +687,9 @@ test('the You island is the person only, opens You › Account lit, and a second
 
   await step('Press the island: You › Account opens and the island is lit; the chip is gone', async () => {
     await island.click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/account\\?from=clients&back=`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/settings(/security)?\\?from=clients&back=`));
     await expect(island).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('nav.hp-section-tabs--segmented').getByRole('link').first()).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('nav.hp-settings-list').getByRole('link', { name: /^Sign-in & security/ })).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('#hp-profile-chip')).toHaveCount(0);
     await attachScreenshot(page, 'portal-island-on-en');
   });
@@ -785,7 +787,8 @@ test('pages slide by depth, mirrored in Arabic, the You page grows from the isla
   });
 
   await step('Opening a drawer starts no transition: drawers never fade the page', async () => {
-    // MUT-1389: the island opens Account, where Billing is
+    // MUT-1577: Billing is the Plan group's row
+    await page.locator('nav.hp-settings-list a[href*="/settings/plan"]').click();
     const before = (await transitions(page)).length;
     await page.getByRole('button', { name: /^Billing/ }).click();
     await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
@@ -838,7 +841,7 @@ test('with reduced transparency the pill and the island are solid, with no blur'
   });
 });
 
-test('the keyboard meets Reports, the ✦ corner, the profile chip, Home and the three tabs, then the island, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
+test('the keyboard meets the ✦ corner, the profile chip, Home and the three tabs, then the island, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
   const api = seeded();
   const focused = () =>
     page.evaluate(() => {
@@ -852,14 +855,14 @@ test('the keyboard meets Reports, the ✦ corner, the profile chip, Home and the
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const seen = [];
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 7; i += 1) {
       await page.keyboard.press('Tab');
       const now = await focused();
       expect(now.ring, `${now.name} shows a focus ring`).not.toBe('none');
       seen.push(now);
     }
-    expect(seen.map((item) => item.name)).toEqual(['Reports', 'Special features', 'Profile: Nour Studio', 'Home', 'Income', 'Expenses', 'Customers', 'You']);
-    expect(seen.map((item) => item.current)).toEqual([null, null, null, null, 'page', null, null, null]);
+    expect(seen.map((item) => item.name)).toEqual(['Special features', 'Profile: Nour Studio', 'Home', 'Income', 'Expenses', 'Customers', 'Settings']);
+    expect(seen.map((item) => item.current)).toEqual([null, null, null, 'page', null, null, null]);
   });
 
   await step('Enter on the island opens You, where the island is aria-current', async () => {
