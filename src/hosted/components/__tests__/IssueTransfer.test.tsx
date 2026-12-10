@@ -9,7 +9,7 @@ import type { HostedProfile, IssuingSetup, PaymentAccount } from '../../api/clie
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
 vi.mock('../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../analytics/portalAnalytics')>()), trackPortal }));
 
-const SETUP: IssuingSetup = { steps: { details: 'done', logo: 'later', defaults: 'done', numbering: 'done', taxAuthority: 'later' }, canIssue: true, missing: [], introSeen: true, hasLogo: false, country: 'IL', countryLocked: false, liveJurisdictions: ['IL'] };
+const SETUP: IssuingSetup = { steps: { details: 'done', logo: 'later', defaults: 'done', numbering: 'done', taxAuthority: 'later' }, canIssue: true, missing: [], introSeen: true, hasLogo: false, hasSignature: false, hasStamp: false, country: 'IL', countryLocked: false, liveJurisdictions: ['IL'] };
 const ISSUER = { legalName: 'Studio', vatId: '516123452', country: 'IL', dealerType: 'COMPANY', address: null, city: null, phone: null, email: null, website: null, ink: 'BLACK', documentStyle: 'PROFESSIONAL', pricesIncludeVat: false, defaultLanguage: 'en', paymentTermsDays: 30, bankDetails: null, footerNote: null, version: 1 };
 const bank = (over: Partial<PaymentAccount>): PaymentAccount => ({ id: 'x', kind: 'BANK', tail: '4417', label: null, bankCode: '12', currency: null, isDefault: false, archived: false, version: 1, createdAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z', onDocuments: false, ...over }) as PaymentAccount;
 const PRINTED = bank({ id: 'p', onDocuments: true, branchCode: '532', accountNumber: '284417', holderName: 'Studio', isDefault: true });

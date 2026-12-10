@@ -36,6 +36,8 @@ describe('invoicing setup (MUT-646)', () => {
       missing: ['DETAILS', 'NUMBERING'],
       introSeen: false,
       hasLogo: false,
+      hasSignature: false,
+      hasStamp: false,
       country: null,
       countryLocked: false,
       liveJurisdictions: ['IL'],

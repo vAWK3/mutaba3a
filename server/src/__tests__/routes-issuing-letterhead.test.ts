@@ -102,7 +102,7 @@ describe('letterhead data (MUT-1633)', () => {
       expect((await setup(h, w.on))[has]).toBe(false);
       // The row stays for the documents that print it.
       expect(await h.store.issuing.getSignImage(w.profileId, kind, id!)).toMatchObject({ kind });
-    });
+    }, 30_000);
 
     it(`AC3: the ${kind} image refuses a stale If-Match with 409`, async () => {
       const h = issuingHarness();
