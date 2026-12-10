@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Issued documents: one status model (MUT-1641, epic MUT-1585, ADR-496, API 1.362.0-mut1641)
+**Why:** the documents list chips and counts, bulk send, every send channel, payment lines and the document log need one state each reads the same way, filterable past a page.
+- Server: migration `20261210200000_mut1641_issued_document_states` (view `issued_document_states` + two indexes); `deriveStates` (one derivation for every document read), `matchesStatus`/`countStates`, `documentEventsOf`, `sendCountOf`; store `list` takes `status {state, notSent, today}`, new `counts` and `documentEvents` (memory and Prisma, store guard `read: issuing`).
+- Routes: `GET /v1/issued-documents?state=&notSent=`, `GET /v1/issued-documents/counts`, `GET /v1/issued-documents/{id}/events`; `delivery.sendCount` on every read; recipients hidden from accountants. `sendIssuedDocument` (`issuing/send-action.ts`) is the one send action (behaviour unchanged; 429 adds `retryAt`).
+- Tests: parity of the view vs the pure derivation and a 5,000-document EXPLAIN/timing check (`test:db`); a shared store contract for filters, counts and the log (memory and Prisma); route tests incl. the Asia/Jerusalem midnight; a source scan for SEND writers.
+- No screen: the user-visible flows are recorded by MUT-1594, MUT-1595 and MUT-1598.
 ## 2026-12-10 — Required business details at issue time (MUT-1617, epic MUT-1611)
 **Why:** a document must print the business's address, city and a phone or an email; issuing without them is already wrong on a tax invoice. Optional details print only when filled.
 - Server: `detailsGaps(issuer)` (`routes/issuing.ts`) returns `address`, `city`, `phone|email` for what a saved row lacks; `setupMissing` returns `DETAILS` also when it is non-empty. The 409 `ISSUING_SETUP_INCOMPLETE` gains `details.fields`; `GET /v1/issuing/setup` gains `fields` and shows the Details step `todo` until complete. `PUT /v1/issuer` stays permissive (older clients that save partial details are not refused); the response shape is otherwise unchanged, so older phone builds keep working. The setup `fields` array is additive in the OpenAPI schema (no version bump here; MUT-1633 bumps the contract).

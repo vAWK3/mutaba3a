@@ -424,6 +424,11 @@ Signed in, Your data › Download my records writes the chosen profiles to the s
   operator path: `npm run issuing:retained` (list, archive: signed originals + signed copies + the uniform file + a
   7-year keep notice, sweep, erase: only after an archive with the notice was exported). Close my account (portal,
   phone) and the privacy policy say so.
+- MUT-1641 (ADR-496): an issued document's state (Unpaid / Partly paid / Paid / Cancelled, Overdue in the profile's
+  timezone, Not sent / Sent / Shared, send count) is derived, never stored: `deriveStates` for every read, the
+  `issued_document_states` view in Postgres held to it by a parity test. The list filters by `state` and `notSent`,
+  `/counts` gives the chip counts (numbers only), `/{id}/events` the document's log; `sendIssuedDocument` is the one
+  send action (EMAIL, SMS; bulk send and send-after-issuing call it). Accountants never see recipients.
 - MUT-640 (ADR-261): issued documents print server-side as PDFs (Hebrew, Arabic, English; Professional, Modern or Minimal; black
   or blue ink), with Malafat's tri-script engine; the first produced copy is the original, later ones copies.
 - MUT-641 (ADR-265): every issued-document PDF that leaves is signed (PAdES B-T: CAdES-detached + RFC 3161 time-stamp);

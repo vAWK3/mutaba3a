@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.361.0-mut1633
+  version: 1.362.0-mut1641
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -16653,12 +16653,17 @@ components:
             - FAILED
             - null
           description: "MUT-1435 (MUT-1436: also the SMS provider): what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435."
+        sendCount:
+          type: integer
+          minimum: 0
+          description: "MUT-1641: how many times MTB3A sent it (EMAIL and SMS sends that did not fail or bounce). Since 1.362.0-mut1641."
       required:
         - state
         - at
         - channel
         - to
         - emailState
+        - sendCount
     IssuedDocumentBase:
       type: object
       properties:
@@ -16913,6 +16918,106 @@ components:
         - type: object
           properties: {}
       description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
+    IssuedDocumentCounts:
+      type: object
+      properties:
+        all:
+          type: integer
+        unpaid:
+          type: integer
+          description: Open and partly paid, overdue or not
+        overdue:
+          type: integer
+        paid:
+          type: integer
+        cancelled:
+          type: integer
+        notSent:
+          type: integer
+          nullable: true
+          description: Null while sending documents is off (no Not sent filter).
+      required:
+        - all
+        - unpaid
+        - overdue
+        - paid
+        - cancelled
+        - notSent
+      description: "MUT-1641: how many documents each status chip holds, for the same filters as the list. Counts only, never money (ADR-004). With notSent=true every count is of documents not sent. Since 1.362.0-mut1641."
+    IssuedDocumentEvents:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssuedDocumentEvent"
+      required:
+        - items
+      description: "MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641."
+    IssuedDocumentEvent:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        kind:
+          type: string
+          enum:
+            - ISSUED
+            - SENT
+            - SEND_FAILED
+            - BOUNCED
+            - SHARED
+            - DOWNLOADED
+            - PAYMENT
+            - PAYMENT_REVERSED
+            - CREDITED
+            - CANCELLED
+        actorUserId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Who did it; null when no person did (a Malafat-fed payment).
+        channel:
+          type: string
+          nullable: true
+          enum:
+            - EMAIL
+            - SMS
+            - SHARE
+            - null
+        to:
+          type: string
+          nullable: true
+          description: The address or number sent to (SENT, SEND_FAILED, BOUNCED); always null for an accountant.
+        copyIndex:
+          type: integer
+          nullable: true
+          description: The copy (0 = the original) on SENT, SEND_FAILED, BOUNCED, SHARED and DOWNLOADED.
+        amount:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: PAYMENT, PAYMENT_REVERSED and CREDITED, in the document's own currency.
+        number:
+          type: integer
+          nullable: true
+          description: "ISSUED: the document's number; CREDITED: the credit note's; PAYMENT on a payment request: the 320/400's; CANCELLED: the cancellation's."
+        docType:
+          allOf:
+            - $ref: "#/components/schemas/IssuedDocType"
+            - nullable: true
+              description: "PAYMENT on a payment request: the referring document's type."
+      required:
+        - at
+        - kind
+        - actorUserId
+        - channel
+        - to
+        - copyIndex
+        - amount
+        - number
+        - docType
     CancelPaymentRequest:
       type: object
       properties:
@@ -49405,6 +49510,28 @@ paths:
           name: to
           in: query
         - schema:
+            type: string
+            enum:
+              - unpaid
+              - overdue
+              - paid
+              - cancelled
+            description: "MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile's timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.362.0-mut1641."
+          required: false
+          description: "MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile's timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.362.0-mut1641."
+          name: state
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            description: "MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641."
+          required: false
+          description: "MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641."
+          name: notSent
+          in: query
+        - schema:
             type: integer
             minimum: 1
             maximum: 100
@@ -49424,6 +49551,100 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IssuedDocumentPage"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/counts:
+    get:
+      tags:
+        - Issuing
+      summary: How many documents each status chip holds
+      description: "MUT-1641: the list's filters minus `state`; `notSent=true` counts only documents not sent. Counts only, never money (ADR-004), and equal to what the list returns for each state. `notSent` is null while sending documents is off. Accountants (read grant) too. Since 1.362.0-mut1641."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IssuedDocType"
+          required: false
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. Clients skip types they don't know."
+          name: docType
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: customerId
+          in: query
+        - schema:
+            allOf:
+              - $ref: "#/components/schemas/Currency"
+              - description: MUT-664
+          required: false
+          description: MUT-664
+          name: currency
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: "MUT-664: documentDate on or after"
+          required: false
+          description: "MUT-664: documentDate on or after"
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: "MUT-664: documentDate on or before"
+          required: false
+          description: "MUT-664: documentDate on or before"
+          name: to
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            description: "MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641."
+          required: false
+          description: "MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641."
+          name: notSent
+          in: query
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocumentCounts"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -49477,6 +49698,60 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IssuedDocument"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/events:
+    get:
+      tags:
+        - Issuing
+      summary: A document's log
+      description: "MUT-1641 (M5): every change in its life, oldest first, each with its time and who did it: ISSUED, SENT (channel EMAIL or SMS, `to`), SEND_FAILED, BOUNCED, SHARED, DOWNLOADED (copyIndex 0 is the original), PAYMENT, PAYMENT_REVERSED (a reversed payment, e.g. a bounced cheque), CREDITED (a credit note), CANCELLED (a payment request). Paid and Partly paid are not entries: the state after each payment follows from them. Read from the rows the state stands on, never a log of its own. Accountants (read grant) get it with every `to` null. Since 1.362.0-mut1641."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: The log
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocumentEvents"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

@@ -30,6 +30,8 @@ import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimi
 import type { PlanName } from '../billing/plans.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
+import type { IssuedDocumentCounts, StatusFilter } from '../issuing/document-states.js';
+import type { DocumentEvent } from '../issuing/document-events.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
 import type { StatusClass } from '../usage/route-buckets.js';
 import type { StatementReading, StatementWindow } from '../bank-statements/types.js';
@@ -7746,6 +7748,11 @@ export interface IssuedDocumentFilter {
   from?: IsoDate;
   /** documentDate on or before. */
   to?: IsoDate;
+  /**
+   * MUT-1641 (M3): the status filters (`matchesStatus`), on the state `stateOf` / `deliveryOf` derive. `today` is the
+   * profile's date (overdue is before it), never the server clock's.
+   */
+  status?: StatusFilter & { today: IsoDate };
 }
 
 export interface IssuedNumberGap {
@@ -7901,6 +7908,13 @@ export interface IssuingRepository {
   cancelPaymentRequest(organizationId: string, documentId: string, cancel: { reason: string | null; requestKey: string; userId: string }, at: Date): Promise<CancelPaymentRequestResult>;
   /** MUT-662: each payment request's derived status, in one read per table (never per row). Other ids are left out. */
   paymentRequestFacts(organizationId: string, documentIds: readonly string[]): Promise<Map<string, PaymentRequestFacts>>;
+  /**
+   * MUT-1641 (M3): the list's chip counts for `filter` (its `status` is ignored), numbers only. `notSent` narrows every
+   * chip; `withNotSent` false (sending off) leaves the toggle out and the count null. Equal to the list's totals.
+   */
+  counts(organizationId: string, filter: Omit<IssuedDocumentFilter, 'status'>, options: { today: IsoDate; notSent?: boolean; withNotSent: boolean }): Promise<IssuedDocumentCounts>;
+  /** MUT-1641 (M5): the document's log (`documentEventsOf`), oldest first; null for an unknown document. */
+  documentEvents(organizationId: string, documentId: string): Promise<DocumentEvent[] | null>;
 }
 
 export interface NotForInvoiceItem {

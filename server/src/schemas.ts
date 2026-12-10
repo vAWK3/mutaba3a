@@ -15,6 +15,8 @@ import { TURNSTILE_TOKEN_MAX_LENGTH } from './auth/turnstile.js';
 import { normalizeEmail } from './auth/users.js';
 import { isPlainAddress } from './email/ports.js';
 import { DOCUMENTS_PREFERENCES } from './issuing/documents-due.js';
+import { ISSUED_STATE_FILTERS } from './issuing/document-states.js';
+import { DOCUMENT_EVENT_KINDS } from './issuing/document-events.js';
 import { ERROR_CODES } from './errors.js';
 import { ACCENT_KEYS, DOCUMENT_STYLES, INK_COLOURS, SIGNER_NAME_MAX_LENGTH } from './issuing/types.js';
 import { CONTINGENCY_OUTCOMES, MAX_COMMISSION_RATE_BASIS_POINTS, MIN_COMMISSION_RATE_BASIS_POINTS, UPFRONT_TREATMENTS } from './agreements/contingency.js';
@@ -7652,6 +7654,7 @@ export const IssuedDeliverySchema = z
     channel: z.enum(['EMAIL', 'SMS', 'SHARE']).nullable().openapi({ description: 'EMAIL or SMS (MUT-1436): sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT' }),
     to: z.string().nullable().openapi({ description: 'The address MTB3A sent it to; null for a share and when NOT_SENT' }),
     emailState: z.enum(['SENT', 'DELIVERED', 'BOUNCED', 'FAILED']).nullable().openapi({ description: 'MUT-1435 (MUT-1436: also the SMS provider): what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435.' }),
+    sendCount: z.number().int().min(0).openapi({ description: 'MUT-1641: how many times MTB3A sent it (EMAIL and SMS sends that did not fail or bounce). Since 1.362.0-mut1641.' }),
   })
   .openapi('IssuedDelivery');
 
@@ -7673,10 +7676,43 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   currency: CurrencySchema.optional().openapi({ description: 'MUT-664' }),
   from: IsoDateSchema.optional().openapi({ description: 'MUT-664: documentDate on or after' }),
   to: IsoDateSchema.optional().openapi({ description: 'MUT-664: documentDate on or before' }),
+  state: z.enum(ISSUED_STATE_FILTERS).optional().openapi({ description: 'MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile\'s timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.362.0-mut1641.' }),
+  notSent: z.enum(['true', 'false']).optional().openapi({ description: 'MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641.' }),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.string().optional(),
 });
 export const IssuedDocumentIdParamSchema = z.object({ documentId: uuid });
+
+/** MUT-1641 (M3): the list's filters minus `state`, for its chip counts. */
+export const IssuedDocumentCountsQuerySchema = ListIssuedDocumentsQuerySchema.omit({ state: true, limit: true, cursor: true });
+export const IssuedDocumentCountsSchema = z
+  .object({
+    all: z.number().int(),
+    unpaid: z.number().int().openapi({ description: 'Open and partly paid, overdue or not' }),
+    overdue: z.number().int(),
+    paid: z.number().int(),
+    cancelled: z.number().int(),
+    notSent: z.number().int().nullable().openapi({ description: 'Null while sending documents is off (no Not sent filter).' }),
+  })
+  .openapi('IssuedDocumentCounts', { description: 'MUT-1641: how many documents each status chip holds, for the same filters as the list. Counts only, never money (ADR-004). With notSent=true every count is of documents not sent. Since 1.362.0-mut1641.' });
+
+/** MUT-1641 (M5): one entry of a document's log. */
+export const IssuedDocumentEventSchema = z
+  .object({
+    at: z.string().datetime(),
+    kind: z.enum(DOCUMENT_EVENT_KINDS),
+    actorUserId: uuid.nullable().openapi({ description: 'Who did it; null when no person did (a Malafat-fed payment).' }),
+    channel: z.enum(['EMAIL', 'SMS', 'SHARE']).nullable(),
+    to: z.string().nullable().openapi({ description: 'The address or number sent to (SENT, SEND_FAILED, BOUNCED); always null for an accountant.' }),
+    copyIndex: z.number().int().nullable().openapi({ description: 'The copy (0 = the original) on SENT, SEND_FAILED, BOUNCED, SHARED and DOWNLOADED.' }),
+    amount: AmountSchema.nullable().openapi({ description: 'PAYMENT, PAYMENT_REVERSED and CREDITED, in the document\'s own currency.' }),
+    number: z.number().int().nullable().openapi({ description: 'ISSUED: the document\'s number; CREDITED: the credit note\'s; PAYMENT on a payment request: the 320/400\'s; CANCELLED: the cancellation\'s.' }),
+    docType: IssuedDocTypeSchema.nullable().openapi({ description: 'PAYMENT on a payment request: the referring document\'s type.' }),
+  })
+  .openapi('IssuedDocumentEvent');
+export const IssuedDocumentEventsSchema = z
+  .object({ items: z.array(IssuedDocumentEventSchema) })
+  .openapi('IssuedDocumentEvents', { description: 'MUT-1641: a document\'s log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641.' });
 // ---- MUT-1184 (§18ב): digital-document consent per customer contact ----
 const ConsentContactInputSchema = z.union([z.object({ phone: z.string().min(1).max(40) }).strict(), z.object({ email: z.string().min(1).max(254) }).strict()]).openapi('ConsentContact', { description: 'A phone (any local or international form) or an email.' });
 const ConsentMethodSchema = z.enum(['ELECTRONIC', 'WRITTEN']);
