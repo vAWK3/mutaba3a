@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — One To review: what Claude logs has no review of its own (MUT-1648, epic MUT-1402)
+**Why:** Basel 2026-12-10: Claude's lines and every other untyped source land in the one To review; MUT-1392's separate «من Claude» batch page folds in.
+- Nothing to remove: MUT-1392 (and its server MUT-1391) were never built, so no `/from-claude` route, link, phone screen or `claude_review_opened` event exists. Claude-logged items (MCP captures, `captureSource: 'mcp'`) already reach To review as `source: CLAUDE` unsorted entries (MUT-1630) that open in the drawer and file there with File here. No old links exist, so no redirect.
+- QA: `portal.review.from-claude` in `qa/features/portal/review.yaml`, spec in `qa/specs/portal/review.spec.ts` over `reviewApi.ts` (`claude: true`, the inbox file routes); written, not yet run. MUT-1392's planned QA features were never catalogued, so none to retire.
 ## 2026-12-10 — Support by hand: shared mailbox, one-working-day rule, saved replies, contact log (MUT-1239, epic MUT-1238)
 **Why:** S0 of the support desk: until (and beside) the desk, mail to info@, WhatsApp and calls need the same promise, owner and log as desk threads. No code.
 - `docs/operations/support-mailbox.md`: the shared mailbox and its P1/P2/P3/owner categories (the desk's D6 split), the one-working-day rule on the desk's clock (Mon-Fri 09:00-17:00 Asia/Jerusalem; P1 4 working hours), the sweeps (Basel Mon/Wed/Fri, the assistant Tue/Thu pending), the contact log's columns (the desk's categories and outcomes), and §6 what only Basel can do.
