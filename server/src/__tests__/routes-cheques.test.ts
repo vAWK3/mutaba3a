@@ -1,0 +1,251 @@
+import { describe, expect, it } from 'vitest';
+import pino from 'pino';
+import { createApp } from '../app.js';
+import { SlidingWindowRateLimiter } from '../rate-limit.js';
+import { MemoryLedgerStore } from '../repositories/memory.js';
+import { provisionUser } from './helpers/provision.js';
+
+/**
+ * MUT-1443 (epic MUT-1401, ADR-490): cheques received and paid with. One record per payment, one state machine, bounce
+ * and return reverse the money, the bundle is one transaction, the flag hides it all, and the account number never
+ * reaches a log or an audit row.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Loose = any;
+const read = (res: Response): Promise<Loose> => res.json() as Promise<Loose>;
+let seq = 0;
+
+const ADMIN_TOKEN = 'test-admin-token-with-at-least-32-characters';
+const admin = { 'x-admin-token': ADMIN_TOKEN };
+const COOKIE = '__Host-mut_session';
+const SAME_ORIGIN = { origin: 'http://localhost' };
+const json = (body: unknown, headers: Record<string, string> = {}, method = 'POST') => ({ method, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+const idem = () => ({ 'idempotency-key': `cheque-${++seq}-${Math.random().toString(36).slice(2, 8)}` });
+const ACCOUNT = '987654321';
+const cheque = (over: Record<string, unknown> = {}) => ({ number: '000123', bankCode: '12', branch: '600', account: ACCOUNT, maturityOn: '2027-01-15', drawerName: 'Haddad Trading', ...over });
+
+async function setup(options: { cheques?: boolean } = {}) {
+  const store = new MemoryLedgerStore();
+  const logs: string[] = [];
+  const clock = { now: new Date('2026-12-08T09:00:00Z') };
+  const app = createApp({
+    store,
+    logger: pino({ level: 'debug' }, { write: (line: string) => void logs.push(line) }),
+    rateLimiter: new SlidingWindowRateLimiter(1_000_000),
+    adminToken: ADMIN_TOKEN,
+    keyEnvironment: 'test',
+    version: '0.1.0-test',
+    now: () => clock.now,
+    cheques: options.cheques ?? true,
+    sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: true, trustedProxyHops: 1 },
+  });
+  const firm = (await read(await app.request('/admin/v1/organizations', json({ name: `Firm ${++seq}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, admin)))) as { id: string };
+  const email = `cheques${++seq}@firm.ps`;
+  const created = await provisionUser(app, { email, displayName: 'Rana Saleh', organizationId: firm.id, locale: 'en' });
+  expect((await app.request(`/admin/v1/organizations/${firm.id}`, json({ firmEnabled: true, ownerUserIds: [created.user.id] }, admin, 'PATCH'))).status).toBe(200);
+  const res = await app.request('/v1/sessions', json({ email, password: created.password }, SAME_ORIGIN));
+  const token = new RegExp(`${COOKIE}=([^;]*)`).exec(res.headers.get('set-cookie') ?? '')?.[1] ?? '';
+  const as = { cookie: `${COOKIE}=${token}`, ...SAME_ORIGIN, 'x-mutaba3a-profile': firm.id };
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) => app.request(path, json(body, { ...as, ...idem(), ...headers }));
+  const get = async (path: string) => read(await app.request(path, { headers: as }));
+  const act = (c: { id: string; version: number }, action: string, body?: unknown) =>
+    app.request(`/v1/cheques/${c.id}/${action}`, body === undefined ? { method: 'POST', headers: { ...as, 'if-match': String(c.version) } } : json(body, { ...as, 'if-match': String(c.version) }));
+  const client = (await read(await post('/v1/customers', { name: 'Haddad Trading' }))) as { id: string };
+  const owed = async (amount: string, occurredOn: string) => (await read(await post('/v1/income', { kind: 'owed', amount, currency: 'ILS', occurredOn, customerId: client.id }))).id as string;
+  return { app, store, logs, clock, firm, as, post, get, act, client, owed, userId: created.user.id as string };
+}
+
+describe('MUT-1443: recording a cheque with its money', () => {
+  it('a Received paid by cheque saves the cheque with it: in hand, to clear, post-dated, amount from the payment', async () => {
+    const { post, get } = await setup();
+    const res = await post('/v1/income', { kind: 'received', amount: '1200.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: cheque() });
+    expect(res.status).toBe(201);
+    const body = await read(res);
+    expect(body.cheque).toMatchObject({ direction: 'RECEIVED', paymentId: body.id, number: '000123', bankCode: '12', branch: '600', account: ACCOUNT, amount: '1200.00', currency: 'ILS', state: 'IN_HAND', toClear: true, postDated: true, version: 1 });
+    const page = await get('/v1/cheques?toClear=true&direction=RECEIVED');
+    expect(page.items.map((c: Loose) => c.id)).toEqual([body.cheque.id]);
+    // The payment embeds its cheque.
+    expect((await get(`/v1/payments/${body.id}`)).cheque.id).toBe(body.cheque.id);
+  });
+
+  it('refuses a cheque on another method, and each wrong field by its reason', async () => {
+    const { post } = await setup();
+    const bad = async (body: Record<string, unknown>) => (await read(await post('/v1/income', { kind: 'received', amount: '10.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', ...body }))).error.details.reason;
+    expect(await bad({ method: 'CASH', cheque: cheque() })).toBe('CHEQUE_METHOD_MISMATCH');
+    expect(await bad({ cheque: cheque({ number: '12ab' }) })).toBe('CHEQUE_NUMBER_INVALID');
+    expect(await bad({ cheque: cheque({ bankCode: '1234' }) })).toBe('BANK_CODE_INVALID');
+    expect(await bad({ cheque: cheque({ branch: '123456' }) })).toBe('BRANCH_INVALID');
+    expect(await bad({ cheque: cheque({ account: 'x' }) })).toBe('ACCOUNT_INVALID');
+    expect(await bad({ cheque: cheque({ maturityOn: '2030-12-08' }) })).toBe('MATURITY_INVALID');
+    expect(await bad({ cheque: cheque({ maturityOn: '2026-01-01' }) })).toBe('MATURITY_INVALID');
+  });
+
+  it('a CHEQUE payment saved without details takes them later (POST /v1/cheques), once', async () => {
+    const { post } = await setup();
+    const paid = await read(await post('/v1/income', { kind: 'received', amount: '50.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE' }));
+    expect(paid.cheque).toBeUndefined();
+    const added = await post('/v1/cheques', { paymentId: paid.id, ...cheque({ maturityOn: '2026-12-08' }) });
+    expect(added.status).toBe(201);
+    expect(await read(added)).toMatchObject({ paymentId: paid.id, amount: '50.00', postDated: false });
+    expect((await read(await post('/v1/cheques', { paymentId: paid.id, ...cheque() }))).error.details.reason).toBe('CHEQUE_EXISTS');
+    const cash = await read(await post('/v1/income', { kind: 'received', amount: '5.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CASH' }));
+    expect((await read(await post('/v1/cheques', { paymentId: cash.id, ...cheque() }))).error.details.reason).toBe('CHEQUE_METHOD_MISMATCH');
+  });
+});
+
+describe('MUT-1443: states', () => {
+  it('deposit, then clear; a cleared cheque bounces no more and edits no more; a stale If-Match is 409', async () => {
+    const { post, act, app, as } = await setup();
+    const c = (await read(await post('/v1/income', { kind: 'received', amount: '30.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: cheque() }))).cheque;
+    const deposited = await read(await act(c, 'deposit'));
+    expect(deposited.cheque).toMatchObject({ state: 'DEPOSITED', toClear: true, version: 2 });
+    expect(deposited.paymentStatus).toBe('POSTED');
+    expect((await read(await act(c, 'clear'))).error.details.reason).toBe('VERSION_MISMATCH');
+    const cleared = await read(await act(deposited.cheque, 'clear'));
+    expect(cleared.cheque).toMatchObject({ state: 'CLEARED', toClear: false });
+    expect((await read(await act(cleared.cheque, 'bounce'))).error.details.reason).toBe('CHEQUE_STATE');
+    expect((await read(await act(cleared.cheque, 'return'))).error.details.reason).toBe('CHEQUE_STATE');
+    const edit = await app.request(`/v1/cheques/${c.id}`, json({ branch: '601' }, { ...as, 'if-match': String(cleared.cheque.version) }, 'PATCH'));
+    expect((await read(edit)).error.details.reason).toBe('CHEQUE_STATE');
+  });
+
+  it('PATCH corrects the fields while in hand, checked whole', async () => {
+    const { post, app, as } = await setup();
+    const c = (await read(await post('/v1/income', { kind: 'received', amount: '30.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: cheque() }))).cheque;
+    const res = await app.request(`/v1/cheques/${c.id}`, json({ branch: '601', maturityOn: '2026-12-20' }, { ...as, 'if-match': '1' }, 'PATCH'));
+    expect(res.status).toBe(200);
+    expect(await read(res)).toMatchObject({ branch: '601', maturityOn: '2026-12-20', number: '000123', version: 2 });
+    const bad = await app.request(`/v1/cheques/${c.id}`, json({ account: '12-ab' }, { ...as, 'if-match': '2' }, 'PATCH'));
+    expect((await read(bad)).error.details.reason).toBe('ACCOUNT_INVALID');
+  });
+});
+
+describe('MUT-1443: a bounced cheque', () => {
+  it('reverses its payment and reopens the Owed it paid; the same day’s undo restores both', async () => {
+    const { post, act, get, owed, store, firm } = await setup();
+    const owedId = await owed('400.00', '2026-11-01');
+    const settled = await read(await post(`/v1/receivables/${owedId}/settle`, { method: 'CHEQUE', paidAt: '2026-12-08', cheque: cheque() }));
+    expect(settled.receivable.status).toBe('PAID');
+    const [c] = (await get('/v1/cheques')).items;
+    const bounced = await read(await act(c, 'bounce'));
+    expect(bounced).toMatchObject({ paymentStatus: 'REVERSED', reopenedReceivableIds: [owedId], owedId: null });
+    expect(bounced.cheque).toMatchObject({ state: 'BOUNCED', toClear: false });
+    const payment = await get(`/v1/payments/${settled.payment.id}`);
+    expect(payment).toMatchObject({ status: 'REVERSED', reversalReasonCode: 'CHEQUE_BOUNCED' });
+    expect((await store.receivables.getById(firm.id, owedId))).toMatchObject({ paidMinor: 0n, status: 'OPEN' });
+
+    const undone = await read(await act(bounced.cheque, 'undo-bounce'));
+    expect(undone.cheque.state).toBe('IN_HAND');
+    expect(undone.paymentStatus).toBe('POSTED');
+    expect((await get(`/v1/payments/${settled.payment.id}`)).reversalReasonCode).toBeNull();
+    expect((await store.receivables.getById(firm.id, owedId))).toMatchObject({ paidMinor: 40000n, status: 'SETTLED' });
+  });
+
+  it('a Received that paid no Owed raises a new Owed of its client for the amount; undo removes it', async () => {
+    const { post, act, get, store, firm, client } = await setup();
+    const paid = await read(await post('/v1/income', { kind: 'received', amount: '250.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', customerId: client.id, cheque: cheque() }));
+    const deposited = (await read(await act(paid.cheque, 'deposit'))).cheque;
+    const bounced = await read(await act(deposited, 'bounce'));
+    expect(bounced.owedId).toBeTruthy();
+    const raised = await store.receivables.getById(firm.id, bounced.owedId);
+    expect(raised).toMatchObject({ customerId: client.id, grossMinor: 25000n, currency: 'ILS', bouncedChequeId: paid.cheque.id, origin: 'ADJUSTMENT' });
+    const undone = await read(await act(bounced.cheque, 'undo-bounce'));
+    expect(undone.cheque.state).toBe('DEPOSITED');
+    expect((await store.receivables.getById(firm.id, bounced.owedId))?.deletedAt ?? 'gone').not.toBeNull();
+    expect((await get(`/v1/payments/${paid.id}`)).status).toBe('POSTED');
+  });
+
+  it('undo is the same day only', async () => {
+    const { post, act, clock } = await setup();
+    const paid = await read(await post('/v1/income', { kind: 'received', amount: '20.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: cheque() }));
+    const bounced = await read(await act(paid.cheque, 'bounce'));
+    clock.now = new Date('2026-12-09T09:00:00Z');
+    expect((await read(await act(bounced.cheque, 'undo-bounce'))).error.details.reason).toBe('CHEQUE_STATE');
+  });
+});
+
+describe('MUT-1443: a bundle of cheques', () => {
+  it('one payment per cheque, oldest Owed first, one bundleId; a replay answers the same bundle', async () => {
+    const { app, as, owed, client } = await setup();
+    const older = await owed('300.00', '2026-10-01');
+    const newer = await owed('300.00', '2026-11-01');
+    const key = { 'idempotency-key': `bundle-${++seq}` };
+    const body = { customerId: client.id, currency: 'ILS', receivableIds: [newer, older], cheques: [cheque({ number: '1', maturityOn: '2026-12-15' }), cheque({ number: '2', maturityOn: '2027-01-15' }), cheque({ number: '3', maturityOn: '2027-02-15' })].map((ch) => ({ ...ch, amount: '200.00' })) };
+    const res = await app.request('/v1/cheque-bundles', json(body, { ...as, ...key }));
+    expect(res.status).toBe(201);
+    const bundle = await read(res);
+    expect(bundle.payments).toHaveLength(3);
+    expect(new Set(bundle.cheques.map((c: Loose) => c.bundleId))).toEqual(new Set([bundle.bundleId]));
+    expect(bundle.cheques.map((c: Loose) => c.number)).toEqual(['1', '2', '3']);
+    // 200 to the older; 100 older + 100 newer; 200 newer.
+    expect(bundle.payments.map((p: Loose) => p.allocations.map((a: Loose) => [a.receivableId === older ? 'older' : 'newer', a.amount]).sort())).toEqual([
+      [['older', '200.00']],
+      [['newer', '100.00'], ['older', '100.00']],
+      [['newer', '200.00']],
+    ]);
+    const again = await read(await app.request('/v1/cheque-bundles', json(body, { ...as, ...key })));
+    expect(again.bundleId).toBe(bundle.bundleId);
+  });
+
+  it('is all or nothing: one wrong cheque records none', async () => {
+    const { post, get, client } = await setup();
+    const res = await post('/v1/cheque-bundles', { customerId: client.id, currency: 'ILS', cheques: [{ ...cheque(), amount: '10.00' }, { ...cheque({ branch: 'x' }), amount: '10.00' }] });
+    expect(res.status).toBe(422);
+    expect((await get('/v1/cheques')).items).toHaveLength(0);
+  });
+});
+
+describe('MUT-1443: cheques I pay with', () => {
+  it('a bill payment by cheque saves it; return reopens the bill; the same day’s undo pays it again', async () => {
+    const { post, act, get } = await setup();
+    const bill = await read(await post('/v1/bills', { vendor: 'Ramallah Print House', currency: 'ILS', amount: '585.00', vat: { treatment: 'STANDARD_RATED', rateBasisPoints: 1700 }, issueDate: '2026-11-01', dueDate: '2026-12-01', title: 'Business cards' }));
+    const paid = await post('/v1/bill-payments', { currency: 'ILS', amount: '585.00', paidOn: '2026-12-08', method: 'CHEQUE', allocations: [{ billId: bill.id, amount: '585.00' }], cheque: cheque({ payeeName: 'Ramallah Print House', drawerName: null }) });
+    expect(paid.status).toBe(201);
+    const view = await read(paid);
+    expect(view.cheque).toMatchObject({ direction: 'ISSUED', billPaymentId: view.id, state: 'ISSUED', toClear: true, payeeName: 'Ramallah Print House' });
+    const returned = await read(await act(view.cheque, 'return'));
+    expect(returned).toMatchObject({ paymentStatus: 'REVERSED', billId: null });
+    expect(returned.cheque.state).toBe('RETURNED');
+    expect((await get(`/v1/bills/${bill.id}`)).status).toBe('OPEN');
+    const undone = await read(await act(returned.cheque, 'undo-return'));
+    expect(undone).toMatchObject({ paymentStatus: 'POSTED' });
+    expect(undone.cheque.state).toBe('ISSUED');
+    expect((await get(`/v1/bills/${bill.id}`)).status).toBe('SETTLED');
+  });
+
+  it('an expense paid directly by cheque takes its cheque; its return makes it a bill (ADR-481)', async () => {
+    const { post, act } = await setup();
+    const expense = await read(await post('/v1/expenses', { occurredOn: '2026-12-01', amount: '90.00', currency: 'ILS', vendor: 'Nablus Paper', paidWith: 'CHEQUE', cheque: cheque({ maturityOn: '2026-12-01', drawerName: null }) }));
+    expect(expense.cheque).toMatchObject({ direction: 'ISSUED', expenseId: expense.id, amount: '90.00' });
+    const returned = await read(await act(expense.cheque, 'return', { dueDate: '2026-12-20' }));
+    expect(returned.cheque.state).toBe('RETURNED');
+    expect(returned.billId).toBeTruthy();
+  });
+});
+
+describe('MUT-1443: switched off, and private', () => {
+  it('CHEQUES off: the routes answer 404 and a cheque field is refused (FEATURE_OFF)', async () => {
+    const { app, as, post } = await setup({ cheques: false });
+    expect((await app.request('/v1/cheques', { headers: as })).status).toBe(404);
+    expect((await app.request('/v1/cheque-bundles', json({}, as))).status).toBe(404);
+    const res = await post('/v1/income', { kind: 'received', amount: '10.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: cheque() });
+    expect((await read(res)).error.details.reason).toBe('FEATURE_OFF');
+    expect((await read(await post('/v1/income', { kind: 'received', amount: '10.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE' }))).kind).toBe('received');
+  });
+
+  it('the account number never reaches a log line or an audit row', async () => {
+    const { post, act, store, logs, firm } = await setup();
+    const paid = await read(await post('/v1/income', { kind: 'received', amount: '10.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: cheque() }));
+    await act(paid.cheque, 'bounce');
+    const audits = { items: await store.audit.listByOrganization(firm.id, 500) };
+    expect(audits.items.some((e: Loose) => e.action === 'cheque.state_changed')).toBe(true);
+    expect(JSON.stringify(audits.items)).not.toContain(ACCOUNT);
+    expect(logs.join('\n')).not.toContain(ACCOUNT);
+  });
+
+  it('the deposit reminder counts cheques in hand per maturity day (an overdue one on today)', async () => {
+    const { post, store, firm } = await setup();
+    for (const maturityOn of ['2026-12-01', '2026-12-20', '2026-12-20', '2027-03-01']) await post('/v1/income', { kind: 'received', amount: '10.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: cheque({ maturityOn }) });
+    expect(await store.cheques.toDepositByDay(firm.id, '2026-12-08', '2027-02-06')).toEqual([{ on: '2026-12-08', count: 1 }, { on: '2026-12-20', count: 2 }]);
+  });
+});

@@ -40,7 +40,8 @@ export function nextState(direction: ChequeDirection, state: ChequeState, action
   const row = TABLE[direction][action];
   if (!row || !row.from.includes(state)) return null;
   if (row.to !== 'previous') return row.to;
-  return previous ?? initialState(direction);
+  // A row without its previous state (never written by a bounce or return) goes back to where a bounce or return starts from.
+  return previous ?? (direction === 'RECEIVED' ? 'DEPOSITED' : 'ISSUED');
 }
 
 /** "To clear" is derived, never stored: RECEIVED still in hand or deposited, ISSUED not yet cleared or returned. */

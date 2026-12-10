@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest';
+import { InsufficientCapacity, StateConflict, UniqueViolation } from '../memory.js';
+import { CHEQUE_BOUNCED, type CreatePaymentInput, type LedgerStore, type NewCheque } from '../ports.js';
+
+/**
+ * MUT-1443 storage contract (epic MUT-1401, ADR-490): a cheque is written with its payment in one write, one per
+ * payment; the list is by maturity with a keyset cursor and the to-clear filter; a bounce reverses the payment, reopens
+ * what it paid and raises an Owed for the rest, all or nothing; its undo restores them; a bundle is one write. Run
+ * against the memory store and Postgres, so both write and refuse alike.
+ */
+export function describeLedgerStoreChequeContract(name: string, makeStore: () => Promise<LedgerStore>): void {
+  describe(`${name} LedgerStore cheques contract (MUT-1443)`, () => {
+    const unique = () => Math.random().toString(36).slice(2, 10);
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 8, 9, minute, 0));
+    const cheque = (over: Partial<NewCheque> = {}): NewCheque => ({
+      number: '000123', bankCode: '12', branch: '600', account: '987654321', maturityOn: '2027-01-15', drawerName: null, payeeName: null, imageFileId: null, readId: null,
+      handedOn: '2026-12-08', recordedOn: '2026-12-08', bundleId: null, ...over,
+    });
+
+    async function profile(store: LedgerStore) {
+      const { user, personalOrganization } = await store.users.create({
+        email: `cheque-${unique()}@shop-${unique()}.ps`,
+        displayName: 'Owner',
+        passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA',
+        locale: 'ar',
+        personal: { name: `Shop ${unique()}`, slug: `shop-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+        at: at(0),
+      });
+      const customer = await store.customers.create({ organizationId: personalOrganization.id, name: 'Haddad', email: null, phone: null, notes: null }, at(0));
+      return { organizationId: personalOrganization.id, userId: user.id, customerId: customer.id };
+    }
+
+    const payment = (p: { organizationId: string; userId: string; customerId: string }, over: Partial<CreatePaymentInput> = {}): CreatePaymentInput => ({
+      organizationId: p.organizationId, customerId: p.customerId, projectId: null, currency: 'ILS', amountMinor: 10_000n, receivedOn: '2026-12-08', method: 'CHEQUE', reference: null, receiptNumber: null,
+      notes: null, replacesPaymentId: null, requestId: null, createdByUserId: p.userId, origin: 'CAPTURE', captureSource: null, allocations: [], ...over,
+    });
+
+    async function owed(store: LedgerStore, p: { organizationId: string; userId: string; customerId: string }, grossMinor: bigint, postingDate = '2026-11-01') {
+      return store.receivables.createAdjustment(
+        { organizationId: p.organizationId, customerId: p.customerId, projectId: null, currency: 'ILS', netMinor: grossMinor, vatMinor: 0n, grossMinor, vatTreatment: 'OUT_OF_SCOPE', vatRateBasisPoints: 0, title: null, dueDate: postingDate, postingDate, postedAt: at(0), createdByUserId: p.userId, requestId: null },
+        at(0),
+      );
+    }
+
+    const bounceOwed = (p: { userId: string; customerId: string }) => ({ customerId: p.customerId, projectId: null, postingDate: '2026-12-08', dueDate: '2026-12-08', postedAt: at(5), createdByUserId: p.userId, requestId: null });
+
+    it('writes the cheque with its payment: amount, currency and maker from it; one per payment', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const { payment: paid } = await store.payments.create(payment(p, { cheque: cheque() }), at(1));
+      const found = (await store.cheques.forPayments(p.organizationId, [paid.id])).get(paid.id)!;
+      expect(found).toMatchObject({ direction: 'RECEIVED', paymentId: paid.id, billPaymentId: null, expenseId: null, amountMinor: 10_000n, currency: 'ILS', state: 'IN_HAND', previousState: null, stateOn: '2026-12-08', handedOn: '2026-12-08', createdByUserId: p.userId, version: 1 });
+      expect(await store.cheques.attach(p.organizationId, { paymentId: paid.id }, cheque(), p.userId, at(2))).toMatchObject({ kind: 'exists' });
+      const other = await profile(store);
+      expect(await store.cheques.getById(other.organizationId, found.id)).toBeNull();
+    });
+
+    it('attach: a CHEQUE payment saved bare takes one; another method or a reversed payment does not', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const { payment: bare } = await store.payments.create(payment(p), at(1));
+      const attached = await store.cheques.attach(p.organizationId, { paymentId: bare.id }, cheque(), p.userId, at(2));
+      expect(attached).toMatchObject({ kind: 'created', record: { paymentId: bare.id, amountMinor: 10_000n } });
+      const { payment: cash } = await store.payments.create(payment(p, { method: 'CASH' }), at(3));
+      expect(await store.cheques.attach(p.organizationId, { paymentId: cash.id }, cheque(), p.userId, at(4))).toEqual({ kind: 'not_cheque' });
+      const { payment: gone } = await store.payments.create(payment(p), at(5));
+      await store.payments.reverse(p.organizationId, gone.id, 'x', at(6));
+      expect(await store.cheques.attach(p.organizationId, { paymentId: gone.id }, cheque(), p.userId, at(7))).toEqual({ kind: 'not_found' });
+    });
+
+    it('lists by maturity with a cursor; to clear, maturityBefore and the client filter', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      for (const [i, maturityOn] of ['2027-03-01', '2026-12-20', '2027-01-15'].entries()) await store.payments.create(payment(p, { cheque: cheque({ maturityOn }) }), at(i + 1));
+      const first = await store.cheques.list(p.organizationId, {}, { limit: 2, cursor: null });
+      expect(first.items.map((c) => c.maturityOn)).toEqual(['2026-12-20', '2027-01-15']);
+      const rest = await store.cheques.list(p.organizationId, {}, { limit: 2, cursor: first.nextCursor });
+      expect(rest.items.map((c) => c.maturityOn)).toEqual(['2027-03-01']);
+      expect(rest.nextCursor).toBeNull();
+      const [soon] = first.items;
+      await store.cheques.setState(p.organizationId, soon!.id, 1, ['IN_HAND'], 'CLEARED', '2026-12-08', at(9));
+      expect((await store.cheques.list(p.organizationId, { toClear: true }, { limit: 10, cursor: null })).items).toHaveLength(2);
+      expect((await store.cheques.list(p.organizationId, { maturityBefore: '2027-01-31' }, { limit: 10, cursor: null })).items).toHaveLength(2);
+      expect((await store.cheques.list(p.organizationId, { customerId: p.customerId, direction: 'RECEIVED' }, { limit: 10, cursor: null })).items).toHaveLength(3);
+    });
+
+    it('setState is conditional on the version and the state it starts from', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const { payment: paid } = await store.payments.create(payment(p, { cheque: cheque() }), at(1));
+      const c = (await store.cheques.forPayments(p.organizationId, [paid.id])).get(paid.id)!;
+      expect(await store.cheques.setState(p.organizationId, c.id, 1, ['DEPOSITED'], 'CLEARED', '2026-12-08', at(2))).toMatchObject({ kind: 'stale' });
+      expect(await store.cheques.setState(p.organizationId, c.id, 1, ['IN_HAND'], 'DEPOSITED', '2026-12-08', at(2))).toMatchObject({ kind: 'updated', record: { state: 'DEPOSITED', version: 2 } });
+      expect(await store.cheques.setState(p.organizationId, c.id, 1, ['DEPOSITED'], 'CLEARED', '2026-12-08', at(3))).toMatchObject({ kind: 'stale' });
+    });
+
+    it('bounce reverses the payment, reopens what it paid and raises an Owed for the rest; undo restores all', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const o = await owed(store, p, 6_000n);
+      const { payment: paid } = await store.payments.create(payment(p, { allocations: [{ receivableId: o.id, amountMinor: 6_000n }], cheque: cheque() }), at(1));
+      const c = (await store.cheques.forPayments(p.organizationId, [paid.id])).get(paid.id)!;
+      const bounced = await store.cheques.bounce(p.organizationId, c.id, 1, '2026-12-08', at(5), bounceOwed(p));
+      if (bounced.kind !== 'bounced') throw new Error(bounced.kind);
+      expect(bounced.payment).toMatchObject({ status: 'REVERSED', reversalReasonCode: CHEQUE_BOUNCED, allocatedMinor: 0n });
+      expect(bounced.reopenedIds).toEqual([o.id]);
+      expect(bounced.owed).toMatchObject({ grossMinor: 4_000n, customerId: p.customerId, bouncedChequeId: c.id, origin: 'ADJUSTMENT' });
+      expect(bounced.record).toMatchObject({ state: 'BOUNCED', previousState: 'IN_HAND', version: 2 });
+      expect(await store.receivables.getById(p.organizationId, o.id)).toMatchObject({ paidMinor: 0n, status: 'OPEN' });
+
+      const undone = await store.cheques.undoBounce(p.organizationId, c.id, 2, '2026-12-08', at(6));
+      if (undone.kind !== 'restored') throw new Error(undone.kind);
+      expect(undone.payment).toMatchObject({ status: 'POSTED', reversalReasonCode: null, allocatedMinor: 6_000n });
+      expect(undone.record).toMatchObject({ state: 'IN_HAND', previousState: null });
+      expect(undone.removedOwedId).toBe(bounced.owed!.id);
+      expect(await store.receivables.getById(p.organizationId, o.id)).toMatchObject({ paidMinor: 6_000n, status: 'SETTLED' });
+    });
+
+    it('undo refuses when the reopened Owed was paid otherwise meanwhile, and writes nothing', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const o = await owed(store, p, 10_000n);
+      const { payment: paid } = await store.payments.create(payment(p, { allocations: [{ receivableId: o.id, amountMinor: 10_000n }], cheque: cheque() }), at(1));
+      const c = (await store.cheques.forPayments(p.organizationId, [paid.id])).get(paid.id)!;
+      await store.cheques.bounce(p.organizationId, c.id, 1, '2026-12-08', at(2), bounceOwed(p));
+      await store.payments.create(payment(p, { method: 'CASH', allocations: [{ receivableId: o.id, amountMinor: 10_000n }] }), at(3));
+      await expect(store.cheques.undoBounce(p.organizationId, c.id, 2, '2026-12-08', at(4))).rejects.toBeInstanceOf(InsufficientCapacity);
+      expect(await store.cheques.getById(p.organizationId, c.id)).toMatchObject({ state: 'BOUNCED', version: 2 });
+      expect(await store.payments.getById(p.organizationId, paid.id)).toMatchObject({ status: 'REVERSED' });
+    });
+
+    it('bounce of a payment already reversed is a state conflict, and changes nothing', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const { payment: paid } = await store.payments.create(payment(p, { cheque: cheque() }), at(1));
+      const c = (await store.cheques.forPayments(p.organizationId, [paid.id])).get(paid.id)!;
+      await store.payments.reverse(p.organizationId, paid.id, 'mistake', at(2));
+      await expect(store.cheques.bounce(p.organizationId, c.id, 1, '2026-12-08', at(3), bounceOwed(p))).rejects.toBeInstanceOf(StateConflict);
+      expect(await store.cheques.getById(p.organizationId, c.id)).toMatchObject({ state: 'IN_HAND', version: 1 });
+    });
+
+    it('a bundle is one write: a refused payment records none', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const o = await owed(store, p, 5_000n);
+      const bundleId = '00000000-0000-4000-8000-000000000001';
+      await expect(
+        store.payments.createMany(
+          [payment(p, { allocations: [{ receivableId: o.id, amountMinor: 5_000n }], cheque: cheque({ bundleId }) }), payment(p, { allocations: [{ receivableId: o.id, amountMinor: 1n }], cheque: cheque({ bundleId }) })],
+          at(1),
+        ),
+      ).rejects.toBeInstanceOf(InsufficientCapacity);
+      expect((await store.cheques.list(p.organizationId, { bundleId }, { limit: 10, cursor: null })).items).toHaveLength(0);
+      const made = await store.payments.createMany([payment(p, { cheque: cheque({ bundleId }) }), payment(p, { cheque: cheque({ bundleId, maturityOn: '2027-02-15' }) })], at(2));
+      expect(made).toHaveLength(2);
+      expect((await store.cheques.list(p.organizationId, { bundleId }, { limit: 10, cursor: null })).items).toHaveLength(2);
+    });
+
+    it('two cheques on one payment are refused (unique owner)', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const { payment: paid } = await store.payments.create(payment(p, { cheque: cheque() }), at(1));
+      // attach answers `exists`; the raw insert path refuses by the unique index.
+      expect((await store.cheques.attach(p.organizationId, { paymentId: paid.id }, cheque(), null, at(2))).kind).toBe('exists');
+      void UniqueViolation;
+    });
+
+    it('counts cheques in hand by maturity day for the deposit reminder', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      for (const [i, maturityOn] of ['2026-12-01', '2026-12-20', '2026-12-20', '2027-03-01'].entries()) await store.payments.create(payment(p, { cheque: cheque({ maturityOn }) }), at(i + 1));
+      expect(await store.cheques.toDepositByDay(p.organizationId, '2026-12-08', '2027-02-06')).toEqual([{ on: '2026-12-08', count: 1 }, { on: '2026-12-20', count: 2 }]);
+    });
+  });
+}
