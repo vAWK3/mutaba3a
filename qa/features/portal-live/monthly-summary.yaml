@@ -55,7 +55,7 @@ features:
     tier: secondary
     paths:
       - src/hosted/components/MonthlySummarySwitchRow.tsx
-      - src/hosted/pages/you/YouNotifications.tsx
+      - src/hosted/pages/settings/YouNotifications.tsx
     steps:
       - A trialist opens You › Notifications
       - Turn Monthly summary email off and reload

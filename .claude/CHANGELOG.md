@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Portal Settings: one list behind the You island, language first (MUT-1577, epic MUT-1404, contract 2.80.0)
+**Why:** a watched user could not find how to leave Arabic (3 clicks, behind the word "App"). Basel picked A (2026-12-09). The ADR (next free number, overriding MUT-682 D2) is written with MUT-1626.
+- Routes: `/p/:id/settings[/<group>]` and `/settings[/<group>]` (`SETTINGS_GROUPS`, `settingsPath`, `legacyYouRedirect`, `isSettingsPath` in `youRoutes.ts`); every old `/you/<part>` path replaces to its group with the search kept; `youPath` now returns Settings addresses. The island opens Settings (name Settings) and the chip stays hidden there.
+- `pages/settings/`: `SettingsPage` (list: person, Language, Get started, groups, Help, Sign out or close; pane beside it at 760 px and up, own route with a back link below), `SettingsPanes` (security, plan, privacy, ways, about), `settingsRows.ts` (each person setting once). `pages/you/YouPage|YouAccount|YouApp` removed.
+- `LanguageControl` (Brand.tsx): globe and endonyms, radiogroup, roving tabindex, arrows follow the visual direction, 200 ms cross-fade (instant under reduced motion); exported for MUT-1626 (`source: first_run`).
+- (i) (MUT-1578 `InfoToggleHint`) on Share usage counts, Read receipts with AI, Tips and Quiet days. `privacy.svg` ported to the portal icon set. The Notifications row has no icon until Claude Design's bell arrives.
+- Events: `language_changed` gains `from`, `source` and the phone; `settings_opened`, `setting_info_opened`; 2.74.0 pinned.
+- QA: `qa/features/portal/settings.yaml` and `settings.spec.ts` written, not recorded; `qa/support/you.ts` remapped to Settings; MUT-897 had no axe entry to remove. Old you.spec flows that click rows by their old tab (Billing, Your data under Account) need QA to remap their group.
+- ar/he strings are drafts for the copy pass.
 ## 2026-12-10 — Cheques received and paid with: one model, states, bounce, bundles, issuing, D120 (MUT-1443, epic MUT-1401, ADR-493, flag CHEQUES)
 **Why:** a cheque is recorded when handed over (§19א), its receipt carries its details (§5(ב)), and a bounced cheque makes the money owed again, visibly.
 - Migration `20261210000000_mut1443_cheques` (additive: enums `ChequeDirection`, `ChequeState`, table `cheques` with owner/state/digit CHECKs, `receivables.bouncedChequeId`).
@@ -11,7 +20,7 @@
 - Reminder feed `period-status.cheques.toDeposit` and reminder kind `cheques`.
 - Flag `CHEQUES` (Terraform `cheques`), `cheques` in /v1/me features; local format 34; records file and hosted export; purge; store guard; contract 2.79.0 (four events). API 1.353.0-mut1443.
 - Tests: `routes-cheques.test.ts`, `routes-issuing-cheque.test.ts`, `cheques/__tests__/states.test.ts`, store contract (memory + Postgres), export parity, D120 fields, local mode (`src/hosted/local/__tests__/cheques.test.ts`), fingerprint, route inventories.
-## 2026-12-10 — Send an issued document by SMS (server, MUT-1436, epic MUT-1400, API 1.357.0, contract 2.78.0, ADR-493, flag DOCUMENT_SMS)
+## 2026-12-10 — Send an issued document by SMS (server, MUT-1436, epic MUT-1400, API 1.357.0, contract 2.80.0, ADR-493, flag DOCUMENT_SMS)
 **Why:** the same send as email, to a customer's mobile; metered because texts cost per message.
 - `POST /v1/issued-documents/{id}/send` with `channel: SMS`: mobile check, consent, copy and delivery row as email; text with a `/d/<token>` short link (`GET /d/{token}` redirects to the signed link); `deliveryOf` reports channel SMS.
 - `server/src/sms/` (port, `http`/`log`/`memory` transports, delivery-receipt verification), `POST /v1/sms/dlr`, `server/src/issuing/sms-text.ts` (text, segments, short token).

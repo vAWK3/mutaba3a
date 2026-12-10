@@ -28,11 +28,11 @@ afterEach(() => vi.useRealTimers());
 describe('Your data, signed in (MUT-325)', () => {
   it('opens from You › Account (MUT-425) through the URL, every profile ticked, and says it is an export, not a backup', async () => {
     const { user, router } = portal(`/p/${ORG_A}`);
-    await openYou(user, 'account');
+    await openYou(user, 'privacy');
     await user.click(await screen.findByRole('button', { name: /^Your data/ }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Your data' });
-    expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account?yourData=true`);
+    expect(locationOf(router)).toBe(`/p/${ORG_A}/settings/privacy?yourData=true`);
     expect(within(dialog).getByRole('checkbox', { name: 'Personal' })).toBeChecked();
     expect(within(dialog).getByRole('checkbox', { name: 'Haddad & Partners' })).toBeChecked();
     expect(within(dialog).getByText(/It can't be restored into your account/)).toBeInTheDocument();

@@ -24,7 +24,7 @@ features:
     tier: core
     paths:
       - src/hosted/shell/AccountDrawers.tsx
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
       - src/hosted/components/RadioCards.tsx
       - src/hosted/i18n/en.json
       - src/hosted/i18n/ar.json

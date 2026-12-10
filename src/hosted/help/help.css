@@ -3,7 +3,7 @@
 .hp-help-button:hover { background: var(--surface-hover); color: var(--text); }
 .hp-help-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* In a page head the button holds the trailing edge, in a gutter the head reserves, so actions never sit under it. */
-.hp-page-header:has(> .hp-help-button-page) { position: relative; padding-inline-end: 52px; }
+.hp-page-header:has(> .hp-help-button-page) { position: relative; padding-inline-end: var(--space-12); }
 .hp-help-button-page { position: absolute; inset-block-start: calc(-1 * var(--space-2)); inset-inline-end: 0; }
 .hp-help-button-drawer { margin-inline-start: auto; margin-inline-end: var(--space-1); }
 

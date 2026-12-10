@@ -56,6 +56,7 @@ export { PeopleIcon } from './PeopleIcon';
 export { PersonIcon } from './PersonIcon';
 export { PinIcon } from './PinIcon';
 export { PrintIcon } from './PrintIcon';
+export { PrivacyIcon } from './PrivacyIcon';
 export { ReceiptIcon } from './ReceiptIcon';
 export { RefreshIcon } from './RefreshIcon';
 export { ScheduleIcon } from './ScheduleIcon';

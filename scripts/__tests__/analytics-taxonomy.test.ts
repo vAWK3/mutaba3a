@@ -182,6 +182,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.78.0': '94df8b62f5a629b04bd7e7402d976e036702aa15fe950cdb6511fbce3e792fa9',
   // MUT-1443 (epic MUT-1401): cheque_recorded (place), cheque_read, cheque_state_changed, cheques_to_clear_opened (from).
   '2.79.0': 'd5995d6d09970c44dce1a952d32c0b841d6086d03c4ffbd2b08ea73e48d1a15a',
+  // MUT-1577 / MUT-1387 (epic MUT-1404): help_opened, help_topic_opened, help_topic_gap gain the phone; language_changed gains from and source (and the phone); settings_opened, setting_info_opened (portal, ios, android).
+  '2.80.0': 'dc76bba8c16c1cbcd08b17b1ea4b05c185a2b64d739ae6168807f0ebf03690a6',
+  // MUT-1437 / MUT-1438 (epic MUT-1400): tax_identity_answered, tax_identity_later and client_search_used gain the phone (ios, android).
+  '2.82.0': 'f2e6bfa94061b2ed7aff151990f827cf4e0a0f700932360ca28642820485ca36',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -406,9 +410,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       bill_term_days_changed: ['portal', 'ios', 'android'],
       payment_account_added: ['portal', 'ios', 'android'],
       payment_account_picked: ['portal', 'ios', 'android'],
-      client_search_used: ['portal'],
-      tax_identity_answered: ['portal'],
-      tax_identity_later: ['portal'],
+      client_search_used: ['portal', 'ios', 'android'],
+      tax_identity_answered: ['portal', 'ios', 'android'],
+      tax_identity_later: ['portal', 'ios', 'android'],
       bill_receipt_asked: ['portal', 'ios', 'android'],
       // MUT-1443 (contract 2.76.0): cheques received and paid with.
       cheque_recorded: ['portal', 'ios', 'android'],
@@ -461,7 +465,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       expense_group_created: ['portal'],
       bill_created: ['portal'],
       invoicing_setup_completed: ['portal'],
-      language_changed: ['portal'],
+      language_changed: ['portal', 'ios', 'android'],
       home_view_changed: ['portal'],
       connect_approved: ['portal'],
       two_factor_enabled: ['portal'],
@@ -542,10 +546,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       support_ask_opened: ['portal', 'ios', 'android'],
       support_message_sent: ['portal', 'ios', 'android'],
       support_reply_seen: ['portal', 'ios', 'android'],
-      help_opened: ['portal'],
-      help_topic_opened: ['portal'],
+      help_opened: ['portal', 'ios', 'android'],
+      help_topic_opened: ['portal', 'ios', 'android'],
       help_search_used: ['portal'],
-      help_topic_gap: ['portal'],
+      help_topic_gap: ['portal', 'ios', 'android'],
+      settings_opened: ['portal', 'ios', 'android'],
+      setting_info_opened: ['portal', 'ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
       receipt_email_address_copied: ['portal', 'ios', 'android'],
       receipt_email_sender_added: ['portal', 'ios', 'android'],

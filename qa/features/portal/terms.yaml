@@ -98,7 +98,7 @@ features:
     tier: secondary
     legacy: [MUT-324]
     paths:
-      - src/hosted/pages/you/YouApp.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
       - src/hosted/pages/auth/SignInPage.tsx
     steps:
       - Open You › App while signed in

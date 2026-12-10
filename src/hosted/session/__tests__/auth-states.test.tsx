@@ -315,7 +315,7 @@ describe('S13 / E2 sign out', () => {
     await openYouEnd(user);
     await user.click(screen.getByRole('button', { name: /^Sign out/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't sign out. Check your connection and try again.");
-    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/you/account/end`);
+    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/settings/end`);
   });
 
   it('clears the cache, broadcasts and lands on the signed-out note', async () => {

@@ -166,7 +166,7 @@ features:
     legacy: [MUT-402]
     paths:
       - src/hosted/components/Brand.tsx
-      - src/hosted/pages/you/YouApp.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
       - src/hosted/HostedApp.tsx
       - src/hosted/shell/HostedShell.tsx
       - src/hosted/hosted.css
@@ -212,7 +212,7 @@ features:
     paths:
       - src/hosted/shell/YouIsland.tsx
       - src/hosted/shell/youRoutes.ts
-      - src/hosted/pages/you/YouPage.tsx
+      - src/hosted/pages/settings/SettingsPage.tsx
     steps:
       - Open a client
       - Press the island

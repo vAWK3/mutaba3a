@@ -47,7 +47,7 @@ features:
     title: Disconnecting from You › Account ends the agent's access on its next call
     tier: core
     paths:
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
       - src/hosted/shell/AccountDrawers.tsx
       - src/hosted/data/filters.ts
     steps:
