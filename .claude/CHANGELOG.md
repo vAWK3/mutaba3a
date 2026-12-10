@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Language control on the first screens, portal (MUT-1626, epic MUT-1404, ADR-494)
+**Why:** a person in the wrong language must be able to switch before signing in; overrides MUT-682 D2 (phone part in mutaba3a-flutter).
+- `LanguageControl` (`source: first_run`) replaces `LanguageSwitch` in a `<header>` on `AuthLayout`, WelcomePage, TwoPanelLayout, ShareLinkView, TermsUpdatePage, AccountClosingPage and SoloTrialStep; `LanguageSwitch` and `.hp-lang` removed.
+- `HostedLanguageProvider.adoptAccountLocale`: a choice made before sign-in sets the account's locale when it differs (ADR-376 section 8).
+- `portalSignIn` axe known list emptied (closes MUT-941). ADR-494; MUT-682 ux D2 marked overridden.
+- Tests: `AuthLayout.test.tsx`, `HostedLanguageProvider.test.tsx`, `Brand.test.tsx`. QA: `signin-language-header` (manual). The usability check with 3 to 5 people stays manual (MUT-1626 AC9).
 ## 2026-12-10 — Portal Settings: one list behind the You island, language first (MUT-1577, epic MUT-1404, contract 2.80.0)
 **Why:** a watched user could not find how to leave Arabic (3 clicks, behind the word "App"). Basel picked A (2026-12-09). The ADR (next free number, overriding MUT-682 D2) is written with MUT-1626.
 - Routes: `/p/:id/settings[/<group>]` and `/settings[/<group>]` (`SETTINGS_GROUPS`, `settingsPath`, `legacyYouRedirect`, `isSettingsPath` in `youRoutes.ts`); every old `/you/<part>` path replaces to its group with the search kept; `youPath` now returns Settings addresses. The island opens Settings (name Settings) and the chip stays hidden there.

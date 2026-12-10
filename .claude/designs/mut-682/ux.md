@@ -197,7 +197,7 @@ gender rule bites here, so they are fixed now):
 | # | Decision | Principle |
 |---|---|---|
 | D1 | Picker entries in their own name and script, order ar, he, en (planner's choice confirmed) | P7 Arabic first, P9 findable by a person who can't read the current UI |
-| D2 | No new signed-out picker on the phone; declare `he` for iOS/Android per-app language instead | P1 starts where they are (OS Settings), P3 fewest decisions, P8 no new UI |
+| D2 | ~~No new signed-out picker on the phone; declare `he` for iOS/Android per-app language instead~~ **Overridden by ADR-494** (2026-12-09, Basel): the phone's first screens carry the language control; the per-app declaration stays | P1 starts where they are (OS Settings), P3 fewest decisions, P8 no new UI |
 | D3 | "Hebrew device" = first preferred language `he`/`iw` only | P2 good default without guessing from a secondary language |
 | D4 | Switch is instant, same screen, no confirmation, no reload | P3 undo-by-picking-again instead of "are you sure", P6 |
 | D5 | Seeded data and issued documents never re-translate on a language switch | P4 nothing a person made changes under them |

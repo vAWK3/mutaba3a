@@ -50,27 +50,6 @@
 }
 .hp-wordmark-mark { flex: none; }
 
-.hp-lang {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--surface);
-}
-.hp-lang button {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-label);
-  padding: var(--space-1) var(--space-2-5);
-  cursor: pointer;
-}
-.hp-lang button[lang="ar"] { font-family: var(--font-ar); }
-.hp-lang button[lang="he"] { font-family: var(--font-he); }
-.hp-lang .hp-lang-on { background: var(--surface-3); color: var(--text); font-weight: var(--weight-medium); }
-.hp-lang button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-
 /* ---------- Cards, banners, notes ---------- */
 
 .hp-card {
