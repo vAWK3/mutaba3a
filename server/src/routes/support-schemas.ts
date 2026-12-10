@@ -18,9 +18,9 @@ const CallKind = z.enum(SUPPORT_CALL_KINDS).openapi('SupportCallKind');
 const CallStatus = z.enum(SUPPORT_CALL_STATUSES).openapi('SupportCallStatus');
 
 /**
- * MUT-1245 (ADR-498): a call as the person sees it. Online and callback only (an on-site quote is never shown). `slots`
+ * MUT-1245 (ADR-499): a call as the person sees it. Online and callback only (an on-site quote is never shown). `slots`
  * are a callback's offered times; `slotAt` the booked one; `phone` the number confirmed, or while `offered` the account's
- * own to start from; `link` an online call's booking page. Additive since 1.365.0-mut1245.
+ * own to start from; `link` an online call's booking page. Additive since 1.366.0-mut1245.
  */
 export const PersonSupportCallSchema = z
   .object({
@@ -100,7 +100,7 @@ const PersonMessage = z.object({
   fromTeam: z.boolean().openapi({ description: 'A staff message to show with the client’s own team label («دعم MTB3A», "MTB3A support", «התמיכה של MTB3A»); no staff name is sent.' }),
   body: z.string(),
   createdAt: Iso,
-  call: PersonSupportCallSchema.optional().openapi({ description: 'MUT-1245: the call this staff reply offers; the body already says it in words. Additive since 1.365.0-mut1245.' }),
+  call: PersonSupportCallSchema.optional().openapi({ description: 'MUT-1245: the call this staff reply offers; the body already says it in words. Additive since 1.366.0-mut1245.' }),
 });
 
 const PersonThreadSummary = {
@@ -119,7 +119,7 @@ export const PersonSupportThreadListSchema = z
   .openapi('PersonSupportThreadList');
 
 export const PersonSupportThreadSchema = z
-  .object({ ...PersonThreadSummary, messages: z.array(PersonMessage), calls: z.array(PersonSupportCallSchema).openapi({ description: 'MUT-1245: the calls offered on the thread, oldest first. Additive since 1.365.0-mut1245.' }) })
+  .object({ ...PersonThreadSummary, messages: z.array(PersonMessage), calls: z.array(PersonSupportCallSchema).openapi({ description: 'MUT-1245: the calls offered on the thread, oldest first. Additive since 1.366.0-mut1245.' }) })
   .openapi('PersonSupportThread');
 
 export const PublicSupportResponseSchema = z.object({ received: z.literal(true), replyBy: Iso }).openapi('PublicSupportResponse');
@@ -166,7 +166,7 @@ export const OperatorSupportThreadSchema = z
         call: OperatorSupportCallSchema.optional().openapi({ description: 'MUT-1245: the call this message offers (a reply; an on-site quote: a note).' }),
       }),
     ),
-    calls: z.array(OperatorSupportCallSchema).openapi({ description: 'MUT-1245: the calls offered on the thread, oldest first. Additive since 1.365.0-mut1245.' }),
+    calls: z.array(OperatorSupportCallSchema).openapi({ description: 'MUT-1245: the calls offered on the thread, oldest first. Additive since 1.366.0-mut1245.' }),
     callAllowance: z
       .object({ plan: z.string(), allowance: z.number().int().nullable(), used: z.number().int() })
       .openapi({ description: 'MUT-1245: the requester’s calls this calendar quarter (Asia/Jerusalem) against their plan’s (support settings); `allowance` null = by exception only.' }),
@@ -211,7 +211,7 @@ export const SupportSettingsSchema = z
     hourlyCostMinor: z.number().int().min(0).max(10_000_000),
     callAllowance: z
       .object({ starter: CallsAQuarter, solo: CallsAQuarter, business: CallsAQuarter, firm: CallsAQuarter })
-      .openapi({ description: 'MUT-1245 (ADR-498): calls (online, callback) a calendar quarter per plan; null = by exception only. Defaults starter 0, solo null, business 1, firm 4. Never a plan limit. Additive since 1.365.0-mut1245.' }),
+      .openapi({ description: 'MUT-1245 (ADR-499): calls (online, callback) a calendar quarter per plan; null = by exception only. Defaults starter 0, solo null, business 1, firm 4. Never a plan limit. Additive since 1.366.0-mut1245.' }),
     updatedAt: Iso.nullable(),
   })
   .openapi('SupportSettings');
@@ -289,7 +289,7 @@ export const SupportMetricsSchema = z
 /** What the weekly job did: the week it covered and how many operators it mailed. */
 export const SupportWeeklySummarySchema = z.object({ from: LocalDate, to: LocalDate, operators: z.number().int(), sent: z.number().int() }).openapi('SupportWeeklySummary');
 
-/** MUT-1245 (ADR-498): staff offer a call. */
+/** MUT-1245 (ADR-499): staff offer a call. */
 export const OperatorSupportCallOfferRequestSchema = z
   .discriminatedUnion('kind', [
     z.object({

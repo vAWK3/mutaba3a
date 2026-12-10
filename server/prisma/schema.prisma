@@ -4988,14 +4988,14 @@ model SupportSettings {
   /// MUT-1240 (Basel 2026-12-07): screenshots are kept 12 months; threads `retentionMonths` (24).
   screenshotRetentionMonths Int @default(12)
   hourlyCostMinor Int
-  /// MUT-1245 (ADR-498): calls (online, callback) a calendar quarter per plan; null = by exception only. Never a plan limit.
+  /// MUT-1245 (ADR-499): calls (online, callback) a calendar quarter per plan; null = by exception only. Never a plan limit.
   callAllowance   Json     @default("{\"starter\":0,\"solo\":null,\"business\":1,\"firm\":4}")
   updatedAt       DateTime
 
   @@map("support_settings")
 }
 
-// ---- MUT-1245 (S6, epic MUT-1238, ADR-498): escalate to a call ------------------------------------------------------
+// ---- MUT-1245 (S6, epic MUT-1238, ADR-499): escalate to a call ------------------------------------------------------
 
 enum SupportCallKind {
   online

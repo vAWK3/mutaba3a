@@ -248,7 +248,7 @@ export const STORE_ACCESS: StoreAccess = {
     externalIdSeen: 'operator',
     // MUT-1246: the support numbers read counts across people (the operator's and the weekly job's, on the unguarded base store).
     metricRows: 'operator',
-    // MUT-1245 (ADR-498): a person reads the calls on their own thread and picks a callback time (the route checks the
+    // MUT-1245 (ADR-499): a person reads the calls on their own thread and picks a callback time (the route checks the
     // thread is theirs: 404 otherwise); offering, the allowance count and the reminder sweep are the operator's and the job's.
     getCall: 'sessionOnly',
     callsOf: 'sessionOnly',
@@ -1147,7 +1147,7 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-643: refunds read like credits and allocations (statements, Received figures); only issuing writes them.
   refunds: { list: 'read' },
   // MUT-325: a person downloading their own profile's records; an API key has no person to download for.
-  recordsExport: { profilePage: 'sessionOnly', inboxPage: 'sessionOnly', findExportableReceipt: 'sessionOnly' },
+  recordsExport: { profilePage: 'sessionOnly', inboxPage: 'sessionOnly', findExportableReceipt: 'sessionOnly', snapshot: 'sessionOnly' },
   // MUT-735 (ADR-281): the server writes usage on any principal's action (bookkeeping, like audit rows); a person reads
   // only their own counters (GET /v1/billing); the reports, the prune and the purge are the operator's.
   usage: {

@@ -80,7 +80,7 @@ export function personThreadView(
 }
 
 /**
- * MUT-1245 (ADR-498): a call as the person sees it: no exception flag, no offering operator, no quote. `phone` is the
+ * MUT-1245 (ADR-499): a call as the person sees it: no exception flag, no offering operator, no quote. `phone` is the
  * number they confirmed, or, while the offer is open, their account's own number to start from.
  */
 export function personCallView(c: SupportCallRecord, accountPhone: string | null) {

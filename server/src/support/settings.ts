@@ -21,7 +21,7 @@ export const SUPPORT_REPLY_NAMES = ['team', 'first_name', 'full_name'] as const;
 export type SupportReplyName = (typeof SUPPORT_REPLY_NAMES)[number];
 
 /**
- * MUT-1245 (ADR-498): calls (online and callback) offered per calendar quarter (Asia/Jerusalem), per plan. `null` = by
+ * MUT-1245 (ADR-499): calls (online and callback) offered per calendar quarter (Asia/Jerusalem), per plan. `null` = by
  * exception only. Data the operators change, never a plan limit: plan limits feed the person-facing plan notices and
  * prices, and calls are never promised there. A plan not listed here (none, freelancer, malafat) is by exception only.
  */

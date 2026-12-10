@@ -243,7 +243,7 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
 
     purgeBefore: async (cutoff) => (await db().supportThread.deleteMany({ where: { lastMessageAt: { lt: cutoff } } })).count,
 
-    // MUT-1245 (ADR-498): calls. The offer's message, the thread's patch and the call are one transaction.
+    // MUT-1245 (ADR-499): calls. The offer's message, the thread's patch and the call are one transaction.
     offerCall: async ({ threadId, message, patch, call }) =>
       db().$transaction(async (tx) => {
         const exists = await tx.supportThread.findUnique({ where: { id: threadId }, select: { id: true } });

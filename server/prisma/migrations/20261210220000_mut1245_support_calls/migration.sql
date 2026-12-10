@@ -1,4 +1,4 @@
--- MUT-1245 (S6, epic MUT-1238, ADR-498): escalate a support thread to a call. Additive: two enums, `support_calls`
+-- MUT-1245 (S6, epic MUT-1238, ADR-499): escalate a support thread to a call. Additive: two enums, `support_calls`
 -- (cascades with its thread; the offering operator and the offer message are SET NULL) and the desk's calls a quarter per
 -- plan in `support_settings.callAllowance` (data, never a plan limit). Old revisions of a rolling deploy name neither.
 

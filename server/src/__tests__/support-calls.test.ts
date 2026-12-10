@@ -7,7 +7,7 @@ import type { PushService } from '../push/service.js';
 import { get, harness, json, minutes, NEWS_JOB_TOKEN, operator, passwordSignIn, person, post, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
 
 /**
- * MUT-1245 (S6, epic MUT-1238, ADR-498): calls from a support thread. The harness clock is Tuesday 2026-10-27 09:00 UTC
+ * MUT-1245 (S6, epic MUT-1238, ADR-499): calls from a support thread. The harness clock is Tuesday 2026-10-27 09:00 UTC
  * (11:00 in Jerusalem, winter time).
  */
 let keySeq = 0;

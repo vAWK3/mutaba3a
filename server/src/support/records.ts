@@ -119,7 +119,7 @@ export interface SupportMetricRows {
 export type SupportSettingsInput = Omit<SupportSettingsRecord, 'updatedAt'>;
 
 /**
- * MUT-1245 (S6, ADR-498): a call offered on a thread. `online` = a Google appointment link the person books on Google's
+ * MUT-1245 (S6, ADR-499): a call offered on a thread. `online` = a Google appointment link the person books on Google's
  * page (staff then record the booked time); `callback` = 1-3 times staff picked, the person taps one and confirms a phone
  * (the pick is the booking); `onsite` = a quote (minor units and currency, ADR-004), a staff note only, never shown to the
  * person. The offer itself is an ordinary staff reply (or, on-site, a note) whose text says it all: `messageId` links it.

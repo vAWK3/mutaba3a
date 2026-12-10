@@ -2307,7 +2307,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'support-alert-p1': { en: (v) => supportAlertBody('p1', v, 'en'), ar: (v) => supportAlertBody('p1', v, 'ar'), he: (v) => supportAlertBody('p1', v, 'he') },
   'support-nudge': { en: (v) => supportAlertBody(v.stage, v, 'en'), ar: (v) => supportAlertBody(v.stage, v, 'ar'), he: (v) => supportAlertBody(v.stage, v, 'he') },
   'support-weekly': { en: (v) => supportWeeklyBody(v, 'en'), ar: (v) => supportWeeklyBody(v, 'ar'), he: (v) => supportWeeklyBody(v, 'he') },
-  // MUT-1245 (ADR-498): call alerts to operators.
+  // MUT-1245 (ADR-499): call alerts to operators.
   'support-call-booked': { en: (v) => supportCallBody('booked', v, 'en'), ar: (v) => supportCallBody('booked', v, 'ar'), he: (v) => supportCallBody('booked', v, 'he') },
   'support-call-reminder': { en: (v) => supportCallBody('reminder', v, 'en'), ar: (v) => supportCallBody('reminder', v, 'ar'), he: (v) => supportCallBody('reminder', v, 'he') },
   'product-news': productNews,

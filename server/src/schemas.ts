@@ -17,6 +17,7 @@ import { normalizeEmail } from './auth/users.js';
 import { isPlainAddress } from './email/ports.js';
 import { DOCUMENTS_PREFERENCES } from './issuing/documents-due.js';
 import { ISSUED_STATE_FILTERS } from './issuing/document-states.js';
+import { DEFAULT_ISSUED_SORT, ISSUED_SORTS } from './issuing/list-filter.js';
 import { DOCUMENT_EVENT_KINDS } from './issuing/document-events.js';
 import { ERROR_CODES } from './errors.js';
 import { ACCENT_KEYS, DOCUMENT_STYLES, INK_COLOURS, SIGNER_NAME_MAX_LENGTH } from './issuing/types.js';
@@ -260,7 +261,7 @@ export const CreateOrganizationRequestSchema = z
       .regex(/^[a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])?$/, 'lowercase letters, digits and hyphens')
       .optional(),
     defaultCurrency: CurrencySchema,
-    timezone: z.string().min(1),
+    timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }),
   })
   .openapi('CreateOrganizationRequest');
 
@@ -3366,7 +3367,7 @@ export const AccountPurgeSummarySchema = z
     storagePrefixesEmptied: z.number().int().openapi({ description: "Deleted profiles' bucket prefixes emptied by this run" }),
     storagePending: z.number().int().openapi({ description: 'Bucket prefixes still waiting to be emptied' }),
     incomplete: z.boolean().openapi({ description: 'The time budget or the per-run cap ran out; the next run continues' }),
-    issuingProfilesSwept: z.number().int().openapi({ description: 'Since 1.138.0 (MUT-644). Closed profiles some of whose issued documents this run deleted, each 7 years after its own date (since 1.139.0); 0 in a dry run' }),
+    issuingProfilesSwept: z.number().int().openapi({ description: 'Since 1.138.0 (MUT-644). Closed profiles some of whose issued documents this run deleted, each after 7 full tax years from the end of its year (since 1.139.0; per tax year since MUT-1450); 0 in a dry run' }),
   })
   .openapi('AccountPurgeSummary');
 
@@ -3400,7 +3401,7 @@ export const RetainedIssuingProfileSchema = z
     cancellations: z.number().int(),
     oldestDocumentDate: IsoDaySchema.nullable().openapi({ description: 'Since 1.140.0. The earliest date a kept document’s 7 years count from (its own date, or a cancelled payment request’s cancellation date if later)' }),
     newestDocumentDate: IsoDaySchema.nullable().openapi({ description: 'The latest such date' }),
-    nextSweepOn: IsoDaySchema.nullable().openapi({ description: 'Since 1.140.0. The first day the sweep may delete the oldest document (each document is kept 7 years from its own date); null when the profile issued nothing' }),
+    nextSweepOn: IsoDaySchema.nullable().openapi({ description: 'Since 1.140.0. The first day the sweep may delete the oldest document (each document is kept 7 full tax years after the end of its year); null when the profile issued nothing' }),
     retainedUntil: IsoDaySchema.nullable().openapi({ description: 'The first day the sweep may delete the last document, and with it the business details, logos and numbering; null when the profile issued nothing (deleted on the next run)' }),
   })
   .openapi('RetainedIssuingProfile');
@@ -7682,13 +7683,15 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   to: IsoDateSchema.optional().openapi({ description: 'MUT-664: documentDate on or before' }),
   state: z.enum(ISSUED_STATE_FILTERS).optional().openapi({ description: 'MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile\'s timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.362.0-mut1641.' }),
   notSent: z.enum(['true', 'false']).optional().openapi({ description: 'MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641.' }),
+  q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-1635: search. Matches the customer\'s name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635.' }),
+  sort: z.enum(ISSUED_SORTS).default(DEFAULT_ISSUED_SORT).openapi({ description: 'MUT-1635: date_desc (default: document date, issue time, id), date_asc, amount_desc, amount_asc (by currency, then gross; amounts are never compared across currencies, ADR-004). A cursor continues the sort that minted it. Since 1.363.0-mut1635.' }),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.string().optional(),
 });
 export const IssuedDocumentIdParamSchema = z.object({ documentId: uuid });
 
 /** MUT-1641 (M3): the list's filters minus `state`, for its chip counts. */
-export const IssuedDocumentCountsQuerySchema = ListIssuedDocumentsQuerySchema.omit({ state: true, limit: true, cursor: true });
+export const IssuedDocumentCountsQuerySchema = ListIssuedDocumentsQuerySchema.omit({ state: true, sort: true, limit: true, cursor: true });
 export const IssuedDocumentCountsSchema = z
   .object({
     all: z.number().int(),
@@ -8410,7 +8413,7 @@ export const DailyCheckinSweepSummarySchema = z
 
 /** MUT-1374: what the support desk's sweep did: nudges sent at each stage and threads purged. */
 export const SupportSweepSummarySchema = z
-  .object({ nudgedDueSoon: z.number().int(), nudgedLate: z.number().int(), purged: z.number().int(), callReminders: z.number().int().openapi({ description: 'MUT-1245: booked calls reminded (30 minutes ahead) this run. Additive since 1.365.0-mut1245.' }) })
+  .object({ nudgedDueSoon: z.number().int(), nudgedLate: z.number().int(), purged: z.number().int(), callReminders: z.number().int().openapi({ description: 'MUT-1245: booked calls reminded (30 minutes ahead) this run. Additive since 1.366.0-mut1245.' }) })
   .openapi('SupportSweepSummary');
 
 export const VatPeriodSweepSummarySchema = z

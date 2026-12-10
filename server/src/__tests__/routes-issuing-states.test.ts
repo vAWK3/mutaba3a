@@ -105,6 +105,66 @@ describe('issued documents by status over the routes (MUT-1641)', () => {
   });
 });
 
+describe('issued documents: search, sort and month over the routes (MUT-1635)', () => {
+  const page = async (h: AccountantHarness, w: World, query: string, headers = w.on) => read(await h.app.request(`/v1/issued-documents?${query}`, { headers })) as Promise<{ items: Array<{ id: string; number: number; documentDate: string }>; nextCursor: string | null }>;
+
+  it('q finds the customer by name, the number, and the gross or outstanding amount; counts take it too', async () => {
+    const h = harness();
+    const w = await world(h);
+    const small = await w.issue({ lines: [{ description: 'Small', kind: 'SERVICE', quantity: '1', unitPrice: '100.00' }] });
+    const big = await w.issue({ lines: [{ description: 'Big', kind: 'SERVICE', quantity: '1', unitPrice: '2500.00' }] });
+    const ids = async (q: string, extra = '') => (await list(h, w, `q=${encodeURIComponent(q)}${extra}`)).map((d) => d.id).sort();
+    expect(await ids('acme')).toEqual([big.id, small.id].sort());
+    expect(await ids('ZZZ')).toEqual([]);
+    expect(await ids(String(big.number))).toContain(big.id);
+    expect(await ids('2,950')).toEqual([big.id]);
+    expect(await ids('٢٩٥٠٫٠٠')).toEqual([big.id]);
+    expect(await ids('acme', '&state=paid')).toEqual([]);
+    expect(await counts(h, w, 'q=2950')).toMatchObject({ all: 1, unpaid: 1 });
+    expect((await h.app.request('/v1/issued-documents?q=', { headers: w.on })).status).toBe(422);
+    expect((await h.app.request(`/v1/issued-documents?q=${'x'.repeat(101)}`, { headers: w.on })).status).toBe(422);
+  });
+
+  it('sorts by date or amount, pages each sort without a missing or repeated row, and refuses another sort\'s cursor', async () => {
+    const h = harness();
+    const w = await world(h);
+    const made: string[] = [];
+    for (const [date, price] of [['2026-11-01', '500.00'], ['2026-11-02', '300.00'], ['2026-11-03', '200.00'], ['2026-11-04', '100.00'], ['2026-11-05', '400.00']]) {
+      made.push((await w.issue({ documentDate: date, lines: [{ description: 'X', kind: 'SERVICE', quantity: '1', unitPrice: price }] })).id);
+    }
+    const walk = async (sort: string) => {
+      const out: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const p = await page(h, w, `sort=${sort}&limit=2${cursor ? `&cursor=${cursor}` : ''}`);
+        out.push(...p.items.map((d) => d.id));
+        cursor = p.nextCursor;
+      } while (cursor);
+      return out;
+    };
+    const byAmount = [made[3]!, made[2]!, made[1]!, made[4]!, made[0]!];
+    expect(await walk('amount_asc')).toEqual(byAmount);
+    expect(await walk('amount_desc')).toEqual([...byAmount].reverse());
+    const dateDesc = await walk('date_desc');
+    expect(dateDesc).toEqual([...made].reverse());
+    expect(await walk('date_asc')).toEqual([...dateDesc].reverse());
+    expect((await list(h, w, '')).map((d) => d.id)).toEqual(dateDesc);
+    const first = await page(h, w, 'sort=amount_asc&limit=2');
+    expect((await h.app.request(`/v1/issued-documents?sort=date_desc&cursor=${first.nextCursor}`, { headers: w.on })).status).toBe(422);
+    expect((await h.app.request('/v1/issued-documents?sort=nope', { headers: w.on })).status).toBe(422);
+  });
+
+  it('from and to narrow to a month, with the sort and the search', async () => {
+    const h = harness();
+    const w = await world(h);
+    const nov = await w.issue({ documentDate: '2026-11-05' });
+    await w.issue({ documentDate: '2026-12-02' });
+    const p = await page(h, w, 'from=2026-11-01&to=2026-11-30&q=acme&sort=date_asc');
+    expect(p.items.map((d) => d.id)).toEqual([nov.id]);
+    expect(await counts(h, w, 'from=2026-11-01&to=2026-11-30&q=acme')).toMatchObject({ all: 1 });
+  });
+});
+
 describe('one send action writes every SEND copy (MUT-1641, M4)', () => {
   it('over the hourly allowance: 429 with Retry-After and retryAt, nothing recorded', async () => {
     const h = harness({ limit: 1 });

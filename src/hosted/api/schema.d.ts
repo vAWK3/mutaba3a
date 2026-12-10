@@ -23992,7 +23992,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Issued documents, newest first */
+        /** Issued documents: search, status, month and sort (newest first by default) */
         get: {
             parameters: {
                 query?: {
@@ -24009,6 +24009,10 @@ export interface paths {
                     state?: "unpaid" | "overdue" | "paid" | "cancelled";
                     /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641. */
                     notSent?: "true" | "false";
+                    /** @description MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635. */
+                    q?: string;
+                    /** @description MUT-1635: date_desc (default: document date, issue time, id), date_asc, amount_desc, amount_asc (by currency, then gross; amounts are never compared across currencies, ADR-004). A cursor continues the sort that minted it. Since 1.363.0-mut1635. */
+                    sort?: "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
                     limit?: number;
                     cursor?: string;
                 };
@@ -24191,6 +24195,8 @@ export interface paths {
                     to?: string;
                     /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641. */
                     notSent?: "true" | "false";
+                    /** @description MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635. */
+                    q?: string;
                 };
                 header?: never;
                 path?: never;
@@ -47519,7 +47525,7 @@ export interface paths {
         put?: never;
         /**
          * Pick a time for the call the team offered, and confirm my number (MUT-1245)
-         * @description For a callback offer: `slotAt` must be one of its times, still ahead (409 CONFLICT, details.reason call_not_offered, slot_not_offered or slot_passed otherwise). The pick is the booking; the team is told at once (the time only, never the number). `phone` with its country code (422 otherwise). Someone else’s thread or call answers 404. 404 while the support desk is off. Additive since 1.365.0-mut1245.
+         * @description For a callback offer: `slotAt` must be one of its times, still ahead (409 CONFLICT, details.reason call_not_offered, slot_not_offered or slot_passed otherwise). The pick is the booking; the team is told at once (the time only, never the number). `phone` with its country code (422 otherwise). Someone else’s thread or call answers 404. 404 while the support desk is off. Additive since 1.366.0-mut1245.
          */
         post: {
             parameters: {
@@ -48795,7 +48801,7 @@ export interface paths {
         put?: never;
         /**
          * Offer the person a call: online, a callback, or an on-site quote (MUT-1245)
-         * @description online: a Google appointment, Calendar or Meet link (422 for any other); callback: 1-3 distinct future times; both are a staff reply in the person’s language that names the link or the times, so every client and the reply mail show it. onsite: a quote (minor units and currency) and a line, kept as a staff note; the person never sees it. Online and callback count against the requester’s plan’s calls this quarter (support settings `callAllowance`): past it, 409 CALL_NOT_IN_PLAN with details { plan, allowance, used, reply } (a plain reply in the person’s language), unless `exception: true` (audited support.call.exception). Audited support.call.offer. No step-up (D3). Additive since 1.365.0-mut1245.
+         * @description online: a Google appointment, Calendar or Meet link (422 for any other); callback: 1-3 distinct future times; both are a staff reply in the person’s language that names the link or the times, so every client and the reply mail show it. onsite: a quote (minor units and currency) and a line, kept as a staff note; the person never sees it. Online and callback count against the requester’s plan’s calls this quarter (support settings `callAllowance`): past it, 409 CALL_NOT_IN_PLAN with details { plan, allowance, used, reply } (a plain reply in the person’s language), unless `exception: true` (audited support.call.exception). Audited support.call.offer. No step-up (D3). Additive since 1.366.0-mut1245.
          */
         post: {
             parameters: {
@@ -48885,7 +48891,7 @@ export interface paths {
         put?: never;
         /**
          * Record the time the person booked an online call (MUT-1245)
-         * @description Online calls only (409 CONFLICT otherwise, and once the call is closed); again to correct it. `slotAt` ahead (422). The sweep reminds the owner 30 minutes before. Audited support.call.booked. Additive since 1.365.0-mut1245.
+         * @description Online calls only (409 CONFLICT otherwise, and once the call is closed); again to correct it. `slotAt` ahead (422). The sweep reminds the owner 30 minutes before. Audited support.call.booked. Additive since 1.366.0-mut1245.
          */
         post: {
             parameters: {
@@ -48975,7 +48981,7 @@ export interface paths {
         put?: never;
         /**
          * Record how a call ended: held, no show or cancelled (MUT-1245)
-         * @description Closes the call and adds a staff note on the thread (the outcome and the line). 409 CONFLICT when it is already closed. A cancelled call no longer counts against the plan. Audited support.call.outcome. Additive since 1.365.0-mut1245.
+         * @description Closes the call and adds a staff note on the thread (the outcome and the line). 409 CONFLICT when it is already closed. A cancelled call no longer counts against the plan. Audited support.call.outcome. Additive since 1.366.0-mut1245.
          */
         post: {
             parameters: {
@@ -49533,7 +49539,7 @@ export interface paths {
         };
         /**
          * Closed profiles whose issued documents are still kept
-         * @description MUT-644 (ADR-277): profiles deleted with their account whose issued documents and business details are still kept: each document 7 years from its own date (since 1.139.0), the business details until the last document goes. Oldest document first; `query` matches the business name (any part) or the start of a VAT number.
+         * @description MUT-644 (ADR-277): profiles deleted with their account whose issued documents and business details are still kept: each document 7 full tax years after the end of its year (since 1.139.0; per tax year since MUT-1450), the business details until the last document goes. Oldest document first; `query` matches the business name (any part) or the start of a VAT number.
          */
         get: {
             parameters: {
@@ -66128,14 +66134,14 @@ export interface components {
                 createdAt: string;
                 call?: components["schemas"]["PersonSupportCall"];
             }[];
-            /** @description MUT-1245: the calls offered on the thread, oldest first. Additive since 1.365.0-mut1245. */
+            /** @description MUT-1245: the calls offered on the thread, oldest first. Additive since 1.366.0-mut1245. */
             calls: components["schemas"]["PersonSupportCall"][];
         };
         /** @enum {string} */
         SupportCategory: "signin" | "money" | "tax_authority" | "security" | "how_to" | "billing" | "idea" | "other";
         /** @enum {string} */
         SupportStatus: "open" | "waiting_on_person" | "closed";
-        /** @description MUT-1245: the call this staff reply offers; the body already says it in words. Additive since 1.365.0-mut1245. */
+        /** @description MUT-1245: the call this staff reply offers; the body already says it in words. Additive since 1.366.0-mut1245. */
         PersonSupportCall: {
             /** Format: uuid */
             id: string;
@@ -66225,7 +66231,7 @@ export interface components {
             nudgedDueSoon: number;
             nudgedLate: number;
             purged: number;
-            /** @description MUT-1245: booked calls reminded (30 minutes ahead) this run. Additive since 1.365.0-mut1245. */
+            /** @description MUT-1245: booked calls reminded (30 minutes ahead) this run. Additive since 1.366.0-mut1245. */
             callReminders: number;
         };
         SupportWeeklySummary: {
@@ -66342,7 +66348,7 @@ export interface components {
                 createdAt: string;
                 call?: components["schemas"]["OperatorSupportCall"];
             }[];
-            /** @description MUT-1245: the calls offered on the thread, oldest first. Additive since 1.365.0-mut1245. */
+            /** @description MUT-1245: the calls offered on the thread, oldest first. Additive since 1.366.0-mut1245. */
             calls: components["schemas"]["OperatorSupportCall"][];
             /** @description MUT-1245: the requester’s calls this calendar quarter (Asia/Jerusalem) against their plan’s (support settings); `allowance` null = by exception only. */
             callAllowance: {
@@ -66441,7 +66447,7 @@ export interface components {
             /** @description Screenshots on a thread are kept this many months (default 12). */
             screenshotRetentionMonths: number;
             hourlyCostMinor: number;
-            /** @description MUT-1245 (ADR-498): calls (online, callback) a calendar quarter per plan; null = by exception only. Defaults starter 0, solo null, business 1, firm 4. Never a plan limit. Additive since 1.365.0-mut1245. */
+            /** @description MUT-1245 (ADR-499): calls (online, callback) a calendar quarter per plan; null = by exception only. Defaults starter 0, solo null, business 1, firm 4. Never a plan limit. Additive since 1.366.0-mut1245. */
             callAllowance: {
                 starter: number | null;
                 solo: number | null;
@@ -66638,7 +66644,7 @@ export interface components {
             storagePending: number;
             /** @description The time budget or the per-run cap ran out; the next run continues */
             incomplete: boolean;
-            /** @description Since 1.138.0 (MUT-644). Closed profiles some of whose issued documents this run deleted, each 7 years after its own date (since 1.139.0); 0 in a dry run */
+            /** @description Since 1.138.0 (MUT-644). Closed profiles some of whose issued documents this run deleted, each after 7 full tax years from the end of its year (since 1.139.0; per tax year since MUT-1450); 0 in a dry run */
             issuingProfilesSwept: number;
         };
         AccountPurgeRun: {
@@ -66683,7 +66689,7 @@ export interface components {
             oldestDocumentDate: string | null;
             /** @description The latest such date */
             newestDocumentDate: string | null;
-            /** @description Since 1.140.0. The first day the sweep may delete the oldest document (each document is kept 7 years from its own date); null when the profile issued nothing */
+            /** @description Since 1.140.0. The first day the sweep may delete the oldest document (each document is kept 7 full tax years after the end of its year); null when the profile issued nothing */
             nextSweepOn: string | null;
             /** @description The first day the sweep may delete the last document, and with it the business details, logos and numbering; null when the profile issued nothing (deleted on the next run) */
             retainedUntil: string | null;

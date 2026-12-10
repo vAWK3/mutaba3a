@@ -377,6 +377,7 @@ import { deliveryOf, type DeliveryCopy } from '../issuing/delivery.js';
 import { documentEventsOf, type DocumentEvent } from '../issuing/document-events.js';
 import { countStates, matchesStatus, type StatusRow } from '../issuing/document-states.js';
 import { stateOf } from '../issuing/settlement.js';
+import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
@@ -2357,14 +2358,18 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     list: async (organizationId, filter, page) => {
       const { status } = filter;
-      const statusOf = status ? this.issuedStatusRows(organizationId, status.today) : null;
+      const sort = filter.sort ?? DEFAULT_ISSUED_SORT;
+      const search = parseSearch(filter.q);
+      const statusOf = status || search ? this.issuedStatusRows(organizationId, status?.today ?? '') : null;
+      const after = page.cursor ? cursorRow(sort, page.cursor) : null;
       const rows = this.issuedFiltered(organizationId, filter)
         .filter((d) => !status || matchesStatus(statusOf!.get(d.id)!, status))
-        .sort((a, b) => b.issuedAt.getTime() - a.issuedAt.getTime() || (a.id < b.id ? 1 : -1))
-        .filter((d) => !page.cursor || d.issuedAt < page.cursor.createdAt || (d.issuedAt.getTime() === page.cursor.createdAt.getTime() && d.id < page.cursor.id));
+        .filter((d) => matchesSearch(search, this.searchable(d, statusOf?.get(d.id))))
+        .sort((a, b) => compareIssued(sort, a, b))
+        .filter((d) => !after || compareIssued(sort, d, after) > 0);
       const items = rows.slice(0, page.limit);
       const last = items[items.length - 1];
-      return { items: items.map(cloneIssued), nextCursor: rows.length > page.limit && last ? { createdAt: last.issuedAt, id: last.id } : null };
+      return { items: items.map(cloneIssued), nextCursor: rows.length > page.limit && last ? { createdAt: last.issuedAt, id: last.id, key: cursorKeyOf(sort, last) } : null };
     },
     recordCopy: async (organizationId, documentId, copy, at) => {
       const d = this.issuedDocMap.get(documentId);
@@ -2585,7 +2590,13 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     counts: async (organizationId, filter, options) => {
       const statusOf = this.issuedStatusRows(organizationId, options.today);
-      return countStates(this.issuedFiltered(organizationId, filter).map((d) => statusOf.get(d.id)!), options);
+      const search = parseSearch(filter.q);
+      return countStates(
+        this.issuedFiltered(organizationId, filter)
+          .filter((d) => matchesSearch(search, this.searchable(d, statusOf.get(d.id))))
+          .map((d) => statusOf.get(d.id)!),
+        options,
+      );
     },
     documentEvents: async (organizationId, documentId) => {
       const d = this.issuedDocMap.get(documentId);
@@ -2621,9 +2632,14 @@ export class MemoryLedgerStore implements LedgerStore {
       const c = this.issuedCancellations.get(d.id);
       const request = d.docType === 'PAYMENT_REQUEST' ? paymentRequestFacts(d.grossMinor, this.referringDocuments(organizationId, d.id), c ? { number: c.number, cancelledAt: c.cancelledAt, reason: c.reason } : null) : null;
       const state = stateOf(d, owed, creditNotes, request, today);
-      out.set(d.id, { settlement: state.settlement, overdue: state.overdue, delivery: deliveryOf(this.deliveryCopiesOf(d.id)).state });
+      out.set(d.id, { settlement: state.settlement, overdue: state.overdue, outstandingMinor: state.outstandingMinor, delivery: deliveryOf(this.deliveryCopiesOf(d.id)).state });
     }
     return out;
+  }
+
+  /** MUT-1635: what a search reads of a document (its outstanding comes from the status row). */
+  private searchable(d: IssuedDocumentRecord, row: StatusRow | undefined): SearchableDocument {
+    return { customerName: String((d.customer as { name?: unknown }).name ?? ''), docType: d.docType, number: d.number, grossMinor: d.grossMinor, outstandingMinor: row?.outstandingMinor ?? null };
   }
 
   private deliveryCopiesOf(documentId: string): DeliveryCopy[] {
@@ -7669,6 +7685,8 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   readonly recordsExport: RecordsExportRepository = {
+    // MUT-908: one process, one writer per profile (local mode); the live maps are the snapshot.
+    snapshot: async () => ({ pages: this.recordsExport, close: async () => {} }),
     profilePage: async (organizationId, field, afterKey, limit) => {
       const map = this.exportMaps()[field] as Map<string, unknown>;
       const owned = field === 'counters'

@@ -3130,3 +3130,6 @@ the pure TS function as the definition and mirror it in one SQL view; a `test:db
 every branch and compares the view row by row with the TS derivation over the same rows. The memory store uses the TS
 function directly. A change to the function replaces the view in a new migration in the same commit. Prefer this over
 stored columns kept up to date on every write path.
+
+## A list cursor carries its sort (MUT-1635)
+A keyset cursor for a list with more than one order stores the sort and that sort's key (`encodeSortedCursor` / `decodeSortedCursor`); a cursor minted under another sort is refused instead of skipping or repeating rows. The order itself is one pure comparator (`compareIssued`) the memory store applies and the SQL mirrors; the store contract pages every sort and compares to the comparator.

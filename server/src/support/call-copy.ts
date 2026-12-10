@@ -3,7 +3,7 @@ import type { UserLocale } from '../repositories/ports.js';
 import type { SupportCallOutcome } from './records.js';
 
 /**
- * MUT-1245 (S6, ADR-498): the words of a call offer, in the person's locale. The offer is an ordinary staff reply, so
+ * MUT-1245 (S6, ADR-499): the words of a call offer, in the person's locale. The offer is an ordinary staff reply, so
  * these lines are what the portal, the phone app (MUT-1241) and the reply mail show, unchanged: the times or the link,
  * nothing more. Times are the desk's clock (Asia/Jerusalem), 24-hour, Levantine month names in Arabic (ar-PS).
  * The staff notes (an on-site quote, a call's outcome) are staff-only, in English like the AI draft's note.

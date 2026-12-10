@@ -7,7 +7,7 @@ import { firstReplyCounted, staffReplyPatch, type SupportEvents, type SupportSto
 import { callAllowanceOf, type SupportSettingsRecord } from './settings.js';
 
 /**
- * MUT-1245 (S6, epic MUT-1238, ADR-498): escalate a thread to a call.
+ * MUT-1245 (S6, epic MUT-1238, ADR-499): escalate a thread to a call.
  *
  *   offerCall      staff offer an online call (a Google appointment link), a callback (1-3 future times) or an on-site
  *                  quote. The offer is a staff reply in the person's locale (an on-site quote: a staff note), so every

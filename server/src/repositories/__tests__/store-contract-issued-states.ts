@@ -3,6 +3,7 @@ import { composeDocument } from '../../issuing/compose.js';
 import type { DeliveryState } from '../../issuing/delivery.js';
 import { ISSUED_STATE_FILTERS, type IssuedStateFilter } from '../../issuing/document-states.js';
 import type { Settlement } from '../../issuing/settlement.js';
+import { compareIssued, ISSUED_SORTS } from '../../issuing/list-filter.js';
 import { IL_PACK } from '../../jurisdictions/il/index.js';
 import type { IssueDocumentInput, IssuedDocumentFilter, LedgerStore, Organization } from '../ports.js';
 
@@ -215,6 +216,58 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
       }
       expect(await store.issuing.counts(org.id, {}, { today: '2026-12-10', notSent: true, withNotSent: false })).toMatchObject({ all: 20, notSent: null });
       expect(await store.issuing.counts(other.id, {}, { today: '2026-12-10', withNotSent: true })).toEqual({ all: 1, unpaid: 0, overdue: 0, paid: 1, cancelled: 0, notSent: 1 });
+    });
+
+    it('searches the customer name, the number (stored and as shown) and an amount (gross or outstanding), with the other filters (MUT-1635)', async () => {
+      const store = await makeStore();
+      const { org, docs } = await seedStatusFixtures(store);
+      const every = (await all(store, org.id, {}, 50)).length;
+      const records = new Map<string, Awaited<ReturnType<typeof store.issuing.list>>['items'][number]>();
+      let cursor: { createdAt: Date; id: string } | null = null;
+      do {
+        const page = await store.issuing.list(org.id, {}, { limit: 50, cursor });
+        for (const d of page.items) records.set(d.id, d);
+        cursor = page.nextCursor;
+      } while (cursor);
+      expect(await all(store, org.id, { q: 'ACME dig' }, 50)).toHaveLength(every);
+      expect(await all(store, org.id, { q: 'zzz' }, 50)).toEqual([]);
+      expect(await all(store, org.id, { q: '100%' }, 50)).toEqual([]);
+      const number = records.get(docs.invOpen!.id)!.number;
+      expect((await all(store, org.id, { q: String(number) }, 50)).sort()).toEqual([...records.values()].filter((d) => d.number === number).map((d) => d.id).sort());
+      const request = records.get(docs.prOpen!.id)!;
+      const shown = `pr-${String(request.number).padStart(4, '0')}`;
+      expect(await all(store, org.id, { q: shown }, 50)).toEqual([request.id]);
+      expect(await all(store, org.id, { q: '1,180' }, 50)).toEqual(expect.arrayContaining([...records.values()].filter((d) => d.grossMinor === 118000n).map((d) => d.id)));
+      // The outstanding of the part-paid invoice (1,180 less the 500 receipt) finds it though its gross differs.
+      expect(await all(store, org.id, { q: '680.00' }, 50)).toContain(docs.invPart!.id);
+      expect(await all(store, org.id, { q: 'acme', status: { today: '2026-12-10', state: 'paid' } }, 50)).toEqual(await all(store, org.id, { status: { today: '2026-12-10', state: 'paid' } }, 50));
+      expect(await all(store, org.id, { q: '1180', status: { today: '2026-12-10', state: 'overdue' } }, 50)).toEqual(expect.arrayContaining([docs.invBounced!.id, docs.invPart!.id]));
+    });
+
+    it('counts take the search, equal to the list for each chip (MUT-1635)', async () => {
+      const store = await makeStore();
+      const { org } = await seedStatusFixtures(store);
+      for (const q of ['acme', '1180', '680', 'zzz']) {
+        const counts = await store.issuing.counts(org.id, { q }, { today: '2026-12-10', withNotSent: true });
+        const totals: Record<string, number> = { all: (await all(store, org.id, { q }, 50)).length };
+        for (const state of ISSUED_STATE_FILTERS) totals[state] = (await all(store, org.id, { q, status: { today: '2026-12-10', state } }, 50)).length;
+        totals.notSent = (await all(store, org.id, { q, status: { today: '2026-12-10', notSent: true } }, 50)).length;
+        expect(counts, q).toEqual(totals);
+      }
+    });
+
+    it('sorts by date or amount and pages every sort with no row missing or repeated (MUT-1635)', async () => {
+      const store = await makeStore();
+      const { org } = await seedStatusFixtures(store);
+      const records = (await store.issuing.list(org.id, {}, { limit: 100, cursor: null })).items;
+      for (const sort of ISSUED_SORTS) {
+        const want = [...records].sort((a, b) => compareIssued(sort, a, b)).map((d) => d.id);
+        for (const limit of [3, 7, 50]) {
+          expect(await all(store, org.id, { sort }, limit), `${sort} limit ${limit}`).toEqual(want);
+        }
+        const filtered = await all(store, org.id, { sort, status: { today: '2026-12-10', state: 'unpaid' } }, 2);
+        expect(filtered, `${sort} unpaid`).toEqual(want.filter((id) => filtered.includes(id)));
+      }
     });
 
     it("the log: issue → send → bounce → resend → part payment → credit note, each with time, user and channel; another profile's id is null", async () => {

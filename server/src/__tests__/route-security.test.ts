@@ -529,7 +529,7 @@ const OPERATOR_OPERATIONS = [
   'PUT /v1/operator/support/name',
   // MUT-1244: an AI draft of a reply (404 while SUPPORT_AI_DRAFTS_ENABLED is off).
   'POST /v1/operator/support/threads/{id}/draft',
-  // MUT-1245 (ADR-498): calls offered from a thread, the booked time and the outcome.
+  // MUT-1245 (ADR-499): calls offered from a thread, the booked time and the outcome.
   'POST /v1/operator/support/threads/{id}/calls',
   'POST /v1/operator/support/calls/{callId}/booked',
   'POST /v1/operator/support/calls/{callId}/outcome',

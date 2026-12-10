@@ -93,7 +93,7 @@ export const TEMPLATE_IDS = [
   'support-nudge',
   // MUT-1246 (ADR-478): Monday's support numbers to the operators.
   'support-weekly',
-  // MUT-1245 (ADR-498): to the operators: a person booked a callback; a booked call starts in 30 minutes.
+  // MUT-1245 (ADR-499): to the operators: a person booked a callback; a booked call starts in 30 minutes.
   'support-call-booked',
   'support-call-reminder',
   // MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF.
@@ -249,7 +249,7 @@ export interface TemplateVars {
   'support-nudge': SupportAlertMailVars & { stage: 'due_soon' | 'late' };
   /** MUT-1246: last week (Monday to Sunday, Jerusalem days) against the week before. */
   'support-weekly': { from: CalendarDay; to: CalendarDay; last: SupportWeeklyNumbers; before: SupportWeeklyNumbers };
-  /** MUT-1245 (ADR-498): to an operator: the call's kind, its time (the desk's clock) and the console link. Never the phone, never a text. */
+  /** MUT-1245 (ADR-499): to an operator: the call's kind, its time (the desk's clock) and the console link. Never the phone, never a text. */
   'support-call-booked': SupportCallMailVars;
   'support-call-reminder': SupportCallMailVars;
   /**

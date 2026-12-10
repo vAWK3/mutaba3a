@@ -120,7 +120,7 @@ const CALL_WORDS = {
   he: { booked: 'נקבעה שיחה', reminder: 'שיחה בעוד 30 דקות', online: 'מקוונת', callback: 'שיחה חוזרת', kind: 'סוג', at: 'מועד', open: 'פתיחה בקונסולה' },
 } as const;
 
-/** MUT-1245 (ADR-498): a call booked, or 30 minutes away, to an operator: the kind, the time and the console link. No phone, no text. */
+/** MUT-1245 (ADR-499): a call booked, or 30 minutes away, to an operator: the kind, the time and the console link. No phone, no text. */
 export function supportCallBody(stage: 'booked' | 'reminder', v: SupportCallMailVars, locale: UserLocale): CustomerMailBody {
   const w = CALL_WORDS[locale];
   const { day, time } = when(v.at, locale);
