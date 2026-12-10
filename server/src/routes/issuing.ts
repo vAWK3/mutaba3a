@@ -686,6 +686,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       net: serializeComposedTotals({ ...composed, currency: body.currency }).net,
       customerTaxId: customer.taxId,
       requestUrl: tax.manualAllocationUrl ?? clearance.DEFAULT_MANUAL_ALLOCATION_URL,
+      // MUT-1642: no Tax Authority connection on this server (the pilot): nobody can connect yet.
+      automaticAvailable: !!tax.deps,
     };
   }
 
