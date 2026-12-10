@@ -51,13 +51,14 @@ function accountantTrialCopy(locale: UserLocale, days: number): PushCopy {
 
 /** MUT-1374: the category by its index in SUPPORT_CATEGORIES (a push's vars are numbers). */
 const categoryOf = (locale: UserLocale, v: Vars) => SUPPORT_CATEGORY_LABEL[locale][SUPPORT_CATEGORIES[Math.trunc(v.category ?? 0)] ?? 'other'];
-const ALERT_STAGE: Record<UserLocale, readonly [string, string, string]> = {
-  ar: ['رسالة جديدة P1', 'الرد يقترب من موعده', 'تأخر الرد'],
-  en: ['New P1 message', 'Reply due soon', 'Reply late'],
-  he: ['פנייה חדשה P1', 'המענה מתקרב למועדו', 'המענה מאחר'],
+/** MUT-1245: stages 3 and 4 are a call: booked by the person, and 30 minutes away. */
+const ALERT_STAGE: Record<UserLocale, readonly [string, string, string, string, string]> = {
+  ar: ['رسالة جديدة P1', 'الرد يقترب من موعده', 'تأخر الرد', 'حُجزت مكالمة', 'مكالمة بعد 30 دقيقة'],
+  en: ['New P1 message', 'Reply due soon', 'Reply late', 'Call booked', 'Call in 30 minutes'],
+  he: ['פנייה חדשה P1', 'המענה מתקרב למועדו', 'המענה מאחר', 'נקבעה שיחה', 'שיחה בעוד 30 דקות'],
 };
 const REPLY_TITLE: Record<UserLocale, string> = { ar: 'رد من دعم MTB3A', en: 'Reply from MTB3A support', he: 'תשובה מהתמיכה של MTB3A' };
-const supportAlertCopy = (locale: UserLocale, v: Vars): PushCopy => ({ title: ALERT_STAGE[locale][Math.min(2, Math.max(0, Math.trunc(v.stage ?? 0)))]!, body: categoryOf(locale, v) });
+const supportAlertCopy = (locale: UserLocale, v: Vars): PushCopy => ({ title: ALERT_STAGE[locale][Math.min(ALERT_STAGE[locale].length - 1, Math.max(0, Math.trunc(v.stage ?? 0)))]!, body: categoryOf(locale, v) });
 const supportReplyCopy = (locale: UserLocale, v: Vars): PushCopy => ({ title: REPLY_TITLE[locale], body: categoryOf(locale, v) });
 
 const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {

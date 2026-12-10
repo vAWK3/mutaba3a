@@ -248,6 +248,15 @@ export const STORE_ACCESS: StoreAccess = {
     externalIdSeen: 'operator',
     // MUT-1246: the support numbers read counts across people (the operator's and the weekly job's, on the unguarded base store).
     metricRows: 'operator',
+    // MUT-1245 (ADR-500): a person reads the calls on their own thread and picks a callback time (the route checks the
+    // thread is theirs: 404 otherwise); offering, the allowance count and the reminder sweep are the operator's and the job's.
+    getCall: 'sessionOnly',
+    callsOf: 'sessionOnly',
+    updateCall: 'sessionOnly',
+    offerCall: 'operator',
+    countCallsOffered: 'operator',
+    callReminderCandidates: 'operator',
+    claimCallReminder: 'operator',
   },
   productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their

@@ -1,5 +1,5 @@
 {
-  "version": "2.90.0",
+  "version": "2.91.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -783,6 +783,17 @@
     "support_reply_seen": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1384 / MUT-1241: a thread with an unread team reply was opened. No properties."
+    },
+    "support_call_picked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1245 (contract 2.91.0, epic MUT-1238): the person picked a time for the callback the team offered and the server accepted it. Never the number, the time or an id.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["callback"], "description": "The call's kind. Only a callback is picked in the app; an online call is booked on Google's page." }
+      }
+    },
+    "support_call_link_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1245 (contract 2.91.0): the person pressed Book a time on an online call offer, which opens Google's booking page. No properties; never the link."
     },
     "help_opened": {
       "emitters": ["portal", "ios", "android"],

@@ -6216,3 +6216,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Documents bulk send and zip (MUT-1595)
 - `IssuedBulkSend.test.tsx`: the confirmation (skip line, already-sent line, "Send 2, skip 1"), the dry run without a key and the real send with one, the result and Show them with the reason per row, Download only without `document_send`, the zip ticket by ids and by the filter, over 200 turns Download off; the helpers (reason counts, retryable, analytics props, buckets).
+## MUT-1245 — Calls from a support thread (2026-12-10)
+- `server/src/__tests__/support-calls.test.ts`: link and number validation, the quarter, suggested Tuesday/Thursday times; offer (callback, online, on-site as a staff note the person never sees), pick (booking, owner alert without the number, refusals, passed time, someone else's thread 404), booked (online only), the 30-minute reminder once, outcome note and 409 on a second outcome, allowance as data (409 `CALL_NOT_IN_PLAN` with a plain reply, Exception, a cancelled call stops counting, settings round trip), events carry no phone or link.
+- Existing suites updated: `support.test.ts`, `support-mail.test.ts` (sweep summary `callReminders`), `route-security.test.ts` (the four routes), the store contract (settings `callAllowance`), mail template tests.
+- `src/hosted/support/__tests__/support.call.portal.test.tsx` (pick posts time and number, refusals, online button, booked line); `OperatorSupportPage.test.tsx` › calls (allowance line, suggested times, refusal and plain reply, Exception, on-site quote, booked and outcome, settings); `callsNotPromised.test.ts` (AC 5).
+- QA: `portal-selfservice.support.call-offer`, `.call-allowance` (manual, specs owed).

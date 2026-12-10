@@ -126,12 +126,13 @@ export function localClockOf(instant: Date, timeZone: string): { day: { year: nu
   return { day: { year: p.year, month: p.month, day: p.day }, time: `${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}` };
 }
 
-function weekdayOf(day: string): number {
+/** 0 = Sunday … 6 = Saturday, of a local `YYYY-MM-DD`. */
+export function weekdayOf(day: string): number {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
-function nextDate(day: string): string {
+export function nextDate(day: string): string {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];
   return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
 }

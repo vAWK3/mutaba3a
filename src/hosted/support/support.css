@@ -46,6 +46,10 @@
 @keyframes hp-support-rise { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
 @keyframes hp-support-fill { from { background: var(--m-lavender); } }
 .hp-support-composer { display: grid; gap: var(--space-2); }
+.hp-support-call-line { margin-block-start: var(--space-2); color: var(--muted); font-size: var(--text-label); }
+.hp-support-call-book { margin-block-start: var(--space-2); }
+.hp-support-call-pick { display: grid; gap: var(--space-2); margin-block-start: var(--space-2); }
+.hp-support-call-slots { display: grid; gap: var(--space-1); border: 0; padding: 0; margin: 0; }
 .hp-support-askagain { animation: hp-support-in 200ms linear both; }
 
 /* The reply dot: settles in once (200 ms), fades out (150 ms) when the thread is seen */

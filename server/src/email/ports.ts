@@ -93,6 +93,9 @@ export const TEMPLATE_IDS = [
   'support-nudge',
   // MUT-1246 (ADR-478): Monday's support numbers to the operators.
   'support-weekly',
+  // MUT-1245 (ADR-500): to the operators: a person booked a callback; a booked call starts in 30 minutes.
+  'support-call-booked',
+  'support-call-reminder',
   // MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF.
   'issued-document',
 ] as const;
@@ -205,6 +208,13 @@ export interface SupportReplyBy {
   time: string;
 }
 
+/** MUT-1245: a call's alert to an operator. */
+export interface SupportCallMailVars {
+  kind: 'online' | 'callback';
+  at: SupportReplyBy;
+  link: string;
+}
+
 /** To an operator: category, priority, when the reply is due, the working minutes left (null once late) and the console link. No text. */
 export interface SupportAlertMailVars {
   category: SupportCategory;
@@ -239,6 +249,9 @@ export interface TemplateVars {
   'support-nudge': SupportAlertMailVars & { stage: 'due_soon' | 'late' };
   /** MUT-1246: last week (Monday to Sunday, Jerusalem days) against the week before. */
   'support-weekly': { from: CalendarDay; to: CalendarDay; last: SupportWeeklyNumbers; before: SupportWeeklyNumbers };
+  /** MUT-1245 (ADR-500): to an operator: the call's kind, its time (the desk's clock) and the console link. Never the phone, never a text. */
+  'support-call-booked': SupportCallMailVars;
+  'support-call-reminder': SupportCallMailVars;
   /**
    * MUT-1233 (ADR-159 §5 exception, like `accountant-message`): the issue's words, written by an operator and approved for the
    * month: `subject` is the operator's line (the template adds «פרסומת:» and the month), `headline` the Markdown's first heading

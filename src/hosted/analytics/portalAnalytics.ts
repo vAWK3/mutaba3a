@@ -599,7 +599,7 @@ export function trackSaveMoment(kind: 'expense' | 'income', outcome: SaveMomentO
  * MUT-1384 (contract 2.51.0, epic MUT-1238): Ask for help opened (`door`), a question accepted (`door`, `category`,
  * `has_context`), and a thread with an unread team reply opened. Never the text, the email or an id.
  */
-export type SupportEvent = 'support_ask_opened' | 'support_message_sent' | 'support_reply_seen';
+export type SupportEvent = 'support_ask_opened' | 'support_message_sent' | 'support_reply_seen' | 'support_call_picked' | 'support_call_link_opened';
 export function trackSupport(event: SupportEvent, properties: Record<string, string | boolean> = {}): void {
   void trackPortal(event, properties);
 }

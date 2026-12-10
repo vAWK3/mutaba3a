@@ -435,13 +435,18 @@ describe('STORE_ACCESS', () => {
       // MUT-1240 (ADR-470): the support queue, audited reads, saved replies, settings writes and support names: the
       // operator console's desk on the base store.
       'support.byReplyTokenHash',
+      // MUT-1245 (ADR-498): offering a call, the allowance count and the 30-minute reminder.
+      'support.callReminderCandidates',
+      'support.claimCallReminder',
       'support.claimNudge',
       'support.claimView',
+      'support.countCallsOffered',
       'support.createSavedReply',
       'support.deleteSavedReply',
       'support.externalIdSeen',
       'support.metricRows',
       'support.nudgeCandidates',
+      'support.offerCall',
       'support.operators',
       'support.purgeBefore',
       'support.queue',

@@ -12,6 +12,7 @@ export type SupportThread = Schemas['PersonSupportThread'];
 export type SupportThreadList = Schemas['PersonSupportThreadList'];
 export type SupportThreadRow = SupportThreadList['threads'][number];
 export type SupportMessage = SupportThread['messages'][number];
+export type SupportCall = Schemas['PersonSupportCall'];
 
 export const SUPPORT_PAGE_SIZE = 20;
 
@@ -39,6 +40,8 @@ export const supportApi = {
     request<SupportThreadList>('GET', '/v1/support/threads', { query: { limit: SUPPORT_PAGE_SIZE, ...(cursor ? { cursor } : {}) }, signal }),
   get: (id: string, signal?: AbortSignal) => request<SupportThread>('GET', thread(id), { signal }),
   write: (id: string, body: string, idempotencyKey: string) => request<SupportThread>('POST', `${thread(id)}/messages`, { body: { body }, idempotencyKey }),
+  /** MUT-1245: pick one of a callback offer's times and confirm the number; the pick is the booking. */
+  pickCall: (id: string, callId: string, slotAt: string, phone: string) => request<SupportThread>('POST', `${thread(id)}/calls/${encodeURIComponent(callId)}/pick`, { body: { slotAt, phone } }),
   seen: (id: string) => request<void>('POST', `${thread(id)}/seen`),
   askSignedOut: (body: PublicAsk) => request<Schemas['PublicSupportResponse']>('POST', '/v1/support/public', { body }),
 };

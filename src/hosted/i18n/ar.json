@@ -3688,6 +3688,39 @@
         "note": "ملاحظة",
         "write": "كتابة",
         "reply": "ردّ",
+        "call": {
+          "title": "المكالمات",
+          "kindLabel": "النوع",
+          "kind": {
+            "callback": "اتصال بالعميل",
+            "online": "مكالمة عبر الإنترنت",
+            "onsite": "عرض سعر لزيارة"
+          },
+          "status": {
+            "offered": "معروضة",
+            "booked": "محجوزة",
+            "held": "تمت",
+            "no_show": "لم يحضر",
+            "cancelled": "ملغاة"
+          },
+          "slot": "الوقت {n}",
+          "link": "رابط الحجز",
+          "quote": "عرض السعر",
+          "currency": "العملة",
+          "note": "ملاحظة",
+          "exception": "استثناء",
+          "exceptionTag": "استثناء",
+          "offer": "عرض",
+          "addQuote": "إضافة عرض السعر",
+          "refused": "غير مشمولة في الاشتراك.",
+          "sendRefusal": "إرسال الرد",
+          "bookedFor": "محجوزة ليوم",
+          "recordBooked": "حفظ",
+          "outcome": "النتيجة",
+          "recordOutcome": "حفظ",
+          "allowance": "{plan} · {allowance} في الربع · المستخدم {used}",
+          "allowanceNone": "{plan} · باستثناء فقط · المستخدم {used}"
+        },
         "savedReplies": "ردود محفوظة",
         "message": "الرسالة",
         "send": "إرسال",
@@ -3739,6 +3772,8 @@
             "full_name": "الاسم الكامل"
           },
           "cost": "كلفة الساعة (₪)",
+          "calls": "مكالمات في الربع",
+          "callsException": "باستثناء فقط",
           "save": "احفظ",
           "saved": "حُفظ"
         },
@@ -7911,6 +7946,18 @@
         "reply": "ردّ",
         "askAgain": "اسأل من جديد",
         "you": "أنت"
+      },
+      "call": {
+        "line": "مكالمة · {when}",
+        "book": "احجز موعدًا",
+        "pick": "اختر وقتًا",
+        "phone": "رقم الهاتف",
+        "confirm": "تأكيد",
+        "err": {
+          "phone": "أدخل الرقم مع رمز الدولة",
+          "slot": "هذا الوقت لم يعد متاحًا",
+          "send": "تعذّر الإرسال. حاول مرة أخرى."
+        }
       },
       "system": {
         "attachmentDropped": "المرفقات لا تُحفظ مع الرسائل."
