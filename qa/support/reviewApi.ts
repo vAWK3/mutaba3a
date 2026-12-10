@@ -15,6 +15,7 @@ const uuid = (n: number) => `${n}${n}${n}${n}${n}${n}${n}${n}-${n}${n}${n}${n}-4
 type Item = Record<string, unknown> & { id: string; direction: string; version: number; missing: string[] };
 
 export const PARTIES = ['Al-Quds Stationery', 'Shufersal', 'Pharma Plus', 'Haddad Café'] as const;
+export const CLAUDE_PARTY = 'Nablus Garage';
 
 function receipt(n: number, party: string, over: Record<string, unknown> = {}): Item {
   return {
@@ -29,7 +30,16 @@ export interface Logged { method: string; path: string; body: Record<string, unk
 export class ReviewApi {
   readonly log: Logged[] = [];
   items: Item[] = [receipt(1, PARTIES[0]), receipt(2, PARTIES[1]), receipt(3, PARTIES[2]), receipt(4, PARTIES[3], { direction: 'UNKNOWN', missing: ['DIRECTION'], source: 'EMAIL' })];
-  constructor(private readonly options: { off?: boolean } = {}) {}
+  /** MUT-1648: `claude` adds an expense Claude logged (MCP capture): an unsorted entry that files from the drawer. */
+  constructor(private readonly options: { off?: boolean; claude?: boolean } = {}) {
+    if (options.claude) {
+      this.items.push({
+        id: `entry:${uuid(5)}`, source: 'CLAUDE', kind: 'ENTRY', direction: 'OUT', profileId: PROFILE,
+        read: { party: CLAUDE_PARTY, amountMinor: '18000', currency: 'ILS', date: '2026-12-05' }, readState: 'READ', missing: [], alsoIn: null, rows: null,
+        expiresOn: null, arrivedAt: STAMP, opens: { kind: 'INBOX_ENTRY', id: uuid(5) }, documentKind: null, version: 1,
+      } as Item);
+    }
+  }
 
   calls(method: string, path: RegExp) {
     return this.log.filter((c) => c.method === method && path.test(c.path));
@@ -44,7 +54,7 @@ export class ReviewApi {
         let body: Record<string, unknown> | null = null;
         try { body = request.postDataJSON() as Record<string, unknown> | null; } catch { body = null; }
         const method = request.method();
-        if (url.pathname.startsWith('/v1/review') || url.pathname === '/v1/me') this.log.push({ method, path: url.pathname, body });
+        if (url.pathname.startsWith('/v1/review') || url.pathname.startsWith('/v1/inbox') || url.pathname === '/v1/me') this.log.push({ method, path: url.pathname, body });
         if (method === 'GET' && url.pathname === '/v1/me') {
           const me = meBody(profiles, 'en');
           me.user.features = this.options.off ? [] : ['review_inbox'];
@@ -74,6 +84,11 @@ export class ReviewApi {
       const ids = ((body?.items ?? []) as { id: string }[]).map((i) => i.id);
       this.items = this.items.filter((i) => !ids.includes(i.id));
       return json({ results: ids.map((id) => ({ id, status: 'confirmed', reason: null, entry: { kind: 'EXPENSE', id: uuid(9) } })), confirmed: ids.length });
+    }
+    const filed = url.pathname.match(/^\/v1\/inbox\/([^/]+)\/file-as-(expense|income)$/);
+    if (method === 'POST' && filed) {
+      this.items = this.items.filter((i) => (i.opens as { id: string }).id !== filed[1]);
+      return json({ id: uuid(8) }, 201);
     }
     const route = url.pathname.match(/^\/v1\/review\/(.+)\/route$/);
     if (method === 'POST' && route) {

@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — One To review: what Claude logs has no review of its own (MUT-1648, epic MUT-1402)
+**Why:** Basel 2026-12-10: Claude's lines and every other untyped source land in the one To review; MUT-1392's separate «من Claude» batch page folds in.
+- Nothing to remove: MUT-1392 (and its server MUT-1391) were never built, so no `/from-claude` route, link, phone screen or `claude_review_opened` event exists. Claude-logged items (MCP captures, `captureSource: 'mcp'`) already reach To review as `source: CLAUDE` unsorted entries (MUT-1630) that open in the drawer and file there with File here. No old links exist, so no redirect.
+- QA: `portal.review.from-claude` in `qa/features/portal/review.yaml`, spec in `qa/specs/portal/review.spec.ts` over `reviewApi.ts` (`claude: true`, the inbox file routes); written, not yet run. MUT-1392's planned QA features were never catalogued, so none to retire.
+
 ## 2026-12-10 — Portal To review, part 2: wide review drawer, Home dot, Invoices redirect, motion (MUT-1630, epic MUT-1402)
 **Why:** MUT-1491's first cut listed and confirmed in place; what was left of MUT-1444's layout A (refined) is the drawer that walks the list, the Home signal, and retiring Income › Invoices. All behind `review_inbox`.
 - `ReviewDrawer.tsx` (URL key `?item=<id>`; `review` is the shell's own key): wide (1040) beside the original for a receipt, narrow for the rest; ‹ "i of n" › and J/K walk the list in the page's order, Enter confirms a clean item and the drawer moves to the next (the previous at the end); a route strip answers Kind (receipts), Income or Expense, and Profile through `POST /v1/review/{id}/route`, and the drawer follows the item to its new record. Pure walk in `data/reviewRows.ts` (`walkTo`, `placeInWalk`, `afterConfirm`). Statements keep their own page; invoice copies open the invoice review as before.
