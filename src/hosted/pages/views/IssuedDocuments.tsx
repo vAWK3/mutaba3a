@@ -30,6 +30,7 @@ import { PdfPages } from '../../components/PdfPages';
 import { IssuedStatusLine } from '../../components/IssuedStatusLine';
 import { IssuedActionBar } from '../../components/IssuedActionBar';
 import { SendDocumentDrawer } from '../../components/SendDocumentDrawer';
+import { trackSendAfterIssueClosed, trackSendAfterIssueOpened } from '../../analytics/documentSent';
 import { trackIssuedDocumentAction } from '../../analytics/issuedDocumentAction';
 import { formatInstantTime, todayInZone } from '../../format/dates';
 import { IssuedDocumentLayout } from './IssuedDocumentLayout';
@@ -205,6 +206,23 @@ function settlementText(t: (key: string, vars?: Record<string, string>) => strin
   return `${label} · ${t('hosted.client.documentsTab.settledOf', { settled: formatDecimal(doc.settled, currency, language), gross: formatDecimal(doc.gross, currency, language) })}`;
 }
 
+const SEND_AFTER_ISSUE_KEY = 'mtb3a.send-after-issue.';
+/** The tab remembers which document already had its Send drawer opened for it, so a reload of the issued page doesn't open it again. */
+function sendAfterIssueSeen(documentId: string): boolean {
+  try {
+    return window.sessionStorage.getItem(SEND_AFTER_ISSUE_KEY + documentId) !== null;
+  } catch {
+    return false;
+  }
+}
+function rememberSendAfterIssue(documentId: string): void {
+  try {
+    window.sessionStorage.setItem(SEND_AFTER_ISSUE_KEY + documentId, '1');
+  } catch {
+    // Private window: the drawer may open again on a reload; nothing else depends on it.
+  }
+}
+
 /** One issued document: the PDF, what's still owed, and what can follow it. It never changes. */
 export function IssuedDocumentPage({ profile, documentId, justIssued }: { profile: HostedProfile; documentId: string; justIssued: boolean }) {
   const { t, language } = useLanguage();
@@ -236,6 +254,19 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
   const [sending, setSending] = useState(false);
   const customerId = doc.data?.customerId ?? null;
   const sendCustomer = useCustomer(profile.id, customerId ?? '', canSend && customerId !== null);
+  // MUT-1582: with the profile's "Offer to email after issuing" on, arriving from issuing opens the Send drawer by itself, once:
+  // this page's own first Send prompt (never a second ask), not again on a reload, and closing it sends nothing.
+  const [autoSend, setAutoSend] = useState<'waiting' | 'opened' | 'done'>('waiting');
+  const autoReady = autoSend === 'waiting' && justIssued && canSend && profile.offerSendAfterIssue === true && doc.data?.delivery.state === 'NOT_SENT' && (customerId === null || !sendCustomer.isLoading);
+  if (autoReady) {
+    const alreadyOpened = sendAfterIssueSeen(documentId);
+    setAutoSend(alreadyOpened ? 'done' : 'opened');
+    if (!alreadyOpened) {
+      rememberSendAfterIssue(documentId);
+      setSending(true);
+      trackSendAfterIssueOpened();
+    }
+  }
   const stateKey = doc.data ? `${doc.data.settlement}|${doc.data.outstanding}|${doc.data.delivery.state}` : '';
   const [seenState, setSeenState] = useState(stateKey);
   const [stateChanged, setStateChanged] = useState(false);
@@ -489,8 +520,20 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
           document={d}
           customerEmail={sendCustomer.data?.email ?? null}
           online={ctx.online}
-          onClose={() => setSending(false)}
-          onSent={() => setSending(false)}
+          onClose={(sentAny) => {
+            setSending(false);
+            if (autoSend === 'opened') {
+              trackSendAfterIssueClosed(sentAny);
+              setAutoSend('done');
+            }
+          }}
+          onSent={() => {
+            setSending(false);
+            if (autoSend === 'opened') {
+              trackSendAfterIssueClosed(true);
+              setAutoSend('done');
+            }
+          }}
         />
       )}
       {paying && d.receivableId && (

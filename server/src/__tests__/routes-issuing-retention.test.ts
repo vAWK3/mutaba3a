@@ -6,7 +6,7 @@ import { ADMIN, accountantHarness, businessOf, DAY, idem, json, person, read, T0
  * MUT-644 (ADR-277, amended 2026-11-25): the operator's doors to a closed profile's issued documents: find it, export
  * its archive for the former owner, erase on request once the archive was handed over, and the per-document sweep.
  */
-const ISSUER = { legalName: 'Kept Studio Ltd.', vatId: '516161619', country: 'IL', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Kept Studio Ltd.', vatId: '516161619', country: 'IL', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const line = (description: string) => ({ description, kind: 'SERVICE', quantity: '1', unitPrice: '100.00' });
 
 async function closedIssuer(h: AccountantHarness) {
@@ -79,7 +79,7 @@ describe('closed profiles’ issued documents (MUT-644)', () => {
     const h = accountantHarness();
     const owner = await person(h);
     const live = await businessOf(h, owner, 'Live Studio');
-    await h.store.issuing.putIssuer(live, { ...ISSUER, vatIdScheme: 'IL_TAX_ID', address: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, defaultDocumentsPreference: 'ON_PAYMENT', dealerType: 'COMPANY' }, null, T0);
+    await h.store.issuing.putIssuer(live, { ...ISSUER, vatIdScheme: 'IL_TAX_ID', address: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, accent: null, signLine: false, signerName: null, defaultDocumentsPreference: 'ON_PAYMENT', dealerType: 'COMPANY' }, null, T0);
     const refused = await archive(h, live);
     expect(refused.status).toBe(409);
     expect((await read(refused)).error.details).toMatchObject({ reason: 'PROFILE_NOT_CLOSED' });

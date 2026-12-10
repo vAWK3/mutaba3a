@@ -59,3 +59,28 @@ export type ReviewView = (typeof REVIEW_VIEWS)[number];
 
 /** The server's `direction` filter for a view; `all` sends none. */
 export const directionOfView = (view: ReviewView): 'IN' | 'OUT' | undefined => (view === 'income' ? 'IN' : view === 'expenses' ? 'OUT' : undefined);
+
+/** The list in the order the page shows it (the direction question first), which is the drawer's walk. */
+export const orderReview = (items: readonly ReviewItem[]): ReviewItem[] => {
+  const { question, rest } = groupReview(items);
+  return [...question, ...rest];
+};
+
+/** The item `step` places from `id` in the walk, or null at either end (or when `id` is not in the list). */
+export function walkTo(items: readonly ReviewItem[], id: string, step: 1 | -1): ReviewItem | null {
+  const ordered = orderReview(items);
+  const at = ordered.findIndex((i) => i.id === id);
+  return at < 0 ? null : (ordered[at + step] ?? null);
+}
+
+/** "i of n": the item's 1-based place in the walk, and the walk's length; null when it is not in the list. */
+export function placeInWalk(items: readonly ReviewItem[], id: string): { index: number; total: number } | null {
+  const ordered = orderReview(items);
+  const at = ordered.findIndex((i) => i.id === id);
+  return at < 0 ? null : { index: at + 1, total: ordered.length };
+}
+
+/** After Confirm the drawer moves to the next item, or the previous one when the confirmed item was last; null when none is left. */
+export function afterConfirm(items: readonly ReviewItem[], id: string): ReviewItem | null {
+  return walkTo(items, id, 1) ?? walkTo(items, id, -1);
+}

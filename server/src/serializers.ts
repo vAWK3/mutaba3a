@@ -21,10 +21,12 @@ import { documentNumberLabel } from './issuing/labels.js';
 import type { PaymentRequestFacts } from './issuing/payment-request.js';
 import type { DocumentState } from './issuing/settlement.js';
 import type { Delivery } from './issuing/delivery.js';
+import type { DocumentEvent } from './issuing/document-events.js';
 import type { CreditReasonCode } from './payments/credit.js';
 import { billOutstanding, billPaymentState, daysOverdue } from './bills/state.js';
 import type { PayablesCurrency } from './bills/aging.js';
 import { scanReporting } from './attachments/scan/flag.js';
+import { isAccentKey } from './issuing/types.js';
 import type {
   PaymentAccountRecord,
   PaymentAccountSummary,
@@ -1005,7 +1007,7 @@ export function serializeComposedTotals(d: { currency: string; subtotalMinor: bi
 }
 
 /** MUT-1605: the document plus its state (settlement, what is owed, overdue) and delivery, as every read returns it. */
-export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null, state: DocumentState, delivery: Delivery) {
+export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts: PaymentRequestFacts | null, state: DocumentState, delivery: Delivery, sendCount: number) {
   const currency = d.currency as Currency;
   return {
     ...serializeIssuedDocument(d, facts),
@@ -1014,7 +1016,22 @@ export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts:
     outstanding: state.outstandingMinor === null ? null : formatMoney({ minor: state.outstandingMinor, currency }),
     dueDate: state.dueDate,
     overdue: state.overdue,
-    delivery: { state: delivery.state, at: delivery.at ? delivery.at.toISOString() : null, channel: delivery.channel, to: delivery.to, emailState: delivery.emailState },
+    delivery: { state: delivery.state, at: delivery.at ? delivery.at.toISOString() : null, channel: delivery.channel, to: delivery.to, emailState: delivery.emailState, sendCount },
+  };
+}
+
+/** MUT-1641 (M5): one entry of a document's log; `to` is null for an accountant (M6). */
+export function serializeDocumentEvent(e: DocumentEvent, currency: string, hideRecipients: boolean) {
+  return {
+    at: e.at.toISOString(),
+    kind: e.kind,
+    actorUserId: e.actorUserId,
+    channel: e.channel ?? null,
+    to: hideRecipients ? null : (e.to ?? null),
+    copyIndex: e.copyIndex ?? null,
+    amount: e.amountMinor === undefined ? null : formatMoney({ minor: e.amountMinor, currency: (e.currency ?? currency) as Currency }),
+    number: e.number ?? null,
+    docType: e.docType ?? null,
   };
 }
 
@@ -1063,7 +1080,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
 }
 
 export function serializeIssuer(r: IssuerDetailsRecord) {
-  return { legalName: r.legalName, vatId: r.vatId, country: r.country, dealerType: r.dealerType, address: r.address, city: r.city, phone: r.phone, email: r.email, website: r.website, ink: r.ink, documentStyle: r.documentStyle, pricesIncludeVat: r.pricesIncludeVat, defaultLanguage: r.defaultLanguage, paymentTermsDays: r.paymentTermsDays, bankDetails: r.bankDetails, footerNote: r.footerNote, offerAfterSave: r.offerAfterSave, defaultDocumentsPreference: r.defaultDocumentsPreference, offerSendAfterIssue: r.offerSendAfterIssue, version: r.version };
+  return { legalName: r.legalName, vatId: r.vatId, country: r.country, dealerType: r.dealerType, address: r.address, city: r.city, phone: r.phone, email: r.email, website: r.website, ink: r.ink, documentStyle: r.documentStyle, pricesIncludeVat: r.pricesIncludeVat, defaultLanguage: r.defaultLanguage, paymentTermsDays: r.paymentTermsDays, bankDetails: r.bankDetails, footerNote: r.footerNote, offerAfterSave: r.offerAfterSave, defaultDocumentsPreference: r.defaultDocumentsPreference, offerSendAfterIssue: r.offerSendAfterIssue, accent: isAccentKey(r.accent) ? r.accent : null, signLine: r.signLine, signerName: r.signerName, version: r.version };
 }
 
 

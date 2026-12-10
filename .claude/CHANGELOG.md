@@ -3,6 +3,57 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Portal To review, part 2: wide review drawer, Home dot, Invoices redirect, motion (MUT-1630, epic MUT-1402)
+**Why:** MUT-1491's first cut listed and confirmed in place; what was left of MUT-1444's layout A (refined) is the drawer that walks the list, the Home signal, and retiring Income › Invoices. All behind `review_inbox`.
+- `ReviewDrawer.tsx` (URL key `?item=<id>`; `review` is the shell's own key): wide (1040) beside the original for a receipt, narrow for the rest; ‹ "i of n" › and J/K walk the list in the page's order, Enter confirms a clean item and the drawer moves to the next (the previous at the end); a route strip answers Kind (receipts), Income or Expense, and Profile through `POST /v1/review/{id}/route`, and the drawer follows the item to its new record. Pure walk in `data/reviewRows.ts` (`walkTo`, `placeInWalk`, `afterConfirm`). Statements keep their own page; invoice copies open the invoice review as before.
+- Home pill dot (`useReviewWaiting`, `.hp-home-dot`, 150 ms fade) on every page but Home and To review; Home's label adds the count. With the flag on, Income's Invoices chip goes, Income opens on Owed, and the bare `/owed/invoices` redirects to `/review?view=income`; an open invoice (`?invoice=`), the registered views and the copies address (`?copies=1`) keep the old page (their homes move later).
+- Motion: row leave on the tap frame (slide 24 px toward the inline end, fade 180 ms), drawer advance 200 ms, re-route cross-fade 150 ms, press scale .97; reduced motion = 150 ms cross-fades only.
+- Icons: none added. The set has no camera, statement or cheque icon, so those slots stay out (needs camera, statement and cheque icons from Claude Design).
+- QA: `qa/features/portal/review.yaml` (drawer-walk, route-strip, home-dot, income-invoices-redirect), `qa/specs/portal/review.spec.ts` over `qa/support/reviewApi.ts` (written, not yet run). Tests: `ReviewDrawer.test.tsx`, `reviewRows.test.ts`.
+- Not in this branch: the drawer's Remove button, copying the three icons, moving the copies drawer to the profile chip and deleting `InvoicesPage`, the Expenses door and Home lane merge, `portal.review.*` scenarios 1-19 beyond the four above.
+## 2026-12-10 — Issued documents: one status model (MUT-1641, epic MUT-1585, ADR-496, API 1.362.0-mut1641)
+**Why:** the documents list chips and counts, bulk send, every send channel, payment lines and the document log need one state each reads the same way, filterable past a page.
+- Server: migration `20261210200000_mut1641_issued_document_states` (view `issued_document_states` + two indexes); `deriveStates` (one derivation for every document read), `matchesStatus`/`countStates`, `documentEventsOf`, `sendCountOf`; store `list` takes `status {state, notSent, today}`, new `counts` and `documentEvents` (memory and Prisma, store guard `read: issuing`).
+- Routes: `GET /v1/issued-documents?state=&notSent=`, `GET /v1/issued-documents/counts`, `GET /v1/issued-documents/{id}/events`; `delivery.sendCount` on every read; recipients hidden from accountants. `sendIssuedDocument` (`issuing/send-action.ts`) is the one send action (behaviour unchanged; 429 adds `retryAt`).
+- Tests: parity of the view vs the pure derivation and a 5,000-document EXPLAIN/timing check (`test:db`); a shared store contract for filters, counts and the log (memory and Prisma); route tests incl. the Asia/Jerusalem midnight; a source scan for SEND writers.
+- No screen: the user-visible flows are recorded by MUT-1594, MUT-1595 and MUT-1598.
+## 2026-12-10 — Required business details at issue time (MUT-1617, epic MUT-1611)
+**Why:** a document must print the business's address, city and a phone or an email; issuing without them is already wrong on a tax invoice. Optional details print only when filled.
+- Server: `detailsGaps(issuer)` (`routes/issuing.ts`) returns `address`, `city`, `phone|email` for what a saved row lacks; `setupMissing` returns `DETAILS` also when it is non-empty. The 409 `ISSUING_SETUP_INCOMPLETE` gains `details.fields`; `GET /v1/issuing/setup` gains `fields` and shows the Details step `todo` until complete. `PUT /v1/issuer` stays permissive (older clients that save partial details are not refused); the response shape is otherwise unchanged, so older phone builds keep working. The setup `fields` array is additive in the OpenAPI schema (no version bump here; MUT-1633 bumps the contract).
+- Portal: the Details step marks address, city and phone-or-email Required, disables Next until they are filled, adds a Website field, and opens with the missing fields flagged when the server holds a saved row back. The issue drawer links to the Details step on a 409.
+- Tests: `routes-issuing-setup.test.ts` (gaps, 409 with `fields`, PUT permissive); `InvoicingSteps.test.tsx`. ~35 server test fixtures that saved partial issuer details now carry an address and a phone.
+- QA: `portal.invoicing.issue-gate-details` added; `portal.invoicing.setup` extended (Next disabled, website saved). `FakeApi` mirrors the gate (`invoicing: 'ready-no-contact'`).
+
+
+## 2026-12-10 — Letterhead data: accent, signature and stamp images, sign-by-hand line (MUT-1633, epic MUT-1611, API 1.361.0-mut1633, ADR-495)
+**Why:** issued documents need colour and a signature area to look finished (epic MUT-1611, direction B). This is the data layer only; printing it waits for `DOCUMENT_LOOK_V2` (MUT-1614).
+- `ACCENTS` (blue, graphite, green, violet, wine, copper; hex + solid tint), `STYLE_DEFAULT_ACCENT` (Professional blue, Modern green, Minimal graphite), `accentOf` (a document from before: BLACK → graphite, BLUE → blue) and `issueAccent` in `server/src/issuing/types.ts`.
+- Migration `20261210200000_mut1633_letterhead_sign` (additive): `issuer_details.accent/signLine/signerName`, `issuing_setup.signatureId/stampId`, table `issuer_sign_images` (kind signature | stamp, append-only, retained 7 years like `issuer_logos`).
+- `PUT /v1/issuer/defaults` takes `accent`, `signLine`, `signerName` (each unchanged when omitted, so older phone builds keep them); `GET /v1/issuer` returns them; `GET /v1/issuing/setup` gains `hasSignature`, `hasStamp`.
+- `GET/PUT/DELETE /v1/issuer/signature` and `/v1/issuer/stamp`, the logo's checks (256 KB, PNG/JPEG by bytes, trial print), optional If-Match on the business details' version (409). An id reads only as its own kind.
+- Each issued document freezes `accent` (resolved), `signLine`, `signatureId`, `signerName` (with a signature only) and `stampId` in its issuer JSON.
+- Files: `server/prisma/*`, `server/src/issuing/types.ts`, `server/src/routes/issuing.ts`, `server/src/schemas.ts`, `server/src/serializers.ts`, `server/src/repositories/{ports,memory,prisma,prisma-purge-tables}.ts`, `server/src/auth/store-guard.ts`, OpenAPI, `src/hosted/api/schema.d.ts`, tests (`routes-issuing-letterhead`, `issuing/__tests__/accents`, the store contract).
+
+## 2026-12-10 — The feed sheet's openings in the contract (MUT-1554, contract 2.84.0)
+**Why:** MUT-1554 opens What you logged as a sheet from the phone's Capture bar: by a swipe up, from the Saved chip after a save, and by the bar's VoiceOver action.
+- `entries_sheet_opened.from` gains `swipe`, `chip` and `a11y_action`. Version 2.84.0, sha pinned. No server, portal or API change.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+## 2026-12-10 — Business customers on the portal, multi-recipient Send drawer, send after issuing (MUT-1582, epic MUT-1400, contract 2.84.0)
+**Why:** the portal could only add a person as a customer and send a document to one address. A business needs its own details and a contact, and a send often goes to several people.
+- `CustomerForm`, `ClientBusinessDetails`, `customerFormValues.ts`: customer is a person or a business (business: number, contact person); used by `AddClientDrawer`, `ClientPicker` and `ClientDetailPage`.
+- `SendDocumentDrawer`: up to five addresses; contact line from the customer; opens by itself after issuing when the profile offers to email after issuing (`InvoicingSteps`, `IssuedDocuments`).
+- Events (contract 2.84.0; 2.83.0 went to MUT-1451 first): `document_sent` gains `recipients`; new `customer_saved`, `send_after_issue_opened`, `send_after_issue_closed` (`analytics/customerSaved.ts`, `documentSent.ts`, `docs/analytics/events.json`).
+- `serverErrorCodes.ts`: `SMS_NOT_CONFIGURED` added to the portal's copy of the server's error codes.
+- Tests: `documentSent.test.ts` (recipients), `serverErrorCodes.test.ts`, `ClientBusinessDetails`, `ClientPicker`, `SendDocumentDrawer`, `InvoicingSteps`, `AddClientDrawer`, `IssuedDocumentPage`, analytics taxonomy.
+- QA: `qa/features/portal/invoicing.yaml` updated; not recorded (builder sprint, QA after merge).
+- ar/he strings are drafts for the copy pass.
+## 2026-12-10 — Client desk, part 2 (MUT-1631, epic MUT-1400, API 1.360.0-mut1631)
+**Why:** MUT-1412 left gaps: the old columns beside the identity ones, no Settings door for Client numbers, "Keep" remembered per browser, search hints repeating a column, no line of business in the drawer.
+- Server: `GET/PUT /v1/clients/numbering` answers `saved` (the accountant has saved ranges: any override row). No migration.
+- Portal: with client identity on, the desk is the plan's table (No., Client, Type, ID / Company no., Withholding file, Phone, plus the VAT status, payslips and action columns of their own features); Invoices, Receipts, Contact email and Last filed stay on the old desk. A match on a column lights its cell and adds no hint under the name (`ON_IDENTITY_COLUMN`); the phone list keeps its hints. The ranges row shows until the server says `saved`; `RANGES_KEPT_KEY` and `rangesAreDefault` are gone. Settings › Sign-in & security › Client numbers (`clientNumbers` in `SETTINGS_ROWS`) opens `/client-books?ranges=true`; the desk's header button stays. The client drawer shows Line of business.
+- QA: manual features `client-numbers-settings-row`, `desk-identity-columns`; first-run feature text updated. No new events.
+- Decision to confirm: Status (VAT) and Payslips columns kept, as the plan's list names neither.
+
 ## 2026-12-10 — Client books: gallery of a client's documents (MUT-1451, epic MUT-1400, API 1.359.0-mut1451, contract 2.83.0)
 **Why:** an accountant checks a client's documents card by card (Basel picked A, 2026-12-09).
 - Server: `GET /v1/issuing/external-invoices` also answers `from`/`to` (no ids): every live invoice issued elsewhere dated in the range, newest first, at most 500 (`issuing.listExternalBetween` in ports, memory and Prisma; store guard `read: issuing`). The only list there was by entry ids. Same route, same scope, accountant-readable as before. No migration, no local format change.

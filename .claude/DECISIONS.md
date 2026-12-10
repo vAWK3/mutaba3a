@@ -9481,3 +9481,49 @@ Basel's calls: "Email now, SMS later via an Israeli provider, metered" (2026-12-
 **Consequences:** the sign-in header control sits in a landmark (closes MUT-941; the `portalSignIn` axe known list is empty). MUT-897 is
 obsolete (`UserMenu` is gone). Events: `language_changed` gains phone emitters, `from` and
 `source`; new `settings_opened` and `setting_info_opened`. No server change.
+
+---
+
+## ADR-495: Issued documents carry one accent colour, a signature and a stamp; the letterhead preview is the PDF (MUT-1633, epic MUT-1611; overrides ADR-261's ink-only rule and ADR-263 item 6), 2026-12-10
+
+**Status:** Accepted (Basel, 2026-12-10: direction B, the six presets and their style defaults, the stamp in v1). Data landed with MUT-1633; printing waits for `DOCUMENT_LOOK_V2` (MUT-1614), the PDF preview for MUT-1615.
+
+**Context.** ADR-261 (MUT-640) fixed three styles that never differ in colour (black or blue ink on white). ADR-263 item 6 made the letterhead an HTML mock that follows the forms. A first-time potential user called the demo documents basic; the spike (MUT-1612) traced most of that to the missing colour and the weak table structure. Epic MUT-1611 asks for colour, headers, titles, styled tables, and a preview that matches the PDF.
+
+**Override log:**
+
+| Overridden | By | Date | Why | What replaces it |
+|---|---|---|---|---|
+| ADR-261: "black or blue ink only" | ADR-495 | 2026-12-10 | Basel, MUT-1611: documents need colour to look finished | One accent per profile from `ACCENTS`, plus its tint |
+| ADR-263 item 6: "the letterhead is HTML" | ADR-495 | 2026-12-10 | The preview must match the PDF | A draft PDF of a sample document (MUT-1615) |
+| MUT-640 AC3: "no other colour appears" | ADR-495 | 2026-12-10 | The gate now allows the text ink, white, the accent and its tint | MUT-1614/1616 change the gate's colour assertion |
+
+**Decision.**
+1. Each style has a default accent (Professional blue, Modern green, Minimal graphite). A profile may pick one of six presets (`server/src/issuing/types.ts ACCENTS`: blue `#1B3A8C`, graphite `#2E3138`, green `#0F5C55`, violet `#5E439E`, wine `#8A2340`, copper `#8A4A12`, each with a solid light tint). Presets live in code; the column is a string, so a new preset needs no migration. Every accent reaches at least 4.5:1 on white (unit test). The accent and its tint are the only colours besides the near-black text and white.
+2. `issuer_details.accent` null means the style's default, except that BLUE ink (an older phone's choice) keeps blue. `ink` stays in the API for older phone builds.
+3. Each issued document freezes in its issuer JSON: `accent` (resolved at issue), `signLine`, and when set `signatureId`, `signerName` (only with a signature) and `stampId`. A document without `accent` prints in its ink: BLACK → graphite, BLUE → blue (`accentOf`). No migration of `issued_documents`.
+4. Signature and stamp images live in one append-only table, `issuer_sign_images`, with `kind` (signature | stamp); `issuing_setup.signatureId`/`stampId` name the current ones. Routes `GET/PUT/DELETE /v1/issuer/signature` and `/v1/issuer/stamp` mirror the logo's (256 KB, PNG/JPEG by their bytes, a trial print), with an optional If-Match on the business details' version. An id is read only as its own kind. Rows are retained 7 years like `issuer_logos` (ADR-277).
+5. Already-issued documents print with the current layouts on their next copy; their content is unchanged, only the look moves.
+6. The letterhead preview is a draft PDF of a sample document rendered by `layoutDocument` and drawn with pdfjs, so preview and print cannot drift (MUT-1615).
+7. A visible "digitally signed" text mark prints wherever the PAdES signature is applied (ADR-265); the signature field stays invisible. Drafts and the preview read "Draft · not signed".
+
+**Consequences.** The phone keeps sending `ink`/`documentStyle` and keeps working: the new defaults fields are optional and unchanged when omitted. The gate test's colour assertion changes with MUT-1614. Accents must read in greyscale. Design docs: `.claude/designs/mut-1611/`.
+
+## MUT-1617 (2026-12-10): required business details are enforced at issue time
+The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS` when the saved row lacks an address, a city, or both phone and email, and the 409 `ISSUING_SETUP_INCOMPLETE` body adds `details.fields`. The save stays permissive so older clients that save partial details are not broken; older phone builds handle the same 409 as before. One function, `detailsGaps`, serves the gate and the setup status. Epic MUT-1611 plan decision 8.
+
+## ADR-496: An issued document's state is derived from its insert-only rows: one definition (the pure `stateOf` / `deliveryOf`), mirrored by one SQL view and held to it by a parity test; the document log is a read over the same rows; one send action writes every SEND (MUT-1641, epic MUT-1585), 2026-12-10
+
+**Context:** the documents list (chips, counts, filters), bulk send, sending by any channel, payment lines (MUT-1481) and the document log (MUT-1598) all read the same states. Until now each read computed them in memory per page, so a list could not filter or count by state past a page.
+
+**Decision** (spec: `.claude/designs/mut-1585/status-model.md`, M1–M6):
+1. States: Issued; payment Unpaid (OPEN) / Partly paid / Paid / Cancelled (`settlementOf`; a credit note has none); Overdue = unpaid and the Owed's due date before today **in the profile's timezone**, computed at query time, never stored; delivery Not sent / Sent / Shared (`deliveryOf`), plus `sendCount` (`sendCountOf`). Nothing is stored. A MUT-1481 payment line is a Payment and settles through it: no new rule.
+2. One definition, two runtimes: `deriveStates` (`server/src/issuing/derive-states.ts`) is what every document read returns. Postgres has the view `issued_document_states` (migration `20261210200000_mut1641_issued_document_states`) mirroring it column for column; `store-prisma-issued-states.test.ts` fails on any difference over a fixture set (every settlement row, partial payments, a reversed cheque payment, credit notes, payment requests with 320s, FAILED / BOUNCED / SMS / share copies). The memory store (and so the signed-out portal) applies the pure functions. **Any change to `settlementOf`, `stateOf`, `paymentRequestFacts` or `deliveryOf` replaces the view in a new migration in the same commit.**
+3. List API: `state=unpaid|overdue|paid|cancelled` and `notSent=true` (NOT_SENT only; Shared went out) on `GET /v1/issued-documents`, combinable; `notSent` is ignored while DOCUMENT_SEND is off. `GET /v1/issued-documents/counts` = `{all, unpaid, overdue, paid, cancelled, notSent}` for the same filters minus state, numbers only (ADR-004). Indexes: copies `(organizationId, documentId, channel, producedAt)`, documents `(organizationId, issuedAt DESC, id DESC)`.
+4. One send action: `sendIssuedDocument` (`server/src/issuing/send-action.ts`) holds the hourly allowance (429 now with `retryAt`), consent, provider, delivery row, metering and the `issued_document.sent` audit; `recordSendCopy` there is the only caller of `recordSend` (the copy route's partner SEND uses it). A source-scan test holds this.
+5. Document log: `GET /v1/issued-documents/{id}/events`, built by `documentEventsOf` from the same rows (document, copies and deliveries, allocations and their payments' reversals, referring 320/400s, credit notes, the cancellation). No table of its own.
+6. Accountants (read grant) get states, filters, counts and the log, with every recipient (`delivery.to`, an event's `to`) null.
+
+**Rejected:** stored state columns (about 20 Owed write paths, each a missed update); the in-memory scan with a cap (counts that lie past it); a log table (a second record of the same facts that can drift).
+
+**Consequences:** two runtimes of one rule held together by a test. Overdue needs no job. At 5,000 documents a profile the counts and a filtered page run well under 300 ms (asserted in `test:db`); MUT-1638 (materialise the view) stays the fallback if list p95 passes 300 ms.

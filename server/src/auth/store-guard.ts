@@ -622,12 +622,19 @@ export const STORE_ACCESS: StoreAccess = {
     addLogo: { write: 'issuing' },
     clearLogo: { write: 'issuing' },
     getLogo: { read: 'issuing' },
+    // MUT-1633: signature and stamp images, like the logo.
+    addSignImage: { write: 'issuing' },
+    clearSignImage: { write: 'issuing' },
+    getSignImage: { read: 'issuing' },
     // MUT-660: documents due (reads), the books split (reads) and the not-for-invoice mark (an issuing write).
     dueInputs: { read: 'issuing' },
     incomeContext: { read: 'issuing' },
     setNotForInvoice: { write: 'issuing' },
     cancelPaymentRequest: { write: 'issuing' },
     paymentRequestFacts: { read: 'issuing' },
+    // MUT-1641: the list's chip counts and a document's log.
+    counts: { read: 'issuing' },
+    documentEvents: { read: 'issuing' },
     // MUT-1607: the due-date suggestion reads the newest invoices' offsets.
     dueHistory: { read: 'issuing' },
     // MUT-571: the Tax Authority connection (owner writes; the issue path refreshes under the lock).

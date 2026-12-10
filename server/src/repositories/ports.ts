@@ -19,7 +19,7 @@ import type { PricingBasis, VatTreatment } from '../vat.js';
 import type { CreditReasonCode } from '../payments/credit.js';
 import type { ShareLinkPeriod } from '../share-links/period.js';
 import type { ComposedDocument } from '../issuing/compose.js';
-import type { DealerType, IssuedDocType } from '../issuing/types.js';
+import type { DealerType, IssuedDocType, SignImageKind } from '../issuing/types.js';
 import type { ConsentContactKind, ConsentState } from '../issuing/consent.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
@@ -30,6 +30,8 @@ import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimi
 import type { PlanName } from '../billing/plans.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
+import type { IssuedDocumentCounts, StatusFilter } from '../issuing/document-states.js';
+import type { DocumentEvent } from '../issuing/document-events.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
 import type { StatusClass } from '../usage/route-buckets.js';
 import type { StatementReading, StatementWindow } from '../bank-statements/types.js';
@@ -7315,6 +7317,12 @@ export interface IssuerDetailsInput {
   defaultDocumentsPreference: DocumentsPreference;
   /** MUT-1621: after issuing, clients offer the Send drawer. */
   offerSendAfterIssue: boolean;
+  /** MUT-1633 (ADR-495): a key in issuing/types ACCENTS; null = the style's default (blue while `ink` is BLUE). */
+  accent: string | null;
+  /** MUT-1633: print a line to sign by hand. */
+  signLine: boolean;
+  /** MUT-1633: printed under the signature image. */
+  signerName: string | null;
 }
 
 export interface IssuerDetailsRecord extends IssuerDetailsInput {
@@ -7328,6 +7336,10 @@ export interface IssuerDetailsRecord extends IssuerDetailsInput {
 export interface IssuingSetupRecord {
   organizationId: string;
   logoId: string | null;
+  /** MUT-1633: the current signature image (an issuer_sign_images row of kind signature). */
+  signatureId: string | null;
+  /** MUT-1633: the current stamp image (kind stamp). */
+  stampId: string | null;
   numberingAnsweredAt: Date | null;
   introSeenAt: Date | null;
   defaultsSavedAt: Date | null;
@@ -7342,6 +7354,11 @@ export interface IssuerLogoRecord {
   bytes: Uint8Array;
   sha256: string;
   createdAt: Date;
+}
+
+/** MUT-1633: a signature or stamp image, kept unchanged like a logo. */
+export interface IssuerSignImageRecord extends IssuerLogoRecord {
+  kind: SignImageKind;
 }
 
 /** MUT-641 (ADR-265): an issued document's signed original ("מקור"), kept once and handed out as is. */
@@ -7731,6 +7748,11 @@ export interface IssuedDocumentFilter {
   from?: IsoDate;
   /** documentDate on or before. */
   to?: IsoDate;
+  /**
+   * MUT-1641 (M3): the status filters (`matchesStatus`), on the state `stateOf` / `deliveryOf` derive. `today` is the
+   * profile's date (overdue is before it), never the server clock's.
+   */
+  status?: StatusFilter & { today: IsoDate };
 }
 
 export interface IssuedNumberGap {
@@ -7758,6 +7780,12 @@ export interface IssuingRepository {
   /** MUT-646: no current logo; the rows stay for the documents that print them. */
   clearLogo(organizationId: string, at: Date): Promise<void>;
   getLogo(organizationId: string, logoId: string): Promise<IssuerLogoRecord | null>;
+  /** MUT-1633: a new signature or stamp image row (never changed later) that becomes that kind's current one. */
+  addSignImage(organizationId: string, kind: SignImageKind, image: Pick<IssuerSignImageRecord, 'contentType' | 'bytes' | 'sha256'>, at: Date): Promise<IssuerSignImageRecord>;
+  /** MUT-1633: no current image of that kind; the rows stay for the documents that print them. */
+  clearSignImage(organizationId: string, kind: SignImageKind, at: Date): Promise<void>;
+  /** MUT-1633: the image, only when it is of this kind (a signature id never reads as a stamp, nor the other way). */
+  getSignImage(organizationId: string, kind: SignImageKind, id: string): Promise<IssuerSignImageRecord | null>;
   /** MUT-571: the profile's Tax Authority connection, or null. */
   getTaxConnection(organizationId: string): Promise<TaxAuthorityConnectionRecord | null>;
   /** Replaces the connection (a new consent). */
@@ -7880,6 +7908,13 @@ export interface IssuingRepository {
   cancelPaymentRequest(organizationId: string, documentId: string, cancel: { reason: string | null; requestKey: string; userId: string }, at: Date): Promise<CancelPaymentRequestResult>;
   /** MUT-662: each payment request's derived status, in one read per table (never per row). Other ids are left out. */
   paymentRequestFacts(organizationId: string, documentIds: readonly string[]): Promise<Map<string, PaymentRequestFacts>>;
+  /**
+   * MUT-1641 (M3): the list's chip counts for `filter` (its `status` is ignored), numbers only. `notSent` narrows every
+   * chip; `withNotSent` false (sending off) leaves the toggle out and the count null. Equal to the list's totals.
+   */
+  counts(organizationId: string, filter: Omit<IssuedDocumentFilter, 'status'>, options: { today: IsoDate; notSent?: boolean; withNotSent: boolean }): Promise<IssuedDocumentCounts>;
+  /** MUT-1641 (M5): the document's log (`documentEventsOf`), oldest first; null for an unknown document. */
+  documentEvents(organizationId: string, documentId: string): Promise<DocumentEvent[] | null>;
 }
 
 export interface NotForInvoiceItem {

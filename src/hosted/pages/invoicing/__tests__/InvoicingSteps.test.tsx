@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -8,6 +8,7 @@ import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../../i18n/Hoste
 import { DefaultsStep, DetailsStep, LOGO_MAX_BYTES, LogoStep, NumberingStep, TaxAuthorityStep } from '../InvoicingSteps';
 import { MeProvider } from '../../../session/me';
 import { me as meOf } from '../../../__tests__/harness';
+import he from '../../../i18n/he.json';
 import { Letterhead } from '../Letterhead';
 import { afterTaxAuthority, endsSoon, wholeNumber, type PaperModel } from '../setupSteps';
 
@@ -22,7 +23,7 @@ vi.mock('../../../api/client', async (importOriginal) => {
   };
 });
 
-function wrap(children: ReactNode, language: 'en' | 'ar' = 'en') {
+function wrap(children: ReactNode, language: 'en' | 'ar' | 'he' = 'en') {
   localStorage.setItem(PORTAL_LANGUAGE_KEY, language);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
@@ -33,7 +34,7 @@ function wrap(children: ReactNode, language: 'en' | 'ar' = 'en') {
 }
 
 const PAPER: PaperModel = { legalName: '', vatId: '', dealerType: 'LICENSED', address: '', city: '', phone: '', email: '', style: 'PROFESSIONAL', ink: 'BLACK', language: 'he', bankDetails: '', footerNote: '', logoUrl: null, nextNumber: 1 };
-const SETUP = { liveJurisdictions: ['IL'], countryLocked: false };
+const SETUP = { liveJurisdictions: ['IL'], countryLocked: false, fields: [] as ('address' | 'city' | 'phone|email')[] };
 const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '516123452', country: 'IL', dealerType: 'COMPANY', address: null, city: 'Nazareth', phone: null, email: null, website: null, ink: 'BLACK', documentStyle: 'PROFESSIONAL', pricesIncludeVat: false, defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, version: 1 } as IssuerDetails;
 
 /** A step beside the letterhead, the way the page puts them: the paper follows the form (AC3). */
@@ -72,8 +73,12 @@ describe('invoicing setup steps (MUT-646)', () => {
     expect(screen.getByLabelText('Business type')).toHaveValue('COMPANY');
     expect(screen.getByTestId('letterhead')).toHaveTextContent('ברמג׳יאת בע״מ');
     expect(screen.getByTestId('letterhead')).toHaveTextContent('ח.פ. 516123452');
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('City'), 'נצרת');
+    await userEvent.type(screen.getByLabelText('Phone'), '0501234567');
+    await userEvent.type(screen.getByLabelText('Website'), 'barmajiyat.example.com');
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(api.saveIssuer).toHaveBeenCalledWith('p1', null, { country: 'IL', vatId: '516123452', legalName: 'ברמג׳יאת בע״מ', dealerType: 'COMPANY', address: 'הרמון 12, נצרת', city: null, phone: null, email: null });
+    expect(api.saveIssuer).toHaveBeenCalledWith('p1', null, { country: 'IL', vatId: '516123452', legalName: 'ברמג׳יאת בע״מ', dealerType: 'COMPANY', address: 'הרמון 12, נצרת', city: 'נצרת', phone: '0501234567', email: null, website: 'barmajiyat.example.com' });
     await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 
@@ -92,9 +97,44 @@ describe('invoicing setup steps (MUT-646)', () => {
     await userEvent.selectOptions(screen.getByLabelText('Country'), 'IL');
     await userEvent.type(screen.getByLabelText('VAT file or company number'), '516123452');
     await userEvent.type(screen.getByLabelText('Legal name'), 'Safa');
+    await userEvent.type(screen.getByLabelText('Address'), 'Main St 1');
+    await userEvent.type(screen.getByLabelText('City'), 'Haifa');
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.co');
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await waitFor(() => expect(api.saveIssuer).toHaveBeenCalled());
     expect(api.saveIssuer.mock.calls[0]![2]).toMatchObject({ dealerType: 'LICENSED' });
+  });
+
+  it('MUT-1617: address, city and a phone or an email are required: Next stays disabled until they are filled', async () => {
+    api.saveIssuer.mockResolvedValue({ ...ISSUER, version: 1 });
+    wrap(<DetailsStep profileId="p1" issuer={null} setup={SETUP} onPreview={() => undefined} onDone={() => undefined} />);
+    await userEvent.selectOptions(screen.getByLabelText('Country'), 'IL');
+    const next = screen.getByRole('button', { name: 'Next' });
+    expect(next).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Address'), 'Main St 1');
+    await userEvent.type(screen.getByLabelText('City'), 'Haifa');
+    expect(next).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Email'), 'a@b.co');
+    expect(next).toBeEnabled();
+    await userEvent.clear(screen.getByLabelText('Address'));
+    expect(next).toBeDisabled();
+    expect(api.saveIssuer).not.toHaveBeenCalled();
+  });
+
+  it('MUT-1617: a saved row the server still holds back opens with the missing fields flagged', () => {
+    wrap(<DetailsStep profileId="p1" issuer={ISSUER} setup={{ ...SETUP, fields: ['address', 'phone|email'] }} onPreview={() => undefined} onDone={() => undefined} />);
+    expect(screen.getByTestId('details-contact-required')).toHaveAttribute('role', 'alert');
+    expect(screen.getByLabelText('Address')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('City')).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+  });
+
+  it('MUT-1617: the required marks read in Arabic and Hebrew', async () => {
+    wrap(<DetailsStep profileId="p1" issuer={ISSUER} setup={{ ...SETUP, fields: ['address'] }} onPreview={() => undefined} onDone={() => undefined} />, 'ar');
+    expect(screen.getByTestId('details-contact-required')).toHaveTextContent('هاتف أو بريد إلكتروني · مطلوب');
+    expect(screen.getByLabelText('الموقع الإلكتروني')).toBeInTheDocument();
+    // Hebrew is a portal language behind its own gate (ADR-354): the strings are checked as they are shipped.
+    expect(he.hosted.invoicing.details).toMatchObject({ required: 'חובה', phoneOrEmail: 'טלפון או אימייל', website: 'אתר' });
   });
 
   it('details: refuses to save without a complete number and a legal name', async () => {
@@ -102,6 +142,9 @@ describe('invoicing setup steps (MUT-646)', () => {
     wrap(<DetailsStep profileId="p1" issuer={null} setup={SETUP} onPreview={() => undefined} onDone={() => undefined} />);
     await userEvent.selectOptions(screen.getByLabelText('Country'), 'IL');
     await userEvent.type(screen.getByLabelText('VAT file or company number'), '12345');
+    await userEvent.type(screen.getByLabelText('Address'), 'Main St 1');
+    await userEvent.type(screen.getByLabelText('City'), 'Haifa');
+    await userEvent.type(screen.getByLabelText('Phone'), '0501234567');
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('This number is not valid. Please check the digits.')).toBeInTheDocument();
     expect(screen.getByText('Enter the legal name.')).toBeInTheDocument();
@@ -112,6 +155,9 @@ describe('invoicing setup steps (MUT-646)', () => {
     wrap(<DetailsStep profileId="p1" issuer={null} setup={SETUP} onPreview={() => undefined} onDone={() => undefined} />);
     expect(screen.getByLabelText('Country')).toHaveValue('');
     expect(screen.queryByTestId('country-not-live')).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Address'), 'Main St 1');
+    await userEvent.type(screen.getByLabelText('City'), 'Haifa');
+    await userEvent.type(screen.getByLabelText('Phone'), '0501234567');
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Choose the country of the business.')).toBeInTheDocument();
     expect(api.saveIssuer).not.toHaveBeenCalled();
@@ -124,6 +170,9 @@ describe('invoicing setup steps (MUT-646)', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
     await userEvent.selectOptions(screen.getByLabelText('Country'), 'IL');
     expect(screen.queryByTestId('country-not-live')).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Address'), 'Main St 1');
+    await userEvent.type(screen.getByLabelText('City'), 'Haifa');
+    await userEvent.type(screen.getByLabelText('Phone'), '0501234567');
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
     expect(api.saveIssuer).not.toHaveBeenCalled();
   });
@@ -148,6 +197,9 @@ describe('invoicing setup steps (MUT-646)', () => {
     await userEvent.selectOptions(screen.getByLabelText('Country'), 'IL');
     await userEvent.type(screen.getByLabelText('VAT file or company number'), '516123452');
     await waitFor(() => expect(screen.getByLabelText('Legal name')).toHaveValue('X'));
+    await userEvent.type(screen.getByLabelText('Address'), 'Main St 1');
+    await userEvent.type(screen.getByLabelText('City'), 'Haifa');
+    await userEvent.type(screen.getByLabelText('Phone'), '0501234567');
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText('This number is not valid. Please check the digits.')).toBeInTheDocument();
   });
@@ -183,6 +235,35 @@ describe('invoicing setup steps (MUT-646)', () => {
     expect(screen.queryByLabelText(/Bank details/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(api.saveDefaults).toHaveBeenCalledWith('p1', 1, expect.objectContaining({ paymentTermsDays: 45, bankDetails: 'Bank 12-532-284417' }));
+  });
+
+  it('defaults (MUT-1582): "Offer to email after issuing" shows only with document_send, defaults to No, and saves with the choice', async () => {
+    const without = meOf();
+    api.saveDefaults.mockResolvedValue({ ...ISSUER, version: 2 });
+    wrap(
+      <MeProvider me={without}>
+        <DefaultsStep profileId="p1" issuer={ISSUER} onPreview={() => undefined} onDone={() => undefined} />
+      </MeProvider>,
+    );
+    expect(screen.queryByText('Offer to email after issuing')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(api.saveDefaults.mock.calls[0]![2]).not.toHaveProperty('offerSendAfterIssue');
+  });
+
+  it('defaults (MUT-1582): with document_send the row is there, off by default, and its choice is saved', async () => {
+    const m = meOf();
+    m.user.features = [...m.user.features, 'document_send'];
+    api.saveDefaults.mockResolvedValue({ ...ISSUER, version: 2 });
+    wrap(
+      <MeProvider me={m}>
+        <DefaultsStep profileId="p1" issuer={ISSUER} onPreview={() => undefined} onDone={() => undefined} />
+      </MeProvider>,
+    );
+    const row = screen.getByRole('radiogroup', { name: 'Offer to email after issuing' });
+    expect(within(row).getByRole('radio', { name: 'No' })).toBeChecked();
+    await userEvent.click(within(row).getByRole('radio', { name: 'Yes' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(api.saveDefaults).toHaveBeenCalledWith('p1', 1, expect.objectContaining({ offerSendAfterIssue: true }));
   });
 
   it('defaults: waits for the details', () => {

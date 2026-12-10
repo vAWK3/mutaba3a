@@ -17,6 +17,8 @@ import { billingRowOf, type BillingRow } from '../../data/trialPrompt';
 import { passkeySupport } from '../../passkeys/webauthn';
 import { useHasFeature, useIsOperator } from '../../session/features';
 import { useMe } from '../../session/me';
+import { clientIdentityOn } from '../../data/taxIdentityRules';
+import { isAccountantRole } from '../client-books/clientBooksRules';
 import { useIsLocalMode } from '../../session/mode';
 import { useSelfServiceDoors } from '../../session/selfServiceDoors';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
@@ -52,6 +54,8 @@ export function SecurityPane() {
       {/* MUT-434: only for a person the operator gave agent_access */}
       {agentAccess && <RowButton label={t('hosted.connect.title')} sub={t('hosted.connect.rowSub')} onClick={drawers.openConnectClaude} />}
       {connectedApps.data && <RowButton label={t('hosted.connectedApps.title')} onClick={drawers.openConnectedApps} />}
+      {/* MUT-1631: an accountant's client number ranges (the desk's own button opens the same drawer) */}
+      {!local && clientIdentityOn(me) && isAccountantRole(me) && <RowNavLink label={t('hosted.desk.identity.ranges.title')} to="/client-books" search={{ ranges: true }} />}
     </RowGroup>
   );
 }

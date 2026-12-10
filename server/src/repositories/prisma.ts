@@ -94,6 +94,7 @@ import type {
   NotForInvoiceItem,
   NotForInvoiceResult,
   IssueResult,
+  IssuedDocumentFilter,
   IssuedDocumentRecord,
   DigitalConsentRecord,
   DigitalConsentInput,
@@ -109,6 +110,7 @@ import type {
   PaymentMethod,
   RefundRepository,
   IssuerLogoRecord,
+  IssuerSignImageRecord,
   AttachExternalInvoiceInput,
   CreateCustomerInput,
   ExternalInvoiceDocType,
@@ -362,10 +364,12 @@ import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
+import { documentEventsOf } from '../issuing/document-events.js';
+import type { IssuedDocumentCounts, StatusFilter } from '../issuing/document-states.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
-import { DOC_TYPE_RANK, type IssuedDocType } from '../issuing/types.js';
+import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { subscriptionChangeAudit, subscriptionChanged } from './billing-audit.js';
 import { createdAtCursorOf, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf } from '../entries/merge.js';
 
@@ -382,12 +386,14 @@ const toExternal = (row: { entryKind: string; docType: string | null } & Omit<Ex
 /** MUT-646 */
 /** MUT-569: documents per lines query (Postgres takes at most 32,767 bind parameters). */
 const ISSUED_LINES_CHUNK = 5_000;
-const SETUP_SELECT = { organizationId: true, logoId: true, numberingAnsweredAt: true, introSeenAt: true, defaultsSavedAt: true } as const;
+const SETUP_SELECT = { organizationId: true, logoId: true, signatureId: true, stampId: true, numberingAnsweredAt: true, introSeenAt: true, defaultsSavedAt: true } as const;
 const toLogo = (row: { id: string; organizationId: string; contentType: string; bytes: Uint8Array; sha256: string; createdAt: Date }): IssuerLogoRecord => ({
   ...row,
   contentType: row.contentType === 'image/png' ? 'image/png' : 'image/jpeg',
   bytes: new Uint8Array(row.bytes),
 });
+/** MUT-1633: a sign image row, read back under the kind it was asked for (the query already filtered on it). */
+const toSignImage = (row: { id: string; organizationId: string; contentType: string; bytes: Uint8Array; sha256: string; createdAt: Date }, kind: SignImageKind): IssuerSignImageRecord => ({ ...toLogo(row), kind });
 
 /**
  * Production LedgerStore over Postgres.
@@ -2163,6 +2169,20 @@ export class PrismaLedgerStore implements LedgerStore {
       const row = await this.prisma.issuerLogo.findFirst({ where: { id: logoId, organizationId } });
       return row ? toLogo(row) : null;
     },
+    addSignImage: (organizationId, kind, image, at) =>
+      this.prisma.$transaction(async (tx) => {
+        const row = await tx.issuerSignImage.create({ data: { organizationId, kind, contentType: image.contentType, bytes: Buffer.from(image.bytes), sha256: image.sha256, createdAt: at } });
+        const slot = SIGN_IMAGE_SLOT[kind];
+        await tx.issuingSetup.upsert({ where: { organizationId }, create: { organizationId, [slot]: row.id, updatedAt: at }, update: { [slot]: row.id, updatedAt: at } });
+        return toSignImage(row, kind);
+      }),
+    clearSignImage: async (organizationId, kind, at) => {
+      await this.prisma.issuingSetup.updateMany({ where: { organizationId }, data: { [SIGN_IMAGE_SLOT[kind]]: null, updatedAt: at } });
+    },
+    getSignImage: async (organizationId, kind, id) => {
+      const row = await this.prisma.issuerSignImage.findFirst({ where: { id, organizationId, kind } });
+      return row ? toSignImage(row, kind) : null;
+    },
     getTaxConnection: (organizationId) => this.prisma.taxAuthorityConnection.findUnique({ where: { organizationId }, select: TAX_CONNECTION_SELECT }),
     putTaxConnection: (record) =>
       this.prisma.taxAuthorityConnection.upsert({
@@ -2256,6 +2276,7 @@ export class PrismaLedgerStore implements LedgerStore {
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
       }),
     list: async (organizationId, filter, page) => {
+      if (filter.status) return this.issuedByStatus(organizationId, filter, filter.status, page);
       const rows = await this.prisma.issuedDocument.findMany({
         where: {
           organizationId,
@@ -2335,7 +2356,8 @@ export class PrismaLedgerStore implements LedgerStore {
     copiesOf: async (organizationId, documentIds) => {
       const out = new Map<string, DeliveryCopy[]>();
       if (documentIds.length === 0) return out;
-      const rows = await this.prisma.issuedDocumentCopy.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true, copyIndex: true, channel: true, producedAt: true, recipient: true }, orderBy: { producedAt: 'asc' } });
+      // MUT-1641: copyIndex breaks a tie at one instant (deliveryOf's latest), as the view's ORDER BY does.
+      const rows = await this.prisma.issuedDocumentCopy.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true, copyIndex: true, channel: true, producedAt: true, recipient: true }, orderBy: [{ producedAt: 'asc' }, { copyIndex: 'asc' }] });
       const deliveries = await this.prisma.issuedDocumentDelivery.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true, copyIndex: true, state: true } });
       const stateOf = new Map(deliveries.map((d) => [`${d.documentId}:${d.copyIndex}`, d.state]));
       for (const r of rows) out.set(r.documentId, [...(out.get(r.documentId) ?? []), { channel: r.channel, producedAt: r.producedAt, recipient: r.recipient, deliveryState: stateOf.get(`${r.documentId}:${r.copyIndex}`) ?? null }]);
@@ -2522,6 +2544,45 @@ export class PrismaLedgerStore implements LedgerStore {
         });
         return { kind: 'cancelled', cancellation, created: true };
       }),
+    counts: async (organizationId, filter, options) => {
+      const notSent = options.withNotSent && options.notSent ? Prisma.sql`AND s."deliveryState" = 'NOT_SENT'` : Prisma.empty;
+      const unpaid = Prisma.sql`s."settlement" IN ('OPEN', 'PARTLY_PAID')`;
+      const [row] = await this.prisma.$queryRaw<Array<Record<keyof IssuedDocumentCounts, number>>>`
+        SELECT COUNT(*)::int AS "all",
+          (COUNT(*) FILTER (WHERE ${unpaid}))::int AS "unpaid",
+          (COUNT(*) FILTER (WHERE ${unpaid} AND s."dueDate" < ${options.today}))::int AS "overdue",
+          (COUNT(*) FILTER (WHERE s."settlement" = 'PAID'))::int AS "paid",
+          (COUNT(*) FILTER (WHERE s."settlement" = 'CANCELLED'))::int AS "cancelled",
+          (COUNT(*) FILTER (WHERE s."deliveryState" = 'NOT_SENT'))::int AS "notSent"
+        FROM "issued_document_states" s
+        WHERE ${issuedStatesWhere(organizationId, filter)} ${notSent}`;
+      return { ...row!, notSent: options.withNotSent ? row!.notSent : null };
+    },
+    documentEvents: async (organizationId, documentId) => {
+      const d = await this.prisma.issuedDocument.findFirst({ where: { id: documentId, organizationId }, select: { id: true, docType: true, number: true, issuedAt: true, createdByUserId: true, currency: true, receivableId: true } });
+      if (!d) return null;
+      const [copies, deliveries, allocations, related, cancellation] = await Promise.all([
+        this.prisma.issuedDocumentCopy.findMany({ where: { organizationId, documentId }, orderBy: { copyIndex: 'asc' } }),
+        this.prisma.issuedDocumentDelivery.findMany({ where: { organizationId, documentId } }),
+        d.receivableId && d.docType !== 'PAYMENT_REQUEST'
+          ? this.prisma.paymentAllocation.findMany({ where: { organizationId, receivableId: d.receivableId }, include: { payment: { select: { createdByUserId: true, reversedAt: true } } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })
+          : [],
+        this.prisma.issuedDocument.findMany({ where: { organizationId, originalId: documentId }, select: { docType: true, number: true, grossMinor: true, issuedAt: true, createdByUserId: true }, orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }] }),
+        this.prisma.issuedDocumentCancellation.findUnique({ where: { documentId } }),
+      ]);
+      const deliveryOfCopy = new Map(deliveries.map((x) => [x.copyIndex, x]));
+      return documentEventsOf({
+        document: d,
+        copies: copies.map((c) => {
+          const delivery = deliveryOfCopy.get(c.copyIndex);
+          return { copyIndex: c.copyIndex, channel: c.channel, producedAt: c.producedAt, producedByUserId: c.producedByUserId, recipient: c.recipient, delivery: delivery ? { state: delivery.state, updatedAt: delivery.updatedAt } : null };
+        }),
+        allocations: allocations.map((a) => ({ amountMinor: a.amountMinor, createdAt: a.createdAt, releasedAt: a.releasedAt, paymentCreatedByUserId: a.payment.createdByUserId, paymentReversedAt: a.payment.reversedAt })),
+        referring: d.docType === 'PAYMENT_REQUEST' ? related.filter((r) => referringToRequest(r.docType)) : [],
+        creditNotes: related.filter((r) => r.docType === 'CREDIT_NOTE'),
+        cancellation: cancellation && cancellation.organizationId === organizationId ? cancellation : null,
+      });
+    },
     paymentRequestFacts: async (organizationId, documentIds) => {
       const out = new Map<string, PaymentRequestFacts>();
       if (documentIds.length === 0) return out;
@@ -2540,6 +2601,38 @@ export class PrismaLedgerStore implements LedgerStore {
       return out;
     },
   };
+
+  /**
+   * MUT-1641 (M3): a page of the list narrowed by status, on the `issued_document_states` view (the pure definition,
+   * mirrored in SQL), newest first on (issuedAt, id); then the documents and their lines, as the plain list reads them.
+   */
+  private async issuedByStatus(organizationId: string, filter: IssuedDocumentFilter, status: StatusFilter & { today: string }, page: PageRequest): Promise<Page<IssuedDocumentRecord>> {
+    const unpaid = Prisma.sql`s."settlement" IN ('OPEN', 'PARTLY_PAID')`;
+    const state = {
+      unpaid,
+      overdue: Prisma.sql`${unpaid} AND s."dueDate" < ${status.today}`,
+      paid: Prisma.sql`s."settlement" = 'PAID'`,
+      cancelled: Prisma.sql`s."settlement" = 'CANCELLED'`,
+    };
+    const cursor = page.cursor;
+    const ids = await this.prisma.$queryRaw<Array<{ documentId: string; issuedAt: Date }>>`
+      SELECT s."documentId", s."issuedAt" FROM "issued_document_states" s
+      WHERE ${issuedStatesWhere(organizationId, filter)}
+        ${status.state ? Prisma.sql`AND ${state[status.state]}` : Prisma.empty}
+        ${status.notSent ? Prisma.sql`AND s."deliveryState" = 'NOT_SENT'` : Prisma.empty}
+        ${cursor ? Prisma.sql`AND (s."issuedAt", s."documentId") < (${cursor.createdAt}, ${cursor.id}::uuid)` : Prisma.empty}
+      ORDER BY s."issuedAt" DESC, s."documentId" DESC
+      LIMIT ${page.limit + 1}`;
+    const kept = ids.slice(0, page.limit);
+    const [rows, lines] = await Promise.all([
+      this.prisma.issuedDocument.findMany({ where: { organizationId, id: { in: kept.map((r) => r.documentId) } } }),
+      this.prisma.issuedDocumentLine.findMany({ where: { documentId: { in: kept.map((r) => r.documentId) } }, orderBy: [{ documentId: 'asc' }, { index: 'asc' }] }),
+    ]);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const items = kept.map((k) => issuedRecord(byId.get(k.documentId)!, lines.filter((l) => l.documentId === k.documentId)));
+    const last = kept[kept.length - 1];
+    return { items, nextCursor: ids.length > page.limit && last ? { createdAt: last.issuedAt, id: last.documentId } : null };
+  }
 
   /**
    * MUT-314 (ADR-248): three aggregates in parallel, each on the kind's (organizationId, money date) index; the
@@ -9000,6 +9093,16 @@ function issuedRecord(row: IssuedRow, lines: IssuedLineRow[]): IssuedDocumentRec
 
 async function withLines(db: Tx | PrismaClient, row: IssuedRow): Promise<IssuedDocumentRecord> {
   return issuedRecord(row, await db.issuedDocumentLine.findMany({ where: { documentId: row.id }, orderBy: { index: 'asc' } }));
+}
+
+/** MUT-1641: the list's filters other than status, on the `issued_document_states` view (alias `s`). */
+function issuedStatesWhere(organizationId: string, filter: Omit<IssuedDocumentFilter, 'status'>): Prisma.Sql {
+  return Prisma.sql`s."organizationId" = ${organizationId}::uuid
+    ${filter.docType ? Prisma.sql`AND s."docType" = ${filter.docType}::"IssuedDocType"` : Prisma.empty}
+    ${filter.customerId ? Prisma.sql`AND s."customerId" = ${filter.customerId}::uuid` : Prisma.empty}
+    ${filter.currency ? Prisma.sql`AND s."currency" = ${filter.currency}` : Prisma.empty}
+    ${filter.from ? Prisma.sql`AND s."documentDate" >= ${filter.from}` : Prisma.empty}
+    ${filter.to ? Prisma.sql`AND s."documentDate" <= ${filter.to}` : Prisma.empty}`;
 }
 
 async function findIssuedByKey(db: Tx | PrismaClient, organizationId: string, requestKey: string): Promise<IssuedDocumentRecord | null> {

@@ -69,6 +69,7 @@ import type {
   IssueDocumentInput,
   IssueResult,
   IssuedDocumentCounterRecord,
+  IssuedDocumentFilter,
   IssuedDocumentRecord,
   DigitalConsentRecord,
   IssuedDeliveryRecord,
@@ -97,6 +98,7 @@ import type {
   RefundRecord,
   RefundRepository,
   IssuerLogoRecord,
+  IssuerSignImageRecord,
   ExternalInvoiceRecord,
   IssuedOriginalPdfRecord,
   IssuingSetupRecord,
@@ -368,11 +370,14 @@ import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
 import { currentConsent } from '../issuing/consent.js';
-import type { DeliveryCopy } from '../issuing/delivery.js';
+import { deliveryOf, type DeliveryCopy } from '../issuing/delivery.js';
+import { documentEventsOf, type DocumentEvent } from '../issuing/document-events.js';
+import { countStates, matchesStatus, type StatusRow } from '../issuing/document-states.js';
+import { stateOf } from '../issuing/settlement.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
-import { DOC_TYPE_RANK, type DealerType } from '../issuing/types.js';
+import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/types.js';
 
 /**
  * Bumped whenever a field below changes shape; the portal's local-mode migrations (Phase B) key off it.
@@ -607,6 +612,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-646 */
   private readonly issuingSetupMap = new Map<string, IssuingSetupRecord>();
   private readonly issuerLogoMap = new Map<string, IssuerLogoRecord>();
+  private readonly issuerSignImageMap = new Map<string, IssuerSignImageRecord>();
   /** MUT-647 */
   private readonly externalInvoiceMap = new Map<string, ExternalInvoiceRecord>();
   private readonly issuedOriginals = new Map<string, IssuedOriginalPdfRecord>();
@@ -2176,7 +2182,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private setupRow(organizationId: string): IssuingSetupRecord {
     let r = this.issuingSetupMap.get(organizationId);
     if (!r) {
-      r = { organizationId, logoId: null, numberingAnsweredAt: null, introSeenAt: null, defaultsSavedAt: null };
+      r = { organizationId, logoId: null, signatureId: null, stampId: null, numberingAnsweredAt: null, introSeenAt: null, defaultsSavedAt: null };
       this.issuingSetupMap.set(organizationId, r);
     }
     return r;
@@ -2239,6 +2245,20 @@ export class MemoryLedgerStore implements LedgerStore {
     getLogo: async (organizationId, logoId) => {
       const r = this.issuerLogoMap.get(logoId);
       return r && r.organizationId === organizationId ? { ...r } : null;
+    },
+    addSignImage: async (organizationId, kind, image, at) => {
+      const record: IssuerSignImageRecord = { id: randomUUID(), organizationId, kind, ...image, bytes: new Uint8Array(image.bytes), createdAt: at };
+      this.issuerSignImageMap.set(record.id, record);
+      this.setupRow(organizationId)[SIGN_IMAGE_SLOT[kind]] = record.id;
+      return { ...record };
+    },
+    clearSignImage: async (organizationId, kind) => {
+      const r = this.issuingSetupMap.get(organizationId);
+      if (r) r[SIGN_IMAGE_SLOT[kind]] = null;
+    },
+    getSignImage: async (organizationId, kind, id) => {
+      const r = this.issuerSignImageMap.get(id);
+      return r && r.organizationId === organizationId && r.kind === kind ? { ...r } : null;
     },
     getTaxConnection: async (organizationId) => {
       const r = this.taxConnectionMap.get(organizationId);
@@ -2333,9 +2353,10 @@ export class MemoryLedgerStore implements LedgerStore {
       return d ? { id: d.id, docType: d.docType, number: d.number } : null;
     },
     list: async (organizationId, filter, page) => {
-      const rows = [...this.issuedDocMap.values()]
-        .filter((d) => d.organizationId === organizationId && (!filter.docType || d.docType === filter.docType) && (!filter.customerId || d.customerId === filter.customerId))
-        .filter((d) => (!filter.currency || d.currency === filter.currency) && (!filter.from || d.documentDate >= filter.from) && (!filter.to || d.documentDate <= filter.to))
+      const { status } = filter;
+      const statusOf = status ? this.issuedStatusRows(organizationId, status.today) : null;
+      const rows = this.issuedFiltered(organizationId, filter)
+        .filter((d) => !status || matchesStatus(statusOf!.get(d.id)!, status))
         .sort((a, b) => b.issuedAt.getTime() - a.issuedAt.getTime() || (a.id < b.id ? 1 : -1))
         .filter((d) => !page.cursor || d.issuedAt < page.cursor.createdAt || (d.issuedAt.getTime() === page.cursor.createdAt.getTime() && d.id < page.cursor.id));
       const items = rows.slice(0, page.limit);
@@ -2403,7 +2424,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const out = new Map<string, DeliveryCopy[]>();
       for (const id of documentIds) {
         const d = this.issuedDocMap.get(id);
-        if (d && d.organizationId === organizationId) out.set(id, (this.issuedCopies.get(id) ?? []).map((c) => ({ channel: c.channel, producedAt: c.producedAt, recipient: c.recipient ?? null, deliveryState: this.deliveryMap.get(`${id}:${c.copyIndex}`)?.state ?? null })));
+        if (d && d.organizationId === organizationId) out.set(id, this.deliveryCopiesOf(id));
       }
       return out;
     },
@@ -2559,11 +2580,75 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return out;
     },
+    counts: async (organizationId, filter, options) => {
+      const statusOf = this.issuedStatusRows(organizationId, options.today);
+      return countStates(this.issuedFiltered(organizationId, filter).map((d) => statusOf.get(d.id)!), options);
+    },
+    documentEvents: async (organizationId, documentId) => {
+      const d = this.issuedDocMap.get(documentId);
+      if (!d || d.organizationId !== organizationId) return null;
+      return this.documentEventsFor(d);
+    },
     gaps: async (organizationId) => {
       const docs = [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId);
       return (await this.issuing.counters(organizationId)).map((c) => numberGaps(c, docs.filter((d) => d.docType === c.docType).map((d) => d.number)));
     },
   };
+
+  /** MUT-1641: the documents the list's non-status filters keep. */
+  private issuedFiltered(organizationId: string, filter: IssuedDocumentFilter): IssuedDocumentRecord[] {
+    return [...this.issuedDocMap.values()]
+      .filter((d) => d.organizationId === organizationId && (!filter.docType || d.docType === filter.docType) && (!filter.customerId || d.customerId === filter.customerId))
+      .filter((d) => (!filter.currency || d.currency === filter.currency) && (!filter.from || d.documentDate >= filter.from) && (!filter.to || d.documentDate <= filter.to));
+  }
+
+  /**
+   * MUT-1641 (M2): each document's status by the pure definition (`stateOf` / `deliveryOf`), from the same rows the
+   * routes' `withState` reads: its Owed (tax invoices and payment requests, not deleted), its credit notes, a request's
+   * facts and its copies. Postgres mirrors this in the `issued_document_states` view.
+   */
+  private issuedStatusRows(organizationId: string, today: string): Map<string, StatusRow> {
+    const docs = [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId);
+    const creditNotes = docs.filter((d) => d.docType === 'CREDIT_NOTE');
+    const out = new Map<string, StatusRow>();
+    for (const d of docs) {
+      const owes = d.docType === 'TAX_INVOICE' || d.docType === 'PAYMENT_REQUEST';
+      const owedRow = owes && d.receivableId ? this.recs.get(d.receivableId) : undefined;
+      const owed = owedRow && !owedRow.deletedAt ? owedRow : null;
+      const c = this.issuedCancellations.get(d.id);
+      const request = d.docType === 'PAYMENT_REQUEST' ? paymentRequestFacts(d.grossMinor, this.referringDocuments(organizationId, d.id), c ? { number: c.number, cancelledAt: c.cancelledAt, reason: c.reason } : null) : null;
+      const state = stateOf(d, owed, creditNotes, request, today);
+      out.set(d.id, { settlement: state.settlement, overdue: state.overdue, delivery: deliveryOf(this.deliveryCopiesOf(d.id)).state });
+    }
+    return out;
+  }
+
+  private deliveryCopiesOf(documentId: string): DeliveryCopy[] {
+    return (this.issuedCopies.get(documentId) ?? []).map((c) => ({ channel: c.channel, producedAt: c.producedAt, recipient: c.recipient ?? null, deliveryState: this.deliveryMap.get(`${documentId}:${c.copyIndex}`)?.state ?? null }));
+  }
+
+  /** MUT-1641 (M5): the rows `documentEventsOf` reads, all from this store. */
+  private documentEventsFor(d: IssuedDocumentRecord): DocumentEvent[] {
+    const docs = [...this.issuedDocMap.values()].filter((x) => x.organizationId === d.organizationId);
+    const allocations = d.receivableId ? [...this.allocs.values()].filter((a) => a.organizationId === d.organizationId && a.receivableId === d.receivableId) : [];
+    const cancellation = this.issuedCancellations.get(d.id);
+    return documentEventsOf({
+      document: d,
+      copies: (this.issuedCopies.get(d.id) ?? []).map((c) => {
+        const delivery = this.deliveryMap.get(`${d.id}:${c.copyIndex}`);
+        return { copyIndex: c.copyIndex, channel: c.channel, producedAt: c.producedAt, producedByUserId: c.producedByUserId, recipient: c.recipient ?? null, delivery: delivery ? { state: delivery.state, updatedAt: delivery.updatedAt } : null };
+      }),
+      allocations: allocations
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map((a) => {
+          const payment = this.pays.get(a.paymentId);
+          return { amountMinor: a.amountMinor, createdAt: a.createdAt, releasedAt: a.releasedAt ?? null, paymentCreatedByUserId: payment?.createdByUserId ?? null, paymentReversedAt: payment?.reversedAt ?? null };
+        }),
+      referring: d.docType === 'PAYMENT_REQUEST' ? docs.filter((x) => x.originalId === d.id && referringToRequest(x.docType)).sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime()) : [],
+      creditNotes: docs.filter((x) => x.docType === 'CREDIT_NOTE' && x.originalId === d.id).sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime()),
+      cancellation: cancellation ? { number: cancellation.number, cancelledAt: cancellation.cancelledAt, createdByUserId: cancellation.createdByUserId } : null,
+    });
+  }
 
   /** MUT-662: the 320s and 400s that refer to a payment request, each with its credit notes. */
   private referringDocuments(organizationId: string, requestId: string): ReferringDocument[] {
@@ -7687,7 +7772,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly issuingRetention: IssuingRetentionRepository = {
     listClosed: async (filter, limit) => {
       const ids = new Set<string>();
-      for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations, this.consentMap] as Array<Map<string, { organizationId: string }>>) {
+      for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuerSignImageMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations, this.consentMap] as Array<Map<string, { organizationId: string }>>) {
         for (const row of map.values()) if (!this.orgs.has(row.organizationId)) ids.add(row.organizationId);
       }
       for (const id of this.cancellationCounters.keys()) if (!this.orgs.has(id)) ids.add(id);
@@ -7741,7 +7826,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const mine = (row: { organizationId: string }) => row.organizationId === organizationId;
     return (
       this.cancellationCounters.has(organizationId) ||
-      [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations, this.consentMap].some((map) => [...(map as Map<string, { organizationId: string }>).values()].some(mine))
+      [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuerSignImageMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations, this.consentMap].some((map) => [...(map as Map<string, { organizationId: string }>).values()].some(mine))
     );
   }
 
@@ -7774,7 +7859,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** The profile's own rows: business details, counters, logos, the cancellation counter. */
   private dropRetainedProfileRows(organizationId: string): number {
     let rows = 0;
-    for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.consentMap] as Array<Map<string, { organizationId: string }>>) {
+    for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuerSignImageMap, this.consentMap] as Array<Map<string, { organizationId: string }>>) {
       for (const [key, row] of map) if (row.organizationId === organizationId) { map.delete(key); rows++; }
     }
     if (this.cancellationCounters.delete(organizationId)) rows++;

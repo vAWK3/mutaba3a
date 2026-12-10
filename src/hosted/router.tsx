@@ -75,6 +75,7 @@ import { HostedShell } from './shell/HostedShell';
 import { supportsViewTransitionTypes, viewTransitionOption } from './shell/pageMotion';
 import { LEGACY_PROFILES_SEGMENT, YOU_PARTS, isSettingsGroup, legacyYouPath, legacyYouRedirect, parseYouSearch, profileSheetPath, youPath, type SettingsGroup } from './shell/youRoutes';
 import { useMe, useProfile } from './session/me';
+import { useReviewInbox } from './data/reviewQueries';
 import { useIsOperator } from './session/features';
 import { OperatorLayout } from './pages/operator/OperatorLayout';
 import { OperatorSignupsPage } from './pages/operator/OperatorSignupsPage';
@@ -301,6 +302,11 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: function Invoices() {
       const search = omitShellOverlay(invoicesRoute.useSearch());
       const setSearch = useReplaceSearch();
+      const profile = useProfile();
+      const reviewOn = useReviewInbox();
+      // MUT-1630: with To review, the bare Invoices address lands on To review's Income (old links keep working); an open
+      // invoice, the registered views and the copies address (its drawer moves with the profile chip, later) keep the page.
+      if (reviewOn && !search.invoice && !search.copies && !search.view && !search.filter) return <Navigate to={`/p/${profile.id}/review`} search={{ view: 'income' }} replace />;
       // MUT-1297: the copies address's row (and its drawer, `?copies=1`) at the top of the page.
       return <InvoicesPage search={search} setSearch={setSearch} top={<InvoiceCopiesRow search={search} setSearch={setSearch} />} />;
     },

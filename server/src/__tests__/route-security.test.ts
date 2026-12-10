@@ -175,6 +175,13 @@ const ISSUING_OPERATIONS = [
   'PUT /v1/issuer/logo',
   'GET /v1/issuer/logo',
   'DELETE /v1/issuer/logo',
+  // MUT-1633: the signature and stamp images, like the logo.
+  'PUT /v1/issuer/signature',
+  'GET /v1/issuer/signature',
+  'DELETE /v1/issuer/signature',
+  'PUT /v1/issuer/stamp',
+  'GET /v1/issuer/stamp',
+  'DELETE /v1/issuer/stamp',
   'PUT /v1/issuing/numbering',
   'GET /v1/issuing/setup',
   'GET /v1/issuing/rules',
@@ -210,6 +217,9 @@ const ISSUING_OPERATIONS = [
   'POST /v1/issued-documents',
   'GET /v1/issued-documents',
   'GET /v1/issued-documents/{documentId}',
+  // MUT-1641: the status chips' counts and a document's log.
+  'GET /v1/issued-documents/counts',
+  'GET /v1/issued-documents/{documentId}/events',
   // MUT-640: the PDF.
   'GET /v1/issued-documents/{documentId}/pdf',
   'POST /v1/issued-documents/{documentId}/pdf',

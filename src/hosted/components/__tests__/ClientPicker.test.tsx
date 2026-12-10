@@ -64,6 +64,14 @@ describe('ClientPicker', () => {
     expect(onChange).toHaveBeenCalledWith('c2');
   });
 
+  it('shows a business\'s contact name as the second line (MUT-1582)', async () => {
+    fetchMock.mockResolvedValue(ok({ items: [{ id: 'c1', name: 'Acme Ltd', kind: 'BUSINESS', contactName: 'Dana Levi' }, { id: 'c2', name: 'Layla', kind: 'PERSON', contactName: null }], nextCursor: null }));
+    const user = userEvent.setup();
+    renderPicker();
+    await user.click(await screen.findByPlaceholderText('Search client...'));
+    expect(await screen.findByText('Dana Levi')).toBeInTheDocument();
+  });
+
   it('never offers a "create new" option where the person may not add clients', async () => {
     const user = userEvent.setup();
     renderPicker();

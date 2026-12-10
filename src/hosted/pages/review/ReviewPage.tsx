@@ -8,17 +8,18 @@ import { trackPortal } from '../../analytics/portalAnalytics';
 import type { ReviewItem } from '../../api/client';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
-import { REVIEW_VIEWS, groupReview, isConfirmable, type ReviewView } from '../../data/reviewRows';
+import { REVIEW_VIEWS, afterConfirm, groupReview, isConfirmable, walkTo, type ReviewView } from '../../data/reviewRows';
 import { useConfirmItems, useFileEntry, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
 import { useOnline } from '../../data/useOnline';
 import { useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from '../views/shared';
+import { ReviewDrawer } from './ReviewDrawer';
 import { ReviewRow } from './ReviewRow';
 import './review.css';
 
 export interface ReviewPageProps {
-  search?: { view?: ReviewView };
-  setSearch?: (next: { view?: ReviewView }) => void;
+  search?: { view?: ReviewView; item?: string };
+  setSearch?: (next: { view?: ReviewView; item?: string }) => void;
 }
 
 const lower = (s: string) => s.toLowerCase();
@@ -34,10 +35,12 @@ export function ReviewPage({ search = {}, setSearch = () => undefined }: ReviewP
   const profile = useProfile();
   const on = useReviewInbox();
   if (!on) return <Navigate to={`/p/${profile.id}`} replace />;
-  return <ReviewBody view={search.view ?? 'all'} setView={(view) => setSearch(view === 'all' ? {} : { view })} />;
+  const view = search.view ?? 'all';
+  const keep = (next: { view?: ReviewView; item?: string }) => setSearch({ ...(next.view && next.view !== 'all' ? { view: next.view } : {}), ...(next.item ? { item: next.item } : {}) });
+  return <ReviewBody view={view} open={search.item} setView={(v) => keep({ view: v })} setOpen={(item) => keep({ view, ...(item ? { item } : {}) })} />;
 }
 
-function ReviewBody({ view, setView }: { view: ReviewView; setView: (view: ReviewView) => void }) {
+function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void }) {
   const profile = useProfile();
   const { t } = useLanguage();
   const tp = useTp();
@@ -61,6 +64,7 @@ function ReviewBody({ view, setView }: { view: ReviewView; setView: (view: Revie
   }, [counts.data]);
 
   const items = list.data ?? [];
+  const openItem = open ? items.find((i) => i.id === open) : undefined;
   const chosen = items.filter((i) => selected.has(i.id) && isConfirmable(i));
 
   const settle = (results: Array<{ status: string }>) => {
@@ -70,10 +74,14 @@ function ReviewBody({ view, setView }: { view: ReviewView; setView: (view: Revie
     const parts = [ok > 0 ? tp('hosted.review.confirmed', ok) : null, refused > 0 ? tp('hosted.review.refused', refused) : null].filter(Boolean).join(' · ');
     if (parts) showToast(parts, refused > 0 ? undefined : { tone: 'info' });
   };
-  const confirmItems = (rows: ReviewItem[]) =>
+  const confirmItems = (rows: ReviewItem[]) => {
+    // The drawer walks on after Confirm: to the next item (or the previous when this was the last), or closes with none left.
+    const opening = open !== undefined && rows.some((r) => r.id === open);
+    const next = opening ? afterConfirm(items, open) : null;
     confirm.mutate(rows, {
       onSuccess: (done) => {
         settle(done.results);
+        if (opening && done.results.find((r) => r.id === open)?.status === 'confirmed') setOpen(next?.id);
         for (const row of rows) {
           const result = done.results.find((r) => r.id === row.id);
           if (result?.status === 'confirmed') void trackPortal('review_item_confirmed', { source: eventSource(row), kind: eventKind(row), direction: lower(row.direction === 'UNKNOWN' ? 'out' : row.direction), changed_kind: false, changed_direction: false, bulk: rows.length > 1 });
@@ -82,19 +90,32 @@ function ReviewBody({ view, setView }: { view: ReviewView; setView: (view: Revie
       },
       onError: () => showToast(t('hosted.review.failed')),
     });
-  const routeItem = (item: ReviewItem, direction: 'IN' | 'OUT') =>
+  };
+  const leaving = confirm.isPending ? new Set(confirm.variables.map((r) => r.id)) : new Set<string>();
+  const routeItem = (item: ReviewItem, change: { direction?: 'IN' | 'OUT'; profileId?: string }) => {
+    const next = open === item.id && change.profileId ? afterConfirm(items, item.id) : null;
     route.mutate(
-      { item, direction },
+      { item, ...change },
       {
-        onSuccess: (made) => void trackPortal('review_item_rerouted', { from_kind: eventKind(item), to_kind: lower(made.kind), changed_profile: false }),
+        onSuccess: (made) => {
+          // A re-route to the other direction becomes another record: the drawer follows it; another profile's item leaves this list.
+          if (open === item.id) setOpen(change.profileId ? next?.id : made.id);
+          void trackPortal('review_item_rerouted', { from_kind: eventKind(item), to_kind: lower(made.kind), changed_profile: !!change.profileId });
+        },
         onError: () => showToast(t('hosted.review.failed')),
       },
     );
-  const fileItem = (item: ReviewItem) =>
+  };
+  const fileItem = (item: ReviewItem) => {
+    const next = open === item.id ? afterConfirm(items, item.id) : null;
     file.mutate(item, {
-      onSuccess: () => void trackPortal('review_item_confirmed', { source: eventSource(item), kind: eventKind(item), direction: lower(item.direction === 'IN' ? 'in' : 'out'), changed_kind: false, changed_direction: false, bulk: false }),
+      onSuccess: () => {
+        if (open === item.id) setOpen(next?.id);
+        void trackPortal('review_item_confirmed', { source: eventSource(item), kind: eventKind(item), direction: lower(item.direction === 'IN' ? 'in' : 'out'), changed_kind: false, changed_direction: false, bulk: false });
+      },
       onError: () => showToast(t('hosted.review.failed')),
     });
+  };
   const changeKind = (item: ReviewItem, documentKind: NonNullable<ReviewItem['documentKind']>) =>
     setKind.mutate(
       { item, documentKind },
@@ -117,6 +138,26 @@ function ReviewBody({ view, setView }: { view: ReviewView; setView: (view: Revie
   return (
     <>
       <PageHeader title={t('hosted.review.title')} />
+      {openItem && (
+        <ReviewDrawer
+          profileId={profile.id}
+          item={openItem}
+          items={items}
+          busy={busy}
+          onWalk={(step) => {
+            const next = walkTo(items, openItem.id, step);
+            if (next) {
+              setOpen(next.id);
+              void trackPortal('review_item_opened', { source: eventSource(next), kind: eventKind(next) });
+            }
+          }}
+          onClose={() => setOpen(undefined)}
+          onConfirm={() => confirmItems([openItem])}
+          onFile={() => fileItem(openItem)}
+          onRoute={(change) => routeItem(openItem, change)}
+          onKind={(next) => changeKind(openItem, next)}
+        />
+      )}
       <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />
       {chosen.length > 0 && (
         <div className="hp-review-bulk">
@@ -143,7 +184,9 @@ function ReviewBody({ view, setView }: { view: ReviewView; setView: (view: Revie
               busy={busy}
               onSelect={(on) => toggle(item.id, on)}
               onConfirm={() => confirmItems([item])}
-              onRoute={(direction) => routeItem(item, direction)}
+              onRoute={(direction) => routeItem(item, { direction })}
+              leaving={leaving.has(item.id)}
+              onOpenDrawer={() => setOpen(item.id)}
               onFile={() => fileItem(item)}
               onKind={(next) => changeKind(item, next)}
               onOpened={() => void trackPortal('review_item_opened', { source: eventSource(item), kind: eventKind(item) })}

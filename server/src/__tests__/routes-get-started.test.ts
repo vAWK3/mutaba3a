@@ -20,7 +20,7 @@ afterEach(() => void (payerPlan = 'solo'));
 const GET = '/v1/me/get-started';
 const DISMISS = '/v1/me/get-started/dismiss';
 const box = new TokenBox('route-test-secret-with-at-least-32-characters');
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '777777715', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '777777715', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 
 function harness(over: Parameters<typeof issuingHarness>[0] = {}) {
   const client = new FakeTaxAuthority();

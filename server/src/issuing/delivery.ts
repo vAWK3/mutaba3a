@@ -47,3 +47,8 @@ export function deliveryOf(copies: readonly DeliveryCopy[]): Delivery {
   if (shared) return { state: 'SHARED', at: shared.producedAt, channel: 'SHARE', to: null, emailState };
   return { ...NOT_SENT, emailState };
 }
+
+/** MUT-1641: how many times MTB3A sent it: the SEND copies whose delivery did not fail or bounce. */
+export function sendCountOf(copies: readonly DeliveryCopy[]): number {
+  return copies.filter((c) => c.channel === 'SEND' && !NOT_COUNTED.has(c.deliveryState ?? '')).length;
+}

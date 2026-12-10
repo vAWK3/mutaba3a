@@ -3,7 +3,7 @@ import { inspectPdf, pageText } from '../issuing/pdf/__tests__/pdf-inspection.js
 import { ADMIN, issuingHarness, businessOf, idem, json, person, read, type AccountantHarness } from './helpers/accountants.js';
 
 /** MUT-1621: a customer is a Person or a Business; a business has a contact name printed "Attn"; the send-after-issue setting. */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 
 async function invoicing(h: AccountantHarness) {
   const owner = await person(h);

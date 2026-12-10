@@ -1,0 +1,140 @@
+import { useEffect } from 'react';
+import { Link } from '@tanstack/react-router';
+import { Button } from '../../../components/ui/Button';
+import { useLanguage } from '../../../lib/i18n/core';
+import type { Currency, ReviewItem } from '../../api/client';
+import { Drawer } from '../../components/Drawer';
+import { ReceiptPreview } from '../../components/ReceiptPreview';
+import { formatDecimal } from '../../format/DecimalAmount';
+import { formatDay } from '../../format/dates';
+import { minorStringToDecimal } from '../../format/minor';
+import { actionOf, chipOf, placeInWalk, reviewPathOf } from '../../data/reviewRows';
+import { useReceipt } from '../../data/receiptQueries';
+import { useMe } from '../../session/me';
+import { DocumentKindChip } from './DocumentKindChip';
+
+/**
+ * MUT-1630 (epic MUT-1402, MUT-1444 layout A refined): one To review item in a drawer over the list. Wide (1040) beside the
+ * original for a receipt, narrow for the rest. The header walks the list (‹ "i of n" ›, J and K, Enter confirms a clean
+ * item); a route strip answers Kind · Direction · Profile in place; the footer confirms, files, or opens the kind's own review.
+ * The walk and what moves after Confirm are `data/reviewRows.ts`.
+ */
+export interface ReviewDrawerProps {
+  profileId: string;
+  item: ReviewItem;
+  /** The list as the page shows it: the walk's order is `orderReview` of it. */
+  items: readonly ReviewItem[];
+  busy: boolean;
+  onWalk: (step: 1 | -1) => void;
+  onClose: () => void;
+  onConfirm: () => void;
+  onFile: () => void;
+  onRoute: (change: { direction?: 'IN' | 'OUT'; profileId?: string }) => void;
+  onKind: (next: NonNullable<ReviewItem['documentKind']>) => void;
+}
+
+/** The keys that walk the list must not fire while someone types or picks in a field. */
+const inField = (target: EventTarget | null): boolean => target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
+
+export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, onConfirm, onFile, onRoute, onKind }: ReviewDrawerProps) {
+  const { t, language } = useLanguage();
+  const me = useMe();
+  const place = placeInWalk(items, item.id);
+  const action = actionOf(item);
+  const chip = chipOf(item);
+  const target = reviewPathOf(profileId, item);
+  const party = item.read.party ?? t('hosted.review.unnamed');
+  const amount = item.read.amountMinor && item.read.currency ? formatDecimal(minorStringToDecimal(item.read.amountMinor, item.read.currency as Currency), item.read.currency as Currency, language) : null;
+  const sub = [t(`hosted.review.source.${item.source}`), item.read.date ? formatDay(item.read.date, language) : null].filter(Boolean).join(' · ');
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || inField(e.target)) return;
+      if (e.key === 'j' || e.key === 'J') onWalk(1);
+      else if (e.key === 'k' || e.key === 'K') onWalk(-1);
+      else if (e.key === 'Enter' && action === 'confirm' && !busy && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement)) onConfirm();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onWalk, onConfirm, action, busy]);
+
+  const footer = (
+    <div className="hp-review-drawer-foot">
+      {action === 'confirm' && (
+        <Button onClick={onConfirm} disabled={busy}>
+          {t('hosted.review.action.confirm')}
+        </Button>
+      )}
+      {action === 'file' && (
+        <Button onClick={onFile} disabled={busy}>
+          {t('hosted.review.action.file')}
+        </Button>
+      )}
+      {(action === 'open' || action === 'direction') && target && (
+        <Link to={target.to} {...(target.search ? { search: target.search } : {})} className="hp-review-open">
+          {t('hosted.review.action.open')}
+        </Link>
+      )}
+    </div>
+  );
+
+  return (
+    <Drawer size={item.opens.kind === 'INBOX_ENTRY' ? undefined : 'wide'} title={party} onClose={onClose} closeLabel={t('common.close')} footer={footer}>
+      <div key={item.id} className="hp-review-drawer-body">
+        {place && (
+          <div className="hp-review-walk" role="group" aria-label={t('hosted.review.title')}>
+            <button type="button" className="hp-review-walk-btn" onClick={() => onWalk(-1)} disabled={place.index === 1} aria-label={t('hosted.review.prev')}>
+              ‹
+            </button>
+            <span aria-live="polite">{t('hosted.review.walk', { index: place.index, total: place.total })}</span>
+            <button type="button" className="hp-review-walk-btn" onClick={() => onWalk(1)} disabled={place.index === place.total} aria-label={t('hosted.review.next')}>
+              ›
+            </button>
+          </div>
+        )}
+        <div className="hp-review-drawer-grid">
+          {item.opens.kind === 'RECEIPT' && <ReviewOriginal profileId={profileId} receiptId={item.opens.id} />}
+          <div className="hp-review-drawer-read">
+            <p className="hp-review-sub">{sub}</p>
+            {amount && (
+              <p className="hp-review-drawer-amount">
+                <bdi>{amount}</bdi>
+              </p>
+            )}
+            {chip && <span className={`hp-review-chip hp-review-chip-${chip}`}>{t(`hosted.review.chip.${chip}`)}</span>}
+            {/* Key on the item so a re-route cross-fades the strip while the original stays still. */}
+            <fieldset key={`${item.kind}:${item.direction}:${item.profileId}`} className="hp-review-route" disabled={busy}>
+              <legend>{t('hosted.review.question')}</legend>
+              <div className="hp-review-route-row">
+                {item.documentKind && item.opens.kind === 'RECEIPT' && <DocumentKindChip kind={item.documentKind} disabled={busy} onChange={onKind} />}
+                {(['IN', 'OUT'] as const).map((direction) => (
+                  <Button key={direction} size="sm" variant={item.direction === direction ? 'primary' : 'secondary'} aria-pressed={item.direction === direction} onClick={() => item.direction !== direction && onRoute({ direction })}>
+                    {t(direction === 'IN' ? 'hosted.review.action.income' : 'hosted.review.action.expense')}
+                  </Button>
+                ))}
+                {me.profiles.length > 1 && (
+                  <select className="hp-review-kind" value={item.profileId ?? ''} aria-label={t('hosted.review.route.profile')} onChange={(e) => e.target.value && e.target.value !== item.profileId && onRoute({ profileId: e.target.value })}>
+                    {item.profileId === null && <option value="">{t('hosted.review.chip.PROFILE')}</option>}
+                    {me.profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            </fieldset>
+          </div>
+        </div>
+      </div>
+    </Drawer>
+  );
+}
+
+/** The scan or upload itself, from the same attachment the receipt's own review shows. */
+function ReviewOriginal({ profileId, receiptId }: { profileId: string; receiptId: string }) {
+  const receipt = useReceipt(profileId, receiptId).data;
+  return <div className="hp-review-original">{receipt && <ReceiptPreview profileId={profileId} receipt={receipt} />}</div>;
+}
