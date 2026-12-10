@@ -206,7 +206,7 @@ export function ClientBooksPage() {
 
   return (
     <div className="hp-desk">
-      <PageHeader title={t('hosted.clientBooks.title')}>
+      <PageHeader help="client-books" title={t('hosted.clientBooks.title')}>
         {!partnerView && !messagesView && rows.length > 0 && (
           <div className="hp-search">
             <SearchInput value={query} onChange={setQuery} placeholder={t(identityOn ? 'hosted.desk.search' : 'hosted.clientBooks.search')} />

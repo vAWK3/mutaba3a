@@ -45,7 +45,7 @@ export function InvoicesPage(props: InvoicesPageProps) {
   if (availability === 'off') return <Navigate to={`/p/${profile.id}/owed` as never} replace />;
   return (
     <>
-      <PageHeader title={t('hosted.destinations.income')} />
+      <PageHeader help="income" title={t('hosted.destinations.income')} />
       <IncomeViewSwitch active="invoices" />
       {availability === 'checking' ? <Skeleton rows={SKELETON_ROWS} /> : <InvoicesBody {...props} />}
     </>

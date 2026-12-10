@@ -22,7 +22,7 @@ const ContextInput = z
   .optional()
   .openapi({
     description:
-      'The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line.',
+      'The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line.',
   });
 
 export const SupportThreadIdParamSchema = z.object({ id: z.string().uuid().openapi({ param: { name: 'id', in: 'path' } }) });

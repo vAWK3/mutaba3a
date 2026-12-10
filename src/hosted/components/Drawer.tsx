@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useT } from '../../lib/i18n/core';
 import { DrawerFrame } from '../../components/ui/drawer/DrawerFrame';
 import { LockIcon } from '../../components/icons/generated';
+import type { HelpFeature } from '../../content/guides/features';
+import { HelpButton } from '../help/HelpButton';
 
 /**
  * The portal's slide-over (MUT-44 design brief §6a point 5). The portal may
@@ -26,11 +28,13 @@ export interface DrawerProps {
   readOnly?: boolean;
   /** MUT-509 (DESIGN.md): `wide` for a review beside an original (the invoice inbox); the original stacks on a phone. */
   size?: 'wide';
+  /** MUT-1243: a record drawer's "?": Help for this feature, beside Close. */
+  help?: HelpFeature;
 }
 
-export function Drawer({ readOnly = false, footer, children, size, ...frame }: DrawerProps) {
+export function Drawer({ readOnly = false, footer, children, size, help, ...frame }: DrawerProps) {
   return (
-    <DrawerFrame {...frame} footer={readOnly ? undefined : footer} className={size === 'wide' ? 'hp-drawer-wide' : undefined}>
+    <DrawerFrame {...frame} headerExtra={help ? <HelpButton feature={help} place="drawer" /> : undefined} footer={readOnly ? undefined : footer} className={size === 'wide' ? 'hp-drawer-wide' : undefined}>
       {readOnly && <ReadOnlyDrawerNote />}
       {children}
     </DrawerFrame>

@@ -2356,6 +2356,7 @@ div.input-with-prefix {
 }
 
 .drawer-title {
+  flex: 1;
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
 }

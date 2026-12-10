@@ -1,3 +1,4 @@
+import type { HelpFeature } from '../../content/guides/features';
 import { REQUEST_ID_RING_SIZE } from './requestIds';
 
 /**
@@ -17,6 +18,8 @@ export interface SupportContextPack {
   lastRequestIds?: string[];
   lastErrorId?: string;
   guideId?: string;
+  /** MUT-1243: the page or drawer Help was opened from. */
+  feature?: HelpFeature;
 }
 
 export interface ContextPackInput {
@@ -27,6 +30,7 @@ export interface ContextPackInput {
   /** Sentry's last event id, through the telemetry gate; null while Sentry is off. */
   lastErrorId: string | null;
   guideId?: string;
+  feature?: HelpFeature;
   /** The error door's own request: kept even when the ring has moved on. */
   errorRequestId?: string;
 }
@@ -68,5 +72,6 @@ export function buildContextPack(input: ContextPackInput): SupportContextPack {
     ...(lastRequestIds.length > 0 ? { lastRequestIds } : {}),
     ...(input.lastErrorId ? { lastErrorId: input.lastErrorId } : {}),
     ...(input.guideId ? { guideId: input.guideId } : {}),
+    ...(input.feature ? { feature: input.feature } : {}),
   };
 }

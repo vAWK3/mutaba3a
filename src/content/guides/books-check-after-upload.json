@@ -5,6 +5,11 @@
     "phone",
     "web"
   ],
+  "features": [
+    "expenses",
+    "reports",
+    "statements"
+  ],
   "title": {
     "ar": "افحص دفاترك بعد رفع دفعة",
     "en": "Check your books after a batch upload",

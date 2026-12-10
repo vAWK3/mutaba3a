@@ -4,6 +4,9 @@
     "portal",
     "web"
   ],
+  "features": [
+    "settings"
+  ],
   "title": {
     "ar": "ربط Claude",
     "en": "Connect your Claude",

@@ -174,7 +174,7 @@ export function DocumentsPage(props: Omit<DocumentsListProps, 'fixedCustomerId'>
   const back = useBackTo('income');
   return (
     <>
-      <PageHeader title={t('hosted.documents.title')} back={back} />
+      <PageHeader help="documents" title={t('hosted.documents.title')} back={back} />
       <IssuingTabs />
       <DocumentsList {...props} />
     </>

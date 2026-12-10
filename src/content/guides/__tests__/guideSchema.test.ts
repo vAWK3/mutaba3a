@@ -133,4 +133,19 @@ describe('parseGuide', () => {
     raw.steps = [];
     expect(problemsOf(raw).length).toBeGreaterThanOrEqual(2);
   });
+  it('accepts features from HELP_FEATURES and rejects an unknown or empty list (MUT-1243)', () => {
+    expect(problemsOf({ ...clone(), features: ['expenses', 'expense-drawer'] })).toEqual([]);
+    expect(problemsOf({ ...clone(), features: ['expenses', 'nope'] })).toEqual([expect.stringContaining('"nope" is not in HELP_FEATURES')]);
+    expect(problemsOf({ ...clone(), features: [] })).not.toEqual([]);
+    expect(problemsOf({ ...clone(), features: 'expenses' })).not.toEqual([]);
+  });
+
+  it('a Tax Authority (gov.il) source needs reviewedAt; any source may carry one (MUT-1243 AC6)', () => {
+    const label = { ar: 'المصدر', en: 'The page' };
+    const gov = (extra: Record<string, unknown>) => ({ ...clone(), source: { url: 'https://www.gov.il/he/x', label, ...extra } });
+    expect(problemsOf(gov({}))).toEqual([expect.stringContaining('needs reviewedAt')]);
+    expect(problemsOf(gov({ reviewedAt: '2026-12-08' }))).toEqual([]);
+    expect(problemsOf(gov({ reviewedAt: '08/12/2026' }))).toEqual([expect.stringContaining('YYYY-MM-DD')]);
+    expect(problemsOf({ ...clone(), source: { url: 'https://example.com/a', label, reviewedAt: '2026-12-08' } })).toEqual([]);
+  });
 });

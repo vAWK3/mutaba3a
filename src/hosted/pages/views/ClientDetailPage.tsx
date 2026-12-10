@@ -89,7 +89,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
     <QueryView queries={[customer]} data={customer.data} loading={<Skeleton strip />} notFound={notFound}>
       {(client) => (
         <>
-          <PageHeader title={client.name} back={{ to: `/p/${profile.id}/clients`, label: t('hosted.client.back') }}>
+          <PageHeader help="customer" title={client.name} back={{ to: `/p/${profile.id}/clients`, label: t('hosted.client.back') }}>
             <span className="hp-page-header-actions">
               {recordPayment}
               {addButton(true)}

@@ -22,7 +22,7 @@ export function BooksCheckPage() {
   if (!enabled) return <Navigate to={receipts} replace />;
   return (
     <>
-      <PageHeader title={t('hosted.destinations.expenses')} />
+      <PageHeader help="expenses" title={t('hosted.destinations.expenses')} />
       <ExpensesNav active={null} />
       <BooksCheck profileId={profile.id} readOnly={!writable} leaveTo={receipts} />
     </>
