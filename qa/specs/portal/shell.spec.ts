@@ -838,7 +838,7 @@ test('with reduced transparency the pill and the island are solid, with no blur'
   });
 });
 
-test('the keyboard meets Reports, the ✦ corner, the profile chip, Home and the three tabs, then the island, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
+test('the keyboard meets the ✦ corner, the profile chip, Home and the three tabs, then the island, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
   const api = seeded();
   const focused = () =>
     page.evaluate(() => {
@@ -852,17 +852,17 @@ test('the keyboard meets Reports, the ✦ corner, the profile chip, Home and the
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const seen = [];
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 7; i += 1) {
       await page.keyboard.press('Tab');
       const now = await focused();
       expect(now.ring, `${now.name} shows a focus ring`).not.toBe('none');
       seen.push(now);
     }
-    expect(seen.map((item) => item.name)).toEqual(['Reports', 'Special features', 'Profile: Nour Studio', 'Home', 'Income', 'Expenses', 'Customers', 'You']);
-    expect(seen.map((item) => item.current)).toEqual([null, null, null, null, 'page', null, null, null]);
+    expect(seen.map((item) => item.name)).toEqual(['Special features', 'Profile: Nour Studio', 'Home', 'Income', 'Expenses', 'Customers', 'Settings']);
+    expect(seen.map((item) => item.current)).toEqual([null, null, null, 'page', null, null, null]);
   });
 
-  await step('Enter on the island opens You, where the island is aria-current', async () => {
+  await step('Enter on the island opens Settings, where the island is aria-current', async () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('.hp-island')).toHaveAttribute('aria-current', 'page');
   });
