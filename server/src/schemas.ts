@@ -1,4 +1,4 @@
-import { BUSINESS_TYPES, INCOME_TAX_TRACKS, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
+import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
 import { PLAN_NAMES } from './billing/plans.js';
 import { OPT_OUT_MAILS } from './email/unsubscribe.js';
@@ -1556,6 +1556,8 @@ export const HandoverOfferSchema = z
 export const BusinessTypeSchema = z.enum(BUSINESS_TYPES).openapi('BusinessType');
 /** MUT-1406: how the business's income is taxed. COMPANY only (and always) for a company; a nonprofit has none. */
 export const IncomeTaxTrackSchema = z.enum(INCOME_TAX_TRACKS).openapi('IncomeTaxTrack');
+/** MUT-1416 (epic MUT-1401): the line of business of a business profile. Services unless changed; it changes no document set. */
+export const ProfileActivitySchema = z.enum(PROFILE_ACTIVITIES).openapi('ProfileActivity');
 /** MUT-1406: where a business profile's tax identity stands: never asked or skipped, Later chosen, answered (the business type and, for a licensed or exempt dealer, the income-tax track). */
 export const TaxIdentityStateSchema = z.enum(['MISSING', 'LATER', 'ANSWERED']).openapi('TaxIdentityState');
 
@@ -1878,6 +1880,7 @@ export const ClientIdentitySchema = z
     legalName: z.string().nullable(),
     tradeName: z.string().nullable(),
     businessType: BusinessTypeSchema.nullable(),
+    activity: ProfileActivitySchema,
     companyNumber: z.string().nullable(),
     idLast4: z.string().nullable(),
     withholdingFileNumber: z.string().nullable(),
@@ -6582,6 +6585,37 @@ export const ReviewItemSchema = z
 
 export const ReviewPageSchema = z.object({ items: z.array(ReviewItemSchema), nextCursor: z.string().nullable() }).openapi('ReviewPage');
 
+export const ReviewItemIdParamSchema = z.object({ itemId: z.string().regex(/^[a-z]+:[0-9a-f-]{36}$/i, '<source>:<uuid>') });
+
+/** MUT-1490: one change per request. `kind` changes that keep the direction wait for MUT-1421's document kind. */
+export const ReviewRouteRequestSchema = z
+  .object({
+    direction: z.enum(['IN', 'OUT']).optional().openapi({ description: 'Money in or money out. A receipt to IN becomes an invoice copy; an invoice copy to OUT becomes a receipt.' }),
+    kind: ReviewKindSchema.optional().openapi({ description: 'RECEIPT (money out) or INVOICE_COPY (money in) imply the direction; any other kind answers 409 KIND_NOT_SUPPORTED until MUT-1421.' }),
+    profileId: uuid.optional().openapi({ description: 'Another profile of the caller\'s. Not together with direction or kind.' }),
+  })
+  .strict()
+  .openapi('ReviewRouteRequest');
+
+export const MAX_REVIEW_CONFIRMS = 50;
+
+export const ReviewConfirmRequestSchema = z
+  .object({ items: z.array(z.object({ id: z.string().regex(/^[a-z]+:[0-9a-f-]{36}$/i), version: z.number().int().positive() })).min(1).max(MAX_REVIEW_CONFIRMS) })
+  .strict()
+  .openapi('ReviewConfirmRequest');
+
+export const ReviewConfirmResultSchema = z
+  .object({
+    id: z.string(),
+    status: z.enum(['confirmed', 'refused']),
+    reason: z.enum(['NOT_FOUND', 'REVIEW_ITEM_CHANGED', 'REVIEW_ITEM_INCOMPLETE', 'REVIEW_ITEM_OPENS_ONLY', 'REVIEW_ITEM_REFUSED']).nullable().openapi({ description: 'REVIEW_ITEM_INCOMPLETE: `details.missing` lists what the row lacks. REVIEW_ITEM_OPENS_ONLY: statements, batches and copies that need a person\'s choice open their own review. REVIEW_ITEM_REFUSED: the source\'s own approval refused (`details.code`).' }),
+    entry: z.object({ kind: z.enum(['EXPENSE', 'OWED', 'RECEIVED']), id: uuid }).nullable().openapi({ description: 'What the item became.' }),
+    details: z.record(z.string(), z.unknown()).optional(),
+  })
+  .openapi('ReviewConfirmResult');
+
+export const ReviewConfirmResponseSchema = z.object({ results: z.array(ReviewConfirmResultSchema), confirmed: z.number().int().nonnegative() }).openapi('ReviewConfirmResponse');
+
 export const ReviewCountsSchema = z
   .object({
     total: z.number().int().nonnegative(),
@@ -7380,7 +7414,7 @@ export const IssueDocumentRequestSchema = z
             iban: z.string().max(50).nullable().optional(),
           })
           .optional()
-          .openapi({ description: 'For an account that is not the one printed on invoices, or for no saved account: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. With `paymentAccountId` the number must end with that account\'s last 4 digits and a bank named here must be the account\'s; without it a bank (`bankCode` or `bankName`) and the account number are required. Never saved, logged or audited. Since 1.349.0-mut1620.' }),
+          .openapi({ description: 'For an account that is not the one printed on invoices, or for no saved account: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. With `paymentAccountId` the number must end with that account\'s last 4 digits and a bank named here must be the account\'s; without it a bank (`bankCode` or `bankName`) and the account number are required. Never saved, logged or audited. Since 1.350.0-mut1416.' }),
       })
       .refine((value) => value.paymentAccountId !== undefined || value.details !== undefined, { message: 'name an account or type its details', path: ['paymentAccountId'] })
       .nullable()

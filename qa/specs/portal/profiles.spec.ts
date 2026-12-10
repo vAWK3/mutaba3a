@@ -793,6 +793,32 @@ test('The owner adds the company number and withholding file; the ID number is m
   });
 });
 
+test('The owner sets the line of business in Business details and finds it again', { tag: '@portal.profiles.business-details-activity' }, async ({ page, step }) => {
+  const api = identityApi({ [SAFA]: { legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', version: 3 } }, [office(SAFA, 'Safa Garage')]);
+  const details = page.getByRole('dialog', { name: 'Business details' });
+
+  await step('Open the profile chip’s sheet and choose Business details', async () => {
+    await api.open(page, `/p/${SAFA}`);
+    await openProfileSheet(page);
+    await youRow(page, 'Business details').click();
+    await expect(details.getByLabel('Line of business')).toHaveValue('SERVICES');
+    await expect(details.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+  await step('Change Line of business from Services to Liberal profession and press Save', async () => {
+    await details.getByLabel('Line of business').selectOption('LIBERAL_PROFESSION');
+    await details.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => api.calls('PUT', `/v1/profiles/${SAFA}/tax-identity`).length).toBe(1);
+    expect(api.last('PUT', `/v1/profiles/${SAFA}/tax-identity`)?.body).toEqual({ activity: 'LIBERAL_PROFESSION' });
+    expect(api.last('PUT', `/v1/profiles/${SAFA}/tax-identity`)?.headers['if-match']).toBe('3');
+  });
+  await step('Close Business details and open it again', async () => {
+    await details.getByRole('button', { name: 'Close' }).click();
+    await openProfileSheet(page);
+    await youRow(page, 'Business details').click();
+    await expect(details.getByLabel('Line of business')).toHaveValue('LIBERAL_PROFESSION');
+  });
+});
+
 test('A field the accountant changed is labelled until the owner opens Business details', { tag: '@portal.profiles.business-details-changed-by-accountant' }, async ({ page, step }) => {
   const api = identityApi({ [SAFA]: { legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', withholdingFileNumber: '912345678', changedByAccountant: ['withholdingFileNumber'], version: 2 } }, [office(SAFA, 'Safa Garage')]);
   const details = page.getByRole('dialog', { name: 'Business details' });

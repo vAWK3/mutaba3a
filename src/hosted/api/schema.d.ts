@@ -32322,6 +32322,190 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/review/{itemId}/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change what a To-review item is, or which profile it is on, without uploading it again
+         * @description A receipt to IN becomes an invoice copy; an invoice copy to OUT becomes a receipt; either to another profile of yours. One change per request (422 ROUTE_ONE_CHANGE). The file is copied once inside the bucket, what was read and what you corrected travel, the old record leaves, and the scan is never counted again. If-Match is the item's `version`: 409 REVIEW_ITEM_CHANGED when it moved (`details.currentVersion`). A receipt to an invoice copy follows the invoice inbox's own gate (its refusals as they are); an invoice copy to OUT needs the receipts library. Statements, entries and batches cannot be routed (409 REVIEW_ITEM_NOT_ROUTABLE). Answers the new row.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    itemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewRouteRequest"];
+                };
+            };
+            responses: {
+                /** @description Routed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewItem"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/review/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm clean To-review items together, each through its own approval
+         * @description At most 50 items `{id, version}`. Each is its own transaction and answers on its own: a receipt is approved into an expense from what it read; an invoice copy is approved the way its suggestion says (add, attach or settle) with no choice left to make. A row whose `missing` is not empty is refused REVIEW_ITEM_INCOMPLETE (`details.missing`); a stale version REVIEW_ITEM_CHANGED; statements, unsorted entries, batches and copies that need a choice REVIEW_ITEM_OPENS_ONLY. The same Idempotency-Key answers the same.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewConfirmRequest"];
+                };
+            };
+            responses: {
+                /** @description Per item */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewConfirmResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-lookup": {
         parameters: {
             query?: never;
@@ -53123,11 +53307,12 @@ export interface components {
                 legalName: string | null;
                 tradeName: string | null;
                 businessType: components["schemas"]["BusinessType"];
+                activity: components["schemas"]["ProfileActivity"];
                 companyNumber: string | null;
                 idLast4: string | null;
                 withholdingFileNumber: string | null;
                 /** @description Registration fields the client changed after you last opened the client (after you took the client on, when you never did). */
-                changedByClient: ("businessType" | "incomeTaxTrack" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber")[];
+                changedByClient: ("businessType" | "incomeTaxTrack" | "activity" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber")[];
             } | null;
             /** @description MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0. */
             viaPartnerLink: boolean;
@@ -53146,6 +53331,8 @@ export interface components {
         } | null;
         /** @enum {string|null} */
         BusinessType: "LICENSED" | "EXEMPT" | "COMPANY" | "PARTNERSHIP" | "NONPROFIT" | null;
+        /** @enum {string} */
+        ProfileActivity: "SERVICES" | "LIBERAL_PROFESSION";
         ClientContact: {
             contactPhone: string | null;
         };
@@ -57997,7 +58184,7 @@ export interface components {
                 paymentAccountId?: string;
                 /** @description Print the IBAN too. Omitted: yes on an English document, when the account has one. */
                 iban?: boolean;
-                /** @description For an account that is not the one printed on invoices, or for no saved account: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. With `paymentAccountId` the number must end with that account's last 4 digits and a bank named here must be the account's; without it a bank (`bankCode` or `bankName`) and the account number are required. Never saved, logged or audited. Since 1.349.0-mut1620. */
+                /** @description For an account that is not the one printed on invoices, or for no saved account: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. With `paymentAccountId` the number must end with that account's last 4 digits and a bank named here must be the account's; without it a bank (`bankCode` or `bankName`) and the account number are required. Never saved, logged or audited. Since 1.350.0-mut1416. */
                 details?: {
                     bankCode?: string | null;
                     bankName?: string | null;
@@ -60282,6 +60469,49 @@ export interface components {
             notAdded: number;
             /** Format: date-time */
             heldUntil: string | null;
+        };
+        ReviewRouteRequest: {
+            /**
+             * @description Money in or money out. A receipt to IN becomes an invoice copy; an invoice copy to OUT becomes a receipt.
+             * @enum {string}
+             */
+            direction?: "IN" | "OUT";
+            kind?: components["schemas"]["ReviewKind"] & unknown;
+            /**
+             * Format: uuid
+             * @description Another profile of the caller's. Not together with direction or kind.
+             */
+            profileId?: string;
+        };
+        ReviewConfirmResponse: {
+            results: components["schemas"]["ReviewConfirmResult"][];
+            confirmed: number;
+        };
+        ReviewConfirmResult: {
+            id: string;
+            /** @enum {string} */
+            status: "confirmed" | "refused";
+            /**
+             * @description REVIEW_ITEM_INCOMPLETE: `details.missing` lists what the row lacks. REVIEW_ITEM_OPENS_ONLY: statements, batches and copies that need a person's choice open their own review. REVIEW_ITEM_REFUSED: the source's own approval refused (`details.code`).
+             * @enum {string|null}
+             */
+            reason: "NOT_FOUND" | "REVIEW_ITEM_CHANGED" | "REVIEW_ITEM_INCOMPLETE" | "REVIEW_ITEM_OPENS_ONLY" | "REVIEW_ITEM_REFUSED" | null;
+            /** @description What the item became. */
+            entry: {
+                /** @enum {string} */
+                kind: "EXPENSE" | "OWED" | "RECEIVED";
+                /** Format: uuid */
+                id: string;
+            } | null;
+            details?: {
+                [key: string]: unknown;
+            };
+        };
+        ReviewConfirmRequest: {
+            items: {
+                id: string;
+                version: number;
+            }[];
         };
         BusinessLookup: {
             taxId: string;
@@ -64123,6 +64353,7 @@ export interface components {
             tradeName: string | null;
             businessType: components["schemas"]["BusinessType"];
             incomeTaxTrack: components["schemas"]["IncomeTaxTrack"] & unknown;
+            activity: components["schemas"]["ProfileActivity"];
             companyNumber: string | null;
             idNumber: {
                 last4: string;
@@ -64147,7 +64378,7 @@ export interface components {
             warnings: "WITHHOLDING_FILE_UNUSUAL"[];
         };
         /** @enum {string} */
-        TaxIdentityField: "businessType" | "incomeTaxTrack" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber";
+        TaxIdentityField: "businessType" | "incomeTaxTrack" | "activity" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber";
         UpdateTaxIdentityRequest: {
             /** @description The registered name (at most 200 characters after trimming). Can’t be cleared once invoicing is set up. */
             legalName?: string | null;
@@ -64159,6 +64390,7 @@ export interface components {
              * @enum {string|null}
              */
             incomeTaxTrack?: "REGULAR" | "SMALL_BUSINESS" | "COMPANY" | null;
+            activity?: components["schemas"]["ProfileActivity"] & unknown;
             /** @description ח.פ. (a company’s, nonprofit’s or partnership’s number): 9 digits with the check digit; shorter is left-padded, dashes ignored. */
             companyNumber?: string | null;
             /** @description ת.ז.: 9 digits with the check digit. Sealed at rest; answered back only as its last 4. */

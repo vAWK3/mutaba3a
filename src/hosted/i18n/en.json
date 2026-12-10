@@ -7128,6 +7128,11 @@
       "hide": "Hide",
       "reload": "Reload",
       "offline": "Offline",
+      "activity": {
+        "label": "Line of business",
+        "SERVICES": "Services",
+        "LIBERAL_PROFESSION": "Liberal profession"
+      },
       "types": {
         "LICENSED": "Licensed dealer",
         "EXEMPT": "Exempt dealer",

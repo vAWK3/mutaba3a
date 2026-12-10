@@ -1,5 +1,5 @@
 import type { DealerType } from '../issuing/types.js';
-import { dealerTypeOf, type BusinessType, type FieldChanges, type IncomeTaxTrack, type RegistrationField } from './business-type.js';
+import { DEFAULT_ACTIVITY, dealerTypeOf, type BusinessType, type FieldChanges, type IncomeTaxTrack, type RegistrationField } from './business-type.js';
 import type { TaxIdentityPlainValues } from './plan-write.js';
 import type { TaxIdentityRecord } from './records.js';
 
@@ -22,7 +22,7 @@ function trackAfter(type: BusinessType, current: IncomeTaxTrack | null): IncomeT
   return current === 'COMPANY' ? null : current;
 }
 
-const EMPTY: TaxIdentityPlainValues = { legalName: null, tradeName: null, businessType: null, incomeTaxTrack: null, companyNumber: null, withholdingFileNumber: null, vatFileNumber: null };
+const EMPTY: TaxIdentityPlainValues = { legalName: null, tradeName: null, businessType: null, incomeTaxTrack: null, activity: DEFAULT_ACTIVITY, companyNumber: null, withholdingFileNumber: null, vatFileNumber: null };
 
 export function identityFromIssuer(current: TaxIdentityRecord | null, issuer: { legalName: string; dealerType: DealerType }, at: Date): IssuerSync | null {
   const base = current ?? EMPTY;

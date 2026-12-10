@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.349.0-mut1620
+  version: 1.350.0-mut1416
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2766,6 +2766,8 @@ components:
                   nullable: true
                 businessType:
                   $ref: "#/components/schemas/BusinessType"
+                activity:
+                  $ref: "#/components/schemas/ProfileActivity"
                 companyNumber:
                   type: string
                   nullable: true
@@ -2782,6 +2784,7 @@ components:
                     enum:
                       - businessType
                       - incomeTaxTrack
+                      - activity
                       - legalName
                       - companyNumber
                       - idNumber
@@ -2792,6 +2795,7 @@ components:
                 - legalName
                 - tradeName
                 - businessType
+                - activity
                 - companyNumber
                 - idLast4
                 - withholdingFileNumber
@@ -2856,6 +2860,11 @@ components:
         - PARTNERSHIP
         - NONPROFIT
         - null
+    ProfileActivity:
+      type: string
+      enum:
+        - SERVICES
+        - LIBERAL_PROFESSION
     ClientContact:
       type: object
       properties:
@@ -15390,7 +15399,7 @@ components:
                   type: string
                   nullable: true
                   maxLength: 50
-              description: "For an account that is not the one printed on invoices, or for no saved account: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. With `paymentAccountId` the number must end with that account's last 4 digits and a bank named here must be the account's; without it a bank (`bankCode` or `bankName`) and the account number are required. Never saved, logged or audited. Since 1.349.0-mut1620."
+              description: "For an account that is not the one printed on invoices, or for no saved account: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. With `paymentAccountId` the number must end with that account's last 4 digits and a bank named here must be the account's; without it a bank (`bankCode` or `bankName`) and the account number are required. Never saved, logged or audited. Since 1.350.0-mut1416."
           description: "MUT-1607 (ADR-488, BUSINESS_DETAILS; 422 VALIDATION_FAILED reason FEATURE_OFF while off): the account this tax invoice or payment request asks to be paid into. Omitted: the profile's printed account when its customers pay by transfer (older clients land here); null: none. Frozen on the document at issue (`issuer.transfer`). 422 reason TRANSFER_ACCOUNT_INVALID (not a live bank account of the profile, or no details), TRANSFER_DETAILS_REQUIRED, DETAILS_NOT_NEEDED, TRANSFER_NOT_FOR_TYPE (any other type, receipts included), and the bank-detail checks (BANK_DETAILS_INVALID, IBAN_INVALID, IBAN_MISMATCH, TAIL_MISMATCH, never echoing a value). MUT-1620: `details` alone (no saved account) types one invoice's account. Since 1.345.0-mut1607."
         withoutAllocation:
           type: object
@@ -21271,6 +21280,107 @@ components:
         - items
         - notAdded
         - heldUntil
+    ReviewRouteRequest:
+      type: object
+      properties:
+        direction:
+          type: string
+          enum:
+            - IN
+            - OUT
+          description: Money in or money out. A receipt to IN becomes an invoice copy; an invoice copy to OUT becomes a receipt.
+        kind:
+          allOf:
+            - $ref: "#/components/schemas/ReviewKind"
+            - description: RECEIPT (money out) or INVOICE_COPY (money in) imply the direction; any other kind answers 409 KIND_NOT_SUPPORTED until MUT-1421.
+        profileId:
+          type: string
+          format: uuid
+          description: Another profile of the caller's. Not together with direction or kind.
+      additionalProperties: false
+    ReviewConfirmResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewConfirmResult"
+        confirmed:
+          type: integer
+          minimum: 0
+      required:
+        - results
+        - confirmed
+    ReviewConfirmResult:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+            - confirmed
+            - refused
+        reason:
+          type: string
+          nullable: true
+          enum:
+            - NOT_FOUND
+            - REVIEW_ITEM_CHANGED
+            - REVIEW_ITEM_INCOMPLETE
+            - REVIEW_ITEM_OPENS_ONLY
+            - REVIEW_ITEM_REFUSED
+            - null
+          description: "REVIEW_ITEM_INCOMPLETE: `details.missing` lists what the row lacks. REVIEW_ITEM_OPENS_ONLY: statements, batches and copies that need a person's choice open their own review. REVIEW_ITEM_REFUSED: the source's own approval refused (`details.code`)."
+        entry:
+          type: object
+          nullable: true
+          properties:
+            kind:
+              type: string
+              enum:
+                - EXPENSE
+                - OWED
+                - RECEIVED
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+          description: What the item became.
+        details:
+          type: object
+          additionalProperties:
+            nullable: true
+      required:
+        - id
+        - status
+        - reason
+        - entry
+    ReviewConfirmRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                pattern: ^[a-z]+:[0-9a-f-]{36}$/i
+              version:
+                type: integer
+                minimum: 0
+                exclusiveMinimum: true
+            required:
+              - id
+              - version
+          minItems: 1
+          maxItems: 50
+      required:
+        - items
+      additionalProperties: false
     BusinessLookup:
       type: object
       properties:
@@ -31254,6 +31364,8 @@ components:
           allOf:
             - $ref: "#/components/schemas/IncomeTaxTrack"
             - nullable: true
+        activity:
+          $ref: "#/components/schemas/ProfileActivity"
         companyNumber:
           type: string
           nullable: true
@@ -31314,6 +31426,7 @@ components:
         - tradeName
         - businessType
         - incomeTaxTrack
+        - activity
         - companyNumber
         - idNumber
         - withholdingFileNumber
@@ -31329,6 +31442,7 @@ components:
       enum:
         - businessType
         - incomeTaxTrack
+        - activity
         - legalName
         - companyNumber
         - idNumber
@@ -31358,6 +31472,10 @@ components:
             - COMPANY
             - null
           description: A company’s is COMPANY (set for it); a nonprofit has none; others REGULAR or SMALL_BUSINESS.
+        activity:
+          allOf:
+            - $ref: "#/components/schemas/ProfileActivity"
+            - description: "MUT-1416: the line of business (Services, Liberal profession). Absent keeps it; it cannot be cleared. Changes no document set."
         companyNumber:
           type: string
           nullable: true
@@ -53401,6 +53519,136 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/review/{itemId}/route:
+    post:
+      tags:
+        - To review
+      summary: Change what a To-review item is, or which profile it is on, without uploading it again
+      description: "A receipt to IN becomes an invoice copy; an invoice copy to OUT becomes a receipt; either to another profile of yours. One change per request (422 ROUTE_ONE_CHANGE). The file is copied once inside the bucket, what was read and what you corrected travel, the old record leaves, and the scan is never counted again. If-Match is the item's `version`: 409 REVIEW_ITEM_CHANGED when it moved (`details.currentVersion`). A receipt to an invoice copy follows the invoice inbox's own gate (its refusals as they are); an invoice copy to OUT needs the receipts library. Statements, entries and batches cannot be routed (409 REVIEW_ITEM_NOT_ROUTABLE). Answers the new row."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[a-z]+:[0-9a-f-]{36}$/i
+          required: true
+          name: itemId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRouteRequest"
+      responses:
+        "200":
+          description: Routed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewItem"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/review/confirm:
+    post:
+      tags:
+        - To review
+      summary: Confirm clean To-review items together, each through its own approval
+      description: "At most 50 items `{id, version}`. Each is its own transaction and answers on its own: a receipt is approved into an expense from what it read; an invoice copy is approved the way its suggestion says (add, attach or settle) with no choice left to make. A row whose `missing` is not empty is refused REVIEW_ITEM_INCOMPLETE (`details.missing`); a stale version REVIEW_ITEM_CHANGED; statements, unsorted entries, batches and copies that need a choice REVIEW_ITEM_OPENS_ONLY. The same Idempotency-Key answers the same."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewConfirmRequest"
+      responses:
+        "200":
+          description: Per item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewConfirmResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
           content:
             application/json:
               schema:

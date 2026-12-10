@@ -7265,6 +7265,11 @@
       "hide": "הסתרה",
       "reload": "טעינה מחדש",
       "offline": "לא מחובר",
+      "activity": {
+        "label": "תחום פעילות",
+        "SERVICES": "מתן שירותים",
+        "LIBERAL_PROFESSION": "מקצוע חופשי"
+      },
       "types": {
         "LICENSED": "עוסק מורשה",
         "EXEMPT": "עוסק פטור",
