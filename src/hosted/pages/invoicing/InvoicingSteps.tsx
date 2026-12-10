@@ -276,6 +276,8 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
   // MUT-1580: with the business's details on, payment terms and the bank box are not asked here (the due date is per
   // document, the transfer details are the business's own); the stored values go back unchanged, as the server clears an omitted one.
   const detailsOn = businessDetailsOn(useMeOrNull());
+  // MUT-1582: "Offer to email after issuing" only while sending is on (DOCUMENT_SEND).
+  const sendOn = useMeOrNull()?.user.features.includes('document_send') === true;
   const [form, setForm] = useState({
     documentStyle: (issuer?.documentStyle ?? 'PROFESSIONAL') as PaperModel['style'],
     ink: (issuer?.ink ?? DEFAULT_INK) as PaperModel['ink'],
@@ -285,6 +287,7 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
     bankDetails: issuer?.bankDetails ?? '',
     footerNote: issuer?.footerNote ?? '',
     offerAfterSave: issuer?.offerAfterSave ?? true,
+    offerSendAfterIssue: issuer?.offerSendAfterIssue ?? false,
     defaultDocumentsPreference: (issuer?.defaultDocumentsPreference ?? 'ON_PAYMENT') as DocumentsPreference,
   });
   if (!issuer) return <p className="hp-muted">{t('hosted.invoicing.defaults.needsDetails')}</p>;
@@ -300,7 +303,7 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
     event.preventDefault();
     if (daysInvalid && !detailsOn) return;
     const terms = detailsOn ? { paymentTermsDays: issuer.paymentTermsDays ?? null, bankDetails: issuer.bankDetails ?? null } : { paymentTermsDays: days, bankDetails: form.bankDetails.trim() || null };
-    const body = { documentStyle: form.documentStyle, ink: form.ink, defaultLanguage: form.defaultLanguage, pricesIncludeVat: form.pricesIncludeVat, ...terms, footerNote: form.footerNote.trim() || null, offerAfterSave: form.offerAfterSave, defaultDocumentsPreference: form.defaultDocumentsPreference };
+    const body = { documentStyle: form.documentStyle, ink: form.ink, defaultLanguage: form.defaultLanguage, pricesIncludeVat: form.pricesIncludeVat, ...terms, footerNote: form.footerNote.trim() || null, offerAfterSave: form.offerAfterSave, ...(sendOn ? { offerSendAfterIssue: form.offerSendAfterIssue } : {}), defaultDocumentsPreference: form.defaultDocumentsPreference };
     save.mutate({ version: issuer.version, body }, { onSuccess: onDone });
   };
 
@@ -363,6 +366,20 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
         ]}
         onChange={(value) => change('offerAfterSave', value === 'yes')}
       />
+      {sendOn && (
+        <>
+          {labelled('issuer-offer-send-label', t('hosted.invoicing.defaults.offerSendAfterIssue'))}
+          <SegmentedControl
+            labelledBy="issuer-offer-send-label"
+            value={form.offerSendAfterIssue ? 'yes' : 'no'}
+            options={[
+              { value: 'yes', label: t('hosted.invoicing.defaults.yes') },
+              { value: 'no', label: t('hosted.invoicing.defaults.no') },
+            ]}
+            onChange={(value) => change('offerSendAfterIssue', value === 'yes')}
+          />
+        </>
+      )}
       {/* MUT-660: the documents a client with no preference of its own is due. */}
       <label htmlFor="issuer-documents-preference" className="hp-filter-label">
         {t('hosted.invoicing.defaults.documentsPreference')}

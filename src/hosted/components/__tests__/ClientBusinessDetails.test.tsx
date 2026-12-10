@@ -14,7 +14,7 @@ vi.mock('../../api/client', async (importOriginal) => {
   return { ...real, api: { ...real.api, businessLookup: api.lookup, updateCustomer: api.update } };
 });
 
-const client = { id: 'c1', name: 'Acme', version: 3, taxId: null, address: null } as unknown as Customer;
+const client = { id: 'c1', name: 'Acme', version: 3, taxId: null, address: null, kind: 'BUSINESS', contactName: null } as unknown as Customer;
 
 function wrap(children: ReactNode, language: 'en' | 'ar' = 'en') {
   localStorage.setItem(PORTAL_LANGUAGE_KEY, language);
@@ -51,7 +51,7 @@ describe('ClientBusinessDetails', () => {
     await waitFor(() => expect(screen.getByLabelText('Address')).toHaveValue('הרצל 5, חיפה'));
     expect(api.lookup).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(api.update).toHaveBeenCalledWith('p1', 'c1', 3, { taxId: '516123452', address: 'הרצל 5, חיפה', email: null, phone: null, name: 'אקמי דיגיטל בע״מ' });
+    expect(api.update).toHaveBeenCalledWith('p1', 'c1', 3, { kind: 'BUSINESS', contactName: null, taxId: '516123452', address: 'הרצל 5, חיפה', email: null, phone: null, name: 'אקמי דיגיטל בע״מ' });
     await waitFor(() => expect(screen.queryByLabelText('Address')).not.toBeInTheDocument());
   });
 
@@ -72,7 +72,7 @@ describe('ClientBusinessDetails', () => {
     await userEvent.type(screen.getByLabelText('VAT file or company number'), '516123452');
     await userEvent.click(await screen.findByRole('checkbox', { name: /Rename this client to the registered name/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(api.update).toHaveBeenCalledWith('p1', 'c1', 3, { taxId: '516123452', address: null, email: null, phone: null });
+    expect(api.update).toHaveBeenCalledWith('p1', 'c1', 3, { kind: 'BUSINESS', contactName: null, taxId: '516123452', address: null, email: null, phone: null });
   });
 
   it('says the client changed elsewhere on a version conflict', async () => {
@@ -117,6 +117,28 @@ describe('ClientBusinessDetails', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'rami@example.com');
     await userEvent.type(screen.getByLabelText('Phone'), '0501234567');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(api.update).toHaveBeenCalledWith('p1', 'c1', 3, { taxId: null, address: null, email: 'rami@example.com', phone: '0501234567' });
+    expect(api.update).toHaveBeenCalledWith('p1', 'c1', 3, { kind: 'BUSINESS', contactName: null, taxId: null, address: null, email: 'rami@example.com', phone: '0501234567' });
+  });
+
+  it('MUT-1582: a business shows its name and contact; switching to Person keeps the typed values and clears the contact', async () => {
+    api.update.mockResolvedValue({ ...client, version: 4 });
+    wrap(<ClientBusinessDetails profileId="p1" client={{ ...client, contactName: 'Dana Levi', address: 'My St' } as Customer} writable />);
+    expect(screen.getByTestId('client-contact')).toHaveTextContent('Dana Levi');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Contact name')).toHaveValue('Dana Levi');
+    await userEvent.click(screen.getByRole('radio', { name: 'Person' }));
+    expect(screen.queryByLabelText('Contact name')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Acme');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(api.update).toHaveBeenCalledWith('p1', 'c1', 3, { kind: 'PERSON', contactName: null, taxId: null, address: 'My St', email: null, phone: null });
+  });
+
+  it('MUT-1582: a new business takes its name from the registry; a bad check digit disables Save', async () => {
+    api.lookup.mockRejectedValue(refused(422, 'VALIDATION_FAILED', 'TAX_ID_INVALID'));
+    wrap(<ClientBusinessDetails profileId="p1" client={{ ...client, name: 'Acme' } as Customer} writable />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+    await userEvent.type(screen.getByLabelText('VAT file or company number'), '516123458');
+    expect(await screen.findByText('This number is not valid. Check the digits.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 });

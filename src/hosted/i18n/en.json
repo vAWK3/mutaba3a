@@ -462,7 +462,15 @@
         "name": "Name",
         "email": "Email",
         "phone": "Phone",
-        "noEmail": "No email yet"
+        "noEmail": "No email yet",
+        "kind": "Type",
+        "person": "Person",
+        "business": "Business",
+        "businessName": "Business name",
+        "contactName": "Contact name",
+        "contact": "Contact: {name}",
+        "idOrVat": "ID or VAT file number",
+        "nameRequired": "Enter a name."
       },
       "documents": {
         "label": "Documents",
@@ -4255,6 +4263,7 @@
         "bankDetails": "Bank details",
         "footerNote": "Footer note",
         "offerAfterSave": "After saving income, offer to issue its document",
+        "offerSendAfterIssue": "Offer to email after issuing",
         "documentsPreference": "Documents for clients with no preference"
       },
       "numbering": {
@@ -4527,7 +4536,16 @@
         "failed": "Not sent. Try again.",
         "limited": "Too many sent. Try again later.",
         "consentNeeded": "Tick that they agreed to get documents by email.",
-        "invalid": "Enter a valid email."
+        "invalid": "Enter a valid email.",
+        "add": "Add email",
+        "saveToCustomer": "Save to customer",
+        "consentFor": "{email} agreed to get documents by email",
+        "goN": "Send to {n}",
+        "notSent": "Not sent",
+        "retry": "Try again",
+        "remove": "Remove {email}",
+        "sentMore": "Sent · {email} +{n}",
+        "max": "Up to {n} addresses."
       }
     },
     "home": {
