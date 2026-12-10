@@ -6,10 +6,10 @@ import type { IsoDate } from '../dates.js';
  */
 
 /** Bump when a rule changes what it finds: a new version re-emits findings; dismissals hold while the fingerprint does. */
-export const ENGINE_VERSION = 2;
+export const ENGINE_VERSION = 3;
 
 /** R8 is MUT-1362's (cross-profile duplicates); R9 is MUT-1409's (the business type is missing). */
-export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R9'] as const;
+export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R9', 'R10', 'R11', 'R12', 'R13'] as const;
 export type Rule = (typeof RULES)[number];
 
 /** Plan D3: EXACT only when nothing else could be meant; everything else is SUGGESTED, one at a time. */
@@ -33,7 +33,15 @@ export type FindingAction =
   /** R7: open the expense (nothing to suggest for the field). */
   | 'OPEN_EXPENSE'
   /** R9: open the profile's Business details (the portal and the phone open it; nothing to apply here). */
-  | 'OPEN_BUSINESS_DETAILS';
+  | 'OPEN_BUSINESS_DETAILS'
+  /** R10 (MUT-1422): answer "How was it paid?" for the expense (the same choice as the expense's; nothing to apply here). */
+  | 'ANSWER_PAID_WITH'
+  /** R11: open Pay bill for the bill (`billId`). */
+  | 'PAY_BILL'
+  /** R12: add the קבלה on the bill's payment (`billId`). */
+  | 'ADD_BILL_RECEIPT'
+  /** R13: add the cheque's photo (dark until the cheque model). */
+  | 'ADD_CHEQUE_IMAGE';
 
 export const FINDING_STATUSES = ['OPEN', 'APPLIED', 'DISMISSED', 'STALE', 'UNDONE'] as const;
 export type FindingStatus = (typeof FINDING_STATUSES)[number];
@@ -94,6 +102,8 @@ export interface SnapReceipt {
   documentNumber: string | null;
   vatMinor: bigint | null;
   vatRateBasisPoints: number | null;
+  /** MUT-1421: the stored kind (reader or person); null = never read. */
+  documentKind: string | null;
 }
 
 export interface SnapExpense {
@@ -115,6 +125,22 @@ export interface SnapExpense {
   /** Live READY receipts on it. */
   receiptIds: string[];
   createdAt: string;
+  /** MUT-1468: how it was paid (CASH, BANK, CARD, CHEQUE); null = not answered. */
+  paidWith: string | null;
+}
+
+/** MUT-1422: a bill as R11 and R12 read it. */
+export interface SnapBill {
+  id: string;
+  vendor: string;
+  currency: string;
+  grossMinor: bigint;
+  dueOn: IsoDate;
+  status: 'OPEN' | 'SETTLED';
+  /** The last day a posted payment paid it; null when none. */
+  paidOn: IsoDate | null;
+  /** A document that proves the payment is on it (R12). */
+  hasProof: boolean;
 }
 
 export interface SnapConversion {
@@ -147,6 +173,10 @@ export interface Snapshot {
   expenses: SnapExpense[];
   conversions: SnapConversion[];
   vendors: SnapVendor[];
+  /** MUT-1422: the profile's live bills (business profiles only; empty elsewhere). */
+  bills: SnapBill[];
+  /** MUT-1422 (BOOKS_CHECK_PAID_WITH_SINCE): R10 looks at expenses entered on or after this day; null = R10 is off. */
+  paidWithSince: IsoDate | null;
   /** Units of `to` per 1 `from` on a day, keyed `date|from|to` (fx-history.ts `fxPairKey`), fetched before the run. */
   fxRates: ReadonlyMap<string, number>;
   /** Dismissed subjects with the fingerprint they were dismissed at. */

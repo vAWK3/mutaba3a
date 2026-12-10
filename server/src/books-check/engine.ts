@@ -9,6 +9,10 @@ import { matchProbes, probeOf, r5Findings, type ProbeInput, type ProbeResult } f
 import { r6Findings } from './rules/r6-duplicate-expenses.js';
 import { r7Findings } from './rules/r7-quality.js';
 import { r9Findings } from './rules/r9-tax-identity.js';
+import { r10Findings } from './rules/r10-paid-with.js';
+import { r11Findings } from './rules/r11-bill-past-due.js';
+import { r12Findings } from './rules/r12-bill-no-receipt.js';
+import { r13Findings } from './rules/r13-cheque-no-image.js';
 import { RULES, type EngineResult, type Finding, type RunCounts, type Snapshot } from './types.js';
 
 /**
@@ -70,10 +74,16 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const r6 = r6Findings(expenses);
   const r7 = r7Findings(expenses, receiptById, vendorById, snapshot.business);
   const r9 = r9Findings(snapshot);
+  // MUT-1422: the expenses a person skipped or left open, and bills past due or paid with no proof.
+  const bills = [...snapshot.bills].sort((a, b) => a.id.localeCompare(b.id));
+  const r10 = r10Findings(expenses, snapshot.business, snapshot.paidWithSince);
+  const r11 = r11Findings(bills, snapshot.business, snapshot.today);
+  const r12 = r12Findings(bills, snapshot.business, snapshot.today);
+  const r13 = r13Findings();
 
   let suppressed = 0;
   const findings: Finding[] = [];
-  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r9]) {
+  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r9, ...r10, ...r11, ...r12, ...r13]) {
     const finding = withFingerprint(draft, receiptById, expenseById);
     if (snapshot.dismissals.get(finding.subjectKey) === finding.dataFingerprint) {
       suppressed += 1;

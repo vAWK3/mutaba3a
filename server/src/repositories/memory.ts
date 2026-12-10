@@ -1664,6 +1664,9 @@ export class MemoryLedgerStore implements LedgerStore {
     conversions: () => this.convs.values(),
     vendors: () => this.vendorMap.values(),
     vendorNames: () => this.vendorNames.values(),
+    bills: () => this.billMap.values(),
+    billPayments: () => this.billPaymentMap.values(),
+    billAllocations: () => this.billAllocMap.values(),
   });
 
   /** MUT-1093: past ECB rates. */

@@ -1,3 +1,4 @@
+import type { IsoDate } from '../dates.js';
 import type { FxHistoryDeps } from '../fx-history.js';
 import type { Logger } from '../logger.js';
 import type { BooksCheckRunRecord, LedgerStore, Organization } from '../repositories/ports.js';
@@ -12,6 +13,8 @@ export interface BooksCheckRunDeps {
   store: Pick<LedgerStore, 'booksCheck'>;
   /** MUT-1409: the tax identity states, when CLIENT_IDENTITY is on (R9 reads them); null = the rule is skipped. */
   taxIdentities?: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null;
+  /** MUT-1422 (BOOKS_CHECK_PAID_WITH_SINCE): R10 looks at expenses entered on or after this day; absent or null = R10 is off. */
+  paidWithSince?: string | null;
   /** Historical FX (MUT-1093) on the store beneath the guard (`fxDaily` is the server's, never a person's); null = no FX candidates. */
   fx: FxHistoryDeps | null;
   logger: Logger;
@@ -45,7 +48,7 @@ export function beginRun(deps: BooksCheckRunDeps, organization: Organization, in
 export async function executeRun(deps: BooksCheckRunDeps, organization: Organization, run: BooksCheckRunRecord): Promise<BooksCheckRunRecord> {
   const started = deps.now();
   try {
-    const { snapshot, fxSkipped } = await loadSnapshot(deps.store, organization, started, deps.fx, deps.taxIdentities ?? null);
+    const { snapshot, fxSkipped } = await loadSnapshot(deps.store, organization, started, deps.fx, deps.taxIdentities ?? null, (deps.paidWithSince as IsoDate | null | undefined) ?? null);
     const { findings, suppressed } = runBooksCheck(snapshot);
     const counts = countsOf(findings, fxSkipped);
     const finished = await deps.store.booksCheck.finishRun(run.id, findings, counts, deps.now());

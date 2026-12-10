@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.354.0-mut1421
+  version: 1.356.0-mut1422
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9383,6 +9383,14 @@ components:
           type: integer
         R9:
           type: integer
+        R10:
+          type: integer
+        R11:
+          type: integer
+        R12:
+          type: integer
+        R13:
+          type: integer
       required:
         - R1
         - R2
@@ -9392,6 +9400,10 @@ components:
         - R6
         - R7
         - R9
+        - R10
+        - R11
+        - R12
+        - R13
     BooksCheckLatest:
       type: object
       properties:
@@ -9511,7 +9523,11 @@ components:
         - R6
         - R7
         - R9
-      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409)
+        - R10
+        - R11
+        - R12
+        - R13
+      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422)
     BooksCheckAction:
       type: string
       enum:
@@ -9524,6 +9540,10 @@ components:
         - SET_FIELD
         - OPEN_EXPENSE
         - OPEN_BUSINESS_DETAILS
+        - ANSWER_PAID_WITH
+        - PAY_BILL
+        - ADD_BILL_RECEIPT
+        - ADD_CHEQUE_IMAGE
     BooksCheckCandidate:
       type: object
       properties:

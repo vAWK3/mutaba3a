@@ -56,7 +56,7 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
   return {
     snapshot: async (organizationId, bounds) => {
       const prisma = db();
-      const [receipts, expenses, conversions, vendors] = await Promise.all([
+      const [receipts, expenses, conversions, vendors, bills] = await Promise.all([
         prisma.expenseReceipt.findMany({
           where: {
             organizationId,
@@ -68,12 +68,26 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
         prisma.expense.findMany({ where: { organizationId, deletedAt: null, occurredOn: { gte: bounds.expensesFrom } } }),
         prisma.conversion.findMany({ where: { organizationId, deletedAt: null, occurredOn: { gte: bounds.conversionsFrom } } }),
         prisma.vendor.findMany({ where: { organizationId }, select: { id: true, registrationKey: true, lastCategoryId: true, names: { select: { nameKey: true } } } }),
+        // MUT-1422: every OPEN bill, and every SETTLED one a posted payment paid inside the window (indexes: (organizationId, status, dueDate), (organizationId, billId)).
+        prisma.bill.findMany({
+          where: { organizationId, deletedAt: null, OR: [{ status: 'OPEN' }, { allocations: { some: { billPayment: { status: 'POSTED', paidOn: { gte: bounds.expensesFrom } } } } }] },
+          select: { id: true, vendor: true, currency: true, grossMinor: true, dueDate: true, status: true, allocations: { select: { billPayment: { select: { paidOn: true, status: true } } } } },
+        }),
       ]);
       return {
         receipts: receipts.map(toExpenseReceipt),
         expenses,
         conversions,
         vendors: vendors.map((v) => ({ id: v.id, registrationKey: v.registrationKey, lastCategoryId: v.lastCategoryId, nameKeys: v.names.map((n) => n.nameKey).sort() })),
+        bills: bills.map((b) => ({
+          id: b.id,
+          vendor: b.vendor,
+          currency: b.currency,
+          grossMinor: b.grossMinor,
+          dueDate: b.dueDate as IsoDate,
+          status: b.status,
+          lastPaidOn: (b.allocations.map((a) => (a.billPayment.status === 'POSTED' ? a.billPayment.paidOn : '')).sort().at(-1) || null) as IsoDate | null,
+        })),
       };
     },
 
