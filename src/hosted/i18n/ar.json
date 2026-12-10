@@ -13,6 +13,59 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+    "documentFirst": {
+      "withoutReceipt": "بلا إيصال",
+      "withoutDocument": "بلا مستند",
+      "expensesCount": {
+        "zero": "مصاريف · {count}",
+        "one": "مصاريف · {count}",
+        "two": "مصاريف · {count}",
+        "few": "مصاريف · {count}",
+        "many": "مصاريف · {count}",
+        "other": "مصاريف · {count}"
+      },
+      "paymentsCount": {
+        "zero": "دفعات · {count}",
+        "one": "دفعات · {count}",
+        "two": "دفعات · {count}",
+        "few": "دفعات · {count}",
+        "many": "دفعات · {count}",
+        "other": "دفعات · {count}"
+      },
+      "currency": "العملة",
+      "byCategory": "حسب الفئة",
+      "expenses": "المصاريف",
+      "payments": "الدفعات",
+      "noCategory": "بلا فئة",
+      "attachReceipt": "أرفق إيصالًا",
+      "needsReceipt": "ينقصها إيصال",
+      "attachInvoice": "أرفق الفاتورة",
+      "needsDocument": "ينقصها مستند",
+      "noDocument": "بلا مستند",
+      "monthNoReceipt": "هذا الشهر بلا إيصالات",
+      "monthMarked": {
+        "zero": "{count} بلا إيصال",
+        "one": "{count} بلا إيصال",
+        "two": "{count} بلا إيصال",
+        "few": "{count} بلا إيصال",
+        "many": "{count} بلا إيصال",
+        "other": "{count} بلا إيصال"
+      },
+      "undo": "تراجع",
+      "backInNeeds": "عادت إلى ينقصها إيصال",
+      "failed": "تعذّر الحفظ. حاول مجددًا.",
+      "showMore": "المزيد",
+      "ways": {
+        "label": "طرق الإرفاق",
+        "scan": "امسح",
+        "photo": "صورة",
+        "file": "ملف أو PDF",
+        "email": "أعد توجيهها بالبريد"
+      },
+      "emptyAttach": "لم يُرفق شيء بعد",
+      "nothingToAttach": "لا شيء للإرفاق",
+      "deskNeeds": "ينقصها إيصال · {count}"
+    },
     "settings": {
       "title": "الإعدادات",
       "language": "اللغة",
@@ -7345,6 +7398,7 @@
         "invoicesCount": "الفواتير · {count}",
         "received": "المستلَم",
         "toIssue": "للإصدار",
+        "toAttach": "للإرفاق",
         "documents": "المستندات"
       },
       "view": {

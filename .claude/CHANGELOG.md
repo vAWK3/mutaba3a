@@ -3,6 +3,18 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Document-first Expenses and Income in the portal (MUT-1652, epic MUT-1650, option A; API 1.364.0-mut1652)
+**Why:** Basel's D1-D14: the money pages list documented money first; what has no document is a gap (Needs receipt, To issue / To attach) or a totals row with its own drawer.
+- Expenses (business profiles only, D5): the list asks `GET /v1/expenses?receipt=with` (new, additive query param on the server; `ExpenseFilter.withReceipt` already existed) and ends with the **Without receipt** row (`BucketRow`), hidden when empty, for the same period. `?withoutReceipt=1` opens `BucketDrawer`: currency switch, big total and count, `CategoryBars` with %, the rows with Attach receipt / Needs a receipt (`POST /v1/expenses/needs-receipt/unwaive`).
+- Needs receipt: **No receipt for this month** on each month heading (`POST /v1/expenses/needs-receipt/waive-month`), one Undo toast (unwaive in chunks of 500). The single No receipt now also refreshes the bucket.
+- Income: on an issue-elsewhere profile To issue is **To attach** (chip, `DueItem.action === 'ATTACH'` rows offer Attach invoice; the ways to attach, scan / photo / file or PDF / forward by email with the invoice-copies address, show on the list and in the empty state). Documents ends with the **Without document** row and drawer (`?withoutDocument=1`, Attach invoice / Needs a document). D14: a marked Owed or Received shows the neutral **No document** chip with **Needs a document** (also on issue-elsewhere profiles).
+- Desk (D10): the client book's side shows Without receipt totals per currency with category %, and the Needs receipt count; no rows.
+- Events: `needs_receipt_month_waived`, `needs_receipt_unwaived` (undo | bucket), `no_receipt_bucket_opened` (expense | income) via `trackPortal` (contract 2.87.0).
+- Icons: Basel's `scan`, `statement`, `cheque` copied byte for byte into `assets/icons/source/`, codegen rerun; MUT-335 inventory rows. Flutter adds them in MUT-1653.
+- Copy: ar, en, he under `hosted.documentFirst.*` and `invoices.tabs.toAttach`; Arabic and Hebrew are drafts for the copy pass.
+- Open: a real receipt thumbnail on each list row needs a receipt id on `Expense` (not in the API); Books check R4's fix still attaches in place on the same expense; Needs receipt and the buckets are not in signed-out mode (their routes are not in `PORTAL_ROUTES`, as before).
+- Tests: `documentFirst.test.ts`, `BucketRow.test.tsx`, `ClientWithoutReceipt.test.tsx`, `ExpensesList.test.tsx`, `Statements.test.tsx`, `DocumentsDue.test.tsx`, `incomeViews.test.ts`, server `routes-document-first.test.ts` (D1). QA: `portal.expenses.document-first`, `.no-receipt-month`, `.without-receipt-drawer`, `portal.income.to-attach`, `.without-document`, `.no-document-chip`, `portal.client-books.without-receipt` (no specs yet, sprint mode).
+
 ## 2026-12-10 — Accountants with a grant read a client's VAT period (MUT-1646, epic MUT-1402)
 **Why:** `GET /v1/expenses/vat-period` (MUT-1486) is tagged `expenses:read`, so the derived accountant allowlist held it, but its store call `vatPeriods.viewsOf` is `sessionOnly`, so an accountant met 403 ACCOUNTANT_READ_ONLY and the VAT period preset was missing on a client's Bills and Needs receipt.
 - `server/src/auth/store-guard.ts`: `vatPeriods.viewsOf` joins `ACCOUNTANT_EXTRA_READS` (the route reads it for the one shared profile). Every other vatPeriods method stays refused under the accountant guard. No API contract change.

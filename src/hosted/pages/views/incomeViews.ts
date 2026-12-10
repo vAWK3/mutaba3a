@@ -7,8 +7,9 @@ import { useProfile } from '../../session/me';
 /**
  * MUT-1413 (ADR-486): Income is one page and its views are `?view=`: Owed · Invoices · N (where the profile has the invoice
  * inbox, MUT-509, its own page) · Received · To issue · Documents (where issuing is on; To issue goes while the profile
- * issues its invoices elsewhere, MUT-1296). Invoices comes first while the profile issues elsewhere (MUT-1296). Pure, so
- * the order is a unit test.
+ * issues its invoices elsewhere, MUT-1296). Invoices comes first while the profile issues elsewhere (MUT-1296). MUT-1652
+ * (MUT-1650 D9, amends ADR-457): on a profile that issues elsewhere the same view is To attach, the invoices made in the
+ * other system still to attach. Pure, so the order is a unit test.
  */
 export interface IncomeViewFacts {
   /** The invoice inbox's chip: its count of invoices to review (0: none waiting). Null: no inbox here. */
@@ -23,7 +24,7 @@ export type IncomeChip = IncomeView | 'invoices';
 export interface IncomeChipOption {
   value: IncomeChip;
   /** `hosted.invoices.tabs.<key>`, with a count where one belongs. */
-  key: 'owed' | 'invoices' | 'invoicesCount' | 'received' | 'toIssue' | 'documents';
+  key: 'owed' | 'invoices' | 'invoicesCount' | 'received' | 'toIssue' | 'toAttach' | 'documents';
   count?: number;
 }
 
@@ -35,10 +36,9 @@ export function incomeChipsFor(facts: IncomeViewFacts): IncomeChipOption[] {
       : { value: 'invoices', key: 'invoices' }
     : null;
   const lead = invoices ? (facts.issuesElsewhere ? [invoices, owed] : [owed, invoices]) : [owed];
-  const toIssue = facts.issuing && !facts.issuesElsewhere;
   const rest: IncomeChipOption[] = [
     { value: 'received', key: 'received' },
-    ...(toIssue ? [{ value: 'to-issue' as const, key: 'toIssue' as const }] : []),
+    ...(facts.issuing ? [{ value: 'to-issue' as const, key: facts.issuesElsewhere ? ('toAttach' as const) : ('toIssue' as const) }] : []),
     { value: 'documents', key: 'documents' },
   ];
   return [...lead, ...rest];
@@ -51,9 +51,9 @@ export function incomeChipTarget(profileId: string, chip: IncomeChip): { to: str
   return { to: base, search: chip === 'owed' ? {} : { view: chip } };
 }
 
-/** A view the profile does not have (To issue without issuing) opens as the nearest one it has. */
+/** A view the profile does not have (To issue without issuing) opens as the nearest one it has. To attach is To issue's view. */
 export function incomeViewAvailable(view: IncomeView, facts: Pick<IncomeViewFacts, 'issuing' | 'issuesElsewhere'>): IncomeView {
-  return view === 'to-issue' && !(facts.issuing && !facts.issuesElsewhere) ? 'documents' : view;
+  return view === 'to-issue' && !facts.issuing ? 'documents' : view;
 }
 
 export function useIncomeViewFacts(): IncomeViewFacts & { ready: boolean } {

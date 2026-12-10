@@ -500,3 +500,49 @@ features:
       - Each view shows the list it was before; Record income and Issue document stay in the header
       - The old addresses land on their view at /owed with the filter kept
       - The Owed row's Issue is its primary button, and it opens the issue drawer with the entry's client and amount
+  - id: to-attach
+    title: On a profile that issues its invoices elsewhere, To issue is To attach; Attach invoice takes a PDF and the item leaves; an empty To attach lists the ways (MUT-1652, MUT-1650 D9)
+    tier: secondary
+    tickets: [MUT-1652]
+    paths:
+      - src/hosted/components/documentFirst/WaysToAttach.tsx
+      - src/hosted/pages/views/DocumentsDuePage.tsx
+      - src/hosted/pages/views/incomeViews.ts
+    steps:
+      - On a profile that issues elsewhere, record money received from a client
+      - Open Income › To attach
+      - Choose Attach invoice and upload the PDF from the other system, then confirm
+      - Open To attach again
+    expect:
+      - The chip reads To attach and the item offers Attach invoice, never Issue
+      - After the upload the item is gone
+      - The empty state says Nothing attached yet and lists Scan, Photo, File or PDF and Forward by email, with the invoice-copies address when it is on
+  - id: without-document
+    title: Money received marked not for invoice is the Without document row under Documents; its drawer offers Attach invoice and Needs a document (MUT-1652, D9)
+    tier: secondary
+    tickets: [MUT-1652]
+    paths:
+      - src/hosted/components/documentFirst/WithoutDocument.tsx
+      - src/hosted/pages/income/IncomePage.tsx
+    steps:
+      - Mark a received payment Not for invoice
+      - Open Income › Documents and the Without document row
+      - Choose Needs a document
+    expect:
+      - The row shows the count and one total per currency
+      - The drawer opens at ?withoutDocument=1 with the payment
+      - Needs a document takes the mark off and the payment is back in To issue
+  - id: no-document-chip
+    title: An Owed marked not for invoice shows a neutral No document chip and Needs a document (MUT-1652, MUT-1650 D14)
+    tier: secondary
+    tickets: [MUT-1652]
+    paths:
+      - src/hosted/components/NotForInvoiceAction.tsx
+      - src/hosted/pages/views/ReceivablesList.tsx
+    steps:
+      - Mark an Owed item Not for invoice
+      - Open Income › Owed
+      - Choose Needs a document on it
+    expect:
+      - The row shows the No document chip
+      - Needs a document takes the mark off and the item is in To issue again

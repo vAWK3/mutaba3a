@@ -13,6 +13,47 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "documentFirst": {
+      "withoutReceipt": "Without receipt",
+      "withoutDocument": "Without document",
+      "expensesCount": {
+        "one": "{count} expense",
+        "other": "{count} expenses"
+      },
+      "paymentsCount": {
+        "one": "{count} payment",
+        "other": "{count} payments"
+      },
+      "currency": "Currency",
+      "byCategory": "By category",
+      "expenses": "Expenses",
+      "payments": "Payments",
+      "noCategory": "No category",
+      "attachReceipt": "Attach receipt",
+      "needsReceipt": "Needs a receipt",
+      "attachInvoice": "Attach invoice",
+      "needsDocument": "Needs a document",
+      "noDocument": "No document",
+      "monthNoReceipt": "No receipt for this month",
+      "monthMarked": {
+        "one": "{count} marked No receipt",
+        "other": "{count} marked No receipt"
+      },
+      "undo": "Undo",
+      "backInNeeds": "Back in Needs receipt",
+      "failed": "Couldn't save. Try again.",
+      "showMore": "Show more",
+      "ways": {
+        "label": "Ways to attach",
+        "scan": "Scan",
+        "photo": "Photo",
+        "file": "File or PDF",
+        "email": "Forward by email"
+      },
+      "emptyAttach": "Nothing attached yet",
+      "nothingToAttach": "Nothing to attach",
+      "deskNeeds": "Needs receipt · {count}"
+    },
     "settings": {
       "title": "Settings",
       "language": "Language",
@@ -6809,6 +6850,7 @@
         "invoicesCount": "Invoices · {count}",
         "received": "Received",
         "toIssue": "To issue",
+        "toAttach": "To attach",
         "documents": "Documents"
       },
       "view": {

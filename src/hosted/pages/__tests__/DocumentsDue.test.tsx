@@ -166,9 +166,10 @@ describe('the not-for-invoice mark on a Paid row (MUT-660, wireframe screen 3)',
     expect(await screen.findByText(/Issue a credit note first/)).toBeInTheDocument();
   });
 
-  it('a marked row shows the badge and Back to invoice', async () => {
+  it('a marked row shows the No document chip and Needs a document (MUT-1652, MUT-1650 D14)', async () => {
     portal(`/p/${ORG_A}/payments`, { 'GET /v1/payments': () => ok(page([paid(true)])), 'GET /v1/issuing/external-invoices': () => ok({ items: [] }) });
-    expect(await screen.findByTestId(`nfi-back-${PAY}`)).toHaveTextContent('Back to invoice');
+    expect(await screen.findByTestId(`nfi-back-${PAY}`)).toHaveTextContent('Needs a document');
+    expect(screen.getByTestId(`no-document-${PAY}`)).toHaveTextContent('No document');
   });
 });
 
@@ -277,11 +278,20 @@ describe('MUT-1296: the profile issues its invoices in another system', () => {
     });
   });
 
-  it('P8: Documents › To issue sends a bookmark to Issued, and Documents has no To issue tab', async () => {
-    const { router } = portal(TO_ISSUE, { 'GET /v1/me': () => ok(meWith(ELSEWHERE)), 'GET /v1/issued-documents': () => ok({ items: [], nextCursor: null }) });
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}/owed`));
-    expect(await screen.findByRole('link', { name: 'Issued' })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'To issue' })).toBeNull();
+  it('P8 (MUT-1652, D9): To issue is To attach: each item offers Attach invoice, never Issue', async () => {
+    const attachDue: DocumentsDue = { ...DUE, groups: [{ customerId: C1, items: [item(E1, { issuable: false, action: 'ATTACH' } as Partial<DueItem>)] }], counts: { ...DUE.counts, total: 1 } };
+    portal(TO_ISSUE, { 'GET /v1/me': () => ok(meWith(ELSEWHERE)), 'GET /v1/documents-due': () => ok(attachDue), 'GET /v1/issued-documents': () => ok({ items: [], nextCursor: null }) });
+    expect(await screen.findByTestId(`due-attach-${E1}`)).toHaveTextContent('Attach invoice');
+    expect(screen.queryByTestId(`due-issue-${E1}`)).toBeNull();
+    expect(screen.getByTestId('ways-to-attach')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'To attach' })).toBeInTheDocument();
+  });
+
+  it('P8 (MUT-1652, D9): an empty To attach lists the ways to attach', async () => {
+    portal(TO_ISSUE, { 'GET /v1/me': () => ok(meWith(ELSEWHERE)), 'GET /v1/documents-due': () => ok({ ...DUE, groups: [], counts: { ...DUE.counts, total: 0 } }) });
+    const empty = await screen.findByTestId('due-empty');
+    expect(empty).toHaveTextContent('Nothing attached yet');
+    expect(within(empty).getByTestId('ways-to-attach')).toHaveTextContent('Forward by email');
   });
 
   it('P9: Issued keeps the history but has no New document while on', async () => {
