@@ -1,5 +1,5 @@
 {
-  "version": "2.84.0",
+  "version": "2.86.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1344,8 +1344,8 @@
       }
     },
     "customer_saved": {
-      "emitters": ["portal"],
-      "description": "MUT-1582 (epic MUT-1400, contract 2.84.0): a customer was created or changed on the portal, once the server accepted it. Never a name, a number, an address or a contact.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1582 (epic MUT-1400, contract 2.84.0): a customer was created or changed on the portal, once the server accepted it. Never a name, a number, an address or a contact. MUT-1622 (contract 2.86.0): the phone sends it too.",
       "properties": {
         "kind": { "type": "enum", "values": ["person", "business"], "description": "Whether the customer is a person or a business." },
         "created": { "type": "boolean", "description": "True when it was created, false when an existing customer was changed." },
@@ -1354,12 +1354,12 @@
       }
     },
     "send_after_issue_opened": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1582 (contract 2.84.0): the Send drawer opened by itself after a document was issued, because the profile's \"Offer to email after issuing\" is on. Once per issued document."
     },
     "send_after_issue_closed": {
-      "emitters": ["portal"],
-      "description": "MUT-1582 (contract 2.84.0): that drawer was closed. Tells whether the setting helps.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1582 (contract 2.84.0): that drawer was closed. Tells whether the setting helps. MUT-1622 (contract 2.86.0): the phone sends it too. MUT-1622 (contract 2.86.0): the phone sends it too.",
       "properties": {
         "sent": { "type": "boolean", "description": "True when at least one address was sent to before it closed." }
       }
