@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Document kind: the reader says whether a scan is a bill or a receipt (MUT-1421, epic MUT-1402), server
+**Why:** a חשבון עסקה is a request to pay, a קבלה is proof of payment; Needs receipt and To review must tell them apart.
+- Migration `20261210100000_mut1421_document_kind` (additive): `expense_receipts.documentKind` (RECEIPT, BILL, TAX_INVOICE, TAX_INVOICE_RECEIPT, CARD_SLIP, OTHER; VARCHAR, CHECKed, null = not read) and `documentKindSource` (READER | PERSON); no backfill.
+- Classifier `receipts/extract/document-kind.ts` (pure): title words in Hebrew, Arabic and English in the first 8 rows, longest first, a tie says nothing, a card slip is a masked number beside an approval word; saved on the suggestion as `documentKind`, mirrored to the column when a read finishes (`receipts/document-kind-field.ts`; a PERSON value is never overwritten). The AI fallback's tool takes the same enum. `books-check/subjects.ts documentKindOf` reads the stored kind first, then the older filename words.
+- `PATCH /v1/receipts/{id}` `{documentKind}` (If-Match) sets it as the person's; `POST /v1/review/{id}/route {kind: RECEIPT|BILL|TAX_INVOICE}` on a receipt is that field edit (no move); the To review row's `kind` is BILL, TAX_INVOICE or RECEIPT; a BILL never confirms in bulk (opens its review) and its document never clears Needs receipt.
+- `server/scripts/bench-document-kind.ts <samples.json>`: per-kind precision/recall (the MUT-1007 and accountant samples stay out of the repo; the run is pending their path). Records export leaves the two columns on the server, like the reading state.
+- API 1.352.0-mut1421. Tests: `document-kind.test.ts` (table), `routes-review-actions.test.ts`, `routes-bills-business.test.ts`.
+
 ## 2026-12-10 — Issue a document before or after the income, both orders proven, and Card on the income forms (MUT-1414, epic MUT-1401, contract 2.70.0)
 **Why:** accountants issue a document regardless of money, or record income first and issue later; neither may count twice. The server already supported both (ADR-260 d4, d9), so this proves it and adds Card to the income forms.
 - `incomeForm.ts`: `PAYMENT_METHODS` = Cash · Card · Cheque · Bank transfer; `incomeMethodsFor(chequesOn)` leaves Cheque out until the `cheques` feature is on (MUT-1443 turns it on with its fields). `data/incomeMethods.ts` (`useIncomeMethods`) feeds `IncomeCaptureDrawer` and `SettleFields` (Record payment, Settle client).
