@@ -1,5 +1,5 @@
 {
-  "version": "2.87.0",
+  "version": "2.88.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1541,6 +1541,22 @@
       "description": "MUT-1651 (epic MUT-1650, contract 2.87.0): a person opened the Without receipt drawer (expenses) or the Without document drawer (income). No amount, currency or category.",
       "properties": {
         "direction": { "type": "enum", "values": ["expense", "income"], "description": "Which bucket: Without receipt on Expenses, Without document on Income." }
+      }
+    },
+    "allocation_manual_entered": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1642 (contract 2.88.0): a tax invoice or invoice-receipt was issued (the server answered 201) with an allocation number the person requested on the Tax Authority's site and typed in. Once per issued document. Never the number, a customer or an amount.",
+      "properties": {
+        "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt"], "description": "The document type." },
+        "opened_link": { "type": "boolean", "description": "true when the person opened the Tax Authority's allocation page from the step." }
+      }
+    },
+    "allocation_step_abandoned": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1642 (contract 2.88.0): the issue form showed the manual allocation-number step and was closed without issuing. Once per form. Never the number, a customer or an amount.",
+      "properties": {
+        "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt"], "description": "The document type." },
+        "opened_link": { "type": "boolean", "description": "true when the person opened the Tax Authority's allocation page from the step." }
       }
     }
   }
