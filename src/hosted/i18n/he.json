@@ -7248,7 +7248,14 @@
         "account": "ספרות בלבד",
         "iban": "IBAN שגוי",
         "tail": "צריך להסתיים ב־{tail}"
-      }
+      },
+      "transferLabel": "פרטי העברה",
+      "transferAdd": "+ פרטי העברה",
+      "notPrinted": "לא מודפס",
+      "removeOne": "לא להדפיס במסמך הזה",
+      "saveNext": "שמירה לחשבוניות הבאות",
+      "printFromNow": "להדפיס בחשבוניות הבאות",
+      "oneOff": "למסמך הזה בלבד"
     },
     "taxIdentity": {
       "title": "פרטי העסק",

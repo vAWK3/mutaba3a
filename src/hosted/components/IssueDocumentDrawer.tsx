@@ -9,11 +9,17 @@ import { useLanguage } from '../../lib/i18n/core';
 import { ApiError, apiErrorReason, api, type HostedProfile, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
 import { useAttemptKey } from '../data/attemptKey';
 import { canAddClient } from '../data/incomeAffordances';
-import { openPdf, useDocumentPreview, useIssueDocument } from '../data/issuedQueries';
+import { openPdf, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
 import { useIssuer, useIssuingSetup } from '../data/issuingQueries';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
-import { useWritableFor } from '../session/me';
+import { useMeOrNull, useWritableFor } from '../session/me';
+import { trackPortal } from '../analytics/portalAnalytics';
+import { useCreatePaymentAccount, usePaymentAccounts, useUpdatePaymentAccount } from '../data/paymentAccountQueries';
+import { useUpdateProfile } from '../data/profileQueries';
+import { TRANSFER_LINE_TYPES, formReady, transferLineAsked, printsIban, transferRequestOf, transferStateOf, type TransferChoice } from '../data/transferLineRules';
+import { EMPTY_TRANSFER_FORM, OTHER_BANK, answerOf, businessDetailsOn, isPrinted, transferAccountsOf, transferFields } from '../data/transferRules';
+import { TransferLine } from './TransferLine';
 import { ClientPicker } from './ClientPicker';
 import { allocationDigits } from './expenseForm/useHostedExpenseForm';
 import { minorDigitsToDecimal } from '../lib/receiptSuggestion';
@@ -51,6 +57,13 @@ export interface IssueStart {
   pricesIncludeVat?: boolean;
   /** MUT-648 (I1-a): the recorded Owed or Received this document is for; it takes the entry over (no second one). */
   fromEntry?: { kind: 'owed' | 'received'; id: string };
+  /**
+   * MUT-1580: the transfer details a similar document starts with (MUT-1584): undefined = the printed account, null = none,
+   * an account id of the profile (the printed one, or another with its details typed again), or details alone.
+   */
+  transfer?: IssueDocumentRequest['transfer'];
+  /** MUT-1580: the due date a similar document starts with, as days after its date (its printed due date's offset). */
+  dueDays?: number;
 }
 
 export interface Line {
@@ -107,7 +120,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const [openLine, setOpenLine] = useState<number | null>(null);
   const [vatIncluded, setVatIncluded] = useState<boolean | null>(start.pricesIncludeVat ?? null);
   const [documentDate, setDocumentDate] = useState(today);
-  const [dueDate, setDueDate] = useState('');
+  // MUT-1580: the due date is suggested (this customer's last, the profile's last, the legacy terms) until the person types one.
+  const [dueOverride, setDueOverride] = useState<string | null>(null);
   const [method, setMethod] = useState<'BANK' | 'CASH'>('BANK');
   const [reference, setReference] = useState('');
   const [receivedOn, setReceivedOn] = useState(today);
@@ -130,13 +144,28 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const noClientEntry = start.fromEntry?.kind === 'received' && !start.customerId;
   const needsCustomer = docType !== 'RECEIPT' && !noClientEntry;
 
-  // The due date follows the profile's payment terms once the issuer is read.
-  const terms = issuer.data?.paymentTermsDays;
-  const [termsApplied, setTermsApplied] = useState(false);
-  if (!termsApplied && issuer.data) {
-    setTermsApplied(true);
-    if (terms != null) setDueDate(addDays(today, terms));
-  }
+  const suggestion = useDueSuggestion(profile.id, customerId || null, hasDueDate);
+  const suggestedDays = start.dueDays ?? suggestion.data?.days ?? null;
+  const suggestedDue = hasDueDate && suggestedDays !== null ? addDays(documentDate, suggestedDays) : '';
+  const dueDate = dueOverride ?? suggestedDue;
+  const asLast = dueOverride === null && start.dueDays === undefined && suggestion.data?.source === 'CUSTOMER' && suggestedDue !== '';
+
+  // MUT-1580 (ADR-488): the transfer line, while the business's details are on. `choice` null = untouched (the start's, else the printed account).
+  const me = useMeOrNull();
+  const detailsOn = businessDetailsOn(me);
+  const accountsQuery = usePaymentAccounts(profile.id, detailsOn);
+  const accounts = transferAccountsOf(accountsQuery.data);
+  const printedAccount = accounts.find(isPrinted) ?? null;
+  const owner = profile.role === 'OWNER' || (profile.role === null && profile.owned === true);
+  const lineShown = detailsOn && !!accountsQuery.data && transferLineAsked(profile, docType) && (printedAccount !== null || accounts.length > 0 || owner);
+  const [choice, setChoice] = useState<TransferChoice | null>(null);
+  const transferChoice: TransferChoice = choice ?? startChoiceOf(start.transfer, accounts, printedAccount, profile.name);
+  const transferBlocked = lineShown && !formReady(transferChoice, accounts);
+  const transferRequest = lineShown ? transferRequestOf(transferChoice, printedAccount, accounts) : undefined;
+  const [transferWriteFailed, setTransferWriteFailed] = useState(false);
+  const createAccount = useCreatePaymentAccount(profile.id);
+  const updateAccount = useUpdatePaymentAccount(profile.id);
+  const answerProfile = useUpdateProfile(profile.id);
 
   const discountInvalid = (l: Line) => !!l.discount.trim() && money(l.discount) === null;
   const linesValid = lines.length > 0 && lines.every((l) => l.description.trim() && positiveQuantity(l.quantity) && money(l.unitPrice) !== null && !discountInvalid(l));
@@ -149,6 +178,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           language: language_,
           ...(customerId ? { customerId } : {}),
           ...(hasDueDate && dueDate ? { dueDate } : {}),
+          ...(transferRequest !== undefined ? { transfer: transferRequest } : {}),
           ...(start.originalId && docType === 'CREDIT_NOTE' ? { originalId: start.originalId } : {}),
           ...(start.appliesToDocumentId && takesPayment ? { appliesToDocumentId: start.appliesToDocumentId } : {}),
           // A Received this document takes over already says how the money came in.
@@ -219,11 +249,46 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const awaitingAllocation = !!manual && allocationNumber === null;
   const allocationInvalid = !!manual && allocationNumber === null && (allocationInput.trim() !== '' || tried);
 
-  const submit = (event: FormEvent) => {
+  /**
+   * «Print it on future invoices» / «Save for next invoices»: the account is written first (the mark moves, the old
+   * printed account keeps its last 4), then the invoice issues with it. A failure keeps the form open; nothing issues.
+   */
+  const saveTransferAccount = async (): Promise<string | null> => {
+    const wasPrinted = printedAccount !== null;
+    let saved;
+    if (transferChoice.kind === 'other') {
+      const account = accounts.find((a) => a.id === transferChoice.accountId);
+      if (!account) return null;
+      saved = await updateAccount.mutateAsync({ accountId: account.id, version: account.version, body: { ...transferFields(transferChoice.form), onDocuments: true } });
+    } else if (transferChoice.kind === 'added') {
+      saved = await createAccount.mutateAsync({ body: { kind: 'BANK', ...transferFields(transferChoice.form), onDocuments: true }, idempotencyKey: attempt.keyFor({ account: transferChoice.form.account, bank: transferChoice.form.bank }) });
+      void trackPortal('payment_account_added', { kind: 'bank', source: 'inline' });
+      if (answerOf(profile) !== true) {
+        void answerProfile.mutateAsync({ body: { customersPayByTransfer: true }, version: profile.version }).then(
+          () => void trackPortal('business_details_answered', { pays_by_transfer: 'yes', source: 'issue' }),
+          () => undefined,
+        );
+      }
+    } else return null;
+    if (wasPrinted) void trackPortal('payment_account_print_mark_moved', { from: 'issue' });
+    return saved.id;
+  };
+
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (!body || awaitingAllocation || awaitingPaidChoice) return;
-    const chosen = withPaidPart(body);
+    if (!body || awaitingAllocation || awaitingPaidChoice || transferBlocked) return;
+    let chosen = withPaidPart(body);
+    const writesAccount = lineShown && ((transferChoice.kind === 'other' && transferChoice.printNext) || (transferChoice.kind === 'added' && transferChoice.saveNext));
+    if (writesAccount) {
+      try {
+        const id = await saveTransferAccount();
+        if (id) chosen = { ...chosen, transfer: { paymentAccountId: id, ...(chosen.transfer && 'iban' in chosen.transfer && chosen.transfer.iban ? { iban: true } : {}) } };
+      } catch {
+        setTransferWriteFailed(true);
+        return;
+      }
+    }
     const sent: IssueDocumentRequest = manual && allocationNumber ? { ...chosen, manualAllocation: { number: allocationNumber, forNumber: manual.nextNumber } } : chosen;
     send(sent);
   };
@@ -236,6 +301,15 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
       {
         onSuccess: (doc) => {
           attempt.succeeded();
+          if (detailsOn && TRANSFER_LINE_TYPES.includes(docType)) {
+            void trackPortal('issue_document_transfer', {
+              doc_type: docType.toLowerCase(),
+              state: transferStateOf(transferChoice, lineShown),
+              international: lineShown && printsIban(transferChoice, printedAccount, language_ ?? 'he'),
+              due_source: (start.dueDays !== undefined ? 'customer' : (suggestion.data?.source ?? 'NONE')).toLowerCase(),
+              due_changed: dueOverride !== null && dueOverride !== suggestedDue,
+            });
+          }
           onIssued(doc);
         },
         onError: (error) => {
@@ -344,7 +418,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           </Link>
         </div>
       ) : (
-        <form id={formId} className="hp-issue-form" onSubmit={submit} noValidate data-refused={planLimit ? 'true' : undefined}>
+        <form id={formId} className="hp-issue-form" onSubmit={(event) => void submit(event)} noValidate data-refused={planLimit ? 'true' : undefined}>
           {planLimit && <PlanLimitNotice limit={planLimit} withUpgrade={false} />}
           <TwoFactorIssuingPrompt error={issue.error} />
           {needsCustomer && (
@@ -467,8 +541,20 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
 
           <div className="hp-issue-dates">
             <Input label={t('hosted.issue.date')} id={`${formId}-date`} type="date" value={documentDate} max={today} onChange={(e) => setDocumentDate(e.target.value)} />
-            {hasDueDate && <Input label={t('hosted.issue.dueDate')} id={`${formId}-due`} type="date" value={dueDate} min={documentDate} onChange={(e) => setDueDate(e.target.value)} />}
+            {hasDueDate && (
+              <Input
+                label={t('hosted.issue.dueDate')}
+                id={`${formId}-due`}
+                type="date"
+                value={dueDate}
+                min={documentDate}
+                {...(asLast ? { hint: t('hosted.paymentAccounts.asLast') } : {})}
+                onChange={(e) => setDueOverride(e.target.value)}
+              />
+            )}
           </div>
+
+          {lineShown && <TransferLine profile={profile} docType={docType} choice={transferChoice} onChoice={(next) => { setChoice(next); setTransferWriteFailed(false); }} showErrors={tried} disabled={issue.isPending} writeFailed={transferWriteFailed} />}
 
           {takesPayment && start.fromEntry?.kind !== 'received' && (
             <section className="hp-issue-payment" aria-labelledby={`${formId}-payment`}>
@@ -556,6 +642,19 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
       )}
     </Drawer>
   );
+}
+
+/** The transfer a similar document starts with (MUT-1584 passes it): the printed account, none, another account with its details typed again, or details alone. */
+function startChoiceOf(start: IssueDocumentRequest['transfer'], accounts: readonly import('../api/client').PaymentAccount[], printed: import('../api/client').PaymentAccount | null, holder: string): TransferChoice {
+  if (start === undefined) return { kind: 'printed' };
+  if (start === null) return { kind: 'none' };
+  const details = start.details;
+  const form = (bank: string, bankName: string) => ({ ...EMPTY_TRANSFER_FORM, bank, bankName, branch: details?.branchCode ?? '', account: details?.accountNumber ?? '', holder: details?.holderName ?? holder, iban: details?.iban ?? '' });
+  const account = start.paymentAccountId ? accounts.find((a) => a.id === start.paymentAccountId) : undefined;
+  if (account && printed && account.id === printed.id) return { kind: 'printed', ...(start.iban !== undefined ? { iban: start.iban } : {}) };
+  if (account && details) return { kind: 'other', accountId: account.id, form: form(account.bankCode ?? OTHER_BANK, account.bankName ?? ''), printNext: false };
+  if (details) return { kind: 'added', form: form(details.bankCode ?? (details.bankName ? OTHER_BANK : ''), details.bankName ?? ''), saveNext: false };
+  return { kind: 'printed' };
 }
 
 function addDays(isoDate: string, days: number): string {

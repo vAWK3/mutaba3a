@@ -530,6 +530,8 @@ export interface FakeApiSeed {
   paymentAccounts?: StubPaymentAccount[];
   /** MUT-1578 (BUSINESS_DETAILS on, ADR-488): `/v1/me` names `business_details`; payment accounts carry the transfer fields and the print mark. */
   businessDetails?: boolean;
+  /** MUT-1580: GET /v1/issuing/due-suggestion answers this (days after the document date and its source); none when absent. */
+  dueSuggestion?: { days: number | null; source: 'CUSTOMER' | 'PROFILE' | 'TERMS' | 'NONE' };
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
   vatPeriod?: StubVatPeriod;
   /**
@@ -1151,12 +1153,14 @@ export class FakeApi {
   /** MUT-1472: the profile's payment accounts. */
   private readonly accounts: Required<StubPaymentAccount>[];
   private readonly businessDetails: boolean;
+  private readonly dueSuggestion: { days: number | null; source: string };
   private readonly issuerBankDetails: string | null;
 
   constructor(seed: FakeApiSeed) {
     this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
     this.identity = seed.identity ? new IdentityStub(seed.identity) : null;
     this.businessDetails = seed.businessDetails === true;
+    this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
     // MUT-1053/1054: a fix moves the library the way the server does: a match files the receipt, a copy leaves, Undo reverses both.
     if (this.booksCheck) {
       const removed = new Map<string, StubLibraryReceipt>();
@@ -2651,6 +2655,7 @@ export class FakeApi {
         state.starts = { ...state.starts, ...((body.starts ?? {}) as Record<string, number>) };
         return setup();
       }
+      if (id === 'due-suggestion' && method === 'GET') return json(this.dueSuggestion);
       if (id === 'styles' && method === 'GET') return json({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] });
       if (id === 'uniform-file' && sub === 'transmissions') return this.uniformSendsAnswer(e, profileId!, subId);
       // MUT-569: the uniform file: the documents dated in the range, counted as the API counts them; the zip is a stand-in.

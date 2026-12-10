@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — The transfer line and the due suggestion in the issue drawer; Style and defaults without terms and bank (MUT-1580)
+**Why:** the business's details are asked at setup and once more, optionally, on each invoice, never in the template (plan `mut-1580-1578`, ADR-488 strict).
+- `TransferLine` (`components/TransferLine.tsx`, rules in `data/transferLineRules.ts`) under the due date of a tax invoice or payment request, while `business_details` is on and the answer is not No: «Transfer details · Hapoalim 12 · 532 · 284417 · Change». Change lists the printed account, the others (bank + last 4), «Don't print on this one», «+ Add account». Another saved account opens its number fields for this invoice (bank fixed, number ending in its last 4; sent as typed `details`, MUT-1620/1607); «Print it on future invoices» (owners) PATCHes it to printed first (old one keeps its last 4, one line says so) and issues with its id; with no account, «+ Transfer details» adds one («Save for next invoices» on) and answers Yes. Bookkeepers pick, remove or type a number; no Add, no switch. `IssueStart` gains `transfer` and `dueDays` for MUT-1584's similar document.
+- Due date: `GET /v1/issuing/due-suggestion` (this customer's last, the profile's, the legacy terms) fills it until the person types one; «As last time» for the customer's. The drawer no longer reads `paymentTermsDays`.
+- Style and defaults (flag on): payment terms and the bank box are not shown; the stored values go back unchanged (the server clears an omitted one, so the plan's «body omits both» would have wiped them); the letterhead preview prints no bank line. Locale keys stay while flagged.
+- Events: `issue_document_transfer` (contract 2.67.0). The IBAN property is `international` (the contract refuses a property named `iban`), not `iban` as in ux.md §15.
+- Not here: the IBAN toggle for customers abroad (customer country is not on the drawer; the list has an IBAN checkbox for the printed account, English documents print it by the server's default); `printedDueDate` is not read yet (MUT-1584 passes `dueDays`).
+- QA: ten features and specs (invoicing.yaml/.spec.ts, `issue-transfer-abroad-iban` not written), FakeApi gains `dueSuggestion`.
+
 ## 2026-12-10 — Transfer details typed for one invoice with no saved account (MUT-1620)
 **Why:** MUT-1607 already took typed details for another saved account (bf6b7ba8a); the gap was an invoice-only account with no saved row (Add with Save for next off, a similar document whose source account is gone) and a bank typed or named with the details. API 1.349.0-mut1620.
 - `transfer: { details }` without `paymentAccountId`: `bankCode` (1-3 digits) or `bankName`, branch, number, holder, IBAN, checked as an account write (`BANK_DETAILS_INVALID`, `IBAN_INVALID`, `IBAN_MISMATCH`, `TRANSFER_DETAILS_REQUIRED`); frozen in `issuer.transfer`, written nowhere else. With an account id a typed bank must be the account's own (`BANK_DETAILS_INVALID`). `transfer: {}` is a 422. `branchCode` was already in the log redaction list.

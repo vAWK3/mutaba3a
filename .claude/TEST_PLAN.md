@@ -6128,3 +6128,4 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `server/src/__tests__/routes-issuing-setup.test.ts`: `bankDetails` is no longer copied onto a document.
 - Not covered: the Postgres store (`test:db`, needs the database; `dueHistory` and the `dueDate` insert are exercised through the memory store only).
 - MUT-1620: `server/src/__tests__/routes-issuing-transfer.test.ts` (typed-only by code and by name, written nowhere, refusals, bank conflict with an id, flag off, receipt, log capture).
+- MUT-1580: `components/__tests__/IssueTransfer.test.tsx` (printed line and preview transfer, No hides it, remove, strict number and tail error, print-next order and event, add with no account, due suggestion), `InvoicingSteps.test.tsx` (defaults without terms and bank, stored values kept); contract 2.67.0 pinned; ten QA features written, not run.
