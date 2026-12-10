@@ -52606,6 +52606,7 @@ export interface components {
             issuesInvoicesElsewhere: boolean;
             billTermDays: number;
             customersPayByTransfer?: boolean | null;
+            offerSendAfterIssue?: boolean;
             taxIdentityState?: components["schemas"]["TaxIdentityState"];
             billing?: {
                 /** @enum {string} */
@@ -56110,6 +56111,8 @@ export interface components {
             taxId: string | null;
             address: string | null;
             documentsPreference: components["schemas"]["DocumentsPreference"];
+            kind: components["schemas"]["CustomerKind"];
+            contactName: string | null;
             status: components["schemas"]["EntityStatus"];
             /** Format: date-time */
             archivedAt: string | null;
@@ -56126,6 +56129,8 @@ export interface components {
          */
         DocumentsPreference: "TAX_INVOICE_FIRST" | "PAYMENT_REQUEST_FIRST" | "ON_PAYMENT" | "NO_DOCUMENT" | null;
         /** @enum {string} */
+        CustomerKind: "PERSON" | "BUSINESS";
+        /** @enum {string} */
         EntityStatus: "ACTIVE" | "ARCHIVED";
         ExternalReference: {
             provider: components["schemas"]["Provider"];
@@ -56140,6 +56145,8 @@ export interface components {
             vatTreatment?: components["schemas"]["VatTreatment"];
             taxId?: string;
             address?: string;
+            kind?: components["schemas"]["CustomerKind"];
+            contactName?: string;
             externalReference?: components["schemas"]["ExternalReference"];
         };
         CustomerPage: {
@@ -56156,6 +56163,8 @@ export interface components {
             taxId?: string | null;
             address?: string | null;
             documentsPreference?: components["schemas"]["DocumentsPreference"];
+            kind?: components["schemas"]["CustomerKind"];
+            contactName?: string | null;
         };
         CustomerBalances: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -57955,6 +57964,8 @@ export interface components {
             /** @description MUT-648: offer to issue a document after saving income */
             offerAfterSave: boolean;
             defaultDocumentsPreference: components["schemas"]["DocumentsPreference"] & unknown;
+            /** @description MUT-1621: after issuing, clients open the Send drawer (off by default; honoured by clients only while DOCUMENT_SEND is on) */
+            offerSendAfterIssue: boolean;
             version: number;
         };
         /**
@@ -58000,6 +58011,8 @@ export interface components {
             /** @description MUT-648: after saving an Owed or a Received, offer to issue its document (unchanged when omitted) */
             offerAfterSave?: boolean;
             defaultDocumentsPreference?: components["schemas"]["DocumentsPreference"] & unknown;
+            /** @description MUT-1621: after issuing, clients offer the Send drawer (unchanged when omitted) */
+            offerSendAfterIssue?: boolean;
         };
         /** @enum {string} */
         DocumentLanguage: "ar" | "he" | "en";

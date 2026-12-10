@@ -170,6 +170,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.71.0': 'dd3b31013272e7fe447917d52de5126f495cdc75ab48df174589d565e47f3d20',
   // MUT-1412 (epic MUT-1400): client_drawer_opened, client_details_opened, client_number_set (source), tax_identity_edited (by), value_copied (field).
   '2.72.0': '07bf8b4f01a268b844db89e421e7b731dae95d3cc656059b4af6dd03dc2d5bbb',
+  // MUT-1621 (epic MUT-1400): client_created gains the optional `kind` (person | business).
+  '2.73.0': '8c7e316c7ccafa81fca4c9b316caf1d4f89b0f30c41228659ebfe9c5adea2504',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

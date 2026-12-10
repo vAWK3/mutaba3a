@@ -983,6 +983,8 @@ export interface UserIdempotencyRepository {
 // ---- Milestone 2: customers, projects, external references ----------------
 
 export type EntityStatus = 'ACTIVE' | 'ARCHIVED';
+/** MUT-1621: a customer is a person or a business. */
+export type CustomerKind = 'PERSON' | 'BUSINESS';
 export type ExternalEntityType = 'CUSTOMER' | 'PROJECT';
 
 /** How an external system (Malafat) names one of our entities. */
@@ -1019,6 +1021,10 @@ export interface CustomerRecord {
   address: string | null;
   /** MUT-660: which documents this client is due; null follows the profile default. */
   documentsPreference: DocumentsPreference | null;
+  /** MUT-1621: a person or a business. */
+  kind: CustomerKind;
+  /** MUT-1621: a business's contact person, printed "Attn" on issued documents; always null for a person. */
+  contactName: string | null;
   status: EntityStatus;
   archivedAt: Date | null;
   /** Optimistic-concurrency version; starts at 1, +1 per write. */
@@ -1036,6 +1042,8 @@ export interface CreateCustomerInput {
   vatTreatment?: VatTreatment | null;
   taxId?: string | null;
   address?: string | null;
+  kind?: CustomerKind;
+  contactName?: string | null;
 }
 
 /** Absent key = unchanged; null = cleared. */
@@ -1049,6 +1057,8 @@ export interface UpdateCustomerPatch {
   address?: string | null;
   /** MUT-660: set on invoicing profiles only (the route checks). */
   documentsPreference?: DocumentsPreference | null;
+  kind?: CustomerKind;
+  contactName?: string | null;
 }
 
 export interface ProjectRecord {
@@ -7102,6 +7112,8 @@ export interface IssuerDetailsInput {
   offerAfterSave: boolean;
   /** MUT-660: the documents a client with no preference is due. */
   defaultDocumentsPreference: DocumentsPreference;
+  /** MUT-1621: after issuing, clients offer the Send drawer. */
+  offerSendAfterIssue: boolean;
 }
 
 export interface IssuerDetailsRecord extends IssuerDetailsInput {
@@ -7522,6 +7534,8 @@ export interface IssuingRepository {
   getSetup(organizationId: string): Promise<IssuingSetupRecord | null>;
   /** MUT-646: the ones among these profiles whose issuer logo is set, one read for all of them (never one per profile). */
   logoOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
+  /** MUT-1621: the ones among these profiles whose details turn "offer to email after issuing" on, one read for all of them. */
+  offerSendOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
   /** MUT-646: stamps a setup step (first time only: a repeat keeps the first stamp). */
   markSetup(organizationId: string, mark: IssuingSetupMark, at: Date): Promise<IssuingSetupRecord>;
   /** MUT-646: a new logo row (never changed later) that becomes the current one. */

@@ -32,6 +32,10 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
+- [ ] **MUT-1621 (API 1.352.0-mut1621, ADR-492): migration `20261210120000_mut1621_customer_kind`.** Additive (a `CustomerKind`
+      enum, `customers.kind` default PERSON, `customers.contactName`, `issuer_details.offerSendAfterIssue` default false) and
+      a backfill UPDATE: customers whose tax number starts 51, 52 or 58 become BUSINESS. Nothing to run by hand; merging it
+      restarts the main dev server. No flag: the setting is exposed only with `DOCUMENT_SEND`.
 - [ ] **MUT-1456 (API 1.329.0-mut1456, ADR-475), partial and dark: migration `20261208120000_mut1456_project_fields`.**
       Additive only (project dates and notes, an empty map table, a list index); nothing to run. Keep `PROJECTS_V2`
       (Terraform `projects_v2`, default false) off: the data migration it needs (nullable customer, groups → projects)
