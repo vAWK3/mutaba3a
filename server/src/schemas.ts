@@ -3325,7 +3325,7 @@ export const ChangePasswordRequestSchema = z
       .optional()
       .openapi({
         description:
-          'MUT-262: a device session sends true to be signed in under a new token, returned in a 200 body; the old one stops working. Without it a device session keeps its token (204). A cookie session always rotates, whatever this says.',
+          'Deprecated, ignored (MUT-832): every session rotates on a password change, a device session under a new token returned in a 200 body. Kept so builds that still send it are not refused.',
       }),
   })
   .openapi('ChangePasswordRequest');

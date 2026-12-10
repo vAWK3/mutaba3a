@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — A device session always rotates its token on a password change (MUT-832, TD-251, ADR-194 amendment, epic MUT-1372, API 1.369.0-mut832)
+**Why:** rotation was opt-in (`rotateToken: true`), so a build older than MUT-262 kept its token after a password change. Basel 2026-12-10: drop the opt-in; the floor is raised at the release.
+- `POST /v1/me/password`: every session rotates; a device session gets 200 `{ token }`. `rotateToken` stays in the schema, deprecated and ignored (no phone build is refused for sending it). OpenAPI text and ADR-194 updated.
+- Release step (not done here, no prod config touched): `docs/operations/before-release.md`, raise `ios_min_build` and `android_min_build` to the new phone build with `ALLOW_MIN_BUILD_CHANGE` (MUT-850). The floors are 27 today.
+- Tests: `routes-sessions.test.ts` (a device without `rotateToken` now rotates).
 ## 2026-12-10 — Employees icon on the profile page; two suites follow Profiles off You (MUT-1657 follow-up)
 - `employees.svg` (Claude Design, Basel's pick, byte for byte) → `EmployeesIcon` on the profile page's Employees row; inventory row added (multi-part, not RTL-mirrored, tie-shaped nuqta).
 - `MalafatAccountScreens.test.tsx` reads the Members section on the firm's settings page; `MembersPage.test.tsx` reaches Firm through the chip's door and the page.
