@@ -52,6 +52,16 @@ features:
       - Home lists Needs receipt with its count and the entries' names and days, never an amount
       - The list shows each entry with Attach and No receipt, newest statement month first
       - No receipt removes the entry and Undo brings it back
+  - id: needs-vat-period
+    title: An accountant on a client's Needs receipt picks the VAT period and the list narrows to it (MUT-1646, MUT-1486)
+    tier: secondary
+    tickets: [MUT-1646, MUT-1486]
+    steps:
+      - As the client's accountant, open the client's Needs receipt
+      - Open Period and pick VAT period
+    expect:
+      - Period offers VAT period beside This month, Last month and This year
+      - From and To take the client's VAT period (1 November to 31 December 2026)
   - id: off
     title: Where the server has statements off there is no Statements tab (MUT-793)
     tier: secondary

@@ -1415,7 +1415,12 @@ export const PROFILE_FEED_READS: ReadonlySet<string> = new Set(['entries.list', 
  * MUT-736 (ADR-282): the Tax Authority status and the invoicing setup read whether the payer's plan includes the
  * connection (`taxAuthorityPlanOf`), so the owner's billing facts are read too; only allowed/next plan is answered.
  */
-export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_FEED_READS, 'features.activeFor', 'billing.factsFor', 'billing.ownedBusinessesOf']);
+/**
+ * MUT-1646: `vatPeriods.viewsOf` is sessionOnly (an owner's or the accountant's own session reads it across profiles),
+ * but GET /v1/expenses/vat-period reads it for the one shared profile only, so an accountant with a grant sees the VAT
+ * period preset on the client's Bills and Needs receipt. A read; every vatPeriods write stays refused.
+ */
+export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_FEED_READS, 'features.activeFor', 'billing.factsFor', 'billing.ownedBusinessesOf', 'vatPeriods.viewsOf']);
 
 export function accountantStoreGuard(): StoreGuard {
   return { ...readOnlyStoreGuard(ACCOUNTANT_EXTRA_READS, accountantReadOnly), narrow: accountantExpenseView };

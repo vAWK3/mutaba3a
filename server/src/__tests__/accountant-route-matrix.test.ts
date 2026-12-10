@@ -168,6 +168,7 @@ beforeAll(async () => {
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');
+  ids.otherProfileId = other;
   await receiptedExpenseOn(h, owner, profileId, 'Shared paper');
   await expenseOn(h, owner, other, 'Private rent');
   // MUT-799: the owner's other profile is a firm with a bill of its own; the accountant has no grant there.
@@ -307,8 +308,7 @@ describe('the accountant route matrix (MUT-559)', () => {
       const res = await h.app.request(`${path}${QUERIES[key] ?? ''}`, { headers: accountant.on(profileId) });
       // The streak is a person's own personal profile's (409 NOT_PERSONAL on a shared business profile).
       // A batch nobody uploaded is 404 from the handler itself (MUT-1061), after the guard let the accountant in; so is the original email of a receipt that was uploaded (MUT-1143).
-      // MUT-1486 gap, not fixed here: the VAT-period read is tagged expenses:read (so the derived allowlist holds it) but its store call `vatPeriods.viewsOf` is `sessionOnly` in the store guard, so an accountant still meets 403 there.
-      const expected = key === 'GET /v1/expenses/vat-period' ? 403 : key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' ? 404 : 200;
+      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' ? 404 : 200;
       if (res.status !== expected) wrong.push(`${key} → ${res.status} ${await res.text()}`);
     }
     expect(wrong).toEqual([]);
@@ -325,6 +325,14 @@ describe('the accountant route matrix (MUT-559)', () => {
     const res = await call(op);
     expect(res.status).toBe(403);
     expect((await read(res)).error.details).toEqual({ reason: 'ACCOUNTANT_READ_ONLY' });
+  });
+
+  it('MUT-1646: an accountant with a grant reads the client’s VAT period; on a profile without a grant it is still refused', async () => {
+    const res = await h.app.request('/v1/expenses/vat-period', { headers: accountant.on(profileId) });
+    expect(res.status).toBe(200);
+    expect(await read(res)).toHaveProperty('period');
+    const refused = await h.app.request('/v1/expenses/vat-period', { headers: accountant.on(ids.otherProfileId!) });
+    expect(refused.status).toBe(404); // a profile the accountant holds no grant on is not theirs to see
   });
 
   it('the list reads carry only the shared profile’s rows', async () => {
