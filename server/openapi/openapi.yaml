@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.352.0-mut1243
+  version: 1.356.0-mut1436
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -699,6 +699,8 @@ components:
         customersPayByTransfer:
           type: boolean
           nullable: true
+        offerSendAfterIssue:
+          type: boolean
         taxIdentityState:
           $ref: "#/components/schemas/TaxIdentityState"
         billing:
@@ -1250,6 +1252,7 @@ components:
                 - ATTACHMENTS_NOT_CONFIGURED
                 - BILLING_NOT_CONFIGURED
                 - MAILER_NOT_CONFIGURED
+                - SMS_NOT_CONFIGURED
                 - JOBS_NOT_CONFIGURED
                 - OAUTH_NOT_CONFIGURED
                 - FX_RATES_UNAVAILABLE
@@ -9872,6 +9875,11 @@ components:
           nullable: true
         documentsPreference:
           $ref: "#/components/schemas/DocumentsPreference"
+        kind:
+          $ref: "#/components/schemas/CustomerKind"
+        contactName:
+          type: string
+          nullable: true
         status:
           $ref: "#/components/schemas/EntityStatus"
         archivedAt:
@@ -9899,6 +9907,8 @@ components:
         - taxId
         - address
         - documentsPreference
+        - kind
+        - contactName
         - status
         - archivedAt
         - externalReference
@@ -9915,6 +9925,11 @@ components:
         - NO_DOCUMENT
         - null
       description: "TAX_INVOICE_FIRST: a tax invoice when owed, then a receipt per payment. PAYMENT_REQUEST_FIRST: a payment request when owed, then an invoice-receipt per payment. ON_PAYMENT: an invoice-receipt per payment. NO_DOCUMENT: nothing is due (the income still counts, as Not for invoice)."
+    CustomerKind:
+      type: string
+      enum:
+        - PERSON
+        - BUSINESS
     EntityStatus:
       type: string
       enum:
@@ -9959,6 +9974,12 @@ components:
         address:
           type: string
           maxLength: 300
+        kind:
+          $ref: "#/components/schemas/CustomerKind"
+        contactName:
+          type: string
+          minLength: 1
+          maxLength: 120
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
       required:
@@ -10011,6 +10032,13 @@ components:
           maxLength: 300
         documentsPreference:
           $ref: "#/components/schemas/DocumentsPreference"
+        kind:
+          $ref: "#/components/schemas/CustomerKind"
+        contactName:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 120
       additionalProperties: false
     CustomerBalances:
       type: object
@@ -13003,6 +13031,16 @@ components:
             - upload
             - email
           description: "MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075."
+        documentKind:
+          $ref: "#/components/schemas/ReceiptDocumentKind"
+        documentKindSource:
+          type: string
+          nullable: true
+          enum:
+            - READER
+            - PERSON
+            - null
+          description: "MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read."
         reading:
           $ref: "#/components/schemas/ReceiptReading"
       required:
@@ -13024,6 +13062,8 @@ components:
         - completedAt
         - uploadBatchId
         - source
+        - documentKind
+        - documentKindSource
         - reading
     ReceiptSuggestion:
       type: object
@@ -13377,6 +13417,36 @@ components:
             - value
             - source
             - confidence
+        documentKind:
+          type: object
+          properties:
+            value:
+              type: string
+              enum:
+                - RECEIPT
+                - BILL
+                - TAX_INVOICE
+                - TAX_INVOICE_RECEIPT
+                - CARD_SLIP
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+                - fingerprint
+                - rules
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+          description: "MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing."
       required:
         - readerVersion
     ApprovedReceiptFields:
@@ -13406,6 +13476,18 @@ components:
         - vendor
         - categoryId
       description: What approval wrote into the expense, in minor units like the suggestion
+    ReceiptDocumentKind:
+      type: string
+      nullable: true
+      enum:
+        - RECEIPT
+        - BILL
+        - TAX_INVOICE
+        - TAX_INVOICE_RECEIPT
+        - CARD_SLIP
+        - OTHER
+        - null
+      description: "MUT-1421: what kind of document it is, from its title (the reader) or as a person set it; null = not read (no chip). Since 1.352.0-mut1421."
     ReceiptReading:
       type: string
       nullable: true
@@ -14653,6 +14735,9 @@ components:
           allOf:
             - $ref: "#/components/schemas/DocumentsPreference"
             - description: "MUT-660: the documents a client with no preference of its own is due"
+        offerSendAfterIssue:
+          type: boolean
+          description: "MUT-1621: after issuing, clients open the Send drawer (off by default; honoured by clients only while DOCUMENT_SEND is on)"
         version:
           type: integer
       required:
@@ -14674,6 +14759,7 @@ components:
         - footerNote
         - offerAfterSave
         - defaultDocumentsPreference
+        - offerSendAfterIssue
         - version
     DealerType:
       type: string
@@ -14771,6 +14857,9 @@ components:
           allOf:
             - $ref: "#/components/schemas/DocumentsPreference"
             - description: "MUT-660: the documents a client with no preference is due (unchanged when omitted)"
+        offerSendAfterIssue:
+          type: boolean
+          description: "MUT-1621: after issuing, clients offer the Send drawer (unchanged when omitted)"
       required:
         - documentStyle
         - ink
@@ -15620,9 +15709,10 @@ components:
           nullable: true
           enum:
             - EMAIL
+            - SMS
             - SHARE
             - null
-          description: "EMAIL: sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT"
+          description: "EMAIL or SMS (MUT-1436): sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT"
         to:
           type: string
           nullable: true
@@ -15636,7 +15726,7 @@ components:
             - BOUNCED
             - FAILED
             - null
-          description: "MUT-1435: what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435."
+          description: "MUT-1435 (MUT-1436: also the SMS provider): what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435."
       required:
         - state
         - at
@@ -15984,25 +16074,51 @@ components:
         - sentAt
         - linkExpiresAt
     SendIssuedDocumentRequest:
-      type: object
-      properties:
-        channel:
-          type: string
-          enum:
-            - EMAIL
-        to:
-          type: string
-          minLength: 3
-          maxLength: 254
-        consent:
-          $ref: "#/components/schemas/InlineConsent"
-        saveToCustomer:
-          type: boolean
-          description: Store the address on the document's customer when it has none; never overwrites.
-      required:
-        - channel
-        - to
-      additionalProperties: false
+      oneOf:
+        - type: object
+          properties:
+            channel:
+              type: string
+              enum:
+                - EMAIL
+            to:
+              type: string
+              minLength: 3
+              maxLength: 254
+            consent:
+              $ref: "#/components/schemas/InlineConsent"
+            saveToCustomer:
+              type: boolean
+              description: Store the address on the document's customer when it has none; never overwrites.
+          required:
+            - channel
+            - to
+          additionalProperties: false
+        - type: object
+          properties:
+            channel:
+              type: string
+              enum:
+                - SMS
+            to:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  minLength: 3
+                  maxLength: 32
+              required:
+                - phone
+              additionalProperties: false
+            consent:
+              $ref: "#/components/schemas/InlineConsent"
+            saveToCustomer:
+              type: boolean
+              description: Store the number on the document's customer when it has none; never overwrites.
+          required:
+            - channel
+            - to
+          additionalProperties: false
     ExternalInvoiceReading:
       type: object
       properties:
@@ -16461,8 +16577,9 @@ components:
             - taxAuthority
             - members
             - accountantMessages
+            - documentSms
             - employees
-          description: "MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981."
+          description: "MUT-1436: `documentSms` (monthly; documents sent by SMS) additive since 1.356.0-mut1436. MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981."
         plan:
           type: string
         nextPlan:
@@ -17352,6 +17469,10 @@ components:
             - kind
             - id
           description: The existing review the client opens for the row.
+        documentKind:
+          allOf:
+            - $ref: "#/components/schemas/ReceiptDocumentKind"
+            - description: "MUT-1421: what the reader or the person said a receipt is (null = not read: no kind chip). Correct it with PATCH /v1/receipts/{id}."
         version:
           type: integer
           minimum: 0
@@ -17371,6 +17492,7 @@ components:
         - expiresOn
         - arrivedAt
         - opens
+        - documentKind
         - version
     ReviewKind:
       type: string
@@ -18374,6 +18496,7 @@ components:
             - aiReadsPerMonth
             - emailReceiptsPerMonth
             - accountantMessagesPerMonth
+            - documentSmsPerMonth
             - members
             - employees
         from:
@@ -18479,6 +18602,9 @@ components:
         accountantMessagesPerMonth:
           type: integer
           description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
+        documentSmsPerMonth:
+          type: integer
+          description: "MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436."
         members:
           type: integer
           description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -18689,6 +18815,9 @@ components:
                   accountantMessagesPerMonth:
                     type: integer
                     description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
+                  documentSmsPerMonth:
+                    type: integer
+                    description: "MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436."
                   members:
                     type: integer
                     description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -19280,6 +19409,8 @@ components:
                   type: integer
                 accountantMessagesPerMonth:
                   type: integer
+                documentSmsPerMonth:
+                  type: integer
                 members:
                   type: integer
                 employees:
@@ -19339,6 +19470,8 @@ components:
                 emailReceiptsPerMonth:
                   type: integer
                 accountantMessagesPerMonth:
+                  type: integer
+                documentSmsPerMonth:
                   type: integer
                 members:
                   type: integer
@@ -19585,6 +19718,7 @@ components:
                         - aiReadsPerMonth
                         - emailReceiptsPerMonth
                         - accountantMessagesPerMonth
+                        - documentSmsPerMonth
                         - members
                         - employees
                     value:
@@ -22485,6 +22619,14 @@ components:
                 - image/png
                 - image/webp
               description: The stored type; `image/webp` for `variant=thumbnail` (since 1.321.0-mut1332).
+    SetReceiptDocumentKindRequest:
+      type: object
+      properties:
+        documentKind:
+          $ref: "#/components/schemas/ReceiptDocumentKind"
+      required:
+        - documentKind
+      additionalProperties: false
     ApproveReceiptResponse:
       type: object
       properties:
@@ -24744,6 +24886,7 @@ components:
             - ai_reads
             - email_receipts
             - acct_messages
+            - doc_sms
         used:
           type: integer
           minimum: 0
@@ -26458,6 +26601,7 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
+                  - documentSmsPerMonth
                   - members
                   - employees
               value:
@@ -26495,6 +26639,7 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
+                  - documentSmsPerMonth
                   - members
                   - employees
               value:
@@ -26559,6 +26704,7 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
+                  - documentSmsPerMonth
                   - members
                   - employees
               value:
@@ -26633,6 +26779,7 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
+                  - documentSmsPerMonth
                   - members
                   - employees
               value:
@@ -26670,6 +26817,7 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
+                  - documentSmsPerMonth
                   - members
                   - employees
               value:
@@ -26734,6 +26882,9 @@ components:
                 accountantMessagesPerMonth:
                   type: integer
                   description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
+                documentSmsPerMonth:
+                  type: integer
+                  description: "MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -26761,6 +26912,9 @@ components:
                 accountantMessagesPerMonth:
                   type: integer
                   description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
+                documentSmsPerMonth:
+                  type: integer
+                  description: "MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -26788,6 +26942,9 @@ components:
                 accountantMessagesPerMonth:
                   type: integer
                   description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
+                documentSmsPerMonth:
+                  type: integer
+                  description: "MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -26815,6 +26972,9 @@ components:
                 accountantMessagesPerMonth:
                   type: integer
                   description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
+                documentSmsPerMonth:
+                  type: integer
+                  description: "MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -29983,6 +30143,21 @@ components:
           type: string
           enum:
             - suppressed
+            - ignored
+      required:
+        - received
+        - result
+    SmsDlrResponse:
+      type: object
+      properties:
+        received:
+          type: boolean
+          enum:
+            - true
+        result:
+          type: string
+          enum:
+            - applied
             - ignored
       required:
         - received
@@ -47843,6 +48018,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /d/{token}:
+    get:
+      tags:
+        - Issuing
+      summary: "A short link in a document text: redirects to the document link"
+      description: MUT-1436. Public. 302 to the signed `/v1/document-links/...` path while the link is live; an unknown, forged or expired token is 404. Additive since 1.356.0-mut1436.
+      security: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 20
+            maxLength: 120
+          required: true
+          name: token
+          in: path
+      responses:
+        "302":
+          description: To the document link
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/issuing/external-invoices/read:
     post:
       tags:
@@ -55131,6 +55330,84 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: No attachments bucket is configured for this deployment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Receipts
+      summary: Say what kind of document a To-review receipt is (optimistic, If-Match)
+      description: "MUT-1421: `documentKind` as the person says it; `documentKindSource` becomes PERSON and a later read never overwrites it. To-review receipts only: 409 CONFLICT RECEIPT_ALREADY_FILED once filed. A change that keeps the direction (receipt, bill, tax invoice) is this field edit; one that flips it is POST /v1/review/{id}/route."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: receiptId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetReceiptDocumentKindRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpenseReceipt"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:
@@ -63524,6 +63801,38 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: MAILER_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/sms/dlr:
+    post:
+      tags:
+        - Issuing
+      summary: "SMS provider webhook: a document text was delivered or failed"
+      description: "MUT-1436. Called by the SMS provider only. The raw body is verified against `x-sms-signature` (hex HMAC-SHA256 under the endpoint secret); anything else is 401 and nothing is stored. `{ id, status }`: `delivered` marks the document copy DELIVERED; `failed`, `undelivered`, `rejected` and `expired` mark it BOUNCED; every other status is acknowledged and ignored. Additive since 1.356.0-mut1436."
+      security: []
+      responses:
+        "200":
+          description: Applied, or acknowledged and ignored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmsDlrResponse"
+        "401":
+          description: INVALID_WEBHOOK_SIGNATURE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: SMS_NOT_CONFIGURED
           content:
             application/json:
               schema:

@@ -1,7 +1,7 @@
 import type { BooksCheckFinding, BooksCheckFixAll, BooksCheckRun, Prisma, PrismaClient } from '@prisma/client';
 import type { Confidence, Finding, FindingAction, FindingRefs, FindingStatus, Rule, RunCounts, RunStatus, RunTrigger } from '../books-check/types.js';
 import type { IsoDate } from '../dates.js';
-import type { ApprovedReceiptFields, BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckRepository, BooksCheckRunRecord, BooksCheckUndoStep, ReceiptSuggestion } from './ports.js';
+import type { ApprovedReceiptFields, BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckRepository, BooksCheckRunRecord, BooksCheckUndoStep, ReceiptDocumentKind, ReceiptSuggestion } from './ports.js';
 import { toExpenseReceipt } from './prisma.js';
 
 /**
@@ -307,7 +307,7 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
         receiptIds.length
           ? prisma.expenseReceipt.findMany({
               where: { organizationId, id: { in: [...new Set(receiptIds)] }, deletedAt: null },
-              select: { id: true, filename: true, mimeType: true, status: true, scanStatus: true, filingStatus: true, expenseId: true, suggested: true, approved: true },
+              select: { id: true, filename: true, mimeType: true, status: true, scanStatus: true, filingStatus: true, expenseId: true, suggested: true, approved: true, documentKind: true },
             })
           : [],
         expenseIds.length
@@ -318,7 +318,7 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
           : [],
       ]);
       return {
-        receipts: receipts.map((r) => ({ ...r, suggested: r.suggested as unknown as ReceiptSuggestion | null, approved: r.approved as unknown as ApprovedReceiptFields | null })),
+        receipts: receipts.map((r) => ({ ...r, documentKind: r.documentKind as ReceiptDocumentKind | null, suggested: r.suggested as unknown as ReceiptSuggestion | null, approved: r.approved as unknown as ApprovedReceiptFields | null })),
         expenses: expenses.map(({ _count, ...e }) => ({ ...e, readyReceipts: _count.receipts })),
       };
     },

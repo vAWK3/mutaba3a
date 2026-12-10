@@ -55,7 +55,12 @@ export interface Subjects {
 const RECEIPT_WORDS = /receipt|rcpt|קבלה|إيصال|ايصال/iu;
 const INVOICE_WORDS = /invoice|(?:^|[^\p{L}])inv(?:[^\p{L}]|$)|חשבונית|فاتور[ةه]/iu;
 
-export function documentKindOf(filename: string, documentNumber: string | null): DocumentKind | null {
+/** MUT-1421: the receipt's own kind, as the books check's two (proof of payment, or an invoice), when the reader or the person said it. */
+const KIND_OF: Record<string, DocumentKind | null> = { RECEIPT: 'receipt', TAX_INVOICE_RECEIPT: 'receipt', CARD_SLIP: 'receipt', BILL: 'invoice', TAX_INVOICE: 'invoice', OTHER: null };
+
+/** The stored `documentKind` first; where it was never read, the filename's and the number's words (the older rule). */
+export function documentKindOf(filename: string, documentNumber: string | null, stored: string | null = null): DocumentKind | null {
+  if (stored && Object.hasOwn(KIND_OF, stored) && KIND_OF[stored]) return KIND_OF[stored];
   const text = `${filename} ${documentNumber ?? ''}`.normalize('NFKC');
   if (RECEIPT_WORDS.test(text)) return 'receipt';
   if (INVOICE_WORDS.test(text)) return 'invoice';
@@ -74,7 +79,7 @@ export function receiptSubjectOf(row: BooksCheckReceiptSubjectRow, scanning: boo
     documentNumber: f.documentNumber,
     filingStatus: row.filingStatus,
     expenseId: row.expenseId,
-    kind: documentKindOf(row.filename, f.documentNumber),
+    kind: documentKindOf(row.filename, f.documentNumber, row.documentKind ?? null),
     // The upload route takes these three only (AttachmentMimeTypeSchema), as serializeExpenseReceipt reads them.
     mimeType: row.mimeType as ReceiptSubject['mimeType'],
     hasPreview: isDownloadable(row.scanStatus ? { status: row.status, scanStatus: row.scanStatus } : { status: row.status }, scanning),

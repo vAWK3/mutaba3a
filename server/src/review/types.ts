@@ -49,6 +49,8 @@ export interface ReviewItem {
   expiresOn: string | null;
   arrivedAt: string;
   opens: ReviewOpens;
+  /** MUT-1421: what the reader or the person said the document is (a receipt only); null = not read: the row shows no kind chip. */
+  documentKind: 'RECEIPT' | 'BILL' | 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'CARD_SLIP' | 'OTHER' | null;
   /** The record's own version, for If-Match on route and confirm. */
   version: number;
 }

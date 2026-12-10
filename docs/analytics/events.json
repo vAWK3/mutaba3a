@@ -1,5 +1,5 @@
 {
-  "version": "2.75.0",
+  "version": "2.77.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -78,7 +78,10 @@
     },
     "client_created": {
       "emitters": ["ios", "android"],
-      "description": "A client was created on the phone. Clients are created online only, so this fires when the server confirms the create, never on a failed attempt. The portal does not create clients."
+      "description": "A client was created on the phone. Clients are created online only, so this fires when the server confirms the create, never on a failed attempt. The portal does not create clients.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["person", "business"], "description": "MUT-1621 (contract 2.74.0): whether the new client is a person or a business. The phone sends it with MUT-1439." }
+      }
     },
     "income_recorded": {
       "emitters": ["portal", "ios", "android"],
@@ -1299,7 +1302,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1411 (epic MUT-1400, contract 2.69.0): an issued document was sent to a customer, once the server accepted it. Never an address, an amount or a document.",
       "properties": {
-        "channel": { "type": "enum", "values": ["email", "sms"], "description": "How it was sent. MUT-1436 (contract 2.75.0): sms added; clients send it with their SMS channel (MUT-1411 / MUT-1439). The server never emits." }
+        "channel": { "type": "enum", "values": ["email", "sms"], "description": "How it was sent. MUT-1436 (contract 2.77.0): sms added; clients send it with their SMS channel (MUT-1411 / MUT-1439). The server never emits." }
       }
     },
     "client_drawer_opened": {
@@ -1415,6 +1418,14 @@
         "international": { "type": "boolean", "description": "true when the IBAN prints." },
         "due_source": { "type": "enum", "values": ["customer", "profile", "terms", "none"], "description": "Where the suggested due date came from (GET /v1/issuing/due-suggestion source)." },
         "due_changed": { "type": "boolean", "description": "true when the person changed the suggested due date." }
+      }
+    },
+    "receipt_kind_corrected": {
+      "emitters": ["portal"],
+      "description": "MUT-1421 (epic MUT-1402, contract 2.75.0): a person corrected what kind of document a To-review receipt is (the chip's menu). Kinds only; never an amount, a name or file text.",
+      "properties": {
+        "from": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "tax_invoice_receipt", "card_slip", "other"], "description": "The kind the reader (or an earlier answer) said." },
+        "to": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "tax_invoice_receipt", "card_slip", "other"], "description": "The kind the person chose." }
       }
     }
   }

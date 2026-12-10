@@ -97,11 +97,14 @@ export function reviewActionRoutes(store: LedgerStore, rawStore: LedgerStore, op
       if (!found || (found.source.prefix !== 'receipt' && found.source.prefix !== 'invoice')) throw new ApiError('CONFLICT', 'This item cannot be routed', { reason: 'REVIEW_ITEM_NOT_ROUTABLE' });
       const toOther = body.profileId !== undefined && body.profileId !== organization.id;
       if (body.profileId === organization.id && !body.direction && !body.kind) throw new ApiError('VALIDATION_FAILED', 'The item is already on this profile', { reason: 'SAME_PROFILE' });
-      // `kind` is a direction when it names one; every other kind waits for the reader's document kind (MUT-1421).
-      if (body.kind && body.kind !== 'RECEIPT' && body.kind !== 'INVOICE_COPY') throw new ApiError('CONFLICT', 'That kind cannot be set yet', { reason: 'KIND_NOT_SUPPORTED' });
-      const direction = body.direction ?? (body.kind === 'INVOICE_COPY' ? 'IN' : body.kind === 'RECEIPT' ? 'OUT' : undefined);
+      // MUT-1421: a kind that keeps the direction (a receipt, a bill, a tax invoice: money out) is a field edit on the same receipt, not a move.
+      const documentKind = body.kind === 'RECEIPT' || body.kind === 'BILL' || body.kind === 'TAX_INVOICE' ? body.kind : undefined;
+      if (body.kind && body.kind !== 'INVOICE_COPY' && !documentKind) throw new ApiError('CONFLICT', 'That kind cannot be set', { reason: 'KIND_NOT_SUPPORTED' });
+      if (documentKind && documentKind !== 'RECEIPT' && found.source.prefix !== 'receipt') throw new ApiError('CONFLICT', 'That kind cannot be set on money in', { reason: 'KIND_NOT_SUPPORTED' });
+      const direction = body.direction ?? (body.kind === 'INVOICE_COPY' ? 'IN' : body.kind === 'RECEIPT' && found.source.prefix === 'invoice' ? 'OUT' : undefined);
+      const kindEdit = found.source.prefix === 'receipt' && documentKind !== undefined && !body.direction && !toOther;
       if (body.direction && body.kind && direction !== body.direction) throw new ApiError('VALIDATION_FAILED', 'direction and kind disagree', { reason: 'DIRECTION_KIND_MISMATCH' });
-      if (!direction && !toOther) throw new ApiError('VALIDATION_FAILED', 'Nothing to change', { reason: 'NOTHING_TO_ROUTE' });
+      if (!direction && !toOther && !kindEdit) throw new ApiError('VALIDATION_FAILED', 'Nothing to change', { reason: 'NOTHING_TO_ROUTE' });
       if (direction && toOther) throw new ApiError('VALIDATION_FAILED', 'Change the direction or the profile, not both at once', { reason: 'ROUTE_ONE_CHANGE' });
       const actor = { organization, userId: user.id, now };
 
@@ -114,7 +117,13 @@ export function reviewActionRoutes(store: LedgerStore, rawStore: LedgerStore, op
         if (!receipt) throw new ApiError('NOT_FOUND', 'No such item');
         if (receipt.filingStatus !== 'TO_REVIEW' || receipt.status !== 'READY') throw changed(receipt.version);
         if (receipt.version !== version) throw changed(receipt.version);
-        if (toOther) {
+        if (kindEdit) {
+          const edited = await store.expenseReceipts.setDocumentKind(organization.id, receipt.id, version, documentKind!);
+          if (edited.kind === 'stale') throw changed(edited.record.version);
+          if (edited.kind !== 'updated') throw new ApiError('NOT_FOUND', 'No such item');
+          made = receiptItem(edited.record);
+          [from, to] = [receiptItem(receipt).kind, receiptItem(edited.record).kind];
+        } else if (toOther) {
           const moved = await moveLibraryReceipt(receiptDeps, receiptActor(c), receipt.id, body.profileId!, { billingGate: c.get('billingGate') === true, reportError: c.get('reportError') });
           made = receiptItem(moved.receipt);
           [from, to] = ['RECEIPT', 'RECEIPT'];
@@ -166,6 +175,8 @@ export function reviewActionRoutes(store: LedgerStore, rawStore: LedgerStore, op
       const receipt: ExpenseReceiptRecord | null = await store.expenseReceipts.getById(organization.id, found.uuid);
       if (!receipt || receipt.status !== 'READY') return refused('NOT_FOUND');
       if (receipt.filingStatus !== 'TO_REVIEW' || receipt.version !== item.version) return refused('REVIEW_ITEM_CHANGED', { currentVersion: receipt.version });
+      // A bill (חשבון עסקה) is not paid yet: it becomes a Bill with its due date and supplier, which a person chooses in its own review.
+      if (receipt.documentKind === 'BILL') return refused('REVIEW_ITEM_OPENS_ONLY', { why: 'BILL' });
       const row = receiptItem(receipt);
       if (row.readState === 'READING' || row.missing.length > 0) return refused('REVIEW_ITEM_INCOMPLETE', { missing: row.missing, readState: row.readState });
       const s = receipt.suggested!;

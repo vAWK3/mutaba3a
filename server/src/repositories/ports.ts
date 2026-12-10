@@ -983,6 +983,8 @@ export interface UserIdempotencyRepository {
 // ---- Milestone 2: customers, projects, external references ----------------
 
 export type EntityStatus = 'ACTIVE' | 'ARCHIVED';
+/** MUT-1621: a customer is a person or a business. */
+export type CustomerKind = 'PERSON' | 'BUSINESS';
 export type ExternalEntityType = 'CUSTOMER' | 'PROJECT';
 
 /** How an external system (Malafat) names one of our entities. */
@@ -1019,6 +1021,10 @@ export interface CustomerRecord {
   address: string | null;
   /** MUT-660: which documents this client is due; null follows the profile default. */
   documentsPreference: DocumentsPreference | null;
+  /** MUT-1621: a person or a business. */
+  kind: CustomerKind;
+  /** MUT-1621: a business's contact person, printed "Attn" on issued documents; always null for a person. */
+  contactName: string | null;
   status: EntityStatus;
   archivedAt: Date | null;
   /** Optimistic-concurrency version; starts at 1, +1 per write. */
@@ -1036,6 +1042,8 @@ export interface CreateCustomerInput {
   vatTreatment?: VatTreatment | null;
   taxId?: string | null;
   address?: string | null;
+  kind?: CustomerKind;
+  contactName?: string | null;
 }
 
 /** Absent key = unchanged; null = cleared. */
@@ -1049,6 +1057,8 @@ export interface UpdateCustomerPatch {
   address?: string | null;
   /** MUT-660: set on invoicing profiles only (the route checks). */
   documentsPreference?: DocumentsPreference | null;
+  kind?: CustomerKind;
+  contactName?: string | null;
 }
 
 export interface ProjectRecord {
@@ -6286,6 +6296,8 @@ export interface ReceiptSuggestion {
   time?: SuggestedField<string> | undefined;
   /** MUT-1059: the receipt's or invoice's own number as printed. */
   documentNumber?: SuggestedField<string> | undefined;
+  /** MUT-1421: what kind of document it is (a `ReceiptDocumentKind`); only a confident reading is kept, never OTHER. */
+  documentKind?: SuggestedField<Exclude<ReceiptDocumentKind, 'OTHER'>> | undefined;
 }
 
 /** MUT-255: what approval wrote into the expense, kept on the receipt for the edit-rate figure. Money as minor units in a decimal string. */
@@ -6436,7 +6448,20 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
   /** MUT-1332: null = not tried yet; every other value is final. */
   thumbnailStatus?: ReceiptThumbnailStatus | null;
   thumbnailAt?: Date | null;
+  /** MUT-1421: the document's kind as the reader or the person said it; null = not read. Optional, as older fields. */
+  documentKind?: ReceiptDocumentKind | null;
+  /** MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read. */
+  documentKindSource?: ReceiptDocumentKindSource | null;
 }
+
+/**
+ * MUT-1421: the closed set of document kinds a receipt can be (a VARCHAR column, closed in code). BILL is a חשבון עסקה /
+ * proforma: a request to pay, never proof of payment; RECEIPT, TAX_INVOICE_RECEIPT and CARD_SLIP are proof of payment;
+ * a TAX_INVOICE is an expense, not proof of payment on its own.
+ */
+export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'OTHER'] as const;
+export type ReceiptDocumentKind = (typeof RECEIPT_DOCUMENT_KINDS)[number];
+export type ReceiptDocumentKindSource = 'READER' | 'PERSON';
 
 /** MUT-1332 (ADR-462): how a receipt's thumbnail ended. Closed in code (a VARCHAR column). */
 export type ReceiptThumbnailStatus = 'READY' | 'FAILED' | 'UNSUPPORTED' | 'TOO_LARGE';
@@ -6732,6 +6757,11 @@ export interface ExpenseReceiptRepository {
    * answers `filed`.
    */
   setSuggested(organizationId: string, id: string, expectedVersion: number, suggested: ReceiptSuggestion): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
+  /**
+   * MUT-1421: the person says what kind of document it is: `documentKindSource` becomes PERSON, the version moves. Only while
+   * it is To review and live, at `expectedVersion`; a read never overwrites it afterwards.
+   */
+  setDocumentKind(organizationId: string, id: string, expectedVersion: number, kind: ReceiptDocumentKind): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
   /**
    * MUT-255 approve, one transaction: lock the receipt; refuse unless it is READY, live and To review; create the
    * expense; then move the receipt to FILED with what was approved (and the request's suggestion, when it carries
@@ -7102,6 +7132,8 @@ export interface IssuerDetailsInput {
   offerAfterSave: boolean;
   /** MUT-660: the documents a client with no preference is due. */
   defaultDocumentsPreference: DocumentsPreference;
+  /** MUT-1621: after issuing, clients offer the Send drawer. */
+  offerSendAfterIssue: boolean;
 }
 
 export interface IssuerDetailsRecord extends IssuerDetailsInput {
@@ -7522,6 +7554,8 @@ export interface IssuingRepository {
   getSetup(organizationId: string): Promise<IssuingSetupRecord | null>;
   /** MUT-646: the ones among these profiles whose issuer logo is set, one read for all of them (never one per profile). */
   logoOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
+  /** MUT-1621: the ones among these profiles whose details turn "offer to email after issuing" on, one read for all of them. */
+  offerSendOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
   /** MUT-646: stamps a setup step (first time only: a repeat keeps the first stamp). */
   markSetup(organizationId: string, mark: IssuingSetupMark, at: Date): Promise<IssuingSetupRecord>;
   /** MUT-646: a new logo row (never changed later) that becomes the current one. */
@@ -8819,7 +8853,7 @@ export interface BooksCheckFixAllRecord {
  * MUT-1219: what the books-check views draw of a receipt a finding names (`books-check/subjects.ts` makes the wire shape).
  * Only these columns are read: no notes, no hashes, no storage key.
  */
-export type BooksCheckReceiptSubjectRow = Pick<ExpenseReceiptRecord, 'id' | 'filename' | 'mimeType' | 'status' | 'scanStatus' | 'filingStatus' | 'expenseId' | 'suggested' | 'approved'>;
+export type BooksCheckReceiptSubjectRow = Pick<ExpenseReceiptRecord, 'id' | 'filename' | 'mimeType' | 'status' | 'scanStatus' | 'filingStatus' | 'expenseId' | 'suggested' | 'approved' | 'documentKind'>;
 
 /** MUT-1219: what the views draw of an expense a finding names; `readyReceipts` = its live READY receipts. */
 export type BooksCheckExpenseSubjectRow = Pick<ExpenseRecord, 'id' | 'vendor' | 'amountMinor' | 'currency' | 'occurredOn' | 'categoryId'> & {

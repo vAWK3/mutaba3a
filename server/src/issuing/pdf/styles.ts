@@ -22,7 +22,7 @@ const cell = (padding = 4) => ({ margin: [padding, padding, padding, padding] as
 function parties(k: Kit, opts: { boxed: boolean; nameSize: number }): Node {
   const { vm } = k;
   const customer = vm.customer
-    ? { stack: [k.text(vm.labels.billTo, { bold: true, fontSize: 9 }), k.text(vm.customer.name, { bold: true, fontSize: opts.nameSize }), ...(vm.customer.idLine ? [k.text(vm.customer.idLine)] : []), ...(vm.customer.address ? [k.text(vm.customer.address)] : [])] }
+    ? { stack: [k.text(vm.labels.billTo, { bold: true, fontSize: 9 }), k.text(vm.customer.name, { bold: true, fontSize: opts.nameSize }), ...(vm.customer.attn ? [k.text(vm.customer.attn)] : []), ...(vm.customer.idLine ? [k.text(vm.customer.idLine)] : []), ...(vm.customer.address ? [k.text(vm.customer.address)] : [])] }
     : { text: '' };
   const meta = { stack: vm.meta.map((m) => k.pair(m.label, m.value, { margin: [0, 1, 0, 1] })) };
   const box = (n: Node) => (opts.boxed ? { table: { widths: ['*'], body: [[{ ...n, ...cell(8) }]] }, layout: { hLineColor: () => vm.ink, vLineColor: () => vm.ink, hLineWidth: () => 1, vLineWidth: () => 1 } } : n);
@@ -150,8 +150,8 @@ const MODERN: StyleDefinition = {
   },
 };
 
-function partiesStack(k: Kit, heading: string, party: { name: string; idLine: string | null; address: string | null }): Node {
-  return { stack: [k.text(heading, { fontSize: 8, bold: true }), k.text(party.name, { bold: true, fontSize: 12 }), ...(party.idLine ? [k.text(party.idLine)] : []), ...(party.address ? [k.text(party.address)] : [])], margin: [0, 4, 0, 8] };
+function partiesStack(k: Kit, heading: string, party: { name: string; attn?: string | null; idLine: string | null; address: string | null }): Node {
+  return { stack: [k.text(heading, { fontSize: 8, bold: true }), k.text(party.name, { bold: true, fontSize: 12 }), ...(party.attn ? [k.text(party.attn)] : []), ...(party.idLine ? [k.text(party.idLine)] : []), ...(party.address ? [k.text(party.address)] : [])], margin: [0, 4, 0, 8] };
 }
 
 const MINIMAL: StyleDefinition = {

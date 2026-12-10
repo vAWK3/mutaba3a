@@ -311,7 +311,7 @@ async function fillEveryNullableField(store: MemoryLedgerStore, org: string, use
   await store.integrations.disconnect(integration.id, LATER);
 
   // custs, projs: with every contact field and a VAT treatment, then archived
-  const archivedClient = await store.customers.create({ organizationId: org, name: 'Old client', email: 'old@client.ps', phone: '+970590000000', notes: 'Moved away', vatTreatment: 'STANDARD_RATED', taxId: '516123452', address: '5 Herzl St, Haifa' }, AT);
+  const archivedClient = await store.customers.create({ organizationId: org, name: 'Old client', email: 'old@client.ps', phone: '+970590000000', notes: 'Moved away', vatTreatment: 'STANDARD_RATED', taxId: '516123452', address: '5 Herzl St, Haifa', kind: 'BUSINESS', contactName: 'Dana Levi' }, AT);
   // MUT-660: a documents preference, so the fingerprint sees the field with a value.
   await store.customers.update(org, archivedClient.id, archivedClient.version, { documentsPreference: 'NO_DOCUMENT' }, AT);
   const archivedMatter = await store.projects.create({ organizationId: org, customerId: archivedClient.id, name: 'Old matter', currency: 'ILS', vatTreatment: 'STANDARD_RATED' }, AT);

@@ -215,7 +215,7 @@ export async function buildMe(
   // D1): likewise one owners read for every profile the caller owns; the two are independent, so they run together.
   const ownedIds = loaded.filter(({ organization, membership }) => ownsProfile(organization, user.id, membership.role)).map(({ organization }) => organization.id);
   // MUT-646: which profiles have an issuer logo, one read for all of them (hasLogo on each profile).
-  const [billingRead, ownerEntries, logoIds, ownerInviteRows, taxStates] = await Promise.all([
+  const [billingRead, ownerEntries, logoIds, ownerInviteRows, taxStates, offerSendIds] = await Promise.all([
     billingAt ? entitlementsWithFactsFor(store, loaded, billingAt, user.id) : null,
     store.memberships.listOwnersOf(ownedIds),
     store.issuing.logoOrganizationIds(loaded.map(({ organization }) => organization.id)),
@@ -223,6 +223,8 @@ export async function buildMe(
     ownerInvitesOn ? store.ownerInvites.listFor(ownedIds) : null,
     // MUT-1406: one read of the business profiles' tax identity stamps.
     clientIdentityOn ? store.taxIdentities.statesOf(loaded.filter(({ organization }) => isBusinessProfile(organization)).map(({ organization }) => organization.id)) : null,
+    // MUT-1621: one read of the profiles' "offer to email after issuing" settings, only while DOCUMENT_SEND is on.
+    documentSendOn ? store.issuing.offerSendOrganizationIds(loaded.map(({ organization }) => organization.id)) : null,
   ]);
   const invites = ownerInviteRows ? { rows: ownerInviteRows, at: billingAt ?? new Date() } : null;
   const entitlements = billingRead?.entitlements ?? null;
@@ -244,6 +246,7 @@ export async function buildMe(
       billing: entitlement ? serializeEntitlement(entitlement) : null,
       ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
       ...(businessDetailsOn ? { customersPayByTransfer: customersPayByTransferOf(organization) } : {}),
+      ...(offerSendIds ? { offerSendAfterIssue: offerSendIds.has(organization.id) } : {}),
     };
   });
   // MUT-120: the personal membership is created in the same instant as the firm's, so membership order alone ties on a

@@ -23472,6 +23472,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/d/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A short link in a document text: redirects to the document link
+         * @description MUT-1436. Public. 302 to the signed `/v1/document-links/...` path while the link is live; an unknown, forged or expired token is 404. Additive since 1.356.0-mut1436.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description To the document link */
+                302: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issuing/external-invoices/read": {
         parameters: {
             query?: never;
@@ -34503,7 +34551,102 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Say what kind of document a To-review receipt is (optimistic, If-Match)
+         * @description MUT-1421: `documentKind` as the person says it; `documentKindSource` becomes PERSON and a later read never overwrites it. To-review receipts only: 409 CONFLICT RECEIPT_ALREADY_FILED once filed. A change that keeps the direction (receipt, bill, tax invoice) is this field edit; one that flips it is POST /v1/review/{id}/route.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    receiptId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetReceiptDocumentKindRequest"];
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseReceipt"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No attachments bucket is configured for this deployment */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/receipts/{receiptId}/download": {
@@ -47880,6 +48023,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sms/dlr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SMS provider webhook: a document text was delivered or failed
+         * @description MUT-1436. Called by the SMS provider only. The raw body is verified against `x-sms-signature` (hex HMAC-SHA256 under the endpoint secret); anything else is 401 and nothing is stored. `{ id, status }`: `delivered` marks the document copy DELIVERED; `failed`, `undelivered`, `rejected` and `expired` mark it BOUNCED; every other status is acknowledged and ignored. Additive since 1.356.0-mut1436.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Applied, or acknowledged and ignored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmsDlrResponse"];
+                    };
+                };
+                /** @description INVALID_WEBHOOK_SIGNATURE */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SMS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/oauth/requests/{requestId}": {
         parameters: {
             query?: never;
@@ -52606,6 +52815,7 @@ export interface components {
             issuesInvoicesElsewhere: boolean;
             billTermDays: number;
             customersPayByTransfer?: boolean | null;
+            offerSendAfterIssue?: boolean;
             taxIdentityState?: components["schemas"]["TaxIdentityState"];
             billing?: {
                 /** @enum {string} */
@@ -56110,6 +56320,8 @@ export interface components {
             taxId: string | null;
             address: string | null;
             documentsPreference: components["schemas"]["DocumentsPreference"];
+            kind: components["schemas"]["CustomerKind"];
+            contactName: string | null;
             status: components["schemas"]["EntityStatus"];
             /** Format: date-time */
             archivedAt: string | null;
@@ -56126,6 +56338,8 @@ export interface components {
          */
         DocumentsPreference: "TAX_INVOICE_FIRST" | "PAYMENT_REQUEST_FIRST" | "ON_PAYMENT" | "NO_DOCUMENT" | null;
         /** @enum {string} */
+        CustomerKind: "PERSON" | "BUSINESS";
+        /** @enum {string} */
         EntityStatus: "ACTIVE" | "ARCHIVED";
         ExternalReference: {
             provider: components["schemas"]["Provider"];
@@ -56140,6 +56354,8 @@ export interface components {
             vatTreatment?: components["schemas"]["VatTreatment"];
             taxId?: string;
             address?: string;
+            kind?: components["schemas"]["CustomerKind"];
+            contactName?: string;
             externalReference?: components["schemas"]["ExternalReference"];
         };
         CustomerPage: {
@@ -56156,6 +56372,8 @@ export interface components {
             taxId?: string | null;
             address?: string | null;
             documentsPreference?: components["schemas"]["DocumentsPreference"];
+            kind?: components["schemas"]["CustomerKind"];
+            contactName?: string | null;
         };
         CustomerBalances: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -57314,6 +57532,12 @@ export interface components {
              * @enum {string}
              */
             source: "upload" | "email";
+            documentKind: components["schemas"]["ReceiptDocumentKind"];
+            /**
+             * @description MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read.
+             * @enum {string|null}
+             */
+            documentKindSource: "READER" | "PERSON" | null;
             reading: components["schemas"]["ReceiptReading"];
         };
         ReceiptSuggestion: {
@@ -57405,6 +57629,14 @@ export interface components {
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
                 confidence: number;
             };
+            /** @description MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing. */
+            documentKind?: {
+                /** @enum {string} */
+                value: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP";
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
+                confidence: number;
+            };
         } | null;
         /** @description What approval wrote into the expense, in minor units like the suggestion */
         ApprovedReceiptFields: {
@@ -57416,6 +57648,11 @@ export interface components {
             /** Format: uuid */
             categoryId: string | null;
         } | null;
+        /**
+         * @description MUT-1421: what kind of document it is, from its title (the reader) or as a person set it; null = not read (no chip). Since 1.352.0-mut1421.
+         * @enum {string|null}
+         */
+        ReceiptDocumentKind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "OTHER" | null;
         /**
          * @description MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).
          * @enum {string|null}
@@ -57955,6 +58192,8 @@ export interface components {
             /** @description MUT-648: offer to issue a document after saving income */
             offerAfterSave: boolean;
             defaultDocumentsPreference: components["schemas"]["DocumentsPreference"] & unknown;
+            /** @description MUT-1621: after issuing, clients open the Send drawer (off by default; honoured by clients only while DOCUMENT_SEND is on) */
+            offerSendAfterIssue: boolean;
             version: number;
         };
         /**
@@ -58000,6 +58239,8 @@ export interface components {
             /** @description MUT-648: after saving an Owed or a Received, offer to issue its document (unchanged when omitted) */
             offerAfterSave?: boolean;
             defaultDocumentsPreference?: components["schemas"]["DocumentsPreference"] & unknown;
+            /** @description MUT-1621: after issuing, clients offer the Send drawer (unchanged when omitted) */
+            offerSendAfterIssue?: boolean;
         };
         /** @enum {string} */
         DocumentLanguage: "ar" | "he" | "en";
@@ -58357,14 +58598,14 @@ export interface components {
              */
             at: string | null;
             /**
-             * @description EMAIL: sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT
+             * @description EMAIL or SMS (MUT-1436): sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT
              * @enum {string|null}
              */
-            channel: "EMAIL" | "SHARE" | null;
+            channel: "EMAIL" | "SMS" | "SHARE" | null;
             /** @description The address MTB3A sent it to; null for a share and when NOT_SENT */
             to: string | null;
             /**
-             * @description MUT-1435: what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435.
+             * @description MUT-1435 (MUT-1436: also the SMS provider): what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435.
              * @enum {string|null}
              */
             emailState: "SENT" | "DELIVERED" | "BOUNCED" | "FAILED" | null;
@@ -58515,6 +58756,15 @@ export interface components {
             to: string;
             consent?: components["schemas"]["InlineConsent"];
             /** @description Store the address on the document's customer when it has none; never overwrites. */
+            saveToCustomer?: boolean;
+        } | {
+            /** @enum {string} */
+            channel: "SMS";
+            to: {
+                phone: string;
+            };
+            consent?: components["schemas"]["InlineConsent"];
+            /** @description Store the number on the document's customer when it has none; never overwrites. */
             saveToCustomer?: boolean;
         };
         ExternalInvoiceReading: {
@@ -58713,10 +58963,10 @@ export interface components {
         };
         PlanLimitDetails: {
             /**
-             * @description MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.
+             * @description MUT-1436: `documentSms` (monthly; documents sent by SMS) additive since 1.356.0-mut1436. MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.
              * @enum {string}
              */
-            limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority" | "members" | "accountantMessages" | "employees";
+            limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority" | "members" | "accountantMessages" | "documentSms" | "employees";
             plan: string;
             /** @enum {string|null} */
             nextPlan: "solo" | "business" | "firm" | null;
@@ -59068,6 +59318,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
             };
+            documentKind: components["schemas"]["ReceiptDocumentKind"] & unknown;
             /** @description The record's version, the If-Match of route and confirm. */
             version: number;
         };
@@ -59438,7 +59689,7 @@ export interface components {
         };
         PlanNotice: {
             /** @enum {string} */
-            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
             from: number;
             to: number;
             /** @enum {string} */
@@ -59485,6 +59736,8 @@ export interface components {
             emailReceiptsPerMonth?: number;
             /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
             accountantMessagesPerMonth?: number;
+            /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436. */
+            documentSmsPerMonth?: number;
             /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
             members?: number;
             /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
@@ -59562,6 +59815,8 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436. */
+                    documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
@@ -59767,6 +60022,7 @@ export interface components {
                 aiReadsPerMonth?: number;
                 emailReceiptsPerMonth?: number;
                 accountantMessagesPerMonth?: number;
+                documentSmsPerMonth?: number;
                 members?: number;
                 employees?: number;
             };
@@ -59789,6 +60045,7 @@ export interface components {
                 aiReadsPerMonth?: number;
                 emailReceiptsPerMonth?: number;
                 accountantMessagesPerMonth?: number;
+                documentSmsPerMonth?: number;
                 members?: number;
                 employees?: number;
             };
@@ -59874,7 +60131,7 @@ export interface components {
                 /** @description Announced changes, soonest first. A decrease lists here until the first of next month. */
                 scheduled: {
                     /** @enum {string} */
-                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                     value: number;
                     /** Format: date-time */
                     effectiveFrom: string;
@@ -61051,6 +61308,9 @@ export interface components {
              */
             mimeType?: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
         };
+        SetReceiptDocumentKindRequest: {
+            documentKind: components["schemas"]["ReceiptDocumentKind"];
+        };
         ApproveReceiptResponse: {
             expense: components["schemas"]["Expense"];
             receipt: components["schemas"]["ExpenseReceipt"];
@@ -61914,7 +62174,7 @@ export interface components {
         };
         UsageMeterView: {
             /** @enum {string} */
-            meter: "documents" | "scans" | "ai_reads" | "email_receipts" | "acct_messages";
+            meter: "documents" | "scans" | "ai_reads" | "email_receipts" | "acct_messages" | "doc_sms";
             used: number;
             limit: number | null;
             /** @enum {string} */
@@ -62519,7 +62779,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -62530,7 +62790,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -62552,7 +62812,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -62577,7 +62837,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -62588,7 +62848,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -62615,6 +62875,8 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436. */
+                    documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
@@ -62631,6 +62893,8 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436. */
+                    documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
@@ -62647,6 +62911,8 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436. */
+                    documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
@@ -62663,6 +62929,8 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436. */
+                    documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
@@ -63848,6 +64116,12 @@ export interface components {
             received: true;
             /** @enum {string} */
             result: "suppressed" | "ignored";
+        };
+        SmsDlrResponse: {
+            /** @enum {boolean} */
+            received: true;
+            /** @enum {string} */
+            result: "applied" | "ignored";
         };
         OAuthAuthorizationRequest: {
             /** Format: uuid */

@@ -5,6 +5,7 @@ import type { ReviewItem } from '../../api/client';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { minorStringToDecimal } from '../../format/minor';
+import { DocumentKindChip } from './DocumentKindChip';
 import { actionOf, chipOf, isConfirmable, reviewPathOf } from '../../data/reviewRows';
 import type { Currency } from '../../api/client';
 
@@ -23,6 +24,7 @@ export function ReviewRow({
   onRoute,
   onFile,
   onOpened,
+  onKind,
 }: {
   profileId: string;
   item: ReviewItem;
@@ -33,6 +35,7 @@ export function ReviewRow({
   onRoute: (direction: 'IN' | 'OUT') => void;
   onFile: () => void;
   onOpened: () => void;
+  onKind: (next: NonNullable<ReviewItem['documentKind']>) => void;
 }) {
   const { t, language } = useLanguage();
   const action = actionOf(item);
@@ -57,7 +60,10 @@ export function ReviewRow({
         <span className="hp-review-sub">{sub}</span>
       </div>
       <div className="hp-review-amount">{amount ? <bdi>{amount}</bdi> : null}</div>
-      <div className="hp-review-state">{chip && <span className={`hp-review-chip hp-review-chip-${chip}`}>{t(`hosted.review.chip.${chip}`)}</span>}</div>
+      <div className="hp-review-state">
+        {item.documentKind && item.opens.kind === 'RECEIPT' && <DocumentKindChip kind={item.documentKind} disabled={busy} onChange={onKind} />}
+        {chip && <span className={`hp-review-chip hp-review-chip-${chip}`}>{t(`hosted.review.chip.${chip}`)}</span>}
+      </div>
       <div className="hp-review-act">
         {action === 'confirm' && (
           <Button size="sm" onClick={onConfirm} disabled={busy}>
