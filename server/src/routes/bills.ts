@@ -145,13 +145,18 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization, today } = businessAuth(c);
       const q = c.req.valid('query');
       if (q.dueOnOrBefore) assertIsoDate(q.dueOnOrBefore, 'dueOnOrBefore');
+      if (q.from) assertIsoDate(q.from, 'from');
+      if (q.to) assertIsoDate(q.to, 'to');
+      if (q.from && q.to && q.from > q.to) throw validationError('END_BEFORE_START', 'The range ends before it starts', { field: 'to' });
+      const dueTo = q.to ?? q.dueOnOrBefore;
       const page = await store.bills.list(
         organization.id,
         {
           ...(q.status ? { status: q.status } : {}),
           ...(q.vendorId ? { vendorId: q.vendorId } : {}),
           ...(q.currency ? { currency: q.currency } : {}),
-          ...(q.dueOnOrBefore ? { dueOnOrBefore: q.dueOnOrBefore } : {}),
+          ...(q.from ? { dueFrom: q.from } : {}),
+          ...(dueTo ? { dueOnOrBefore: dueTo } : {}),
           ...(q.overdue === 'true' ? { overdueAsOf: today } : {}),
         },
         { limit: q.limit, cursor: q.cursor ? decodeBillCursor(q.cursor) : null },

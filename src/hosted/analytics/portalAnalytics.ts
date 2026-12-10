@@ -26,7 +26,9 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
-export type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | BusinessDetailsEvent;
+/** MUT-1491 (contract 2.65.0, epic MUT-1402): To review. Counts and closed lists only; never an amount, a name or file text. */
+export type ReviewEvent = 'review_opened' | 'review_item_opened' | 'review_item_confirmed' | 'review_item_rerouted' | 'review_item_dismissed' | 'review_undo';
+export type PortalEvent = ReviewEvent | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | 'document_sent' | BusinessDetailsEvent;
 
 /** MUT-1062 (contract 2.39.0, epic MUT-1055): the books check on the portal. Never an amount, a vendor, a document number or a hash. */
 /**
@@ -40,11 +42,13 @@ export function trackReceipts(event: ReceiptsLibraryEvent, properties: Record<st
   void trackPortal(event, properties);
 }
 /** MUT-1578 (contract 2.66.0, plan mut-1580-1578): the (i) on "I issue my invoices in another program", the transfer question answered or put off, and the printed account moved. Never a bank or a digit. */
-export type BusinessDetailsEvent = 'issues_elsewhere_info_opened' | 'business_details_answered' | 'payment_account_print_mark_moved';
+export type BusinessDetailsEvent = 'issues_elsewhere_info_opened' | 'business_details_answered' | 'payment_account_print_mark_moved' | 'issue_document_transfer';
 /** MUT-1409 (epic MUT-1400, contract 2.57.0): the business type answered at setup, from the Home prompt or in Business details, or put off. Never a number or a name. */
 export type TaxIdentityEvent = 'tax_identity_answered' | 'tax_identity_later';
 /** MUT-1408 (contract 2.58.0): the desk or the Who step's search found a client. Which field matched, never the query. */
 export type ClientSearchEvent = 'client_search_used';
+/** MUT-1412 (contract 2.69.0): the accountant's client drawer and Full details (clientIdentityAnalytics.ts). */
+export type ClientIdentityEvent = 'client_drawer_opened' | 'client_details_opened' | 'client_number_set' | 'tax_identity_edited' | 'value_copied';
 export function trackClientSearch(matchedField: string, place: 'desk' | 'who'): void {
   void trackPortal('client_search_used', { matched_field: matchedField, place });
 }

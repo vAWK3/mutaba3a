@@ -5931,7 +5931,7 @@ export interface ExpenseRepository {
    * By month (the statement's month, else the month of the expense's date; newest first), then date (newest first),
    * then id. A receipt attached or matched later takes the row off by this query alone.
    */
-  needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }, rule?: NeedsReceiptRule): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
+  needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }, rule?: NeedsReceiptRule, filter?: NeedsReceiptFilter): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
   /** MUT-1402: the same rows `needsReceipt` lists, counted per currency over all of them, not one page: most first, ties by currency code. */
   needsReceiptCounts(organizationId: string, rule?: NeedsReceiptRule): Promise<Array<{ currency: string; count: number }>>;
   /**
@@ -5953,6 +5953,13 @@ export interface ExpenseRepository {
 export interface NeedsReceiptRule {
   /** Entered at or after this instant (NEEDS_RECEIPT_SINCE); null or absent = none. */
   directSince: Date | null;
+}
+
+/** MUT-1486: narrows the listed page only (never the counts, which stay the profile's totals): this supplier, the expense's own date between `from` and `to` inclusive. */
+export interface NeedsReceiptFilter {
+  vendorId?: string;
+  from?: IsoDate;
+  to?: IsoDate;
 }
 
 /** MUT-1135: where a Needs receipt page ends. */
@@ -7459,7 +7466,21 @@ export interface SendCopyInput {
   /** Written with the copy when the contact has no GIVEN consent yet. */
   consent: DigitalConsentInput | null;
 }
-export type SendCopyResult = { kind: 'recorded'; copyIndex: number; consentId: string } | { kind: 'consent_required' };
+/** `replayed`: the same request key came again, so this copy already existed. */
+export type SendCopyResult = { kind: 'recorded'; copyIndex: number; consentId: string; replayed: boolean } | { kind: 'consent_required' };
+
+/** MUT-1435: where an emailed SEND copy stands. SENT = the provider accepted it; DELIVERED and BOUNCED come from its webhook. */
+export type DeliveryRowState = 'PENDING' | 'SENT' | 'DELIVERED' | 'BOUNCED' | 'FAILED';
+export interface IssuedDeliveryRecord {
+  documentId: string;
+  copyIndex: number;
+  organizationId: string;
+  state: DeliveryRowState;
+  providerMessageId: string | null;
+  /** How many times it was sent; a retry after FAILED sends again. */
+  attempts: number;
+  updatedAt: Date;
+}
 
 export interface IssuedDocumentRecord {
   id: string;
@@ -7759,6 +7780,15 @@ export interface IssuingRepository {
    * `consent_required` records nothing; null for an unknown document.
    */
   recordSend(organizationId: string, documentId: string, send: SendCopyInput, at: Date): Promise<SendCopyResult | null>;
+  /** MUT-1435: the delivery row of a SEND copy, or null. */
+  deliveryOf(organizationId: string, documentId: string, copyIndex: number): Promise<IssuedDeliveryRecord | null>;
+  /** MUT-1435: writes a SEND copy's delivery state (creates the row, or updates it; `retry` counts one more attempt). */
+  saveDelivery(organizationId: string, documentId: string, copyIndex: number, patch: { state: DeliveryRowState; providerMessageId?: string | null; retry?: boolean }, at: Date): Promise<IssuedDeliveryRecord>;
+  /**
+   * MUT-1435: the provider's webhook (matched by the message id we stored). BOUNCED always wins; DELIVERED only moves a send
+   * that is still PENDING or SENT. False when no row carries that id.
+   */
+  applyDeliveryEvent(providerMessageId: string, state: 'DELIVERED' | 'BOUNCED', at: Date): Promise<boolean>;
   /** MUT-1184: records a consent row; the same request key replays the first one. */
   recordConsent(organizationId: string, input: DigitalConsentInput, at: Date): Promise<{ record: DigitalConsentRecord; replayed: boolean }>;
   /** MUT-1184: a contact's latest consent row, or null. */
@@ -8368,6 +8398,8 @@ export interface BillFilter {
   status?: BillStatus;
   vendorId?: string;
   currency?: string;
+  /** Due on or after this day (MUT-1486). */
+  dueFrom?: IsoDate;
   /** Due on or before this day. */
   dueOnOrBefore?: IsoDate;
   /** OPEN and due before this day (overdue as of it). */

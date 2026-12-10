@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.347.0-mut1489
+  version: 1.351.0-mut1486
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2766,6 +2766,8 @@ components:
                   nullable: true
                 businessType:
                   $ref: "#/components/schemas/BusinessType"
+                activity:
+                  $ref: "#/components/schemas/ProfileActivity"
                 companyNumber:
                   type: string
                   nullable: true
@@ -2782,6 +2784,7 @@ components:
                     enum:
                       - businessType
                       - incomeTaxTrack
+                      - activity
                       - legalName
                       - companyNumber
                       - idNumber
@@ -2792,6 +2795,7 @@ components:
                 - legalName
                 - tradeName
                 - businessType
+                - activity
                 - companyNumber
                 - idLast4
                 - withholdingFileNumber
@@ -2856,6 +2860,11 @@ components:
         - PARTNERSHIP
         - NONPROFIT
         - null
+    ProfileActivity:
+      type: string
+      enum:
+        - SERVICES
+        - LIBERAL_PROFESSION
     ClientContact:
       type: object
       properties:
@@ -9252,6 +9261,32 @@ components:
         - notes
         - version
         - statementMonth
+    VatPeriodNow:
+      type: object
+      properties:
+        period:
+          type: object
+          nullable: true
+          properties:
+            periodKey:
+              type: string
+            kind:
+              type: string
+              enum:
+                - MONTHLY
+                - BIMONTHLY
+                - YEARLY
+            startDate:
+              type: string
+            endDate:
+              type: string
+          required:
+            - periodKey
+            - kind
+            - startDate
+            - endDate
+      required:
+        - period
     ReceiptWaivedResponse:
       type: object
       properties:
@@ -15359,13 +15394,21 @@ components:
             paymentAccountId:
               type: string
               format: uuid
-              description: A live BANK account of the profile.
+              description: "A live BANK account of the profile. Left out: `details` name the account for this document alone (MUT-1620)."
             iban:
               type: boolean
               description: "Print the IBAN too. Omitted: yes on an English document, when the account has one."
             details:
               type: object
               properties:
+                bankCode:
+                  type: string
+                  nullable: true
+                  maxLength: 8
+                bankName:
+                  type: string
+                  nullable: true
+                  maxLength: 200
                 branchCode:
                   type: string
                   nullable: true
@@ -15382,10 +15425,8 @@ components:
                   type: string
                   nullable: true
                   maxLength: 50
-              description: "For an account that is not the one printed on invoices: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. The number must end with the account's last 4 digits."
-          required:
-            - paymentAccountId
-          description: "MUT-1607 (ADR-488, BUSINESS_DETAILS; 422 VALIDATION_FAILED reason FEATURE_OFF while off): the account this tax invoice or payment request asks to be paid into. Omitted: the profile's printed account when its customers pay by transfer (older clients land here); null: none. Frozen on the document at issue (`issuer.transfer`). 422 reason TRANSFER_ACCOUNT_INVALID (not a live bank account of the profile, or no details), TRANSFER_DETAILS_REQUIRED, DETAILS_NOT_NEEDED, TRANSFER_NOT_FOR_TYPE (any other type, receipts included), and the bank-detail checks (BANK_DETAILS_INVALID, IBAN_INVALID, IBAN_MISMATCH, TAIL_MISMATCH, never echoing a value). Since 1.345.0-mut1607."
+              description: "For an account that is not the one printed on invoices, or for no saved account: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. With `paymentAccountId` the number must end with that account's last 4 digits and a bank named here must be the account's; without it a bank (`bankCode` or `bankName`) and the account number are required. Never saved, logged or audited. Since 1.350.0-mut1416."
+          description: "MUT-1607 (ADR-488, BUSINESS_DETAILS; 422 VALIDATION_FAILED reason FEATURE_OFF while off): the account this tax invoice or payment request asks to be paid into. Omitted: the profile's printed account when its customers pay by transfer (older clients land here); null: none. Frozen on the document at issue (`issuer.transfer`). 422 reason TRANSFER_ACCOUNT_INVALID (not a live bank account of the profile, or no details), TRANSFER_DETAILS_REQUIRED, DETAILS_NOT_NEEDED, TRANSFER_NOT_FOR_TYPE (any other type, receipts included), and the bank-detail checks (BANK_DETAILS_INVALID, IBAN_INVALID, IBAN_MISMATCH, TAIL_MISMATCH, never echoing a value). MUT-1620: `details` alone (no saved account) types one invoice's account. Since 1.345.0-mut1607."
         withoutAllocation:
           type: object
           properties:
@@ -15586,11 +15627,22 @@ components:
           type: string
           nullable: true
           description: The address MTB3A sent it to; null for a share and when NOT_SENT
+        emailState:
+          type: string
+          nullable: true
+          enum:
+            - SENT
+            - DELIVERED
+            - BOUNCED
+            - FAILED
+            - null
+          description: "MUT-1435: what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435."
       required:
         - state
         - at
         - channel
         - to
+        - emailState
     IssuedDocumentBase:
       type: object
       properties:
@@ -15903,6 +15955,53 @@ components:
         - method
         - wordingVersion
         - source
+      additionalProperties: false
+    SentIssuedDocument:
+      type: object
+      properties:
+        copyIndex:
+          type: integer
+        to:
+          type: string
+        deliveryState:
+          type: string
+          enum:
+            - PENDING
+            - SENT
+            - DELIVERED
+            - BOUNCED
+          description: "SENT: the mail provider accepted it. DELIVERED and BOUNCED follow from its webhook."
+        sentAt:
+          type: string
+          format: date-time
+        linkExpiresAt:
+          type: string
+          format: date-time
+      required:
+        - copyIndex
+        - to
+        - deliveryState
+        - sentAt
+        - linkExpiresAt
+    SendIssuedDocumentRequest:
+      type: object
+      properties:
+        channel:
+          type: string
+          enum:
+            - EMAIL
+        to:
+          type: string
+          minLength: 3
+          maxLength: 254
+        consent:
+          $ref: "#/components/schemas/InlineConsent"
+        saveToCustomer:
+          type: boolean
+          description: Store the address on the document's customer when it has none; never overwrites.
+      required:
+        - channel
+        - to
       additionalProperties: false
     ExternalInvoiceReading:
       type: object
@@ -21207,6 +21306,107 @@ components:
         - items
         - notAdded
         - heldUntil
+    ReviewRouteRequest:
+      type: object
+      properties:
+        direction:
+          type: string
+          enum:
+            - IN
+            - OUT
+          description: Money in or money out. A receipt to IN becomes an invoice copy; an invoice copy to OUT becomes a receipt.
+        kind:
+          allOf:
+            - $ref: "#/components/schemas/ReviewKind"
+            - description: RECEIPT (money out) or INVOICE_COPY (money in) imply the direction; any other kind answers 409 KIND_NOT_SUPPORTED until MUT-1421.
+        profileId:
+          type: string
+          format: uuid
+          description: Another profile of the caller's. Not together with direction or kind.
+      additionalProperties: false
+    ReviewConfirmResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewConfirmResult"
+        confirmed:
+          type: integer
+          minimum: 0
+      required:
+        - results
+        - confirmed
+    ReviewConfirmResult:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+            - confirmed
+            - refused
+        reason:
+          type: string
+          nullable: true
+          enum:
+            - NOT_FOUND
+            - REVIEW_ITEM_CHANGED
+            - REVIEW_ITEM_INCOMPLETE
+            - REVIEW_ITEM_OPENS_ONLY
+            - REVIEW_ITEM_REFUSED
+            - null
+          description: "REVIEW_ITEM_INCOMPLETE: `details.missing` lists what the row lacks. REVIEW_ITEM_OPENS_ONLY: statements, batches and copies that need a person's choice open their own review. REVIEW_ITEM_REFUSED: the source's own approval refused (`details.code`)."
+        entry:
+          type: object
+          nullable: true
+          properties:
+            kind:
+              type: string
+              enum:
+                - EXPENSE
+                - OWED
+                - RECEIVED
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+          description: What the item became.
+        details:
+          type: object
+          additionalProperties:
+            nullable: true
+      required:
+        - id
+        - status
+        - reason
+        - entry
+    ReviewConfirmRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                pattern: ^[a-z]+:[0-9a-f-]{36}$/i
+              version:
+                type: integer
+                minimum: 0
+                exclusiveMinimum: true
+            required:
+              - id
+              - version
+          minItems: 1
+          maxItems: 50
+      required:
+        - items
+      additionalProperties: false
     BusinessLookup:
       type: object
       properties:
@@ -31190,6 +31390,8 @@ components:
           allOf:
             - $ref: "#/components/schemas/IncomeTaxTrack"
             - nullable: true
+        activity:
+          $ref: "#/components/schemas/ProfileActivity"
         companyNumber:
           type: string
           nullable: true
@@ -31250,6 +31452,7 @@ components:
         - tradeName
         - businessType
         - incomeTaxTrack
+        - activity
         - companyNumber
         - idNumber
         - withholdingFileNumber
@@ -31265,6 +31468,7 @@ components:
       enum:
         - businessType
         - incomeTaxTrack
+        - activity
         - legalName
         - companyNumber
         - idNumber
@@ -31294,6 +31498,10 @@ components:
             - COMPANY
             - null
           description: A company’s is COMPANY (set for it); a nonprofit has none; others REGULAR or SMALL_BUSINESS.
+        activity:
+          allOf:
+            - $ref: "#/components/schemas/ProfileActivity"
+            - description: "MUT-1416: the line of business (Services, Liberal profession). Absent keeps it; it cannot be cleared. Changes no document set."
         companyNumber:
           type: string
           nullable: true
@@ -39993,6 +40201,28 @@ paths:
           required: false
           name: cursor
           in: query
+        - schema:
+            type: string
+            format: uuid
+            description: "MUT-1486: only this supplier's expenses. The counts stay the profile's totals."
+          required: false
+          description: "MUT-1486: only this supplier's expenses. The counts stay the profile's totals."
+          name: vendorId
+          in: query
+        - schema:
+            type: string
+            description: "MUT-1486: only expenses dated on or after this day (YYYY-MM-DD, inclusive)."
+          required: false
+          description: "MUT-1486: only expenses dated on or after this day (YYYY-MM-DD, inclusive)."
+          name: from
+          in: query
+        - schema:
+            type: string
+            description: "MUT-1486: only expenses dated on or before this day (YYYY-MM-DD, inclusive)."
+          required: false
+          description: "MUT-1486: only expenses dated on or before this day (YYYY-MM-DD, inclusive)."
+          name: to
+          in: query
       responses:
         "200":
           description: A page
@@ -40014,6 +40244,40 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expenses/vat-period:
+    get:
+      tags:
+        - Expenses
+      summary: The VAT period the profile files for now, for the Date filter's VAT period preset (MUT-1486)
+      description: "The period that holds today, by the profile's own rhythm: what its accountant or owner chose, else its business type's default (Israel: monthly, 2-monthly or yearly). `period` is null while the profile files no VAT (no rhythm, or none). Before the expenses routes, so `vat-period` is never read as an expense id. 403 ROLE_NOT_PERMITTED for a firm's submitter."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VatPeriodNow"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
           content:
             application/json:
               schema:
@@ -47431,6 +47695,154 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/send:
+    post:
+      tags:
+        - Issuing
+      summary: Send an issued document to a customer by email
+      description: "MUT-1435 (flag DOCUMENT_SEND). Records a SEND copy (the first copy ever produced is the original) covered by the address's digital-document consent (MUT-1184): none on record and none inline is 409 DIGITAL_CONSENT_REQUIRED, and nothing is recorded or sent. The mail is in the document's language, replies go to the issuer's address, the subject names the document and the business and never an amount, and it carries a signed link to the PDF that works for 30 days. A mail the provider did not take leaves the copy recorded as FAILED and answers 502 SEND_FAILED; the same Idempotency-Key sends again, and sends once when it already went out. `saveToCustomer` stores the address on the customer only when it has none. 60 sends an hour per profile. Owners and bookkeepers who may issue; accountants get 403. Metered as DOCUMENT_SENT_EMAIL (no cap). Additive since 1.347.0-mut1435."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendIssuedDocumentRequest"
+      responses:
+        "200":
+          description: Sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SentIssuedDocument"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: DIGITAL_CONSENT_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "502":
+          description: "SEND_FAILED: the mail provider did not take it; the copy is recorded as FAILED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: MAILER_NOT_CONFIGURED, or the signing outage as on the copy route
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/document-links/{organizationId}/{documentId}/{copyIndex}/{expires}/{signature}:
+    get:
+      tags:
+        - Issuing
+      summary: "A document a business sent: its PDF"
+      description: MUT-1435. Public; the signed path is the credential and works until its expiry (30 days from the send). An unknown, forged or expired link is 404. Additive since 1.347.0-mut1435.
+      security: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: organizationId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: integer
+            nullable: true
+            minimum: 0
+          required: false
+          name: copyIndex
+          in: path
+        - schema:
+            type: integer
+            nullable: true
+            minimum: 0
+          required: false
+          name: expires
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 64
+          required: true
+          name: signature
+          in: path
+      responses:
+        "200":
+          description: The PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/issuing/external-invoices/read:
     post:
       tags:
@@ -53199,6 +53611,136 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/review/{itemId}/route:
+    post:
+      tags:
+        - To review
+      summary: Change what a To-review item is, or which profile it is on, without uploading it again
+      description: "A receipt to IN becomes an invoice copy; an invoice copy to OUT becomes a receipt; either to another profile of yours. One change per request (422 ROUTE_ONE_CHANGE). The file is copied once inside the bucket, what was read and what you corrected travel, the old record leaves, and the scan is never counted again. If-Match is the item's `version`: 409 REVIEW_ITEM_CHANGED when it moved (`details.currentVersion`). A receipt to an invoice copy follows the invoice inbox's own gate (its refusals as they are); an invoice copy to OUT needs the receipts library. Statements, entries and batches cannot be routed (409 REVIEW_ITEM_NOT_ROUTABLE). Answers the new row."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[a-z]+:[0-9a-f-]{36}$/i
+          required: true
+          name: itemId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRouteRequest"
+      responses:
+        "200":
+          description: Routed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewItem"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/review/confirm:
+    post:
+      tags:
+        - To review
+      summary: Confirm clean To-review items together, each through its own approval
+      description: "At most 50 items `{id, version}`. Each is its own transaction and answers on its own: a receipt is approved into an expense from what it read; an invoice copy is approved the way its suggestion says (add, attach or settle) with no choice left to make. A row whose `missing` is not empty is refused REVIEW_ITEM_INCOMPLETE (`details.missing`); a stale version REVIEW_ITEM_CHANGED; statements, unsorted entries, batches and copies that need a choice REVIEW_ITEM_OPENS_ONLY. The same Idempotency-Key answers the same."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewConfirmRequest"
+      responses:
+        "200":
+          description: Per item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewConfirmResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/business-lookup:
     get:
       tags:
@@ -53385,6 +53927,22 @@ paths:
           required: false
           description: Bills due on or before this day (the phone's "due this week")
           name: dueOnOrBefore
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: "MUT-1486: bills due on or after this day (the Date filter, inclusive)."
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: "MUT-1486: bills due on or before this day (inclusive; the same as dueOnOrBefore, which wins when both are sent is not defined: send one)."
+          name: to
           in: query
         - schema:
             type: string

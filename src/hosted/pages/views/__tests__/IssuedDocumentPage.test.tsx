@@ -112,3 +112,43 @@ describe('IssuedDocumentPage with document_actions off', () => {
     expect(screen.queryByTestId('pdf-pages')).toBeNull();
   });
 });
+
+describe('Send from the document (MUT-1411)', () => {
+  const CUSTOMER = 'c1000000-0000-4000-8000-000000000001';
+  const NOT_SENT = { state: 'NOT_SENT', at: null, channel: null, to: null, emailState: null };
+  const sendable = (o: Record<string, unknown> = {}) => document({ customerId: CUSTOMER, delivery: NOT_SENT, settlement: 'OPEN', overdue: false, ...o });
+  const customer = { id: CUSTOMER, name: 'Acme Ltd', email: 'rami@example.com', phone: null, version: 1 };
+
+  it('with document_send on and nothing sent, the main button is Send and it opens the drawer prefilled', async () => {
+    const { user } = portal(['document_actions', 'document_send'], sendable(), {
+      [`GET /v1/customers/${CUSTOMER}`]: () => ok(customer),
+      'GET /v1/issuing/document-consents': () => ok({ contacts: [{ contactKind: 'EMAIL', contact: 'rami@example.com', current: { state: 'GIVEN' }, history: [] }] }),
+    });
+    const main = await screen.findByTestId('issued-main-action');
+    expect(main).toHaveTextContent('Send');
+    expect(screen.getByTestId('issued-delivery')).toHaveTextContent('Not sent');
+    await user.click(main);
+    expect(await screen.findByLabelText('To')).toHaveValue('rami@example.com');
+  });
+
+  it('without the document_send feature there is no Send and no Not sent row', async () => {
+    const { user } = portal(['document_actions'], sendable());
+    await screen.findByTestId('issued-main-action');
+    expect(screen.queryByTestId('issued-delivery')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(within(screen.getByRole('menu')).queryByRole('menuitem', { name: /^Send/ })).toBeNull();
+  });
+
+  it('a sent document offers Send again in Actions; its delivery reads Delivered, or Bounced', async () => {
+    const delivered = portal(['document_actions', 'document_send'], sendable({ delivery: { state: 'SENT', at: '2026-12-09T12:32:00Z', channel: 'EMAIL', to: 'rami@example.com', emailState: 'DELIVERED' } }));
+    expect(await screen.findByTestId('issued-delivery')).toHaveTextContent('Delivered');
+    await delivered.user.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Send again' })).toBeInTheDocument();
+  });
+
+  it('a bounced send reads Bounced', async () => {
+    portal(['document_actions', 'document_send'], sendable({ delivery: { ...NOT_SENT, emailState: 'BOUNCED' } }));
+    expect(await screen.findByTestId('issued-delivery')).toHaveTextContent('Bounced');
+  });
+});
+

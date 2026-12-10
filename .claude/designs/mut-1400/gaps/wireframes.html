@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1400 Gaps Refined</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Noto+Sans+Hebrew:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface-2:#F4F2FB;--line:#E6E2ED;--text:#392F4B;--muted:#564E68;--placeholder:#8C849C;
+  --accent:#795DBA;--accent-solid:#5E439E;--accent-text:#5E439E;--on-accent:#FDF8F0;--focus:#866EC5;
+  --lav:#E0D7FF;--lav-ink:#4D387E;--mint:#BAEBD4;--mint-ink:#00513E;--butter:#F6E8B3;--butter-ink:#67450A;--rose:#FFCED5;--rose-ink:#742B35;
+  --overlay:rgba(34,27,45,.32);--shadow:0 12px 40px rgba(57,47,75,.16);--thumb:#EDE7DA;--thumb-2:#E3DCCD;
+  --font:"IBM Plex Sans Arabic","Noto Sans Hebrew",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--text:#F4EEE4;--muted:#BAB3C8;--placeholder:#8F879E;
+    --accent:#BCA9F7;--accent-solid:#C8B7FF;--accent-text:#C8B7FF;--on-accent:#2B1F3F;--focus:#B39EF2;
+    --lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--butter:#57451E;--butter-ink:#F0DE99;--rose:#62313A;--rose-ink:#FFC2CB;
+    --overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);--thumb:#3A3247;--thumb-2:#443B53;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--text:#F4EEE4;--muted:#BAB3C8;--placeholder:#8F879E;
+  --accent:#BCA9F7;--accent-solid:#C8B7FF;--accent-text:#C8B7FF;--on-accent:#2B1F3F;--focus:#B39EF2;
+  --lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--butter:#57451E;--butter-ink:#F0DE99;--rose:#62313A;--rose-ink:#FFC2CB;
+  --overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);--thumb:#3A3247;--thumb-2:#443B53;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 var(--font);overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:1500px;margin:0 auto;padding:16px}
+.bar{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.bar h1{font-size:17px;margin:0 8px 0 0}
+.grp{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface);flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:6px 12px;min-height:36px}
+.seg button[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);font-weight:700}
+.seg-label{font-size:13px;color:var(--muted)}
+select.st{min-height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 8px;max-width:100%}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 20px;margin:16px 0}
+.thesis h2{margin:0 0 6px;font-size:20px}
+.thesis dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:8px 0 0;font-size:14px}
+.thesis dt{color:var(--muted)}
+.thesis dd{margin:0}
+.rec{display:inline-block;background:var(--mint);color:var(--mint-ink);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;margin-inline-start:8px}
+.note{font-size:13px;color:var(--muted)}
+h2.sec{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:24px 0 8px}
+.scroller{overflow-x:auto;padding-bottom:8px;max-width:100%}
+.frame{border:1px solid var(--line);border-radius:14px;background:var(--bg);position:relative;overflow:hidden;flex:0 0 auto}
+.desk{width:1280px;height:800px}
+.narrow{width:390px;height:780px;border-radius:20px}
+.phone{width:390px;height:844px;border-radius:44px;border:10px solid #1d1726}
+.frames{display:flex;gap:24px;align-items:flex-start}
+.cap{font-size:13px;color:var(--muted);margin:0 0 6px}
+/* portal chrome */
+.chrome{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 20px;border-bottom:1px solid var(--line)}
+.chip-prof{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-weight:500;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:#E89960;display:inline-block}
+.you{width:40px;height:40px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-weight:700;border:1px solid var(--line)}
+.main{padding:12px 28px;height:calc(100% - 61px);overflow:auto;position:relative}
+.back{color:var(--accent-text);font-size:14px;text-decoration:none}
+.ptitle{font-size:24px;font-weight:700;margin:2px 0 0}
+.ro{font-size:13px;color:var(--muted);margin:0 0 12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.btn{border:1px solid transparent;border-radius:12px;min-height:44px;padding:0 16px;font-weight:500;background:var(--accent-solid);color:var(--on-accent);transition:transform .12s}
+.btn:active{transform:scale(.97)}
+.btn.sec{background:var(--surface);color:var(--text);border-color:var(--line)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.ghost{background:transparent;color:var(--accent-text);border-color:transparent}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.busy::after{content:" …"}
+.segc{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
+.segc span,.segc button{padding:6px 14px;border-radius:9px;font-size:14px;border:0;background:transparent}
+.segc .on{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:700}
+.book{display:grid;grid-template-columns:260px 1fr;gap:24px;align-items:start}
+.side{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:14px;font-size:14px}
+.side h4{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:500}
+.side .check{display:flex;gap:8px;align-items:center;min-height:32px}
+.totals dl{display:grid;grid-template-columns:1fr auto;margin:0;gap:2px 8px}
+.totals dd{margin:0;font-family:var(--mono);direction:ltr;text-align:end}
+.count{font-size:14px;color:var(--muted);margin:8px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-align:start;padding:0;display:flex;flex-direction:column;transition:transform .12s, box-shadow .12s}
+.card:hover{box-shadow:var(--shadow)}
+.card:active{transform:scale(.98)}
+.card:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.thumb{aspect-ratio:4/5;background:repeating-linear-gradient(135deg,var(--thumb),var(--thumb) 10px,var(--thumb-2) 10px,var(--thumb-2) 20px);display:grid;place-items:center;color:var(--placeholder);font-size:12px;position:relative}
+.thumb .tag{position:absolute;inset-block-start:8px;inset-inline-start:8px}
+.tile{aspect-ratio:4/5;background:var(--surface-2);display:flex;flex-direction:column;justify-content:center;gap:4px;padding:14px}
+.tile .tt{font-weight:700;font-size:16px}
+.tile .tn{font-family:var(--mono);font-size:22px;direction:ltr;text-align:start;unicode-bidi:plaintext}
+.tile .tc{font-size:13px;color:var(--muted)}
+.fname{aspect-ratio:4/5;background:var(--surface-2);display:grid;place-items:center;text-align:center;padding:12px;font-family:var(--mono);font-size:12px;color:var(--muted);direction:ltr}
+.meta{padding:8px 10px 10px;font-size:13px;display:flex;flex-direction:column;gap:1px}
+.meta b{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.amt{font-family:var(--mono);direction:ltr;unicode-bidi:isolate}
+.mut{color:var(--muted)}
+.chip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:500;background:var(--butter);color:var(--butter-ink)}
+.chip.lav{background:var(--lav);color:var(--lav-ink)}
+.chip.mint{background:var(--mint);color:var(--mint-ink)}
+.chip.rose{background:var(--rose);color:var(--rose-ink)}
+.skel{background:var(--surface-2);border-radius:14px;aspect-ratio:4/6;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.5}}
+@media (prefers-reduced-motion: reduce){.skel{animation:none}.card,.btn{transition:none}}
+.empty{padding:48px 16px;text-align:center;color:var(--muted)}
+.ph{border:1px dashed var(--placeholder);border-radius:12px;padding:10px;color:var(--placeholder);font-size:12px;text-align:center}
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:4}
+.drawer{position:absolute;inset-block:0;inset-inline-end:0;width:520px;background:var(--surface);box-shadow:var(--shadow);z-index:5;display:flex;flex-direction:column}
+.dhead{display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dhead h3{margin:0;font-size:18px;flex:1}
+.dbody{flex:1;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.dfoot{border-top:1px solid var(--line);padding:12px 18px;display:flex;gap:8px;align-items:center}
+.x{border:0;background:transparent;font-size:20px;min-width:44px;min-height:44px;border-radius:10px}
+.preview{flex:1;min-height:360px;background:repeating-linear-gradient(135deg,var(--thumb),var(--thumb) 14px,var(--thumb-2) 14px,var(--thumb-2) 28px);border-radius:12px;display:grid;place-items:center;color:var(--placeholder);font-size:13px}
+.pdf{flex:1;min-height:360px;background:#fff;color:#333;border:1px solid var(--line);border-radius:12px;padding:24px;font-size:12px;display:flex;flex-direction:column;gap:6px}
+.pdf .l{height:8px;background:#e7e3ec;border-radius:4px}
+.step{display:flex;align-items:center;gap:8px;justify-content:space-between}
+/* B month headers */
+.month{position:sticky;top:0;background:var(--bg);padding:8px 0;font-weight:700;font-size:15px;z-index:1;display:flex;gap:8px;align-items:baseline}
+.grid6{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
+.viewer{position:absolute;inset:0;background:#16111d;color:#f4eee4;z-index:6;display:flex;flex-direction:column}
+.viewer .vhead{display:flex;align-items:center;gap:10px;padding:12px 18px}
+.viewer .vimg{flex:1;margin:0 80px;background:repeating-linear-gradient(135deg,#2a2335,#2a2335 14px,#332b40 14px,#332b40 28px);border-radius:8px;display:grid;place-items:center;color:#8f879e}
+.viewer .film{display:flex;gap:6px;padding:12px 18px;overflow:auto}
+.viewer .film span{flex:0 0 48px;height:60px;border-radius:6px;background:#2a2335;border:2px solid transparent}
+.viewer .film span.on{border-color:#C8B7FF}
+.viewer .vbtn{background:#2a2335;color:#f4eee4;border:0}
+/* C master-detail */
+.md{display:grid;grid-template-columns:360px 1fr;gap:16px;height:600px}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:auto}
+.li{display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);width:100%;border-inline:0;border-top:0;background:transparent;text-align:start}
+.li.on{background:var(--lav);color:var(--lav-ink)}
+.li .mini{width:40px;height:50px;border-radius:6px;background:var(--thumb);flex:0 0 auto;display:grid;place-items:center;font-size:10px;color:var(--placeholder)}
+.pane{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+/* narrow + phone */
+.nbody{position:absolute;inset:0;overflow:auto;padding:12px 16px 24px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sheet{position:absolute;inset-inline:0;inset-block-end:0;top:70px;background:var(--surface);border-radius:18px 18px 0 0;box-shadow:var(--shadow);z-index:5;display:flex;flex-direction:column}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:8px auto}
+.ph-notch{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;font-weight:700}
+.ph-body{position:absolute;inset:44px 0 0 0;overflow:auto;padding:0 16px 110px}
+.ph-bar{position:absolute;inset-inline:0;inset-block-end:0;padding:12px 16px 30px;border-top:1px solid var(--line);background:var(--bg);display:flex;gap:8px;z-index:3}
+.ph-bar .btn{flex:1}
+/* forms */
+.field{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.field label{color:var(--muted)}
+.in{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.in.err{border-color:var(--rose-ink)}
+.in.focus{outline:2px solid var(--focus)}
+.ltr{direction:ltr;unicode-bidi:isolate;font-family:var(--mono);font-size:14px}
+.ferr{color:var(--rose-ink);font-size:13px}
+.found{background:var(--mint);color:var(--mint-ink);border-radius:10px;padding:8px 10px;font-size:13px}
+.echip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 4px 2px 10px;background:var(--lav);color:var(--lav-ink);font-size:13px;min-height:30px}
+.echip.bad{background:var(--rose);color:var(--rose-ink)}
+.echip button{border:0;background:transparent;min-width:28px;min-height:28px;border-radius:50%}
+.consent{background:var(--butter);color:var(--butter-ink);border-radius:10px;padding:8px 10px;font-size:13px;display:flex;gap:8px;align-items:flex-start}
+.toggle{width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;flex:0 0 auto;border:0}
+.toggle::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:inset-inline-start .15s}
+.toggle.on{background:var(--accent-solid)}
+.toggle.on::after{inset-inline-start:21px}
+.setrow{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.cardc{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.cardc h3{margin:0;font-size:20px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;font-size:14px;margin:0}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0}
+.doc{max-width:720px}
+.status{display:flex;gap:8px;align-items:center;font-size:14px;padding:6px 0}
+.status.tint{background:var(--lav);border-radius:10px;padding:6px 10px}
+.ibar{position:absolute;inset-inline:0;inset-block-end:0;padding:12px 28px;border-top:1px solid var(--line);background:var(--surface);display:flex;justify-content:flex-end;gap:8px;z-index:2}
+.inline-send{background:var(--surface);border:1px solid var(--accent);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.banner{background:var(--rose);color:var(--rose-ink);border-radius:10px;padding:8px 10px;font-size:13px}
+.hint{font-size:12px;color:var(--placeholder)}
+[hidden]{display:none!important}
+@media (max-width:700px){.bar h1{width:100%}.thesis dl{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="bar" id="ctl"></div>
+<div class="wrap">
+  <section id="thesis" class="thesis" aria-live="polite"></section>
+  <div id="frames"></div>
+</div>
+<script>
+(function(){
+'use strict';
+var S={sec:1,alt:'A',v:2,lang:'ar',theme:'light',st1:'normal',st2:'after-email',open:null};
+try{var saved=JSON.parse(localStorage.getItem('mut1400gaps')||'null');if(saved&&saved.v===2){for(var k in saved){if(k in S)S[k]=saved[k];}}S.alt='A';}catch(e){}
+function save(){try{localStorage.setItem('mut1400gaps',JSON.stringify(S));}catch(e){}}
+
+var T={
+ar:{
+ h1:'MUT-1400 · فجوتان · A المختار',sec1:'1 · معرض المستندات (MUT-1451)',sec2:'2 · زبون مصلحة والإرسال بعد الإصدار (MUT-1582)',alt:'البديل',lang:'اللغة',theme:'المظهر',state:'الحالة',
+ auto:'تلقائي',light:'فاتح',dark:'داكن',rec:'المقترح',
+ back:'‹ دفاتر العملاء',client:'رامي حداد · استوديو حداد',ro:'للقراءة فقط · مشترك منذ 3 تشرين الأول',profile:'مكتب سهى خطيب',
+ period:'الفترة',month:'شهر',quarter:'ربع',year:'سنة',custom:'مخصص',type:'النوع',expenses:'المصاريف',income:'الدخل',withReceipt:'مع إيصال فقط',
+ totals:'المجاميع',spent:'المصروف',received:'المقبوض',downloads:'التنزيلات',dlEntries:'جدول القيود',dlDocs:'المستندات (zip)',
+ entries:'القيود',invoices:'الفواتير',documents:'المستندات',table:'جدول',gallery:'معرض',all:'الكل',
+ countAll:'38 مستندًا · 16 دخل · 22 مصاريف',countIn:'16 مستندًا',countOut:'22 مستندًا',
+ empty:'لا مستندات في هذه الفترة.',emptyIn:'لا مستندات دخل في هذه الفترة.',toReview:'للمراجعة',elsewhere:'صادرة من مكان آخر',
+ pos:'3 من 38',prev:'السابق',next:'التالي',download:'تنزيل',close:'إغلاق',fit:'ملاءمة',actual:'الحجم الفعلي',openFull:'افتح بالحجم الكامل',
+ failed:'تعذّر تحميل الملف.',unreach:'تعذّر الوصول. ',retry:'أعد المحاولة',gone:'لم يعد هذا الدفتر مشتركًا',goneBody:'أوقف رامي حداد مشاركة استوديو حداد.',goneBack:'عودة إلى دفاتر العملاء',
+ showMore:'عرض المزيد',receiptImg:'[صورة الإيصال: الصورة المصغّرة من الخادم]',pdfImg:'[PDF: الصورة المصغّرة من الخادم]',
+ // section 2
+ issued:'فاتورة ضريبية 1048',to:'إلى',addEmail:'أضف بريدًا',sendTitle:'أرسل بالبريد',sendTo2:'أرسل إلى 2',sendTo1:'أرسل',saveCust:'احفظه للزبون',
+ consent:'وافق على استلام المستندات بالبريد',invalidEmail:'بريد غير صحيح',sent:'أُرسلت · rami@haddad.studio +1 · 14:32',notSent:'لم تُرسَل',failedSend:'لم تُرسَل. حاول مجددًا.',tryAgain:'حاول مجددًا',
+ unpaid:'غير مدفوعة',notSentLine:'لم تُرسَل',actions:'الإجراءات',send:'أرسل',recordPayment:'سجّل دفعة',
+ person:'شخص',business:'مصلحة',businessName:'اسم المصلحة',contactName:'اسم جهة الاتصال',name:'الاسم',vatOrCompany:'رقم المشتغل أو رقم الشركة',idOrVat:'رقم الهوية أو رقم المشتغل',
+ email:'البريد',phone:'الهاتف',address:'العنوان',save:'حفظ',cancel:'إلغاء',edit:'تعديل',newCustomer:'زبون جديد',details:'التفاصيل',
+ found:'وُجدت في السجل: مطبعة النور م.ض.',invalidNo:'رقم غير صحيح',addContact:'+ جهة اتصال',
+ settings:'إعدادات الفواتير',offerSend:'اعرض الإرسال بالبريد بعد الإصدار',docsPref:'المستندات المستحقة للزبون',
+ issueAndSend:'أصدر وأرسل',issueOnly:'أصدر فقط',newDoc:'مستند جديد',later:'لاحقًا',contacts:'جهات الاتصال',getsDocs:'يستلم المستندات',addPerson:'+ شخص',
+ contactLine:'جهة الاتصال: رامي حداد',issuedMoment:'صدرت فاتورة ضريبية 1048',momentArt:'[D? still: صدر المستند (موجود)]',
+ line1:'تصميم هوية · كانون الأول',lineAmt:'4,680.00 ₪',total:'المجموع',
+ offline:'غير متصل',rateLimited:'إرسالات كثيرة. حاول لاحقًا.',customer:'الزبون',
+ stCustomerPage:'صفحة الزبون'
+},
+en:{
+ h1:'MUT-1400 · two gaps · A refined',sec1:'1 · Documents gallery (MUT-1451)',sec2:'2 · Business customer + send after issuing (MUT-1582)',alt:'Alternative',lang:'Language',theme:'Theme',state:'State',
+ auto:'Auto',light:'Light',dark:'Dark',rec:'Recommended',
+ back:'‹ Client books',client:'Rami Haddad · Haddad Studio',ro:'Read only · shared since 3 October',profile:'Suha Khatib office',
+ period:'Period',month:'Month',quarter:'Quarter',year:'Year',custom:'Custom',type:'Type',expenses:'Expenses',income:'Income',withReceipt:'Only with a receipt',
+ totals:'Totals',spent:'Spent',received:'Received',downloads:'Downloads',dlEntries:'Entries sheet',dlDocs:'Documents (zip)',
+ entries:'Entries',invoices:'Invoices',documents:'Documents',table:'Table',gallery:'Gallery',all:'All',
+ countAll:'38 documents · 16 income · 22 expenses',countIn:'16 documents',countOut:'22 documents',
+ empty:'No documents in this period.',emptyIn:'No income documents in this period.',toReview:'To review',elsewhere:'Issued elsewhere',
+ pos:'3 of 38',prev:'Previous',next:'Next',download:'Download',close:'Close',fit:'Fit',actual:'Actual size',openFull:'Open full size',
+ failed:"Couldn't load this file.",unreach:"Can't reach MTB3A. ",retry:'Retry',gone:'This book is no longer shared',goneBody:'Rami Haddad stopped sharing Haddad Studio.',goneBack:'Back to Client books',
+ showMore:'Show more',receiptImg:'[receipt image: server thumbnail]',pdfImg:'[PDF: server thumbnail]',
+ issued:'Tax invoice 1048',to:'To',addEmail:'Add email',sendTitle:'Send by email',sendTo2:'Send to 2',sendTo1:'Send',saveCust:'Save to customer',
+ consent:'agreed to get documents by email',invalidEmail:'Not a valid email',sent:'Sent · rami@haddad.studio +1 · 14:32',notSent:'Not sent',failedSend:'Not sent. Try again.',tryAgain:'Try again',
+ unpaid:'Unpaid',notSentLine:'Not sent',actions:'Actions',send:'Send',recordPayment:'Record payment',
+ person:'Person',business:'Business',businessName:'Business name',contactName:'Contact name',name:'Name',vatOrCompany:'VAT file or company number',idOrVat:'ID or VAT file number',
+ email:'Email',phone:'Phone',address:'Address',save:'Save',cancel:'Cancel',edit:'Edit',newCustomer:'New customer',details:'Details',
+ found:'Found in the registry: Al-Nour Print Ltd.',invalidNo:'Not a valid number',addContact:'+ Contact name',
+ settings:'Invoicing settings',offerSend:'Offer to email after issuing',docsPref:'Documents the customer is due',
+ issueAndSend:'Issue and send',issueOnly:'Issue only',newDoc:'New document',later:'Later',contacts:'Contacts',getsDocs:'Gets documents',addPerson:'+ Person',
+ contactLine:'Contact: Rami Haddad',issuedMoment:'Tax invoice 1048 issued',momentArt:'[D? still: document issued (existing)]',
+ line1:'Brand identity · December',lineAmt:'₪4,680.00',total:'Total',
+ offline:'Offline',rateLimited:'Too many sends. Try again later.',customer:'Customer',
+ stCustomerPage:'Customer page'
+}};
+function t(k){return (T[S.lang]&&T[S.lang][k])||T.en[k]||k;}
+var AR=function(){return S.lang==='ar';};
+
+var OUT=[
+ {ar:'باز · وقود',en:'Paz · fuel',amt:'-245.90',d:{ar:'7 كانون الأول',en:'7 Dec'},kind:'img'},
+ {ar:'بيزك',en:'Bezeq',amt:'-189.00',d:{ar:'5 كانون الأول',en:'5 Dec'},kind:'pdf'},
+ {ar:'أوفيس ديبو',en:'Office Depot',amt:'-412.50',d:{ar:'3 كانون الأول',en:'3 Dec'},kind:'img',review:true},
+ {ar:'شركة الكهرباء',en:'Israel Electric',amt:'-530.00',d:{ar:'1 كانون الأول',en:'1 Dec'},kind:'pdf'},
+ {ar:'إيكيا',en:'IKEA',amt:'-1,240.00',d:{ar:'28 تشرين الثاني',en:'28 Nov'},kind:'img'},
+ {ar:'receipt-0412.pdf',en:'receipt-0412.pdf',amt:'-99.00',d:{ar:'24 تشرين الثاني',en:'24 Nov'},kind:'file'},
+ {ar:'أروما',en:'Aroma',amt:'-38.00',d:{ar:'20 تشرين الثاني',en:'20 Nov'},kind:'img'},
+ {ar:'بارتنر',en:'Partner',amt:'-99.00',d:{ar:'15 تشرين الثاني',en:'15 Nov'},kind:'pdf'}
+];
+var IN=[
+ {type:{ar:'فاتورة ضريبية',en:'Tax invoice'},no:'1047',cust:{ar:'مطبعة النور',en:'Al-Nour Print'},amt:'4,680.00',d:{ar:'6 كانون الأول',en:'6 Dec'}},
+ {type:{ar:'إيصال',en:'Receipt'},no:'2031',cust:{ar:'مقهى الميناء',en:'Port Café'},amt:'1,500.00',d:{ar:'2 كانون الأول',en:'2 Dec'}},
+ {type:{ar:'فاتورة ضريبية/إيصال',en:'Invoice-receipt'},no:'1046',cust:{ar:'جمعية الرواد',en:'Al-Rowad NGO'},amt:'2,340.00',d:{ar:'26 تشرين الثاني',en:'26 Nov'}},
+ {type:{ar:'فاتورة',en:'Invoice'},no:'88',cust:{ar:'شركة سما',en:'Sama Ltd.'},amt:'7,020.00',d:{ar:'18 تشرين الثاني',en:'18 Nov'},elsewhere:true}
+];
+function L(o){return o[S.lang]||o.en;}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+// ---------- alternatives metadata ----------
+var ALT={
+1:{
+ A:{t:'A · Table / Gallery inside Entries, preview drawer that steps',best:'Reuses ReceiptCard, ReceiptPreview, Drawer and the URL; one new control; check a period card by card with ‹ › and ←/→.',cost:'Flat grid (no month headers).',learn:'Xero Files toggle, Dext in/out, morning issued tiles',rec:true},
+ B:{t:'B · Documents as its own view, month contact sheet, full-screen viewer',best:'Scanning a year: months at a glance, the biggest image, a filmstrip.',cost:'A fourth view beside Invoices; a full-screen viewer is a new pattern, not drawer-first.',learn:'Apple Photos, Dext viewer'},
+ C:{t:'C · Master-detail: list beside a large preview',best:'Fastest sequential check on a wide screen; ↑/↓ with no open/close.',cost:'Small thumbnails; narrow portal degrades to list + pushed preview; a second layout to maintain.',learn:'Hubdoc'}
+},
+2:{
+ A:{t:'A · Person / Business switch; the page’s own Send drawer opens after issuing',best:'One ask by construction (the MUT-1590 note); reuses MUT-1411’s drawer; leaves IssueDocumentDrawer (mini-crm-83) alone.',cost:'A new kind field and a backfill.',learn:'Zoho, morning, Stripe',rec:true},
+ B:{t:'B · No kind, “+ Contact name”; Issue and send inside the issue drawer',best:'One button issues and sends.',cost:'Changes the issue drawer while mini-crm-83 rebuilds it; consent and send failure inside an already long drawer; no “Business name” label.',learn:'QuickBooks Save and send, morning issue form'},
+ C:{t:'C · Business card + Contacts card; inline Send card on the issued page',best:'Several contacts per business, ready for later.',cost:'Contacts model and more UI than asked; the inline card competes with the bar’s main Send (two Sends on one page).',learn:'Xero contact persons'}
+}};
+var ST1=[['normal','Normal (All)'],['income','Filtered: Income'],['preview','Preview open'],['notprev','Not previewable (preview)'],['loading','Loading'],['empty','Empty, unfiltered'],['emptyf','Empty, filtered (Income)'],['error','Error'],['gone','No longer shared'],['table','Table (today)']];
+var ST2=[['form-business','Form: Business (lookup found)'],['form-person','Form: Person'],['form-invalid','Form: invalid number'],['card','Customer card'],['settings','Setting (off by default)'],['after-off','After issue, setting off'],['after-email','After issue: with email'],['after-noemail','After issue: no email'],['after-extra','After issue: adding a second email'],['after-invalid','After issue: invalid extra (after Enter)'],['after-consent','After issue: consent needed'],['after-sending','After issue: sending'],['after-sent','Sent: status line tints, main → Record payment'],['after-failed','After issue: one failed'],['after-ratelimit','After issue: rate limited'],['after-offline','After issue: offline'],['after-closed','Closed: nothing sent']];
+
+// ---------- controls ----------
+function segBtns(name,opts,cur){return '<span class="seg" role="group" aria-label="'+name+'">'+opts.map(function(o){return '<button type="button" data-set="'+name+'" data-val="'+o[0]+'" aria-pressed="'+(String(cur)===String(o[0]))+'">'+esc(o[1])+'</button>';}).join('')+'</span>';}
+function renderCtl(){
+ var st=S.sec===1?ST1:ST2,cur=S.sec===1?S.st1:S.st2;
+ document.getElementById('ctl').innerHTML='<h1>'+esc(t('h1'))+'</h1>'+
+ '<span class="grp">'+segBtns('sec',[[1,t('sec1')],[2,t('sec2')]],S.sec)+'</span>'+
+ 
+ '<span class="grp"><span class="seg-label">'+esc(t('lang'))+'</span>'+segBtns('lang',[['ar','العربية'],['en','English']],S.lang)+'</span>'+
+ '<span class="grp"><span class="seg-label">'+esc(t('theme'))+'</span>'+segBtns('theme',[['auto',t('auto')],['light',t('light')],['dark',t('dark')]],S.theme)+'</span>'+
+ '<label class="grp"><span class="seg-label">'+esc(t('state'))+'</span><select class="st" data-set="st">'+st.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select></label>';
+}
+var PASS={
+1:['Response: a card scales to .98 on press; the thumbnail fades in (150 ms) once loaded, never pops.','Spatial consistency: the preview drawer comes from the inline end and returns there; focus goes back to the card that opened it.','Interruptible stepping: ‹ › and the arrow keys (mirrored in RTL) move to the next document; the content slides in the direction of travel and a new press retargets mid-slide.','Direct manipulation (narrow): the sheet follows the finger 1:1 sideways between documents, rubber-bands at the first and last, and a downward flick dismisses it (velocity projection).','Grouping & mapping: the All / Income / Expenses control and its count sit in one row directly above the grid they describe.','Simplicity: an issued-document tile names the type and number only; the customer moves to the line under it (it was shown twice).','Wayfinding: “3 of 38” in the preview; Previous disabled on the first, Next on the last.','Reduced motion: stepping and the drawer become a 150 ms cross-fade.'],
+2:['One ask (Purpose): with the setting on, the page’s own Send opens by itself; with it off, the page is MUT-1584’s, unchanged.','Spatial consistency: the Send drawer comes from the inline end on desktop and returns there; on the phone the sheet rises from the bar’s Send button and drags down to close (closing sends nothing).','Inline validation, not on every keystroke: an extra address is checked on Enter, comma or blur; only then “Not a valid email”.','Grouping & mapping: each consent tick sits under the address it covers; the Send label counts the addresses that will go.','Feedback (completion): on success the drawer closes on the same frame the status line tints; the phone fires a success haptic on that frame; the main button moves on to Record payment (MUT-1590 rule: the invoice is still owed).','Forgiveness: a partly failed send keeps the drawer open; the sent address shows ✓, Try again resends only the failed one.','Simplicity: the customer card drops the “Business” chip; the contact line already says it.','Reduced motion: drawer and sheet fade (150 ms); nothing loops.']};
+function renderThesis(){
+ var a=ALT[S.sec][S.alt];
+ document.getElementById('thesis').innerHTML='<h2>'+esc(a.t)+'<span class="rec">Picked · refined</span>'+'</h2><dl><dt>Best at</dt><dd>'+esc(a.best)+'</dd><dt>Costs</dt><dd>'+esc(a.cost)+'</dd><dt>Learns from</dt><dd>'+esc(a.learn)+'</dd></dl><details style="margin-top:8px"><summary style="cursor:pointer;font-size:14px;font-weight:500">/apple-design pass (refined after Basel’s pick, 2026-12-09)</summary><ol style="font-size:13px;margin:6px 0 0;padding-inline-start:20px">'+PASS[S.sec].map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ol></details>'+
+ (S.sec===1?'<p class="note">Server: no new endpoint. Expenses = GET /v1/receipts (accountant may read: expenses:read); Income = GET /v1/issued-documents + /v1/issuing/external-invoices (issuing:read). Same contents as the period documents zip. Phone/iPad gallery is a follow-up; the narrow frame is the portal at phone width. Click a card to open it.</p>':
+ '<p class="note">Send drawer = MUT-1411 F9, extended with extra emails and consent per address. Rule with MUT-1590: setting off → the page’s main Send only; setting on (A) → that same Send opens by itself; closing sends nothing and nothing asks again.</p>');
+}
+
+// ---------- shared bits ----------
+function chrome(){return '<div class="chrome"><span class="chip-prof"><span class="dot"></span>'+esc(t('profile'))+'</span><span class="you">س</span></div>';}
+function cardOut(o,i){
+ var img=o.kind==='file'?'<div class="fname">'+esc(o.en)+'<br><span class="hint">[icon: file]</span></div>':'<div class="thumb">'+(o.review?'<span class="tag chip">'+esc(t('toReview'))+'</span>':'')+esc(o.kind==='pdf'?t('pdfImg'):t('receiptImg'))+'</div>';
+ return '<button type="button" class="card" data-open="o'+i+'">'+img+'<span class="meta"><b dir="auto">'+esc(L(o))+'</b><span class="amt">'+o.amt+' ₪</span><span class="mut">'+esc(L(o.d))+'</span></span></button>';
+}
+function cardIn(o,i){
+ return '<button type="button" class="card" data-open="i'+i+'"><div class="tile"><span class="tt">'+esc(L(o.type))+'</span><span class="tn">'+o.no+'</span>'+(o.elsewhere?'<span><span class="chip lav">'+esc(t('elsewhere'))+'</span></span>':'')+'</div><span class="meta"><b dir="auto">'+esc(L(o.cust))+'</b><span class="amt">'+o.amt+' ₪</span><span class="mut">'+esc(L(o.d))+'</span></span></button>';
+}
+function mixed(){var r=[];for(var i=0;i<8;i++){if(i<4)r.push(cardIn(IN[i],i));r.push(cardOut(OUT[i],i));}return r;}
+function docsFor(st){
+ if(st==='income'||st==='emptyf')return IN.map(cardIn);
+ return mixed();
+}
+function sideFilter(st,showType){
+ return '<aside class="side" aria-label="filters"><div><h4>'+esc(t('period'))+'</h4><span class="segc"><span>'+esc(t('month'))+'</span><span class="on">'+esc(t('quarter'))+'</span><span>'+esc(t('year'))+'</span><span>'+esc(t('custom'))+'</span></span><div class="mut" style="font-size:13px;margin-top:6px">'+(AR()?'تشرين الأول – كانون الأول 2026':'Oct – Dec 2026')+'</div></div>'+
+ (showType?'<div><h4>'+esc(t('type'))+'</h4><label class="check"><input type="checkbox" checked> '+esc(t('expenses'))+'</label><label class="check"><input type="checkbox" checked> '+esc(t('income'))+'</label><label class="check"><input type="checkbox"> '+esc(t('withReceipt'))+'</label></div>':'')+
+ '<div class="totals"><h4>'+esc(t('totals'))+'</h4><dl><dt>'+esc(t('spent'))+'</dt><dd>₪ 6,128.40</dd><dt>'+esc(t('received'))+'</dt><dd>₪ 15,540.00</dd></dl></div>'+
+ '<div><h4>'+esc(t('downloads'))+'</h4><div class="row"><button class="btn sec sm" type="button">'+esc(t('dlEntries'))+'</button><button class="btn sec sm" type="button">'+esc(t('dlDocs'))+'</button></div></div></aside>';
+}
+function inOut(st){
+ var cur=(st==='income'||st==='emptyf')?'in':'all';
+ return '<span class="segc" role="group"><button type="button" class="'+(cur==='all'?'on':'')+'" data-st1="normal">'+esc(t('all'))+'</button><button type="button" class="'+(cur==='in'?'on':'')+'" data-st1="income">'+esc(t('income'))+'</button><button type="button" data-st1="normal">'+esc(t('expenses'))+'</button></span>';
+}
+function countLine(st){return '<p class="count" role="status">'+esc(st==='income'?t('countIn'):t('countAll'))+'</p>';}
+function bodyState(st,gridCls,cards){
+ if(st==='loading'){var s='';for(var i=0;i<8;i++)s+='<div class="skel"></div>';return '<div class="'+gridCls+'">'+s+'</div>';}
+ if(st==='empty')return '<div class="empty"><div class="ph" style="max-width:220px;margin:0 auto 12px">[D? still: documents empty — reuse existing empty-receipts art]</div>'+esc(t('empty'))+'</div>';
+ if(st==='emptyf')return '<div class="empty">'+esc(t('emptyIn'))+'</div>';
+ if(st==='error')return '<div class="empty">'+esc(t('unreach'))+'<button class="btn sec sm" type="button">'+esc(t('retry'))+'</button></div>';
+ return '<div class="'+gridCls+'">'+cards.join('')+'</div><div style="text-align:center;margin:16px 0"><button class="btn sec" type="button">'+esc(t('showMore'))+'</button></div>';
+}
+function goneView(){return '<div class="empty"><div class="ph" style="max-width:220px;margin:0 auto 12px">[Scene share-ended, existing]</div><h2 style="color:var(--text)">'+esc(t('gone'))+'</h2><p>'+esc(t('goneBody'))+'</p><button class="btn" type="button">'+esc(t('goneBack'))+'</button></div>';}
+function openKey(){if(S.open)return S.open;if(S.st1==='preview')return 'o0';if(S.st1==='notprev')return 'o5';return null;}
+function previewInner(key,compact){
+ var isIn=key&&key[0]==='i',idx=key?+key.slice(1):0,o=isIn?IN[idx]:OUT[idx];
+ var title=isIn?L(o.type)+' '+o.no:L(o);
+ var body;
+ if(isIn)body='<div class="pdf"><b>'+esc(L(o.type))+' '+o.no+'</b><span>'+esc(L(o.cust))+'</span><div class="l" style="width:60%"></div><div class="l"></div><div class="l" style="width:80%"></div><div class="l" style="width:40%"></div><span style="margin-top:auto;font-family:var(--mono)">₪ '+o.amt+'</span><span class="hint">[PDF: GET /v1/issued-documents/{id}/pdf]</span></div>';
+ else if(o.kind==='file')body='<div class="empty" style="flex:1"><div class="fname" style="aspect-ratio:auto;padding:24px">'+esc(o.en)+'</div><p>'+esc(t('failed'))+'</p></div>';
+ else body='<div class="preview">'+esc(t('receiptImg'))+'</div>';
+ var meta='<p class="mut" style="margin:0;font-size:14px"><bdi>'+esc(isIn?L(o.cust):L(o))+'</bdi> · <span class="amt">'+o.amt+' ₪</span> · '+esc(L(o.d))+(o.review?' · <span class="chip">'+esc(t('toReview'))+'</span>':'')+(o.elsewhere?' · <span class="chip lav">'+esc(t('elsewhere'))+'</span>':'')+'</p>';
+ var tools=(!isIn&&o.kind!=='file')?'<div class="row"><span class="segc"><span class="on">'+esc(t('fit'))+'</span><span>'+esc(t('actual'))+'</span></span><span class="grow"></span><button class="btn ghost sm" type="button">'+esc(t('openFull'))+'</button></div>':'';
+ return {title:title,html:meta+tools+body};
+}
+function stepFoot(){return '<div class="dfoot step"><button class="btn sec sm" type="button">'+(AR()?'→ ':'← ')+esc(t('prev'))+'</button><span class="mut" style="font-size:14px">'+esc(t('pos'))+'</span><button class="btn sec sm" type="button">'+esc(t('next'))+(AR()?' ←':' →')+'</button><span class="grow"></span><button class="btn sm" type="button">'+esc(t('download'))+'</button></div>';}
+
+// ---------- section 1 desktop ----------
+function s1Desktop(){
+ var st=S.st1,alt=S.alt;
+ var head='<a class="back" href="#">'+esc(t('back'))+'</a><h2 class="ptitle">'+esc(t('client'))+'</h2><p class="ro">'+esc(t('ro'))+'</p>';
+ if(st==='gone')return chrome()+'<div class="main">'+head+goneView()+'</div>';
+ var main,showType=st==='table';
+ if(st==='table'){
+  main='<div class="row"><span class="segc"><span class="on">'+esc(t('entries'))+'</span><span>'+esc(t('invoices'))+'</span></span><span class="grow"></span><span class="segc"><button type="button" class="on">'+esc(t('table'))+'</button><button type="button" data-st1="normal">'+esc(t('gallery'))+'</button></span></div><div class="ph" style="margin-top:14px;height:420px;display:grid;place-items:center">[EntriesTable — unchanged]</div>';
+ } else if(alt==='A'){
+  main='<div class="row"><span class="segc"><span class="on">'+esc(t('entries'))+'</span><span>'+esc(t('invoices'))+'</span></span><span class="grow"></span><span class="segc"><button type="button" data-st1="table">'+esc(t('table'))+'</button><button type="button" class="on">'+esc(t('gallery'))+'</button></span></div>'+
+   '<div class="row" style="margin:12px 0">'+inOut(st)+(st==='loading'||st==='error'?'':countLine(st).replace('class="count"','class="count" style="margin:0"'))+'</div>'+bodyState(st,'grid',docsFor(st));
+ } else if(alt==='B'){
+  var groups=st==='income'?[[AR()?'كانون الأول 2026':'December 2026','2',[0,1]],[AR()?'تشرين الثاني 2026':'November 2026','2',[2,3]]]:null;
+  var grid;
+  if(['loading','empty','emptyf','error'].indexOf(st)>=0)grid=bodyState(st,'grid6',[]);
+  else if(groups)grid=groups.map(function(g){return '<div class="month">'+esc(g[0])+' <span class="mut" style="font-weight:400;font-size:13px">'+g[1]+'</span></div><div class="grid6">'+g[2].map(function(i){return cardIn(IN[i],i);}).join('')+'</div>';}).join('');
+  else{var m=mixed();grid='<div class="month">'+(AR()?'كانون الأول 2026':'December 2026')+' <span class="mut" style="font-weight:400;font-size:13px">14</span></div><div class="grid6">'+m.slice(0,6).join('')+'</div><div class="month">'+(AR()?'تشرين الثاني 2026':'November 2026')+' <span class="mut" style="font-weight:400;font-size:13px">16</span></div><div class="grid6">'+m.slice(6).join('')+'</div>';}
+  main='<div class="row"><span class="segc"><span>'+esc(t('entries'))+'</span><span class="on">'+esc(t('documents'))+'</span><span>'+esc(t('invoices'))+'</span></span></div><div class="row" style="margin-top:12px">'+inOut(st)+'</div>'+(st==='loading'||st==='error'?'':countLine(st))+grid;
+ } else {
+  var items=(st==='income'||st==='emptyf')?IN.map(function(o,i){return ['i'+i,L(o.type)+' '+o.no,L(o.cust),o.amt,L(o.d)];}):OUT.map(function(o,i){return ['o'+i,L(o),'',o.amt,L(o.d)];});
+  var sel=openKey()||items[0][0];
+  var lst;
+  if(['loading','empty','emptyf','error'].indexOf(st)>=0)lst=bodyState(st,'grid',[]);
+  else{var p=previewInner(sel);lst='<div class="md"><div class="list" role="listbox">'+items.map(function(it){return '<button type="button" class="li'+(it[0]===sel?' on':'')+'" data-open="'+it[0]+'"><span class="mini">'+(it[0][0]==='i'?'PDF':'')+'</span><span class="grow"><b dir="auto" style="font-weight:500">'+esc(it[1])+'</b><br><span class="mut" style="font-size:12px">'+esc(it[4])+'</span></span><span class="amt" style="font-size:13px">'+it[3]+'</span></button>';}).join('')+'</div><div class="pane"><div class="row"><h3 style="margin:0;font-size:17px" class="grow">'+esc(p.title)+'</h3><span class="mut" style="font-size:13px">↑ ↓ · '+esc(t('pos'))+'</span><button class="btn sm" type="button">'+esc(t('download'))+'</button></div>'+p.html+'</div></div>';}
+  main='<div class="row"><span class="segc"><span class="on">'+esc(t('entries'))+'</span><span>'+esc(t('invoices'))+'</span></span><span class="grow"></span><span class="segc"><button type="button" data-st1="table">'+esc(t('table'))+'</button><button type="button" class="on">'+esc(t('gallery'))+'</button></span></div><div class="row" style="margin-top:12px">'+inOut(st)+'</div>'+(st==='loading'||st==='error'?'':countLine(st))+lst;
+ }
+ var overlay='',k=openKey();
+ if(k&&st!=='table'&&alt==='A'){var p2=previewInner(k);overlay='<div class="scrim" data-close="1"></div><div class="drawer" role="dialog" aria-label="'+esc(p2.title)+'"><div class="dhead"><h3>'+esc(p2.title)+'</h3><button class="x" type="button" data-close="1" aria-label="'+esc(t('close'))+'">✕</button></div><div class="dbody">'+p2.html+'</div>'+stepFoot()+'</div>';}
+ if(k&&st!=='table'&&alt==='B'){var p3=previewInner(k);var film='';for(var i=0;i<14;i++)film+='<span'+(i===2?' class="on"':'')+'></span>';overlay='<div class="viewer" role="dialog"><div class="vhead"><b class="grow">'+esc(p3.title)+'</b><span style="font-size:14px">'+esc(t('pos'))+'</span><button class="btn sm vbtn" type="button">'+esc(t('download'))+'</button><button class="x" type="button" data-close="1" style="color:#f4eee4" aria-label="'+esc(t('close'))+'">✕</button></div><div class="row" style="flex:1;align-items:stretch"><button class="btn vbtn" type="button" style="margin:auto 8px">'+esc(t('prev'))+'</button><div class="vimg" style="flex:1;margin:0">'+(k[0]==='i'?'[PDF page]':esc(t('receiptImg')))+'</div><button class="btn vbtn" type="button" style="margin:auto 8px">'+esc(t('next'))+'</button></div><div class="film">'+film+'</div></div>';}
+ return chrome()+'<div class="main">'+head+'<div class="book">'+sideFilter(st,showType)+'<section>'+main+'</section></div></div>'+overlay;
+}
+// ---------- section 1 narrow portal ----------
+function s1Narrow(){
+ var st=S.st1,alt=S.alt,k=openKey();
+ var head='<a class="back" href="#">'+esc(t('back'))+'</a><h2 class="ptitle" style="font-size:20px">'+esc(t('client'))+'</h2>';
+ if(st==='gone')return '<div class="nbody">'+head+goneView()+'</div>';
+ var top='<div class="row" style="margin:8px 0"><span class="segc" style="font-size:13px"><span>'+esc(t('quarter'))+' ▾</span></span><span class="grow"></span>'+(alt==='B'?'':'<span class="segc"><span>'+esc(t('table'))+'</span><span class="on">'+esc(t('gallery'))+'</span></span>')+'</div><div style="display:flex">'+inOut(st).replace('class="segc"','class="segc" style="width:100%;justify-content:space-between"')+'</div>'+(st==='loading'||st==='error'?'':countLine(st));
+ var body;
+ if(alt==='C'&&['loading','empty','emptyf','error'].indexOf(st)<0){
+  var items=(st==='income')?IN.map(function(o,i){return ['i'+i,L(o.type)+' '+o.no,o.amt,L(o.d)];}):OUT.map(function(o,i){return ['o'+i,L(o),o.amt,L(o.d)];});
+  body='<div class="list">'+items.map(function(it){return '<button type="button" class="li" data-open="'+it[0]+'"><span class="mini"></span><span class="grow"><b dir="auto" style="font-weight:500">'+esc(it[1])+'</b><br><span class="mut" style="font-size:12px">'+esc(it[3])+'</span></span><span class="amt" style="font-size:13px">'+it[2]+'</span></button>';}).join('')+'</div>';
+ } else body=bodyState(st,alt==='B'?'grid3':'grid2',docsFor(st));
+ var overlay='';
+ if(k&&st!=='table'){var p=previewInner(k);
+  if(alt==='A')overlay='<div class="scrim" data-close="1"></div><div class="sheet" role="dialog"><div class="grab"></div><div class="dhead"><h3>'+esc(p.title)+'</h3><button class="x" type="button" data-close="1" aria-label="'+esc(t('close'))+'">✕</button></div><div class="dbody">'+p.html+'<p class="hint" style="text-align:center">swipe ⇆ · '+esc(t('pos'))+'</p></div><div class="dfoot"><button class="btn" type="button" style="flex:1">'+esc(t('download'))+'</button></div></div>';
+  else if(alt==='B')overlay='<div class="viewer" role="dialog"><div class="vhead"><button class="x" type="button" data-close="1" style="color:#f4eee4">✕</button><b class="grow">'+esc(p.title)+'</b><span style="font-size:13px">'+esc(t('pos'))+'</span></div><div class="vimg" style="margin:0 12px">swipe ⇆</div><div class="film"><span></span><span></span><span class="on"></span><span></span><span></span></div></div>';
+  else overlay='<div style="position:absolute;inset:0;background:var(--bg);z-index:5" class="nbody"><button class="btn ghost sm" type="button" data-close="1">'+(AR()?'›':'‹')+' '+esc(t('gallery'))+'</button><h3>'+esc(p.title)+'</h3>'+p.html+'<div class="row" style="margin-top:12px"><button class="btn sec sm" type="button">'+esc(t('prev'))+'</button><span class="grow"></span><button class="btn sec sm" type="button">'+esc(t('next'))+'</button></div></div>';
+ }
+ return '<div class="nbody">'+head+top+body+'</div>'+overlay;
+}
+
+// ---------- section 2 ----------
+function fld(label,val,opt){opt=opt||{};return '<div class="field"><label>'+esc(label)+'</label><div class="in'+(opt.err?' err':'')+(opt.focus?' focus':'')+'">'+(opt.ltr?'<span class="ltr">'+esc(val)+'</span>':'<span dir="auto">'+esc(val)+'</span>')+'</div>'+(opt.err?'<span class="ferr">'+esc(opt.err)+'</span>':'')+(opt.after||'')+'</div>';}
+function customerForm(kind,variant){
+ var alt=S.alt,inv=variant==='invalid';
+ var kindSeg=alt==='A'?'<span class="segc"><button type="button" class="'+(kind==='person'?'on':'')+'" data-st2="form-person">'+esc(t('person'))+'</button><button type="button" class="'+(kind==='business'?'on':'')+'" data-st2="form-business">'+esc(t('business'))+'</button></span>':'';
+ var f='';
+ if(alt==='A'&&kind==='business'){
+  f=fld(t('vatOrCompany'),inv?'515123450':'515123456',{ltr:1,err:inv?t('invalidNo'):null,after:inv?'':'<div class="found">'+esc(t('found'))+'</div>'})+fld(t('businessName'),AR()?'مطبعة النور م.ض.':'Al-Nour Print Ltd.')+fld(t('contactName'),AR()?'رامي حداد':'Rami Haddad')+fld(t('email'),'rami@alnour.co.il',{ltr:1})+fld(t('phone'),'052-418-3307',{ltr:1})+fld(t('address'),AR()?'شارع بولس السادس 12، الناصرة':'12 Paulus VI St, Nazareth');
+ } else if(alt==='A'){
+  f=fld(t('name'),AR()?'سلمى عودة':'Salma Odeh')+fld(t('idOrVat'),inv?'039281745':'',{ltr:1,err:inv?t('invalidNo'):null})+fld(t('email'),'salma.odeh@gmail.com',{ltr:1})+fld(t('phone'),'054-771-2290',{ltr:1})+fld(t('address'),'');
+ } else if(alt==='B'){
+  f=fld(t('name'),AR()?'مطبعة النور م.ض.':'Al-Nour Print Ltd.')+(kind==='person'?'<button class="btn ghost sm" type="button" style="align-self:flex-start">'+esc(t('addContact'))+'</button>':fld(t('contactName'),AR()?'رامي حداد':'Rami Haddad'))+fld(t('vatOrCompany'),inv?'515123450':'515123456',{ltr:1,err:inv?t('invalidNo'):null})+fld(t('email'),'rami@alnour.co.il',{ltr:1})+fld(t('phone'),'052-418-3307',{ltr:1});
+ } else {
+  f='<h4 style="margin:0">'+esc(t('business'))+'</h4>'+fld(t('businessName'),AR()?'مطبعة النور م.ض.':'Al-Nour Print Ltd.')+fld(t('vatOrCompany'),inv?'515123450':'515123456',{ltr:1,err:inv?t('invalidNo'):null})+'<h4 style="margin:8px 0 0">'+esc(t('contacts'))+'</h4><div class="cardc" style="padding:10px"><div class="row"><b class="grow">'+(AR()?'رامي حداد':'Rami Haddad')+'</b><span class="mut" style="font-size:13px">'+esc(t('getsDocs'))+'</span><span class="toggle on"></span></div><span class="ltr mut">rami@alnour.co.il</span></div><div class="cardc" style="padding:10px"><div class="row"><b class="grow">'+(AR()?'قسم الحسابات':'Accounts')+'</b><span class="mut" style="font-size:13px">'+esc(t('getsDocs'))+'</span><span class="toggle on"></span></div><span class="ltr mut">accounts@alnour.co.il</span></div><button class="btn ghost sm" type="button" style="align-self:flex-start">'+esc(t('addPerson'))+'</button>';
+ }
+ return {kindSeg:kindSeg,fields:f};
+}
+function customerCard(){
+ var alt=S.alt,name=AR()?'مطبعة النور م.ض.':'Al-Nour Print Ltd.';
+ if(alt==='C')return '<div class="cardc"><h3>'+esc(name)+'</h3><dl class="kv"><dt>'+esc(t('vatOrCompany'))+'</dt><dd class="ltr">515123456</dd><dt>'+esc(t('address'))+'</dt><dd>'+(AR()?'شارع بولس السادس 12، الناصرة':'12 Paulus VI St, Nazareth')+'</dd></dl></div><div class="cardc" style="margin-top:12px"><div class="row"><b class="grow">'+esc(t('contacts'))+'</b><button class="btn sec sm" type="button">'+esc(t('addPerson'))+'</button></div><div class="row"><span class="grow">'+(AR()?'رامي حداد':'Rami Haddad')+' · <span class="ltr">rami@alnour.co.il</span></span><span class="chip mint">'+esc(t('getsDocs'))+'</span></div><div class="row"><span class="grow">'+(AR()?'قسم الحسابات':'Accounts')+' · <span class="ltr">accounts@alnour.co.il</span></span><span class="chip mint">'+esc(t('getsDocs'))+'</span></div></div>';
+ return '<div class="cardc"><div class="row"><h3 class="grow">'+esc(name)+'</h3>'+'</div><p class="mut" style="margin:0">'+esc(t('contactLine'))+'</p><dl class="kv"><dt>'+esc(t('vatOrCompany'))+'</dt><dd class="ltr">515123456</dd><dt>'+esc(t('email'))+'</dt><dd class="ltr">rami@alnour.co.il</dd><dt>'+esc(t('phone'))+'</dt><dd class="ltr">052-418-3307</dd><dt>'+esc(t('address'))+'</dt><dd>'+(AR()?'شارع بولس السادس 12، الناصرة':'12 Paulus VI St, Nazareth')+'</dd></dl><div><button class="btn sec sm" type="button">'+esc(t('edit'))+'</button></div></div>';
+}
+function settingsView(){
+ return '<h2 class="ptitle" style="font-size:22px">'+esc(t('settings'))+'</h2><div class="setrow" style="margin-top:12px"><span>'+esc(t('docsPref'))+'</span><span class="mut">'+(AR()?'عند الدفع':'On payment')+' ▾</span></div><div class="setrow" style="margin-top:8px"><span>'+esc(t('offerSend'))+'</span><button class="toggle" type="button" aria-pressed="false" aria-label="'+esc(t('offerSend'))+'"></button></div>'+(S.alt==='C'?'<p class="hint">C: the setting shows or hides the inline Send card.</p>':S.alt==='B'?'<p class="hint">B: the setting adds the recipients row and “Issue and send” to the issue drawer.</p>':'<p class="hint">A: the setting opens the page’s Send drawer right after issuing. Hidden while DOCUMENT_SEND is off.</p>');
+}
+function recipients(st){
+ var a='<span class="echip">'+(S.alt!=='B'?'<b style="font-weight:500">'+(AR()?'رامي':'Rami')+'</b> ':'')+'<span class="ltr">rami@alnour.co.il</span><button type="button" aria-label="remove">✕</button></span>';
+ var b='<span class="echip"><span class="ltr">accounts@alnour.co.il</span><button type="button" aria-label="remove">✕</button></span>';
+ var bad='<span class="echip bad"><span class="ltr">accounts@alnour</span><button type="button" aria-label="remove">✕</button></span>';
+ var failedChip='<span class="echip bad"><span class="ltr">accounts@alnour.co.il</span> · '+esc(t('notSent'))+'</span>';
+ var chips='',field='',extra='';
+ if(st==='after-noemail'){field='<div class="in focus"><span class="ltr">rami@alnour.co.il</span></div><label class="check row" style="font-size:14px"><input type="checkbox" checked> '+esc(t('saveCust'))+'</label>';}
+ else{
+  chips=a;
+  if(st==='after-extra'||st==='after-invalid')chips+=b;
+  if(st==='after-consent')chips+=b;
+  if(st==='after-sending')chips+=b;
+  if(st==='after-failed')chips='<span class="echip"><span class="ltr">rami@alnour.co.il</span> ✓</span>'+failedChip;
+  var typing=st==='after-extra'?'<span class="ltr" style="flex:1">info@alno|</span>':st==='after-invalid'?'<span class="ltr" style="flex:1">info@alnour</span>':'<span class="hint" style="flex:1">'+esc(t('addEmail'))+'</span>';
+  field='<div class="in'+(st==='after-invalid'?' err':(st==='after-extra'?' focus':''))+'">'+chips+typing+'</div>'+(st==='after-invalid'?'<span class="ferr">'+esc(t('invalidEmail'))+'</span>':'')+(st==='after-extra'?'<p class="hint">[annotation] checked on Enter, comma or blur; no error while typing</p>':'');
+ }
+ if(st==='after-consent')extra='<div class="consent"><input type="checkbox" aria-label="consent"><span><span class="ltr">accounts@alnour.co.il</span> '+esc(t('consent'))+'</span></div>';
+ if(st==='after-failed')extra='<div class="banner">'+esc(t('failedSend'))+'</div>';
+ if(st==='after-ratelimit')extra='<div class="banner">'+esc(t('rateLimited'))+'</div>';
+ if(st==='after-offline')extra='<div class="consent" style="background:var(--surface-2);color:var(--muted)">'+esc(t('offline'))+'</div>';
+ return '<div class="field"><label>'+esc(t('to'))+'</label>'+field+'</div>'+extra;
+}
+function sendBtn(st){
+ var n=(st==='after-extra'||st==='after-invalid'||st==='after-consent'||st==='after-sending')?2:1;
+ var label=st==='after-failed'?t('tryAgain'):(n===2?t('sendTo2'):t('sendTo1'));
+ var dis=(st==='after-consent'||st==='after-offline'||st==='after-ratelimit')?' disabled':'';
+ var busy=st==='after-sending'?' busy':'';
+ return '<button class="btn'+busy+'" type="button"'+dis+' style="flex:1">'+esc(label)+'</button>';
+}
+function issuedPage(st,phone){
+ var sentLine=st==='after-sent';
+ var status='<div class="status'+(sentLine?' tint':'')+'" role="status"><span class="chip butter">'+esc(t('unpaid'))+'</span><span class="mut">'+esc(sentLine?t('sent'):t('notSentLine'))+'</span></div>';
+ var moment=(st==='after-off'||st==='after-email'||st==='after-noemail')&&S.alt!=='B'?'<div class="row" style="gap:10px;margin-bottom:6px"><div class="ph" style="width:'+(phone?'64':'96')+'px">'+esc(t('momentArt'))+'</div><b>'+esc(t('issuedMoment'))+'</b></div>':'';
+ var inline='';
+ if(S.alt==='C'&&st.indexOf('after-')===0&&['after-off','after-sent','after-closed'].indexOf(st)<0){
+  inline='<div class="inline-send"><b>'+esc(t('sendTitle'))+'</b><label class="row" style="font-size:14px"><input type="checkbox" checked> '+(AR()?'رامي حداد':'Rami Haddad')+' <span class="ltr mut">rami@alnour.co.il</span></label><label class="row" style="font-size:14px"><input type="checkbox" checked> '+(AR()?'قسم الحسابات':'Accounts')+' <span class="ltr mut">accounts@alnour.co.il</span></label>'+(st==='after-consent'?'<div class="consent"><input type="checkbox"><span><span class="ltr">accounts@alnour.co.il</span> '+esc(t('consent'))+'</span></div>':'')+(st==='after-failed'?'<div class="banner">'+esc(t('failedSend'))+'</div>':'')+'<div class="row"><button class="btn sec sm" type="button">'+esc(t('later'))+'</button><span class="grow"></span>'+sendBtn(st).replace('style="flex:1"','')+'</div><p class="hint">C: note the bar below still has its own Send.</p></div>';
+ }
+ var doc='<div class="doc">'+moment+inline+'<h2 class="ptitle" style="font-size:'+(phone?'20':'24')+'px">'+esc(t('issued'))+'</h2><p class="mut" style="margin:0">'+(AR()?'مطبعة النور م.ض.':'Al-Nour Print Ltd.')+' · '+(AR()?'لعناية: رامي حداد':'Attn: Rami Haddad')+' <span class="hint">(Q5)</span></p>'+status+'<div class="pdf" style="min-height:'+(phone?'260':'330')+'px"><b>'+esc(t('issued'))+'</b><div class="l" style="width:50%"></div><div class="l"></div><div class="row"><span class="grow">'+esc(t('line1'))+'</span><span>'+esc(t('lineAmt'))+'</span></div><div class="l" style="width:70%"></div><span style="margin-top:auto">'+esc(t('total'))+' '+esc(t('lineAmt'))+'</span></div></div>';
+ var mainSend=sentLine?t('recordPayment'):t('send');
+ var bar=(phone?'<div class="ph-bar">':'<div class="ibar">')+'<button class="btn sec" type="button">'+esc(t('actions'))+'</button><button class="btn'+((st==='after-off'||st==='after-closed')&&!phone?' focusring':'')+'" type="button" data-st2="after-email">'+esc(mainSend)+'</button></div>';
+ return {doc:doc,bar:bar};
+}
+function sendDrawerHtml(st,phone){
+ var cls=phone?'sheet':'drawer';
+ return '<div class="scrim" data-st2="after-closed"></div><div class="'+cls+'" role="dialog" aria-label="'+esc(t('sendTitle'))+'">'+(phone?'<div class="grab"></div>':'')+'<div class="dhead"><h3>'+esc(t('sendTitle'))+'</h3><button class="x" type="button" data-st2="after-closed" aria-label="'+esc(t('close'))+'">✕</button></div><div class="dbody"><p class="mut" style="margin:0;font-size:14px">'+esc(t('issued'))+' · '+(AR()?'مطبعة النور م.ض.':'Al-Nour Print Ltd.')+'</p>'+recipients(st)+'</div><div class="dfoot">'+sendBtn(st)+'</div></div>';
+}
+function issueDrawerB(st,phone){
+ // B: send lives in the issue drawer
+ var cls=phone?'sheet':'drawer';
+ var sendRow=st==='after-off'?'':'<div style="border-top:1px solid var(--line);padding-top:10px">'+recipients(st)+'</div>';
+ var foot=st==='after-off'?'<button class="btn" type="button" style="flex:1">'+(AR()?'أصدر':'Issue')+'</button>':'<button class="btn sec" type="button">'+esc(t('issueOnly'))+'</button><button class="btn'+(st==='after-sending'?' busy':'')+'" type="button"'+(st==='after-consent'?' disabled':'')+' style="flex:1">'+esc(t('issueAndSend'))+'</button>';
+ return '<div class="scrim"></div><div class="'+cls+'" role="dialog">'+(phone?'<div class="grab"></div>':'')+'<div class="dhead"><h3>'+esc(t('newDoc'))+'</h3><button class="x" type="button" aria-label="'+esc(t('close'))+'">✕</button></div><div class="dbody"><div class="ph">[IssueDocumentDrawer — being rebuilt by mini-crm-83 (MUT-1580/1578/1607): type, customer, lines, transfer details, due date]</div>'+fld(t('customer'),AR()?'مطبعة النور م.ض. · رامي حداد':'Al-Nour Print Ltd. · Rami Haddad')+'<div class="row"><span class="grow">'+esc(t('line1'))+'</span><span class="amt">4,680.00 ₪</span></div>'+sendRow+'</div><div class="dfoot">'+foot+'</div></div>';
+}
+function s2Frame(phone){
+ var st=S.st2,alt=S.alt;
+ var inner='',overlay='';
+ if(st.indexOf('form-')===0){
+  var kind=st==='form-person'?'person':'business';
+  var f=customerForm(kind,st==='form-invalid'?'invalid':'');
+  var bg=phone?'':'<h2 class="ptitle" style="font-size:22px">'+esc(t('stCustomerPage'))+'</h2><div class="ph" style="height:300px;margin-top:12px">[customers list]</div>';
+  inner=bg;
+  overlay='<div class="scrim"></div><div class="'+(phone?'sheet':'drawer')+'" role="dialog">'+(phone?'<div class="grab"></div>':'')+'<div class="dhead"><h3>'+esc(t('newCustomer'))+'</h3><button class="x" type="button" aria-label="'+esc(t('close'))+'">✕</button></div><div class="dbody">'+f.kindSeg+f.fields+'</div><div class="dfoot"><button class="btn sec" type="button">'+esc(t('cancel'))+'</button><button class="btn" type="button" style="flex:1"'+(st==='form-invalid'?' disabled':'')+'>'+esc(t('save'))+'</button></div></div>';
+ } else if(st==='card'){
+  inner=customerCard()+'<div class="ph" style="margin-top:12px;height:160px">[documents, payments — unchanged]</div>';
+ } else if(st==='settings'){
+  inner=settingsView();
+ } else {
+  if(alt==='B'&&st!=='after-sent'&&st!=='after-closed'){
+   var pg=issuedPage('after-off',phone);
+   inner='<div class="ph" style="height:'+(phone?'500':'600')+'px">[Income › Documents list]</div>';
+   overlay=issueDrawerB(st,phone);
+  } else {
+   var p=issuedPage(st,phone);
+   inner=p.doc;
+   overlay=p.bar;
+   if(alt==='A'&&['after-email','after-noemail','after-extra','after-invalid','after-consent','after-sending','after-failed','after-ratelimit','after-offline'].indexOf(st)>=0)overlay+=sendDrawerHtml(st,phone);
+  }
+ }
+ if(phone)return '<div class="ph-notch"><span>14:32</span><span>●●●</span></div><div class="ph-body">'+inner+'</div>'+overlay;
+ return chrome()+'<div class="main" style="padding-bottom:90px">'+inner+'</div>'+overlay;
+}
+
+// ---------- render ----------
+function render(){
+ document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';
+ if(S.theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',S.theme);
+ renderCtl();renderThesis();
+ var h='';
+ if(S.sec===1){
+  h='<h2 class="sec">Portal · desktop (1280)</h2><div class="scroller"><div class="frame desk" data-frame="desk">'+s1Desktop()+'</div></div>'+
+    '<h2 class="sec">Portal · narrow (390) — phone/iPad app gallery is a follow-up ticket</h2><div class="frames"><div class="frame narrow" data-frame="narrow">'+s1Narrow()+'</div></div>';
+ } else {
+  h='<h2 class="sec">Portal · desktop (1280)</h2><div class="scroller"><div class="frame desk" data-frame="desk">'+s2Frame(false)+'</div></div>'+
+    '<h2 class="sec">Flutter phone (390 × 844) — MUT-1439 follow-up parity</h2><div class="frames"><div class="frame phone" data-frame="phone">'+s2Frame(true)+'</div></div>';
+ }
+ document.getElementById('frames').innerHTML=h;
+ save();
+}
+document.addEventListener('click',function(e){
+ var el=e.target.closest?e.target.closest('[data-set],[data-open],[data-close],[data-st1],[data-st2]'):null;
+ if(!el)return;
+ if(el.hasAttribute('data-set')&&el.tagName==='BUTTON'){
+  var n=el.getAttribute('data-set'),v=el.getAttribute('data-val');
+  if(n==='sec'){S.sec=+v;S.open=null;}else S[n]=v;
+  if(n==='alt')S.open=null;
+ } else if(el.hasAttribute('data-open')){S.open=el.getAttribute('data-open');}
+ else if(el.hasAttribute('data-close')){S.open=null;if(S.st1==='preview'||S.st1==='notprev')S.st1='normal';}
+ else if(el.hasAttribute('data-st1')){S.st1=el.getAttribute('data-st1');S.open=null;}
+ else if(el.hasAttribute('data-st2')){S.st2=el.getAttribute('data-st2');}
+ else return;
+ render();
+});
+document.addEventListener('change',function(e){
+ var el=e.target;if(!el||el.getAttribute('data-set')!=='st')return;
+ if(S.sec===1){S.st1=el.value;S.open=null;}else S.st2=el.value;render();
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&(S.open||S.st1==='preview'||S.st1==='notprev')){S.open=null;if(S.st1==='preview'||S.st1==='notprev')S.st1='normal';render();}});
+render();
+})();
+</script>
+</body>
+</html>

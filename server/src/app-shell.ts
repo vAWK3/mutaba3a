@@ -44,6 +44,8 @@ export interface ApiShellDependencies {
   projectsV2?: boolean;
   /** MUT-1589 (DOCUMENT_ACTIONS): whether /v1/me names `document_actions` in features. Absent = off (the portal's local mode). */
   documentActions?: boolean;
+  /** MUT-1435 (DOCUMENT_SEND): whether /v1/me names `document_send` in features. Absent = off. */
+  documentSend?: boolean;
   /** MUT-1489 (REVIEW_INBOX): whether /v1/me names `review_inbox` in features. Absent = off (the portal's local mode). */
   reviewInbox?: boolean;
   /** MUT-1606 (BUSINESS_DETAILS, ADR-488): the printed account's transfer details and the transfer answer. Absent = off. */
@@ -124,6 +126,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('supportDesk', deps.supportDesk ?? false);
     c.set('projectsV2', deps.projectsV2 ?? false);
     c.set('documentActions', deps.documentActions ?? false);
+    c.set('documentSend', deps.documentSend ?? false);
     c.set('reviewInbox', deps.reviewInbox ?? false);
     c.set('businessDetails', deps.businessDetails ?? false);
     c.set('cheques', deps.cheques ?? false);

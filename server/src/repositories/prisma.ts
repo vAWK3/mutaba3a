@@ -35,7 +35,7 @@ import { randomUUID } from 'node:crypto';
 import { initialState, toClearStates } from '../cheques/states.js';
 import { owedVatFields } from '../income/compose.js';
 import { KeyedQueue, Semaphore } from './keyed-queue.js';
-import { Prisma, PrismaClient, type DigitalDocumentConsent as PrismaDigitalDocumentConsent } from '@prisma/client';
+import { Prisma, PrismaClient, type DigitalDocumentConsent as PrismaDigitalDocumentConsent, type IssuedDocumentDelivery as PrismaIssuedDocumentDelivery } from '@prisma/client';
 import type { KeyScope } from '../auth/scopes.js';
 import { parseScopes } from '../auth/scopes.js';
 import { categoryNameKey } from '../expenses/names.js';
@@ -96,6 +96,8 @@ import type {
   IssuedDocumentRecord,
   DigitalConsentRecord,
   DigitalConsentInput,
+  DeliveryRowState,
+  IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
   CancelPaymentRequestResult,
   IssuingRepository,
@@ -2289,7 +2291,7 @@ export class PrismaLedgerStore implements LedgerStore {
         let requestKey = send.requestKey;
         if (requestKey) {
           const again = await tx.issuedDocumentCopy.findFirst({ where: { documentId, requestKey }, select: { copyIndex: true, producedByUserId: true, producedAt: true, consentId: true } });
-          if (again && again.producedByUserId === send.producedByUserId && at.getTime() - again.producedAt.getTime() <= COPY_REPLAY_MS) return { kind: 'recorded' as const, copyIndex: again.copyIndex, consentId: again.consentId ?? '' };
+          if (again && again.producedByUserId === send.producedByUserId && at.getTime() - again.producedAt.getTime() <= COPY_REPLAY_MS) return { kind: 'recorded' as const, copyIndex: again.copyIndex, consentId: again.consentId ?? '', replayed: true };
           if (again) requestKey = null;
         }
         let covering = await latestConsentIn(tx, organizationId, send.contactKind, send.recipient);
@@ -2298,8 +2300,26 @@ export class PrismaLedgerStore implements LedgerStore {
         if (!covering) return { kind: 'consent_required' as const };
         const copyIndex = await tx.issuedDocumentCopy.count({ where: { documentId } });
         await tx.issuedDocumentCopy.create({ data: { documentId, copyIndex, organizationId, producedAt: at, producedByUserId: send.producedByUserId, channel: 'SEND', requestKey, recipient: send.recipient, consentId: covering.id } });
-        return { kind: 'recorded' as const, copyIndex, consentId: covering.id };
+        return { kind: 'recorded' as const, copyIndex, consentId: covering.id, replayed: false };
       }),
+    deliveryOf: async (organizationId, documentId, copyIndex) => {
+      const row = await this.prisma.issuedDocumentDelivery.findFirst({ where: { documentId, copyIndex, organizationId } });
+      return row ? toDelivery(row) : null;
+    },
+    saveDelivery: async (organizationId, documentId, copyIndex, patch, at) =>
+      toDelivery(
+        await this.prisma.issuedDocumentDelivery.upsert({
+          where: { documentId_copyIndex: { documentId, copyIndex } },
+          create: { documentId, copyIndex, organizationId, state: patch.state, providerMessageId: patch.providerMessageId ?? null, updatedAt: at },
+          update: { state: patch.state, ...(patch.providerMessageId !== undefined ? { providerMessageId: patch.providerMessageId } : {}), ...(patch.retry ? { attempts: { increment: 1 } } : {}), updatedAt: at },
+        }),
+      ),
+    applyDeliveryEvent: async (providerMessageId, state, at) => {
+      const found = await this.prisma.issuedDocumentDelivery.count({ where: { providerMessageId } });
+      if (found === 0) return false;
+      await this.prisma.issuedDocumentDelivery.updateMany({ where: { providerMessageId, ...(state === 'DELIVERED' ? { state: { in: ['PENDING', 'SENT'] } } : {}) }, data: { state, updatedAt: at } });
+      return true;
+    },
     recordConsent: (organizationId, input, at) => recordConsentIn(this.prisma, organizationId, input, at),
     latestConsent: (organizationId, contactKind, contact) => latestConsentIn(this.prisma, organizationId, contactKind, contact),
     consentHistory: async (organizationId, filter) =>
@@ -2307,8 +2327,10 @@ export class PrismaLedgerStore implements LedgerStore {
     copiesOf: async (organizationId, documentIds) => {
       const out = new Map<string, DeliveryCopy[]>();
       if (documentIds.length === 0) return out;
-      const rows = await this.prisma.issuedDocumentCopy.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true, channel: true, producedAt: true, recipient: true }, orderBy: { producedAt: 'asc' } });
-      for (const r of rows) out.set(r.documentId, [...(out.get(r.documentId) ?? []), { channel: r.channel, producedAt: r.producedAt, recipient: r.recipient }]);
+      const rows = await this.prisma.issuedDocumentCopy.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true, copyIndex: true, channel: true, producedAt: true, recipient: true }, orderBy: { producedAt: 'asc' } });
+      const deliveries = await this.prisma.issuedDocumentDelivery.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true, copyIndex: true, state: true } });
+      const stateOf = new Map(deliveries.map((d) => [`${d.documentId}:${d.copyIndex}`, d.state]));
+      for (const r of rows) out.set(r.documentId, [...(out.get(r.documentId) ?? []), { channel: r.channel, producedAt: r.producedAt, recipient: r.recipient, deliveryState: stateOf.get(`${r.documentId}:${r.copyIndex}`) ?? null }]);
       return out;
     },
     attachExternal: async (input, file) => {
@@ -4741,7 +4763,7 @@ export class PrismaLedgerStore implements LedgerStore {
           return createExpenseRow(tx, input, at);
         }),
       ),
-    needsReceipt: async (organizationId, page, rule) => {
+    needsReceipt: async (organizationId, page, rule, filter) => {
       // MUT-1448 (ADR-480): the month is the statement's for a statement's expense, else that of the expense's own date,
       // so the order and the cursor need one computed key: ids and months come from SQL, the rows from Prisma.
       const since = rule?.directSince ?? null;
@@ -4749,6 +4771,8 @@ export class PrismaLedgerStore implements LedgerStore {
       const c = page.cursor;
       const after = c ? Prisma.sql`AND (${month}, e."occurredOn", e."id") < (${c.statementMonth}, ${c.occurredOn}, ${c.id}::uuid)` : Prisma.empty;
       const direct = since ? Prisma.sql`OR e."createdAt" >= ${since}` : Prisma.empty;
+      // MUT-1486: the supplier and the expense's own date, on the (organizationId, occurredOn) and vendor indexes the listing already walks.
+      const narrowed = Prisma.sql`${filter?.vendorId ? Prisma.sql`AND e."vendorId" = ${filter.vendorId}::uuid` : Prisma.empty} ${filter?.from ? Prisma.sql`AND e."occurredOn" >= ${filter.from}` : Prisma.empty} ${filter?.to ? Prisma.sql`AND e."occurredOn" <= ${filter.to}` : Prisma.empty}`;
       const keys = await this.prisma.$queryRaw<Array<{ id: string; month: string }>>`
         SELECT e."id", ${month} AS "month"
         FROM "expenses" e
@@ -4759,6 +4783,7 @@ export class PrismaLedgerStore implements LedgerStore {
           AND e."approval" <> 'REJECTED'
           AND (e."statementConfirmId" IS NOT NULL OR e."billPaymentId" IS NOT NULL ${direct})
           AND NOT EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)
+          ${narrowed}
           ${after}
         ORDER BY 2 DESC, e."occurredOn" DESC, e."id" DESC
         LIMIT ${page.limit + 1}`;
@@ -8895,6 +8920,10 @@ class IssueRefused extends Error {
 type IssuedRow = Prisma.IssuedDocumentGetPayload<object>;
 type IssuedLineRow = Prisma.IssuedDocumentLineGetPayload<object>;
 
+function toDelivery(row: PrismaIssuedDocumentDelivery): IssuedDeliveryRecord {
+  return { ...row, state: row.state as DeliveryRowState };
+}
+
 type ConsentDb = Pick<Prisma.TransactionClient, 'digitalDocumentConsent'>;
 
 function toConsent(row: PrismaDigitalDocumentConsent): DigitalConsentRecord {
@@ -9458,6 +9487,7 @@ function billWhere(filter: BillFilter): Prisma.BillWhereInput[] {
   if (filter.status) and.push({ status: filter.status });
   if (filter.vendorId) and.push({ vendorId: filter.vendorId });
   if (filter.currency) and.push({ currency: filter.currency });
+  if (filter.dueFrom) and.push({ dueDate: { gte: filter.dueFrom } });
   if (filter.dueOnOrBefore) and.push({ dueDate: { lte: filter.dueOnOrBefore } });
   if (filter.overdueAsOf) and.push({ status: 'OPEN', dueDate: { lt: filter.overdueAsOf } });
   if (filter.issuedFrom) and.push({ issueDate: { gte: filter.issuedFrom } });

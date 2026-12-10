@@ -45,13 +45,13 @@ describe('ClientBusinessDetails', () => {
     api.lookup.mockResolvedValue({ taxId: '516123452', kind: 'company', name: 'אקמי דיגיטל בע״מ', nameEn: null, status: 'פעילה', active: true, address: 'הרצל 5, חיפה' });
     api.update.mockResolvedValue({ ...client, version: 4, taxId: '516123452', address: 'הרצל 5, חיפה' });
     wrap(<ClientBusinessDetails profileId="p1" client={client} writable />);
-    await userEvent.click(screen.getByRole('button', { name: 'Add business details' }));
-    await userEvent.type(screen.getByLabelText('VAT or company number'), '516123452');
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+    await userEvent.type(screen.getByLabelText('VAT file or company number'), '516123452');
     expect(await screen.findByText('Registrar of Companies: אקמי דיגיטל בע״מ')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Address')).toHaveValue('הרצל 5, חיפה'));
     expect(api.lookup).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(api.update).toHaveBeenCalledWith('p1', 'c1', 3, { taxId: '516123452', address: 'הרצל 5, חיפה', name: 'אקמי דיגיטל בע״מ' });
+    expect(api.update).toHaveBeenCalledWith('p1', 'c1', 3, { taxId: '516123452', address: 'הרצל 5, חיפה', email: null, phone: null, name: 'אקמי דיגיטל בע״מ' });
     await waitFor(() => expect(screen.queryByLabelText('Address')).not.toBeInTheDocument());
   });
 
@@ -59,7 +59,7 @@ describe('ClientBusinessDetails', () => {
     api.lookup.mockResolvedValue({ taxId: '516123452', kind: 'company', name: 'Old Co', nameEn: null, status: 'מחוקה', active: false, address: 'Registry St' });
     wrap(<ClientBusinessDetails profileId="p1" client={{ ...client, address: 'My St' } as Customer} writable />);
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    await userEvent.type(screen.getByLabelText('VAT or company number'), '516123452');
+    await userEvent.type(screen.getByLabelText('VAT file or company number'), '516123452');
     expect(await screen.findByRole('alert')).toHaveTextContent('“מחוקה”');
     expect(screen.getByLabelText('Address')).toHaveValue('My St');
   });
@@ -68,17 +68,17 @@ describe('ClientBusinessDetails', () => {
     api.lookup.mockResolvedValue({ taxId: '516123452', kind: 'company', name: 'Acme Digital Ltd', nameEn: null, status: 'פעילה', active: true, address: null });
     api.update.mockResolvedValue({ ...client, version: 4, taxId: '516123452' });
     wrap(<ClientBusinessDetails profileId="p1" client={client} writable />);
-    await userEvent.click(screen.getByRole('button', { name: 'Add business details' }));
-    await userEvent.type(screen.getByLabelText('VAT or company number'), '516123452');
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+    await userEvent.type(screen.getByLabelText('VAT file or company number'), '516123452');
     await userEvent.click(await screen.findByRole('checkbox', { name: /Rename this client to the registered name/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(api.update).toHaveBeenCalledWith('p1', 'c1', 3, { taxId: '516123452', address: null });
+    expect(api.update).toHaveBeenCalledWith('p1', 'c1', 3, { taxId: '516123452', address: null, email: null, phone: null });
   });
 
   it('says the client changed elsewhere on a version conflict', async () => {
     api.update.mockRejectedValue(refused(409, 'CONFLICT', 'VERSION_MISMATCH'));
     wrap(<ClientBusinessDetails profileId="p1" client={client} writable />);
-    await userEvent.click(screen.getByRole('button', { name: 'Add business details' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
     await userEvent.type(screen.getByLabelText('Address'), 'Haifa');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This client was changed elsewhere');
@@ -87,8 +87,8 @@ describe('ClientBusinessDetails', () => {
   it('says a sole dealer is not in the registry, and a bad check digit is not valid', async () => {
     api.lookup.mockRejectedValueOnce(refused(404, 'NOT_FOUND', 'NOT_IN_REGISTRY'));
     wrap(<ClientBusinessDetails profileId="p1" client={client} writable />);
-    await userEvent.click(screen.getByRole('button', { name: 'Add business details' }));
-    const field = screen.getByLabelText('VAT or company number');
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+    const field = screen.getByLabelText('VAT file or company number');
     await userEvent.type(field, '000000018');
     expect(await screen.findByText(/Not found in the registry/)).toBeInTheDocument();
     api.lookup.mockRejectedValueOnce(refused(422, 'VALIDATION_FAILED', 'TAX_ID_INVALID'));
@@ -106,6 +106,17 @@ describe('ClientBusinessDetails', () => {
 
   it('speaks formal Arabic', async () => {
     wrap(<ClientBusinessDetails profileId="p1" client={client} writable />, 'ar');
-    expect(await screen.findByRole('button', { name: 'إضافة بيانات المنشأة' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'إضافة تفاصيل' })).toBeInTheDocument();
+  });
+
+  it('MUT-1411: shows email and phone, "No email yet" when missing, and saves both', async () => {
+    api.update.mockResolvedValue({ ...client, version: 4, email: 'rami@example.com', phone: '0501234567' });
+    wrap(<ClientBusinessDetails profileId="p1" client={client} writable />);
+    expect(screen.getByTestId('client-email')).toHaveTextContent('No email yet');
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+    await userEvent.type(screen.getByLabelText('Email'), 'rami@example.com');
+    await userEvent.type(screen.getByLabelText('Phone'), '0501234567');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(api.update).toHaveBeenCalledWith('p1', 'c1', 3, { taxId: null, address: null, email: 'rami@example.com', phone: '0501234567' });
   });
 });

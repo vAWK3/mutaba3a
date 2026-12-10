@@ -55,6 +55,7 @@ export function serializeTaxIdentity(record: TaxIdentityRecord | null, options: 
     tradeName: r.tradeName,
     businessType: r.businessType,
     incomeTaxTrack: r.incomeTaxTrack,
+    activity: r.activity,
     companyNumber: r.companyNumber,
     idNumber: r.idNumberLast4 ? { last4: r.idNumberLast4 } : null,
     withholdingFileNumber: r.withholdingFileNumber,

@@ -15,6 +15,7 @@ export function toTaxIdentity(row: ProfileTaxIdentity): TaxIdentityRecord {
     tradeName: row.tradeName,
     businessType: row.businessType,
     incomeTaxTrack: row.incomeTaxTrack,
+    activity: row.activity,
     companyNumber: row.companyNumber,
     idNumberSealed: row.idNumberSealed,
     idNumberDigest: row.idNumberDigest,

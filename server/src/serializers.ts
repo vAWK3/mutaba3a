@@ -1010,7 +1010,7 @@ export function serializeIssuedDocumentWithState(d: IssuedDocumentRecord, facts:
     outstanding: state.outstandingMinor === null ? null : formatMoney({ minor: state.outstandingMinor, currency }),
     dueDate: state.dueDate,
     overdue: state.overdue,
-    delivery: { state: delivery.state, at: delivery.at ? delivery.at.toISOString() : null, channel: delivery.channel, to: delivery.to },
+    delivery: { state: delivery.state, at: delivery.at ? delivery.at.toISOString() : null, channel: delivery.channel, to: delivery.to, emailState: delivery.emailState },
   };
 }
 

@@ -145,6 +145,8 @@ export type AppEnv = {
     projectsV2: boolean;
     /** MUT-1589 (app-shell.ts, from DOCUMENT_ACTIONS): /v1/me names `document_actions` in features. */
     documentActions: boolean;
+    /** MUT-1435 (DOCUMENT_SEND): /v1/me names `document_send` in features. */
+    documentSend: boolean;
     /** MUT-1489 (app-shell.ts, from REVIEW_INBOX): /v1/me names `review_inbox` in features. */
     reviewInbox: boolean;
     /**

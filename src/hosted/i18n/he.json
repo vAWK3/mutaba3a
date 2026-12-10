@@ -419,10 +419,10 @@
       },
       "noMatters": "אין עדיין תיקים עם שכר טרחה ללקוח זה.",
       "business": {
-        "title": "פרטי העסק",
-        "add": "הוספת פרטי העסק",
+        "title": "פרטים",
+        "add": "הוספת פרטים",
         "edit": "עריכה",
-        "taxId": "מספר עוסק מע״מ או מספר תאגיד",
+        "taxId": "מספר עוסק או ח.פ.",
         "taxIdHint": "9 ספרות.",
         "address": "כתובת",
         "invalid": "המספר אינו תקין. בדקו את הספרות.",
@@ -434,7 +434,11 @@
         "registryDown": "הרשם לא ענה. הזינו את הפרטים ידנית או נסו שוב מאוחר יותר.",
         "saveFailed": "הפרטים לא נשמרו. נסו שוב.",
         "useName": "שינוי שם הלקוח לשם הרשום, “{name}”",
-        "changedElsewhere": "הלקוח שונה במקום אחר. נטענה הגרסה האחרונה; בדקו אותה וחזרו על השמירה."
+        "changedElsewhere": "הלקוח שונה במקום אחר. נטענה הגרסה האחרונה; בדקו אותה וחזרו על השמירה.",
+        "name": "שם",
+        "email": "דוא״ל",
+        "phone": "טלפון",
+        "noEmail": "אין דוא״ל עדיין"
       },
       "documents": {
         "label": "מסמכים",
@@ -4523,7 +4527,9 @@
       "delivery": {
         "SENT": "נשלח · {when} · {to}",
         "SHARED": "שותף · {when}",
-        "NOT_SENT": "לא נשלח"
+        "NOT_SENT": "לא נשלח",
+        "DELIVERED": "נמסר · {when} · {to}",
+        "BOUNCED": "חזר"
       },
       "facts": {
         "delivery": "משלוח"
@@ -4538,6 +4544,17 @@
         "print": "הדפסה",
         "send": "שליחה",
         "sendAgain": "שליחה חוזרת"
+      },
+      "send": {
+        "title": "שליחה במייל",
+        "to": "אל",
+        "go": "שליחה",
+        "consent": "הסכים לקבל מסמכים במייל",
+        "sent": "נשלח · {email}",
+        "failed": "לא נשלח. נסו שוב.",
+        "limited": "נשלחו יותר מדי. נסו שוב מאוחר יותר.",
+        "consentNeeded": "סמנו שהוא הסכים לקבל מסמכים במייל.",
+        "invalid": "הזינו כתובת מייל תקינה."
       }
     },
     "home": {
@@ -5228,7 +5245,37 @@
         }
       },
       "search": "שם, מספר, ת.ז. או טלפון",
-      "lookingUp": "מחפש ת.ז.…"
+      "lookingUp": "מחפש ת.ז.…",
+      "identity": {
+        "cols": {
+          "no": "מס׳",
+          "type": "סוג",
+          "reg": "ת.ז. / ח.פ.",
+          "wh": "תיק ניכויים"
+        },
+        "details": "פרטים",
+        "openAria": "פתיחת הפרטים של {profile}",
+        "copy": "העתקה",
+        "copied": "הועתק",
+        "copyAria": "העתקת {field}",
+        "fullDetails": "פרטים מלאים",
+        "changedByClient": "שונה ע״י הלקוח",
+        "number": "מספר לקוח",
+        "useProposed": "להשתמש ב־{n}",
+        "numberInvalid": "הזינו מספר שלם.",
+        "numberTaken": "תפוס אצל {client}",
+        "outOfRange": "מחוץ לטווח של הסוג.",
+        "notes": "הערות",
+        "onlyYou": "רק אתם",
+        "ranges": {
+          "title": "מספרי לקוחות",
+          "line": "{COMPANY} חברות · {LICENSED} מורשים · {EXEMPT} פטורים · {PARTNERSHIP} שותפויות · {NONPROFIT} עמותות · {OTHER} אחר",
+          "keep": "להשאיר",
+          "invalid": "בדקו את המספרים.",
+          "from": "מ־",
+          "to": "עד"
+        }
+      }
     },
     "accountantChannel": {
       "code": {
@@ -7175,11 +7222,104 @@
     },
     "listFilters": {
       "supplier": "ספק",
+      "period": "תקופה",
+      "presets": {
+        "thisMonth": "החודש",
+        "lastMonth": "החודש שעבר",
+        "thisYear": "השנה",
+        "vatPeriod": "תקופת מע״מ"
+      },
       "from": "מתאריך",
       "to": "עד תאריך",
       "clear": "ניקוי",
       "none": "—"
     },
+    "review": {
+        "title": "לבדיקה",
+        "tab": "לבדיקה",
+        "tabCount": "לבדיקה · {count}",
+        "seeAll": "לבדיקה",
+        "views": {
+          "label": "הצג",
+          "all": "הכול",
+          "income": "הכנסות",
+          "expenses": "הוצאות"
+        },
+        "question": "הכנסה או הוצאה?",
+        "chip": {
+          "reading": "קורא…",
+          "failed": "לא ניתן לקרוא",
+          "DIRECTION": "הכנסה או הוצאה?",
+          "PROFILE": "לאיזה פרופיל?",
+          "AMOUNT": "אין סכום",
+          "DATE": "אין תאריך",
+          "NUMBER": "אין מספר",
+          "PARTY": "אין שם",
+          "PAID_HOW": "איך שולם?"
+        },
+        "source": {
+          "SCAN": "סריקה",
+          "UPLOAD": "העלאה",
+          "EMAIL": "מייל",
+          "SHARE": "שיתוף",
+          "POS": "מהמערכת שלך",
+          "STATEMENT": "מדף חשבון",
+          "CLAUDE": "מ-Claude",
+          "CAPTURE": "הוקלד בטלפון"
+        },
+        "kind": {
+          "RECEIPT": "קבלה",
+          "BILL": "חשבון ספק",
+          "TAX_INVOICE": "חשבונית מס",
+          "INVOICE_COPY": "העתק חשבונית",
+          "CHEQUE": "צ׳ק",
+          "STATEMENT": "דף חשבון",
+          "BATCH": "אצווה",
+          "ENTRY": "רשומה",
+          "UNKNOWN": "מסמך"
+        },
+        "rows": {
+          "two": "שתי שורות",
+          "one": "שורה אחת",
+          "other": "{count} שורות"
+        },
+        "expires": "עד {date}",
+        "action": {
+          "confirm": "אישור",
+          "open": "בדיקה",
+          "file": "רשום כאן",
+          "income": "הכנסה",
+          "expense": "הוצאה"
+        },
+        "select": "בחירת {name}",
+        "confirmN": {
+          "two": "אישור שניים",
+          "one": "אישור אחד",
+          "other": "אישור {count}"
+        },
+        "confirmed": {
+          "two": "שניים אושרו",
+          "one": "אחד אושר",
+          "other": "{count} אושרו"
+        },
+        "refused": {
+          "two": "שניים דורשים מבט",
+          "one": "אחד דורש מבט",
+          "other": "{count} דורשים מבט"
+        },
+        "failed": "לא ניתן לשמור. נסו שוב.",
+        "moved": "הועבר להוצאות",
+        "movedIncome": "הועבר להכנסות",
+        "empty": "אין מה לבדוק",
+        "unreachable": "לא ניתן לטעון",
+        "count": {
+          "two": "שניים לבדיקה",
+          "one": "אחד לבדיקה",
+          "other": "{count} לבדיקה"
+        },
+        "loadMore": "עוד",
+        "unnamed": "אין שם"
+      },
     "paidHow": {
       "question": "איך שולם?",
       "unpaid": "טרם שולם",
@@ -7248,7 +7388,14 @@
         "account": "ספרות בלבד",
         "iban": "IBAN שגוי",
         "tail": "צריך להסתיים ב־{tail}"
-      }
+      },
+      "transferLabel": "פרטי העברה",
+      "transferAdd": "+ פרטי העברה",
+      "notPrinted": "לא מודפס",
+      "removeOne": "לא להדפיס במסמך הזה",
+      "saveNext": "שמירה לחשבוניות הבאות",
+      "printFromNow": "להדפיס בחשבוניות הבאות",
+      "oneOff": "למסמך הזה בלבד"
     },
     "taxIdentity": {
       "title": "פרטי העסק",
@@ -7258,12 +7405,18 @@
       "hide": "הסתרה",
       "reload": "טעינה מחדש",
       "offline": "לא מחובר",
+      "activity": {
+        "label": "תחום פעילות",
+        "SERVICES": "מתן שירותים",
+        "LIBERAL_PROFESSION": "מקצוע חופשי"
+      },
       "types": {
         "LICENSED": "עוסק מורשה",
         "EXEMPT": "עוסק פטור",
         "COMPANY": "חברה",
         "PARTNERSHIP": "שותפות",
-        "NONPROFIT": "עמותה"
+        "NONPROFIT": "עמותה",
+        "OTHER": "אחר"
       },
       "track": {
         "title": "מסלול מס הכנסה",

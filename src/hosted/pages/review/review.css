@@ -1,0 +1,21 @@
+/* MUT-1491: To review. Tokens and logical properties only (RTL first); 44px targets. */
+.hp-review-list { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.hp-review-row { display: grid; grid-template-columns: 2.75rem 1fr auto auto auto; align-items: center; gap: var(--space-2) var(--space-3); min-block-size: 2.75rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.hp-review-row[data-state='DIRECTION'], .hp-review-row[data-state='PROFILE'] { background: var(--warning-subtle); }
+.hp-review-select { inline-size: 1.25rem; block-size: 1.25rem; justify-self: center; }
+.hp-review-main { display: flex; flex-direction: column; min-inline-size: 0; }
+.hp-review-title { font-weight: 600; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-review-sub { color: var(--muted); font-size: var(--text-label); }
+.hp-review-amount { text-align: end; font-variant-numeric: tabular-nums; }
+.hp-review-chip { display: inline-block; padding: var(--space-0-5, 2px) var(--space-2); border-radius: var(--radius-sm); font-size: var(--text-label); background: var(--surface-subtle, var(--border)); color: var(--muted); white-space: nowrap; }
+.hp-review-chip-DIRECTION, .hp-review-chip-PROFILE { background: var(--warning-subtle); color: inherit; }
+.hp-review-act { display: flex; gap: var(--space-2); align-items: center; justify-content: flex-end; }
+.hp-review-open { display: inline-flex; align-items: center; min-block-size: 2.75rem; padding-inline: var(--space-2); font-weight: 600; }
+.hp-review-group { margin-block-end: var(--space-4); }
+.hp-review-group-title { font-size: var(--text-label); margin: 0 0 var(--space-2); }
+.hp-review-bulk { position: sticky; inset-block-start: 0; z-index: 1; display: flex; gap: var(--space-2); align-items: center; margin-block-end: var(--space-3); padding: var(--space-2); background: var(--surface, var(--bg)); border: 1px solid var(--border); border-radius: var(--radius-md); }
+@media (max-width: 640px) {
+  .hp-review-row { grid-template-columns: 2.75rem 1fr auto; }
+  .hp-review-state, .hp-review-act { grid-column: 2 / -1; justify-content: flex-start; }
+}
+.hp-review-line { display: inline-flex; align-items: center; min-block-size: 2.75rem; margin-block-end: var(--space-2); font-weight: 600; }

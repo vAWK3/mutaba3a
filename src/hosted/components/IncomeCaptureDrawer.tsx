@@ -17,7 +17,8 @@ import type { SetupStep } from '../pages/invoicing/setupSteps';
 import { useAttemptKey } from '../data/attemptKey';
 import { canAddClient, incomeAffordancesFor, type IncomeKind } from '../data/incomeAffordances';
 import { isMalafatMoney } from '../data/profileRules';
-import { mayManageAccounts } from '../data/paymentAccountRules';
+import { mayManageAccounts, methodTakesAccount } from '../data/paymentAccountRules';
+import { useIncomeMethods } from '../data/incomeMethods';
 import { PaymentAccountLine } from './paymentAccounts/PaymentAccountLine';
 import { useCreateIncome } from '../data/incomeQueries';
 import { useCustomerDirectory } from '../data/queries';
@@ -39,7 +40,6 @@ import { saveFeedbackPreset } from '../../lib/motion/saveFeedbackPreset';
 import {
   DETAIL_FIELDS,
   INCOME_CURRENCIES,
-  PAYMENT_METHODS,
   amountError,
   incomeFormSchema,
   parseIncomeAmount,
@@ -121,6 +121,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   const { control, handleSubmit, setError, formState } = form;
   // MUT-1473: the bank account received money goes into (card income settles into one too, rule 4).
   const [accountId, setAccountId] = useState<string | null>(null);
+  const methods = useIncomeMethods();
   const clientFlash = useMatterCascade(form, profile.id, 'customerId');
   const picks = usePendingPicks();
   const [kind, currency, occurredOn, customerId, dueDate, method, amount] = useWatch({
@@ -152,7 +153,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       ? dueDate
         ? t('hosted.income.summaryDue', { date: formatDay(dueDate, language) })
         : t('hosted.income.summaryDueDefault')
-      : t(method === 'BANK' ? 'hosted.income.summaryBank' : 'hosted.income.summaryCash'),
+      : t(`hosted.payments.method.${method}`).toLowerCase(),
   ].join(' · ');
 
   const savedMessage = (values: IncomeFormValues, canonical: string): string => {
@@ -169,7 +170,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
     if (create.isPending || saving.current) return;
     saving.current = true;
     saveFailure.clear();
-    const body = { ...toCreateIncomeRequest(values), ...(values.kind === 'received' && values.method === 'BANK' && accountId ? { paymentAccountId: accountId } : {}) };
+    const body = { ...toCreateIncomeRequest(values), ...(values.kind === 'received' && methodTakesAccount(values.method) && accountId ? { paymentAccountId: accountId } : {}) };
     try {
       // MUT-628: the create is held behind the save confirmation (Confirm or 6 s sends it; Undo sends nothing and
       // leaves this drawer as it was). The drawer is still open under it, so a refusal shows inline as ever.
@@ -186,7 +187,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       const saved = held.value;
       attempt.succeeded();
       // Opt-in usage counts (MUT-155): the kind and currency only, never the amount or client
-      void trackPortal('income_recorded', { currency: values.currency, paid: values.kind === 'received' });
+      void trackPortal('income_recorded', { currency: values.currency, paid: values.kind === 'received', ...(values.kind === 'received' ? { method: values.method.toLowerCase() } : {}) });
       // MUT-648 (round 3, variant 1) / MUT-661: the save toast offers the document the client's preference says this
       // amount takes, linked to the entry. A client with no preference is asked once first; the offer follows the answer.
       const client = saved.customerId ? customers.data?.get(saved.customerId) : undefined;
@@ -431,13 +432,13 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                         labelledBy="hosted-income-method-label"
                         value={field.value}
                         onChange={field.onChange}
-                        options={PAYMENT_METHODS.map((value) => ({ value, label: t(`hosted.payments.method.${value}`) }))}
+                        options={methods.map((value) => ({ value, label: t(`hosted.payments.method.${value}`) }))}
                       />
                     )}
                   />
                 </div>
               )}
-              {kind === 'received' && method === 'BANK' && (
+              {kind === 'received' && methodTakesAccount(method) && (
                 <PaymentAccountLine profileId={profile.id} kind="BANK" value={accountId} onChange={setAccountId} canManage={mayManageAccounts(profile)} surface="income" into />
               )}
 

@@ -198,6 +198,12 @@ export interface ConversionDrawerSearch {
 export const parseConversionDrawer = (raw: Raw): ConversionDrawerSearch =>
   compact({ conversion: id(raw.conversion), newConversion: raw.newConversion === '1' || raw.newConversion === true ? true : undefined });
 
+/** MUT-1491: To review's own search: the view (all, income, expenses). */
+export interface ReviewPageSearch {
+  view?: 'income' | 'expenses';
+}
+export const parseReviewPage = (raw: Raw): ReviewPageSearch => compact({ view: oneOf(raw.view, ['income', 'expenses'] as const) });
+
 /** The /conversions route's full search: the list's own filters plus the drawer's open state. */
 export type ConversionsPageSearch = ConversionFilters & ConversionDrawerSearch;
 export const parseConversionsPage = (raw: Raw): ConversionsPageSearch => ({ ...parseConversions(raw), ...parseConversionDrawer(raw) });
@@ -558,6 +564,10 @@ export interface DeskSearch {
   pane?: 'card';
   /** MUT-783: a client's VAT period drawer (the client's profile id). */
   vat?: string;
+  /** MUT-1412: a client's drawer, key facts and Full details (the client's profile id). */
+  client?: string;
+  /** MUT-1412: the accountant's client-number ranges drawer. */
+  ranges?: true;
   /** MUT-762: a client's contact drawer (the client's profile id): email, phone, the accountant's phone note. */
   contact?: string;
   /** MUT-583: the Partner tab (partners only; anyone else sees Clients). */
@@ -582,6 +592,8 @@ export const parseDeskSearch = (raw: Raw): DeskSearch => {
     pane: raw.pane === 'card' ? ('card' as const) : undefined,
     vat: id(raw.vat),
     contact: id(raw.contact),
+    client: id(raw.client),
+    ranges: flag(raw.ranges),
     view,
     tab: view === 'messages' ? tab ?? 'templates' : undefined,
     template: view === 'messages' ? (text(raw.template) === 'new' ? 'new' : id(raw.template)) : undefined,

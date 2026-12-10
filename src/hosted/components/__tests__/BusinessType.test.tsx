@@ -20,6 +20,7 @@ const identity = (over: Partial<TaxIdentity> = {}): TaxIdentity => ({
   tradeName: null,
   businessType: 'LICENSED',
   incomeTaxTrack: 'REGULAR',
+  activity: 'SERVICES',
   companyNumber: null,
   idNumber: { last4: '1234' },
   withholdingFileNumber: '912345678',
@@ -150,6 +151,24 @@ describe('Business details (AC 2)', () => {
     const put = calls(api.calls, 'PUT', `/v1/profiles/${SHOP}/tax-identity`)[0]!;
     expect(put.body).toEqual({ tradeName: 'Safa' });
     expect(put.headers.get('if-match')).toBe('3');
+  });
+
+  it('MUT-1416: Line of business shows Services, changing it sends only that and tells analytics; the accountant\'s change carries its mark', async () => {
+    const { user, api } = open({
+      [`GET /v1/profiles/${SHOP}/tax-identity`]: () => ok(identity({ changedByAccountant: ['activity'], activity: 'SERVICES' })),
+      [`PUT /v1/profiles/${SHOP}/tax-identity`]: () => ok(identity({ activity: 'LIBERAL_PROFESSION', version: 4 })),
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Business details' });
+    await within(dialog).findByDisplayValue('Safa Garage Ltd');
+    const select = within(dialog).getByLabelText('Line of business');
+    expect(select).toHaveValue('SERVICES');
+    expect(within(dialog).getByTestId('changed-activity')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.selectOptions(select, 'LIBERAL_PROFESSION');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls(api.calls, 'PUT', `/v1/profiles/${SHOP}/tax-identity`)).toHaveLength(1));
+    expect(calls(api.calls, 'PUT', `/v1/profiles/${SHOP}/tax-identity`)[0]!.body).toEqual({ activity: 'LIBERAL_PROFESSION' });
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('tax_identity_answered', { business_type: 'licensed', at: 'settings', field: 'activity' }));
   });
 
   it('refuses a wrong ID number inline, as the person types, and sends nothing', async () => {
