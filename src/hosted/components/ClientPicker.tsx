@@ -119,7 +119,12 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       inputValue={inputValue}
       onInputChange={(next) => {
         setInputValue(next);
-        if (!next.trim()) onChange('');
+        // MUT-848: text that no longer reads as the pick drops the pick, so Save never files the earlier one under new
+        // text. The sync effect mustn't then clear the box (prevValue).
+        if (value && next !== customers?.get(value)?.name) {
+          prevValue.current = '';
+          onChange('');
+        }
       }}
       onSelect={select}
       placeholder={placeholder}
