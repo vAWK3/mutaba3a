@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>You Area Alternatives</title>
+<title>You Area Refined</title>
 <style>
 :root{
   --canvas:#FCF6ED;--surface:#FFFCF7;--surface2:#F3EEE6;--line:#E6E2ED;--ink:#392F4B;--ink2:#564E68;
@@ -159,6 +159,10 @@ svg.i{width:20px;height:20px;flex:none}
 .mini div{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--canvas);min-height:90px}
 .mini b{color:var(--ink);display:block;margin-bottom:4px}
 @media (max-width:760px){.desk{height:600px}.pane-s{width:100%;border:0}.set{display:block}.pane-e{padding:4px 16px 24px}.page{padding:4px 16px 20px}}
+.srow{display:flex;align-items:center;gap:2px}.srow>.row{flex:1;min-width:0}
+.gear{width:44px;height:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink2);flex:none}
+.gear:hover{background:var(--surface2)}
+.row .t small.sv{margin-top:1px}
 </style>
 </head>
 <body>
@@ -168,13 +172,13 @@ svg.i{width:20px;height:20px;flex:none}
 'use strict';
 
 /* ---------- state ---------- */
-var S={alt:'B',lang:'ar',theme:'light',narrow:false,invites:false,who:'owner',offline:false,
-  d:{screen:'home',sel:{k:'group',g:'security'},pane:false,sheet:false,cur:'nal',scope:'me',scopeMenu:false,inviting:false,ask:false},
-  p:{stack:['capture'],sheet:false,cur:'nal',scope:'me',scopeMenu:false,inviting:false,ask:false},
+var S={lang:'ar',theme:'light',narrow:false,invites:false,who:'owner',offline:false,
+  d:{screen:'home',sel:{g:'security'},pane:false,sheet:false,more:false,cur:'nal',prof:null,sec:'details',inviting:false,ask:false,origin:'home'},
+  p:{stack:['capture'],sheet:false,more:false,cur:'nal',inviting:false,ask:false,defId:'nal',defPick:false},
   taps:{d:0,p:0}};
 try{var mq=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)');if(mq&&mq.matches)S.theme='dark';}catch(e){}
-try{var saved=window.localStorage&&window.localStorage.getItem('you-area-wf');if(saved){var o=JSON.parse(saved);if(o&&o.alt)S.alt=o.alt;if(o&&o.lang)S.lang=o.lang;}}catch(e){}
-function persist(){try{window.localStorage&&window.localStorage.setItem('you-area-wf',JSON.stringify({alt:S.alt,lang:S.lang}));}catch(e){}}
+try{var saved=window.localStorage&&window.localStorage.getItem('you-area-b-wf');if(saved){var o=JSON.parse(saved);if(o&&o.lang)S.lang=o.lang;}}catch(e){}
+function persist(){try{window.localStorage&&window.localStorage.setItem('you-area-b-wf',JSON.stringify({lang:S.lang}));}catch(e){}}
 
 /* ---------- icons: paths copied from assets/icons/source (our custom set) ---------- */
 var IC={
@@ -200,7 +204,12 @@ var IC={
  tag:'<path d="M12.6 3H5a2 2 0 0 0-2 2v7.6a2 2 0 0 0 .6 1.4l7.4 7.4a2 2 0 0 0 2.8 0l6.6-6.6a2 2 0 0 0 0-2.8L14 3.6a2 2 0 0 0-1.4-.6z"/><circle cx="7.8" cy="7.8" r="1.6" fill="currentColor" stroke="none"/>',
  firm:'<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4"/><circle cx="10" cy="16" r="1.5" fill="currentColor" stroke="none"/>',
  add:'<path d="M12 5v14M5 12h14"/>',
- offline:'<path d="M7.5 7.6A6 6 0 0 1 17.7 10a4.5 4.5 0 0 1 2.6 7.4M17 19H7a5 5 0 0 1-2.3-9.4"/><path d="M3 3l15.5 15.5"/><circle cx="20.3" cy="20.3" r="1.5" fill="currentColor" stroke="none"/>'
+ settings:'<path d="M10.43 5.18L10.68 2.59L13.32 2.59L13.57 5.18A7 7 0 0 1 15.71 6.06L17.72 4.41L19.59 6.28L17.94 8.29A7 7 0 0 1 18.82 10.43L21.41 10.68L21.41 13.32L18.82 13.57A7 7 0 0 1 17.94 15.71L19.59 17.72L17.72 19.59L15.71 17.94A7 7 0 0 1 13.57 18.82L13.32 21.41L10.68 21.41L10.43 18.82A7 7 0 0 1 8.29 17.94L6.28 19.59L4.41 17.72L6.06 15.71A7 7 0 0 1 5.18 13.57L2.59 13.32L2.59 10.68L5.18 10.43A7 7 0 0 1 6.06 8.29L4.41 6.28L6.28 4.41L8.29 6.06A7 7 0 0 1 10.43 5.18Z"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/>',
+ insights:'<path d="M3 18l5.5-6 4 3.5 6-6.5"/><circle cx="20.5" cy="7.3" r="1.7" fill="currentColor" stroke="none"/>',
+ clientbooks:'<path d="M14 18h4a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-6a2 2 0 0 0-2 2v1M14 7h6"/><rect x="4" y="6" width="10" height="15" rx="2"/><path d="M4 10h10"/><circle cx="9" cy="15.5" r="1.5" fill="currentColor" stroke="none"/>',
+ convert:'<path d="M3 10a9 9 0 0 1 16.5-3.5M21 14a9 9 0 0 1-16.5 3.5M20 3v4h-4M4 21v-4h4"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>',
+ trip:'<rect x="5" y="7" width="14" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><circle cx="12" cy="13.5" r="1.6" fill="currentColor" stroke="none"/>',
+ special:'<path d="M12 7.5Q13 13.2 18.5 14.5Q13 15.8 12 21.5Q11 15.8 5.5 14.5Q11 13.2 12 7.5Z"/><circle cx="12" cy="3.2" r="1.8" fill="currentColor" stroke="none"/>'
 };
 function ic(n,cls){return '<svg class="i '+(cls||'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[n]+'</svg>';}
 function chev(){return ic('chevron','flip');}
@@ -215,11 +224,9 @@ var T={
  help:['مساعدة','Help','עזרה'],end:['الخروج أو إغلاق الحساب','Sign out or close account','יציאה או סגירת החשבון'],
  msgs:['من محاسبك','From your accountant','מרואה החשבון'],unread:['غير مقروءة','unread','לא נקראו'],
  home:['الرئيسية','Home','בית'],income:['الدخل','Income','הכנסות'],expenses:['المصاريف','Expenses','הוצאות'],customers:['الزبائن','Customers','לקוחות'],more:['المزيد','More','עוד'],
- reports:['التقارير','Reports','דוחות'],
+ reports:['التقارير','Reports','דוחות'],clientBooks:['دفاتر العملاء','Client books','ספרי לקוחות'],exchange:['صرف العملات','Currency exchange','החלפת מטבע'],groups:['المجموعات','Groups','קבוצות'],
  profiles:['الملفات','Profiles','פרופילים'],newProfile:['+ ملف جديد','+ New profile','+ פרופיל חדש'],
- profSettings:['إعدادات الملف','Profile settings','הגדרות הפרופיל'],
  settingsOf:['إعدادات {n}','{n} settings','הגדרות {n}'],
- me:['أنا','Me','אני'],
  details:['التفاصيل','Details','פרטים'],business:['تفاصيل المصلحة','Business details','פרטי העסק'],owners:['المالكون','Owners','בעלים'],
  accountant:['المحاسب','Accountant','רואה החשבון'],invoicing:['الفوترة','Invoicing','הפקת מסמכים'],employees:['الموظفون','Employees','עובדים'],
  categories:['التصنيفات','Categories','קטגוריות'],firm:['المكتب','Firm','משרד'],
@@ -242,17 +249,19 @@ var T={
  numbering:['ترقيم المستندات','Numbering','מספור'],docLang:['لغة المستند','Document language','שפת המסמך'],taxAuth:['سلطة الضرائب','Tax Authority','רשות המסים'],connected:['متصل','Connected','מחובר'],
  firmPage:['صفحة المكتب','Firm page','דף המשרד'],
  offline:['غير متصل','Offline','אין חיבור'],
- askTitle:['اسألنا','Ask us','שאלו אותנו'],askCat:['إضافة مالك','Add an owner','הוספת בעלים'],askBody:['اكتب اسم الشريك وبريده…','Partner’s name and email…','שם השותף והדוא״ל…'],
- askNote:['تفتح «اسألنا» في المساعدة، والتصنيف مختار.','Opens Help › Ask with the category set.','נפתח ב-עזרה › שאלו, עם הקטגוריה.'],
+ askCat:['إضافة مالك','Add an owner','הוספת בעלים'],askBody:['اسم الشريك وبريده…','Partner’s name and email…','שם השותף והדוא״ל…'],
  capture:['تسجيل','Capture','רישום'],amountLbl:['مصروف · ₪','Expense · ₪','הוצאה · ₪'],today:['اليوم','Today','היום'],
  pw:['تغيير كلمة المرور','Change password','שינוי סיסמה'],passkeys:['مفاتيح المرور','Passkeys','מפתחות גישה'],
  bizplan:['الأعمال','Business','עסקי'],billing:['الفوترة والدفع','Billing','חיוב'],
  unclaimed:['تنبيهات الحسابات غير المفعّلة','Unclaimed-account alerts','התראות על חשבונות לא מופעלים'],
  reminders:['تذكيرات الهاتف','Phone reminders','תזכורות בטלפון'],monthlyMail:['ملخص الشهر بالبريد','Monthly summary email','סיכום חודשי בדוא״ל'],
  usage:['مشاركة أعداد الاستخدام','Share usage counts','שיתוף ספירות שימוש'],emailin:['الإيصالات بالبريد','Receipts by email','קבלות בדוא״ל'],
+ captureStarts:['التسجيل يبدأ في','Capture opens in','הרישום נפתח ב'],
  terms:['شروط الخدمة','Terms of service','תנאי שימוש'],version:['الإصدار','Version','גרסה'],
  ask:['اسألنا','Ask us','שאלו אותנו'],guides:['الأدلة','Guides','מדריכים'],signout:['الخروج','Sign out','יציאה'],
- close:['إغلاق','Close','סגירה'],empPh:['[D? icon: employees]','[D? icon: employees]','[D? icon: employees]']
+ empPh:['[D? icon: employees]','[D? icon: employees]','[D? icon: employees]'],
+ glanceRow:['كل الملفات · ٢٠٢٦','All profiles · 2026','כל הפרופילים · 2026'],
+ cb1:['عيادة د. منى','Dr. Mona’s clinic','המרפאה של ד״ר מונא'],cb2:['مخبز الأصدقاء','Friends Bakery','מאפיית החברים']
 };
 var LI={ar:0,en:1,he:2};
 function t(k,vars){var a=T[k];var v=a?(a[LI[S.lang]]!=null?a[LI[S.lang]]:a[1]):k;if(vars){for(var x in vars){v=v.split('{'+x+'}').join(vars[x]);}}return v;}
@@ -261,14 +270,14 @@ function isRtl(){return S.lang!=='en';}
 
 /* ---------- people and profiles (seed) ---------- */
 var PEOPLE={
- owner:{name:['باسل صادر','Basel Sader','באסל סאדר'],ini:['بص','BS','בס'],email:'basel@nalsoftware.com',
+ owner:{name:['باسل صادر','Basel Sader','באסל סאדר'],ini:['بص','BS','בס'],email:'basel@nalsoftware.com',books:false,
    profiles:[{id:'per',name:['شخصي','Personal','אישי'],kind:'personal',mark:'personal'},
              {id:'nal',name:['نال للبرمجيات','Nal Software','נאל תוכנה'],kind:'business',mark:'yours',main:true,owners:2,acct:true},
              {id:'firm',name:['مكتب سعيد للمحاسبة','Saeed Accounting Office','משרד סעיד להנהלת חשבונות'],kind:'firm',mark:'member'}],msgs:2},
- coowner:{name:['سامر خوري','Samer Khoury','סאמר ח׳ורי'],ini:['سخ','SK','סח'],email:'samer@nalsoftware.com',
+ coowner:{name:['سامر خوري','Samer Khoury','סאמר ח׳ורי'],ini:['سخ','SK','סח'],email:'samer@nalsoftware.com',books:false,
    profiles:[{id:'per',name:['شخصي','Personal','אישי'],kind:'personal',mark:'personal'},
              {id:'nal',name:['نال للبرمجيات','Nal Software','נאל תוכנה'],kind:'business',mark:'coOwned',main:false,owners:2,acct:true}],msgs:0},
- accountant:{name:['لينا حداد','Lina Haddad','לינא חדאד'],ini:['لح','LH','לח'],email:'lina@haddad-cpa.com',
+ accountant:{name:['لينا حداد','Lina Haddad','לינא חדאד'],ini:['لح','LH','לח'],email:'lina@haddad-cpa.com',books:true,
    profiles:[{id:'per',name:['شخصي','Personal','אישי'],kind:'personal',mark:'personal'},
              {id:'off',name:['مكتب حداد للمحاسبة','Haddad Accounting','חדאד הנהלת חשבונות'],kind:'business',mark:'yours',main:true,owners:1,acct:false}],msgs:0}
 };
@@ -276,12 +285,11 @@ function person(){return PEOPLE[S.who];}
 function profs(){return person().profiles;}
 function prof(id){var ps=profs();for(var i=0;i<ps.length;i++)if(ps[i].id===id)return ps[i];return ps[0];}
 function pname(p){return L3(p.name);}
-function curOf(f){var ps=profs();for(var i=0;i<ps.length;i++)if(ps[i].id===S[f].cur)return ps[i];return ps[ps.length>1?1:0];}
-function markHtml(p){return '<span class="mark '+p.mark+'">'+t(p.mark)+'</span>';}
+function curOf(f){return prof(S[f].cur);}
+function markHtml(p){if(t(p.mark)===pname(p))return '';return '<span class="mark '+p.mark+'">'+t(p.mark)+'</span>';}
 function pIcon(p){return p.kind==='personal'?'personal':p.kind==='firm'?'firm':'business';}
 function dotCls(p){return p.kind==='personal'?'personal':p.kind==='firm'?'member':'';}
 
-/* sections of a profile: §1.2 order */
 function sectionsOf(p){
   if(p.kind==='personal')return ['details','categories'];
   if(p.kind==='firm')return ['details','firm'];
@@ -303,31 +311,29 @@ function secVal(p,s){
 }
 function secIco(s){return SEC_ICON[s]?'<span class="ico">'+ic(SEC_ICON[s])+'</span>':'<span class="ph">'+t('empPh')+'</span>';}
 function secRow(f,p,s,sel){
-  return '<button class="row press'+(sel?' sel':'')+'" data-act="openSection" data-f="'+f+'" data-p="'+p.id+'" data-v="'+s+'">'+secIco(s)+'<span class="t">'+t(s)+'</span><span class="v">'+secVal(p,s)+'</span>'+chev()+'</button>';
+  return '<button class="row press'+(sel?' sel':'')+'" data-act="openSection" data-f="'+f+'" data-p="'+p.id+'" data-v="'+s+'">'+secIco(s)+'<span class="t">'+t(s)+'<small class="sv">'+secVal(p,s)+'</small></span>'+chev()+'</button>';
 }
 function offTag(){return S.offline?' <span class="off">'+t('offline')+'</span>':'';}
 
 /* ---------- section bodies ---------- */
 function kv(label,val){return '<div class="row"><span class="t">'+t(label)+'</span><span class="v">'+val+'</span></div>';}
 function ownersBody(f,p){
-  var me=person(),basel=PEOPLE.owner,samer=PEOPLE.coowner;
-  var meIsMain=p.main;
-  var rows='';
+  var me=person(),basel=PEOPLE.owner,samer=PEOPLE.coowner,meIsMain=p.main,rows='';
   if(p.owners===1){
     rows='<div class="row"><span class="avatar">'+L3(me.ini)+'</span><span class="t">'+L3(me.name)+'<small>'+t('you')+' · '+t('mainOwner')+'</small></span></div>';
   } else {
     rows='<div class="row"><span class="avatar">'+L3(basel.ini)+'</span><span class="t">'+L3(basel.name)+'<small>'+(meIsMain?t('you')+' · ':'')+t('mainOwner')+'</small></span></div>'+
-         '<div class="row"><span class="avatar">'+L3(samer.ini)+'</span><span class="t">'+L3(samer.name)+'<small>'+(meIsMain?'samer@nalsoftware.com':t('you'))+'</small></span>'+(meIsMain?'<button class="btn2 press danger"'+(S.offline?' disabled':'')+'>'+t('remove')+'</button>':'')+'</div>';
+         '<div class="row"><span class="avatar">'+L3(samer.ini)+'</span><span class="t">'+L3(samer.name)+'<small>'+(meIsMain?'<span class="num">samer@nalsoftware.com</span>':t('you'))+'</small></span>'+(meIsMain?'<button class="btn2 press danger"'+(S.offline?' disabled':'')+'>'+t('remove')+'</button>':'')+'</div>';
   }
-  if(S.invites&&meIsMain){
-    rows+='<div class="row"><span class="avatar" style="background:var(--surface2);color:var(--ink2)">ر</span><span class="t"><span class="num">rami@odeh.ps</span><small>'+t('pending')+'</small></span><button class="btn2 press"'+(S.offline?' disabled':'')+'>'+t('cancel')+'</button></div>';
+  if(S.invites&&meIsMain&&S[f].sent){
+    rows+='<div class="row"><span class="avatar" style="background:var(--surface2);color:var(--ink2)">@</span><span class="t"><span class="num">rami@odeh.ps</span><small>'+t('pending')+'</small></span><button class="btn2 press"'+(S.offline?' disabled':'')+'>'+t('cancel')+'</button></div>';
   }
   var html='<div class="box">'+rows+'</div>';
   if(S.invites&&meIsMain){
     if(S[f].inviting){
-      html+='<div class="compose"><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="field">partner@email.com</span><button class="btn press" data-act="inviteSend" data-f="'+f+'">'+t('send')+'</button></div></div>';
+      html+='<div class="compose"><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="field">rami@odeh.ps</span><button class="btn press" data-act="inviteSend" data-f="'+f+'">'+t('send')+'</button></div></div>';
     } else {
-      html+='<div class="foot"><button class="btn press" data-act="invite" data-f="'+f+'"'+(S.offline?' disabled':'')+'>'+ic('add')+t('invite')+'</button><span>'+t('seats')+'</span></div>';
+      html+='<div class="foot"><button class="btn press" data-act="invite" data-f="'+f+'"'+(S.offline?' disabled':'')+'>'+ic('add')+t('invite')+'</button><span>'+(S[f].sent?(S.lang==='ar'?'٣ من ٣ مالكين':S.lang==='he'?'3 מתוך 3 בעלים':'3 of 3 owners'):t('seats'))+'</span></div>';
     }
   } else if(!S.invites){
     html+='<div class="foot"><span>'+t('reqLead')+'</span><button class="link press" data-act="ask" data-f="'+f+'">'+t('reqLink')+'</button></div>';
@@ -358,123 +364,120 @@ function sectionBody(f,p,s){
   }
   return '';
 }
-function askBody(f){
-  return '<div class="compose"><span class="chipcat">'+t('askCat')+'</span><div class="area">'+t('askBody')+'</div><div style="margin-top:10px"><button class="btn press"'+(S.offline?' disabled':'')+'>'+t('send')+'</button></div></div><p class="note">'+t('askNote')+'</p>';
+function askBody(){
+  return '<div class="compose"><span class="chipcat">'+t('askCat')+'</span><div class="area">'+t('askBody')+'</div><div style="margin-top:10px"><button class="btn press"'+(S.offline?' disabled':'')+'>'+t('send')+'</button></div></div>';
 }
 
-/* ---------- person groups (MUT-1577 §14.1) ---------- */
+/* ---------- person Settings (MUT-1577 §14.1 + «من محاسبك» after Notifications) ---------- */
 function endo(f){
   var opts=[['ar','العربية'],['he','עברית'],['en','English']];
   return '<span class="endo" role="radiogroup" aria-label="'+t('language')+'">'+opts.map(function(o){
     return '<button class="press" role="radio" tabindex="'+(S.lang===o[0]?0:-1)+'" lang="'+o[0]+'" aria-checked="'+(S.lang===o[0])+'" data-act="setlang" data-f="'+f+'" data-v="'+o[0]+'">'+o[1]+'</button>';}).join('')+'</span>';
 }
 function langRow(f){return '<div class="box"><div class="lang-row"><span class="ico">'+ic('language')+'</span><b style="flex:1;min-width:60px">'+t('language')+'</b>'+endo(f)+'</div></div>';}
-var GROUPS=[['security','lock'],['plan','badge'],['notifications','bell'],['privacy','privacy'],['ways','emailin']];
 function simple(label,val){return '<div class="row"><span class="t">'+t(label)+'</span>'+(val?'<span class="v">'+val+'</span>':'')+chev()+'</div>';}
-function groupBody(g){
+function waysBody(f){
+  var html='<div class="box">'+simple('emailin','<span class="num">basel.k7@in.mtb3a.com</span>');
+  if(f==='p'){
+    var dp=prof(S.p.defId);
+    html+='<button class="row press" data-act="defPick" data-f="p"><span class="t">'+t('captureStarts')+'</span><span class="v">'+pname(dp)+'</span>'+chev()+'</button>';
+    if(S.p.defPick){
+      html+='<div role="radiogroup" aria-label="'+t('captureStarts')+'">'+profs().map(function(p){var on=p.id===S.p.defId;return '<button class="row press" role="radio" aria-checked="'+on+'" data-act="defSet" data-f="p" data-v="'+p.id+'"><span class="radio" style="width:28px;height:28px"><i class="'+(on?'on':'')+'"></i></span><span class="t">'+pname(p)+'</span>'+markHtml(p)+'</button>';}).join('')+'</div>';
+    }
+  }
+  return html+'</div>';
+}
+function groupBody(f,g){
   switch(g){
    case 'security':return '<div class="box">'+simple('pw')+simple('passkeys','2')+'</div>';
    case 'plan':return '<div class="box">'+simple('plan',t('bizplan'))+simple('billing')+'</div>';
    case 'notifications':return '<div class="box">'+simple('reminders')+simple('monthlyMail')+(S.who==='accountant'?simple('unclaimed'):'')+'</div>';
+   case 'msgs':return '<div class="box"><div class="row"><span class="ico">'+ic('email')+'</span><span class="t">'+(S.lang==='en'?'Q4 VAT documents':S.lang==='he'?'מסמכי מע״מ רבעון 4':'مستندات ضريبة الربع الرابع')+'<small>'+(S.lang==='en'?'Lina Haddad':S.lang==='he'?'לינא חדאד':'لينا حداد')+'</small></span></div></div>';
    case 'privacy':return '<div class="box">'+simple('usage')+'</div>';
-   case 'ways':return '<div class="box">'+simple('emailin','<span class="num">basel.k7@in.mtb3a.com</span>')+'</div>';
-   case 'about':return '<div class="box">'+simple('terms')+simple('version','<span class="num">0.13.0</span>')+'</div>';
-   case 'help':return '<div class="box">'+simple('ask')+simple('guides')+'</div>';
+   case 'ways':return waysBody(f);
+   case 'about':return '<div class="box">'+simple('terms')+simple('version','<span class="num">0.14.0</span>')+'</div>';
+   case 'help':return (S[f].ask?askBody():'')+'<div class="box">'+simple('ask')+simple('guides')+'</div>';
    case 'end':return '<div class="box">'+simple('signout')+'</div>';
-   case 'msgs':return '<div class="box"><div class="row"><span class="ico">'+ic('email')+'</span><span class="t">'+(S.lang==='en'?'Q4 VAT documents':S.lang==='he'?'מסמכי מע״מ רבעון 4':'مستندات ضريبة الربع الرابع')+'<small>'+t('linaUntil').split(' · ')[0]+'</small></span></div></div>';
   }
   return '';
 }
 function groupRow(f,g,icon,sel){
   var val=g==='plan'?'<span class="v">'+t('bizplan')+'</span>':g==='msgs'?'<span class="v">'+(S.lang==='ar'?'٢ ':'2 ')+t('unread')+'</span>':'';
-  return '<button class="row press'+(sel?' sel':'')+'" data-act="group" data-f="'+f+'" data-v="'+g+'">'+'<span class="ico">'+ic(icon)+'</span><span class="t">'+t(g)+'</span>'+val+chev()+'</button>';
+  return '<button class="row press'+(sel?' sel':'')+'" data-act="group" data-f="'+f+'" data-v="'+g+'"><span class="ico">'+ic(icon)+'</span><span class="t">'+t(g)+'</span>'+val+chev()+'</button>';
 }
 function whoCard(){var p=person();return '<div class="who"><span class="avatar">'+L3(p.ini)+'</span><div><b>'+L3(p.name)+'</b><small>'+p.email+'</small></div></div>';}
-function isSel(f,k,v){var s=S.d.sel;if(f!=='d'||S.narrow)return false;if(k==='group')return s.k==='group'&&s.g===v;if(k==='profile')return (s.k==='profile'||s.k==='section')&&s.p===v;return false;}
-function personTop(f){
-  var html=whoCard()+langRow(f)+'<div class="box">'+GROUPS.map(function(g){return groupRow(f,g[0],g[1],isSel(f,'group',g[0]));}).join('')+(person().msgs?groupRow(f,'msgs','email',isSel(f,'group','msgs')):'')+'</div>';
-  return html;
-}
-function personFoot(f){
-  return '<div class="box">'+groupRow(f,'about','info',isSel(f,'group','about'))+groupRow(f,'help','help',isSel(f,'group','help'))+'</div><div class="box">'+groupRow(f,'end','logout',isSel(f,'group','end'))+'</div>';
-}
-function profileRowB(f,p,sel){
-  return '<button class="row press'+(sel?' sel':'')+'" data-act="openProfile" data-f="'+f+'" data-p="'+p.id+'"><span class="ico">'+ic(pIcon(p))+'</span><span class="t">'+pname(p)+'</span>'+markHtml(p)+chev()+'</button>';
-}
-function profilesPart(f){
-  return '<div class="grp">'+t('profiles')+'</div><div class="box">'+profs().map(function(p){return profileRowB(f,p,isSel(f,'profile',p.id));}).join('')+'<button class="row press" data-act="noop"><span class="ico">'+ic('add')+'</span><span class="t" style="color:var(--primary);font-weight:600">'+t('newProfile').replace('+ ','')+'</span></button></div>';
+function selG(f,g){return f==='d'&&!S.narrow&&S.d.sel.g===g;}
+function settingsList(f){
+  var rows=[['security','lock'],['plan','badge'],['notifications','bell']];
+  if(person().msgs)rows.push(['msgs','email']);
+  rows.push(['privacy','privacy'],['ways','emailin']);
+  return whoCard()+langRow(f)+'<div class="box">'+rows.map(function(r){return groupRow(f,r[0],r[1],selG(f,r[0]));}).join('')+'</div>'+
+    '<div class="box">'+groupRow(f,'about','info',selG(f,'about'))+groupRow(f,'help','help',selG(f,'help'))+'</div><div class="box">'+groupRow(f,'end','logout',selG(f,'end'))+'</div>';
 }
 
-/* the profile page (shared by A, B, C) */
-function profileHead(p){return '<div class="phead-p"><span class="bigico '+(p.kind==='personal'?'personal':p.kind==='firm'?'member':'')+'">'+ic(pIcon(p))+'</span><div><div class="ptitle" style="margin:0;font-size:24px">'+pname(p)+' '+markHtml(p)+'</div></div></div>';}
+/* ---------- the profile page (no chip; heading names the profile) ---------- */
+function profileHead(p){return '<div class="phead-p"><span class="bigico '+(p.kind==='personal'?'personal':p.kind==='firm'?'member':'')+'">'+ic(pIcon(p))+'</span><div class="ptitle" style="margin:0;font-size:24px">'+pname(p)+' '+markHtml(p)+'</div></div>';}
 function profileSections(f,p,selSec){return '<div class="box">'+sectionsOf(p).map(function(s){return secRow(f,p,s,selSec===s);}).join('')+'</div>';}
+
+/* ---------- the chip sheet: rows switch, gear opens another profile's settings, one labelled door for the current ---------- */
+function chipSheetRows(f){
+  var cur=curOf(f);
+  var rows=profs().map(function(p){
+    var isCur=p.id===cur.id;
+    var gear=isCur?'<span style="width:44px;flex:none"></span>':'<button class="gear press" data-act="gear" data-f="'+f+'" data-v="'+p.id+'" aria-label="'+t('settingsOf',{n:pname(p)})+'">'+ic('settings')+'</button>';
+    return '<div class="srow"><button class="row press" data-act="switch" data-f="'+f+'" data-v="'+p.id+'"'+(isCur?' aria-current="true"':'')+'><span class="check">'+(isCur?'✓':'')+'</span><span class="t">'+pname(p)+'</span>'+markHtml(p)+'</button>'+gear+'</div>';
+  }).join('');
+  return rows+'<hr><button class="row press hot" data-act="door" data-f="'+f+'"><span class="ico">'+ic('settings')+'</span><span class="t" style="font-weight:600">'+t('settingsOf',{n:pname(cur)})+'</span>'+chev()+'</button><button class="row press" data-act="noop"><span class="t" style="color:var(--primary);font-weight:600">'+t('newProfile')+'</span></button>';
+}
+
+/* ---------- More (✦): Reports joins; Client books for people with client books ---------- */
+function moreRows(f){
+  var r='';
+  if(person().books&&f==='p')r+='<button class="row press" data-act="openBooks" data-f="'+f+'"><span class="ico">'+ic('clientbooks')+'</span><span class="t">'+t('clientBooks')+'</span>'+chev()+'</button>';
+  r+='<button class="row press" data-act="openReports" data-f="'+f+'"><span class="ico">'+ic('insights')+'</span><span class="t">'+t('reports')+'</span>'+chev()+'</button>';
+  r+='<button class="row press" data-act="noop"><span class="ico">'+ic('convert')+'</span><span class="t">'+t('exchange')+'</span>'+chev()+'</button>';
+  r+='<button class="row press" data-act="noop"><span class="ico">'+ic('trip')+'</span><span class="t">'+t('groups')+'</span>'+chev()+'</button>';
+  return r;
+}
+function reportsBody(){return '<div class="box"><div class="row"><span class="ico">'+ic('insights')+'</span><span class="t">'+t('glanceRow')+'</span>'+chev()+'</div>'+profs().map(function(p){return '<div class="row"><span class="t">'+pname(p)+'</span>'+markHtml(p)+chev()+'</div>';}).join('')+'</div>';}
+function booksBody(){return '<div class="box">'+[t('cb1'),t('cb2')].map(function(n){return '<div class="row"><span class="ico">'+ic('clientbooks')+'</span><span class="t">'+n+'</span>'+chev()+'</div>';}).join('')+'</div>';}
 
 /* ---------- desktop ---------- */
 function deskChrome(opt){
   var cur=curOf('d');
-  var you='<button class="glass obj round press'+(opt.hotYou?' hot':'')+(opt.lit?' lit':'')+'" data-act="'+(opt.lit?'home':'openSettings')+'" data-f="d" aria-label="'+t('settings')+'"><span class="avatar">'+L3(person().ini)+'</span></button>';
+  var you='<button class="glass obj round press'+(opt.hot?' hot':'')+(opt.lit?' lit':'')+'" data-act="'+(opt.lit?'home':'openSettings')+'" data-f="d" aria-label="'+t('settings')+'"><span class="avatar">'+L3(person().ini)+'</span></button>';
   var pill='<div class="glass pill"><span>'+t('home')+'</span><span>'+t('income')+'</span><span class="'+(opt.onExp?'on':'')+'">'+t('expenses')+'</span><span>'+t('customers')+'</span></div>';
-  var chip=opt.chip?'<button class="glass obj press'+(opt.hotChip?' hot':'')+'" data-act="chip" data-f="d" aria-haspopup="dialog"><span class="dot '+dotCls(cur)+'"></span>'+pname(cur)+' ▾</button>':'';
-  return '<div class="chrome">'+chip+pill+'<span class="spacer"></span>'+you+'</div>';
+  var chip=opt.chip?'<button class="glass obj press'+(opt.hot?' hot':'')+'" data-act="chip" data-f="d" aria-haspopup="dialog"><span class="dot '+dotCls(cur)+'"></span>'+pname(cur)+' ▾</button>':'';
+  var more=opt.chip?'<button class="glass obj round press'+(opt.hot?' hot':'')+'" data-act="more" data-f="d" aria-label="'+t('more')+'">'+ic('special')+'</button>':'';
+  var books=opt.chip&&person().books?'<span class="glass obj round" aria-label="'+t('clientBooks')+'">'+ic('clientbooks')+'</span>':'';
+  return '<div class="chrome">'+chip+pill+'<span class="spacer"></span>'+books+more+you+'</div>';
 }
 function deskHome(){
   var EXP=[['مطبعة الشرق','Al-Sharq Print','דפוס א-שרק','240.00'],['شركة الكهرباء','Electric company','חברת החשמל','612.40'],['Adobe','Adobe','Adobe','89.00'],['محطة وقود دور','Dor fuel','דור אלון','310.00']];
-  return deskChrome({chip:true,hotChip:true,hotYou:true,onExp:true})+'<div class="page"><h3>'+t('expenses')+'</h3><div class="box">'+EXP.map(function(e){return '<div class="li"><span>'+L3(e)+'<small>'+t('today')+'</small></span><span class="num">₪ '+e[3]+'</span></div>';}).join('')+'</div></div>';
+  return deskChrome({chip:true,hot:true,onExp:true})+'<div class="page"><h3>'+t('expenses')+'</h3><div class="box">'+EXP.map(function(e){return '<div class="li"><span>'+L3(e)+'<small>'+t('today')+'</small></span><span class="num">₪ '+e[3]+'</span></div>';}).join('')+'</div></div>';
 }
-function backTo(f,label,act,pid){return '<button class="backl press" data-act="'+act+'" data-f="'+f+'"'+(pid?' data-p="'+pid+'"':'')+'>'+backIc()+label+'</button>';}
-/* the end pane, for any selection */
-function paneFor(f,sel,narrowBack){
-  var head='';
-  if(sel.k==='group'){
-    if(narrowBack)head=backTo(f,t('settings'),'paneBack');
-    return head+'<div class="ph3">'+t(sel.g)+'</div>'+(S.d.ask&&sel.g==='help'?askBody(f):groupBody(sel.g));
-  }
-  var p=prof(sel.p);
-  if(sel.k==='profile'){
-    if(narrowBack)head=backTo(f,S.alt==='C'?t('settings'):t('settings'),'paneBack');
-    return head+profileHead(p)+profileSections(f,p,null);
-  }
-  /* section: eyebrow names the profile (AC 2) */
-  head=(S.alt==='A'&&!S.narrow)?'':backTo(f,pname(p),'openProfile',p.id);
-  return head+'<div class="eyebrow"><span class="dot '+dotCls(p)+'"></span>'+pname(p)+'</div><div class="ph3">'+t(sel.s)+offTag()+'</div>'+sectionBody(f,p,sel.s);
-}
+function backTo(f,label,act){return '<button class="backl press" data-act="'+act+'" data-f="'+f+'">'+backIc()+label+'</button>';}
 function deskSettings(){
-  var sel=S.d.sel,list='';
-  if(S.alt==='B'){list=personTop('d')+profilesPart('d')+personFoot('d');}
-  else if(S.alt==='A'){list=personTop('d')+personFoot('d');}
-  else {list=scopeCtl('d')+(S.d.scope==='me'?personTop('d')+personFoot('d'):profileHead(prof(S.d.scope))+profileSections('d',prof(S.d.scope),sel.k==='section'?sel.s:null));}
   var chrome=deskChrome({chip:false,lit:true});
-  if(S.narrow){
-    return chrome+'<div class="set">'+(S.d.pane?'<div class="pane-e">'+paneFor('d',sel,true)+'</div>':'<div class="pane-s">'+list+'</div>')+'</div>';
-  }
-  return chrome+'<div class="set"><div class="pane-s">'+list+'</div><div class="pane-e">'+paneFor('d',sel,false)+'</div></div>';
+  var pane='<div class="ph3">'+t(S.d.sel.g)+'</div>'+groupBody('d',S.d.sel.g);
+  if(S.narrow)return chrome+'<div class="set">'+(S.d.pane?'<div class="pane-e">'+backTo('d',t('settings'),'paneBack')+pane+'</div>':'<div class="pane-s">'+settingsList('d')+'</div>')+'</div>';
+  return chrome+'<div class="set"><div class="pane-s">'+settingsList('d')+'</div><div class="pane-e">'+pane+'</div></div>';
 }
-/* A: the profile settings page, chip visible */
-function deskProfilePage(){
-  var p=curOf('d'),sel=S.d.sel;
-  var chrome=deskChrome({chip:true});
-  var list=profileHead(p)+profileSections('d',p,sel.k==='section'?sel.s:null);
-  if(S.narrow){
-    return chrome+'<div class="set">'+(S.d.pane&&sel.k==='section'?'<div class="pane-e">'+backTo('d',pname(p),'paneBack')+'<div class="eyebrow"><span class="dot '+dotCls(p)+'"></span>'+pname(p)+'</div><div class="ph3">'+t(sel.s)+offTag()+'</div>'+sectionBody('d',p,sel.s)+'</div>':'<div class="pane-s">'+list+'</div>')+'</div>';
-  }
-  var s=sel.k==='section'?sel.s:'details';
-  return chrome+'<div class="set"><div class="pane-s">'+list+'</div><div class="pane-e"><div class="eyebrow"><span class="dot '+dotCls(p)+'"></span>'+pname(p)+'</div><div class="ph3">'+t(s)+offTag()+'</div>'+sectionBody('d',p,s)+'</div></div>';
+/* profile page: /p/:work/profiles/:pid[/:section]; chip hidden, back to where the person came from */
+function deskProfile(){
+  var p=prof(S.d.prof),s=S.d.sec;
+  var bar='<div class="chrome">'+backTo('d',S.d.origin==='settings'?t('settings'):t('expenses'),'leaveProfile')+'<span class="spacer"></span><button class="glass obj round press" data-act="openSettings" data-f="d" aria-label="'+t('settings')+'"><span class="avatar">'+L3(person().ini)+'</span></button></div>';
+  var list=profileHead(p)+profileSections('d',p,S.narrow?null:s);
+  var pane='<div class="eyebrow"><span class="dot '+dotCls(p)+'"></span>'+pname(p)+'</div><div class="ph3">'+t(s)+offTag()+'</div>'+sectionBody('d',p,s);
+  if(S.narrow)return bar+'<div class="set">'+(S.d.pane?'<div class="pane-e">'+backTo('d',pname(p),'paneBack')+pane+'</div>':'<div class="pane-s">'+list+'</div>')+'</div>';
+  return bar+'<div class="set"><div class="pane-s">'+list+'</div><div class="pane-e">'+pane+'</div></div>';
 }
-function scopeCtl(f){
-  var st=S[f],cur=curOf(f),sp=st.scope==='me'?cur:prof(st.scope);
-  var html='<div class="scope" role="group"><button class="press" aria-pressed="'+(st.scope==='me')+'" data-act="scope" data-f="'+f+'" data-v="me">'+t('me')+'</button><button class="press" aria-pressed="'+(st.scope!=='me')+'" data-act="scope" data-f="'+f+'" data-v="'+sp.id+'"><span class="dot '+dotCls(sp)+'"></span><span class="nm">'+pname(sp)+'</span> ▾</button></div>';
-  if(st.scopeMenu){
-    html+='<div class="box">'+profs().map(function(p){return '<button class="row press" data-act="scopePick" data-f="'+f+'" data-v="'+p.id+'"><span class="check">'+(st.scope===p.id?'✓':'')+'</span><span class="t">'+pname(p)+'</span>'+markHtml(p)+'</button>';}).join('')+'</div>';
-  }
-  return html;
+function deskReports(){return deskChrome({chip:true})+'<div class="page"><h3>'+t('reports')+'</h3>'+reportsBody()+'</div>';}
+function deskOverlay(){
+  if(S.d.sheet)return '<div class="scrim" data-act="closeSheet" data-f="d" style="background:transparent"></div><div class="pop" style="top:64px;inset-inline-start:16px" role="dialog" aria-label="'+t('profiles')+'">'+chipSheetRows('d')+'</div>';
+  if(S.d.more)return '<div class="scrim" data-act="closeSheet" data-f="d" style="background:transparent"></div><div class="pop" style="top:64px;inset-inline-end:68px;width:260px" role="menu" aria-label="'+t('more')+'">'+moreRows('d')+'</div>';
+  return '';
 }
-function chipSheetRows(f){
-  var cur=curOf(f);
-  var rows=profs().map(function(p){return '<button class="row press" data-act="switch" data-f="'+f+'" data-v="'+p.id+'"><span class="check">'+(p.id===cur.id?'✓':'')+'</span><span class="t">'+pname(p)+'</span>'+markHtml(p)+'</button>';}).join('');
-  var doorLabel=S.alt==='A'?t('profSettings'):t('settingsOf',{n:pname(cur)});
-  return rows+'<hr><button class="row press hot" data-act="door" data-f="'+f+'"><span class="ico">'+ic(pIcon(cur))+'</span><span class="t" style="font-weight:600">'+doorLabel+'</span>'+chev()+'</button><button class="row press" data-act="noop"><span class="t" style="color:var(--primary);font-weight:600">'+t('newProfile')+'</span></button>';
-}
-function deskSheet(){return '<div class="scrim" data-act="closeSheet" data-f="d" style="background:transparent"></div><div class="pop" style="top:64px;inset-inline-start:16px" role="dialog" aria-label="'+t('profiles')+'">'+chipSheetRows('d')+'</div>';}
 
 /* ---------- phone ---------- */
 function phoneTop(){
@@ -483,65 +486,45 @@ function phoneTop(){
   return '<div class="ptop">'+av+'<span class="spacer"></span><button class="chip press hot" data-act="chip" data-f="p"><span class="dot '+dotCls(cur)+'"></span><span class="nm">'+pname(cur)+'</span> ▾</button></div>';
 }
 function phoneCapture(){
+  var cur=curOf('p'),personal=cur.kind==='personal';
+  var items=personal?['income','expenses','kp','more']:['income','expenses','kp','customers','more'];
   return phoneTop()+'<div class="amount"><small>'+t('amountLbl')+'</small>0</div><div class="keys">'+['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(function(k){return '<span>'+k+'</span>';}).join('')+'</div>'+
-  '<div class="pbar"><span>'+t('income')+'</span><span>'+t('expenses')+'</span><span class="kp">'+ic('keypad')+'</span><span>'+t('customers')+'</span><span>'+t('more')+'</span></div>';
+  '<div class="pbar">'+items.map(function(i){if(i==='kp')return '<span class="kp">'+ic('keypad')+'</span>';if(i==='more')return '<button class="press hot" data-act="more" data-f="p" style="display:flex;flex-direction:column;align-items:center;gap:2px;min-width:56px;min-height:44px;font-size:11px">'+ic('special')+t('more')+'</button>';return '<span>'+t(i)+'</span>';}).join('')+'</div>';
 }
 function phoneHead(label,act){return '<div class="phead"><button class="backl press" data-act="'+(act||'pop')+'" data-f="p" style="color:var(--ink)">'+backIc()+(label?'<b>'+label+'</b>':'')+'</button></div>';}
-function phoneProfileCards(){
-  return '<div class="grp">'+t('profiles')+'</div><div class="box">'+profs().map(function(p){
-    var on=p.id===S.p.cur;
-    return '<div class="pcard"><button class="radio press" data-act="switch" data-f="p" data-v="'+p.id+'" role="radio" aria-checked="'+on+'"><i class="'+(on?'on':'')+'"></i></button><button class="t press" data-act="openProfile" data-f="p" data-p="'+p.id+'" style="min-height:44px;justify-content:center"><b>'+pname(p)+'</b>'+markHtml(p)+'</button>'+chev()+'</div>';
-  }).join('')+'<button class="row press" data-act="noop"><span class="ico">'+ic('add')+'</span><span class="t" style="color:var(--primary);font-weight:600">'+t('newProfile').replace('+ ','')+'</span></button></div>';
-}
-function phoneSettings(){
-  var body;
-  if(S.alt==='B')body=personTop('p')+phoneProfileCards()+personFoot('p');
-  else if(S.alt==='A')body=personTop('p')+personFoot('p');
-  else body=scopeCtl('p')+(S.p.scope==='me'?personTop('p')+personFoot('p'):profileHead(prof(S.p.scope))+profileSections('p',prof(S.p.scope),null));
-  return phoneHead('', 'home')+'<div class="pbody"><div class="ptitle">'+t('settings')+'</div>'+body+'</div><div class="glass tabs"><span class="on">'+t('settings')+'</span><span>'+t('reports')+'</span></div>';
-}
 function prevLabel(){var st=S.p.stack;var prev=st[st.length-2]||'capture';if(prev==='settings')return t('settings');if(prev==='capture')return t('capture');if(prev.indexOf('profile:')===0)return pname(prof(prev.split(':')[1]));return t('settings');}
 function phoneScreen(){
   var top=S.p.stack[S.p.stack.length-1];
   if(top==='capture')return phoneCapture();
-  if(top==='settings')return phoneSettings();
+  if(top==='settings')return phoneHead(t('capture'))+'<div class="pbody"><div class="ptitle">'+t('settings')+'</div>'+settingsList('p')+'</div>';
+  if(top==='reports')return phoneHead(t('capture'))+'<div class="pbody"><div class="ptitle">'+t('reports')+'</div>'+reportsBody()+'</div>';
+  if(top==='books')return phoneHead(t('capture'))+'<div class="pbody"><div class="ptitle">'+t('clientBooks')+'</div>'+booksBody()+'</div>';
   var bits=top.split(':');
-  if(bits[0]==='group')return phoneHead(prevLabel())+'<div class="pbody"><div class="ptitle">'+t(bits[1])+'</div>'+(S.p.ask&&bits[1]==='help'?askBody('p'):groupBody(bits[1]))+'</div>';
+  if(bits[0]==='group')return phoneHead(prevLabel())+'<div class="pbody"><div class="ptitle">'+t(bits[1])+'</div>'+groupBody('p',bits[1])+'</div>';
   if(bits[0]==='profile'){var p=prof(bits[1]);return phoneHead(prevLabel())+'<div class="pbody">'+profileHead(p)+profileSections('p',p,null)+'</div>';}
   if(bits[0]==='section'){var q=prof(bits[1]);return phoneHead(prevLabel())+'<div class="pbody"><div class="eyebrow"><span class="dot '+dotCls(q)+'"></span>'+pname(q)+'</div><div class="ptitle">'+t(bits[2])+offTag()+'</div>'+sectionBody('p',q,bits[2])+'</div>';}
   return '';
 }
-function phoneSheet(){return '<div class="scrim" data-act="closeSheet" data-f="p"></div><div class="sheet" role="dialog" aria-label="'+t('profiles')+'"><div class="grab"></div>'+chipSheetRows('p')+'</div>';}
+function phoneOverlay(){
+  if(S.p.sheet)return '<div class="scrim" data-act="closeSheet" data-f="p"></div><div class="sheet" role="dialog" aria-label="'+t('profiles')+'"><div class="grab"></div>'+chipSheetRows('p')+'</div>';
+  if(S.p.more)return '<div class="scrim" data-act="closeSheet" data-f="p"></div><div class="sheet" role="dialog" aria-label="'+t('more')+'"><div class="grab"></div><div class="grp" style="margin-top:0">'+t('more')+'</div>'+moreRows('p')+'</div>';
+  return '';
+}
 
 /* ---------- page ---------- */
-var THESES={
- A:{en:['A · Two doors, one pattern (strict Model 2)','The avatar opens your Settings only; the chip opens everything about a profile, including a profile settings page with the same list + pane. The chip stays visible there, so switching profile re-targets the page. Phone: Settings loses its Profiles group; profile pages are reached from the chip. Learns from Slack / Xero. Cost: Basel looked under You for co-owners; Add profile and the default-capture radio need new homes.'],
-    ar:['أ · بابان ونمط واحد (النموذج ٢ حرفيًا)','الصورة الرمزية تفتح إعداداتك أنت فقط، والشريحة تفتح كل ما يخصّ الملف، ومنها صفحة إعدادات الملف بنفس القائمة واللوحة. الشريحة تبقى ظاهرة فيها، فتبديل الملف يبدّل الصفحة. على الهاتف تفقد الإعدادات مجموعة الملفات، وتصل صفحات الملفات من الشريحة. التكلفة: باسل بحث عن المالكين تحت «أنت».']},
- B:{en:['B · One You area, two headed parts (recommended)','Settings lists your groups, then a part headed Profiles with every profile and its mark; a profile opens its page (desktop: in the pane; narrow and phone: pushed). The chip keeps one door, “‹Name› settings”, to the same page. Phone already has this shape (MUT-1349), so MUT-1625 barely changes. Learns from Notion and QuickBooks. Owners: 2 clicks from Settings, 2 from the chip sheet.'],
-    ar:['ب · منطقة «أنت» واحدة بجزأين معنونين (المقترح)','الإعدادات تعرض مجموعاتك، ثم جزءًا عنوانه «الملفات» فيه كل ملف وعلامته، والملف يفتح صفحته (على الحاسوب في اللوحة، وعلى الهاتف والشاشة الضيقة صفحة جديدة). الشريحة تحتفظ بباب واحد «إعدادات ‹الاسم›» إلى الصفحة نفسها. الهاتف بهذا الشكل اليوم، فلا يتغيّر MUT-1625 تقريبًا. المالكون: نقرتان من الإعدادات، ونقرتان من قائمة الشريحة.']},
- C:{en:['C · Scope switch inside Settings','One Settings page with a “Me | ‹profile ▾›” control on top; the list below shows your groups or the chosen profile’s sections. The avatar opens it on Me, the chip’s door opens it on the current profile. Learns from Wave. Cost: a second switcher (MUT-1530 just removed one from the phone), one more tap for a profile you are not in, and long Arabic names squeeze the control at 375 px.'],
-    ar:['ج · مفتاح نطاق داخل الإعدادات','صفحة إعدادات واحدة في أعلاها «أنا | ‹الملف ▾›»، والقائمة تحتها مجموعاتك أو أقسام الملف المختار. الصورة الرمزية تفتحها على «أنا»، وباب الشريحة يفتحها على الملف الحالي. التكلفة: مبدّل ثانٍ (أزاله MUT-1530 للتو من الهاتف)، ونقرة زائدة لملف لست فيه، والأسماء العربية الطويلة تضيق بها الشاشة ٣٧٥.']}
-};
-var COUNT={
- A:{d:'Owners: chip → Profile settings → Owners = 3 from any page, 2 from the chip sheet. Language: 2.',p:'Owners: chip → Profile settings → Owners = 3 from Capture. Settings has no profiles. Language: 2.'},
- B:{d:'Owners: avatar → Nal → Owners = 3 from any page, 2 from Settings; or chip → “Nal settings” → Owners = 2 from the sheet. Language: 2.',p:'Owners: avatar → Nal card → Owners = 3 from Capture (2 from Settings); or chip → “Nal settings” → Owners. Language: 2.'},
- C:{d:'Owners: avatar → scope “Nal” → Owners = 3 from any page; another profile +1 (scope menu). Language: 2.',p:'Owners: avatar → scope → Owners = 3 from Capture; another profile +1. Language: 2.'}
-};
 function seg(name,vals,cur){return '<span class="seg" role="group" aria-label="'+name+'">'+vals.map(function(v){return '<button class="press" data-act="ctl" data-k="'+name+'" data-v="'+v[0]+'" aria-pressed="'+(cur===v[0])+'">'+v[1]+'</button>';}).join('')+'</span>';}
-function deskHTML(){
-  var h=S.d.screen==='home'?deskHome():S.d.screen==='pset'?deskProfilePage():deskSettings();
-  if(S.d.sheet)h+=deskSheet();
-  return h;
-}
-function phoneHTML(){var h=phoneScreen();if(S.p.sheet)h+=phoneSheet();return h;}
+function deskHTML(){var s=S.d.screen;return (s==='home'?deskHome():s==='settings'?deskSettings():s==='profile'?deskProfile():deskReports())+deskOverlay();}
+function phoneHTML(){return phoneScreen()+phoneOverlay();}
+var THESIS={
+ en:['B refined · You is only you; a profile’s settings live behind its chip','Basel picked B (2026-12-10): “keep the You only you”, Reports back in More. Settings is the person list of MUT-1577 (+ From your accountant). The profile chip’s sheet switches profiles; its labelled row opens the current profile’s page, and a quiet gear on each other row opens that profile’s page without switching. Profile pages carry no chip and name their profile. Reports (and, on the phone, Client books) move into ✦ More; the phone Settings loses its tab bar.'],
+ ar:['ب بعد التنقيح · «أنت» لك وحدك، وإعدادات الملف خلف شريحته','اختار باسل «ب» (١٠ كانون الأول ٢٠٢٦): «أنت» لك وحدك، والتقارير تعود إلى «المزيد». الإعدادات هي قائمة الشخص كما في MUT-1577 (ومعها «من محاسبك»). قائمة الشريحة تبدّل الملفات، وصفّها المعنون يفتح صفحة الملف الحالي، وترس هادئ بجانب كل ملف آخر يفتح صفحته دون تبديل. صفحات الملفات بلا شريحة، وعنوانها اسم الملف. التقارير (ودفاتر العملاء على الهاتف) تنتقل إلى «المزيد»، وتختفي أشرطة التبويب من إعدادات الهاتف.']
+};
 function render(){
   document.documentElement.setAttribute('data-theme',S.theme);
   var dir=isRtl()?'rtl':'ltr';
-  var app=document.getElementById('app');
-  var th=THESES[S.alt][S.lang==='en'?'en':'ar'];
-  app.innerHTML=
-   '<div class="bar" dir="ltr"><h1>You area · MUT-1625 + MUT-1298</h1>'+
-   '<span><span class="lbl">Alternative</span>'+seg('alt',[['A','A · Two doors'],['B','B · One You area'],['C','C · Scope switch']],S.alt)+'</span>'+
+  var th=THESIS[S.lang==='en'?'en':'ar'];
+  document.getElementById('app').innerHTML=
+   '<div class="bar" dir="ltr"><h1>You area · B refined</h1>'+
    '<span><span class="lbl">Language</span>'+seg('lang',[['ar','عربي'],['en','EN'],['he','עברית']],S.lang)+'</span>'+
    '<span><span class="lbl">Theme</span>'+seg('theme',[['light','Light'],['dark','Dark']],S.theme)+'</span>'+
    '<span><span class="lbl">Portal width</span>'+seg('narrow',[['0','Desktop'],['1','375 px']],S.narrow?'1':'0')+'</span>'+
@@ -549,118 +532,81 @@ function render(){
    '<span><span class="lbl">Owner invites</span>'+seg('invites',[['0','Off (prod)'],['1','On']],S.invites?'1':'0')+'</span>'+
    '<span><span class="lbl">Network</span>'+seg('offline',[['0','Online'],['1','Offline']],S.offline?'1':'0')+'</span>'+
    '<span><span class="lbl">Start</span>'+seg('start',[['home','Any page'],['settings','Settings'],['owners','Nal › Owners']],'')+'</span></div>'+
-   '<div class="thesis" dir="'+(S.lang==='en'?'ltr':'rtl')+'"><b>'+th[0]+'</b>'+(S.alt==='B'?'<span class="tag">'+(S.lang==='en'?'Recommended':'المقترح')+'</span>':'')+'<p>'+th[1]+'</p></div>'+
+   '<div class="thesis" dir="'+(S.lang==='en'?'ltr':'rtl')+'"><b>'+th[0]+'</b><span class="tag">'+(S.lang==='en'?'Picked':'المختار')+'</span><p>'+th[1]+'</p></div>'+
    '<div class="stage">'+
-    '<div class="col"><h2>Portal · '+(S.narrow?'375 px':'desktop (list + pane)')+'</h2><div class="desk'+(S.narrow?' narrow':'')+'"><div class="fr '+dir+'" dir="'+dir+'" lang="'+S.lang+'">'+deskHTML()+'</div></div><div class="counter">'+COUNT[S.alt].d+' · clicks so far: <b>'+S.taps.d+'</b></div></div>'+
-    '<div class="col"><h2>Phone · Flutter · iPhone 16 (393 × 852)</h2><div class="phone"><div class="fr '+dir+'" dir="'+dir+'" lang="'+S.lang+'">'+phoneHTML()+'</div></div><div class="counter">'+COUNT[S.alt].p+' · taps so far: <b>'+S.taps.p+'</b></div></div>'+
+    '<div class="col"><h2>Portal · '+(S.narrow?'375 px':'desktop (list + pane)')+'</h2><div class="desk'+(S.narrow?' narrow':'')+'"><div class="fr '+dir+'" dir="'+dir+'" lang="'+S.lang+'">'+deskHTML()+'</div></div><div class="counter">Owners of the current profile: chip → “‹Name› settings” → Owners = <b>3</b> from any page (2 from the sheet). Another profile: chip → its gear → Owners = <b>3</b>, work profile unchanged. Language: avatar → endonym = <b>2</b>. Clicks so far: <b>'+S.taps.d+'</b></div></div>'+
+    '<div class="col"><h2>Phone · Flutter · iPhone 16 (393 × 852)</h2><div class="phone"><div class="fr '+dir+'" dir="'+dir+'" lang="'+S.lang+'">'+phoneHTML()+'</div></div><div class="counter">Same counts. Reports: ✦ More → Reports = <b>2</b> from Capture. Taps so far: <b>'+S.taps.p+'</b></div></div>'+
    '</div>'+
-   '<div class="ipad" dir="ltr"><h2>iPad (MUT-1350 split), per alternative</h2><div class="mini">'+
-     '<div><b>A</b>List: person groups only. Profile pages open full width from the chip, with their own section list + detail.</div>'+
-     '<div><b>B (recommended)</b>List: person groups + Profiles part. A profile opens in the detail column; its section pushes inside the detail column, back = the profile.</div>'+
-     '<div><b>C</b>List: scope control on top; list content swaps by scope; detail shows the group or section.</div>'+
+   '<div class="ipad" dir="ltr"><h2>iPad (MUT-1350 split)</h2><div class="mini">'+
+     '<div><b>Settings</b>List: the person groups only; the open group in the detail column. No Profiles part, no tab pills.</div>'+
+     '<div><b>A profile’s page</b>Opened from the chip (or a gear): its own split, sections on the start side, the open section beside it (default Details). No chip; the header names the profile.</div>'+
+     '<div><b>More</b>The ✦ sheet as a popover from its button: Client books (first, when the person has client books), Reports, Currency exchange, Groups.</div>'+
    '</div></div>'+
-   '<p class="note" dir="ltr">Try it: on <b>Any page</b>, press the dashed avatar (Settings) or the dashed profile chip (its sheet ends with the door to the profile settings page). In B open «نال للبرمجيات» in the Profiles part, then «المالكون»; switch <b>Owner invites</b> Off/On, and <b>Person</b> to Samer (co-owner: Leave, no Invite) or Lina (accountant: her own profiles; Unclaimed-account alerts in Notifications). With invites Off, «راسلنا» opens Help › Ask with the category set. <b>Offline</b> keeps lists readable and makes actions inert with a tag. «من محاسبك» is a person row (Basel has 2 messages). The chip is hidden on Settings routes (A keeps it on its profile page, where switching re-targets the page). Icons are from our custom set; Employees shows a labelled placeholder (no fitting icon; Owners uses people). Copy is a draft until approved (ux.md §7).</p>';
+   '<p class="note" dir="ltr">Try it: <b>Any page</b> → the dashed chip: a row switches; the gear on another row opens that profile’s page without switching; “‹Name› settings” opens the current one. Open «المالكون»: invites Off shows «راسلنا» (Help › Ask with the topic filled in); On shows Invite → Send → a pending row. Person = Samer: Leave, no Invite. Person = Lina: Client books in ✦ More on the phone (the portal keeps its corner); Unclaimed-account alerts in Notifications. Phone Settings › Ways to log holds “Capture opens in” (the default-capture choice that used to be the radio on the profile cards). Offline keeps lists readable and makes actions inert. Icons from our custom set; Employees shows a labelled placeholder. Copy: words decided 2026-12-10, the rest a draft until approved.</p>';
 }
-function fade(){
-  var nodes=document.querySelectorAll('.fr');
-  for(var i=0;i<nodes.length;i++)nodes[i].classList.add('fading');
-  setTimeout(render,110);
-}
+function fade(){var nodes=document.querySelectorAll('.fr');for(var i=0;i<nodes.length;i++)nodes[i].classList.add('fading');setTimeout(render,110);}
 function resetFlows(){
-  S.d.screen='home';S.d.sel={k:'group',g:'security'};S.d.pane=false;S.d.sheet=false;S.d.scope='me';S.d.scopeMenu=false;S.d.inviting=false;S.d.ask=false;
-  S.p.stack=['capture'];S.p.sheet=false;S.p.scope='me';S.p.scopeMenu=false;S.p.inviting=false;S.p.ask=false;
-  var ps=profs();S.d.cur=S.p.cur=(ps[1]||ps[0]).id;S.taps={d:0,p:0};
+  var ps=profs(),def=(ps[1]||ps[0]).id;
+  S.d.screen='home';S.d.sel={g:'security'};S.d.pane=false;S.d.sheet=false;S.d.more=false;S.d.cur=def;S.d.prof=null;S.d.sec='details';S.d.inviting=false;S.d.ask=false;S.d.sent=false;S.d.origin='home';
+  S.p.stack=['capture'];S.p.sheet=false;S.p.more=false;S.p.cur=def;S.p.inviting=false;S.p.ask=false;S.p.sent=false;S.p.defId=def;S.p.defPick=false;
+  S.taps={d:0,p:0};
 }
 function startAt(v){
   resetFlows();
   if(v==='settings'){S.d.screen='settings';S.p.stack=['capture','settings'];}
   if(v==='owners'){
-    var p=null,ps=profs();for(var i=0;i<ps.length;i++)if(sectionsOf(ps[i]).indexOf('owners')>=0){p=ps[i];break;}
+    var ps=profs(),p=null;for(var i=0;i<ps.length;i++)if(sectionsOf(ps[i]).indexOf('owners')>=0){p=ps[i];break;}
     if(!p)return;
-    S.d.cur=S.p.cur=p.id;
-    if(S.alt==='A'){S.d.screen='pset';S.d.sel={k:'section',p:p.id,s:'owners'};S.d.pane=true;S.p.stack=['capture','profile:'+p.id,'section:'+p.id+':owners'];}
-    else if(S.alt==='C'){S.d.screen='settings';S.d.scope=p.id;S.d.sel={k:'section',p:p.id,s:'owners'};S.d.pane=true;S.p.stack=['capture','settings','section:'+p.id+':owners'];S.p.scope=p.id;}
-    else {S.d.screen='settings';S.d.sel={k:'section',p:p.id,s:'owners'};S.d.pane=true;S.p.stack=['capture','settings','profile:'+p.id,'section:'+p.id+':owners'];}
+    S.d.screen='profile';S.d.prof=p.id;S.d.sec='owners';S.d.pane=true;S.p.stack=['capture','profile:'+p.id,'section:'+p.id+':owners'];
   }
 }
-function push(scr){S.p.stack.push(scr);}
-
 document.addEventListener('click',function(e){
   var b=e.target.closest?e.target.closest('[data-act]'):null;
-  if(!b)return;
-  if(b.disabled)return;
+  if(!b||b.disabled)return;
   var act=b.getAttribute('data-act'),f=b.getAttribute('data-f'),v=b.getAttribute('data-v'),pid=b.getAttribute('data-p');
   if(act==='noop')return;
   if(act==='ctl'){
     var k=b.getAttribute('data-k');
-    if(k==='alt'){S.alt=v;resetFlows();persist();}
-    else if(k==='lang'){S.lang=v;persist();}
-    else if(k==='theme'){S.theme=v;}
+    if(k==='lang'){S.lang=v;persist();}
+    else if(k==='theme')S.theme=v;
     else if(k==='narrow'){S.narrow=v==='1';S.d.pane=false;}
     else if(k==='who'){S.who=v;resetFlows();}
-    else if(k==='invites'){S.invites=v==='1';S.d.inviting=S.p.inviting=false;}
-    else if(k==='offline'){S.offline=v==='1';}
-    else if(k==='start'){startAt(v);}
+    else if(k==='invites'){S.invites=v==='1';S.d.inviting=S.p.inviting=false;S.d.sent=S.p.sent=false;}
+    else if(k==='offline')S.offline=v==='1';
+    else if(k==='start')startAt(v);
     render();return;
   }
   if(f)S.taps[f]++;
   var st=S[f];
-  if(act==='setlang'){if(S.lang===v)return;S.lang=v;persist();fade();return;}
-  if(act==='chip'){st.sheet=true;render();return;}
-  if(act==='closeSheet'){st.sheet=false;render();return;}
-  if(act==='switch'){st.cur=v;st.sheet=false;if(f==='d'&&S.d.screen==='pset'&&S.d.sel.k==='section'){S.d.sel.p=v;if(sectionsOf(prof(v)).indexOf(S.d.sel.s)<0)S.d.sel={k:'section',p:v,s:'details'};}render();return;}
-  if(act==='door'){
-    st.sheet=false;var cur=curOf(f);
-    if(f==='d'){
-      if(S.alt==='A'){S.d.screen='pset';S.d.sel={k:'section',p:cur.id,s:'details'};S.d.pane=false;}
-      else if(S.alt==='C'){S.d.screen='settings';S.d.scope=cur.id;S.d.sel={k:'profile',p:cur.id};S.d.pane=false;}
-      else {S.d.screen='settings';S.d.sel={k:'profile',p:cur.id};S.d.pane=S.narrow;}
-    } else {
-      if(S.alt==='C'){S.p.scope=cur.id;push('settings');}
-      else push('profile:'+cur.id);
-    }
-    render();return;
+  function openProfile(id){
+    st.sheet=false;st.inviting=false;
+    if(f==='d'){S.d.origin=S.d.screen==='settings'?'settings':'home';S.d.screen='profile';S.d.prof=id;S.d.sec='details';S.d.pane=false;}
+    else S.p.stack.push('profile:'+id);
   }
-  if(act==='openSettings'){
-    if(f==='d'){S.d.screen='settings';S.d.scope='me';S.d.sel={k:'group',g:'security'};S.d.pane=false;}
-    else{S.p.scope='me';push('settings');}
-    st.sheet=false;render();return;
+  switch(act){
+   case 'setlang':if(S.lang===v)return;S.lang=v;persist();fade();return;
+   case 'chip':st.sheet=true;st.more=false;break;
+   case 'more':st.more=true;st.sheet=false;break;
+   case 'closeSheet':st.sheet=false;st.more=false;break;
+   case 'switch':st.cur=v;st.sheet=false;break;
+   case 'door':openProfile(st.cur);break;
+   case 'gear':openProfile(v);break;
+   case 'openSettings':st.sheet=st.more=false;st.ask=false;if(f==='d'){S.d.screen='settings';S.d.sel={g:'security'};S.d.pane=false;}else S.p.stack.push('settings');break;
+   case 'home':if(f==='d')S.d.screen='home';else S.p.stack=['capture'];st.ask=false;break;
+   case 'pop':if(S.p.stack.length>1)S.p.stack.pop();S.p.ask=false;S.p.inviting=false;S.p.defPick=false;break;
+   case 'paneBack':S.d.pane=false;S.d.ask=false;break;
+   case 'leaveProfile':S.d.screen=S.d.origin==='settings'?'settings':'home';break;
+   case 'group':st.ask=false;if(f==='d'){S.d.sel={g:v};S.d.pane=S.narrow;}else S.p.stack.push('group:'+v);break;
+   case 'openSection':st.inviting=false;if(f==='d'){S.d.sec=v;S.d.pane=S.narrow;}else S.p.stack.push('section:'+pid+':'+v);break;
+   case 'invite':st.inviting=true;break;
+   case 'inviteSend':st.inviting=false;st.sent=true;break;
+   case 'ask':st.ask=true;if(f==='d'){S.d.screen='settings';S.d.sel={g:'help'};S.d.pane=S.narrow;}else S.p.stack.push('group:help');break;
+   case 'openReports':st.more=false;if(f==='d')S.d.screen='reports';else S.p.stack.push('reports');break;
+   case 'openBooks':st.more=false;S.p.stack.push('books');break;
+   case 'defPick':S.p.defPick=!S.p.defPick;break;
+   case 'defSet':S.p.defId=v;S.p.defPick=false;break;
   }
-  if(act==='home'){if(f==='d'){S.d.screen='home';}else{S.p.stack=['capture'];}st.ask=false;render();return;}
-  if(act==='pop'){if(S.p.stack.length>1)S.p.stack.pop();S.p.ask=false;S.p.inviting=false;render();return;}
-  if(act==='paneBack'){S.d.pane=false;S.d.ask=false;render();return;}
-  if(act==='group'){
-    st.ask=false;
-    if(f==='d'){S.d.sel={k:'group',g:v};S.d.pane=S.narrow;}else push('group:'+v);
-    render();return;
-  }
-  if(act==='openProfile'){
-    st.inviting=false;
-    if(f==='d'){S.d.sel={k:'profile',p:pid};S.d.pane=S.narrow;}
-    else{var top=S.p.stack[S.p.stack.length-1];if(top.indexOf('section:'+pid)===0)S.p.stack.pop();else push('profile:'+pid);}
-    render();return;
-  }
-  if(act==='openSection'){
-    st.inviting=false;
-    if(f==='d'){S.d.sel={k:'section',p:pid,s:v};S.d.pane=S.narrow;}
-    else push('section:'+pid+':'+v);
-    render();return;
-  }
-  if(act==='scope'){
-    if(v==='me'){st.scope='me';st.scopeMenu=false;if(f==='d'){S.d.sel={k:'group',g:'security'};}}
-    else if(st.scope===v){st.scopeMenu=!st.scopeMenu;}
-    else{st.scope=v;st.scopeMenu=false;if(f==='d')S.d.sel={k:'profile',p:v};}
-    render();return;
-  }
-  if(act==='scopePick'){st.scope=v;st.scopeMenu=false;if(f==='d')S.d.sel={k:'profile',p:v};render();return;}
-  if(act==='invite'){st.inviting=true;render();return;}
-  if(act==='inviteSend'){st.inviting=false;render();return;}
-  if(act==='ask'){
-    st.ask=true;
-    if(f==='d'){S.d.sel={k:'group',g:'help'};S.d.pane=S.narrow;if(S.d.screen==='pset')S.d.screen='settings';S.d.scope='me';}
-    else push('group:help');
-    render();return;
-  }
+  render();
 });
 document.addEventListener('keydown',function(e){
   var r=e.target.closest&&e.target.closest('.endo');
@@ -669,7 +615,7 @@ document.addEventListener('keydown',function(e){
     var rtl=getComputedStyle(r).direction==='rtl',step=(e.key==='ArrowRight')!==rtl?1:-1;
     var nb=bs[(i+step+bs.length)%bs.length];e.preventDefault();nb.click();
   }
-  if(e.key==='Escape'&&(S.d.sheet||S.p.sheet)){S.d.sheet=S.p.sheet=false;render();}
+  if(e.key==='Escape'&&(S.d.sheet||S.p.sheet||S.d.more||S.p.more)){S.d.sheet=S.p.sheet=S.d.more=S.p.more=false;render();}
 });
 resetFlows();
 render();
