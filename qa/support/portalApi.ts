@@ -625,7 +625,7 @@ export interface FakeApiSeed {
   /** MUT-561 + MUT-314: period downloads on (the ticket and the stream answer); absent = off, every call 404. */
   periodDownloads?: boolean;
   /** MUT-646: issuing on for every business profile (the invoicing setup answers); off, every issuing call is 404. */
-  invoicing?: boolean | 'ready' | 'details';
+  invoicing?: boolean | 'ready' | 'details' | 'ready-no-contact';
   /** MUT-1578: the issuer's old free-text bank box (`bankDetails`), which Business details offers to review; null when absent. */
   issuerBankDetails?: string;
   /**
@@ -1112,6 +1112,8 @@ export class FakeApi {
   readonly issuing: Map<string, StubIssuing> | null;
   /** MUT-570: the setup done (details and numbering), so issuing is open. */
   private readonly invoicingReady: boolean;
+  /** MUT-1617: a ready profile whose saved details have no phone and no email (it predates the gate). */
+  private readonly issuerWithoutContact: boolean;
   /** MUT-722: the details saved and the introduction read, the numbering still unanswered (the setup can't issue). */
   private readonly invoicingDetailsOnly: boolean;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
@@ -1254,7 +1256,8 @@ export class FakeApi {
     this.periodDownloads = seed.periodDownloads ?? false;
     this.issuing = seed.invoicing ? new Map() : null;
     this.issuerBankDetails = seed.issuerBankDetails ?? null;
-    this.invoicingReady = seed.invoicing === 'ready';
+    this.invoicingReady = seed.invoicing === 'ready' || seed.invoicing === 'ready-no-contact';
+    this.issuerWithoutContact = seed.invoicing === 'ready-no-contact';
     this.invoicingDetailsOnly = seed.invoicing === 'details';
     this.usageAnswer = seed.usageConsent ? (seed.usageConsent.choice ? { version: seed.usageConsent.version ?? 2, choice: seed.usageConsent.choice, source: seed.usageConsent.source ?? 'prompt' } : null) : { version: 2, choice: 'no', source: 'prompt' };
     this.receiptAi = seed.receiptAi
@@ -2616,24 +2619,30 @@ export class FakeApi {
     if (!state) {
       state = { issuer: null, logo: profile.stub.hasLogo ? { type: 'image/png', bytes: PNG_1PX } : null, introSeen: false, numbering: false, defaults: false, starts: {}, docs: [], owed: new Map(), external: [] };
       if (this.invoicingReady) {
-        state.issuer = { ...ISSUER_DEFAULTS, bankDetails: this.issuerBankDetails, offerAfterSave: this.offerAfterSave, legalName: 'Nour Studio Ltd.', vatId: '516123452', dealerType: 'COMPANY', address: '12 Hermon St', city: 'Nazareth', phone: null, email: null, website: null, version: 1 };
+        state.issuer = { ...ISSUER_DEFAULTS, bankDetails: this.issuerBankDetails, offerAfterSave: this.offerAfterSave, legalName: 'Nour Studio Ltd.', vatId: '516123452', dealerType: 'COMPANY', address: '12 Hermon St', city: 'Nazareth', phone: this.issuerWithoutContact ? null : '0501234567', email: null, website: null, version: 1 };
         Object.assign(state, { introSeen: true, numbering: true, defaults: true });
       } else if (this.invoicingDetailsOnly) {
-        state.issuer = { ...ISSUER_DEFAULTS, bankDetails: this.issuerBankDetails, offerAfterSave: this.offerAfterSave, legalName: 'Nour Studio Ltd.', vatId: '516123452', dealerType: 'COMPANY', address: '12 Hermon St', city: 'Nazareth', phone: null, email: null, website: null, version: 1 };
+        state.issuer = { ...ISSUER_DEFAULTS, bankDetails: this.issuerBankDetails, offerAfterSave: this.offerAfterSave, legalName: 'Nour Studio Ltd.', vatId: '516123452', dealerType: 'COMPANY', address: '12 Hermon St', city: 'Nazareth', phone: '0501234567', email: null, website: null, version: 1 };
         state.introSeen = true;
       }
       this.issuing.set(profileId!, state);
     }
     const body = (e.body ?? {}) as Record<string, Json>;
     const ifMatch = e.headers['if-match'] === undefined ? null : Number(e.headers['if-match']);
-    const missingOf = () => [...(state.issuer ? [] : ['DETAILS']), ...(state.numbering ? [] : ['NUMBERING'])];
+    // MUT-1617: the server's detailsGaps: an address, a city, and a phone or an email.
+    const gapsOf = (): string[] => {
+      const has = (key: string) => typeof state.issuer?.[key] === 'string' && (state.issuer[key] as string).trim() !== '';
+      return [...(has('address') ? [] : ['address']), ...(has('city') ? [] : ['city']), ...(has('phone') || has('email') ? [] : ['phone|email'])];
+    };
+    const missingOf = () => [...(state.issuer && gapsOf().length === 0 ? [] : ['DETAILS']), ...(state.numbering ? [] : ['NUMBERING'])];
     const setup = () => {
       const missing = missingOf();
       const done = (ok: boolean) => (ok ? 'done' : 'todo');
       return json({
-        steps: { details: done(!!state.issuer), logo: done(!!state.logo), defaults: done(state.defaults), numbering: done(state.numbering), taxAuthority: this.automaticAllocation(profileId!) ? 'done' : 'later' },
+        steps: { details: done(!!state.issuer && gapsOf().length === 0), logo: done(!!state.logo), defaults: done(state.defaults), numbering: done(state.numbering), taxAuthority: this.automaticAllocation(profileId!) ? 'done' : 'later' },
         canIssue: missing.length === 0,
         missing,
+        fields: gapsOf(),
         introSeen: state.introSeen,
         hasLogo: !!state.logo,
         country: (state.issuer?.country as string | undefined) ?? null,
@@ -2642,7 +2651,7 @@ export class FakeApi {
       });
     };
     const { method } = e;
-    if (resource === 'issued-documents') return this.issuedAnswer(e, state, id, sub, missingOf());
+    if (resource === 'issued-documents') return this.issuedAnswer(e, state, id, sub, missingOf(), gapsOf());
     if (resource === 'issuing') {
       if (id === 'external-invoices') return this.externalAnswer(e, state, sub, subId);
       if (id === 'setup' && !sub && method === 'GET') return setup();
@@ -2704,7 +2713,7 @@ export class FakeApi {
   }
 
   /** MUT-570: issued documents as the server answers them: 18% VAT, gap-free numbers per type, an Owed per tax invoice. */
-  private issuedAnswer(e: Logged, state: StubIssuing, id: string | undefined, sub: string | undefined, missing: string[]) {
+  private issuedAnswer(e: Logged, state: StubIssuing, id: string | undefined, sub: string | undefined, missing: string[], fields: string[] = []) {
     const { method } = e;
     const pdf = { status: 200, contentType: 'application/pdf', body: '%PDF-1.4 qa' };
     // MUT-662: a payment request carries its derived status and its PR-0007 number, as the server's serializer does.
@@ -2746,7 +2755,7 @@ export class FakeApi {
     }
     if (id && sub === 'pdf') return pdf;
     if (method === 'POST' && !id) {
-      if (missing.length) return json({ error: { code: 'CONFLICT', message: 'setup', details: { reason: 'ISSUING_SETUP_INCOMPLETE', missing } } }, 409);
+      if (missing.length) return json({ error: { code: 'CONFLICT', message: 'setup', details: { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields } } }, 409);
       const body = e.body as Record<string, Json>;
       const docType = String(body.docType);
       const totals = this.composeDoc(body);

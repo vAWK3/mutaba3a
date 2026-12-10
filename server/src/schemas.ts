@@ -7448,6 +7448,7 @@ export const IssuingSetupSchema = z
     steps: z.object({ details: SetupStepSchema, logo: SetupStepSchema, defaults: SetupStepSchema, numbering: SetupStepSchema, taxAuthority: SetupStepSchema }),
     canIssue: z.boolean(),
     missing: z.array(z.enum(['DETAILS', 'NUMBERING'])).openapi({ description: 'What blocks issuing (empty when canIssue)' }),
+    fields: z.array(z.enum(['address', 'city', 'phone|email'])).openapi({ description: 'MUT-1617: what the business details still lack to issue (a missing row lacks all three); empty when the details are complete. Additive.' }),
     introSeen: z.boolean(),
     hasLogo: z.boolean(),
     hasSignature: z.boolean().openapi({ description: 'MUT-1633: a signature image is set. Additive since 1.361.0-mut1633.' }),

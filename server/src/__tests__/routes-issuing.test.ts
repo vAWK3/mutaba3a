@@ -9,7 +9,7 @@ import { ADMIN, issuingHarness, businessOf, idem, json, person, read, shared, ty
  * and a business profile (D1); issued documents are immutable; the ledger rows they post are a person's to see, not edit.
  */
 const grantInvoicing = (h: AccountantHarness, p: Person) => h.app.request(`/admin/v1/users/${p.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN });
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 
 async function invoicing(h: AccountantHarness) {
   const owner = await person(h);

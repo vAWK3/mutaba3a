@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { AskHelpAction } from '../support/AskHelpAction';
 import { isUnexplainedSaveFailure } from '../support/saveFailure';
 import { Link } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
@@ -10,7 +11,7 @@ import { ApiError, apiErrorReason, api, type HostedProfile, type IssueDocumentRe
 import { useAttemptKey } from '../data/attemptKey';
 import { canAddClient } from '../data/incomeAffordances';
 import { openPdf, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
-import { useIssuer, useIssuingSetup } from '../data/issuingQueries';
+import { setupKey, useIssuer, useIssuingSetup } from '../data/issuingQueries';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
 import { useMeOrNull, useWritableFor } from '../session/me';
@@ -107,6 +108,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const toast = useToast();
   const formId = useId();
   const writable = useWritableFor(profile);
+  const queryClient = useQueryClient();
   const setup = useIssuingSetup(profile.id);
   const issuer = useIssuer(profile.id);
   const issue = useIssueDocument(profile.id);
@@ -636,6 +638,12 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             <p className="input-error-message" role="alert">
               {refusalText}
             </p>
+          )}
+          {/* MUT-1617: the details the server still lacks (`fields`) are flagged on the Details step it opens. */}
+          {refusal instanceof ApiError && apiErrorReason(refusal) === 'ISSUING_SETUP_INCOMPLETE' && (
+            <Link className="hp-link" to={`/p/${profile.id}/you/invoicing`} search={{ step: 'details' }} onClick={() => void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) })}>
+              {t('hosted.issue.openSetup')}
+            </Link>
           )}
           {/* MUT-1384 (AC10c): an issue that failed for no reason the person can fix offers Ask for help (desk on). */}
           {issue.error && isUnexplainedSaveFailure(issue.error) && <AskHelpAction requestId={issue.error instanceof ApiError ? issue.error.requestId : null} />}

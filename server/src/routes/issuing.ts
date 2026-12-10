@@ -268,7 +268,15 @@ const logoTypeOf = (bytes: Uint8Array): 'image/png' | 'image/jpeg' | null => {
 
 /** MUT-646 (S1-a): what still blocks issuing. The logo and the defaults are optional; the Tax Authority waits for MUT-571. */
 export function setupMissing(issuer: IssuerDetailsRecord | null, setup: IssuingSetupRecord | null): ('DETAILS' | 'NUMBERING')[] {
-  return [...(issuer ? [] : ['DETAILS' as const]), ...(setup?.numberingAnsweredAt ? [] : ['NUMBERING' as const])];
+  return [...(issuer && detailsGaps(issuer).length === 0 ? [] : ['DETAILS' as const]), ...(setup?.numberingAnsweredAt ? [] : ['NUMBERING' as const])];
+}
+
+/** MUT-1617: what a saved issuer row still lacks to print on a document: an address, a city, a phone or an email. */
+export type DetailsGap = 'address' | 'city' | 'phone|email';
+export function detailsGaps(issuer: Pick<IssuerDetailsRecord, 'address' | 'city' | 'phone' | 'email'> | null): DetailsGap[] {
+  const filled = (v: string | null | undefined) => !!v?.trim();
+  if (!issuer) return ['address', 'city', 'phone|email'];
+  return [...(filled(issuer.address) ? [] : ['address' as const]), ...(filled(issuer.city) ? [] : ['city' as const]), ...(filled(issuer.phone) || filled(issuer.email) ? [] : ['phone|email' as const])];
 }
 
 /** The details' defaults before the defaults step is saved. */
@@ -435,7 +443,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // MUT-646 (S1-a): nothing is issued until the business details and the numbering answer are in.
       const [current, setup] = await Promise.all([store.issuing.getIssuer(organization.id), store.issuing.getSetup(organization.id)]);
       const missing = setupMissing(current, setup);
-      if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing });
+      if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields: detailsGaps(current) });
       // MUT-740 (ADR-287 D4): a country whose rules aren't live issues nothing.
       assertLive(c.get('invoicingJurisdictions'), current!.country);
       // MUT-85 (ADR-372): only a Received is paid in shares.
@@ -977,9 +985,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const missing = setupMissing(issuer, setup);
     const done = (ok: boolean) => (ok ? ('done' as const) : ('todo' as const));
     return {
-      steps: { details: done(!!issuer), logo: done(!!setup?.logoId), defaults: done(!!setup?.defaultsSavedAt), numbering: done(!!setup?.numberingAnsweredAt), taxAuthority: connected ? ('done' as const) : ('later' as const) },
+      steps: { details: done(!!issuer && detailsGaps(issuer).length === 0), logo: done(!!setup?.logoId), defaults: done(!!setup?.defaultsSavedAt), numbering: done(!!setup?.numberingAnsweredAt), taxAuthority: connected ? ('done' as const) : ('later' as const) },
       canIssue: missing.length === 0,
       missing,
+      fields: detailsGaps(issuer),
       introSeen: !!setup?.introSeenAt,
       hasLogo: !!setup?.logoId,
       hasSignature: !!setup?.signatureId,
@@ -1175,7 +1184,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       tags: ['Issuing'],
       summary: 'Issue a tax invoice, invoice-receipt, receipt or credit note',
       description:
-        'Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`) until the business details and the numbering answer are in. Owner or bookkeeper.',
+        'Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. Owner or bookkeeper.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write'), requireTwoFactor(store), idempotent(store, 'issued_document.issue')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(IssueDocumentRequestSchema) },

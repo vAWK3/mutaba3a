@@ -6,7 +6,7 @@ import { ADMIN, accountantHarness, businessOf, idem, json, person, read, type Ac
  * business profile with no operator action, and /v1/me names `invoicing` so the portal and every shipped phone build
  * open issuing. Off is the kill switch: the operator's per-person `invoicing` grant decides again.
  */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '777777715', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '777777715', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 
 async function newAccount(h: AccountantHarness) {
   const p = await person(h);
