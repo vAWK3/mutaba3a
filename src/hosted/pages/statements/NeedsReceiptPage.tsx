@@ -10,12 +10,12 @@ import { clearedSupplierDate, hasSupplierDate, matchesSupplierDate, suppliersOf 
 import { useToast } from '../../components/Toast';
 import { useAttachReceipt, useNeedsReceipt, useWaiveReceipt } from '../../data/bankStatementQueries';
 import { needsCountOf } from '../../data/needsReceiptCounts';
-import { useExpenseCategories } from '../../data/expenseQueries';
+import { useExpenseCategories, useExpenseVatPeriod } from '../../data/expenseQueries';
 import { RECEIPT_MIME_TYPES, checkReceiptFile } from '../../data/receiptFileRules';
 import { useCustomerDirectory } from '../../data/queries';
 import { useOnline } from '../../data/useOnline';
 import { DecimalAmount } from '../../format/DecimalAmount';
-import { formatDay } from '../../format/dates';
+import { formatDay, todayInZone } from '../../format/dates';
 import type { Expense, NeedsInvoiceItem } from '../../api/client';
 import { useProfile, useWriteGate } from '../../session/me';
 import { ExpensesNav } from '../expenses/ExpensesNav';
@@ -56,7 +56,13 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
   const profile = useProfile();
   const { t, language } = useLanguage();
   const showToast = useToast();
-  const needs = useNeedsReceipt(profile.id);
+  // MUT-1486: the supplier and the dates narrow on the server, so a long list is searched whole; the suppliers offered come from the unfiltered read.
+  const everything = useNeedsReceipt(profile.id);
+  const vendorId = search.supplier ? (everything.data?.groups ?? []).flatMap((g) => g.items).find((e) => e.vendor === search.supplier)?.vendorId ?? undefined : undefined;
+  const narrowedNeeds = useNeedsReceipt(profile.id, true, { ...(vendorId ? { vendorId } : {}), ...(search.from ? { from: search.from } : {}), ...(search.to ? { to: search.to } : {}) });
+  const needs = hasSupplierDate(search) ? narrowedNeeds : everything;
+  const vatPeriod = useExpenseVatPeriod(profile.id);
+  const presets = { today: todayInZone(profile.timezone), vatPeriod: vatPeriod.data ? { startDate: vatPeriod.data.startDate, endDate: vatPeriod.data.endDate } : null };
   const categories = useExpenseCategories(profile.id);
   const customers = useCustomerDirectory(profile.id);
   const { writable: gateOpen } = useWriteGate();
@@ -89,13 +95,13 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
       },
     );
 
-  const suppliers = suppliersOf((needs.data?.groups ?? []).flatMap((g) => g.items).map((e) => ({ supplier: e.vendor })));
+  const suppliers = suppliersOf((everything.data?.groups ?? []).flatMap((g) => g.items).map((e) => ({ supplier: e.vendor })));
   const narrowed = hasSupplierDate(search);
   const visible = (expense: Expense) => matchesSupplierDate({ supplier: expense.vendor, date: expense.occurredOn }, search);
 
   return (
     <>
-      <SupplierDateBar view="needs" filters={search} suppliers={suppliers} onChange={(next) => setSearch({ ...clearedSupplierDate(search), ...next })} />
+      <SupplierDateBar view="needs" filters={search} suppliers={suppliers} presets={presets} onChange={(next) => setSearch({ ...clearedSupplierDate(search), ...next })} />
       <QueryView
         queries={[needs]}
         data={needs.data}

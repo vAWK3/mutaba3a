@@ -5918,7 +5918,7 @@ export interface ExpenseRepository {
    * By month (the statement's month, else the month of the expense's date; newest first), then date (newest first),
    * then id. A receipt attached or matched later takes the row off by this query alone.
    */
-  needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }, rule?: NeedsReceiptRule): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
+  needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }, rule?: NeedsReceiptRule, filter?: NeedsReceiptFilter): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
   /** MUT-1402: the same rows `needsReceipt` lists, counted per currency over all of them, not one page: most first, ties by currency code. */
   needsReceiptCounts(organizationId: string, rule?: NeedsReceiptRule): Promise<Array<{ currency: string; count: number }>>;
   /**
@@ -5940,6 +5940,13 @@ export interface ExpenseRepository {
 export interface NeedsReceiptRule {
   /** Entered at or after this instant (NEEDS_RECEIPT_SINCE); null or absent = none. */
   directSince: Date | null;
+}
+
+/** MUT-1486: narrows the listed page only (never the counts, which stay the profile's totals): this supplier, the expense's own date between `from` and `to` inclusive. */
+export interface NeedsReceiptFilter {
+  vendorId?: string;
+  from?: IsoDate;
+  to?: IsoDate;
 }
 
 /** MUT-1135: where a Needs receipt page ends. */
@@ -8196,6 +8203,8 @@ export interface BillFilter {
   status?: BillStatus;
   vendorId?: string;
   currency?: string;
+  /** Due on or after this day (MUT-1486). */
+  dueFrom?: IsoDate;
   /** Due on or before this day. */
   dueOnOrBefore?: IsoDate;
   /** OPEN and due before this day (overdue as of it). */

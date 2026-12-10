@@ -122,6 +122,11 @@ export function useVendorSuggestions(profileId: string, q: string) {
   });
 }
 
+/** MUT-1486: the VAT period the profile files for now, for the Date filter's VAT period preset; null while it files none. */
+export function useExpenseVatPeriod(profileId: string) {
+  return useQuery({ queryKey: profileKey(profileId, 'vat-period-now'), queryFn: ({ signal }) => api.expenseVatPeriod(profileId, signal), select: (d) => d.period, staleTime: 5 * 60_000, retry: false });
+}
+
 export function invalidateExpenses(queryClient: ReturnType<typeof useQueryClient>, profileId: string) {
   queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expenses') });
   // MUT-964: the category editor's counts.

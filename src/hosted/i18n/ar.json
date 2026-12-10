@@ -7599,6 +7599,13 @@
     },
     "listFilters": {
       "supplier": "المورّد",
+      "period": "الفترة",
+      "presets": {
+        "thisMonth": "هذا الشهر",
+        "lastMonth": "الشهر الماضي",
+        "thisYear": "هذه السنة",
+        "vatPeriod": "فترة ضريبة القيمة المضافة"
+      },
       "from": "من",
       "to": "إلى",
       "clear": "مسح",

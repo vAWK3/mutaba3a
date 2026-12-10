@@ -38,6 +38,13 @@
 - `twoFactor/twoFactor.ts`: `isChallenge`, `challengeLive`. `src/test/setup.ts` clears sessionStorage after each test (each test is a fresh tab).
 - **Tests:** `keptStep.test.ts` (new), `SignInCode` (reload resumes with no second ask, nothing typed kept, ten-minute cutoff, the hidden page restarts the window, leaving forgets), `SignInTwoFactor` (resume, lapsed challenge, Back forgets), `TwoFactorDrawer` (change resumes with no second challenge, Cancel forgets), `enrolmentResume` (ten minutes). QA catalog: `portal-selfservice.signin.email-code-resume`, `portal-selfservice.two-factor.change-resume`, `.sign-in-resume` (specs at the sprint's QA, builder sprint 2026-12-09).
 
+## 2026-12-10 — Bills and Needs receipt: Supplier and Date filters on the server, VAT period preset (MUT-1486, epic MUT-1402)
+**Why:** the filters only narrowed the rows already loaded, so a long list missed rows; the Date filter had no VAT period.
+- Server: `GET /v1/bills` takes `from` and `to` (due date, inclusive; `vendorId` was there); `GET /v1/expenses/needs-receipt` takes `vendorId`, `from`, `to` (the expense's date), narrowing the page never the counts; new `GET /v1/expenses/vat-period` answers the period that holds today by the profile's own rhythm (null while it files none). Existing indexes `(organizationId, dueDate)` and the expenses' date and vendor indexes cover them. API 1.351.0-mut1486.
+- Portal: both pages send the filters to the server (suppliers offered come from the unfiltered read, so a supplier is a vendor id), a Period preset (this month, last month, this year, VAT period; `data/datePresets.ts`), kept in the URL as `from`/`to`. Contract 2.69.0: `expense_view_opened.filter` gains `vat_period`. ar/he strings are drafts for the copy pass.
+- Phone: not in this branch (Flutter builder): send `vendorId`, `from`, `to`, and read `GET /v1/expenses/vat-period`.
+- Tests: `routes-bills-business.test.ts` (filters, paging, totals, VAT period), `datePresets.test.ts`.
+
 ## 2026-12-07 — The rewritten privacy policy and terms are published: terms 2026-12-07, everyone accepts again (MUT-732, epic MUT-566, ADR-468), website + server
 **Why:** Basel approved publishing them with the lawyer's answers; publishing them comes before filing MUT-567 with the Tax Authority.
 - **Terms 2026-12-07** (`src/content/legal/terms/2026-12-07.{en,ar}.json`): the 2026-11-25 rewrite with every lawyer note resolved: Israeli law and Jerusalem courts, the card-trial reminder emails promised (3 days before, on the day before the charge, after it), no software house named. `server/src/legal.ts` `CURRENT_TERMS` and `scripts/__tests__/legal-terms.test.ts` carry its fingerprints.

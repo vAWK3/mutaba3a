@@ -8345,6 +8345,8 @@ export const ListBillsQuerySchema = z.object({
   vendorId: uuid.optional(),
   currency: CurrencySchema.optional(),
   dueOnOrBefore: IsoDateSchema.optional().openapi({ param: { description: 'Bills due on or before this day (the phone\'s "due this week")' } }),
+  from: IsoDateSchema.optional().openapi({ param: { description: 'MUT-1486: bills due on or after this day (the Date filter, inclusive).' } }),
+  to: IsoDateSchema.optional().openapi({ param: { description: 'MUT-1486: bills due on or before this day (inclusive; the same as dueOnOrBefore, which wins when both are sent is not defined: send one).' } }),
   overdue: z.enum(['true']).optional().openapi({ param: { description: 'Only OPEN bills due before the profile\'s today' } }),
 });
 
