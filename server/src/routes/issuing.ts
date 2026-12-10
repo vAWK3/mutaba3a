@@ -25,8 +25,7 @@ import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/co
 import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
 import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, type IssuedDocType } from '../issuing/types.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
-import { stateOf } from '../issuing/settlement.js';
-import { deliveryOf } from '../issuing/delivery.js';
+import { deriveStates } from '../issuing/derive-states.js';
 import { checkDocumentLink, documentLinkPath, documentLinkUrl, DOCUMENT_LINK_TTL_DAYS, linkExpiryOf } from '../issuing/send.js';
 import { isPlainAddress, type Mailer } from '../email/ports.js';
 import type { RateLimiter } from '../rate-limit.js';
@@ -43,7 +42,7 @@ import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
 import { decodeCursor, encodeCursor } from '../pagination.js';
 import { canIssueOn, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
-import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
+import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import {
   CancelPaymentRequestSchema,
   ErrorEnvelopeSchema,
@@ -69,10 +68,13 @@ import {
   IssuingSettingsSchema,
   DueSuggestionQuerySchema,
   DueSuggestionSchema,
+  IssuedDocumentCountsQuerySchema,
+  IssuedDocumentCountsSchema,
+  IssuedDocumentEventsSchema,
   ListIssuedDocumentsQuerySchema,
   StartingNumberRequestSchema,
 } from '../schemas.js';
-import { serializeComposedTotals, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
+import { serializeComposedTotals, serializeDocumentEvent, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
 import { z } from '@hono/zod-openapi';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { PERSON_OR_MALAFAT } from './security.js';
@@ -390,18 +392,6 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   const ownerWritable = (c: Context<AppEnv>, write: boolean) => issuingProfile(c, write ? 'settings' : 'read');
   /** MUT-736 (ADR-282): whether the payer's plan includes the Tax Authority connection (Starter doesn't). */
   const taxPlanOf = (organization: Organization, now: Date) => taxAuthorityPlanOf(store, organization, now);
-
-  /** Every credit note of the client (or the profile), for MUT-664's settlement of a page of tax invoices. */
-  async function creditNotesOf(organizationId: string, customerId: string | undefined): Promise<IssuedDocumentRecord[]> {
-    const notes: IssuedDocumentRecord[] = [];
-    let cursor: { createdAt: Date; id: string } | null = null;
-    do {
-      const page = await store.issuing.list(organizationId, { docType: 'CREDIT_NOTE', ...(customerId ? { customerId } : {}) }, { limit: 200, cursor });
-      notes.push(...page.items);
-      cursor = page.nextCursor;
-    } while (cursor);
-    return notes;
-  }
 
   /** One issue, from a request (POST /v1/issued-documents, and each item of MUT-660's Issue all). Throws the route's errors. */
   async function issueOne(c: Context<AppEnv>, organization: Organization, body: IssueRequest, requestKey: string): Promise<{ document: IssuedDocumentRecord; created: boolean }> {
@@ -1079,7 +1069,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     async (c) => {
       const organization = await issuingProfile(c, 'issue');
       const { document } = await issueOne(c, organization, c.req.valid('json'), c.req.valid('header')['idempotency-key']);
-      return c.json((await withState(organization, [document], c.get('now')()))[0]!, 201);
+      return c.json((await withState(c, organization, [document]))[0]!, 201);
     },
   );
 
@@ -1097,10 +1087,35 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     async (c) => {
       const organization = await issuingProfile(c, 'read');
       const q = c.req.valid('query');
-      const filter = { ...(q.docType ? { docType: q.docType } : {}), ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.currency ? { currency: q.currency } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };
+      const notSent = q.notSent === 'true' && c.get('documentSend');
+      const status = q.state || notSent ? { today: todayFor(organization, c.get('now')()), ...(q.state ? { state: q.state } : {}), ...(notSent ? { notSent } : {}) } : null;
+      const filter = { ...listFilterOf(q), ...(status ? { status } : {}) };
       const page = await store.issuing.list(organization.id, filter, { limit: q.limit, cursor: q.cursor ? decodeCursor(q.cursor) : null });
-      const items = await withState(organization, page.items, c.get('now')(), q.customerId);
+      const items = await withState(c, organization, page.items, q.customerId);
       return c.json({ items, nextCursor: page.nextCursor ? encodeCursor(page.nextCursor) : null }, 200);
+    },
+  );
+
+  // MUT-1641 (M3): registered before /{documentId}, which would take "counts" for an id.
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/issued-documents/counts',
+      tags: ['Issuing'],
+      summary: 'How many documents each status chip holds',
+      description:
+        'MUT-1641: the list\'s filters minus `state`; `notSent=true` counts only documents not sent. Counts only, never money (ADR-004), and equal to what the list returns for each state. `notSent` is null while sending documents is off. Accountants (read grant) too. Since 1.361.0-mut1641.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:read')] as const,
+      request: { query: IssuedDocumentCountsQuerySchema },
+      responses: { 200: json('The counts', IssuedDocumentCountsSchema), ...validationResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = await issuingProfile(c, 'read');
+      const q = c.req.valid('query');
+      const withNotSent = c.get('documentSend');
+      const counts = await store.issuing.counts(organization.id, listFilterOf(q), { today: todayFor(organization, c.get('now')()), notSent: q.notSent === 'true', withNotSent });
+      return c.json(counts, 200);
     },
   );
 
@@ -1119,7 +1134,31 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const document = await store.issuing.getById(organization.id, c.req.valid('param').documentId);
       if (!document) throw new ApiError('NOT_FOUND', 'No such document');
-      return c.json((await withState(organization, [document], c.get('now')()))[0]!, 200);
+      return c.json((await withState(c, organization, [document]))[0]!, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/issued-documents/{documentId}/events',
+      tags: ['Issuing'],
+      summary: "A document's log",
+      description:
+        'MUT-1641 (M5): every change in its life, oldest first, each with its time and who did it: ISSUED, SENT (channel EMAIL or SMS, `to`), SEND_FAILED, BOUNCED, SHARED, DOWNLOADED (copyIndex 0 is the original), PAYMENT, PAYMENT_REVERSED (a reversed payment, e.g. a bounced cheque), CREDITED (a credit note), CANCELLED (a payment request). Paid and Partly paid are not entries: the state after each payment follows from them. Read from the rows the state stands on, never a log of its own. Accountants (read grant) get it with every `to` null. Since 1.361.0-mut1641.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:read')] as const,
+      request: { params: IssuedDocumentIdParamSchema },
+      responses: { 200: json('The log', IssuedDocumentEventsSchema), ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = await issuingProfile(c, 'read');
+      const { documentId } = c.req.valid('param');
+      const events = await store.issuing.documentEvents(organization.id, documentId);
+      if (!events) throw new ApiError('NOT_FOUND', 'No such document');
+      const document = (await store.issuing.getById(organization.id, documentId))!;
+      const hideRecipients = sessionAuth(c).access === 'accountant';
+      return c.json({ items: events.map((e) => serializeDocumentEvent(e, document.currency, hideRecipients)) }, 200);
     },
   );
 
@@ -1154,7 +1193,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         case 'cancelled': {
           if (result.created) await audit(c, 'issued_document.cancelled', 'issued_document', documentId, { number: result.cancellation.number, ...versionStamp(await issuerPackOf(store, organization.id)) });
           const document = (await store.issuing.getById(organization.id, documentId))!;
-          return c.json((await withState(organization, [document], c.get('now')()))[0]!, 200);
+          return c.json((await withState(c, organization, [document]))[0]!, 200);
         }
       }
     },
@@ -1166,29 +1205,19 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     return (await store.issuing.paymentRequestFacts(organizationId, [document.id])).get(document.id) ?? null;
   }
 
+  /** The list's filters other than status (MUT-664). */
+  function listFilterOf(q: z.infer<typeof IssuedDocumentCountsQuerySchema>): IssuedDocumentFilter {
+    return { ...(q.docType ? { docType: q.docType } : {}), ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.currency ? { currency: q.currency } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };
+  }
+
   /**
-   * MUT-664 (D22), MUT-662, MUT-1605: every document read carries its state. Batched for the whole page, never per row:
-   * the Owed rows (tax invoices and payment requests), the credit notes, the payment requests' facts and the copies.
+   * MUT-664 (D22), MUT-662, MUT-1605, MUT-1641: every document read carries its state (`deriveStates`, the one
+   * definition). M6: an accountant never sees the address or number a document was sent to.
    */
-  async function withState(organization: Organization, docs: readonly IssuedDocumentRecord[], now: Date, customerId?: string) {
-    if (docs.length === 0) return [];
-    const today = todayFor(organization, now);
-    const owedIds = docs.flatMap((d) => ((d.docType === 'TAX_INVOICE' || d.docType === 'PAYMENT_REQUEST') && d.receivableId ? [d.receivableId] : []));
-    const hasInvoices = docs.some((d) => d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT' || d.docType === 'RECEIPT');
-    const customers = new Set(docs.map((d) => d.customerId));
-    const noteScope = customerId ?? (customers.size === 1 ? ([...customers][0] ?? undefined) : undefined);
-    const [owed, creditNotes, facts, copies] = await Promise.all([
-      owedIds.length ? store.receivables.getByIds(organization.id, owedIds) : [],
-      hasInvoices ? creditNotesOf(organization.id, noteScope) : [],
-      store.issuing.paymentRequestFacts(organization.id, docs.filter((d) => d.docType === 'PAYMENT_REQUEST').map((d) => d.id)),
-      store.issuing.copiesOf(organization.id, docs.map((d) => d.id)),
-    ]);
-    const owedById = new Map(owed.map((r) => [r.id, r]));
-    return docs.map((d) => {
-      const request = facts.get(d.id) ?? null;
-      const state = stateOf(d, d.receivableId ? (owedById.get(d.receivableId) ?? null) : null, creditNotes, request, today);
-      return serializeIssuedDocumentWithState(d, request, state, deliveryOf(copies.get(d.id) ?? []));
-    });
+  async function withState(c: Context<AppEnv>, organization: Organization, docs: readonly IssuedDocumentRecord[], customerId?: string) {
+    const hideRecipients = sessionAuth(c).access === 'accountant';
+    const derived = await deriveStates(store, organization.id, docs, todayFor(organization, c.get('now')()), customerId);
+    return derived.map(({ document, request, state, delivery, sendCount }) => serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount));
   }
 
   function registerPdfRoutes(renderIssuedDocumentPdf: IssuedPdfRenderer) {

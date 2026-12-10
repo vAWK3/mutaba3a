@@ -628,6 +628,9 @@ export const STORE_ACCESS: StoreAccess = {
     setNotForInvoice: { write: 'issuing' },
     cancelPaymentRequest: { write: 'issuing' },
     paymentRequestFacts: { read: 'issuing' },
+    // MUT-1641: the list's chip counts and a document's log.
+    counts: { read: 'issuing' },
+    documentEvents: { read: 'issuing' },
     // MUT-1607: the due-date suggestion reads the newest invoices' offsets.
     dueHistory: { read: 'issuing' },
     // MUT-571: the Tax Authority connection (owner writes; the issue path refreshes under the lock).
