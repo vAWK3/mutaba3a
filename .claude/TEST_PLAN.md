@@ -6127,3 +6127,4 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `server/src/issuing/pdf/__tests__/gate.test.ts`: the due date and transfer block in he/ar/en across the three styles, missing parts left out, no block without an account, receipt never prints one, one page keeps the block whole.
 - `server/src/__tests__/routes-issuing-setup.test.ts`: `bankDetails` is no longer copied onto a document.
 - Not covered: the Postgres store (`test:db`, needs the database; `dueHistory` and the `dueDate` insert are exercised through the memory store only).
+- MUT-1620: `server/src/__tests__/routes-issuing-transfer.test.ts` (typed-only by code and by name, written nowhere, refusals, bank conflict with an id, flag off, receipt, log capture).
