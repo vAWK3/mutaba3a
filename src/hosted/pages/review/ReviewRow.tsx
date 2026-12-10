@@ -25,6 +25,8 @@ export function ReviewRow({
   onFile,
   onOpened,
   onKind,
+  leaving,
+  onOpenDrawer,
 }: {
   profileId: string;
   item: ReviewItem;
@@ -36,6 +38,10 @@ export function ReviewRow({
   onFile: () => void;
   onOpened: () => void;
   onKind: (next: NonNullable<ReviewItem['documentKind']>) => void;
+  /** Confirm is in flight: the row starts leaving on the tap frame and comes back if the server refuses. */
+  leaving?: boolean;
+  /** Opens the wide review drawer; a statement has its own page and keeps its link. */
+  onOpenDrawer: () => void;
 }) {
   const { t, language } = useLanguage();
   const action = actionOf(item);
@@ -45,7 +51,11 @@ export function ReviewRow({
   const name = `${t(`hosted.review.kind.${item.kind}`)} ${party}`;
   const amount = item.read.amountMinor && item.read.currency ? formatDecimal(minorStringToDecimal(item.read.amountMinor, item.read.currency as Currency), item.read.currency as Currency, language) : null;
   const sub = [t(`hosted.review.source.${item.source}`), item.read.date ? formatDay(item.read.date, language) : null, item.expiresOn ? t('hosted.review.expires', { date: formatDay(item.expiresOn, language) }) : null].filter(Boolean).join(' · ');
-  const open = target ? (
+  const open = item.opens.kind !== 'STATEMENT' ? (
+    <button type="button" className="hp-review-title hp-review-title-btn" onClick={() => { onOpened(); onOpenDrawer(); }}>
+      {name}
+    </button>
+  ) : target ? (
     <Link to={target.to} {...(target.search ? { search: target.search } : {})} onClick={onOpened} className="hp-review-title">
       {name}
     </Link>
@@ -53,7 +63,7 @@ export function ReviewRow({
     <span className="hp-review-title">{name}</span>
   );
   return (
-    <li className="hp-review-row" data-state={chip ?? 'clean'}>
+    <li className="hp-review-row" data-state={chip ?? 'clean'} data-leaving={leaving ? 'true' : undefined}>
       {isConfirmable(item) ? <input type="checkbox" checked={selected} onChange={(e) => onSelect(e.target.checked)} aria-label={t('hosted.review.select', { name })} className="hp-review-select" /> : <span className="hp-review-select" aria-hidden="true" />}
       <div className="hp-review-main">
         {open}

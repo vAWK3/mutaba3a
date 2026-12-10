@@ -7338,7 +7338,11 @@
           "other": "{count} לבדיקה"
         },
         "loadMore": "עוד",
-        "unnamed": "אין שם"
+        "unnamed": "אין שם",
+        "walk": "{index} מתוך {total}",
+        "prev": "הקודם",
+        "next": "הבא",
+        "route": { "profile": "פרופיל" }
       },
     "paidHow": {
       "question": "איך שולם?",

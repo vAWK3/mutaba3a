@@ -23,6 +23,16 @@ export function useReviewInbox(): boolean {
   return !local && me?.user.features.includes('review_inbox') === true;
 }
 
+/**
+ * MUT-1630: how many items wait, for the Home pill's dot: zero (so no dot) on Home and on To review itself, where the count
+ * is already in view, and wherever the person has no To review.
+ */
+export function useReviewWaiting(profileId: string | undefined, hide: boolean): number {
+  const on = useReviewInbox();
+  const counts = useReviewCounts(profileId ?? '', on && profileId !== undefined && !hide);
+  return on && !hide ? (counts.data?.total ?? 0) : 0;
+}
+
 export function useReview(profileId: string, view: ReviewView, enabled = true) {
   const direction = directionOfView(view);
   return useCursorList<ReviewItem>(reviewKey(profileId, 'list', view), (cursor) => api.review(profileId, { limit: PAGE_LIMIT, ...(direction ? { direction } : {}), ...(cursor ? { cursor } : {}) }), undefined, enabled);
@@ -43,7 +53,8 @@ const newKey = () => crypto.randomUUID();
 export function useRouteItem(profileId: string) {
   const refresh = useRefresh(profileId);
   return useMutation({
-    mutationFn: ({ item, direction }: { item: ReviewItem; direction: 'IN' | 'OUT' }) => api.reviewRoute(profileId, item.id, item.version, { direction }, newKey()),
+    mutationFn: ({ item, direction, profileId: toProfile }: { item: ReviewItem; direction?: 'IN' | 'OUT'; profileId?: string }) =>
+      api.reviewRoute(profileId, item.id, item.version, toProfile ? { profileId: toProfile } : { direction }, newKey()),
     onSettled: refresh,
   });
 }

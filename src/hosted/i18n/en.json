@@ -7196,7 +7196,11 @@
           "other": "{count} to review"
         },
         "loadMore": "Show more",
-        "unnamed": "No name"
+        "unnamed": "No name",
+        "walk": "{index} of {total}",
+        "prev": "Previous",
+        "next": "Next",
+        "route": { "profile": "Profile" }
       },
     "paidHow": {
       "question": "How was it paid?",

@@ -1,0 +1,62 @@
+import { test, expect } from '../../support/qa';
+import { PARTIES, PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
+
+/** To review (MUT-1491, MUT-1630, epic MUT-1402): the wide drawer and its walk, the route strip, the Home dot, the Invoices redirect. */
+
+test('Open an item in the wide drawer, walk with › and J, confirm with Enter', { tag: '@portal.review.drawer-walk' }, async ({ page, step }) => {
+  const api = new ReviewApi();
+  await step('Open To review and the first receipt', async () => {
+    await api.open(page);
+    await page.getByRole('button', { name: `Receipt ${PARTIES[0]}` }).click();
+    await expect(page.getByText('1 of 4')).toBeVisible();
+  });
+  await step('Press › then K', async () => {
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByText('2 of 4')).toBeVisible();
+    await page.keyboard.press('k');
+    await expect(page.getByText('1 of 4')).toBeVisible();
+  });
+  await step('Press Enter: confirmed, the next item shows', async () => {
+    await page.keyboard.press('Enter');
+    await expect.poll(() => api.calls('POST', /\/review\/confirm$/).length).toBe(1);
+    await expect(page.getByRole('dialog').getByText(/of 3$/)).toBeVisible();
+  });
+  await step('Close returns to the list', async () => {
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+  });
+});
+
+test('Answer Income or expense in the route strip', { tag: '@portal.review.route-strip' }, async ({ page, step }) => {
+  const api = new ReviewApi();
+  await step('Open the receipt that asks Income or expense', async () => {
+    await api.open(page);
+    await page.getByRole('button', { name: `Receipt ${PARTIES[3]}` }).click();
+  });
+  await step('Press Income in the route strip', async () => {
+    await page.getByRole('dialog').getByRole('button', { name: 'Income' }).click();
+    await expect.poll(() => api.calls('POST', /\/route$/)[0]?.body).toMatchObject({ direction: 'IN' });
+  });
+});
+
+test('The Home pill shows a dot while items wait', { tag: '@portal.review.home-dot' }, async ({ page, step }) => {
+  const api = new ReviewApi();
+  await step('Open To review: no dot', async () => {
+    await api.open(page);
+    await expect(page.locator('.hp-home-dot')).toHaveAttribute('data-on', 'false');
+  });
+  await step('Open Expenses: the dot is on', async () => {
+    await page.goto(`/p/${PROFILE}/expenses`);
+    await expect(page.locator('.hp-home-dot')).toHaveAttribute('data-on', 'true');
+    await expect(page.getByRole('link', { name: 'Home, 4 to review' })).toBeVisible();
+  });
+});
+
+test('The old Invoices address opens To review filtered to Income', { tag: '@portal.review.income-invoices-redirect' }, async ({ page, step }) => {
+  const api = new ReviewApi();
+  await step('Open /owed/invoices', async () => {
+    await api.open(page, `/p/${PROFILE}/owed/invoices`);
+    await expect(page).toHaveURL(new RegExp(`${REVIEW}\\?view=income`));
+    await expect(page.getByRole('tab', { name: /^Invoices/ })).toHaveCount(0);
+  });
+});

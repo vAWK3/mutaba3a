@@ -3435,3 +3435,9 @@ div.hp-msg-row-main { cursor: default; }
 .hp-transfer-legacy { align-items: center; }
 .hp-transfer-add > .hp-you-row--action { inline-size: 100%; }
 @media (max-width: 420px) { .hp-transfer-row { grid-template-columns: 1fr; } }
+
+/* MUT-1630: the Home pill's dot while To review has items: fades over 150 ms; reduced motion has no fade to cut. */
+.hp-tab-home { position: relative; }
+.hp-home-dot { position: absolute; inset-block-start: 0.5rem; inset-inline-end: 0.5rem; inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background: var(--accent); opacity: 0; transition: opacity 150ms ease; pointer-events: none; }
+.hp-home-dot[data-on='true'] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .hp-home-dot { transition: none; } }
