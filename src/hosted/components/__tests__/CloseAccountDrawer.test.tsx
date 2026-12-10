@@ -51,10 +51,10 @@ describe('closeAccountImpactOf (MUT-333)', () => {
 
 describe('Close my account drawer (MUT-333)', () => {
   it('opens from You › Account › Sign out or close account, on its own, through the URL', async () => {
-    const { user, router } = portal(`/p/${ORG_A}/you/account/end`);
+    const { user, router } = portal(`/p/${ORG_A}/settings/end`);
     await user.click(await screen.findByRole('button', { name: /^Close my account/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Close my account' });
-    expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account/end?closeAccount=true`);
+    expect(locationOf(router)).toBe(`/p/${ORG_A}/settings/end?closeAccount=true`);
     expect(within(dialog).getByLabelText('Your password')).toHaveAttribute('autocomplete', 'current-password');
   });
 

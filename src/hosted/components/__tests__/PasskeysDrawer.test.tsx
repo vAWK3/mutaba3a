@@ -48,17 +48,17 @@ const calls = (all: StubRequest[], method: string, path: string) => all.filter((
 
 describe('Passkeys drawer (MUT-115)', () => {
   it('opens from You › Account, directly after Change password, as a drawer', async () => {
-    const { user, router } = portal(`/p/${ORG_A}/you/account`, []);
+    const { user, router } = portal(`/p/${ORG_A}/settings/security`, []);
     const rows = await screen.findAllByRole('button', { name: /^(Change password|Passkeys)/ });
     expect(rows.map((r) => r.textContent)).toEqual([expect.stringMatching(/^Change password/), expect.stringMatching(/^Passkeys/)]);
     await user.click(rows[1]!);
     expect(await screen.findByRole('dialog', { name: 'Passkeys' })).toBeInTheDocument();
-    expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account?passkeys=true`);
+    expect(locationOf(router)).toBe(`/p/${ORG_A}/settings/security?passkeys=true`);
   });
 
   it('is not offered on a host outside the passkey RP ID (the legacy run.app portal)', async () => {
     vi.stubGlobal('__PASSKEY_RP_ID__', 'placeholder.example');
-    portal(`/p/${ORG_A}/you/account?passkeys=true`, []);
+    portal(`/p/${ORG_A}/settings/security?passkeys=true`, []);
     await screen.findByRole('button', { name: /^Change password/ });
     expect(screen.queryByRole('button', { name: /^Passkeys/ })).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Passkeys' })).toBeNull();

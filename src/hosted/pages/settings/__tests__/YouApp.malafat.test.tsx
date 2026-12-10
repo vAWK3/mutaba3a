@@ -15,7 +15,7 @@ describe('You › App, Malafat (MUT-191)', () => {
       'GET /v1/me': () => ok(me([business])),
       'PATCH /v1/me/malafat-suggestions': () => ok({ off: true, dismissed: [] }),
     });
-    const { user } = renderPortal(`/p/${ORG_A}/you/app`);
+    const { user } = renderPortal(`/p/${ORG_A}/settings/ways`);
     const link = await screen.findByRole('link', { name: /Malafat, for law firms and accounting offices/ });
     expect(link.getAttribute('href')).toContain('utm_medium=portal&utm_campaign=malafat-upsell&utm_content=settings');
     const toggle = screen.getByRole('switch', { name: 'Show Malafat suggestions' });
@@ -28,8 +28,8 @@ describe('You › App, Malafat (MUT-191)', () => {
   it('carries nothing on their own business profile for someone who is also in a Malafat-fed firm', async () => {
     const firm = profile({ id: '33333333-3333-4333-8333-333333333333', writerOfRecord: 'MALAFAT' });
     stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me([business, firm])) });
-    renderPortal(`/p/${ORG_A}/you/app`);
-    await screen.findByRole('group', { name: 'Language' });
+    renderPortal(`/p/${ORG_A}/settings/ways`);
+    await screen.findByRole('navigation', { name: 'Settings' });
     expect(screen.queryByText(/Malafat/)).toBeNull();
   });
 });

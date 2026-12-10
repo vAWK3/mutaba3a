@@ -38,14 +38,14 @@ afterEach(() => localStorage.clear());
 
 describe('Connected apps', () => {
   it('has no row where the server has Malafat access off (the list answers 404)', async () => {
-    portal(`/p/${ORG_A}/you/account`);
+    portal(`/p/${ORG_A}/settings/security`);
     expect(await screen.findByRole('button', { name: /^Change password/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Connected apps/ })).not.toBeInTheDocument();
   });
 
   it('lists Malafat per firm and disconnects it after an in-row confirm', async () => {
     let items = [CONNECTION];
-    const { user, api, router } = portal(`/p/${ORG_A}/you/account`, {
+    const { user, api, router } = portal(`/p/${ORG_A}/settings/security`, {
       'GET /v1/me/connected-apps': () => ok({ items }),
       [`DELETE /v1/me/connected-apps/${GRANT}`]: () => {
         items = [];
@@ -54,7 +54,7 @@ describe('Connected apps', () => {
     });
     await user.click(await screen.findByRole('button', { name: /^Connected apps/ }));
     const drawer = await screen.findByRole('dialog', { name: 'Connected apps' });
-    expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account?connectedApps=true`);
+    expect(locationOf(router)).toBe(`/p/${ORG_A}/settings/security?connectedApps=true`);
     expect(within(drawer).getByText('Sader Law Office')).toBeInTheDocument();
     await user.click(within(drawer).getByRole('button', { name: 'Disconnect: Sader Law Office' }));
     expect(within(drawer).getByText(/Disconnect Malafat from Sader Law Office\?/)).toBeInTheDocument();
@@ -66,7 +66,7 @@ describe('Connected apps', () => {
   });
 
   it('Keep leaves the connection alone', async () => {
-    const { user, api } = portal(`/p/${ORG_A}/you/account?connectedApps=true`, { 'GET /v1/me/connected-apps': () => ok({ items: [CONNECTION] }) });
+    const { user, api } = portal(`/p/${ORG_A}/settings/security?connectedApps=true`, { 'GET /v1/me/connected-apps': () => ok({ items: [CONNECTION] }) });
     await user.click(await screen.findByRole('button', { name: 'Disconnect: Sader Law Office' }));
     await user.click(screen.getByRole('button', { name: 'Keep' }));
     expect(screen.getByRole('button', { name: 'Disconnect: Sader Law Office' })).toBeInTheDocument();

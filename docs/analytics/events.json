@@ -1,5 +1,5 @@
 {
-  "version": "2.79.0",
+  "version": "2.80.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -785,14 +785,14 @@
       "description": "MUT-1384 / MUT-1241: a thread with an unread team reply was opened. No properties."
     },
     "help_opened": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1243 (epic MUT-1404): the ? Help drawer opened from a page or record drawer head. Once per opening. Never what was typed.",
       "properties": {
         "feature": { "type": "enum", "values": ["home", "income", "expenses", "customers", "customer", "reports", "owed", "documents", "bills", "needs_receipt", "statements", "client_books", "projects", "income_drawer", "expense_drawer", "customer_drawer", "issue_document", "bill_payment", "settings"], "description": "The page or drawer the ? is in: its id with dashes as underscores (HELP_FEATURES)." }
       }
     },
     "help_topic_opened": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1243: a guide row pressed in Help (guide_opened follows).",
       "properties": {
         "feature": { "type": "enum", "values": ["home", "income", "expenses", "customers", "customer", "reports", "owed", "documents", "bills", "needs_receipt", "statements", "client_books", "projects", "income_drawer", "expense_drawer", "customer_drawer", "issue_document", "bill_payment", "settings"], "description": "The page or drawer the ? is in: its id with dashes as underscores (HELP_FEATURES)." },
@@ -808,7 +808,7 @@
       }
     },
     "help_topic_gap": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1243: Help opened for a feature with no guide, so only Ask for help showed. Once per feature per tab session.",
       "properties": {
         "feature": { "type": "enum", "values": ["home", "income", "expenses", "customers", "customer", "reports", "owed", "documents", "bills", "needs_receipt", "statements", "client_books", "projects", "income_drawer", "expense_drawer", "customer_drawer", "issue_document", "bill_payment", "settings"], "description": "The page or drawer the ? is in: its id with dashes as underscores (HELP_FEATURES)." }
@@ -1267,10 +1267,26 @@
       "description": "MUT-1256: the last step of Invoicing setup was finished, so the profile can issue documents. Once per profile."
     },
     "language_changed": {
-      "emitters": ["portal"],
-      "description": "MUT-1256: the person chose a different interface language. Not sent for the first-visit default.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1256: the person chose a different interface language. Not sent for the first-visit default. MUT-1577: from and source added; the phone sends it too.",
       "properties": {
-        "to": { "type": "enum", "values": ["ar", "en", "he"], "description": "The language chosen." }
+        "to": { "type": "enum", "values": ["ar", "en", "he"], "description": "The language chosen." },
+        "from": { "type": "enum", "values": ["ar", "en", "he"], "description": "The language before the choice." },
+        "source": { "type": "enum", "values": ["settings", "first_run"], "description": "Where it was chosen: Settings' Language row, or the control on the first screens (MUT-1626)." }
+      }
+    },
+    "settings_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1577 (epic MUT-1404): a Settings screen opened: the list or one group. Once per opening of a group. Never a value. The surface is the shared property.",
+      "properties": {
+        "group": { "type": "enum", "values": ["list", "security", "plan", "notifications", "privacy", "ways", "about", "help", "get_started", "end"], "description": "Which screen: the list, or a group." }
+      }
+    },
+    "setting_info_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1577 (MUT-1578 pattern): the (i) beside a setting was opened. Once per opening.",
+      "properties": {
+        "setting": { "type": "enum", "values": ["usage", "receipt_ai", "tips", "quiet_days", "unclaimed_alerts"], "description": "Which setting's one-line explanation." }
       }
     },
     "home_view_changed": {

@@ -26,12 +26,12 @@ describe('Two-step sign-in drawer (MUT-710)', () => {
   beforeEach(() => sessionStorage.clear());
 
   it('You › Account shows it off with what it does, and opens the drawer', async () => {
-    const { user, router } = portal(`/p/${ORG_A}/you/account`, OFF);
+    const { user, router } = portal(`/p/${ORG_A}/settings/security`, OFF);
     const row = await screen.findByRole('button', { name: /^Two-step sign-in/ });
     expect(row).toHaveTextContent('Off');
     await user.click(row);
     expect(await screen.findByRole('dialog', { name: 'Turn on two-step sign-in' })).toBeInTheDocument();
-    expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account?twoFactor=true`);
+    expect(locationOf(router)).toBe(`/p/${ORG_A}/settings/security?twoFactor=true`);
   });
 
   it('turns on with the app: password, QR and key, the code, then the ten codes; Done waits for the tick', async () => {

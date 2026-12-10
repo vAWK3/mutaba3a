@@ -17,7 +17,7 @@ features:
     tier: core # the portal's front door for everyone without an account
     paths:
       - src/hosted/session/AuthGate.tsx
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
       - src/hosted/shell/HostedShell.tsx
       - src/hosted/shell/ProfileSheet.tsx
     steps:
