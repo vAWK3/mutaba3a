@@ -1,5 +1,5 @@
 import type { OutgoingSms, SmsTransport } from '../ports.js';
-import { SmsSendError } from '../ports.js';
+import type { SmsSendError } from '../ports.js';
 
 /** Tests and QA: keeps what was sent, and can be told to fail. */
 export class MemorySmsTransport implements SmsTransport {

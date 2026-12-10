@@ -32,6 +32,13 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
+- [ ] **MUT-1436 (API 1.356.0-mut1436, ADR-493), dark: flag `document_sms` (Terraform), needs `document_send`. No migration.**
+      Before turning it on: open the SMS provider account (Israeli provider) and register sender id `MTB3A`; add a version to
+      the secrets `mutaba3a-api-sms-provider-api-key` and `mutaba3a-api-sms-dlr-secret`; set `sms_provider_url`; give the
+      provider the receipt URL `https://<api origin>/v1/sms/dlr` (signature header `x-sms-signature`, hex HMAC-SHA256 of the
+      body); route `/d/*` on the portal origin to the API (the short link in the text). `SMS_PROVIDER=http` expects
+      `POST {url}` with a bearer key and `{ to, text, sender }`, answering `{ id }`: confirm the chosen provider's API matches
+      or adapt `server/src/sms/transports/http.ts`. Allowances are plan data (`documentSmsPerMonth`: Business 50, Firm 200).
 - [ ] **MUT-1621 (API 1.353.0-mut1621, ADR-492): migration `20261210120000_mut1621_customer_kind`.** Additive (a `CustomerKind`
       enum, `customers.kind` default PERSON, `customers.contactName`, `issuer_details.offerSendAfterIssue` default false) and
       a backfill UPDATE: customers whose tax number starts 51, 52 or 58 become BUSINESS. Nothing to run by hand; merging it

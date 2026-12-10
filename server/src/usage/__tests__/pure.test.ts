@@ -52,7 +52,9 @@ describe('kinds and meters', () => {
     expect(meterOf('EMAIL_RECEIPT')).toBe('EMAIL_RECEIPTS');
     // MUT-981: one client book an accountant's message reached.
     expect(meterOf('ACCOUNTANT_MESSAGE')).toBe('ACCT_MESSAGES');
-    for (const kind of USAGE_KINDS.filter((k) => k !== 'DOCUMENT_ISSUED' && k !== 'SCAN' && k !== 'AI_READ' && k !== 'EMAIL_RECEIPT' && k !== 'ACCOUNTANT_MESSAGE')) expect(meterOf(kind)).toBeNull();
+    // MUT-1436: one document sent by SMS.
+    expect(meterOf('DOCUMENT_SENT_SMS')).toBe('DOC_SMS');
+    for (const kind of USAGE_KINDS.filter((k) => k !== 'DOCUMENT_ISSUED' && k !== 'SCAN' && k !== 'AI_READ' && k !== 'EMAIL_RECEIPT' && k !== 'ACCOUNTANT_MESSAGE' && k !== 'DOCUMENT_SENT_SMS')) expect(meterOf(kind)).toBeNull();
   });
 
   it('accepts only the closed detail vocabulary: no free text, no amounts, no names', () => {

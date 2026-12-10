@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Send an issued document by SMS (server, MUT-1436, epic MUT-1400, API 1.356.0, contract 2.77.0, ADR-493, flag DOCUMENT_SMS)
+**Why:** the same send as email, to a customer's mobile; metered because texts cost per message.
+- `POST /v1/issued-documents/{id}/send` with `channel: SMS`: mobile check, consent, copy and delivery row as email; text with a `/d/<token>` short link (`GET /d/{token}` redirects to the signed link); `deliveryOf` reports channel SMS.
+- `server/src/sms/` (port, `http`/`log`/`memory` transports, delivery-receipt verification), `POST /v1/sms/dlr`, `server/src/issuing/sms-text.ts` (text, segments, short token).
+- Usage kind `DOCUMENT_SENT_SMS`, meter `DOC_SMS`, plan limit `documentSmsPerMonth` (Starter 0, Solo 0, Business 50, Firm 200), `PLAN_LIMIT` limit `documentSms`.
+- Config `DOCUMENT_SMS`, `SMS_PROVIDER`, `SMS_PROVIDER_URL`, `SMS_PROVIDER_API_KEY`, `SMS_DLR_SECRET`, `SMS_SENDER_ID`; Terraform `document_sms`, `sms_provider_url`, `sms.tf` (secrets). Also repairs the broken `document_send` variable and env block in `main.tf`/`variables.tf` left by an earlier merge.
+- Not here: portal and phone channel pickers (MUT-1411 / MUT-1439 follow-ups), the provider account, sender id registration, the `/d/*` route to the API (before-release.md). No migration.
+- Tests: `routes-issuing-sms.test.ts`, `sms/__tests__/http.test.ts`; fixtures of the plan limits.
+
 ## 2026-12-10 — Business customers: kind, contact name, Attn on documents, offer to email after issuing (server, MUT-1621, epic MUT-1400, API 1.353.0, contract 2.74.0, ADR-492)
 **Why:** the server half of MUT-1582: a customer is a person or a business, a business has a contact name that prints on its documents, and a profile can ask clients to open Send right after issuing.
 - Migration `20261210120000_mut1621_customer_kind` (additive): `customers.kind` (PERSON default, backfilled BUSINESS for company numbers 51/52/58), `customers.contactName`, `issuer_details.offerSendAfterIssue` (false).
