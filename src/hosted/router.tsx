@@ -66,6 +66,7 @@ import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
 import { AccountantMessagesPage } from './pages/you/AccountantMessagesPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
+import { ClientDetailsPage } from './pages/client-books/ClientDetailsPage';
 import { DeskPill } from './pages/client-books/DeskPill';
 import { parseClientBookSearch, type ClientBookSearch } from './pages/client-books/clientBooksRules';
 import { parseConsentSearch } from './pages/connect/consentSearch';
@@ -649,6 +650,21 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-1412 (epic MUT-1400): Full details, the one place an accountant edits a client's registration details, number and notes. */
+  const clientDetailsRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/client-books/$profileId/details',
+    component: function ClientDetails() {
+      const { profileId } = clientDetailsRoute.useParams();
+      return (
+        <Desk>
+          <ClientDetailsPage key={profileId} profileId={profileId} />
+        </Desk>
+      );
+    },
+  });
+
   /** MUT-1062: an accountant reads a client's books check, under the Client books breadcrumb. */
   const clientBooksCheckRoute = createRoute({
     getParentRoute: () => authedRoute,
@@ -949,6 +965,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       clientBooksRoute,
       clientBookRoute,
       clientBooksCheckRoute,
+      clientDetailsRoute,
       messagesRoute,
       messageRoute,
       supportLinkRoute,

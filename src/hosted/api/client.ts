@@ -337,6 +337,13 @@ export type CreateProfileRequest = Schemas['CreateProfileRequest'];
 /** MUT-1409 (epic MUT-1400, ADR-474): a business profile's tax identity, through the owner's door. */
 export type TaxIdentity = Schemas['TaxIdentity'];
 export type UpdateTaxIdentityRequest = Schemas['UpdateTaxIdentityRequest'];
+/** MUT-1412: the accountant's door to a client's identity, the client record (number, notes) and the numbering ranges. */
+export type ClientTaxIdentity = Schemas['ClientTaxIdentity'];
+export type ClientRecord = Schemas['ClientRecord'];
+export type UpdateClientRecordRequest = Schemas['UpdateClientRecordRequest'];
+export type ClientNumbering = Schemas['ClientNumbering'];
+export type UpdateClientNumberingRequest = Schemas['UpdateClientNumberingRequest'];
+export type ClientNumberProposal = Schemas['ClientNumberProposal'];
 export type BusinessType = NonNullable<Schemas['BusinessType']>;
 export type IncomeTaxTrack = Schemas['IncomeTaxTrack'];
 export type ProfileActivity = Schemas['ProfileActivity'];
@@ -1644,6 +1651,17 @@ export const api = {
   clientBooks: (signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal }),
   // MUT-1408: the readable clients whose profile holds this full ID number (8 or 9 digits; a digest match on the server, 30 a minute).
   clientBooksWithId: (idNumber: string, signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal, query: { idNumber } }),
+  // MUT-1412 (server MUT-1407, MUT-1410): a client's identity through the accountant's door, the client number and notes, the ranges.
+  clientTaxIdentity: (profileId: string, signal?: AbortSignal) => request<ClientTaxIdentity>('GET', `/v1/clients/${encodeURIComponent(profileId)}/tax-identity`, { signal }),
+  updateClientTaxIdentity: (profileId: string, body: UpdateTaxIdentityRequest, version: number) =>
+    request<ClientTaxIdentity>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/tax-identity`, { body, ...(version > 0 ? { ifMatchVersion: String(version) } : {}) }),
+  clientIdNumber: (profileId: string) => request<Schemas['TaxIdentityIdNumber']>('GET', `/v1/clients/${encodeURIComponent(profileId)}/tax-identity/id-number`),
+  clientIdentitySeen: (profileId: string) => request<void>('POST', `/v1/clients/${encodeURIComponent(profileId)}/tax-identity/seen`, { body: {} }),
+  nextClientNumber: (profileId: string) => request<ClientNumberProposal>('GET', `/v1/clients/${encodeURIComponent(profileId)}/next-number`),
+  setClientRecord: (profileId: string, body: UpdateClientRecordRequest, version: number) =>
+    request<ClientRecord>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/record`, { body, ...(version > 0 ? { ifMatchVersion: String(version) } : {}) }),
+  clientNumbering: (signal?: AbortSignal) => request<ClientNumbering>('GET', '/v1/clients/numbering', { signal }),
+  setClientNumbering: (body: UpdateClientNumberingRequest) => request<ClientNumbering>('PUT', '/v1/clients/numbering', { body }),
   removeClientBook: (profileId: string) => request<void>('DELETE', `/v1/clients/${encodeURIComponent(profileId)}`),
   // MUT-762 (desk v2): the accountant's own phone note for a client, and the person's own phone. Both answer 422 VALIDATION_FAILED for a bad number.
   setClientContactPhone: (profileId: string, contactPhone: string | null) =>

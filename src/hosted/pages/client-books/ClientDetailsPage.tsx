@@ -1,0 +1,268 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button } from '../../../components/ui/Button';
+import { Input } from '../../../components/ui/Input';
+import { useLanguage } from '../../../lib/i18n/core';
+import { ApiError, apiErrorReason, type AccountantClientWithStats, type ClientTaxIdentity, type UpdateTaxIdentityRequest } from '../../api/client';
+import { trackClientDetailsOpened, trackClientNumberSet, trackTaxIdentityEditedByAccountant } from '../../analytics/clientIdentityAnalytics';
+import { QueryView, Skeleton } from '../../components/QueryView';
+import { TaxIdentityForm } from '../../components/TaxIdentityForm';
+import { useClientBooks } from '../../data/clientBooksQueries';
+import { clientIdentityKey, useClientIdentity, useClientNumberProposal, useMarkClientIdentitySeen, useRevealClientId, useSetClientRecord, useUpdateClientIdentity } from '../../data/clientIdentityQueries';
+import { maskedId, saveProblemOf, type SaveProblem } from '../../data/taxIdentityRules';
+import { useOnline } from '../../data/useOnline';
+import { PageHeader } from '../views/shared';
+
+/**
+ * MUT-1412 (epic MUT-1400, ADR-474 F4): Full details, `/client-books/$profileId/details`: every registration field, the
+ * client number and the accountant's own notes. Edit → Save / Cancel is the accountant's PUT (the owner sees what changed,
+ * marked, until they open Business details). The full ID is behind Show (an audited read). The number offers the next
+ * free one ("Use 204"); a number another client has names that client. Notes save when the field loses focus and are the
+ * accountant's alone. There is no approve or confirm anywhere on this page.
+ */
+const FORM_ID = 'client-details-form';
+
+export function ClientDetailsPage({ profileId }: { profileId: string }) {
+  const { t } = useLanguage();
+  const books = useClientBooks();
+  const identity = useClientIdentity(profileId);
+  const client = books.data?.items.find((c) => c.profileId === profileId) ?? null;
+  return (
+    <div className="hp-client-details">
+      <PageHeader title={client?.name ?? t('hosted.desk.identity.fullDetails')} back={{ to: '/client-books', label: t('hosted.clientBooks.title') }} />
+      <QueryView queries={[identity]} data={identity.data} loading={<Skeleton rows={5} />}>
+        {(data) => <Loaded profileId={profileId} identity={data} client={client} clients={books.data?.items ?? []} />}
+      </QueryView>
+    </div>
+  );
+}
+
+function Loaded({ profileId, identity, client, clients }: { profileId: string; identity: ClientTaxIdentity; client: AccountantClientWithStats | null; clients: readonly AccountantClientWithStats[] }) {
+  const { t } = useLanguage();
+  const queryClient = useQueryClient();
+  const online = useOnline();
+  const [editing, setEditing] = useState(false);
+  const [problem, setProblem] = useState<SaveProblem | null>(null);
+  const [reloads, setReloads] = useState(0);
+  const update = useUpdateClientIdentity(profileId);
+  const reveal = useRevealClientId(profileId);
+  const seen = useMarkClientIdentitySeen(profileId);
+  const changed = useRef<ReadonlySet<string>>(new Set(identity.changedByClient));
+  const told = useRef(false);
+  useEffect(() => {
+    if (told.current) return;
+    told.current = true;
+    trackClientDetailsOpened();
+    seen.mutate();
+  }, [seen]);
+
+  const save = (patch: UpdateTaxIdentityRequest) => {
+    setProblem(null);
+    update.mutate(
+      { body: patch, version: identity.version },
+      {
+        onSuccess: () => {
+          trackTaxIdentityEditedByAccountant();
+          setEditing(false);
+        },
+        onError: (error) => setProblem(saveProblemOf(error)),
+      },
+    );
+  };
+
+  return (
+    <>
+      <section className="hp-card hp-client-registration" aria-label={t('hosted.desk.identity.fullDetails')}>
+        {problem?.kind === 'conflict' && (
+          <div className="hp-banner hp-banner-error" role="alert">
+            <span>{t('hosted.taxIdentity.changedElsewhere')}</span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setProblem(null);
+                setReloads((n) => n + 1);
+                void queryClient.invalidateQueries({ queryKey: clientIdentityKey(profileId) });
+              }}
+            >
+              {t('hosted.taxIdentity.reload')}
+            </Button>
+          </div>
+        )}
+        {editing ? (
+          <>
+            <TaxIdentityForm
+              key={`${identity.version}:${reloads}`}
+              formId={FORM_ID}
+              identity={identity}
+              changed={changed.current}
+              changedLabelKey="hosted.desk.identity.changedByClient"
+              reveal={() => reveal.mutateAsync()}
+              problem={problem}
+              busy={update.isPending}
+              offline={!online}
+              onSubmit={save}
+            />
+            <div className="hp-business-actions">
+              <Button type="submit" form={FORM_ID} disabled={!online || update.isPending} data-testid="client-details-save">
+                {update.isPending ? t('common.saving') : t('common.save')}
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => setEditing(false)} disabled={update.isPending}>
+                {t('common.cancel')}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <ReadView identity={identity} changed={changed.current} reveal={() => reveal.mutateAsync()} online={online} />
+            <div className="hp-business-actions">
+              <Button type="button" variant="secondary" onClick={() => setEditing(true)} data-testid="client-details-edit">
+                {t('hosted.client.business.edit')}
+              </Button>
+            </div>
+          </>
+        )}
+      </section>
+      {client && <NumberAndNotes client={client} clients={clients} />}
+    </>
+  );
+}
+
+function ReadView({ identity, changed, reveal, online }: { identity: ClientTaxIdentity; changed: ReadonlySet<string>; reveal: () => Promise<string | null>; online: boolean }) {
+  const { t } = useLanguage();
+  const [shown, setShown] = useState<string | null>(null);
+  const row = (label: string, value: string | null, field: string, extra?: React.ReactNode, ltr = true) => (
+    <div className="hp-client-fact" key={field}>
+      <dt>{label}</dt>
+      <dd>
+        {value ? (
+          <bdi dir={ltr ? 'ltr' : 'auto'} className="hp-number">
+            {value}
+          </bdi>
+        ) : (
+          <span className="hp-muted">—</span>
+        )}
+        {extra}
+        {changed.has(field) && (
+          <span className="hp-changed-mark" data-testid={`changed-${field}`}>
+            {t('hosted.desk.identity.changedByClient')}
+          </span>
+        )}
+      </dd>
+    </div>
+  );
+  return (
+    <dl className="hp-client-facts">
+      {row(t('hosted.taxIdentity.legalName'), identity.legalName, 'legalName', null, false)}
+      {row(t('hosted.taxIdentity.tradeName'), identity.tradeName, 'tradeName', null, false)}
+      {row(t('hosted.taxIdentity.type'), identity.businessType ? t(`hosted.taxIdentity.types.${identity.businessType}`) : null, 'businessType', null, false)}
+      {row(t('hosted.taxIdentity.track.title'), identity.incomeTaxTrack ? t(`hosted.taxIdentity.track.${identity.incomeTaxTrack}`) : null, 'incomeTaxTrack', null, false)}
+      {row(t('hosted.taxIdentity.activity.label'), identity.activity ? t(`hosted.taxIdentity.activity.${identity.activity}`) : null, 'activity', null, false)}
+      {row(t('hosted.taxIdentity.companyNumber'), identity.companyNumber, 'companyNumber')}
+      {row(
+        t('hosted.taxIdentity.idNumber'),
+        identity.idNumber ? (shown ?? maskedId(identity.idNumber.last4)) : null,
+        'idNumber',
+        identity.idNumber && shown === null ? (
+          <Button type="button" variant="ghost" size="sm" disabled={!online} onClick={() => void reveal().then((full) => setShown(full ?? ''))} data-testid="client-id-show">
+            {t('hosted.taxIdentity.show')}
+          </Button>
+        ) : null,
+      )}
+      {row(t('hosted.taxIdentity.withholdingFile'), identity.withholdingFileNumber, 'withholdingFileNumber')}
+      {row(t('hosted.taxIdentity.vatFile'), identity.vatFileNumber, 'vatFileNumber')}
+    </dl>
+  );
+}
+
+/** The accountant's own number for the client and their private notes (PUT …/record, If-Match the record's version). */
+function NumberAndNotes({ client, clients }: { client: AccountantClientWithStats; clients: readonly AccountantClientWithStats[] }) {
+  const { t } = useLanguage();
+  const ids = useId();
+  const online = useOnline();
+  const record = useSetClientRecord(client.profileId);
+  const [version, setVersion] = useState(client.recordVersion ?? 0);
+  const [number, setNumber] = useState(client.clientNumber != null ? String(client.clientNumber) : '');
+  const [notes, setNotes] = useState(client.notes ?? '');
+  const [savedNotes, setSavedNotes] = useState(client.notes ?? '');
+  const [problem, setProblem] = useState<string | null>(null);
+  const offerProposal = client.clientNumber == null || client.numberOutOfRange === true;
+  const proposal = useClientNumberProposal(client.profileId, offerProposal && online);
+  const proposed = proposal.data?.proposed ?? null;
+
+  const saveNumber = (value: number | null, source: 'proposed' | 'typed') => {
+    setProblem(null);
+    record.mutate(
+      { body: { clientNumber: value }, version },
+      {
+        onSuccess: (saved) => {
+          setVersion(saved.version);
+          setNumber(saved.clientNumber != null ? String(saved.clientNumber) : '');
+          if (value !== null) trackClientNumberSet(source);
+        },
+        onError: (error) => setProblem(numberProblem(error, clients, t)),
+      },
+    );
+  };
+  const typedNumber = () => {
+    const trimmed = number.trim();
+    if (trimmed === (client.clientNumber != null ? String(client.clientNumber) : '')) return;
+    if (trimmed === '') return saveNumber(null, 'typed');
+    if (!/^\d{1,6}$/.test(trimmed) || Number(trimmed) < 1) return setProblem(t('hosted.desk.identity.numberInvalid'));
+    saveNumber(Number(trimmed), 'typed');
+  };
+  const saveNotes = () => {
+    if (notes === savedNotes) return;
+    record.mutate(
+      { body: { notes: notes.trim() === '' ? null : notes }, version },
+      {
+        onSuccess: (saved) => {
+          setVersion(saved.version);
+          setSavedNotes(notes);
+        },
+        onError: () => setProblem(t('hosted.taxIdentity.notSaved')),
+      },
+    );
+  };
+
+  return (
+    <section className="hp-card hp-client-record" aria-label={t('hosted.desk.identity.number')}>
+      <div className="form-group">
+        <label className="form-label" htmlFor={`${ids}-number`}>
+          {t('hosted.desk.identity.number')}
+        </label>
+        <div className="hp-client-number">
+          <Input id={`${ids}-number`} value={number} dir="ltr" inputMode="numeric" maxLength={6} autoComplete="off" disabled={!online} onChange={(e) => setNumber(e.target.value)} onBlur={typedNumber} />
+          {offerProposal && proposed !== null && (
+            <Button type="button" variant="secondary" size="sm" disabled={!online || record.isPending} onClick={() => saveNumber(proposed, 'proposed')} data-testid="client-number-propose">
+              {t('hosted.desk.identity.useProposed', { n: String(proposed) })}
+            </Button>
+          )}
+        </div>
+        {client.numberOutOfRange === true && <p className="hp-muted">{t('hosted.desk.identity.outOfRange')}</p>}
+        {problem && (
+          <p className="form-error" role="alert" data-testid="client-number-problem">
+            {problem}
+          </p>
+        )}
+      </div>
+      <div className="form-group">
+        <label className="form-label" htmlFor={`${ids}-notes`}>
+          {t('hosted.desk.identity.notes')} <span className="hp-muted">· {t('hosted.desk.identity.onlyYou')}</span>
+        </label>
+        <textarea id={`${ids}-notes`} className="input" rows={4} maxLength={2000} dir="auto" value={notes} disabled={!online} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} />
+      </div>
+    </section>
+  );
+}
+
+function numberProblem(error: unknown, clients: readonly AccountantClientWithStats[], t: (key: string, vars?: Record<string, string>) => string): string {
+  if (error instanceof ApiError && error.status === 409 && apiErrorReason(error) === 'CLIENT_NUMBER_TAKEN') {
+    const heldBy = (error.details as { heldBy?: unknown } | null)?.heldBy;
+    const other = typeof heldBy === 'string' ? clients.find((c) => c.profileId === heldBy)?.name : undefined;
+    return t('hosted.desk.identity.numberTaken', { client: other ?? '' });
+  }
+  if (error instanceof ApiError && error.status === 409) return t('hosted.taxIdentity.changedElsewhere');
+  return t('hosted.taxIdentity.notSaved');
+}

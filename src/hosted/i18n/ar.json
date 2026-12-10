@@ -5442,7 +5442,37 @@
         }
       },
       "search": "اسم، رقم، هوية أو هاتف",
-      "lookingUp": "نبحث برقم الهوية…"
+      "lookingUp": "نبحث برقم الهوية…",
+      "identity": {
+        "cols": {
+          "no": "الرقم",
+          "type": "النوع",
+          "reg": "الهوية / رقم الشركة",
+          "wh": "ملف الخصومات"
+        },
+        "details": "التفاصيل",
+        "openAria": "فتح تفاصيل {profile}",
+        "copy": "نسخ",
+        "copied": "تم النسخ",
+        "copyAria": "نسخ {field}",
+        "fullDetails": "التفاصيل الكاملة",
+        "changedByClient": "غيّره العميل",
+        "number": "رقم العميل",
+        "useProposed": "استخدم {n}",
+        "numberInvalid": "أدخل رقمًا صحيحًا.",
+        "numberTaken": "مستخدم لدى {client}",
+        "outOfRange": "خارج نطاق نوعه.",
+        "notes": "ملاحظات",
+        "onlyYou": "لك وحدك",
+        "ranges": {
+          "title": "أرقام العملاء",
+          "line": "{COMPANY} شركات · {LICENSED} مرخّصون · {EXEMPT} معفيون · {PARTNERSHIP} شراكات · {NONPROFIT} جمعيات · {OTHER} أخرى",
+          "keep": "إبقاء",
+          "invalid": "راجع الأرقام.",
+          "from": "من",
+          "to": "إلى"
+        }
+      }
     },
     "accountantChannel": {
       "code": {
@@ -7682,7 +7712,8 @@
         "EXEMPT": "مشتغل معفى",
         "COMPANY": "شركة",
         "PARTNERSHIP": "شراكة",
-        "NONPROFIT": "جمعية"
+        "NONPROFIT": "جمعية",
+        "OTHER": "أخرى"
       },
       "track": {
         "title": "مسار ضريبة الدخل",

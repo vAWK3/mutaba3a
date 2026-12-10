@@ -5098,7 +5098,37 @@
         }
       },
       "search": "Name, number, ID or phone",
-      "lookingUp": "Looking up ID…"
+      "lookingUp": "Looking up ID…",
+      "identity": {
+        "cols": {
+          "no": "No.",
+          "type": "Type",
+          "reg": "ID / Company no.",
+          "wh": "Withholding file"
+        },
+        "details": "Details",
+        "openAria": "Open details of {profile}",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyAria": "Copy {field}",
+        "fullDetails": "Full details",
+        "changedByClient": "Changed by client",
+        "number": "Client number",
+        "useProposed": "Use {n}",
+        "numberInvalid": "Enter a whole number.",
+        "numberTaken": "Taken by {client}",
+        "outOfRange": "Outside the range for its type.",
+        "notes": "Notes",
+        "onlyYou": "Only you",
+        "ranges": {
+          "title": "Client numbers",
+          "line": "{COMPANY} companies · {LICENSED} licensed · {EXEMPT} exempt · {PARTNERSHIP} partnerships · {NONPROFIT} nonprofits · {OTHER} other",
+          "keep": "Keep",
+          "invalid": "Check the numbers.",
+          "from": "from",
+          "to": "to"
+        }
+      }
     },
     "accountantChannel": {
       "code": {
@@ -7138,7 +7168,8 @@
         "EXEMPT": "Exempt dealer",
         "COMPANY": "Company",
         "PARTNERSHIP": "Partnership",
-        "NONPROFIT": "Nonprofit"
+        "NONPROFIT": "Nonprofit",
+        "OTHER": "Other"
       },
       "track": {
         "title": "Income tax track",
