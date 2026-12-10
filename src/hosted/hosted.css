@@ -842,7 +842,7 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
   .hp-page { padding: var(--hp-chrome-top) var(--hp-gutter) var(--hp-chrome-bottom); }
   .hp-fade-bottom { display: block; bottom: 0; height: var(--hp-chrome-bottom); background: linear-gradient(to top, var(--bg), transparent); }
   .hp-special { inset-inline-start: auto; inset-inline-end: calc(var(--hp-chrome-gap) + var(--hp-chrome-object) + var(--space-2)); }
-  .hp-special.hp-corner-first { inset-inline-end: var(--hp-chrome-gap); }
+  .hp-special.hp-corner-first { inset-inline-start: auto; inset-inline-end: var(--hp-chrome-gap); }
   .hp-chrome-bar {
     position: absolute;
     bottom: calc(var(--hp-chrome-gap) + env(safe-area-inset-bottom));

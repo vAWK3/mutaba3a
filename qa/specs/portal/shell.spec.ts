@@ -620,7 +620,7 @@ test('the pill, the You island and Reports float over the page at every width, m
     expect(Math.abs(PHONE.height - GAP - (pill.y + pill.height))).toBeLessThan(island.height);
     expect(island.x, JSON.stringify({ pill, island })).toBeGreaterThan(pill.x + pill.width - NEAR);
     await expect(page.locator('.hp-profile-chip-name')).toHaveText('Nour Studio');
-    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'You');
+    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'Settings');
     expect(await noSidewaysScroll(page)).toBe(true);
     await attachScreenshot(page, 'portal-chrome-phone-en');
   });
@@ -677,7 +677,7 @@ test('the You island is the person only, opens You › Account lit, and a second
   await step('Open a client: the island is the avatar, with no profile name or ring; the profile is the chip’s', async () => {
     await page.setViewportSize(DESKTOP);
     await api.open(page, `/p/${OFFICE_A}/clients/${C1}`);
-    await expect(island).toHaveAttribute('aria-label', 'You');
+    await expect(island).toHaveAttribute('aria-label', 'Settings');
     await expect(island).not.toContainText('Nour Studio');
     await expect(page.locator('#hp-profile-chip')).toContainText('Nour Studio');
     await expect(island).not.toHaveAttribute('aria-current', 'page');

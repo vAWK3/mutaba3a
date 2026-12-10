@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Phone: the ✦ More corner sits at the top end again; core QA specs follow the You area (MUT-1661, MUT-1657)
+**Why:** release QA (`portal.shell.floating-chrome`) caught that on a phone the first corner stayed at the start edge: `.hp-corner-first`'s `inset-inline-start` out-ranked the phone override.
+- `hosted.css`: the phone `.hp-special.hp-corner-first` rule also resets `inset-inline-start: auto`.
+- `qa/specs/portal/shell.spec.ts`: an unescaped quote that stopped Playwright listing every spec is fixed; the island's label is `Settings`.
+
 ## 2026-12-10 — Documents list: the empty-state illustration (MUT-1585, MUT-1594's placeholder)
 - Claude Design's `documents-empty` (and `-rtl`) scene replaces the text placeholder in the empty documents list: the sheet (`doc`) drops into the mint tray, 18 px on the spring, 600 ms, once (`translate`, so the sheet keeps its tilt; reduced motion shows the still). The delivered SVGs were converted to the generator's source dialect (`id` for `data-part`, the palette's hexes for the tokens); the sheet's `#fffcf7` is a new palette entry for `var(--m-surface)`. Scene registered in `validate_illustrations.mjs`, art regenerated. Tests: Scene.test (drawn, -rtl, tokens only, parts, the drop-in on the sheet), illustration-set palette.
 ## 2026-12-10 — Real thumbnails and a Bill chip on expense rows (MUT-1664, server + portal; epic MUT-1650 D16/D17; API 1.371.0-mut1664)
