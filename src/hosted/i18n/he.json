@@ -4476,6 +4476,108 @@
       }
     },
     "issue": {
+      "list": {
+        "chip": {
+          "all": "הכל",
+          "unpaid": "לא שולם",
+          "overdue": "באיחור",
+          "paid": "שולם",
+          "cancelled": "בוטל",
+          "notSent": "לא נשלח",
+          "group": "סינון מסמכים"
+        },
+        "search": "חיפוש",
+        "searchLabel": "חיפוש במסמכים",
+        "sort": {
+          "label": "מיון",
+          "date_desc": "החדשים קודם",
+          "date_asc": "הישנים קודם",
+          "amount_desc": "הסכום הגבוה קודם",
+          "amount_asc": "הסכום הנמוך קודם"
+        },
+        "month": {
+          "label": "חודש",
+          "all": "כל החודשים"
+        },
+        "delivery": {
+          "SENT": "נשלח",
+          "SHARED": "שותף",
+          "NOT_SENT": "לא נשלח",
+          "BOUNCED": "הוחזר"
+        },
+        "col": {
+          "delivery": "שליחה"
+        },
+        "empty": {
+          "title": "אין עדיין מסמכים",
+          "action": "הפקת מסמך"
+        },
+        "noMatch": {
+          "title": "אין מסמכים תואמים",
+          "action": "ניקוי הסינון"
+        },
+        "error": "טעינת המסמכים נכשלה.",
+        "retry": "לנסות שוב",
+        "showMore": "הצגת עוד",
+        "panel": {
+          "close": "סגירה",
+          "prev": "המסמך הקודם",
+          "next": "המסמך הבא"
+        },
+        "sel": {
+          "row": "בחירת {name}",
+          "all": "בחירת כל המסמכים",
+          "count": "נבחרו {n}",
+          "selectAll": "בחירת כל ה־{n}",
+          "allDone": "כל ה־{n} נבחרו",
+          "clear": "ביטול הבחירה"
+        },
+        "send": "שליחת {n}",
+        "download": "הורדה",
+        "preparing": "מכין…",
+        "zipCap": "עד 200 מסמכים בקובץ",
+        "zipFailed": "הכנת הקובץ נכשלה.",
+        "zipTooLarge": "מעל 500MB. בחרו פחות.",
+        "bulk": {
+          "title": "שליחת {n} מסמכים",
+          "confirmSkip": "שליחת {x}, דילוג על {y}",
+          "confirm": "שליחת {x}",
+          "cancel": "ביטול",
+          "skipLine": "דילוג על {y}: {reasons}",
+          "sentOne": "המסמך {document} כבר נשלח אל {address} ב־{date}. לשלוח שוב?",
+          "sentMany": "{n} מהם כבר נשלחו. לשלוח שוב?",
+          "sentLine": "{document} · {address} · {date}",
+          "more": "ועוד {m}",
+          "sending": "נשלחים {i} מתוך {n}",
+          "sent": "נשלחו {n}",
+          "skipped": "דולגו {n}",
+          "failed": "{n} לא נשלחו",
+          "show": "הצגה",
+          "done": "סיום",
+          "cap": "עד 50 בכל שליחה · {n} נשארים בבחירה",
+          "rate": "{n} יישלחו עכשיו · השאר אחרי {time}",
+          "tryAgain": "לנסות שוב",
+          "error": "לא נשלח. נסו שוב.",
+          "reason": {
+            "NO_EMAIL": "{n} בלי אימייל",
+            "NO_CONSENT": "{n} בלי הסכמה",
+            "CANCELLED": "{n} מבוטלים",
+            "NOT_FOUND": "{n} לא נמצאו",
+            "RATE_LIMITED": "{n} אחר כך",
+            "FAILED": "{n} נכשלו"
+          },
+          "rowReason": {
+            "NO_EMAIL": "בלי אימייל",
+            "NO_CONSENT": "בלי הסכמה",
+            "CANCELLED": "בוטל",
+            "NOT_FOUND": "לא נמצא",
+            "RATE_LIMITED": "אחר כך",
+            "FAILED": "לא נשלח"
+          }
+        },
+        "chipSkipped": "דולגו · {n}",
+        "chipSkippedClear": "ביטול"
+      },
       "title": "הפקת מסמך",
       "open": "הפקת מסמך",
       "forThisClient": "הפקת מסמך ללקוח הזה",

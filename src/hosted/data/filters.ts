@@ -399,6 +399,43 @@ export type PaymentsPageSearch = PaymentFilters & IncomeDrawerSearch;
 export const parsePaymentsPage = (raw: Raw): PaymentsPageSearch => ({ ...parsePayments(raw), ...parseIncomeDrawer(raw) });
 
 /**
+ * MUT-1594 / MUT-1596 / MUT-1593 (epic MUT-1585): the issued documents list's state in the URL, on Income's Documents view
+ * and on a client's Documents tab: one state chip, the Not sent toggle, the search, the sort, a month and the open document.
+ * Defaults (All, newest first, all months) carry no key, so Back, reload and a pasted link reproduce the list.
+ */
+export const DOC_STATES = ['unpaid', 'overdue', 'paid', 'cancelled'] as const;
+export type DocState = (typeof DOC_STATES)[number];
+export const DOC_SORTS = ['date_desc', 'date_asc', 'amount_desc', 'amount_asc'] as const;
+export type DocSort = (typeof DOC_SORTS)[number];
+export const DEFAULT_DOC_SORT: DocSort = 'date_desc';
+export interface DocumentsListSearch {
+  state?: DocState;
+  notSent?: true;
+  q?: string;
+  sort?: Exclude<DocSort, 'date_desc'>;
+  /** YYYY-MM */
+  month?: string;
+  /** The document open in the panel. */
+  doc?: string;
+}
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+export const parseDocumentsList = (raw: Raw): DocumentsListSearch =>
+  compact({
+    state: oneOf(raw.state, DOC_STATES),
+    notSent: flag(raw.notSent),
+    q: typeof raw.q === 'string' && raw.q.trim() ? raw.q.trim().slice(0, 100) : undefined,
+    sort: oneOf(raw.sort, DOC_SORTS.slice(1) as readonly Exclude<DocSort, 'date_desc'>[]),
+    month: typeof raw.month === 'string' && MONTH.test(raw.month) ? raw.month : undefined,
+    doc: id(raw.doc),
+  });
+/** A month's first and last day (YYYY-MM-DD): the API's `from` and `to`. */
+export function monthBounds(month: string): { from: string; to: string } {
+  const [year, m] = month.split('-').map(Number) as [number, number];
+  const last = new Date(Date.UTC(year, m, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
+}
+
+/**
  * MUT-1413: Income is one page at `/owed` and its views are `?view=`. Owed (the default, so it has no key) · Received ·
  * To issue · Documents. Owed and Received keep their own list filters (their `status` words differ), the other two have
  * none, and every view carries the income drawers.
@@ -411,11 +448,11 @@ export type IncomePageSearch = IncomeDrawerSearch & { view?: Exclude<IncomeView,
   Omit<PaymentFilters, 'status'> & { status?: ReceivableStatusFilter | PaymentStatusFilter } & {
     /** MUT-1652 (MUT-1650 D9): `?withoutDocument=1` opens the Without document drawer over Documents. */
     withoutDocument?: true;
-  };
+  } & DocumentsListSearch;
 export const parseIncomeView = (raw: Raw): IncomeView => oneOf(raw.view, INCOME_VIEWS) ?? DEFAULT_INCOME_VIEW;
 export function parseIncomePage(raw: Raw): IncomePageSearch {
   const view = parseIncomeView(raw);
-  const own = view === 'owed' ? parseReceivables(raw) : view === 'received' ? parsePayments(raw) : view === 'documents' ? { withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
+  const own = view === 'owed' ? parseReceivables(raw) : view === 'received' ? parsePayments(raw) : view === 'documents' ? { ...parseDocumentsList(raw), withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
   return compact({ view: view === DEFAULT_INCOME_VIEW ? undefined : view, ...own, ...parseIncomeDrawer(raw) }) as IncomePageSearch;
 }
 
@@ -448,7 +485,7 @@ export type LedgerPeriod = (typeof LEDGER_PERIODS)[number];
 export type ClientDetailSearch = { tab?: ClientTab; period?: LedgerPeriod; statement?: true } & Omit<ReceivableFilters, 'customerId'> & Omit<PaymentFilters, 'customerId' | 'status'> & {
     paymentStatus?: PaymentStatusFilter;
     kind?: DocumentFilters['kind'];
-  } & IncomeDrawerSearch;
+  } & DocumentsListSearch & IncomeDrawerSearch;
 export const parseClientDetail = (raw: Raw): ClientDetailSearch =>
   compact({
     tab: clientTab(raw.tab),
@@ -463,6 +500,7 @@ export const parseClientDetail = (raw: Raw): ClientDetailSearch =>
     receivedTo: day(raw.receivedTo),
     paymentStatus: oneOf(raw.paymentStatus, PAYMENT_STATUSES),
     kind: oneOf(raw.kind, DOCUMENT_KINDS),
+    ...(clientTab(raw.tab) === 'documents' ? parseDocumentsList(raw) : {}),
     ...parseIncomeDrawer(raw),
   });
 

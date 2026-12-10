@@ -166,6 +166,20 @@ export type SendIssuedDocumentRequest = Schemas['SendIssuedDocumentRequest'];
 export type SentIssuedDocument = Schemas['SentIssuedDocument'];
 export type DigitalConsents = Schemas['DigitalConsents'];
 export type IssuedDocumentListItem = Schemas['IssuedDocumentListItem'];
+/** MUT-1594/1596: the list's query: the client page's filters, the chip, search, sort and the cursor. */
+export interface IssuedDocumentsQuery {
+  customerId?: string;
+  docType?: IssuedDocType;
+  currency?: string;
+  from?: string;
+  to?: string;
+  state?: 'unpaid' | 'overdue' | 'paid' | 'cancelled';
+  notSent?: 'true';
+  q?: string;
+  sort?: 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
+  cursor?: string | null;
+}
+const countsQuery = ({ state: _state, sort: _sort, cursor: _cursor, ...rest }: IssuedDocumentsQuery) => rest;
 /** MUT-664: the ledger card (כרטסת). */
 export type CustomerStatement = Schemas['CustomerStatement'];
 export type StatementLine = Schemas['StatementLine'];
@@ -1262,8 +1276,16 @@ export const api = {
   customerBalances: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/customer-balances'>>('GET', '/v1/customer-balances', { profileId, signal }),
   customerStatement: (profileId: string, customerId: string, query: Query<'/v1/customers/{customerId}/statement'>, signal?: AbortSignal) =>
     request<CustomerStatement>('GET', `/v1/customers/${encodeURIComponent(customerId)}/statement`, { profileId, query, signal }),
-  issuedDocuments: (profileId: string, query: { customerId?: string; docType?: IssuedDocType; currency?: string; from?: string; to?: string; cursor?: string | null } = {}, signal?: AbortSignal) =>
-    request<IssuedDocumentPage>('GET', '/v1/issued-documents', { profileId, query: { ...query, limit: 50 }, signal }),
+  issuedDocuments: (profileId: string, query: IssuedDocumentsQuery = {}, signal?: AbortSignal) =>
+    request<IssuedDocumentPage>('GET', '/v1/issued-documents', { profileId, query: { limit: 50, ...query }, signal }),
+  /** MUT-1635: how many documents each status chip holds, for the same filters minus the state. */
+  issuedDocumentCounts: (profileId: string, query: IssuedDocumentsQuery = {}, signal?: AbortSignal) =>
+    request<Schemas['IssuedDocumentCounts']>('GET', '/v1/issued-documents/counts', { profileId, query: countsQuery(query), signal }),
+  /** MUT-1636: send up to 50 documents; `dryRun` answers what would happen and needs no key. */
+  sendIssuedBatch: (profileId: string, body: Schemas['SendBatchRequest'], idempotencyKey: string | null, signal?: AbortSignal) =>
+    request<Schemas['SendBatchResult'] | Schemas['SendBatchDryRun']>('POST', '/v1/issued-documents/send-batch', { profileId, body, ...(idempotencyKey ? { idempotencyKey } : {}), signal }),
+  /** MUT-1636: a ticket for a zip of up to 200 documents. */
+  mintIssuedZip: (profileId: string, body: Schemas['IssuedZipTicketRequest']) => request<Schemas['IssuedZipTicket']>('POST', '/v1/issued-documents/zip-ticket', { profileId, body }),
   issuedDocument: (profileId: string, documentId: string, signal?: AbortSignal) =>
     request<IssuedDocument>('GET', `/v1/issued-documents/${encodeURIComponent(documentId)}`, { profileId, signal }),
   /** The totals a document would have; nothing is written and no number is taken. */

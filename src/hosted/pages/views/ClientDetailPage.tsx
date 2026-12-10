@@ -7,7 +7,7 @@ import type { Currency, CustomerSummary, Project, ProjectSummary } from '../../a
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
-import { splitIncomeDrawer, type ClientDetailSearch, type ClientTab } from '../../data/filters';
+import { splitIncomeDrawer, type ClientDetailSearch, type ClientTab, type DocumentsListSearch } from '../../data/filters';
 import { canAddClient, incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
 import { ADD_BUTTON_ATTR, IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { ClientBusinessDetails } from '../../components/ClientBusinessDetails';
@@ -133,7 +133,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
           {tab === 'documents' && (
             <>
               {/* MUT-570 / MUT-664: what was issued to the client (with what is settled), then the client's files */}
-              {profile.type !== 'PERSONAL' && <IssuedDocumentsPage profile={profile} customerId={client.id} />}
+              {profile.type !== 'PERSONAL' && <IssuedDocumentsPage profile={profile} customerId={client.id} search={search as DocumentsListSearch} setSearch={(next) => setSearch({ tab, ...(search.kind ? { kind: search.kind } : {}), ...next })} />}
               <DocumentsList fixedCustomerId={customerId} filters={{ kind: search.kind }} setFilters={(f) => setSearch({ tab, kind: f.kind })} />
             </>
           )}

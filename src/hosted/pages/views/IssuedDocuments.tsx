@@ -5,16 +5,17 @@ import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import { getDirection, useLanguage } from '../../../lib/i18n/core';
-import { ApiError, api, type Currency, type HostedProfile, type IssuedDocType, type IssuedDocument, type IssuedDocumentListItem } from '../../api/client';
+import { ApiError, api, type Currency, type HostedProfile, type IssuedDocType, type IssuedDocument } from '../../api/client';
 import { useDocumentsDue } from '../../data/documentsDueQueries';
-import { LEDGER_PERIODS, type LedgerPeriod } from '../../data/filters';
+import { LEDGER_PERIODS, type DocumentsListSearch, type LedgerPeriod } from '../../data/filters';
+import { IssuedDocumentsTable } from './IssuedDocumentsTable';
 import { periodRange } from '../../data/statementQueries';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
 import { RecordPaymentDrawer } from '../../components/RecordPaymentDrawer';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { SectionTabs } from '../../components/SectionTabs';
-import { openPdf, printPdfBlob, useCancelPaymentRequest, viewPdfInTab, useIssuedDocument, useIssuedDocuments } from '../../data/issuedQueries';
+import { openPdf, printPdfBlob, useCancelPaymentRequest, viewPdfInTab, useIssuedDocument } from '../../data/issuedQueries';
 import { useIssuer } from '../../data/issuingQueries';
 import { useCustomer } from '../../data/queries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
@@ -74,19 +75,26 @@ const customerName = (doc: IssuedDocument) => (typeof doc.customer.name === 'str
  * The issued documents. On a client's Documents tab (`customerId`) it is the client's own list; otherwise it is Income's
  * Documents view (MUT-1413), whose header and New document button are Income's.
  */
-export function IssuedDocumentsPage({ profile, customerId }: { profile: HostedProfile; customerId?: string }) {
-  const { t, language } = useLanguage();
+export function IssuedDocumentsPage({ profile, customerId, search, setSearch }: { profile: HostedProfile; customerId?: string; search?: DocumentsListSearch; setSearch?: (next: DocumentsListSearch) => void }) {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const setup = useIssuingSetup(profile.id);
-  // MUT-664: on a client's Documents tab, filters by type, currency and period, and what is settled on each.
+  // MUT-664: on a client's Documents tab, filters by type, currency and period.
   const [docType, setDocType] = useState<IssuedDocType | ''>('');
   const [currency, setCurrency] = useState<Currency | ''>('');
   const [period, setPeriod] = useState<LedgerPeriod>('all');
-  const filter = customerId ? { customerId, ...(docType ? { docType } : {}), ...(currency ? { currency } : {}), ...periodRange(period) } : {};
-  const documents = useIssuedDocuments(profile.id, filter, !!setup.data);
+  const base = customerId ? { ...(docType ? { docType } : {}), ...(currency ? { currency } : {}), ...periodRange(period) } : {};
+  // MUT-1594: the list's own state (chip, Not sent, search, sort, month) lives in the URL when the page gives it; alone it keeps it here.
+  const [local, setLocal] = useState<DocumentsListSearch>({});
+  const current = setSearch ? (search ?? {}) : local;
+  const change = (next: Partial<DocumentsListSearch>) => {
+    const merged = Object.fromEntries(Object.entries({ ...current, ...next }).filter(([, v]) => v !== undefined)) as DocumentsListSearch;
+    (setSearch ?? setLocal)(merged);
+  };
   const due = useDocumentsDue(profile.id, 'to-issue', 0, !!customerId && !!setup.data);
   const dueHere = customerId ? (due.data?.groups.find((g) => g.customerId === customerId)?.items.length ?? 0) : 0;
   const writable = useCanIssue(profile);
+  const canSend = useMeOrNull()?.user.features.includes('document_send') === true && writable;
   // MUT-1296 (Q5): the history stays (open, PDF, cancel, credit note); New document and its guide go while the profile
   // issues its invoices in another system.
   const elsewhere = issuesElsewhere(profile);
@@ -137,51 +145,17 @@ export function IssuedDocumentsPage({ profile, customerId }: { profile: HostedPr
           </select>
         </div>
       )}
-      {!documents.data ? (
-        <Skeleton />
-      ) : documents.data.items.length === 0 ? (
-        <>
-          <p className="hp-muted" data-testid="issued-empty">
-            {t('hosted.issue.empty')}
-          </p>
-          {/* MUT-785: the first-invoice guide, where nothing has been issued yet */}
-          {!elsewhere && <GuideButton guide="issue-first-invoice" label={t('hosted.issue.guide')} />}
-        </>
-      ) : (
-        <table className="hp-issued-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('hosted.issue.colDocument')}</th>
-              {!customerId && <th scope="col">{t('hosted.issue.colClient')}</th>}
-              <th scope="col">{t('hosted.issue.colDate')}</th>
-              <th scope="col">{t('hosted.issue.colStatus')}</th>
-              <th scope="col" className="hp-num">
-                {t('hosted.issue.colAmount')}
-              </th>
-              {customerId && <th scope="col">{t('hosted.client.documentsTab.status')}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {documents.data.items.map((doc) => (
-              <tr key={doc.id}>
-                <td>
-                  <Link className="hp-link hp-issued-doc" to={`/p/${profile.id}/documents/issued/${doc.id}`}>
-                    <DocTypeIcon type={doc.docType} />
-                    {docTitle(t, doc)}
-                  </Link>
-                </td>
-                {!customerId && <td dir="auto">{customerName(doc)}</td>}
-                <td>{formatDay(doc.documentDate, language)}</td>
-                <td>
-                  <DocStatus doc={doc} />
-                </td>
-                <td className="hp-num">{formatDecimal(doc.gross, doc.currency as Currency, language)}</td>
-                {customerId && <td data-testid="client-doc-status">{settlementText(t, doc, language)}</td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <IssuedDocumentsTable
+        profile={profile}
+        customerId={customerId}
+        base={base}
+        search={current}
+        change={change}
+        canSend={canSend}
+        onIssue={writable && !elsewhere ? () => setDrawer(customerId ? { customerId } : {}) : undefined}
+        emptyExtra={!elsewhere ? <GuideButton guide="issue-first-invoice" label={t('hosted.issue.guide')} /> : undefined}
+        docHref={(doc) => `/p/${profile.id}/documents/issued/${doc.id}`}
+      />
       {drawer && (
         <IssueDocumentDrawer
           profile={profile}
@@ -195,15 +169,6 @@ export function IssuedDocumentsPage({ profile, customerId }: { profile: HostedPr
       )}
     </section>
   );
-}
-
-/** D22: "Partly paid · 1,500 of 6,000 ₪"; a credit note has no settlement. */
-function settlementText(t: (key: string, vars?: Record<string, string>) => string, doc: IssuedDocumentListItem, language: Parameters<typeof formatDecimal>[2]): string {
-  if (!doc.settlement) return '';
-  const label = t(`hosted.client.documentsTab.settlement.${doc.settlement}`);
-  if (doc.settlement !== 'PARTLY_PAID' || !doc.settled) return label;
-  const currency = doc.currency as Currency;
-  return `${label} · ${t('hosted.client.documentsTab.settledOf', { settled: formatDecimal(doc.settled, currency, language), gross: formatDecimal(doc.gross, currency, language) })}`;
 }
 
 const SEND_AFTER_ISSUE_KEY = 'mtb3a.send-after-issue.';

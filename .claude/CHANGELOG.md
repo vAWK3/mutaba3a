@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Documents list: state chips with counts, state per row, every document (MUT-1594, epic MUT-1585)
+**Why:** Income > Documents and a client's Documents tab showed only the newest 50, with no state and no filter.
+- Chips All · Unpaid · Overdue · Paid · Cancelled with counts from `GET /v1/issued-documents/counts`, and a Not sent toggle that combines with any chip (only while `document_send` is on and the person may issue). The list's state is in the URL (`state`, `notSent`, later `q`, `sort`, `month`, `doc`) on `/p/$profileId/owed?view=documents` and the client's Documents tab; defaults carry no key.
+- Rows: type icon and title, client, date, the state chip (`statusOf`, with overdue days), delivery (Sent · Shared · Not sent, only while sending exists), amount in the document's own currency. Show more pages through every document by cursor (`useInfiniteQuery`). States: skeleton, empty profile (No documents yet + Issue a document), No documents match + Clear filters, error + Try again, chips disabled offline.
+- `documents_list_filtered` fires once per settled change (800 ms), never on first load, carrying which controls are on.
+- New: `components/IssuedDocumentChips.tsx`, `pages/views/IssuedDocumentsTable.tsx`, `data/issuedListQuery.ts`; `DocumentsListSearch` in `data/filters.ts`; `useIssuedDocumentList`, `useIssuedDocumentCounts`; strings `hosted.issue.list.*` (ar, en, he). The old "Issued" / settlement text columns are gone.
+- Tests: `IssuedDocumentsList.test.tsx` (chips and counts, rows, no Not sent while sending is off, URL and the counts' filters, Show more, empty, no match, error).
 ## 2026-12-10 — Zip of chosen issued documents (MUT-1636 part 2, epic MUT-1585, API 1.369.0-mut1636)
 **Why:** the documents list's Download (MUT-1595) and the phone's Share (MUT-1637) need one file of the selection.
 - `POST /v1/issued-documents/zip-ticket` (`issuing:read`; accountants with a read grant allowed, never a link): `{ids}` (1 to 200, no repeats) or `{filter}` (state, notSent, q, from, to, ...) plus `locale`. More than 200 matches is 422 `TOO_MANY {count, max: 200}` (bigger zips wait for MUT-1640's runner, which takes the same `{filter}`); an id the profile does not have is 404; nothing matching is 422 `NOTHING_TO_DOWNLOAD`. A 120 s ticket for `POST /v1/period-downloads/stream` (new selection type `issued-selection`).
