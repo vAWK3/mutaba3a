@@ -6170,6 +6170,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `server/src/auth/__tests__/accountant-store-guard.test.ts` (no row without a receipt reaches an accountant), `accountant-route-matrix.test.ts`, `server/src/books-check/__tests__/engine.test.ts` (R4 reads `needsReceiptIds`), `scripts/__tests__/analytics-taxonomy.test.ts` (2.86.0 events, sha pin).
 - Not covered: a closed-month waive (it takes the single mark's guard: none), Postgres `FOR UPDATE` contention.
 
+## Issued-document retention by tax year (MUT-1450, ADR-498)
+- `server/src/issuing/__tests__/retention.test.ts`: retainedUntil and sweepCutoff agree on every day for 9 years; 2026-01-05 and 2026-12-31 both due 2034-01-01; UTC cutoff never early in Israel.
+- `server/src/accounts/__tests__/issuing-retention-sweep.test.ts`: both documents of one year survive the account purge and the sweep through 2033-12-31, then go on 2034-01-01. `store-contract-issuing-retention.ts`, `routes-issuing-retention.test.ts`: the cancelled-request path and the version-2 archive notice.
 ## Documents list: search, sort, month (MUT-1635)
 - `server/src/issuing/__tests__/list-filter.test.ts`: amount parsing (separators, Arabic-Indic digits, refusals), name / number / amount matching, both sorts, cursor round trip.
 - `store-contract-issued-states.ts` (memory and Prisma): search by name, number (stored and PR-0007), gross and outstanding amount, with state filters; counts equal the list for each chip with a search; every sort paged at limits 3, 7 and 50 equals the pure ordering.
