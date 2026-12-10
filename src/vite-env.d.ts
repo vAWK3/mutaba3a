@@ -4,6 +4,8 @@
 interface ImportMetaEnv {
   /** MUT-686: "true" shows Hebrew in the portal (picker, link, stored and account choices); the production portal build sets it (MUT-1033). */
   readonly VITE_HEBREW_UI?: string;
+  /** MUT-1578: 'true' turns the business's details on in the portal's signed-out mode (the server's BUSINESS_DETAILS decides signed in). */
+  readonly VITE_BUSINESS_DETAILS?: string;
   /** MUT-1213: "israel" shows the privacy policy's staged me-west1 wording before the live switch flips (builds and QA only). */
   readonly VITE_PRIVACY_HOSTING?: string;
 }

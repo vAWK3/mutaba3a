@@ -1170,6 +1170,7 @@ export const STORE_ACCESS: StoreAccess = {
     getById: { read: 'payments' },
     list: { read: 'payments' },
     counts: { read: 'payments' },
+    directionCounts: { read: 'payments' },
     saveEdited: { write: 'payments' },
     discard: { write: 'payments' },
     markMoved: { write: 'payments' },

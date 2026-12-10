@@ -3376,3 +3376,47 @@ div.hp-msg-row-main { cursor: default; }
 .hp-menu-up { bottom: calc(100% + var(--space-2)); inset-inline-end: 0; min-width: 200px; transform-origin: bottom; }
 .hp-menu-item-danger { color: var(--error); }
 .hp-menu-item:disabled { opacity: 0.5; cursor: default; }
+
+/* MUT-1578: the (i) beside a switch, the one line it opens, and the in-place unfold (ux.md §13/§14). */
+.hp-unfold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 220ms var(--ease-out, ease-out), opacity 220ms var(--ease-out, ease-out); }
+.hp-unfold[data-open='true'] { grid-template-rows: 1fr; opacity: 1; }
+.hp-unfold-inner { min-height: 0; overflow: hidden; }
+.hp-unfold[data-open='true'] .hp-unfold-inner { overflow: visible; }
+@media (prefers-reduced-motion: reduce) {
+  .hp-unfold { grid-template-rows: 1fr; transition: opacity 150ms linear; }
+  .hp-unfold[data-open='false'] { display: none; }
+}
+.hp-info-row { display: flex; align-items: center; }
+.hp-info-row > .hp-you-row { flex: 1; min-width: 0; }
+.hp-info-button { flex: none; inline-size: 44px; block-size: 44px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; border-radius: var(--radius-pill); }
+.hp-info-button:hover, .hp-info-button[aria-expanded='true'] { color: var(--text); }
+.hp-info-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-info-line { margin: 0; padding: 0 var(--space-3) var(--space-3); color: var(--muted); font-size: var(--text-label); }
+.hp-info-toggle .hp-you-row + .hp-you-row { border-top: 0; }
+
+/* MUT-1578: transfer fields and Business details' Bank transfer group. */
+.hp-transfer-fields { display: grid; gap: var(--space-3); }
+.hp-transfer-row { display: grid; grid-template-columns: 1fr 2fr; gap: var(--space-3); }
+.hp-mono { font-family: var(--font-mono); }
+.hp-transfer-fixed { margin: 0; min-height: 44px; display: flex; align-items: center; }
+.hp-transfer-iban-add { justify-self: start; min-height: 44px; }
+.hp-transfer-question { display: grid; gap: var(--space-3); }
+.hp-transfer-question > h1 { margin: 0; }
+.hp-block-link { display: flex; justify-content: center; align-items: center; inline-size: 100%; min-height: 44px; }
+.hp-transfer-answer { display: flex; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+.hp-segment { flex: 1; min-height: 44px; border-radius: var(--radius-md); border: 1px solid var(--divider); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.hp-segment[aria-pressed='true'] { background: var(--surface-2); border-color: var(--accent); font-weight: var(--weight-semibold); }
+.hp-segment:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-segment:disabled { cursor: default; }
+.hp-transfer-row-line { cursor: default; }
+.hp-transfer-mark { color: var(--success-text, var(--accent-text)); }
+.hp-transfer-action { min-height: 44px; padding-inline: var(--space-2); }
+.hp-transfer-form { display: grid; gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-3); }
+.hp-transfer-clears { margin: 0; color: var(--muted); font-size: var(--text-label); animation: hp-transfer-fade 150ms linear; }
+@keyframes hp-transfer-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hp-transfer-clears { animation: none; } }
+.hp-transfer-account[data-flash] { animation: hp-transfer-tint 1200ms ease-out; }
+@keyframes hp-transfer-tint { from { background: var(--surface-2); } to { background: transparent; } }
+.hp-transfer-legacy { align-items: center; }
+.hp-transfer-add > .hp-you-row--action { inline-size: 100%; }
+@media (max-width: 420px) { .hp-transfer-row { grid-template-columns: 1fr; } }

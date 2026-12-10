@@ -6553,6 +6553,46 @@ export const InboxEntrySchema = z
 export const InboxEntryPageSchema = z.object({ items: z.array(InboxEntrySchema), nextCursor: z.string().nullable() }).openapi('InboxEntryPage');
 
 /** MUT-240: the Capture hub's Recent handle needs an exact count, not a full page. */
+// ---- MUT-1489 (epic MUT-1402): To review, one read model over every intake source -----------------------------------
+
+export const ReviewDirectionSchema = z.enum(['IN', 'OUT', 'UNKNOWN']).openapi('ReviewDirection');
+export const ReviewKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'INVOICE_COPY', 'CHEQUE', 'STATEMENT', 'BATCH', 'ENTRY', 'UNKNOWN']).openapi('ReviewKind');
+
+export const ListReviewQuerySchema = z.object({
+  ...pageQuery,
+  direction: ReviewDirectionSchema.optional().openapi({ description: '`UNKNOWN` lists the rows whose direction is the thing they lack (`missing` has DIRECTION).' }),
+  kind: ReviewKindSchema.optional(),
+});
+
+export const ReviewItemSchema = z
+  .object({
+    id: z.string().openapi({ description: '`<source>:<uuid>`: receipt, invoice, statement or inbox, then the record\'s id. Opaque to clients except as the key of route and confirm.' }),
+    source: z.enum(['SCAN', 'UPLOAD', 'EMAIL', 'SHARE', 'POS', 'STATEMENT', 'CLAUDE', 'CAPTURE']),
+    kind: ReviewKindSchema,
+    direction: ReviewDirectionSchema,
+    profileId: uuid.nullable().openapi({ description: 'Null for a person-level item (an unsorted entry): it shows in every profile the person can file in, missing PROFILE.' }),
+    read: z.object({ party: z.string().nullable(), amountMinor: z.string().nullable(), currency: z.string().nullable(), date: IsoDateSchema.nullable() }).openapi({ description: 'What was read, each part nullable. Money in minor units of `currency` (ADR-004).' }),
+    readState: z.enum(['READING', 'READ', 'FAILED']),
+    missing: z.array(z.enum(['DIRECTION', 'PROFILE', 'AMOUNT', 'DATE', 'NUMBER', 'PARTY', 'PAID_HOW'])).openapi({ description: 'What the row lacks, in the order it shows it: the first is its one chip. Empty = the row confirms as it is.' }),
+    alsoIn: z.object({ profileName: z.string() }).nullable().openapi({ description: 'Reserved for MUT-1363: another profile of the person holds the same file. Null today.' }),
+    rows: z.number().int().nonnegative().nullable().openapi({ description: 'A statement\'s or a batch\'s row count.' }),
+    expiresOn: IsoDateSchema.nullable().openapi({ description: 'A statement read\'s last day; null for the rest.' }),
+    arrivedAt: z.string().datetime(),
+    opens: z.object({ kind: z.enum(['RECEIPT', 'INVOICE_COPY', 'STATEMENT', 'INBOX_ENTRY']), id: uuid }).openapi({ description: 'The existing review the client opens for the row.' }),
+    version: z.number().int().positive().openapi({ description: 'The record\'s version, the If-Match of route and confirm.' }),
+  })
+  .openapi('ReviewItem');
+
+export const ReviewPageSchema = z.object({ items: z.array(ReviewItemSchema), nextCursor: z.string().nullable() }).openapi('ReviewPage');
+
+export const ReviewCountsSchema = z
+  .object({
+    total: z.number().int().nonnegative(),
+    unknownDirection: z.number().int().nonnegative(),
+    byDirection: z.object({ IN: z.number().int().nonnegative(), OUT: z.number().int().nonnegative() }),
+  })
+  .openapi('ReviewCounts');
+
 export const InboxCountSchema = z.object({ count: z.number().int().nonnegative() }).openapi('InboxCount');
 
 export const CreateInboxEntryRequestSchema = z

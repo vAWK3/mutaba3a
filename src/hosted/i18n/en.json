@@ -4224,8 +4224,10 @@
       },
       "elsewhere": {
         "section": "Invoices",
-        "toggle": "We issue invoices in another system",
-        "failed": "Couldn’t save. Try again."
+        "toggle": "I issue my invoices in another program",
+        "failed": "Couldn’t save. Try again.",
+        "info": "MTB3A hides invoice issuing; you record here what your other program issues.",
+        "infoLabel": "What does this mean?"
       }
     },
     "issue": {
@@ -7082,6 +7084,34 @@
       "whichCard": "Which card?",
       "whichAccount": "Which account?",
       "oneOfMine": "One of mine"
+    },
+    "businessDetails": {
+      "question": "Do customers pay you by transfer?",
+      "yes": "Yes",
+      "no": "No",
+      "later": "Later",
+      "group": "Bank transfer",
+      "bank": "Bank",
+      "otherBank": "Other bank",
+      "branch": "Branch",
+      "account": "Account number",
+      "holder": "Account holder",
+      "iban": "IBAN",
+      "addIban": "+ IBAN",
+      "printsMark": "Prints on invoices",
+      "printHere": "Print on invoices",
+      "clearsOld": "Only the last 4 digits of {bank} ••{tail} will be kept.",
+      "add": "Add account",
+      "legacyRow": "From invoice settings",
+      "legacyReview": "Review",
+      "saveFailed": "Couldn’t save. Try again.",
+      "errors": {
+        "bank": "Choose a bank",
+        "branch": "3 digits",
+        "account": "Digits only",
+        "iban": "Check the IBAN",
+        "tail": "Must end in {tail}"
+      }
     },
     "taxIdentity": {
       "title": "Business details",

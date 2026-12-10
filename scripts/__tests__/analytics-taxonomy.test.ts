@@ -154,10 +154,14 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.63.0': '385b4bfd52b612ae3530c634a1ff67660c6ca50352541abaa177add77b2cdfe8',
   // MUT-1590 (epic MUT-1584): issued_document_action (portal, ios, android): action, doc_type, state, main.
   '2.64.0': '86b8c782f88ba01b93cdb9eac3c7e62542b27ca46fe8945ca105f43be68958b9',
+  // MUT-1489 (epic MUT-1402): review_opened, review_item_opened, review_item_confirmed, review_item_rerouted, review_item_dismissed, review_undo (portal, ios, android).
+  '2.65.0': '9b179ef6dcbe0cc32d9a39acbe4e5e04029c4f373b8603aa7a1ebb94e0f44157',
+  // MUT-1578 (epic MUT-1404, plan mut-1580-1578): issues_elsewhere_info_opened, business_details_answered, payment_account_print_mark_moved (portal, ios, android).
+  '2.66.0': '47835150a1020ef9e3dcaabee6fbfea29101a4b9acf5fcdd47092993e135b8fc',
   // MUT-1416 (epic MUT-1401): tax_identity_answered gains the optional `field` (business_type | activity), portal.
-  '2.65.0': '1e2abeeb8ccf52c2c74f07ad314f52a011ff6267ebf34813876c1efcef79cb20',
+  '2.67.0': '147578a88f1d4f24e97a5e5acb3ff8aa32a75bb74f5b7e863acbfa7777476aea',
   // MUT-1414 (epic MUT-1401): income_recorded gains the optional `method` (cash | card | cheque | bank), portal.
-  '2.66.0': 'c056ffb6c8f9cc54904e139a0d7eabc91ca30f1b3e469cfbc58e90062ff4551a',
+  '2.68.0': 'baf552e5542d9dbe7e364726279341f185b3444708cb455136496e92585da147',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -353,6 +357,16 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       invoice_inbox_opened: ['ios', 'android'],
       issue_document_started: ['ios', 'android'],
       issued_document_action: ['portal', 'ios', 'android'],
+      // MUT-1489 (contract 2.65.0): To review.
+      review_opened: ['portal', 'ios', 'android'],
+      review_item_opened: ['portal', 'ios', 'android'],
+      review_item_confirmed: ['portal', 'ios', 'android'],
+      review_item_rerouted: ['portal', 'ios', 'android'],
+      review_item_dismissed: ['portal', 'ios', 'android'],
+      review_undo: ['portal', 'ios', 'android'],
+      issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
+      business_details_answered: ['portal', 'ios', 'android'],
+      payment_account_print_mark_moved: ['portal', 'ios', 'android'],
       // MUT-1566 (contract 2.62.0): the MUT-1534 clutter round.
       expenses_place_opened: ['ios', 'android'],
       customer_statement_opened: ['ios', 'android'],

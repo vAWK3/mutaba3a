@@ -257,8 +257,8 @@ describe('New profile drawer (MUT-183)', () => {
   });
 });
 
-describe('MUT-1296: «We issue invoices in another system» in the New profile drawer (P18)', () => {
-  const TOGGLE = 'We issue invoices in another system';
+describe('MUT-1296: «I issue my invoices in another program» in the New profile drawer (P18)', () => {
+  const TOGGLE = 'I issue my invoices in another program';
 
   it('shows for Business only, off by default, and is sent when on', async () => {
     const { user, api } = portal(`/p/${ORG_A}?newProfile=true`, { 'POST /v1/profiles': () => ok(created('Shop'), 201) });

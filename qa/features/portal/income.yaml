@@ -27,7 +27,7 @@ features:
       - POST /v1/income gets {kind received, amount 1200.00, ILS, today, the client, BANK} with an Idempotency-Key
       - The drawer closes, "Saved · ₪1,200.00 received from Client 1" is announced, the payment is listed, and focus returns to + Add income
   - id: issue-document-first
-    title: Issue a document first from Income: a tax invoice-receipt for a client puts one Received and one Owed in the books (MUT-1414)
+    title: Issue a document first from Income, a tax invoice-receipt for a client, puts one Received and one Owed in the books (MUT-1414)
     tier: secondary
     tickets: [MUT-1414]
     paths:
@@ -40,7 +40,7 @@ features:
       - POST /v1/issued-documents carries the payment and no fromEntry
       - Received shows one row for the client and the Owed it made is paid (nothing outstanding)
   - id: record-then-issue
-    title: Record income first, then issue its document from the row: the same entry carries the document and nothing is added (MUT-1414)
+    title: Record income first, then issue its document from the offer, and the same entry carries it with nothing added (MUT-1414)
     tier: secondary
     tickets: [MUT-1414]
     paths:

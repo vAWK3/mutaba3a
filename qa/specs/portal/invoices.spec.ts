@@ -283,7 +283,7 @@ test("A file that couldn't be read is filled in by hand and approved", { tag: '@
 test('While the business issues its invoices elsewhere, Home shows Invoices to review and Income opens on Invoices first', { tag: '@portal.invoices.issues-elsewhere-first-tab' }, async ({ page, step }) => {
   const api = new IncomeInvoicesApi({ issuesElsewhere: true });
 
-  await step('With the inbox granted and «We issue invoices in another system» on, open Home', async () => {
+  await step('With the inbox granted and «I issue my invoices in another program» on, open Home', async () => {
     await api.open(page, `/p/${PROFILE}`);
     const group = page.getByRole('region', { name: 'Invoices to review' });
     await expect(group).toContainText(/\d+ invoices to review/);
