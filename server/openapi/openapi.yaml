@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.366.0-mut1652
+  version: 1.367.0-mut232
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -44105,7 +44105,7 @@ paths:
       tags:
         - Receivables
       summary: Credit a posted receivable without changing its posted figures
-      description: "Append-only. outstanding = gross − paid − credited; the credit’s VAT share is split at the receivable’s frozen rate and treatment. A credit beyond the outstanding is refused with 422 CREDIT_EXCEEDS_OUTSTANDING (what was paid is not refunded by a credit). This is the explicit adjustment the supplement safeguard, a waived-but-posted retainer month and the archive guard point to. MUT-453: a session or device session may credit on a profile the person owns (its creator or a co-owner; otherwise 403 READ_ONLY_PROFILE, reason NOT_OWNER), and only an amount owed a person recorded (origin ADJUSTMENT); any other is 404. A person’s effectiveDate is not after today nor more than ten years back (422 DATE_INVALID). MUT-712: on a Malafat firm the role decides (a Partner credits Owed, 403 READ_ONLY_PROFILE with details.role otherwise), whichever app recorded it, and an Owed an invoice stands on is 409 HAS_DOCUMENT; Malafat reaches it as the person with its delegated token."
+      description: "Append-only. outstanding = gross − paid − credited; the credit’s VAT share is split at the receivable’s frozen rate and treatment. A credit beyond the outstanding is refused with 422 CREDIT_EXCEEDS_OUTSTANDING (what was paid is not refunded by a credit). This is the explicit adjustment the supplement safeguard, a waived-but-posted retainer month and the archive guard point to. MUT-453: a session or device session may credit on a profile the person owns (its creator or a co-owner; otherwise 403 READ_ONLY_PROFILE, reason NOT_OWNER), and only an amount owed a person recorded (origin ADJUSTMENT); any other is 404. A person’s effectiveDate is not after today nor more than ten years back; an API key’s is within ten years either way (MUT-232) (422 DATE_INVALID, details.bound). MUT-712: on a Malafat firm the role decides (a Partner credits Owed, 403 READ_ONLY_PROFILE with details.role otherwise), whichever app recorded it, and an Owed an invoice stands on is 409 HAS_DOCUMENT; Malafat reaches it as the person with its delegated token."
       security:
         - apiKey: []
         - session: []
