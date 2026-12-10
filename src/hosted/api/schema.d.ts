@@ -23742,7 +23742,7 @@ export interface paths {
         put?: never;
         /**
          * Issue a tax invoice, invoice-receipt, receipt or credit note
-         * @description Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`) until the business details and the numbering answer are in. Owner or bookkeeper.
+         * @description Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. Owner or bookkeeper.
          */
         post: {
             parameters: {
@@ -59892,6 +59892,8 @@ export interface components {
             canIssue: boolean;
             /** @description What blocks issuing (empty when canIssue) */
             missing: ("DETAILS" | "NUMBERING")[];
+            /** @description MUT-1617: what the business details still lack to issue (a missing row lacks all three); empty when the details are complete. Additive. */
+            fields: ("address" | "city" | "phone|email")[];
             introSeen: boolean;
             hasLogo: boolean;
             /** @description MUT-1633: a signature image is set. Additive since 1.361.0-mut1633. */

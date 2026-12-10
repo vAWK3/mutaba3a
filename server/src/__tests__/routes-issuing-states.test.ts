@@ -9,7 +9,7 @@ import { MemoryLedgerStore } from '../repositories/memory.js';
 import { ADMIN, businessOf, idem, issuingHarness, json, person, read, shared, T0, type AccountantHarness } from './helpers/accountants.js';
 
 /** MUT-1641: the documents list's status filters, counts and log over the routes, and the one send action. */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', email: 'billing@barmajiyat.example.com' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567', email: 'billing@barmajiyat.example.com' };
 const CONSENT = { method: 'ELECTRONIC', wordingVersion: 'v1', source: 'portal' };
 
 function harness(options: { documentSend?: boolean; limit?: number } = {}) {

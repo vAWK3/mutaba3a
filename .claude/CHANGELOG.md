@@ -9,6 +9,12 @@
 - Routes: `GET /v1/issued-documents?state=&notSent=`, `GET /v1/issued-documents/counts`, `GET /v1/issued-documents/{id}/events`; `delivery.sendCount` on every read; recipients hidden from accountants. `sendIssuedDocument` (`issuing/send-action.ts`) is the one send action (behaviour unchanged; 429 adds `retryAt`).
 - Tests: parity of the view vs the pure derivation and a 5,000-document EXPLAIN/timing check (`test:db`); a shared store contract for filters, counts and the log (memory and Prisma); route tests incl. the Asia/Jerusalem midnight; a source scan for SEND writers.
 - No screen: the user-visible flows are recorded by MUT-1594, MUT-1595 and MUT-1598.
+## 2026-12-10 — Required business details at issue time (MUT-1617, epic MUT-1611)
+**Why:** a document must print the business's address, city and a phone or an email; issuing without them is already wrong on a tax invoice. Optional details print only when filled.
+- Server: `detailsGaps(issuer)` (`routes/issuing.ts`) returns `address`, `city`, `phone|email` for what a saved row lacks; `setupMissing` returns `DETAILS` also when it is non-empty. The 409 `ISSUING_SETUP_INCOMPLETE` gains `details.fields`; `GET /v1/issuing/setup` gains `fields` and shows the Details step `todo` until complete. `PUT /v1/issuer` stays permissive (older clients that save partial details are not refused); the response shape is otherwise unchanged, so older phone builds keep working. The setup `fields` array is additive in the OpenAPI schema (no version bump here; MUT-1633 bumps the contract).
+- Portal: the Details step marks address, city and phone-or-email Required, disables Next until they are filled, adds a Website field, and opens with the missing fields flagged when the server holds a saved row back. The issue drawer links to the Details step on a 409.
+- Tests: `routes-issuing-setup.test.ts` (gaps, 409 with `fields`, PUT permissive); `InvoicingSteps.test.tsx`. ~35 server test fixtures that saved partial issuer details now carry an address and a phone.
+- QA: `portal.invoicing.issue-gate-details` added; `portal.invoicing.setup` extended (Next disabled, website saved). `FakeApi` mirrors the gate (`invoicing: 'ready-no-contact'`).
 
 
 ## 2026-12-10 — Letterhead data: accent, signature and stamp images, sign-by-hand line (MUT-1633, epic MUT-1611, API 1.361.0-mut1633, ADR-495)

@@ -3,7 +3,7 @@ import { ADMIN, issuingHarness, businessOf, idem, json, person, read, shared, ty
 import { reroleMember } from './helpers/roles.js';
 
 /** MUT-1184 (§18ב): digital-document consent per contact, and the SEND copy that needs it. */
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const STATEMENT = { method: 'ELECTRONIC', wordingVersion: 'v1', source: 'sondok' };
 
 async function invoicing(h: AccountantHarness) {

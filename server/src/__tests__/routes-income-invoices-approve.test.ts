@@ -374,7 +374,7 @@ describe('the money rules of an approval', () => {
   it('an Owed MTB3A issued the invoice for is refused (ISSUED_HERE); one with an inbox invoice can’t be issued for', async () => {
     const w = await world();
     expect((await w.t.h.app.request(`/admin/v1/users/${w.who.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
-    expect((await w.t.h.app.request('/v1/issuer', json({ legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' }, w.on, 'PUT'))).status).toBe(200);
+    expect((await w.t.h.app.request('/v1/issuer', json({ legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' }, w.on, 'PUT'))).status).toBe(200);
     expect((await w.t.h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, w.on, 'PUT'))).status).toBe(200);
     const customerId = await client(w, 'בית קפה גמא', REG);
     const issue = (owedId: string) =>
@@ -476,7 +476,7 @@ describe('MUT-507 review fixes', () => {
   it('an exempt dealer’s tax invoice with VAT 0 is EXEMPT', async () => {
     const w = await world();
     expect((await w.t.h.app.request(`/admin/v1/users/${w.who.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
-    const issuer = await w.t.h.app.request('/v1/issuer', json({ legalName: 'Barmajiyat', vatId: '123456782', dealerType: 'EXEMPT', city: 'Nazareth' }, w.on, 'PUT'));
+    const issuer = await w.t.h.app.request('/v1/issuer', json({ legalName: 'Barmajiyat', vatId: '123456782', dealerType: 'EXEMPT', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' }, w.on, 'PUT'));
     expect(issuer.status, await issuer.clone().text()).toBe(200);
     await client(w, 'בית קפה גמא', REG);
     const [id] = await uploaded(w, ['novat']);

@@ -8,7 +8,7 @@ import { ADMIN, issuingHarness, idem, json, person, read } from './helpers/accou
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
-const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth' };
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const CHEQUE = { number: '123', bankCode: '12', branch: '600', account: '987654321', maturityOn: '2026-12-20' };
 
 async function world(cheques = true) {
