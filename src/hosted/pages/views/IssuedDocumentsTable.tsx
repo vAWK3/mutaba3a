@@ -19,6 +19,7 @@ import { profileKey } from '../../session/me';
 import { stateLabel } from '../../components/stateLabel';
 import { Scene } from '../../components/Scene';
 import { Skeleton } from '../../components/QueryView';
+import { SortDownIcon, SortUpIcon } from '../../../components/icons/generated';
 import { DocTypeIcon } from './docTypeIcons';
 import { SearchInput } from '../../../components/filters/SearchInput';
 import { getLocale } from '../../../lib/i18n/core';
@@ -64,6 +65,15 @@ const monthName = (value: string, language: Parameters<typeof getLocale>[0]) => 
 };
 /** A header sorts both ways: its first click is the default direction of the pair. */
 const flipSort = (current: DocSort, desc: DocSort, asc: DocSort): DocSort => (current === desc ? asc : desc);
+/** The sorted header's direction mark: decorative, `aria-sort` carries the meaning. */
+function SortMark({ dir }: { dir: 'ascending' | 'descending' | 'none' }) {
+  if (dir === 'none') return null;
+  return (
+    <span className="hp-issued-sort-mark" aria-hidden="true" data-sort-icon={dir}>
+      {dir === 'descending' ? <SortDownIcon size={16} /> : <SortUpIcon size={16} />}
+    </span>
+  );
+}
 const ariaSort = (current: DocSort, desc: DocSort, asc: DocSort): 'ascending' | 'descending' | 'none' => (current === desc ? 'descending' : current === asc ? 'ascending' : 'none');
 
 export function IssuedDocumentsTable({ profile, customerId, base, search, change, canSend, onIssue, emptyExtra, docHref, renderDocument }: IssuedDocumentsTableProps) {
@@ -271,6 +281,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
                 <th scope="col" aria-sort={ariaSort(sort, 'date_desc', 'date_asc')}>
                   <button type="button" className="hp-issued-sort" disabled={!online} onClick={() => change({ sort: flipSort(sort, 'date_desc', 'date_asc') === DEFAULT_DOC_SORT ? undefined : (flipSort(sort, 'date_desc', 'date_asc') as DocumentsListSearch['sort']) })} data-testid="issued-sort-date">
                     {t('hosted.issue.colDate')}
+                    <SortMark dir={ariaSort(sort, 'date_desc', 'date_asc')} />
                   </button>
                 </th>
                 <th scope="col">{t('hosted.issue.colStatus')}</th>
@@ -278,6 +289,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
                 <th scope="col" className="hp-num" aria-sort={ariaSort(sort, 'amount_desc', 'amount_asc')}>
                   <button type="button" className="hp-issued-sort" disabled={!online} onClick={() => change({ sort: flipSort(sort, 'amount_desc', 'amount_asc') as DocumentsListSearch['sort'] })} data-testid="issued-sort-amount">
                     {t('hosted.issue.colAmount')}
+                    <SortMark dir={ariaSort(sort, 'amount_desc', 'amount_asc')} />
                   </button>
                 </th>
               </tr>
