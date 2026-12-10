@@ -179,7 +179,13 @@ export interface IssuedDocumentsQuery {
   sort?: 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
   cursor?: string | null;
 }
-const countsQuery = ({ state: _state, sort: _sort, cursor: _cursor, ...rest }: IssuedDocumentsQuery) => rest;
+const countsQuery = (query: IssuedDocumentsQuery) => {
+  const { state, sort, cursor, ...rest } = query;
+  void state;
+  void sort;
+  void cursor;
+  return rest;
+};
 /** MUT-664: the ledger card (כרטסת). */
 export type CustomerStatement = Schemas['CustomerStatement'];
 export type StatementLine = Schemas['StatementLine'];
