@@ -524,7 +524,7 @@ describe('POST /v1/me/password — change your own password (MUT-237)', () => {
     expect(events[0]).toMatchObject({ actorType: 'USER', actorId: p.id, entityId: p.id });
   });
 
-  it('works from a device session too, keeping that device session live', async () => {
+  it('works from a device session too, which continues under its new token (MUT-832)', async () => {
     const h = harness();
     const f = await firm(h);
     const p = await person(h, f.org.id);
@@ -536,11 +536,13 @@ describe('POST /v1/me/password — change your own password (MUT-237)', () => {
       headers: { 'content-type': 'application/json', ...withDevice(token) },
       body: JSON.stringify({ currentPassword: p.password, newPassword: NEW_PASSWORD }),
     });
-    expect(res.status).toBe(204);
-    expect((await h.app.request('/v1/me', { headers: withDevice(token) })).status).toBe(200);
+    expect(res.status).toBe(200);
+    const fresh = ((await res.json()) as { token: string }).token;
+    expect((await h.app.request('/v1/me', { headers: withDevice(token) })).status).toBe(401);
+    expect((await h.app.request('/v1/me', { headers: withDevice(fresh) })).status).toBe(200);
     expect((await h.app.request('/v1/me', { headers: withDevice(other.token) })).status).toBe(401);
     minutes(h, 5);
-    expect((await h.app.request('/v1/me', { headers: withDevice(token) })).status).toBe(200);
+    expect((await h.app.request('/v1/me', { headers: withDevice(fresh) })).status).toBe(200);
     expect((await h.app.request('/v1/device-sessions', json({ email: p.email, password: p.password }))).status).toBe(401);
   });
 
