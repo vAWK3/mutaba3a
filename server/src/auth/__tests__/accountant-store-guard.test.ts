@@ -54,6 +54,14 @@ describe('accountantStoreGuard (MUT-559 D2)', () => {
     }
   });
 
+  it('MUT-1646: the VAT period view passes for an accountant; every other vatPeriods method stays refused', () => {
+    const guard = accountantStoreGuard();
+    expect(() => guard.assertCanCall('vatPeriods', 'viewsOf')).not.toThrow();
+    for (const method of Object.keys(STORE_ACCESS.vatPeriods).filter((m) => m !== 'viewsOf')) {
+      expect(() => guard.assertCanCall('vatPeriods', method), method).toThrow(ApiError);
+    }
+  });
+
   it('MUT-575 (E8): the profile feed reads pass under both read-only guards, from one named list, and a write still throws', () => {
     expect([...PROFILE_FEED_READS].sort()).toEqual(['entries.list', 'entries.settledOwedIds']);
     for (const guard of [accountantStoreGuard(), shareLinkStoreGuard()]) {

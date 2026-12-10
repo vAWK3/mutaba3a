@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Accountants with a grant read a client's VAT period (MUT-1646, epic MUT-1402)
+**Why:** `GET /v1/expenses/vat-period` (MUT-1486) is tagged `expenses:read`, so the derived accountant allowlist held it, but its store call `vatPeriods.viewsOf` is `sessionOnly`, so an accountant met 403 ACCOUNTANT_READ_ONLY and the VAT period preset was missing on a client's Bills and Needs receipt.
+- `server/src/auth/store-guard.ts`: `vatPeriods.viewsOf` joins `ACCOUNTANT_EXTRA_READS` (the route reads it for the one shared profile). Every other vatPeriods method stays refused under the accountant guard. No API contract change.
+- Tests: `accountant-route-matrix.test.ts` (the route now 200 for an accountant with a grant, 404 on a profile without one), `accountant-store-guard.test.ts` (only `viewsOf` passes).
+- QA: `portal.statements.needs-vat-period` in `qa/features/portal/statements.yaml`, spec in `qa/specs/portal/statements.spec.ts` over `statementsApi.ts` (`shared`, `vatPeriod`), written, not yet run.
+
 ## 2026-12-10 — Portal To review, part 2: wide review drawer, Home dot, Invoices redirect, motion (MUT-1630, epic MUT-1402)
 **Why:** MUT-1491's first cut listed and confirmed in place; what was left of MUT-1444's layout A (refined) is the drawer that walks the list, the Home signal, and retiring Income › Invoices. All behind `review_inbox`.
 - `ReviewDrawer.tsx` (URL key `?item=<id>`; `review` is the shell's own key): wide (1040) beside the original for a receipt, narrow for the rest; ‹ "i of n" › and J/K walk the list in the page's order, Enter confirms a clean item and the drawer moves to the next (the previous at the end); a route strip answers Kind (receipts), Income or Expense, and Profile through `POST /v1/review/{id}/route`, and the drawer follows the item to its new record. Pure walk in `data/reviewRows.ts` (`walkTo`, `placeInWalk`, `afterConfirm`). Statements keep their own page; invoice copies open the invoice review as before.
