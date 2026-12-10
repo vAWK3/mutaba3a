@@ -6128,5 +6128,13 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `server/src/__tests__/routes-issuing-setup.test.ts`: `bankDetails` is no longer copied onto a document.
 - Not covered: the Postgres store (`test:db`, needs the database; `dueHistory` and the `dueDate` insert are exercised through the memory store only).
 - MUT-1620: `server/src/__tests__/routes-issuing-transfer.test.ts` (typed-only by code and by name, written nowhere, refusals, bank conflict with an id, flag off, receipt, log capture).
+
+
+## MUT-732 (2026-12-07): published privacy policy and terms 2026-12-07
+- **`scripts/__tests__/legal-terms.test.ts`**: frozen row for 2026-12-07; `CURRENT_TERMS` matches it; no `[TODO` in any published terms file or `landing.json`; no 2026-11-25 draft copies left in `docs/legal/drafts/`.
+- **`PrivacyPolicyPage.test.tsx`** (MUT-732 block): Barmajiyat Ltd responsible and owner of the account database, no Narabnd, no `[TODO`; pilot recordings 90 days in Google Cloud in Israel; "Information stored outside Israel" names europe-west1 and the own-risk AI line live, me-west1 once `VITE_PRIVACY_HOSTING=israel` (ar).
+- **`TermsPage.test.tsx`**: latest is 2026-12-07; Israeli law and Jerusalem courts (en, ar).
+- **QA `web.legal.*`**: reads 2026-12-07 as the latest version; the manifest lists three versions.
+
 - MUT-1416: `server/src/__tests__/routes-tax-identity-activity.test.ts` (default Services, owner and accountant writes, absent keeps, 422 on a bad value, setup records no activity change, flag off 404, document set pinned per business type, issuer untouched), the tax-identity store contract (`activity`), `period-pack/__tests__/report-activity.test.ts`, `hosted/components/__tests__/BusinessType.test.tsx` (Line of business select, PUT body, analytics), `taxIdentityRules.test.ts`; QA `portal.profiles.business-details-activity`.
 - MUT-1414: `server/src/__tests__/routes-income-both-orders.test.ts` (both orders, no double count, one numbering sequence, Card receipt), `IncomeCaptureDrawer.test.tsx` (method row Cash, Card, Bank transfer; Card sent as CARD; income_recorded.method), `incomeForm.test.ts` (`incomeMethodsFor`); QA `portal.income.issue-document-first`, `record-then-issue`, `received-card`.
