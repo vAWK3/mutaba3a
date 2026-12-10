@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — The phone app's User-Agent names its platform, so a second phone is a "new device" (MUT-1168, MUT-1151, epic MUT-1372)
+**Why:** the app sent Dart's default agent, which names no OS, so every phone of a person was one device and a sign-in on a second phone raised no `new_device` alert.
+- Server: `security/device.ts` already reads `MTB3A/<version> (iOS|Android <os version>)` as the MTB3A family on that OS (versions stay out of the digest); comment and tests (`device.test.ts`) now pin it: Android after iPhone is a new device ("MTB3A · Android"), an app update on the same phone is not. No server behaviour change, no API change.
+- Phone: the app sends that agent (mutaba3a-flutter, same ticket). Existing phone sessions carry the old Dart-agent digest, so the first sign-in after an update from an old build raises one new-device alert.
 ## 2026-12-10 — Bulk send: many documents through the one send action (MUT-1636 part 1, epic MUT-1585, API 1.366.0-mut1636)
 **Why:** the documents list's "Send {n}" (MUT-1595, MUT-1637) needs one request, a dry run for its confirmation dialog, and no second send path.
 - `POST /v1/issued-documents/send-batch` (flag DOCUMENT_SEND, `issuing:write`; accountants 403): `ids` (1 to 50) or the list's `filter` (over 50 matches is 422 `TOO_MANY {count, max}`). Each document goes through `sendIssuedDocument` to the customer's email on record (never from the request); bulk never records consent. Skipped, not errors: NO_EMAIL, NO_CONSENT, CANCELLED, NOT_FOUND, RATE_LIMITED (sends what fits, `retryAt`), FAILED. Sent-before documents are sent again. At most 4 run at once. Audit `issued_document.batch_sent {count, skipped}`; each send writes its own `issued_document.sent`.

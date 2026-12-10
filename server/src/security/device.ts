@@ -43,8 +43,10 @@ export function deviceLabel(sessionKind: SessionKind, userAgent: string | null):
 }
 
 /**
- * The families when both are known; otherwise the agent itself without its version numbers (the phone app's agent
- * names no OS today, so two builds of it are one device, and another client is another).
+ * The families when both are known; otherwise the agent itself without its version numbers (an older phone build's
+ * Dart agent names no OS, so its builds are one device, and another client is another). MUT-1168: the phone app now
+ * sends `MTB3A/<version> (iOS|Android <os version>)`, read here as the MTB3A family on that OS: a second phone of
+ * another platform is a new device, an app update on the same phone is not.
  */
 export function deviceDigest(pepper: string, sessionKind: SessionKind, userAgent: string | null): string {
   const { browser, os } = deviceFamily(sessionKind, userAgent);

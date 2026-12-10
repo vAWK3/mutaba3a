@@ -9,6 +9,9 @@ const EDGE_WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (
 const CHROME_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1';
 const FIREFOX_ANDROID = 'Mozilla/5.0 (Android 14; Mobile; rv:132.0) Gecko/132.0 Firefox/132.0';
 const DART = 'Dart/3.5 (dart:io)';
+const APP_IOS = 'MTB3A/0.8.2 (iOS 18.1)';
+const APP_IOS_NEXT = 'MTB3A/0.9.0 (iOS 18.2)';
+const APP_ANDROID = 'MTB3A/0.8.2 (Android 14)';
 const P = 'p'.repeat(32);
 
 describe('sign-in devices (MUT-1151)', () => {
@@ -25,6 +28,16 @@ describe('sign-in devices (MUT-1151)', () => {
     expect(deviceLabel('cookie', SAFARI_MAC)).toBe('Safari · macOS');
     expect(deviceLabel('device', DART)).toBe('MTB3A');
     expect(deviceLabel('cookie', null)).toBe('Browser');
+  });
+
+  it('MUT-1168: the phone app names its platform; a second phone of another platform is a new device, an update is not', () => {
+    expect(deviceFamily('device', APP_IOS)).toEqual({ browser: 'MTB3A', os: 'iOS' });
+    expect(deviceFamily('device', APP_ANDROID)).toEqual({ browser: 'MTB3A', os: 'Android' });
+    expect(deviceLabel('device', APP_ANDROID)).toBe('MTB3A · Android');
+    expect(deviceDigest(P, 'device', APP_IOS)).toBe(deviceDigest(P, 'device', APP_IOS_NEXT));
+    expect(deviceDigest(P, 'device', APP_IOS)).not.toBe(deviceDigest(P, 'device', APP_ANDROID));
+    // An older build's Dart agent is neither platform.
+    expect(deviceDigest(P, 'device', DART)).not.toBe(deviceDigest(P, 'device', APP_IOS));
   });
 
   it('keeps a browser update the same device; another browser, OS or session kind is another', () => {
