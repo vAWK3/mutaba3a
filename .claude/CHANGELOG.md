@@ -3,6 +3,9 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Typed-over picker text no longer saves the earlier client or matter (MUT-848, TD-175, epic MUT-1372)
+**Why:** ClientPicker and ProjectPicker dropped their value only when the box was emptied, so typing over a picked client or matter and saving filed the earlier one while the box showed the new text.
+- `ClientPicker.tsx`, `ProjectPicker.tsx`: text that differs from the picked label calls `onChange('')` (the sync effect is told through `prevValue` so it doesn't wipe the box); the add-new and add-failed paths already did this. Tests in `ClientPicker.test.tsx`, `ProjectPicker.test.tsx`. No API change.
 ## 2026-12-10 — Bulk send: many documents through the one send action (MUT-1636 part 1, epic MUT-1585, API 1.366.0-mut1636)
 **Why:** the documents list's "Send {n}" (MUT-1595, MUT-1637) needs one request, a dry run for its confirmation dialog, and no second send path.
 - `POST /v1/issued-documents/send-batch` (flag DOCUMENT_SEND, `issuing:write`; accountants 403): `ids` (1 to 50) or the list's `filter` (over 50 matches is 422 `TOO_MANY {count, max}`). Each document goes through `sendIssuedDocument` to the customer's email on record (never from the request); bulk never records consent. Skipped, not errors: NO_EMAIL, NO_CONSENT, CANCELLED, NOT_FOUND, RATE_LIMITED (sends what fits, `retryAt`), FAILED. Sent-before documents are sent again. At most 4 run at once. Audit `issued_document.batch_sent {count, skipped}`; each send writes its own `issued_document.sent`.

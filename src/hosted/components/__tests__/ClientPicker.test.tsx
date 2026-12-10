@@ -88,6 +88,17 @@ describe('ClientPicker', () => {
     expect(await screen.findByDisplayValue('Haddad & Partners')).toBeInTheDocument();
   });
 
+  it('drops the pick when the text is typed over, and keeps it while the text still reads as the pick (MUT-848)', async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderPicker('c1');
+    const input = await screen.findByDisplayValue('Haddad & Partners');
+    await user.click(input);
+    await user.type(input, ' Ltd');
+    expect(onChange).toHaveBeenCalledWith('');
+    // The box keeps what was typed; the sync effect does not wipe it.
+    expect(screen.getByDisplayValue('Haddad & Partners Ltd')).toBeInTheDocument();
+  });
+
   describe('Add «name» (MUT-286)', () => {
     it('offers to add a typed name no client has, and creates it on pick', async () => {
       routeFetch(() => new Response(JSON.stringify({ id: 'c9', name: 'Ramallah Bakery' }), { status: 201, headers: { 'Content-Type': 'application/json' } }));
