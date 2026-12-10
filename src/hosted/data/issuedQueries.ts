@@ -1,6 +1,6 @@
 import { BILLING_KEY } from './billingQueries';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
+import { ApiError, api, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument, type SendIssuedDocumentRequest, type SentIssuedDocument } from '../api/client';
 import { profileKey } from '../session/me';
 import { issuesElsewhere, setupKey, useIssuer, useIssuingSetup } from './issuingQueries';
 import { useMeOrNull } from '../session/me';
@@ -68,6 +68,30 @@ export function useIssueDocument(profileId: string) {
       // The plan's document meter, and the pilot's first invoice (its milestone, MUT-758).
       void queryClient.invalidateQueries({ queryKey: BILLING_KEY });
     },
+  });
+}
+
+/** MUT-1411: send an issued document to a customer's email. The document refetches (its delivery line), and the customer when its email was saved. */
+export function useSendIssuedDocument(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ documentId, body, key }: { documentId: string; body: SendIssuedDocumentRequest; key: string }): Promise<SentIssuedDocument> => api.sendIssuedDocument(profileId, documentId, body, key),
+    onSuccess: (_sent, { documentId }) => {
+      void queryClient.invalidateQueries({ queryKey: issuedKey(profileId, 'doc', documentId) });
+      void queryClient.invalidateQueries({ queryKey: issuedKey(profileId, 'list') });
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'customer') });
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'directory', 'customers') });
+    },
+  });
+}
+
+/** MUT-1411: has this address agreed to get documents by email? Asked only for a complete address. */
+export function useDigitalConsent(profileId: string, email: string | null) {
+  return useQuery({
+    queryKey: profileKey(profileId, 'document-consent', email ?? ''),
+    queryFn: () => api.documentConsents(profileId, email!),
+    enabled: email !== null,
+    staleTime: 0,
   });
 }
 

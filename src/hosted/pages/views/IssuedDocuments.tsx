@@ -16,6 +16,7 @@ import { useToast } from '../../components/Toast';
 import { SectionTabs } from '../../components/SectionTabs';
 import { openPdf, printPdfBlob, useCancelPaymentRequest, viewPdfInTab, useIssuedDocument, useIssuedDocuments } from '../../data/issuedQueries';
 import { useIssuer } from '../../data/issuingQueries';
+import { useCustomer } from '../../data/queries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay, formatInstant } from '../../format/dates';
@@ -28,6 +29,7 @@ import { GuideButton } from '../../components/GuideButton';
 import { PdfPages } from '../../components/PdfPages';
 import { IssuedStatusLine } from '../../components/IssuedStatusLine';
 import { IssuedActionBar } from '../../components/IssuedActionBar';
+import { SendDocumentDrawer } from '../../components/SendDocumentDrawer';
 import { trackIssuedDocumentAction } from '../../analytics/issuedDocumentAction';
 import { formatInstantTime, todayInZone } from '../../format/dates';
 import { IssuedDocumentLayout } from './IssuedDocumentLayout';
@@ -228,6 +230,12 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
   // MUT-1589: the new page (PDF first, a status line, a Delivery fact) behind the DOCUMENT_ACTIONS switch.
   const statusRef = useRef<HTMLParagraphElement>(null);
   const documentActions = useMeOrNull()?.user.features.includes('document_actions') === true;
+  // MUT-1411 (DOCUMENT_SEND): Send is on the new page only, for who may issue, and never in the signed-out portal (the server names the feature only when it can mail).
+  const documentSend = useMeOrNull()?.user.features.includes('document_send') === true;
+  const canSend = documentActions && documentSend && writable;
+  const [sending, setSending] = useState(false);
+  const customerId = doc.data?.customerId ?? null;
+  const sendCustomer = useCustomer(profile.id, customerId ?? '', canSend && customerId !== null);
   const stateKey = doc.data ? `${doc.data.settlement}|${doc.data.outstanding}|${doc.data.delivery.state}` : '';
   const [seenState, setSeenState] = useState(stateKey);
   const [stateChanged, setStateChanged] = useState(false);
@@ -282,9 +290,9 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
   if (documentActions) {
     const cur = d.currency as Currency;
     const status = statusOf(d, todayInZone(profile.timezone));
-    const delivery = deliveryOf(d, false);
+    const delivery = deliveryOf(d, canSend);
     const label = t('hosted.issue.pdf.label', { document: docTitle(t, d) });
-    const ctx = { canIssue: writable, canSend: false, canRecordPayment: writable && !issuesElsewhere(profile) && !!d.receivableId, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement };
+    const ctx = { canIssue: writable, canSend, canRecordPayment: writable && !issuesElsewhere(profile) && !!d.receivableId, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement };
     const mainId = mainActionOf(d, ctx);
     const printDoc = async () => {
       setBusy(true);
@@ -317,7 +325,9 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
           setCancelOpen(true);
           return void window.requestAnimationFrame(() => document.getElementById('hp-issued-cancel-title')?.scrollIntoView({ block: 'nearest' }));
         default:
-          return; // send, send_again: MUT-1411 fills the slot
+        case 'send':
+        case 'send_again':
+          return setSending(true); // MUT-1411: the Send drawer
       }
     };
     const actionLabel: Record<ActionId, string> = {
@@ -416,7 +426,11 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
                   <div className={stateChanged ? 'hp-issued-line-changed' : undefined} data-testid="issued-delivery">
                     <dt>{t('hosted.issue.facts.delivery')}</dt>
                     <dd>
-                      {delivery.state === 'SENT'
+                      {delivery.emailState === 'BOUNCED'
+                        ? t('hosted.issue.delivery.BOUNCED')
+                        : delivery.state === 'SENT' && delivery.emailState === 'DELIVERED'
+                          ? t('hosted.issue.delivery.DELIVERED', { when: formatInstantTime(delivery.at, language), to: delivery.to ?? '' })
+                          : delivery.state === 'SENT'
                         ? t('hosted.issue.delivery.SENT', { when: formatInstantTime(delivery.at, language), to: delivery.to ?? '' })
                         : delivery.state === 'SHARED'
                           ? t('hosted.issue.delivery.SHARED', { when: formatInstantTime(delivery.at, language) })
@@ -469,6 +483,16 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
           chip={{ label: chipLabel, tone: status.chip.tone }}
           owed={status.owed ? formatDecimal(status.owed.amount, cur, language) : null}
         />
+      {sending && (
+        <SendDocumentDrawer
+          profile={profile}
+          document={d}
+          customerEmail={sendCustomer.data?.email ?? null}
+          online={ctx.online}
+          onClose={() => setSending(false)}
+          onSent={() => setSending(false)}
+        />
+      )}
       {paying && d.receivableId && (
         <RecordPaymentDrawer
           profile={profile}

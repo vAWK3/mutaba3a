@@ -418,10 +418,10 @@
       },
       "noMatters": "No matters with fees on this client yet.",
       "business": {
-        "title": "Business details",
-        "add": "Add business details",
+        "title": "Details",
+        "add": "Add details",
         "edit": "Edit",
-        "taxId": "VAT or company number",
+        "taxId": "VAT file or company number",
         "taxIdHint": "9 digits.",
         "address": "Address",
         "invalid": "This number is not valid. Check the digits.",
@@ -433,7 +433,11 @@
         "registryDown": "The registry did not answer. Enter the details yourself, or try again later.",
         "saveFailed": "The details were not saved. Try again.",
         "useName": "Rename this client to the registered name, “{name}”",
-        "changedElsewhere": "This client was changed elsewhere. The latest version is loaded; review it and save again."
+        "changedElsewhere": "This client was changed elsewhere. The latest version is loaded; review it and save again.",
+        "name": "Name",
+        "email": "Email",
+        "phone": "Phone",
+        "noEmail": "No email yet"
       },
       "documents": {
         "label": "Documents",
@@ -4418,7 +4422,9 @@
       "delivery": {
         "SENT": "Sent · {when} · {to}",
         "SHARED": "Shared · {when}",
-        "NOT_SENT": "Not sent"
+        "NOT_SENT": "Not sent",
+        "DELIVERED": "Delivered · {when} · {to}",
+        "BOUNCED": "Bounced"
       },
       "facts": {
         "delivery": "Delivery"
@@ -4433,6 +4439,17 @@
         "print": "Print",
         "send": "Send",
         "sendAgain": "Send again"
+      },
+      "send": {
+        "title": "Send by email",
+        "to": "To",
+        "go": "Send",
+        "consent": "Agreed to get documents by email",
+        "sent": "Sent · {email}",
+        "failed": "Not sent. Try again.",
+        "limited": "Too many sent. Try again later.",
+        "consentNeeded": "Tick that they agreed to get documents by email.",
+        "invalid": "Enter a valid email."
       }
     },
     "home": {
