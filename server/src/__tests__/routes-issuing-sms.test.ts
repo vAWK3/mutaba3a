@@ -177,7 +177,7 @@ describe('send an issued document by SMS (MUT-1436)', () => {
 describe('the text', () => {
   it('stays within two segments: a long business name is cut, in each language', () => {
     for (const language of ['en', 'he', 'ar'] as const) {
-      const text = smsDocumentText({ language, businessName: 'A very long business name that goes on and on and on, '.repeat(4), docType: 'TAX_INVOICE_RECEIPT', number: 1042, link: 'https://app.mtb3a.com/d/' + 'x'.repeat(70) });
+      const text = smsDocumentText({ language, businessName: 'A very long business name that goes on and on and on, '.repeat(4), docType: 'TAX_INVOICE_RECEIPT', number: 1042, link: 'https://abc.example/d/' + 'x'.repeat(72) });
       expect(smsSegments(text), language).toBeLessThanOrEqual(2);
       expect(text, language).toContain('…');
     }
