@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { incomeFormSchema, minorToDecimal, parseIncomeAmount, settleLine, toCreateIncomeRequest, type IncomeFormValues } from '../incomeForm';
+import { incomeFormSchema, incomeMethodsFor, minorToDecimal, parseIncomeAmount, settleLine, toCreateIncomeRequest, type IncomeFormValues } from '../incomeForm';
 
 const base: IncomeFormValues = {
   kind: 'owed',
@@ -124,5 +124,12 @@ describe('incomeFormSchema on a Malafat firm (MUT-712)', () => {
 
   it('Received may name no client (it is saved unsorted)', () => {
     expect(errors({ ...base, kind: 'received', customerId: '', projectId: '' })).toEqual({});
+  });
+});
+
+describe('MUT-1414: the methods the income forms offer', () => {
+  it('Cash, Card, Bank transfer, and Cheque (in the ux order) only while CHEQUES is on', () => {
+    expect(incomeMethodsFor(false)).toEqual(['CASH', 'CARD', 'BANK']);
+    expect(incomeMethodsFor(true)).toEqual(['CASH', 'CARD', 'CHEQUE', 'BANK']);
   });
 });

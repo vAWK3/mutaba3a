@@ -164,6 +164,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.68.0': 'bd1d754f5f18071a8238f75f783b2e5f2e9022c6a3767f9ed28a523e4c3b8ebe',
   // MUT-1411 (epic MUT-1400): document_sent (portal, ios, android): channel.
   '2.69.0': 'de3d2c208dad5834418ae1d7e82cce2dfc64a71842688ec50acefc46accc81b7',
+  // MUT-1414 (epic MUT-1401): income_recorded gains the optional `method` (cash | card | cheque | bank), portal.
+  '2.70.0': '0598505ff8a905b1e349a81f44568ffee9638d09d6415a4f23381a808cca2f77',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -23,9 +23,15 @@ export { minorToDecimal };
  */
 
 export const INCOME_CURRENCIES = HOSTED_CURRENCIES;
-export const PAYMENT_METHODS = ['CASH', 'BANK'] as const satisfies readonly PaymentMethod[];
-/** What the portal's income form offers. The API also takes CARD and CHEQUE (MUT-1448); offering them is MUT-1420's. */
+/** MUT-1414 (MUT-1402 ux D5): how received money came in, in the order the form shows it: Cash · Card · Cheque · Bank transfer. */
+export const PAYMENT_METHODS = ['CASH', 'CARD', 'CHEQUE', 'BANK'] as const satisfies readonly PaymentMethod[];
 export type FormPaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/**
+ * What a form offers: Cheque only while CHEQUES is on (MUT-1415 gives it its fields; the server refuses a CHEQUE
+ * receipt line without details, MUT-1448), so with the flag off it is not a choice at all.
+ */
+export const incomeMethodsFor = (chequesOn: boolean): readonly FormPaymentMethod[] => (chequesOn ? PAYMENT_METHODS : PAYMENT_METHODS.filter((m) => m !== 'CHEQUE'));
 
 export type AmountParse =
   | { kind: 'ok'; minor: number; canonical: string }

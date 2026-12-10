@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Issue a document before or after the income, both orders proven, and Card on the income forms (MUT-1414, epic MUT-1401, contract 2.70.0)
+**Why:** accountants issue a document regardless of money, or record income first and issue later; neither may count twice. The server already supported both (ADR-260 d4, d9), so this proves it and adds Card to the income forms.
+- `incomeForm.ts`: `PAYMENT_METHODS` = Cash · Card · Cheque · Bank transfer; `incomeMethodsFor(chequesOn)` leaves Cheque out until the `cheques` feature is on (MUT-1443 turns it on with its fields). `data/incomeMethods.ts` (`useIncomeMethods`) feeds `IncomeCaptureDrawer` and `SettleFields` (Record payment, Settle client).
+- Card and Bank transfer show the existing «Into …» account line (`methodTakesAccount`, MUT-1473, ADR-482); Cash none. The defaults line reads the method's label.
+- `income_recorded` gains `method` (cash | card | cheque | bank) when saved as paid; events.json 2.68.0, pinned.
+- Tests: `server/src/__tests__/routes-income-both-orders.test.ts` (document first per type, income first via fromEntry for Owed and Received, receipt first then tax invoice, To issue, one numbering sequence, Card receipt), `IncomeCaptureDrawer.test.tsx`, `incomeForm.test.ts`. QA: `portal.income.issue-document-first`, `record-then-issue`, `received-card` (specs written, not run); `add-received` needs a re-record (method row).
+- Deviation from the plan: the both-orders proof is a server route test, not a local-mode test, because issuing is not mounted in the signed-out local app. No server or API change.
+- Stacked on feature/mut-1416-line-of-business (contract 2.67.0).
 ## 2026-12-10 — Send an issued document by email, and the customer's Details card, portal (MUT-1411, flag DOCUMENT_SEND)
 **Why:** the issued document's Send slot (MUT-1584) now works, and the customer page shows who the customer is.
 - `SendDocumentDrawer`: To (prefilled from the customer, LTR), the consent box only while no consent is on record for that address (`GET /v1/issuing/document-consents`), then `POST /v1/issued-documents/{id}/send` with one Idempotency-Key per attempt. A customer with no email is asked for it and it is saved (`saveToCustomer`). Failures: 409 consent (box shown), 502 "Not sent. Try again.", 429 too many; offline disables Send. Telemetry `document_sent { channel }` (contract 2.69.0).
