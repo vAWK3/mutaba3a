@@ -53,6 +53,11 @@ export interface ProfileEditFormProps {
   onLeftProfile: (profile: HostedProfile) => void;
   /** MUT-373: a leave or removal is in flight, so the drawer must not close (DR5). */
   onOwnersBusy: (busy: boolean) => void;
+  /**
+   * MUT-1657: `page` is the Details section of a profile's settings page. Its buttons sit under the form, and Owners and
+   * Sharing are sections of their own there, so neither shows here; there is no list to go back to.
+   */
+  place?: 'drawer' | 'page';
 }
 
 const valuesOf = (profile: HostedProfile): EditProfileValues => ({
@@ -64,7 +69,8 @@ const valuesOf = (profile: HostedProfile): EditProfileValues => ({
 
 const typeLabel = (type: ProfileType) => (type === 'BUSINESS' ? 'hosted.profiles.kind.business' : 'hosted.profiles.kind.personal');
 
-export function ProfileEditForm({ profile, footerSlot, onSaved, onLeave, onLeftProfile, onOwnersBusy }: ProfileEditFormProps) {
+export function ProfileEditForm({ profile, footerSlot, onSaved, onLeave, onLeftProfile, onOwnersBusy, place = 'drawer' }: ProfileEditFormProps) {
+  const onPage = place === 'page';
   const t = useT();
   const tp = useTp();
   const queryClient = useQueryClient();
@@ -183,10 +189,12 @@ export function ProfileEditForm({ profile, footerSlot, onSaved, onLeave, onLeftP
 
   return (
     <>
-      {footerSlot && createPortal(footer, footerSlot)}
-      <button type="button" className="hp-link-button hp-pane-back" onClick={() => onLeave(null)}>
-        {t('hosted.profiles.back')}
-      </button>
+      {!onPage && footerSlot && createPortal(footer, footerSlot)}
+      {!onPage && (
+        <button type="button" className="hp-link-button hp-pane-back" onClick={() => onLeave(null)}>
+          {t('hosted.profiles.back')}
+        </button>
+      )}
       {banner && (
         <ProfileBanner banner={banner}>
           {conflict && (
@@ -284,12 +292,13 @@ export function ProfileEditForm({ profile, footerSlot, onSaved, onLeave, onLeftP
         </form>
         </ReadOnlyFields>
       )}
+      {onPage && footer && <div className="hp-page-actions">{footer}</div>}
       {/* MUT-373 (DR1): form, then Owners, then firm features; both outside the form and gone while a type change confirms. */}
-      {step.kind !== 'confirm' && (
+      {!onPage && step.kind !== 'confirm' && (
         <ProfileOwnersSection profileId={profile.id} onLeft={onLeftProfile} onBusyChange={onOwnersBusy} onLeaveConfirmChange={setLeaveConfirmOpen} />
       )}
       {/* MUT-561: this profile's Sharing page (accountants, links), after who owns it */}
-      {step.kind !== 'confirm' && !leaveConfirmOpen && <SharingEntryRow profile={profile} place="manage" />}
+      {!onPage && step.kind !== 'confirm' && !leaveConfirmOpen && <SharingEntryRow profile={profile} place="manage" />}
       {/* MUT-300: outside the form, so asking for firm features never submits or dirties it */}
       {step.kind !== 'confirm' && !leaveConfirmOpen && !readOnly && <FirmRequestSection profileId={profile.id} />}
     </>

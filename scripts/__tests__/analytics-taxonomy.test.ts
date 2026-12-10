@@ -569,6 +569,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       help_topic_gap: ['portal', 'ios', 'android'],
       settings_opened: ['portal', 'ios', 'android'],
       setting_info_opened: ['portal', 'ios', 'android'],
+      profile_settings_opened: ['portal', 'ios', 'android'],
+      more_item_opened: ['portal', 'ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
       receipt_email_address_copied: ['portal', 'ios', 'android'],
       receipt_email_sender_added: ['portal', 'ios', 'android'],

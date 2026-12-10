@@ -1,0 +1,60 @@
+import type { HostedProfile, Me } from '../../api/client';
+import { ownersSectionVisible } from '../../data/profileRules';
+import { isSubmitter, maySeeFirmPage, maySeeMembers } from '../../data/roleAccess';
+import { detailsOpenable } from '../../data/taxIdentityRules';
+import { parseSetupStepSearch } from '../../components/setupHint';
+import { backOf, type ProfileSection } from '../../shell/youRoutes';
+import { employeesOpen, parseEmployeesSearch } from '../employees/employeeRules';
+import { parseSharingSearch, sharingOpen } from '../sharing/sharingRules';
+
+/**
+ * MUT-1657 (You area, ux §1.2 + R1): the rows of one profile's settings page, in order. Who and what it is, who can see
+ * it, then what it does: Details · Business details · Owners · Accountant · Invoicing · Employees · Categories · Firm ·
+ * Members. Firm is a work page, so its row leaves the settings page (`kind: 'firm'`). Pure: every role is a unit test.
+ *
+ * `invoicing` is the caller's answer (it needs the issuing setup and the invoice inbox, both queries); `writable` is the
+ * billing gate for this profile.
+ */
+export type ProfilePageRow = { kind: 'section'; id: ProfileSection } | { kind: 'firm' };
+
+export interface ProfileSectionGates {
+  local: boolean;
+  writable: boolean;
+  invoicing: boolean;
+}
+
+/** Personal (the built-in one or an owned Personal profile): Details and Categories only (AC 2). */
+const isPersonal = (profile: HostedProfile) => profile.isPersonalDefault || profile.type === 'PERSONAL';
+
+export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSectionGates): ProfilePageRow[] {
+  const rows: ProfilePageRow[] = [{ kind: 'section', id: 'details' }];
+  const section = (id: ProfileSection, shown: boolean) => shown && rows.push({ kind: 'section', id });
+  const personal = isPersonal(profile);
+  const owner = profile.owned === true;
+  section('business', !gates.local && !personal && detailsOpenable(me, profile));
+  section('owners', !gates.local && !personal && ownersSectionVisible(profile));
+  section('accountant', !personal && sharingOpen(me, profile, gates.local));
+  section('invoicing', !gates.local && !personal && owner && gates.invoicing);
+  section('employees', employeesOpen(me, profile, gates.local));
+  section('categories', owner && gates.writable && !isSubmitter(profile));
+  if (maySeeFirmPage(profile)) rows.push({ kind: 'firm' });
+  section('members', !gates.local && profile.managedInMalafat === true && maySeeMembers(profile));
+  return rows;
+}
+
+export function sectionIdsOf(rows: readonly ProfilePageRow[]): ProfileSection[] {
+  return rows.flatMap((row) => (row.kind === 'section' ? [row.id] : []));
+}
+
+/** The mark beside the profile's name, hidden when it only repeats the name (Personal named «شخصي», ux R10 #12). */
+export function markRepeatsName(name: string, markLabel: string): boolean {
+  return name.trim().toLocaleLowerCase() === markLabel.trim().toLocaleLowerCase();
+}
+
+/** The page's own search (TanStack carries every raw key, so the page parses again): `back`, the sections' drawer keys, `entry`. */
+export function parseProfilePageSearch(raw: Record<string, unknown>): ProfilePageSearchShape {
+  const back = backOf(raw.back);
+  const entry = raw.entry === 'chip' || raw.entry === 'gear' ? raw.entry : undefined;
+  return { ...parseSharingSearch(raw), ...parseEmployeesSearch(raw), ...parseSetupStepSearch(raw), ...(back ? { back } : {}), ...(entry ? { entry } : {}) };
+}
+export type ProfilePageSearchShape = ReturnType<typeof parseSharingSearch> & ReturnType<typeof parseEmployeesSearch> & ReturnType<typeof parseSetupStepSearch> & { back?: string; entry?: 'chip' | 'gear' };

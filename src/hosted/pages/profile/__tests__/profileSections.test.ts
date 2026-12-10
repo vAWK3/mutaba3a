@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import type { HostedProfile, Me } from '../../../api/client';
+import { markRepeatsName, profilePageRows, sectionIdsOf, type ProfileSectionGates } from '../profileSections';
+
+const ALL = ['client_identity', 'accountant_access', 'payroll'];
+
+function me(features: string[] = ALL): Me {
+  return { user: { id: 'u1', features }, clients: [], profiles: [] } as unknown as Me;
+}
+
+function profile(patch: Partial<HostedProfile> = {}): HostedProfile {
+  return { id: 'p1', name: 'Nal', type: 'BUSINESS', owned: true, isPersonalDefault: false, managedInMalafat: false, role: null, owners: [], ...patch } as unknown as HostedProfile;
+}
+
+const open: ProfileSectionGates = { local: false, writable: true, invoicing: true };
+const rows = (p: HostedProfile, gates = open, m = me()) => profilePageRows(m, p, gates).map((row) => (row.kind === 'section' ? row.id : 'firm'));
+
+describe('profilePageRows (MUT-1657, ux §1.2)', () => {
+  it('a business owner sees every section that applies, Owners third', () => {
+    const list = rows(profile());
+    expect(list).toEqual(['details', 'business', 'owners', 'accountant', 'invoicing', 'employees', 'categories']);
+    expect(list[2]).toBe('owners');
+  });
+
+  it('a Personal profile has Details and Categories only', () => {
+    expect(rows(profile({ type: 'PERSONAL' }))).toEqual(['details', 'categories']);
+    expect(rows(profile({ type: 'PERSONAL', isPersonalDefault: true }))).toEqual(['details', 'categories']);
+  });
+
+  it('a firm member (bookkeeper) gets Details and Firm', () => {
+    expect(rows(profile({ owned: false, role: 'BOOKKEEPER' }))).toEqual(['details', 'firm']);
+  });
+
+  it('a firm submitter gets Details only', () => {
+    expect(rows(profile({ owned: false, role: 'SUBMITTER' }))).toEqual(['details']);
+  });
+
+  it('a firm owner Malafat manages sees Firm and Members', () => {
+    const list = rows(profile({ role: 'OWNER', managedInMalafat: true }));
+    expect(list.slice(-2)).toEqual(['firm', 'members']);
+    expect(list).not.toContain('owners');
+  });
+
+  it('hides what the server does not offer', () => {
+    expect(rows(profile(), open, me([]))).toEqual(['details', 'owners', 'invoicing', 'categories']);
+    expect(rows(profile(), { ...open, invoicing: false })).not.toContain('invoicing');
+  });
+
+  it('signed out on this device: Details and Categories', () => {
+    expect(rows(profile({ type: 'PERSONAL', isPersonalDefault: true }), { ...open, local: true })).toEqual(['details', 'categories']);
+  });
+
+  it('a lapsed profile has no Categories row', () => {
+    expect(rows(profile(), { ...open, writable: false })).not.toContain('categories');
+  });
+
+  it('sectionIdsOf drops the Firm row', () => {
+    expect(sectionIdsOf(profilePageRows(me(), profile({ owned: false, role: 'OWNER' }), open))).toEqual(['details']);
+  });
+});
+
+describe('markRepeatsName', () => {
+  it('hides «شخصي» beside a profile named «شخصي»', () => {
+    expect(markRepeatsName('شخصي', 'شخصي')).toBe(true);
+    expect(markRepeatsName('Nal', 'Yours')).toBe(false);
+  });
+});

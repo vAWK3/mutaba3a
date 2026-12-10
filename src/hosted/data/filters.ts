@@ -535,6 +535,8 @@ export interface ProfileDrawerSearch {
   askFeature?: HelpFeature;
   askError?: string;
   askCategory?: SupportCategoryKey;
+  /** MUT-1657: a question that starts with its subject written (`?askSubject=owners`: Owners' «To add a partner, message us»). */
+  askSubject?: 'owners';
   /** MUT-1384: one of the person's support threads in its drawer (`?thread=<id>`), over any page; the mail's link lands here. */
   thread?: string;
   /**
@@ -556,7 +558,7 @@ export interface ProfileDrawerSearch {
   /** MUT-1106: the pilot-end mail (or WhatsApp link) that opened the portal, `?pilot_mail=<stage>`; counted once, never acted on. */
   pilot_mail?: 'd30' | 'd14' | 'd7' | 'd1' | 'end' | 'grace_over';
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'thread'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -651,6 +653,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     askGuide: guideId(raw.askGuide),
     askError: requestId(raw.askError),
     askCategory: SUPPORT_CATEGORY_KEYS.find((key) => key === raw.askCategory),
+    askSubject: raw.askSubject === 'owners' ? 'owners' : undefined,
     thread: id(raw.thread),
     step: raw.step === 'subscribe' || raw.step === 'welcome' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,
     billingPlan: raw.billingPlan === 'starter' || raw.billingPlan === 'solo' || raw.billingPlan === 'business' || raw.billingPlan === 'firm' ? raw.billingPlan : undefined,

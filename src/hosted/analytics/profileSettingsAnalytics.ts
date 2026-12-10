@@ -1,0 +1,12 @@
+import type { ProfileSection } from '../shell/youRoutes';
+import { trackPortal } from './portalAnalytics';
+
+/**
+ * MUT-1657 (contract 2.87.0): a profile's settings page opened on a section, and how it was reached. Never the profile's
+ * name or id. Leaves through `trackPortal`, so it reaches PostHog only for an opted-in person.
+ */
+export type ProfileSettingsEntry = 'chip' | 'gear' | 'deeplink';
+export type MoreItem = 'client_books' | 'reports' | 'exchange' | 'groups';
+
+export const trackProfileSettingsOpened = (section: ProfileSection, entry: ProfileSettingsEntry) => void trackPortal('profile_settings_opened', { section, entry });
+export const trackMoreItemOpened = (item: MoreItem) => void trackPortal('more_item_opened', { item });

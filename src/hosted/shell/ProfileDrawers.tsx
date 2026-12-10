@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Navigate, useNavigate, useSearch } from '@tanstack/react-router';
 import type { HostedProfile } from '../api/client';
 import { CATEGORIES_LIST, CATEGORIES_NEW, omitShellOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
 import { ProfileCreateDrawer } from '../components/ProfileCreateDrawer';
@@ -8,6 +8,7 @@ import { CategoriesDrawer } from '../components/CategoriesDrawer';
 import { BusinessDetailsDrawer } from '../components/BusinessDetailsDrawer';
 import { ScheduleDrawer } from '../components/ScheduleDrawer';
 import { usePersonWritable, useWritableFor } from '../session/me';
+import { profilePagePath, type ProfileSection } from './youRoutes';
 
 /**
  * The shell's profile drawers (MUT-183), on every page and on the empty state.
@@ -52,6 +53,9 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
   // MUT-361 (review R4): a `?newProfile` link opens nothing while the lapse gate holds every profile the person has.
   const mayCreate = usePersonWritable();
   if (state.newProfile && mayCreate) return <ProfileCreateDrawer active={active} onClose={drawers.close} />;
+  // MUT-1657 (ux R5): a profile's own things are sections of its settings page; their old drawer keys land there.
+  const moved = active ? movedToProfilePage(state) : null;
+  if (active && moved) return <Navigate to={profilePagePath(active.id, moved.profileId, moved.section)} replace />;
   if (state.businessDetails) return <BusinessDetailsDrawer profileId={state.businessDetails} onClose={drawers.close} />;
   if (state.schedule) return <ScheduleDrawer profileId={state.schedule} onClose={drawers.close} />;
   if (state.categories && active) {
@@ -69,6 +73,14 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
       />
     );
   }
+  return null;
+}
+
+/** MUT-1657: `?editProfile=<id>` → Details, `?schedule=<id>` → Accountant, `?businessDetails=<id>` → Business details. */
+export function movedToProfilePage(state: ProfileDrawerSearch): { profileId: string; section: ProfileSection } | null {
+  if (state.editProfile) return { profileId: state.editProfile, section: 'details' };
+  if (state.schedule) return { profileId: state.schedule, section: 'accountant' };
+  if (state.businessDetails) return { profileId: state.businessDetails, section: 'business' };
   return null;
 }
 

@@ -1547,7 +1547,6 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-owner-action { flex: none; min-height: 44px; padding-inline: var(--space-2); justify-self: start; }
 .hp-owner-confirm { margin-block: var(--space-2); }
 .hp-owner-add { margin: 0; }
-.hp-owner-address { color: var(--muted); user-select: all; }
 
 .hp-type-card-off { cursor: default; color: var(--muted); }
 /* MUT-373: the shared cue truncates with its full text in title (DR12); the cap hint sits under the count (DR2); the lost-access banner (DR3). */
@@ -3472,3 +3471,15 @@ div.hp-msg-row-main { cursor: default; }
 }
 .hp-you-row[aria-current="page"] { background: var(--accent-subtle); color: var(--on-accent-subtle); }
 .hp-settings-person { display: flex; align-items: center; gap: var(--space-3); }
+/* MUT-1657: one profile's settings page (the Settings grid): its header names the profile; the eyebrow names it over a section on a phone. */
+.hp-profile-page-back { align-self: flex-start; display: inline-flex; align-items: center; min-block-size: 44px; }
+.hp-profile-page-head { display: flex; align-items: center; gap: var(--space-3); }
+.hp-profile-page-head .hp-you-name { font-size: var(--text-title); font-weight: var(--weight-semibold); margin: 0; overflow-wrap: anywhere; }
+.hp-profile-page-offline { color: var(--text-secondary); margin-inline-start: var(--space-2); }
+.hp-profile-page-eyebrow { display: none; margin: 0; color: var(--text-secondary); font-size: var(--text-label); }
+.hp-page-actions { display: flex; justify-content: flex-end; gap: var(--space-3); margin-block: var(--space-4); }
+.hp-page-actions--start { justify-content: flex-start; }
+@media (max-width: 759px) {
+  .hp-profile-page[data-view="group"] .hp-profile-page-eyebrow { display: block; }
+  .hp-profile-page[data-view="group"] .hp-settings-pane-title { display: block; }
+}

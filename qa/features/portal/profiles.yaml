@@ -105,7 +105,6 @@ features:
     paths:
       - src/hosted/components/ProfileOwnersSection.tsx
       - src/hosted/data/profileRules.ts
-      - src/hosted/data/partnerMail.ts
       - src/hosted/data/firmRequestLine.ts
     steps:
       - Open the profile chip's sheet on a profile Basel created and shared with you

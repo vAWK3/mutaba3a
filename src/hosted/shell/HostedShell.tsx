@@ -30,7 +30,7 @@ import { ProfileSheet } from './ProfileSheet';
 import { useReviewInbox, useReviewWaiting } from '../data/reviewQueries';
 import { useTp } from '../../lib/i18n/plural';
 import { YouIsland } from './YouIsland';
-import { backOf, isYouPath, sectionOf } from './youRoutes';
+import { backOf, isProfilePagePath, isYouPath, sectionOf } from './youRoutes';
 
 /**
  * `HostedShell` (hosted-portal.md §7.1, MUT-426): no sidebar and no header bar. Three glass objects float over the
@@ -70,8 +70,9 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   // MUT-448: the Reports icon opens the Glance with the page it was pressed on, and a second press returns there
   const backParam = useLocation({ select: (location) => (location.search as Record<string, unknown>).back });
   const onGlance = pathname === GLANCE_PATH;
-  // MUT-1389: the profile chip is on a profile's pages and the Glance; never on the You pages (the person's) or the operator console
-  const chip = profile !== null && !isYouPath(pathname) && !pathname.startsWith('/operator');
+  // MUT-1389: the profile chip is on a profile's pages and the Glance; never on the You pages (the person's) or the operator console.
+  // MUT-1657: nor on a profile's settings page, which names its own profile (a chip there could name another one).
+  const chip = profile !== null && !isYouPath(pathname) && !isProfilePagePath(pathname) && !pathname.startsWith('/operator');
   // MUT-424 (E6): one map lights the destination, so /receivables lights Owed without being nested under it
   const lit = destinationOf(pathname);
   // MUT-1630: a dot on the Home pill while To review has items, on every page but Home and To review itself

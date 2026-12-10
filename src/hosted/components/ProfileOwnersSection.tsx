@@ -10,8 +10,7 @@ import { handoverOfferFor, inviteDay, inviteRefusal, ownersView, takeOverRefusal
 import { useAnswerHandover, useCancelHandover, useEndOwnerInvite, useInviteOwner, useRemoveProfileOwner, useRequestHandover, withOwnerRemoved } from '../data/profileQueries';
 import { ME_KEY, useMe } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
-import { mailtoFor } from '../data/partnerMail';
-import { SUPPORT_EMAIL } from '../terms';
+import { useSupportDrawers } from '../support/useSupportDrawers';
 import { ProfileBanner } from './ProfileBanner';
 import { mapOwnerError, type ProfileBanner as Banner } from './profileApiErrors';
 import { useToast } from './Toast';
@@ -59,6 +58,7 @@ export interface ProfileOwnersSectionProps {
 
 export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveConfirmChange }: ProfileOwnersSectionProps) {
   const t = useT();
+  const support = useSupportDrawers();
   const { language } = useLanguage();
   const ids = useId();
   const me = useMe();
@@ -278,7 +278,6 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
     }
   };
 
-  const mail = mailtoFor(profile.name, t);
   const handoverName = (receiver: ProfileOwner | null, fallback: string) => (receiver ? ownerLabel(receiver) : fallback);
 
   return (
@@ -564,15 +563,12 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
             {t('hosted.profiles.owners.leave')}
           </button>
         ))}
+      {/* MUT-1657 (ux §5.1, Basel mut-1298-1210202503): with invites off, adding a partner is a question to us, its subject written */}
       {!view.invitesOn && actions.canRemove && (
         <p className="form-hint hp-owner-add">
-          {t('hosted.profiles.owners.addPartnerLead')}{' '}
-          <a className="hp-link" href={mail}>
-            {t('hosted.profiles.owners.addPartnerLink')}
-          </a>{' '}
-          <bdi dir="ltr" className="hp-owner-address">
-            ({SUPPORT_EMAIL})
-          </bdi>
+          <button type="button" className="hp-link-button press" onClick={() => support.openAsk({ door: 'help', subject: 'owners' })}>
+            {t('hosted.profilePage.ownersAsk')}
+          </button>
         </p>
       )}
     </section>

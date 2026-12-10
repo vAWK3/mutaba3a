@@ -13,6 +13,33 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "profilePage": {
+      "sections": {
+        "details": "Details",
+        "business": "Business details",
+        "owners": "Owners",
+        "accountant": "Accountant",
+        "invoicing": "Invoicing",
+        "employees": "Employees",
+        "categories": "Categories",
+        "members": "Members",
+        "firm": "Firm"
+      },
+      "ownersCount": {
+        "one": "Only you",
+        "other": "{count} owners"
+      },
+      "back": "Back",
+      "managedByFirm": "Managed by the firm",
+      "gone": "This profile is no longer yours",
+      "offline": "Offline",
+      "editCategories": "Edit categories",
+      "settingsOf": "{name} settings",
+      "ownersAsk": "To add a partner, message us",
+      "askSubject": {
+        "owners": "Add an owner: "
+      }
+    },
     "settings": {
       "title": "Settings",
       "language": "Language",
@@ -1052,10 +1079,6 @@
         "title": "Owners",
         "you": "You",
         "creator": "Main owner",
-        "addPartnerLead": "To add a partner,",
-        "addPartnerLink": "write to us",
-        "mailSubject": "Add a partner to {profile}",
-        "mailBody": "Please add my partner to {profile}.\n\nTheir name:\nTheir email:",
         "remove": "Remove",
         "removeAria": "Remove {name}",
         "leave": "Leave",

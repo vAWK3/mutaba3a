@@ -11,11 +11,20 @@ import { useRhythmLabel, type RhythmKind } from './rhythmLabels';
  */
 export function ScheduleDrawer({ profileId, onClose }: { profileId: string; onClose: () => void }) {
   const t = useT();
+  return (
+    <Drawer title={t('hosted.rhythm.row')} onClose={onClose} closeLabel={t('common.close')}>
+      <ScheduleBody profileId={profileId} onSaved={onClose} />
+    </Drawer>
+  );
+}
+
+/** MUT-1657: the schedule's form, in this drawer and in the Accountant section of the profile's settings page. */
+export function ScheduleBody({ profileId, onSaved }: { profileId: string; onSaved?: () => void }) {
+  const t = useT();
   const label = useRhythmLabel();
   const status = usePeriodStatus(profileId, true);
   const save = useSetRhythm(profileId, 'portal_settings');
   return (
-    <Drawer title={t('hosted.rhythm.row')} onClose={onClose} closeLabel={t('common.close')}>
       <QueryView queries={[status]} data={status.data ?? undefined}>
         {(data) => {
           const rhythm = data.rhythm;
@@ -33,11 +42,10 @@ export function ScheduleDrawer({ profileId, onClose }: { profileId: string; onCl
               initial={{ kind: rhythm.kind, day: rhythm.recordsDueDay || 15 }}
               busy={save.isPending}
               failed={save.isError}
-              onSave={({ kind, day }) => save.mutate(kind === 'MONTHLY' || kind === 'BIMONTHLY' ? { kind, recordsDueDay: day } : { kind }, { onSuccess: onClose })}
+              onSave={({ kind, day }) => save.mutate(kind === 'MONTHLY' || kind === 'BIMONTHLY' ? { kind, recordsDueDay: day } : { kind }, { onSuccess: onSaved })}
             />
           );
         }}
       </QueryView>
-    </Drawer>
   );
 }

@@ -26,11 +26,12 @@ export function SupportDrawers({ state, signedOutAsk = false }: { state: Profile
   if (state.ask && (enabled || signedOutAsk)) {
     return (
       <AskDrawer
-        key={`${state.ask}|${state.askCategory ?? ''}`}
+        key={`${state.ask}|${state.askCategory ?? ''}|${state.askSubject ?? ''}`}
         door={state.ask}
         guideId={state.askGuide}
         feature={state.askFeature}
         errorRequestId={state.askError}
+        subject={state.askSubject}
         category={state.askCategory ?? (state.ask === 'guide' ? 'how_to' : undefined)}
         signedOut={!enabled}
         onClose={drawers.close}

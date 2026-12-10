@@ -37,7 +37,7 @@ export async function notifyOwnersAccepted(deps: AcceptedMailDeps, grant: Accoun
         vars: {
           accountantName: name,
           profileName: organization.name,
-          link: `${origin}/p/${organization.id}/you/sharing`,
+          link: `${origin}/p/${organization.id}/profiles/${organization.id}/accountant`,
           offLink: `${origin}/mail-off?mail=accountant-notices#${mailOffToken(deps.pepper, owner.id)}`,
         },
         headers: unsubscribeHeaders(origin, 'accountant-notices', deps.pepper, owner.id),
