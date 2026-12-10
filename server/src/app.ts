@@ -209,6 +209,7 @@ import { invoiceCopiesRoutes } from './routes/invoice-copies.js';
 import { invoiceCopiesUpkeep, type InvoiceCopiesDeps } from './email/inbound/invoice-copies.js';
 import { needsReceiptRoutes } from './routes/needs-receipt.js';
 import { BOOKS_CHECK_ENDPOINTS, booksCheckRoutes } from './routes/books-check.js';
+import { REVIEW_ENDPOINTS } from './routes/review.js';
 import { booksCheckJobRoutes } from './routes/books-check-job.js';
 import { afterReceiptSettled, BOOKS_CHECK_JOB_PATH, runBatchJob, sweepBatches, type BooksCheckBatchDeps } from './books-check/batch.js';
 import { InlineDispatcher, type ReadDispatcher } from './receipts/reading/dispatcher.js';
@@ -530,6 +531,8 @@ export interface AppDependencies {
   documentSend?: boolean;
   /** MUT-1435: the budget of document sends per profile (tests); default 60 an hour. */
   documentSendLimiter?: RateLimiter;
+  /** MUT-1489 (REVIEW_INBOX): `/v1/review*` and `review_inbox` in /v1/me features. Absent = off: the routes answer 404 before auth. */
+  reviewInbox?: boolean;
   /**
    * MUT-1606 (BUSINESS_DETAILS, ADR-488): the business's printed receiving account and "customers pay by transfer":
    * `business_details` in /v1/me features. Absent = off: the new fields are refused (422 FEATURE_OFF) and never returned.
@@ -737,7 +740,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.347.0-mut1435';
+export const API_VERSION = '1.348.0-mut1435';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -759,7 +762,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const invoiceInboxOn = Boolean(deps.invoiceInbox && deps.receiptReading && deps.attachments);
   const invoiceCopiesOn = invoiceInboxOn && (deps.invoiceCopies ?? false);
   const scanOn = deps.attachmentScan ?? false;
-  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, businessDetails: deps.businessDetails ?? false, accountantPlan, partnerProgram: partnerProgram.on });
+  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, accountantPlan, partnerProgram: partnerProgram.on });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const supportEvents = deps.supportEvents ?? loggedSupportEvents(deps.logger);
@@ -888,6 +891,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: CLIENT_TAX_IDENTITY_ENDPOINTS, on: Boolean(deps.clientIdentity), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1060: the books check.
     { endpoints: BOOKS_CHECK_ENDPOINTS, on: Boolean(deps.booksCheck), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1489: To review (REVIEW_INBOX).
+    { endpoints: REVIEW_ENDPOINTS, on: deps.reviewInbox ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: SHARE_LINK_ENDPOINTS, on: deps.shareLinks ?? false, refusal: shareLinkUnavailable },
     { endpoints: PERIOD_DOWNLOAD_ENDPOINTS, on: periodDownloads, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-593 (ADR-254 D10): Connected apps and the operator's per-firm switch.
@@ -1125,6 +1130,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     issuedElsewhereLinks: Boolean(deps.invoiceInbox && deps.receiptReading && deps.attachments),
     // MUT-1435: the mailer, the pepper that signs links and where they point; sending itself is dark behind DOCUMENT_SEND.
     documentSend: { enabled: deps.documentSend ?? false, mailer, pepper: sessions.pepper, linkOrigin: sessions.portalOrigin ?? null, limiter: deps.documentSendLimiter ?? new SlidingWindowRateLimiter(DOCUMENT_SEND_POLICY.perProfilePerHour, 3_600_000) },
+    // MUT-1489: the sources To review can reach on this deployment.
+    review: { receipts: deps.receiptsLibrary ?? false, statements: Boolean(deps.bankStatements && deps.receiptReading && deps.attachments), invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off' },
     // MUT-571/572: hosted only, like the PDF.
     taxAuthority: deps.taxAuthority ? { ...deps.taxAuthority, store, alerts: securityAlerts } : null,
     manualAllocationUrl: deps.manualAllocationUrl ?? null,

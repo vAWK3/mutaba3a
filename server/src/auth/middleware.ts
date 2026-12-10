@@ -147,6 +147,8 @@ export type AppEnv = {
     documentActions: boolean;
     /** MUT-1435 (DOCUMENT_SEND): /v1/me names `document_send` in features. */
     documentSend: boolean;
+    /** MUT-1489 (app-shell.ts, from REVIEW_INBOX): /v1/me names `review_inbox` in features. */
+    reviewInbox: boolean;
     /**
      * MUT-1606 (app-shell.ts, from BUSINESS_DETAILS, ADR-488): /v1/me names `business_details`; payment accounts and
      * profiles take and return the transfer details and the transfer answer. Off, those fields are refused (422 FEATURE_OFF) and absent.

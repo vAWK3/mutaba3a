@@ -22,7 +22,7 @@ import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type Paper
  * setup: the letterhead at full size, its numbered regions the five steps, the current step's fields beside it. Each
  * step saves on its own; the progress is the server's (GET /v1/issuing/setup), which also decides whether issuing is
  * open. A profile without issuing (the owner's feature off, signed out) has no such page: back to Profiles.
- * MUT-1296: a Business profile's page opens on «We issue invoices in another system». While it is on, the intro and
+ * MUT-1296: a Business profile's page opens on «I issue my invoices in another program». While it is on, the intro and
  * the letterhead steps go; the uniform file stays once business details exist. Without issuing but with the invoice
  * inbox, the page is that switch alone; with neither, back to Profiles.
  */

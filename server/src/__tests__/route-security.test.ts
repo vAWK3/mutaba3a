@@ -128,6 +128,8 @@ const INCOME_INVOICE_OPERATIONS = [
   'PUT /v1/invoice-copies/enabled',
   'POST /v1/invoice-copies/replace',
   'GET /v1/invoice-copies/emails',
+  // MUT-1489: To review's list and count.
+  'GET /v1/review', 'GET /v1/review/counts',
 ];
 
 /** MUT-1456 (ADR-475): bring back, delete and entries are a person's; PATCH and archive stay open to the key too. */
@@ -188,6 +190,11 @@ const ISSUING_OPERATIONS = [
   'POST /v1/issuing/uniform-file/transmissions',
   'GET /v1/issuing/uniform-file/transmissions',
   'POST /v1/issuing/uniform-file/transmissions/{id}/refresh',
+  // MUT-1184: digital-document consent per customer.
+  'GET /v1/issuing/document-consents',
+  'POST /v1/issuing/document-consents',
+  // MUT-1607: a per-document due date suggestion.
+  'GET /v1/issuing/due-suggestion',
   'POST /v1/issued-documents/preview',
   'POST /v1/issued-documents',
   'GET /v1/issued-documents',
@@ -195,10 +202,8 @@ const ISSUING_OPERATIONS = [
   // MUT-640: the PDF.
   'GET /v1/issued-documents/{documentId}/pdf',
   'POST /v1/issued-documents/{documentId}/pdf',
-  // MUT-1435: send to a customer by email. MUT-1184: the digital-document consent log.
+  // MUT-1435: send to a customer by email.
   'POST /v1/issued-documents/{documentId}/send',
-  'GET /v1/issuing/document-consents',
-  'POST /v1/issuing/document-consents',
   'POST /v1/issued-documents/preview/pdf',
   // MUT-662: cancelling a payment request (owner only).
   'POST /v1/issued-documents/{documentId}/cancel',
@@ -807,6 +812,8 @@ beforeAll(async () => {
     clientIdentity: { vault: profileIdVault('route-security-profile-key-32-characters!', 'route-security-pepper-32-characters-long') },
     // MUT-1060: the books check, so its doors are tested like the rest.
     booksCheck: { fx: null },
+    // MUT-1489: To review's two reads.
+    reviewInbox: true,
     partnerProgram: { on: true, attributeProvisioned: true, attributePilot: true },
     // MUT-1072/1073: receipts by email on, so its routes answer their auth refusals rather than the dark-launch 404.
     emailReceipts: { on: true, allPaid: true },

@@ -46,6 +46,8 @@ export interface ApiShellDependencies {
   documentActions?: boolean;
   /** MUT-1435 (DOCUMENT_SEND): whether /v1/me names `document_send` in features. Absent = off. */
   documentSend?: boolean;
+  /** MUT-1489 (REVIEW_INBOX): whether /v1/me names `review_inbox` in features. Absent = off (the portal's local mode). */
+  reviewInbox?: boolean;
   /** MUT-1606 (BUSINESS_DETAILS, ADR-488): the printed account's transfer details and the transfer answer. Absent = off. */
   businessDetails?: boolean;
   /** MUT-565 (ACCOUNTANT_PLAN): the client-books cap. Absent = off, no cap. */
@@ -123,6 +125,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('projectsV2', deps.projectsV2 ?? false);
     c.set('documentActions', deps.documentActions ?? false);
     c.set('documentSend', deps.documentSend ?? false);
+    c.set('reviewInbox', deps.reviewInbox ?? false);
     c.set('businessDetails', deps.businessDetails ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);
     // MUT-447 (review): a handled failure inside a partial answer is logged and reported like an unhandled one, so it

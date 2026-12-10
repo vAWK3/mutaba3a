@@ -731,6 +731,8 @@ variable "document_actions" {
 
 variable "document_send" {
   description = "MUT-1435 (epic MUT-1400): sets DOCUMENT_SEND=true: POST /v1/issued-documents/{id}/send answers (a link to the PDF, by email, covered by the customer's digital-document consent) and `document_send` is in /v1/me features, so the portal and the phone show Send. Off: the route answers 404."
+variable "review_inbox" {
+  description = "MUT-1489 (epic MUT-1402): sets REVIEW_INBOX=true: GET /v1/review and /v1/review/counts (one list and one count of everything waiting before the books, money in and out) and `review_inbox` in /v1/me features. No migration. false (default) = those routes answer 404 before auth. Turn on after QA of the portal and phone To review tickets (MUT-1491, MUT-1492)."
   type        = bool
   default     = false
 }

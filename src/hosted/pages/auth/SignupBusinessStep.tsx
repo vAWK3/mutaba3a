@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Input';
@@ -9,14 +10,23 @@ import { countryOptions } from '../../data/countries';
 import { DEFAULT_HOSTED_CURRENCY, HOSTED_CURRENCIES, type HostedCurrency } from '../../format/currencies';
 import { browserTimezone } from '../../format/timezones';
 import { ErrorIcon } from '../../../components/icons/generated';
-import { RowGroup, RowSwitch } from '../../components/YouRows';
+import { RowGroup } from '../../components/YouRows';
+import { ElsewhereSwitchRow } from '../../components/ElsewhereSwitchRow';
+import { TransferQuestion } from '../../components/TransferQuestion';
+import { trackPortal } from '../../analytics/portalAnalytics';
+import { businessDetailsOn } from '../../data/transferRules';
+import { useTransferDraft } from '../../data/useTransferDraft';
+import { ME_KEY, useMeOrNull } from '../../session/me';
+import type { Me } from '../../api/client';
 import { businessFieldErrors, type BusinessFieldError, type BusinessForm, EMPTY_BUSINESS_FORM } from './signupBusiness';
 
 /**
  * MUT-788, screen 4: "Your business". One screen: the name, the currency (ILS by default) and the full business address
  * (line, city, optional postal code, country). Continue creates the business profile beside the personal one the signup
  * made, and hands it to the page, which opens its Home with the Get started card.
- * MUT-1296: one switch under the country, «We issue invoices in another system»; sent only when on.
+ * MUT-1296: one switch under the country, «I issue my invoices in another program»; sent only when on. MUT-1578: its (i), and,
+ * while BUSINESS_DETAILS is on and the switch is off, a second card, «Do customers pay you by transfer?» (Yes opens the
+ * account's fields, No, or Later); Continue on Your business only moves to it, and the one create carries the answer.
  */
 export function SignupBusinessStep({ onCreated }: { onCreated: (profile: HostedProfile) => void }) {
   const t = useT();
@@ -29,6 +39,10 @@ export function SignupBusinessStep({ onCreated }: { onCreated: (profile: HostedP
   const [errors, setErrors] = useState<Partial<Record<BusinessFieldError, true>>>({});
   const [failed, setFailed] = useState(false);
   const pending = createProfile.isPending;
+  const queryClient = useQueryClient();
+  const detailsOn = businessDetailsOn(useMeOrNull() ?? queryClient.getQueryData<Me>(ME_KEY));
+  const [stage, setStage] = useState<'business' | 'transfer'>('business');
+  const draft = useTransferDraft();
 
   const set = <K extends keyof BusinessForm>(key: K, value: BusinessForm[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -42,6 +56,16 @@ export function SignupBusinessStep({ onCreated }: { onCreated: (profile: HostedP
       setErrors(Object.fromEntries(problems.map((key) => [key, true])));
       return;
     }
+    if (detailsOn && !form.issuesElsewhere && stage === 'business') {
+      setStage('transfer');
+      return;
+    }
+    await create(draft.extra());
+  }
+
+  /** The one create. `extra` null = the Yes has fields that don't pass: nothing is sent. */
+  async function create(extra: ReturnType<typeof draft.extra>, later = false) {
+    if (extra === null) return;
     setFailed(false);
     const body: CreateProfileRequest = {
       name: form.name.trim(),
@@ -50,17 +74,45 @@ export function SignupBusinessStep({ onCreated }: { onCreated: (profile: HostedP
       timezone: zone,
       address: { line1: form.line1.trim(), city: form.city.trim(), country: form.country, ...(form.postalCode.trim() ? { postalCode: form.postalCode.trim() } : {}) },
       ...(form.issuesElsewhere ? { issuesInvoicesElsewhere: true } : {}),
+      ...extra,
     };
     try {
       const profile = await createProfile.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
       attempt.succeeded();
+      if (stage === 'transfer') void trackPortal('business_details_answered', { pays_by_transfer: later ? 'later' : (draft.answer ?? 'later'), source: 'signup' });
       onCreated(profile);
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      if (!draft.refused(error)) setFailed(true);
     }
   }
 
+  const onTransferSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (draft.answer === null) return;
+    void create(draft.extra());
+  };
+
   const err = (key: BusinessFieldError) => (errors[key] ? <p className="hp-field-error">{t(`hosted.signup.business.errors.${key}`)}</p> : null);
+
+  if (stage === 'transfer') {
+    return (
+      <form className="hp-card hp-signin-card hp-signup-business" noValidate onSubmit={onTransferSubmit}>
+        {failed && (
+          <div className="hp-banner hp-banner-error" role="alert">
+            <ErrorIcon className="hp-banner-icon" />
+            <span>{t('hosted.businessDetails.saveFailed')}</span>
+          </div>
+        )}
+        <TransferQuestion headingTag="h1" answer={draft.answer} onAnswer={(next) => draft.choose(next, form.name.trim())} form={draft.form} onForm={draft.patch} disabled={pending} showErrors={draft.showErrors} serverField={draft.serverField} />
+        <Button type="submit" variant="primary" disabled={pending || draft.answer === null} className="hp-block">
+          {t('hosted.signup.business.continue')}
+        </Button>
+        <button type="button" className="hp-link-button hp-block-link" disabled={pending} onClick={() => void create({}, true)}>
+          {t('hosted.businessDetails.later')}
+        </button>
+      </form>
+    );
+  }
 
   return (
     <form className="hp-card hp-signin-card hp-signup-business" noValidate onSubmit={onSubmit}>
@@ -113,7 +165,7 @@ export function SignupBusinessStep({ onCreated }: { onCreated: (profile: HostedP
         {err('country')}
       </div>
       <RowGroup>
-        <RowSwitch label={t('hosted.invoicing.elsewhere.toggle')} on={form.issuesElsewhere} inert={pending} onToggle={() => setForm((current) => ({ ...current, issuesElsewhere: !current.issuesElsewhere }))} />
+        <ElsewhereSwitchRow source="signup" on={form.issuesElsewhere} inert={pending} onToggle={() => setForm((current) => ({ ...current, issuesElsewhere: !current.issuesElsewhere }))} />
       </RowGroup>
       <Button type="submit" variant="primary" disabled={pending} className="hp-block">
         {t('hosted.signup.business.continue')}

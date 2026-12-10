@@ -1,4 +1,4 @@
-import type { IncomeInvoiceDocType, IncomeInvoiceRecord, JsonObject } from '../repositories/ports.js';
+import type { IncomeInvoiceDirectionCounts, IncomeInvoiceDocType, IncomeInvoiceRecord, JsonObject } from '../repositories/ports.js';
 import type { IssuedInvoiceReading } from './reading/types.js';
 
 /**
@@ -87,7 +87,7 @@ export function rateUnusualOf(record: Pick<IncomeInvoiceRecord, 'read'>): boolea
 }
 
 /** The document types a walk-in sale arrives as: a receipt, an invoice-receipt, or the day's Z report. */
-const WALK_IN_TYPES: ReadonlySet<KnownDocType> = new Set(['RECEIPT', 'INVOICE_RECEIPT', 'DAILY_SUMMARY']);
+export const WALK_IN_TYPES: ReadonlySet<KnownDocType> = new Set(['RECEIPT', 'INVOICE_RECEIPT', 'DAILY_SUMMARY']);
 
 /**
  * MUT-507 (plan: Daily totals): the key `daily:<date>:<currency>` of a To-review walk-in sale (no billed-to name or
@@ -128,3 +128,22 @@ export function dailyGroupTotals(items: readonly IncomeInvoiceRecord[], keys: Re
   }
   return [...groups.values()].sort((a, b) => (a.key < b.key ? -1 : 1)).map(({ sum, ...group }) => ({ ...group, totalMinor: sum.toString() }));
 }
+
+/** A supplier's bill the reader flagged is money out; any other read copy is money in; an unread one lacks its direction. */
+export function invoiceDirectionOf(r: Pick<IncomeInvoiceRecord, 'billToYou' | 'docType' | 'read' | 'edited'>): 'IN' | 'OUT' | 'UNKNOWN' {
+  if (r.billToYou) return 'OUT';
+  return effectiveFieldsOf(r).docType ? 'IN' : 'UNKNOWN';
+}
+
+/** Counts To-review copies by direction, from the same rule the rows use. The stores' `directionCounts` run it over three columns. */
+export function directionCountsOf(rows: ReadonlyArray<Pick<IncomeInvoiceRecord, 'billToYou' | 'docType' | 'read' | 'edited'>>): IncomeInvoiceDirectionCounts {
+  const counts = { out: 0, in: 0, unknown: 0 };
+  for (const r of rows) {
+    const direction = invoiceDirectionOf(r);
+    if (direction === 'OUT') counts.out += 1;
+    else if (direction === 'IN') counts.in += 1;
+    else counts.unknown += 1;
+  }
+  return counts;
+}
+

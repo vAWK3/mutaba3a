@@ -56,7 +56,7 @@ const copies = async (store: MemoryLedgerStore, w: World) => (await store.issuin
 
 describe('send an issued document by email (MUT-1435)', () => {
   it('sends the link once: copy recorded, mail with reply-to, no attachment, no amount in the subject', async () => {
-    const { h, store, flaky, mails } = sendHarness();
+    const { h, store, mails } = sendHarness();
     const w = await invoicing(h);
     await consentFor(h, w, 'dana@example.com');
     const res = await send(h, w, { to: 'Dana@Example.com' });
@@ -83,7 +83,7 @@ describe('send an issued document by email (MUT-1435)', () => {
   });
 
   it('without consent: 409 DIGITAL_CONSENT_REQUIRED, nothing recorded or sent; an inline consent covers it', async () => {
-    const { h, store, flaky, mails } = sendHarness();
+    const { h, store, mails } = sendHarness();
     const w = await invoicing(h);
     const refused = await send(h, w, { to: 'dana@example.com' });
     expect(refused.status).toBe(409);
@@ -159,7 +159,7 @@ describe('send an issued document by email (MUT-1435)', () => {
   });
 
   it('delivery events: delivered, then a bounce wins; the document reads Bounced, not Sent', async () => {
-    const { h, store, flaky, mails } = sendHarness();
+    const { h, store, mails } = sendHarness();
     const w = await invoicing(h);
     await consentFor(h, w, 'dana@example.com');
     await send(h, w, { to: 'dana@example.com' });

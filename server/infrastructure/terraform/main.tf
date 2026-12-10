@@ -988,6 +988,9 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-1435 (epic MUT-1400): send an issued document to a customer by email; off = the send route answers 404 and /v1/me does not name document_send.
         dynamic "env" {
           for_each = var.document_send ? { DOCUMENT_SEND = "true" } : {}
+        # MUT-1489 (epic MUT-1402): To review, one list and one count over every intake source; off = /v1/review* answers 404 and /v1/me does not name review_inbox.
+        dynamic "env" {
+          for_each = var.review_inbox ? { REVIEW_INBOX = "true" } : {}
           content {
             name  = env.key
             value = env.value

@@ -191,7 +191,7 @@ features:
       - src/hosted/pages/home/InvoicesToReviewGroup.tsx
       - src/hosted/pages/home/HomeTodo.tsx
     steps:
-      - With the inbox granted and «We issue invoices in another system» on, open Home
+      - With the inbox granted and «I issue my invoices in another program» on, open Home
       - Choose Income in the sections
     expect:
       - Home shows «Invoices to review» with the inbox's count, no amounts, and its link opens Income › Invoices

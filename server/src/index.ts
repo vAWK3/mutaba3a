@@ -381,6 +381,8 @@ const app = createApp({
   documentActions: config.DOCUMENT_ACTIONS,
   // MUT-1435 (epic MUT-1400): sending an issued document to a customer by email, dark unless DOCUMENT_SEND.
   documentSend: config.DOCUMENT_SEND,
+  // MUT-1489 (epic MUT-1402): To review's routes and its feature name, dark unless REVIEW_INBOX.
+  reviewInbox: config.REVIEW_INBOX,
   // MUT-1606 (ADR-488): the business's transfer details and answer, dark unless BUSINESS_DETAILS.
   businessDetails: config.BUSINESS_DETAILS,
   // MUT-1244 (ADR-471): AI drafts for staff, dark unless SUPPORT_AI_DRAFTS_ENABLED.

@@ -13,6 +13,13 @@ paths:
   - src/hosted/pages/auth/SignupScanTour.tsx
   - src/hosted/pages/auth/signupPath.ts
   - src/hosted/pages/auth/signupBusiness.ts
+  - src/hosted/components/ElsewhereSwitchRow.tsx
+  - src/hosted/components/InfoToggleHint.tsx
+  - src/hosted/components/TransferQuestion.tsx
+  - src/hosted/components/TransferDetailsFields.tsx
+  - src/hosted/components/Unfold.tsx
+  - src/hosted/data/transferRules.ts
+  - src/hosted/data/useTransferDraft.ts
   - src/hosted/components/AddClientDrawer.tsx
   - src/components/icons/generated/Choice*
   - server/src/get-started/steps.ts
@@ -44,7 +51,7 @@ features:
       - Home opens on the new business profile with the "Get started" card and its two items
       - /v1/me says the account has the business role and not the accountant role
   - id: signup-issues-elsewhere
-    title: On the business screen a person turns on «We issue invoices in another system»; the new business starts with it on (MUT-1296)
+    title: On the business screen a person turns on «I issue my invoices in another program»; the new business starts with it on (MUT-1296)
     tier: secondary
     tickets: [MUT-1296]
     paths:
@@ -54,11 +61,73 @@ features:
       - server/src/routes/profiles.ts
     steps:
       - Open the signup mail's link, press "For a business", set a password and skip the passkey
-      - Fill the business screen, turn on «We issue invoices in another system» and press Continue
+      - Fill the business screen, turn on «I issue my invoices in another program» and press Continue
     expect:
       - The switch is off until turned on
       - Home opens on the new business and has no To issue group
       - /v1/me says the new business has issuesInvoicesElsewhere true
+  - id: signup-issues-elsewhere-info
+    title: The (i) beside «I issue my invoices in another program» opens one line and closes it (MUT-1578)
+    tier: secondary
+    tickets: [MUT-1578]
+    paths:
+      - src/hosted/pages/auth/SignupBusinessStep.tsx
+    steps:
+      - Sign up a business and reach Your business
+      - Tap the (i) beside «I issue my invoices in another program»
+      - Tap it again
+    expect:
+      - The line shows, then hides
+      - The switch is unchanged
+  - id: signup-transfer-yes
+    title: Yes on «Do customers pay you by transfer?» saves the printed account with the new business (MUT-1578)
+    tier: secondary
+    tickets: [MUT-1578]
+    paths:
+      - src/hosted/pages/auth/SignupBusinessStep.tsx
+      - server/src/payment-accounts/transfer.ts
+    steps:
+      - Sign up a business and press Continue on Your business
+      - Answer Yes, pick Hapoalim 12, branch 532, account 284417 and press Continue
+      - Open Business details
+    expect:
+      - The account shows in full with "Prints on invoices"
+      - The holder was prefilled with the business name
+  - id: signup-transfer-no
+    title: No on the transfer question continues at once (MUT-1578)
+    tier: secondary
+    tickets: [MUT-1578]
+    paths:
+      - src/hosted/pages/auth/SignupBusinessStep.tsx
+    steps:
+      - Sign up a business and press Continue on Your business
+      - Answer No and press Continue
+    expect:
+      - Home opens
+      - The answer is saved as No and no account exists
+  - id: signup-transfer-later
+    title: Later on the transfer question opens Home with nothing saved (MUT-1578)
+    tier: secondary
+    tickets: [MUT-1578]
+    paths:
+      - src/hosted/pages/auth/SignupBusinessStep.tsx
+    steps:
+      - Sign up a business and press Continue on Your business
+      - Press Later
+    expect:
+      - Home opens
+      - The answer is unanswered and no account exists
+  - id: signup-elsewhere-skips-transfer
+    title: A business that issues elsewhere is not asked the transfer question (MUT-1578)
+    tier: secondary
+    tickets: [MUT-1578]
+    paths:
+      - src/hosted/pages/auth/SignupBusinessStep.tsx
+    steps:
+      - Turn «I issue my invoices in another program» on and press Continue
+    expect:
+      - No transfer question shows
+      - Home opens
   - id: signup-private-path
     title: A person chooses "For my own expenses" and walks the three receipt screens to capture
     tier: secondary
