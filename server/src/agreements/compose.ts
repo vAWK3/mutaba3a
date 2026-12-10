@@ -108,11 +108,12 @@ export function scheduleErrorToApi(error: ScheduleError): ApiError {
 export function toInstallmentSpecs(
   raw: ReadonlyArray<{ label: string; amount?: string | undefined; percentBasisPoints?: number | undefined; vatTreatment?: VatTreatment | undefined; trigger: { type: 'IMMEDIATE' | 'DATE' | 'MANUAL'; date?: string | undefined }; paymentTerms?: PaymentTerms | undefined; dueDate?: string | undefined }>,
   currency: Currency,
+  today: IsoDate,
 ): InstallmentSpec[] {
   return raw.map((r, i) => {
     if (r.trigger.type === 'DATE' && !r.trigger.date) throw validationError('TRIGGER_DATE_REQUIRED', `installments[${i}].trigger.date is required for a DATE trigger`, { position: i + 1 });
-    if (r.trigger.date) assertIsoDate(r.trigger.date, `installments[${i}].trigger.date`);
-    if (r.dueDate) assertIsoDate(r.dueDate, `installments[${i}].dueDate`);
+    if (r.trigger.date) boundedDate(r.trigger.date, today, `installments[${i}].trigger.date`);
+    if (r.dueDate) boundedDate(r.dueDate, today, `installments[${i}].dueDate`);
     return {
       label: r.label,
       amount: r.amount === undefined ? undefined : parseAmount(r.amount, currency, `installments[${i}].amount`),
@@ -179,6 +180,18 @@ export function assertNotAbsurdDate(date: IsoDate, today: IsoDate, field: string
 /** MUT-227: a money date earlier than `today` − DAYS_IN_PAST_LIMIT is refused; the floor day itself is accepted. */
 export function assertNotTooOld(date: IsoDate, today: IsoDate, field: string): void {
   if (compareIsoDates(date, addDays(today, -DAYS_IN_PAST_LIMIT)) < 0) throw validationError('DATE_INVALID', `${field} is more than ten years ago`, { field, bound: 'past' satisfies DateBound });
+}
+
+/**
+ * MUT-232 (ADR-086): a date that is neither a received money date nor an Owed's own (a credit's effective date on an API
+ * key, an installment's trigger or due date) is a valid date within ten years either way of today. Scheduling ahead and
+ * back-dating are both allowed, a typo (0001-01-01, 2006 for 2026) is 422 DATE_INVALID with details.bound.
+ */
+export function boundedDate(raw: string, today: IsoDate, field: string): IsoDate {
+  const date = assertIsoDate(raw, field);
+  assertNotAbsurdDate(date, today, field);
+  assertNotTooOld(date, today, field);
+  return date;
 }
 
 export type { PricingBasis };

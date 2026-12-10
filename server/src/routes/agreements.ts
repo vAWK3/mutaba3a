@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { actorOf, lazyPostingOf, postingActorOf, requireScope, writeActorOf, type AppEnv } from '../auth/middleware.js';
 import {
   assertIsoDate,
+  boundedDate,
   installmentDueDate,
   installmentView,
   parseAmount,
@@ -193,6 +194,7 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (plan.newInstallmentAmountMinor !== null && body.newInstallment) {
         const spec = body.newInstallment;
         if (spec.trigger.type === 'DATE' && !spec.trigger.date) throw validationError('TRIGGER_DATE_REQUIRED', 'newInstallment.trigger.date is required for a DATE trigger');
+        if (spec.trigger.date) boundedDate(spec.trigger.date, today, 'newInstallment.trigger.date');
         const treatment = spec.vatTreatment ?? agreement.vatTreatment;
         const vat = computeVat({ amountMinor: plan.newInstallmentAmountMinor, pricingBasis: agreement.pricingBasis, treatment, rateBasisPoints: agreement.vatRateBasisPoints });
         newInstallments.push({
