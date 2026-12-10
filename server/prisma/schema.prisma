@@ -3319,6 +3319,12 @@ model IssuerDetails {
   defaultDocumentsPreference DocumentsPreference @default(ON_PAYMENT)
   /// MUT-1621: after issuing, clients offer the Send drawer (off by default; exposed only with DOCUMENT_SEND).
   offerSendAfterIssue        Boolean             @default(false)
+  /// MUT-1633 (ADR-495): a key in issuing/types ACCENTS; null = the style's default (or blue while `ink` is BLUE).
+  accent                     String?             @db.VarChar(16)
+  /// MUT-1633: print a line to sign by hand at the end of each document.
+  signLine                   Boolean             @default(false)
+  /// MUT-1633: printed under the signature image.
+  signerName                 String?
   version                    Int                 @default(1)
   createdAt                  DateTime            @default(now())
   updatedAt                  DateTime            @updatedAt
@@ -3331,6 +3337,10 @@ model IssuingSetup {
   organizationId      String    @id @db.Uuid
   /// The current logo (issuer_logos.id); issued documents keep the id they were issued with.
   logoId              String?   @db.Uuid
+  /// MUT-1633: the current signature image (issuer_sign_images.id, kind signature); issued documents keep theirs.
+  signatureId         String?   @db.Uuid
+  /// MUT-1633: the current stamp image (issuer_sign_images.id, kind stamp); issued documents keep theirs.
+  stampId             String?   @db.Uuid
   numberingAnsweredAt DateTime?
   introSeenAt         DateTime?
   defaultsSavedAt     DateTime?
@@ -3391,6 +3401,23 @@ model IssuerLogo {
 
   @@index([organizationId])
   @@map("issuer_logos")
+}
+
+/// MUT-1633: every signature and stamp image a profile uploaded, never changed or removed (like issuer_logos), so an
+/// issued document always prints its own.
+model IssuerSignImage {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  /// signature | stamp: an id of one kind is never read as the other.
+  kind           String   @db.VarChar(16)
+  /// image/png | image/jpeg, from the file's own bytes.
+  contentType    String   @db.VarChar(10)
+  bytes          Bytes
+  sha256         String   @db.VarChar(64)
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("issuer_sign_images")
 }
 
 /// Next number per profile and document type, never per year. `start` is the first number (D3), kept for the gap report.

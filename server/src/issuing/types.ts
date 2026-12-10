@@ -21,8 +21,59 @@ export type DealerType = (typeof DEALER_TYPES)[number];
 export const DOCUMENT_STYLES = ['PROFESSIONAL', 'MODERN', 'MINIMAL'] as const;
 export type DocumentStyle = (typeof DOCUMENT_STYLES)[number];
 
-/** MUT-640: the only print colours. */
+/** MUT-640: the print colours before MUT-1611; kept for older phone builds, which still send `ink`. */
 export const INK_COLOURS = ['BLACK', 'BLUE'] as const;
+
+/**
+ * MUT-1633 (ADR-495): the accent presets a profile picks from, key → hex (`main`) and its light tint (`tint`, solid, for
+ * panels and zebra rows). A key is a string in the database, so a new preset needs no migration. Every `main` reaches
+ * at least 4.5:1 against white (a unit test pins it). Blue is the old BLUE ink; graphite replaces BLACK.
+ */
+export const ACCENTS = {
+  blue: { main: '#1B3A8C', tint: '#E8ECF5' },
+  graphite: { main: '#2E3138', tint: '#ECEDEF' },
+  green: { main: '#0F5C55', tint: '#E4EFED' },
+  violet: { main: '#5E439E', tint: '#EFEBF7' },
+  wine: { main: '#8A2340', tint: '#F5E8EC' },
+  copper: { main: '#8A4A12', tint: '#F5ECE3' },
+} as const;
+export type AccentKey = keyof typeof ACCENTS;
+export const ACCENT_KEYS = Object.keys(ACCENTS) as [AccentKey, ...AccentKey[]];
+
+/** MUT-1633: each style's accent while the profile has picked none. */
+export const STYLE_DEFAULT_ACCENT: Readonly<Record<DocumentStyle, AccentKey>> = { PROFESSIONAL: 'blue', MODERN: 'green', MINIMAL: 'graphite' };
+
+export const isAccentKey = (value: unknown): value is AccentKey => typeof value === 'string' && Object.hasOwn(ACCENTS, value);
+
+/**
+ * MUT-1633: the accent a document prints in. Its snapshotted `accent` when it has one; else a document from before
+ * (no `accent` in its issuer JSON) follows its `ink`: BLUE → blue, BLACK → graphite. `ink` absent too: the style's default.
+ */
+export function accentOf(snapshotAccent: unknown, ink: string | null | undefined, style: string): AccentKey {
+  if (isAccentKey(snapshotAccent)) return snapshotAccent;
+  if (ink === 'BLUE') return 'blue';
+  if (ink === 'BLACK') return 'graphite';
+  return STYLE_DEFAULT_ACCENT[style as DocumentStyle] ?? 'graphite';
+}
+
+/**
+ * MUT-1633: the accent a new document is issued in (frozen in its issuer JSON): the profile's pick; while it has none,
+ * BLUE ink (an older phone's choice) keeps blue, else the style's default.
+ */
+export function issueAccent(accent: string | null, ink: string, style: string): AccentKey {
+  if (isAccentKey(accent)) return accent;
+  if (ink === 'BLUE') return 'blue';
+  return STYLE_DEFAULT_ACCENT[style as DocumentStyle] ?? 'graphite';
+}
+
+/** MUT-1633: the two images a profile signs its documents with, kept in one table by kind. */
+export const SIGN_IMAGE_KINDS = ['signature', 'stamp'] as const;
+export type SignImageKind = (typeof SIGN_IMAGE_KINDS)[number];
+/** MUT-1633: the issuing_setup column holding each kind's current image. */
+export const SIGN_IMAGE_SLOT = { signature: 'signatureId', stamp: 'stampId' } as const satisfies Record<SignImageKind, string>;
+
+/** MUT-1633: the longest signer name printed under the signature image. */
+export const SIGNER_NAME_MAX_LENGTH = 80;
 
 /** Goods or service, per line: the allocation API's item category starts with it. */
 export const LINE_KINDS = ['GOODS', 'SERVICE'] as const;

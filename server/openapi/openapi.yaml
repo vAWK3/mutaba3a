@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.360.0-mut1631
+  version: 1.361.0-mut1633
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -15565,6 +15565,25 @@ components:
         offerSendAfterIssue:
           type: boolean
           description: "MUT-1621: after issuing, clients open the Send drawer (off by default; honoured by clients only while DOCUMENT_SEND is on)"
+        accent:
+          type: string
+          nullable: true
+          enum:
+            - blue
+            - graphite
+            - green
+            - violet
+            - wine
+            - copper
+            - null
+          description: "MUT-1633: the accent preset new documents print in; null = the style’s default (blue while ink is BLUE). Additive since 1.361.0-mut1633."
+        signLine:
+          type: boolean
+          description: "MUT-1633: new documents end with a line to sign by hand. Additive since 1.361.0-mut1633."
+        signerName:
+          type: string
+          nullable: true
+          description: "MUT-1633: printed under the signature image. Additive since 1.361.0-mut1633."
         version:
           type: integer
       required:
@@ -15587,6 +15606,9 @@ components:
         - offerAfterSave
         - defaultDocumentsPreference
         - offerSendAfterIssue
+        - accent
+        - signLine
+        - signerName
         - version
     DealerType:
       type: string
@@ -15687,6 +15709,26 @@ components:
         offerSendAfterIssue:
           type: boolean
           description: "MUT-1621: after issuing, clients offer the Send drawer (unchanged when omitted)"
+        accent:
+          type: string
+          nullable: true
+          enum:
+            - blue
+            - graphite
+            - green
+            - violet
+            - wine
+            - copper
+            - null
+          description: "MUT-1633: an accent preset, or null for the style’s default (unchanged when omitted)"
+        signLine:
+          type: boolean
+          description: "MUT-1633: end new documents with a line to sign by hand (unchanged when omitted)"
+        signerName:
+          type: string
+          nullable: true
+          maxLength: 80
+          description: "MUT-1633: printed under the signature image; empty or null clears it (unchanged when omitted)"
       required:
         - documentStyle
         - ink
@@ -15754,6 +15796,12 @@ components:
           type: boolean
         hasLogo:
           type: boolean
+        hasSignature:
+          type: boolean
+          description: "MUT-1633: a signature image is set. Additive since 1.361.0-mut1633."
+        hasStamp:
+          type: boolean
+          description: "MUT-1633: a stamp image is set. Additive since 1.361.0-mut1633."
         country:
           type: string
           nullable: true
@@ -15772,6 +15820,8 @@ components:
         - missing
         - introSeen
         - hasLogo
+        - hasSignature
+        - hasStamp
         - country
         - countryLocked
         - liveJurisdictions
@@ -48286,7 +48336,7 @@ paths:
       tags:
         - Issuing
       summary: Set the defaults new documents start with
-      description: "MUT-646: the style, ink, language, VAT pricing, payment terms, bank details and footer. Needs the business details first (422 ISSUER_DETAILS_REQUIRED) and their version in If-Match. Issued documents keep what they were issued with."
+      description: "MUT-646: the style, ink, language, VAT pricing, payment terms, bank details and footer; MUT-1633: the accent, the signer’s name and the sign-by-hand line (each unchanged when omitted, so older clients keep them). Needs the business details first (422 ISSUER_DETAILS_REQUIRED) and their version in If-Match. Issued documents keep what they were issued with."
       security:
         - session: []
         - deviceSession: []
@@ -48470,6 +48520,310 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuer/signature:
+    put:
+      tags:
+        - Issuing
+      summary: Set the signature image printed on documents
+      description: "MUT-1633: the raw PNG or JPEG file, at most 256 KB (413 beyond). The type is read from the file itself (422 NOT_AN_IMAGE). An optional If-Match carries the business details' version (409 VERSION_MISMATCH once they changed). Each upload is kept unchanged, so documents already issued go on printing the one they were issued with."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "204":
+          description: Saved
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Issuing
+      summary: The signature image printed on new documents
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      responses:
+        "200":
+          description: The image
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Issuing
+      summary: Print new documents without a signature image
+      description: "MUT-1633: issued documents keep theirs. An optional If-Match carries the business details' version (409 VERSION_MISMATCH once they changed)."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      responses:
+        "204":
+          description: Removed
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuer/stamp:
+    put:
+      tags:
+        - Issuing
+      summary: Set the stamp image printed on documents
+      description: "MUT-1633: the raw PNG or JPEG file, at most 256 KB (413 beyond). The type is read from the file itself (422 NOT_AN_IMAGE). An optional If-Match carries the business details' version (409 VERSION_MISMATCH once they changed). Each upload is kept unchanged, so documents already issued go on printing the one they were issued with."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "204":
+          description: Saved
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Issuing
+      summary: The stamp image printed on new documents
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      responses:
+        "200":
+          description: The image
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Issuing
+      summary: Print new documents without a stamp image
+      description: "MUT-1633: issued documents keep theirs. An optional If-Match carries the business details' version (409 VERSION_MISMATCH once they changed)."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      responses:
+        "204":
+          description: Removed
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:
