@@ -368,8 +368,8 @@ import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledger
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import { documentEventsOf } from '../issuing/document-events.js';
-import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, escapeLike, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
-import type { IssuedDocumentCounts, StatusFilter } from '../issuing/document-states.js';
+import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
+import type { IssuedDocumentCounts } from '../issuing/document-states.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';

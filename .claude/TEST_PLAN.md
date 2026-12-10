@@ -6169,3 +6169,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `server/src/__tests__/routes-document-first.test.ts` (waive-month, unwaive, bucket, validation, PROFILE_MISMATCH, submitter and accountant 403, desk aggregates), `routes-income-without-document.test.ts` (income bucket, paging, attach clears, To attach), `routes-documents-due.test.ts` (T22 and MUT-1314 now ATTACH), `routes-bills-business.test.ts` and `routes-bank-statement-confirm.test.ts` (no start date).
 - `server/src/auth/__tests__/accountant-store-guard.test.ts` (no row without a receipt reaches an accountant), `accountant-route-matrix.test.ts`, `server/src/books-check/__tests__/engine.test.ts` (R4 reads `needsReceiptIds`), `scripts/__tests__/analytics-taxonomy.test.ts` (2.86.0 events, sha pin).
 - Not covered: a closed-month waive (it takes the single mark's guard: none), Postgres `FOR UPDATE` contention.
+
+## Documents list: search, sort, month (MUT-1635)
+- `server/src/issuing/__tests__/list-filter.test.ts`: amount parsing (separators, Arabic-Indic digits, refusals), name / number / amount matching, both sorts, cursor round trip.
+- `store-contract-issued-states.ts` (memory and Prisma): search by name, number (stored and PR-0007), gross and outstanding amount, with state filters; counts equal the list for each chip with a search; every sort paged at limits 3, 7 and 50 equals the pure ordering.
+- `routes-issuing-states.test.ts`: `q` (Arabic-Indic digits, validation 422), each sort paged, another sort's cursor refused, month with search and counts.

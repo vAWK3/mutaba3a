@@ -85,11 +85,6 @@ export function matchesSearch(search: ParsedSearch | null, d: SearchableDocument
   return search.amountsMinor.some((a) => a === d.grossMinor || a === d.outstandingMinor);
 }
 
-/** `%` and `_` typed by a person are not wildcards in a LIKE. */
-export function escapeLike(s: string): string {
-  return s.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
 /** The sort's keyset for one document: what the next page continues after. */
 export interface SortableDocument {
   documentDate: string;

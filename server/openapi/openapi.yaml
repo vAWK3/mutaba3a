@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.364.0-mut1642
+  version: 1.365.0-mut1635
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -49913,7 +49913,7 @@ paths:
     get:
       tags:
         - Issuing
-      summary: Issued documents, newest first
+      summary: "Issued documents: search, status, month and sort (newest first by default)"
       security:
         - session: []
         - deviceSession: []
@@ -49976,6 +49976,28 @@ paths:
           required: false
           description: "MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641."
           name: notSent
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: "MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635."
+          required: false
+          description: "MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635."
+          name: q
+          in: query
+        - schema:
+            type: string
+            enum:
+              - date_desc
+              - date_asc
+              - amount_desc
+              - amount_asc
+            default: date_desc
+            description: "MUT-1635: date_desc (default: document date, issue time, id), date_asc, amount_desc, amount_asc (by currency, then gross; amounts are never compared across currencies, ADR-004). A cursor continues the sort that minted it. Since 1.363.0-mut1635."
+          required: false
+          description: "MUT-1635: date_desc (default: document date, issue time, id), date_asc, amount_desc, amount_asc (by currency, then gross; amounts are never compared across currencies, ADR-004). A cursor continues the sort that minted it. Since 1.363.0-mut1635."
+          name: sort
           in: query
         - schema:
             type: integer
@@ -50083,6 +50105,15 @@ paths:
           required: false
           description: "MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641."
           name: notSent
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: "MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635."
+          required: false
+          description: "MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635."
+          name: q
           in: query
       responses:
         "200":

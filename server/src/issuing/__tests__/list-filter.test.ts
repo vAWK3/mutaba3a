@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareIssued, cursorKeyOf, cursorRow, escapeLike, matchesSearch, parseAmountQuery, parseSearch, type SearchableDocument, type SortableDocument } from '../list-filter.js';
+import { compareIssued, cursorKeyOf, cursorRow, matchesSearch, parseAmountQuery, parseSearch, type SearchableDocument, type SortableDocument } from '../list-filter.js';
 
 describe('parseAmountQuery', () => {
   it.each([
@@ -63,5 +63,3 @@ describe('sort', () => {
     expect(cursorRow('date_desc', { createdAt: new Date(), id: 'x' })).toBeNull();
   });
 });
-
-describe('escapeLike', () => it('escapes wildcards', () => expect(escapeLike('50%_a\\')).toBe('50\\%\\_a\\\\')));
