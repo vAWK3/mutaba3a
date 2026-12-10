@@ -28874,6 +28874,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issued-documents/zip-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a zip of chosen issued documents, or of every document matching the list's filter
+         * @description MUT-1636. `{ ids }` (1 to 200, no repeats) or `{ filter }` (the list's: state, notSent, q, from, to): a 120-second ticket for POST /v1/period-downloads/stream, which streams `<Documents> <date>.zip` with each document as "<type> <number>.pdf" in `locale`: the signed original as kept, else a freshly signed copy. It writes nothing: no copy is counted and no original is created. Over 200 is 422 TOO_MANY {count, max: 200}; an id the profile does not have is 404. Owners, members and accountants with a read grant; never a link. Since 1.367.0-mut1636.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IssuedZipTicketRequest"];
+                };
+            };
+            responses: {
+                /** @description The ticket */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedZipTicket"];
+                    };
+                };
+                /** @description No such document, or none readable here */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description TOO_MANY or validation */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/period-downloads/stream": {
         parameters: {
             query?: never;
@@ -61687,6 +61757,23 @@ export interface components {
                 /** @description Since 1.284.0 (MUT-1170): the issued documents a documents zip holds; 0 for someone who can't read them or a profile that doesn't issue. */
                 issued: number;
             };
+        };
+        IssuedZipTicket: {
+            ticket: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Documents the zip will hold. */
+            count: number;
+        };
+        /** @description MUT-1636: up to 200 documents by id, or by the list's filter (more than 200 matches is 422 TOO_MANY {count, max: 200}; bigger zips go through MUT-1640). */
+        IssuedZipTicketRequest: {
+            ids?: string[];
+            filter?: components["schemas"]["IssuedSelectionFilter"];
+            /**
+             * @description The language of the file names; the caller's own when absent.
+             * @enum {string}
+             */
+            locale?: "ar" | "he" | "en";
         };
         PeriodDownloadStreamRequest: {
             ticket: string;

@@ -419,7 +419,6 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
    */
   async function respondIssuedSelection(c: Context<AppEnv>, claims: TicketClaims, organization: Organization, release: () => void): Promise<Response> {
     if (claims.kind === 'link' || claims.gid || !(await invoicingOn(baseStore, organization, c.get('invoicingForAll'))) || (await profileWriterOf(baseStore, organization.id)) === 'MALAFAT') throw downloadUnavailable();
-    if (!hasScope(sessionAuth(c).scopes, 'issuing:read') && !(await issuedReadable(c))) throw downloadUnavailable();
     const now = c.get('now')();
     const documents = await (async () => {
       if (claims.ids) return (await Promise.all(claims.ids.map((id) => store.issuing.getById(organization.id, id)))).filter((d): d is IssuedDocumentRecord => d !== null);
