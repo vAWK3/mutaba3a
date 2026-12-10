@@ -29,6 +29,7 @@ export function statementItem(r: BankStatementReadRecord): ReviewItem {
     expiresOn: r.expiresAt.toISOString().slice(0, 10),
     arrivedAt: r.createdAt.toISOString(),
     opens: { kind: 'STATEMENT', id: r.id },
+    documentKind: null,
     version: r.version,
   };
 }

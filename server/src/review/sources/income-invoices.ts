@@ -34,6 +34,7 @@ export function invoiceItem(r: IncomeInvoiceRecord): ReviewItem {
     expiresOn: null,
     arrivedAt: r.createdAt.toISOString(),
     opens: { kind: 'INVOICE_COPY', id: r.id },
+    documentKind: null,
     version: r.version,
   };
 }

@@ -211,6 +211,7 @@ export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
 export type Bill = Schemas['Bill'];
 /** MUT-1491: a To review row (MUT-1489). */
 export type ReviewItem = Schemas['ReviewItem'];
+export type ReceiptDocumentKind = Schemas['ReceiptDocumentKind'];
 export type ReviewCounts = Schemas['ReviewCounts'];
 export type ReviewConfirmResult = Schemas['ReviewConfirmResult'];
 export type BillDetail = Schemas['BillDetail'];
@@ -1521,6 +1522,9 @@ export const api = {
   deleteStatement: (profileId: string, readId: string) => request<void>('DELETE', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
   needsReceipt: (profileId: string, cursor?: string, filter: { vendorId?: string; from?: string; to?: string } = {}) =>
     request<NeedsReceiptPage>('GET', '/v1/expenses/needs-receipt', { profileId, query: { limit: 100, ...filter, ...(cursor ? { cursor } : {}) } }),
+  /** MUT-1421: what kind of document a To-review receipt is, as the person says it (If-Match: the receipt's version). */
+  setReceiptDocumentKind: (profileId: string, receiptId: string, version: number, documentKind: Schemas['ReceiptDocumentKind']) =>
+    request<Schemas['ExpenseReceipt']>('PATCH', `/v1/receipts/${encodeURIComponent(receiptId)}`, { profileId, body: { documentKind }, ifMatchVersion: String(version) }),
   // To review (MUT-1489/1490/1491, epic MUT-1402): one list and one count over every intake source, in and out.
   review: (profileId: string, query: Query<'/v1/review'> = {}, signal?: AbortSignal) => request<Get<'/v1/review'>>('GET', '/v1/review', { profileId, query, signal }),
   reviewCounts: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/review/counts'>>('GET', '/v1/review/counts', { profileId, signal }),

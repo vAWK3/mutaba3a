@@ -59182,6 +59182,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
             };
+            documentKind: components["schemas"]["ReceiptDocumentKind"] & unknown;
             /** @description The record's version, the If-Match of route and confirm. */
             version: number;
         };

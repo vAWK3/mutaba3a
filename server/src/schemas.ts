@@ -6587,6 +6587,7 @@ export const ReviewItemSchema = z
     expiresOn: IsoDateSchema.nullable().openapi({ description: 'A statement read\'s last day; null for the rest.' }),
     arrivedAt: z.string().datetime(),
     opens: z.object({ kind: z.enum(['RECEIPT', 'INVOICE_COPY', 'STATEMENT', 'INBOX_ENTRY']), id: uuid }).openapi({ description: 'The existing review the client opens for the row.' }),
+    documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what the reader or the person said a receipt is (null = not read: no kind chip). Correct it with PATCH /v1/receipts/{id}.' }),
     version: z.number().int().positive().openapi({ description: 'The record\'s version, the If-Match of route and confirm.' }),
   })
   .openapi('ReviewItem');

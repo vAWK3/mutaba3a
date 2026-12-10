@@ -1473,6 +1473,15 @@
       }
     },
     "receipts": {
+      "kind": {
+          "label": "النوع",
+          "RECEIPT": "إيصال",
+          "BILL": "فاتورة صفقة",
+          "TAX_INVOICE": "فاتورة ضريبية",
+          "TAX_INVOICE_RECEIPT": "فاتورة ضريبية وإيصال",
+          "CARD_SLIP": "قسيمة بطاقة",
+          "OTHER": "أخرى"
+        },
       "listLabel": "الإيصالات",
       "upload": "رفع إيصال",
       "uploading": "جارٍ الرفع…",

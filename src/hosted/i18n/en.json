@@ -1421,6 +1421,15 @@
       }
     },
     "receipts": {
+      "kind": {
+          "label": "Kind",
+          "RECEIPT": "Receipt",
+          "BILL": "Bill",
+          "TAX_INVOICE": "Tax invoice",
+          "TAX_INVOICE_RECEIPT": "Tax invoice receipt",
+          "CARD_SLIP": "Card slip",
+          "OTHER": "Other"
+        },
       "listLabel": "Receipts",
       "upload": "Upload receipt",
       "uploading": "Uploading…",

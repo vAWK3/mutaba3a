@@ -39,6 +39,7 @@ export function receiptItem(r: ExpenseReceiptRecord): ReviewItem {
     expiresOn: null,
     arrivedAt: r.createdAt.toISOString(),
     opens: { kind: 'RECEIPT', id: r.id },
+    documentKind: r.documentKind ?? null,
     version: r.version,
   };
 }

@@ -9,7 +9,7 @@ import type { ReviewItem } from '../../api/client';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { REVIEW_VIEWS, groupReview, isConfirmable, type ReviewView } from '../../data/reviewRows';
-import { useConfirmItems, useFileEntry, useReview, useReviewCounts, useReviewInbox, useRouteItem } from '../../data/reviewQueries';
+import { useConfirmItems, useFileEntry, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
 import { useOnline } from '../../data/useOnline';
 import { useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from '../views/shared';
@@ -49,8 +49,9 @@ function ReviewBody({ view, setView }: { view: ReviewView; setView: (view: Revie
   const confirm = useConfirmItems(profile.id);
   const route = useRouteItem(profile.id);
   const file = useFileEntry(profile.id);
+  const setKind = useSetDocumentKind(profile.id);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const busy = !writable || !online || confirm.isPending || route.isPending || file.isPending;
+  const busy = !writable || !online || confirm.isPending || route.isPending || file.isPending || setKind.isPending;
 
   const opened = useRef(false);
   useEffect(() => {
@@ -94,6 +95,11 @@ function ReviewBody({ view, setView }: { view: ReviewView; setView: (view: Revie
       onSuccess: () => void trackPortal('review_item_confirmed', { source: eventSource(item), kind: eventKind(item), direction: lower(item.direction === 'IN' ? 'in' : 'out'), changed_kind: false, changed_direction: false, bulk: false }),
       onError: () => showToast(t('hosted.review.failed')),
     });
+  const changeKind = (item: ReviewItem, documentKind: NonNullable<ReviewItem['documentKind']>) =>
+    setKind.mutate(
+      { item, documentKind },
+      { onSuccess: () => void trackPortal('receipt_kind_corrected', { from: lower(item.documentKind ?? 'other'), to: lower(documentKind) }), onError: () => showToast(t('hosted.review.failed')) },
+    );
   const toggle = (id: string, on: boolean) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -139,6 +145,7 @@ function ReviewBody({ view, setView }: { view: ReviewView; setView: (view: Revie
               onConfirm={() => confirmItems([item])}
               onRoute={(direction) => routeItem(item, direction)}
               onFile={() => fileItem(item)}
+              onKind={(next) => changeKind(item, next)}
               onOpened={() => void trackPortal('review_item_opened', { source: eventSource(item), kind: eventKind(item) })}
             />
           );

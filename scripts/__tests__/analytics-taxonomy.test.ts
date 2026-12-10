@@ -170,6 +170,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.71.0': 'dd3b31013272e7fe447917d52de5126f495cdc75ab48df174589d565e47f3d20',
   // MUT-1412 (epic MUT-1400): client_drawer_opened, client_details_opened, client_number_set (source), tax_identity_edited (by), value_copied (field).
   '2.72.0': '07bf8b4f01a268b844db89e421e7b731dae95d3cc656059b4af6dd03dc2d5bbb',
+  // MUT-1421: receipt_kind_corrected (portal): from, to.
+  '2.73.0': 'a000283d391fc70f5df98dc892d299c4ea8f10a27fcbe92ab07a8913fc8d19e0',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -380,6 +382,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       review_item_rerouted: ['portal', 'ios', 'android'],
       review_item_dismissed: ['portal', 'ios', 'android'],
       review_undo: ['portal', 'ios', 'android'],
+      // MUT-1421: a person corrected a To-review receipt's document kind.
+      receipt_kind_corrected: ['portal'],
       issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
       business_details_answered: ['portal', 'ios', 'android'],
       payment_account_print_mark_moved: ['portal', 'ios', 'android'],
