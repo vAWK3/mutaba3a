@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+
+## 2026-12-10 — The feed sheet's openings in the contract (MUT-1554, contract 2.84.0)
+**Why:** MUT-1554 opens What you logged as a sheet from the phone's Capture bar: by a swipe up, from the Saved chip after a save, and by the bar's VoiceOver action.
+- `entries_sheet_opened.from` gains `swipe`, `chip` and `a11y_action`. Version 2.84.0, sha pinned. No server, portal or API change.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
 ## 2026-12-10 — Business customers on the portal, multi-recipient Send drawer, send after issuing (MUT-1582, epic MUT-1400, contract 2.84.0)
 **Why:** the portal could only add a person as a customer and send a document to one address. A business needs its own details and a contact, and a send often goes to several people.
 - `CustomerForm`, `ClientBusinessDetails`, `customerFormValues.ts`: customer is a person or a business (business: number, contact person); used by `AddClientDrawer`, `ClientPicker` and `ClientDetailPage`.
