@@ -1,5 +1,5 @@
 {
-  "version": "2.69.0",
+  "version": "2.71.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -85,7 +85,8 @@
       "description": "An income entry was saved. Phone: on the local save, so offline entries count when they are made. Portal: when the server confirms the save (personal profile only, MUT-133).",
       "properties": {
         "currency": { "type": "currency", "description": "The entry's currency code. Never the amount." },
-        "paid": { "type": "boolean", "description": "Whether it was saved as already paid." }
+        "paid": { "type": "boolean", "description": "Whether it was saved as already paid." },
+        "method": { "type": "enum", "values": ["cash", "card", "cheque", "bank"], "description": "MUT-1414 (contract 2.70.0): how received money came in; sent only when it was saved as paid, absent on Owed. Portal first; the phone adds it with its own method row." }
       }
     },
     "expense_recorded": {
@@ -1262,6 +1263,13 @@
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
         "state": { "type": "enum", "values": ["unpaid", "partly", "overdue", "paid", "cancelled", "credit_note"], "description": "Its state when the choice was made; cancelled covers a cancelled payment request and a document cancelled by a credit note." },
         "main": { "type": "boolean", "description": "True when it was the bar's main button, false for the Actions menu or a PDF page." }
+      }
+    },
+    "document_sent": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1411 (epic MUT-1400, contract 2.69.0): an issued document was sent to a customer, once the server accepted it. Never an address, an amount or a document.",
+      "properties": {
+        "channel": { "type": "enum", "values": ["email"], "description": "How it was sent. Email only until SMS ships (MUT-1436)." }
       }
     },
     "review_opened": {

@@ -50,8 +50,9 @@ export function useCustomerSummary(profileId: string, customerId: string) {
   });
 }
 
-export function useCustomer(profileId: string, customerId: string) {
+export function useCustomer(profileId: string, customerId: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: profileKey(profileId, 'customer', customerId),
     queryFn: () => api.customer(profileId, customerId),
     staleTime: STALE_MS,

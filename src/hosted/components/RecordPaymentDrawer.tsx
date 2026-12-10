@@ -17,7 +17,7 @@ import { mapSettleError } from './incomeApiErrors';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { amountError, parseIncomeAmount, settleLine } from './incomeForm';
 import { SettleFields, SettleFooter } from './SettleFields';
-import { mayManageAccounts } from '../data/paymentAccountRules';
+import { mayManageAccounts, methodTakesAccount } from '../data/paymentAccountRules';
 import { PaymentAccountLine } from './paymentAccounts/PaymentAccountLine';
 
 /**
@@ -172,7 +172,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
     // figure (now flagged as over) instead of silently showing the new outstanding.
     onAmountChange(amount);
     if (parsed.kind !== 'ok' || line?.tone === 'over' || !paidAt || paidAt > today) return;
-    const body = { amount: parsed.canonical, paidAt, method, ...(method === 'BANK' && accountId ? { paymentAccountId: accountId } : {}), ...(offersDocument ? { issue: issueNow } : {}) };
+    const body = { amount: parsed.canonical, paidAt, method, ...(methodTakesAccount(method) && accountId ? { paymentAccountId: accountId } : {}), ...(offersDocument ? { issue: issueNow } : {}) };
     try {
       const result = await (offersDocument ? settleAndIssue : settleOnly).mutateAsync({ receivableId: receivable.id, body, idempotencyKey: attempt.keyFor(body) });
       attempt.succeeded();
@@ -235,7 +235,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
         onMethodChange={setMethod}
         document={offersDocument ? { label: documentLabel, checked: issueNow, locked: documentRequired, onChange: setIssueChoice } : null}
       />
-      {method === 'BANK' && <PaymentAccountLine profileId={profile.id} kind="BANK" value={accountId} onChange={setAccountId} canManage={mayManageAccounts(profile)} surface="income" into />}
+      {methodTakesAccount(method) && <PaymentAccountLine profileId={profile.id} kind="BANK" value={accountId} onChange={setAccountId} canManage={mayManageAccounts(profile)} surface="income" into />}
     </form>
   );
 }
