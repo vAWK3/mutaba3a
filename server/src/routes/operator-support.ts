@@ -12,7 +12,8 @@ import type { SupportNotifier } from '../support/notify.js';
 import { auditDesk, auditOperatorView, auditSupport, setPriority, setStatus, staffWrites, type SupportEvents } from '../support/service.js';
 import { assertOperatorStepUp } from '../auth/step-up.js';
 import { staffNameOf, SUPPORT_RETENTION_FLOOR_MONTHS } from '../support/settings.js';
-import { namesById, operatorContext, operatorMessages, operatorSummary, savedReplyView, settingsView, staffIdsOf, type RequesterInfo } from '../support/views.js';
+import { namesById, operatorCallView, operatorContext, operatorMessages, operatorSummary, savedReplyView, settingsView, staffIdsOf, type RequesterInfo } from '../support/views.js';
+import { callAllowanceFor, callOn, offerCall, recordBooked, recordOutcome, suggestedCallSlots, type OfferCallInput } from '../support/calls.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { aiErrorOf } from '../receipts/ai/model.js';
 import { storedContextPack } from '../support/context-pack.js';
@@ -38,6 +39,10 @@ import {
   SupportDraftSchema,
   SupportSettingsSchema,
   SupportThreadIdParamSchema,
+  OperatorSupportCallOfferRequestSchema,
+  OperatorSupportCallBookedRequestSchema,
+  OperatorSupportCallOutcomeRequestSchema,
+  SupportCallIdParamSchema,
 } from './support-schemas.js';
 
 /**
@@ -61,6 +66,9 @@ import {
  *   GET    /v1/operator/support/name                     the name people see on my replies
  *   PUT    /v1/operator/support/name                     set it (null = my first name, or full name per settings)
  *   POST   /v1/operator/support/threads/{id}/draft       an AI draft of a reply (MUT-1244; 404 while SUPPORT_AI_DRAFTS_ENABLED is off)
+ *   POST   /v1/operator/support/threads/{id}/calls       offer a call: online (a Google link), callback (1-3 times), on-site quote (MUT-1245)
+ *   POST   /v1/operator/support/calls/{callId}/booked    record the time the person booked an online call
+ *   POST   /v1/operator/support/calls/{callId}/outcome   held, no show or cancelled (a staff note on the thread)
  *
  * Reads of a thread are audited once an hour per operator (D4); every write is audited, a thread with no profile on the
  * operator's own personal profile (security review M2), and so are changes to the desk (settings, saved replies, names).
@@ -81,10 +89,13 @@ export const OPERATOR_SUPPORT_ROUTES: ReadonlySet<string> = new Set([
   'GET /v1/operator/support/name',
   'PUT /v1/operator/support/name',
   'POST /v1/operator/support/threads/:id/draft',
+  'POST /v1/operator/support/threads/:id/calls',
+  'POST /v1/operator/support/calls/:callId/booked',
+  'POST /v1/operator/support/calls/:callId/outcome',
 ]);
 
 /** What a settings change can touch, for its audit row (names of fields, never values except retention). */
-const SETTINGS_FIELDS = ['timezone', 'workingDays', 'startMinute', 'endMinute', 'holidays', 'replyName', 'retentionMonths', 'screenshotRetentionMonths', 'hourlyCostMinor'] as const;
+const SETTINGS_FIELDS = ['timezone', 'workingDays', 'startMinute', 'endMinute', 'holidays', 'replyName', 'retentionMonths', 'screenshotRetentionMonths', 'hourlyCostMinor', 'callAllowance'] as const;
 
 /** MUT-1244: one draft per operator and thread a minute. */
 export const SUPPORT_DRAFTS_PER_MINUTE = 1;
@@ -132,15 +143,24 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
 
   async function detail(c: Context<AppEnv>, thread: SupportThreadRecord) {
     const now = c.get('now')();
-    const [messages, settings, people] = await Promise.all([store.support.messages(thread.id, { includeNotes: true }), store.support.settings(), requesters([thread])]);
+    const [messages, settings, people, calls] = await Promise.all([store.support.messages(thread.id, { includeNotes: true }), store.support.settings(), requesters([thread]), store.support.callsOf(thread.id)]);
     const names = namesById(await store.support.staffNames(staffIdsOf(messages, thread.ownerId)), settings);
     const requester = (thread.userId && people.get(thread.userId)) || { email: null, name: null };
+    const account = thread.userId ? await accountSummary(thread.userId, now) : null;
     return {
       ...operatorSummary(thread, { now, settings, staffNames: names, requester }),
       context: operatorContext(thread),
-      account: thread.userId ? await accountSummary(thread.userId, now) : null,
-      messages: operatorMessages(messages, names, requester.name),
+      account,
+      messages: operatorMessages(messages, names, requester.name, calls),
+      calls: calls.map(operatorCallView),
+      callAllowance: await callAllowanceFor(store, thread, account?.plan ?? 'none', now),
+      callSlotSuggestions: suggestedCallSlots(now, settings).map((d) => d.toISOString()),
     };
+  }
+
+  /** MUT-1245: the requester's plan (a signed-out ask has none: calls by exception only). */
+  async function planOfRequester(thread: SupportThreadRecord, now: Date): Promise<string> {
+    return thread.userId ? personPlanOf(store, thread.userId, now) : 'none';
   }
 
   /** The requester's account in brief: the plan, when it was made, how many profiles they own. No money, no customers. */
@@ -385,7 +405,7 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
       // M1 (security review): retention drives the sweep's deletes, so changing it is an account-level action.
       const retentionChanged = input.retentionMonths !== before.retentionMonths || input.screenshotRetentionMonths !== before.screenshotRetentionMonths;
       if (retentionChanged) assertOperatorStepUp(c.get('identity').session!, now);
-      const saved = await store.support.saveSettings({ ...input, workingDays: [...new Set(input.workingDays)].sort(), holidays: [...new Set(input.holidays)].sort() }, now);
+      const saved = await store.support.saveSettings({ ...input, callAllowance: input.callAllowance ?? before.callAllowance, workingDays: [...new Set(input.workingDays)].sort(), holidays: [...new Set(input.holidays)].sort() }, now);
       const changed = SETTINGS_FIELDS.filter((k) => JSON.stringify(before[k]) !== JSON.stringify(saved[k]));
       await desk(c, 'support.settings.changed', 'support_settings', null, {
         changed: changed.join(','),
@@ -478,6 +498,84 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
       events.draftRequested({ refused: answer.refused !== null });
       await audited(c, thread, 'support.draft', { refused: answer.refused });
       return c.json({ text: answer.text, sources: answer.sources, refused: answer.refused, locale: thread.locale }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/operator/support/threads/{id}/calls',
+      tags: ['Operator'],
+      summary: 'Offer the person a call: online, a callback, or an on-site quote (MUT-1245)',
+      description:
+        'online: a Google appointment, Calendar or Meet link (422 for any other); callback: 1-3 distinct future times; both are a staff reply in the person’s language that names the link or the times, so every client and the reply mail show it. ' +
+        'onsite: a quote (minor units and currency) and a line, kept as a staff note; the person never sees it. ' +
+        'Online and callback count against the requester’s plan’s calls this quarter (support settings `callAllowance`): past it, 409 CALL_NOT_IN_PLAN with details { plan, allowance, used, reply } (a plain reply in the person’s language), unless `exception: true` (audited support.call.exception). Audited support.call.offer. No step-up (D3). Additive since 1.364.0-mut1245.',
+      security: SESSION,
+      request: { params: SupportThreadIdParamSchema, body: jsonBody(OperatorSupportCallOfferRequestSchema) },
+      responses: { 201: { description: 'The thread', content: { 'application/json': { schema: OperatorSupportThreadSchema } } }, ...WRITE_ERRORS, 409: errorResponse('CALL_NOT_IN_PLAN') },
+    }),
+    async (c) => {
+      const thread = await threadOr404(c.req.valid('param').id);
+      const body = c.req.valid('json');
+      const now = c.get('now')();
+      const input: OfferCallInput =
+        body.kind === 'callback'
+          ? { kind: 'callback', slots: body.slots.map((s) => new Date(s)), exception: body.exception ?? false }
+          : body.kind === 'online'
+            ? { kind: 'online', link: body.link, exception: body.exception ?? false }
+            : { kind: 'onsite', quoteMinor: body.quoteMinor, quoteCurrency: body.quoteCurrency, note: body.note ?? null };
+      const result = await offerCall(store, events, thread, { ...input, plan: await planOfRequester(thread, now), operatorUserId: operatorId(c), now });
+      await options.notifier.staffReplied(result.thread, result.message, { origin: setupLinkOrigin(options.settings.portalOrigin, c.req.url), now });
+      await audited(c, result.thread, 'support.call.offer', { callId: result.call.id, kind: result.call.kind, exception: result.call.exception });
+      if (result.call.exception) await audited(c, result.thread, 'support.call.exception', { callId: result.call.id, kind: result.call.kind });
+      return c.json(await detail(c, result.thread), 201);
+    },
+  );
+
+  async function callAndThread(callId: string) {
+    const call = await store.support.getCall(callId);
+    if (!call) throw new ApiError('NOT_FOUND', 'Not found');
+    const thread = await threadOr404(call.threadId);
+    return { call: await callOn(store, thread, callId), thread };
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/operator/support/calls/{callId}/booked',
+      tags: ['Operator'],
+      summary: 'Record the time the person booked an online call (MUT-1245)',
+      description: 'Online calls only (409 CONFLICT otherwise, and once the call is closed); again to correct it. `slotAt` ahead (422). The sweep reminds the owner 30 minutes before. Audited support.call.booked. Additive since 1.364.0-mut1245.',
+      security: SESSION,
+      request: { params: SupportCallIdParamSchema, body: jsonBody(OperatorSupportCallBookedRequestSchema) },
+      responses: { 200: { description: 'The thread', content: { 'application/json': { schema: OperatorSupportThreadSchema } } }, ...WRITE_ERRORS, 409: errorResponse('CONFLICT') },
+    }),
+    async (c) => {
+      const { call, thread } = await callAndThread(c.req.valid('param').callId);
+      const booked = await recordBooked(store, call, new Date(c.req.valid('json').slotAt), c.get('now')());
+      await audited(c, thread, 'support.call.booked', { callId: booked.id });
+      return c.json(await detail(c, thread), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/operator/support/calls/{callId}/outcome',
+      tags: ['Operator'],
+      summary: 'Record how a call ended: held, no show or cancelled (MUT-1245)',
+      description: 'Closes the call and adds a staff note on the thread (the outcome and the line). 409 CONFLICT when it is already closed. A cancelled call no longer counts against the plan. Audited support.call.outcome. Additive since 1.364.0-mut1245.',
+      security: SESSION,
+      request: { params: SupportCallIdParamSchema, body: jsonBody(OperatorSupportCallOutcomeRequestSchema) },
+      responses: { 200: { description: 'The thread', content: { 'application/json': { schema: OperatorSupportThreadSchema } } }, ...WRITE_ERRORS, 409: errorResponse('CONFLICT') },
+    }),
+    async (c) => {
+      const { call, thread } = await callAndThread(c.req.valid('param').callId);
+      const { outcome, note } = c.req.valid('json');
+      const closed = await recordOutcome(store, events, thread, call, { outcome, note: note ?? null, operatorUserId: operatorId(c), now: c.get('now')() });
+      await audited(c, thread, 'support.call.outcome', { callId: closed.id, outcome });
+      return c.json(await detail(c, (await store.support.getThread(thread.id)) ?? thread), 200);
     },
   );
 

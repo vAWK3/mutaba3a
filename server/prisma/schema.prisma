@@ -644,6 +644,7 @@ model User {
   supportThreads          SupportThread[]       @relation("SupportThreadRequester")
   supportThreadsOwned     SupportThread[]       @relation("SupportThreadOwner")
   supportMessages         SupportMessage[]      @relation("SupportMessageAuthor")
+  supportCallsOffered     SupportCall[]         @relation("SupportCallOfferedBy")
   supportThreadViews      SupportThreadView[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
@@ -4918,6 +4919,7 @@ model SupportThread {
   owner        User?            @relation("SupportThreadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   messages     SupportMessage[]
   views        SupportThreadView[]
+  calls        SupportCall[]
 
   @@index([status, replyBy])
   @@index([ownerId, status])
@@ -4940,6 +4942,7 @@ model SupportMessage {
 
   thread SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   author User?         @relation("SupportMessageAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  call   SupportCall?
 
   @@index([threadId, createdAt])
   @@map("support_messages")
@@ -4985,9 +4988,60 @@ model SupportSettings {
   /// MUT-1240 (Basel 2026-12-07): screenshots are kept 12 months; threads `retentionMonths` (24).
   screenshotRetentionMonths Int @default(12)
   hourlyCostMinor Int
+  /// MUT-1245 (ADR-498): calls (online, callback) a calendar quarter per plan; null = by exception only. Never a plan limit.
+  callAllowance   Json     @default("{\"starter\":0,\"solo\":null,\"business\":1,\"firm\":4}")
   updatedAt       DateTime
 
   @@map("support_settings")
+}
+
+// ---- MUT-1245 (S6, epic MUT-1238, ADR-498): escalate to a call ------------------------------------------------------
+
+enum SupportCallKind {
+  online
+  callback
+  onsite
+}
+
+enum SupportCallStatus {
+  offered
+  booked
+  held
+  no_show
+  cancelled
+}
+
+/// MUT-1245: a call offered on a thread. The offer is a staff reply (an on-site quote: a note) whose text says it all;
+/// `messageId` links it. `online` = a Google appointment link, `slotAt` recorded by staff; `callback` = 1-3 `slots`, the
+/// person's pick and `phone` (E.164; personal data, never logged); `onsite` = `quoteMinor` + `quoteCurrency` (ADR-004),
+/// never shown to the person. Goes with its thread (ON DELETE CASCADE).
+model SupportCall {
+  id              String            @id @default(uuid()) @db.Uuid
+  threadId        String            @db.Uuid
+  messageId       String?           @unique @db.Uuid
+  kind            SupportCallKind
+  status          SupportCallStatus @default(offered)
+  link            String?           @db.VarChar(500)
+  slots           DateTime[]
+  pickedAt        DateTime?
+  slotAt          DateTime?
+  phone           String?           @db.VarChar(20)
+  quoteMinor      Int?
+  quoteCurrency   String?           @db.VarChar(3)
+  outcomeNote     String?
+  exception       Boolean           @default(false)
+  offeredByUserId String?           @db.Uuid
+  remindedAt      DateTime?
+  createdAt       DateTime
+  updatedAt       DateTime
+
+  thread    SupportThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  message   SupportMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  offeredBy User?           @relation("SupportCallOfferedBy", fields: [offeredByUserId], references: [id], onDelete: SetNull)
+
+  @@index([threadId, createdAt])
+  @@index([status, slotAt])
+  @@map("support_calls")
 }
 
 /// MUT-1472 (epic MUT-1402, ADR-482): a card or a bank account.

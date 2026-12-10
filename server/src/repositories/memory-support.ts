@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { defaultSupportSettings, type SupportSettingsRecord } from '../support/settings.js';
-import type { SupportMessageRecord, SupportRepository, SupportSavedReplyRecord, SupportThreadRecord } from '../support/records.js';
+import type { SupportCallRecord, SupportMessageRecord, SupportRepository, SupportSavedReplyRecord, SupportThreadRecord } from '../support/records.js';
 import type { UserRecord } from './ports.js';
 
 const copyThread = (t: SupportThreadRecord): SupportThreadRecord => ({ ...t, context: t.context ? structuredClone(t.context) : null });
 const copyMessage = (m: SupportMessageRecord): SupportMessageRecord => ({ ...m });
 const copyReply = (r: SupportSavedReplyRecord): SupportSavedReplyRecord => ({ ...r, body: { ...r.body } });
-const copySettings = (s: SupportSettingsRecord): SupportSettingsRecord => ({ ...s, workingDays: [...s.workingDays], holidays: [...s.holidays] });
+const copySettings = (s: SupportSettingsRecord): SupportSettingsRecord => ({ ...s, workingDays: [...s.workingDays], holidays: [...s.holidays], callAllowance: { ...s.callAllowance } });
+const copyCall = (c: SupportCallRecord): SupportCallRecord => ({ ...c, slots: c.slots.map((d) => new Date(d.getTime())) });
 
 const byReplyByThenId = (a: SupportThreadRecord, b: SupportThreadRecord) => a.replyBy.getTime() - b.replyBy.getTime() || a.id.localeCompare(b.id);
 const byLatestThenId = (a: SupportThreadRecord, b: SupportThreadRecord) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime() || b.id.localeCompare(a.id);
@@ -18,6 +19,7 @@ export class MemorySupport implements SupportRepository {
   readonly #replies = new Map<string, SupportSavedReplyRecord>();
   readonly #views = new Map<string, Date>();
   readonly #supportNames = new Map<string, string | null>();
+  readonly #calls = new Map<string, SupportCallRecord>();
   #settings: SupportSettingsRecord | null = null;
   readonly #person: (id: string) => UserRecord | undefined;
   readonly #people: () => Iterable<UserRecord>;
@@ -101,7 +103,7 @@ export class MemorySupport implements SupportRepository {
   settings: SupportRepository['settings'] = async () => copySettings(this.#settings ?? defaultSupportSettings());
 
   saveSettings: SupportRepository['saveSettings'] = async (input, at) => {
-    this.#settings = { ...input, workingDays: [...input.workingDays], holidays: [...input.holidays], updatedAt: at };
+    this.#settings = { ...input, workingDays: [...input.workingDays], holidays: [...input.holidays], callAllowance: { ...input.callAllowance }, updatedAt: at };
     return copySettings(this.#settings);
   };
 
@@ -163,19 +165,85 @@ export class MemorySupport implements SupportRepository {
     const address = email.trim().toLowerCase();
     for (const t of [...this.#threads.values()]) {
       if (t.userId !== userId && t.requesterEmail?.toLowerCase() !== address) continue;
-      this.#threads.delete(t.id);
-      this.#messages.delete(t.id);
-      for (const key of [...this.#views.keys()]) if (key.startsWith(`${t.id}:`)) this.#views.delete(key);
+      this.#forgetThread(t.id);
     }
+  }
+
+  /** A thread's messages, reads and calls go with it (ON DELETE CASCADE in Postgres). */
+  #forgetThread(id: string): void {
+    this.#threads.delete(id);
+    this.#messages.delete(id);
+    for (const key of [...this.#views.keys()]) if (key.startsWith(`${id}:`)) this.#views.delete(key);
+    for (const call of [...this.#calls.values()]) if (call.threadId === id) this.#calls.delete(call.id);
   }
 
   purgeBefore: SupportRepository['purgeBefore'] = async (cutoff) => {
     const gone = [...this.#threads.values()].filter((t) => t.lastMessageAt.getTime() < cutoff.getTime());
-    for (const t of gone) {
-      this.#threads.delete(t.id);
-      this.#messages.delete(t.id);
-      for (const key of [...this.#views.keys()]) if (key.startsWith(`${t.id}:`)) this.#views.delete(key);
-    }
+    for (const t of gone) this.#forgetThread(t.id);
     return gone.length;
+  };
+
+  offerCall: SupportRepository['offerCall'] = async ({ threadId, message, patch, call }) => {
+    const appended = await this.appendMessage({ threadId, message, patch });
+    if (!appended) return null;
+    const row: SupportCallRecord = {
+      ...call,
+      slots: call.slots.map((d) => new Date(d.getTime())).sort((a, b) => a.getTime() - b.getTime()),
+      id: randomUUID(),
+      threadId,
+      messageId: appended.message.id,
+      status: 'offered',
+      pickedAt: null,
+      slotAt: null,
+      phone: null,
+      outcomeNote: null,
+      remindedAt: null,
+      updatedAt: call.createdAt,
+    };
+    this.#calls.set(row.id, row);
+    return { ...appended, call: copyCall(row) };
+  };
+
+  getCall: SupportRepository['getCall'] = async (id) => {
+    const row = this.#calls.get(id);
+    return row ? copyCall(row) : null;
+  };
+
+  callsOf: SupportRepository['callsOf'] = async (threadId) =>
+    [...this.#calls.values()]
+      .filter((c) => c.threadId === threadId)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+      .map(copyCall);
+
+  updateCall: SupportRepository['updateCall'] = async (id, patch, { at, from }) => {
+    const row = this.#calls.get(id);
+    if (!row || !from.includes(row.status)) return null;
+    const updated = { ...row, ...patch, updatedAt: at };
+    this.#calls.set(id, updated);
+    return copyCall(updated);
+  };
+
+  countCallsOffered: SupportRepository['countCallsOffered'] = async ({ userId, from, to }) =>
+    [...this.#calls.values()].filter(
+      (c) =>
+        (c.kind === 'online' || c.kind === 'callback') &&
+        c.status !== 'cancelled' &&
+        !c.exception &&
+        c.createdAt.getTime() >= from.getTime() &&
+        c.createdAt.getTime() < to.getTime() &&
+        this.#threads.get(c.threadId)?.userId === userId,
+    ).length;
+
+  callReminderCandidates: SupportRepository['callReminderCandidates'] = async ({ from, to }) =>
+    [...this.#calls.values()]
+      .filter((c) => c.status === 'booked' && c.remindedAt === null && c.slotAt !== null && c.slotAt.getTime() >= from.getTime() && c.slotAt.getTime() <= to.getTime())
+      .sort((a, b) => a.slotAt!.getTime() - b.slotAt!.getTime())
+      .map(copyCall);
+
+  claimCallReminder: SupportRepository['claimCallReminder'] = async ({ callId, at }) => {
+    const row = this.#calls.get(callId);
+    if (!row || row.status !== 'booked' || row.remindedAt !== null) return false;
+    row.remindedAt = at;
+    return true;
   };
 }

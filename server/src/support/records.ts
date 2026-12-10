@@ -118,6 +118,48 @@ export interface SupportMetricRows {
 
 export type SupportSettingsInput = Omit<SupportSettingsRecord, 'updatedAt'>;
 
+/**
+ * MUT-1245 (S6, ADR-498): a call offered on a thread. `online` = a Google appointment link the person books on Google's
+ * page (staff then record the booked time); `callback` = 1-3 times staff picked, the person taps one and confirms a phone
+ * (the pick is the booking); `onsite` = a quote (minor units and currency, ADR-004), a staff note only, never shown to the
+ * person. The offer itself is an ordinary staff reply (or, on-site, a note) whose text says it all: `messageId` links it.
+ */
+export type SupportCallKind = 'online' | 'callback' | 'onsite';
+export type SupportCallStatus = 'offered' | 'booked' | 'held' | 'no_show' | 'cancelled';
+export type SupportCallOutcome = 'held' | 'no_show' | 'cancelled';
+export const SUPPORT_CALL_KINDS = ['online', 'callback', 'onsite'] as const satisfies readonly SupportCallKind[];
+export const SUPPORT_CALL_STATUSES = ['offered', 'booked', 'held', 'no_show', 'cancelled'] as const satisfies readonly SupportCallStatus[];
+export const SUPPORT_CALL_OUTCOMES = ['held', 'no_show', 'cancelled'] as const satisfies readonly SupportCallOutcome[];
+
+export interface SupportCallRecord {
+  id: string;
+  threadId: string;
+  messageId: string | null;
+  kind: SupportCallKind;
+  status: SupportCallStatus;
+  link: string | null;
+  /** Callback: the 1-3 times offered, ascending. Empty for the other kinds. */
+  slots: Date[];
+  pickedAt: Date | null;
+  /** The booked time: the person's pick (callback) or what staff recorded (online). */
+  slotAt: Date | null;
+  /** Callback: the E.164 number the person confirmed. Personal data: never logged, never in a mail, a push or an event. */
+  phone: string | null;
+  quoteMinor: number | null;
+  quoteCurrency: string | null;
+  outcomeNote: string | null;
+  /** Offered past the plan's allowance (audited `support.call.exception`); never counted against it. */
+  exception: boolean;
+  offeredByUserId: string | null;
+  /** When the sweep sent the 30-minute reminder (once). */
+  remindedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type NewSupportCall = Pick<SupportCallRecord, 'kind' | 'link' | 'slots' | 'quoteMinor' | 'quoteCurrency' | 'exception' | 'offeredByUserId' | 'createdAt'>;
+export type SupportCallPatch = Partial<Pick<SupportCallRecord, 'status' | 'pickedAt' | 'slotAt' | 'phone' | 'outcomeNote' | 'remindedAt'>>;
+
 export interface SupportRepository {
   createThread(input: { thread: NewSupportThread; message: NewSupportMessage }): Promise<{ thread: SupportThreadRecord; message: SupportMessageRecord }>;
   getThread(id: string): Promise<SupportThreadRecord | null>;
@@ -160,4 +202,17 @@ export interface SupportRepository {
   metricRows(range: { from: Date; to: Date }): Promise<SupportMetricRows>;
   /** MUT-1374: deletes the threads whose last message is older than `cutoff` (strictly), with their messages. Returns the count. */
   purgeBefore(cutoff: Date): Promise<number>;
+  /** MUT-1245: one transaction: the offer's message (a reply, or a note for on-site), the thread's patch and the call. Null when the thread is gone. */
+  offerCall(input: { threadId: string; message: NewSupportMessage; patch: SupportThreadPatch; call: NewSupportCall }): Promise<{ thread: SupportThreadRecord; message: SupportMessageRecord; call: SupportCallRecord } | null>;
+  getCall(id: string): Promise<SupportCallRecord | null>;
+  /** A thread's calls, oldest first. */
+  callsOf(threadId: string): Promise<SupportCallRecord[]>;
+  /** Changes a call only while its status is one of `from` (so two picks never both book it). Null when it isn't. */
+  updateCall(id: string, patch: SupportCallPatch, input: { at: Date; from: readonly SupportCallStatus[] }): Promise<SupportCallRecord | null>;
+  /** The allowance count: online and callback offers on the person's threads created in [from, to), not cancelled, not exceptions. */
+  countCallsOffered(input: { userId: string; from: Date; to: Date }): Promise<number>;
+  /** Booked calls with no reminder yet whose time is in [from, to]. */
+  callReminderCandidates(input: { from: Date; to: Date }): Promise<SupportCallRecord[]>;
+  /** Marks the reminder sent, once: true for the one caller that found it unmarked on a still-booked call. */
+  claimCallReminder(input: { callId: string; at: Date }): Promise<boolean>;
 }

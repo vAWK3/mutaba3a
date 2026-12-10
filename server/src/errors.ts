@@ -193,6 +193,8 @@ export const ERROR_CODES = {
   PRODUCT_NEWS_SENT: 409,
   /** MUT-1240: closing a support thread needs an outcome (product_fix, guide or answer). */
   SUPPORT_OUTCOME_REQUIRED: 409,
+  /** MUT-1245 (ADR-498): the requester's plan has no call left this quarter (support settings' callAllowance); details { plan, allowance, used, reply }. */
+  CALL_NOT_IN_PLAN: 409,
   /** MUT-1297: the profile has no copies address yet (GET /v1/invoice-copies makes it); nothing to switch or replace. */
   NO_ADDRESS: 409,
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */

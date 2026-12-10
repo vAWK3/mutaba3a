@@ -1,6 +1,6 @@
 import type { UserLocale } from '../../repositories/ports.js';
 import type { SupportCategory } from '../../support/priority.js';
-import type { SupportAlertMailVars, SupportReplyBy, SupportWeeklyNumbers, TemplateVars } from '../ports.js';
+import type { SupportAlertMailVars, SupportCallMailVars, SupportReplyBy, SupportWeeklyNumbers, TemplateVars } from '../ports.js';
 import { mailDay } from './copy.js';
 import type { CustomerMailBody } from './layout.js';
 import { savedTime } from './pilot-end-copy.js';
@@ -111,5 +111,25 @@ export function supportWeeklyBody(v: TemplateVars['support-weekly'], locale: Use
       weeklyRow(w.cost, (n) => shekels(n.costPerCustomerMinor), v, locale),
       weeklyRow(w.outcomes, (n) => `${n.outcomes.product_fix} · ${n.outcomes.guide} · ${n.outcomes.answer}`, v, locale),
     ],
+  };
+}
+
+const CALL_WORDS = {
+  ar: { booked: 'حُجزت مكالمة', reminder: 'مكالمة بعد 30 دقيقة', online: 'عبر الإنترنت', callback: 'اتصال هاتفي', kind: 'النوع', at: 'الموعد', open: 'فتح في لوحة التحكم' },
+  en: { booked: 'Call booked', reminder: 'Call in 30 minutes', online: 'Online', callback: 'Callback', kind: 'Kind', at: 'Time', open: 'Open in the console' },
+  he: { booked: 'נקבעה שיחה', reminder: 'שיחה בעוד 30 דקות', online: 'מקוונת', callback: 'שיחה חוזרת', kind: 'סוג', at: 'מועד', open: 'פתיחה בקונסולה' },
+} as const;
+
+/** MUT-1245 (ADR-498): a call booked, or 30 minutes away, to an operator: the kind, the time and the console link. No phone, no text. */
+export function supportCallBody(stage: 'booked' | 'reminder', v: SupportCallMailVars, locale: UserLocale): CustomerMailBody {
+  const w = CALL_WORDS[locale];
+  const { day, time } = when(v.at, locale);
+  const headline = w[stage];
+  return {
+    subject: `${headline} · ${w[v.kind]}`,
+    preheader: `${day}, ${time}`,
+    headline,
+    intro: [[w[v.kind], ' · ', day, ', ', { ltr: time }]],
+    action: { label: w.open, href: v.link },
   };
 }
