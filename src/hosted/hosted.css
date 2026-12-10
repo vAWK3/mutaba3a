@@ -2963,6 +2963,12 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-posted-by-bill-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); margin: var(--space-2) 0 0; }
 .hp-receipt-save-as { margin-block-end: var(--space-4); }
 
+/* MUT-1585 documents-empty (Claude Design): the sheet drops into the tray, 18 px, 600 ms, once; the nuqta stays on it. `translate`, not `transform`: the sheet keeps its tilt. */
+.hp-documents-empty .hp-scene { display: block; margin-inline: auto; margin-block-end: var(--space-3); }
+.hp-documents-empty .hp-scene--drop-in [data-part="nuqta"] { animation: none; }
+.hp-documents-empty .hp-scene--drop-in [data-part="doc"] { animation: hp-doc-drop 600ms var(--ease-spring) both; }
+@keyframes hp-doc-drop { from { opacity: 0; translate: 0 -18px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .hp-documents-empty .hp-scene--drop-in [data-part="doc"] { animation: none; } }
 /* MUT-309 art and motion (Claude Design, 2026-11-29: .claude/designs/mut-309-motion-notes.md) */
 /* 3. bills-empty: only the nuqta drops, 18 px on the spring, 600 ms, once */
 .hp-bills-empty { --scene-drop-distance: 18px; --scene-drop-duration: 600ms; --scene-drop-ease: var(--ease-spring); }

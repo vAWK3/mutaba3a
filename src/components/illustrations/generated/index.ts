@@ -26,6 +26,8 @@ import { ConsentUsagePortalDrawerRtlScene } from './ConsentUsagePortalDrawerRtlS
 import { ConsentUsagePortalDrawerScene } from './ConsentUsagePortalDrawerScene';
 import { DeskAllClearScene } from './DeskAllClearScene';
 import { DestructiveConfirmationScene } from './DestructiveConfirmationScene';
+import { DocumentsEmptyRtlScene } from './DocumentsEmptyRtlScene';
+import { DocumentsEmptyScene } from './DocumentsEmptyScene';
 import { EmailInRtlScene } from './EmailInRtlScene';
 import { EmailInScene } from './EmailInScene';
 import { EmptyStateScene } from './EmptyStateScene';
@@ -290,6 +292,8 @@ export const SCENE_ART = {
   'consent-usage-portal-drawer': ConsentUsagePortalDrawerScene,
   'desk-all-clear': DeskAllClearScene,
   'destructive-confirmation': DestructiveConfirmationScene,
+  'documents-empty-rtl': DocumentsEmptyRtlScene,
+  'documents-empty': DocumentsEmptyScene,
   'email-in-rtl': EmailInRtlScene,
   'email-in': EmailInScene,
   'empty-state': EmptyStateScene,
