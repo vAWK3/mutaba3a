@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Records export reads one consistent snapshot (MUT-908, epic MUT-1372)
+**Why:** the export paged through the data across separate reads, so a write between pages could give a file that mixes two moments.
+- Store: `RecordsExportRepository.snapshot()` (ports). Prisma opens a read-only REPEATABLE READ transaction pinned with `SELECT 1`, 10-minute timeout, at most 2 open per instance (others wait); memory returns itself. `profileExportPages` reads every page from it and closes it in `finally`. `store-guard` lists `snapshot` as sessionOnly. No API contract change.
+- Tests: `store-prisma-records-export-snapshot.test.ts` (test:db: a write between pages is not seen; the slot is released), plus the parity, records-file and routes-records-export tests.
 ## 2026-12-10 — Pilot: ₪5,000+ tax invoices take a typed allocation number, with one line that automatic numbers are coming (MUT-1642, epic MUT-566, API 1.363.0-mut1642, contract 2.87.0)
 **Why:** every pilot tester issues tax invoices before MTB3A's Tax Authority registration (MUT-567) and SHAAM production (MUT-638).
 - Server: the preview's `allocation.automaticAvailable` (false while the server has no Tax Authority connection). Route test pins the boundary: ₪4,999.99 no step, ₪5,000.00 asks for the number.
