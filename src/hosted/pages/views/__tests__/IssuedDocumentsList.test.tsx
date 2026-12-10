@@ -111,8 +111,11 @@ describe('Income > Documents list (MUT-1594)', () => {
     await user.click(await screen.findByTestId('issued-sort-amount'));
     await waitFor(() => expect(locationOf(router)).toContain('sort=amount_desc'));
     expect(screen.getByRole('columnheader', { name: 'Amount' })).toHaveAttribute('aria-sort', 'descending');
+    expect(screen.getByTestId('issued-sort-amount').querySelector('[data-sort-icon="descending"]')).toHaveAttribute('aria-hidden', 'true');
     await user.click(screen.getByTestId('issued-sort-amount'));
     await waitFor(() => expect(locationOf(router)).toContain('sort=amount_asc'));
+    expect(screen.getByTestId('issued-sort-amount').querySelector('[data-sort-icon="ascending"]')).not.toBeNull();
+    expect(screen.getByTestId('issued-sort-date').querySelector('[data-sort-icon]')).toBeNull();
     await user.selectOptions(screen.getByTestId('issued-sort'), 'date_desc');
     await waitFor(() => expect(locationOf(router)).not.toContain('sort='));
     const sorted = stub.calls.filter((c) => c.url.pathname === '/v1/issued-documents' && c.url.searchParams.get('sort') === 'amount_asc');
