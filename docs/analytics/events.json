@@ -1,5 +1,5 @@
 {
-  "version": "2.67.0",
+  "version": "2.68.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1338,7 +1338,17 @@
       "properties": {
         "from": { "type": "enum", "values": ["settings", "issue"], "description": "Business details' Print on invoices, or the issue line's Print it on future invoices switch." }
       }
+    },
+    "issue_document_transfer": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1580 (contract 2.68.0, plan mut-1580-1578): a tax invoice or payment request was issued (the server answered 201) while business_details is on: what its transfer line and due date were. Once per issued document. Never a bank, a digit, a customer or an amount.",
+      "properties": {
+        "doc_type": { "type": "enum", "values": ["tax_invoice", "payment_request"], "description": "The document type." },
+        "state": { "type": "enum", "values": ["printed", "changed_once", "changed_printed", "added_once", "added_saved", "removed", "absent"], "description": "printed = the printed account as prefilled; changed_once = another saved account typed for this invoice only; changed_printed = another account made the printed one here; added_once / added_saved = details added on the line, Save for next invoices off / on; removed = not printed on this one; absent = no line (answered No)." },
+        "international": { "type": "boolean", "description": "true when the IBAN prints." },
+        "due_source": { "type": "enum", "values": ["customer", "profile", "terms", "none"], "description": "Where the suggested due date came from (GET /v1/issuing/due-suggestion source)." },
+        "due_changed": { "type": "boolean", "description": "true when the person changed the suggested due date." }
+      }
     }
-
   }
 }

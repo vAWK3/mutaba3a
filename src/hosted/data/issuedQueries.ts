@@ -51,6 +51,11 @@ export function useDocumentPreview(profileId: string, body: IssueDocumentRequest
   });
 }
 
+/** MUT-1580 (Q4): the due date a new invoice starts with: this customer's last, the profile's last, the legacy terms, or nothing. */
+export function useDueSuggestion(profileId: string, customerId: string | null, enabled = true) {
+  return useQuery({ queryKey: issuedKey(profileId, 'due-suggestion', customerId ?? ''), queryFn: ({ signal }) => api.dueSuggestion(profileId, customerId, signal), enabled, staleTime: 30_000, retry: false });
+}
+
 /** Issue. On success everything the document touched refetches: the lists, its Owed or Received, the summaries. */
 export function useIssueDocument(profileId: string) {
   const queryClient = useQueryClient();

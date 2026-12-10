@@ -11,6 +11,7 @@ import { countryName, countryOptions } from '../../data/countries';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { profileKey, useMeOrNull } from '../../session/me';
 import { clientIdentityOn, dealerTypeOf } from '../../data/taxIdentityRules';
+import { businessDetailsOn } from '../../data/transferRules';
 import { useTaxIdentity } from '../../data/taxIdentityQueries';
 import { completeNumber, useBusinessLookup } from '../../data/customerQueries';
 import { useIssuingStyles } from '../../data/issuedQueries';
@@ -272,6 +273,9 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
   const t = useT();
   const save = useSaveIssuerDefaults(profileId);
   const styles = useIssuingStyles(profileId);
+  // MUT-1580: with the business's details on, payment terms and the bank box are not asked here (the due date is per
+  // document, the transfer details are the business's own); the stored values go back unchanged, as the server clears an omitted one.
+  const detailsOn = businessDetailsOn(useMeOrNull());
   const [form, setForm] = useState({
     documentStyle: (issuer?.documentStyle ?? 'PROFESSIONAL') as PaperModel['style'],
     ink: (issuer?.ink ?? DEFAULT_INK) as PaperModel['ink'],
@@ -294,8 +298,9 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (daysInvalid) return;
-    const body = { documentStyle: form.documentStyle, ink: form.ink, defaultLanguage: form.defaultLanguage, pricesIncludeVat: form.pricesIncludeVat, paymentTermsDays: days, bankDetails: form.bankDetails.trim() || null, footerNote: form.footerNote.trim() || null, offerAfterSave: form.offerAfterSave, defaultDocumentsPreference: form.defaultDocumentsPreference };
+    if (daysInvalid && !detailsOn) return;
+    const terms = detailsOn ? { paymentTermsDays: issuer.paymentTermsDays ?? null, bankDetails: issuer.bankDetails ?? null } : { paymentTermsDays: days, bankDetails: form.bankDetails.trim() || null };
+    const body = { documentStyle: form.documentStyle, ink: form.ink, defaultLanguage: form.defaultLanguage, pricesIncludeVat: form.pricesIncludeVat, ...terms, footerNote: form.footerNote.trim() || null, offerAfterSave: form.offerAfterSave, defaultDocumentsPreference: form.defaultDocumentsPreference };
     save.mutate({ version: issuer.version, body }, { onSuccess: onDone });
   };
 
@@ -332,6 +337,8 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
         ]}
         onChange={(value) => change('pricesIncludeVat', value === 'yes')}
       />
+      {!detailsOn && (
+        <>
       <Input
         id="issuer-payment-terms"
         label={t('hosted.invoicing.defaults.paymentTerms')}
@@ -343,6 +350,8 @@ export function DefaultsStep({ profileId, issuer, onPreview, onDone }: StepProps
         error={daysInvalid ? t('hosted.invoicing.defaults.paymentTermsInvalid') : undefined}
       />
       <Textarea id="issuer-bank" label={t('hosted.invoicing.defaults.bankDetails')} value={form.bankDetails} dir="auto" maxLength={300} rows={2} onChange={(e) => change('bankDetails', e.target.value, { bankDetails: e.target.value })} />
+        </>
+      )}
       <Textarea id="issuer-footer" label={t('hosted.invoicing.defaults.footerNote')} value={form.footerNote} dir="auto" maxLength={300} rows={2} onChange={(e) => change('footerNote', e.target.value, { footerNote: e.target.value })} />
       {labelled('issuer-offer-label', t('hosted.invoicing.defaults.offerAfterSave'))}
       <SegmentedControl

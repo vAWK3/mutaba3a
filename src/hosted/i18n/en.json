@@ -7111,7 +7111,14 @@
         "account": "Digits only",
         "iban": "Check the IBAN",
         "tail": "Must end in {tail}"
-      }
+      },
+      "transferLabel": "Transfer details",
+      "transferAdd": "+ Transfer details",
+      "notPrinted": "Not printed",
+      "removeOne": "Don’t print on this one",
+      "saveNext": "Save for next invoices",
+      "printFromNow": "Print it on future invoices",
+      "oneOff": "This invoice only"
     },
     "taxIdentity": {
       "title": "Business details",

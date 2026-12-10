@@ -1377,3 +1377,205 @@ test('the (i) beside «I issue my invoices in another program» in Invoices sett
     await expect(page.getByRole('switch', { name: ELSEWHERE_TOGGLE })).toHaveAttribute('aria-checked', 'false');
   });
 });
+
+/**
+ * MUT-1580 (ADR-488, BUSINESS_DETAILS on): the transfer line and the due suggestion in the issue drawer. The in-memory
+ * API keeps the one printed account's number and moves the mark as the server does. Asserts the requests, as the PDF is a stand-in.
+ */
+const printedAccount = { id: 'a0000000-0000-4000-8000-0000000000b1', kind: 'BANK' as const, label: null, tail: '4417', bankCode: '12', isDefault: true, onDocuments: true, branchCode: '532', accountNumber: '284417', holderName: 'Nour Studio' };
+const leumiAccount = { id: 'a0000000-0000-4000-8000-0000000000b2', kind: 'BANK' as const, label: null, tail: '4417', bankCode: '10' };
+const transferWorld = (over: { accounts?: Array<typeof printedAccount | typeof leumiAccount>; answer?: boolean | null; role?: 'BOOKKEEPER'; due?: ConstructorParameters<typeof FakeApi>[0]['dueSuggestion'] } = {}) =>
+  new FakeApi({
+    profiles: [{ ...office(OFFICE_A, 'Nour Studio'), customersPayByTransfer: over.answer === undefined ? true : over.answer, ...(over.role ? { firm: true, role: over.role } : {}) }],
+    clients: 1,
+    clientPreference: 'TAX_INVOICE_FIRST',
+    invoicing: 'ready',
+    businessDetails: true,
+    paymentAccounts: over.accounts ?? [printedAccount, leumiAccount],
+    ...(over.due ? { dueSuggestion: over.due } : {}),
+  });
+const issueDrawer = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: 'Issue a document' });
+async function openIssue(page: import('@playwright/test').Page, api: FakeApi) {
+  await api.open(page, `/p/${OFFICE_A}/documents/issued`);
+  await page.getByTestId('issue-open').click();
+  const drawer = issueDrawer(page);
+  await drawer.getByLabel('Client').fill('Client 1');
+  await page.getByRole('option', { name: /Client 1/ }).click();
+  await drawer.getByLabel('Description').fill('Flutter development');
+  await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('450');
+  return drawer;
+}
+const issuedBody = (api: FakeApi) => api.last('POST', /^\/v1\/issued-documents$/)?.body;
+const pressIssue = (page: import('@playwright/test').Page) => page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+
+test('the transfer line starts with the printed account in full, sent with the preview and the issue', { tag: '@portal.invoicing.issue-transfer-prefilled' }, async ({ page, step }) => {
+  const api = transferWorld();
+  let drawer: Awaited<ReturnType<typeof openIssue>>;
+  await step('Open Issue a document and fill a client and a line', async () => {
+    drawer = await openIssue(page, api);
+    await expect(drawer.getByText('532 · 284417')).toBeVisible();
+  });
+  await step('Press Issue: the transfer carries the printed account', async () => {
+    await pressIssue(page);
+    await expect(drawer).toHaveCount(0);
+    expect(issuedBody(api)).toMatchObject({ transfer: { paymentAccountId: printedAccount.id } });
+  });
+});
+
+test('Change to another saved account asks its number for this invoice only; nothing is saved on the account', { tag: '@portal.invoicing.issue-transfer-other-once' }, async ({ page, step }) => {
+  const api = transferWorld();
+  let drawer: Awaited<ReturnType<typeof openIssue>>;
+  await step('Open Issue, press Change and choose Leumi ••4417', async () => {
+    drawer = await openIssue(page, api);
+    await drawer.getByRole('button', { name: 'Change' }).click();
+    await drawer.getByRole('button', { name: /Leumi/ }).click();
+  });
+  await step('Type branch 610 and account 554417: the line says This invoice only', async () => {
+    await drawer.getByLabel('Branch').fill('610');
+    await drawer.getByLabel('Account number').fill('554417');
+    await expect(drawer.getByText('This invoice only')).toBeVisible();
+  });
+  await step('Press Issue: the typed details are sent and no account is written', async () => {
+    await pressIssue(page);
+    await expect(drawer).toHaveCount(0);
+    expect(issuedBody(api)).toMatchObject({ transfer: { paymentAccountId: leumiAccount.id, details: { branchCode: '610', accountNumber: '554417' } } });
+    expect(api.calls('PATCH', /^\/v1\/payment-accounts\//)).toHaveLength(0);
+  });
+});
+
+test('«Print it on future invoices» shows what the old account keeps, moves the mark, then issues with the account', { tag: '@portal.invoicing.issue-transfer-other-print' }, async ({ page, step }) => {
+  const api = transferWorld();
+  let drawer: Awaited<ReturnType<typeof openIssue>>;
+  await step('Open Issue, choose Leumi ••4417 and type its number', async () => {
+    drawer = await openIssue(page, api);
+    await drawer.getByRole('button', { name: 'Change' }).click();
+    await drawer.getByRole('button', { name: /Leumi/ }).click();
+    await drawer.getByLabel('Branch').fill('610');
+    await drawer.getByLabel('Account number').fill('554417');
+  });
+  await step('Turn on Print it on future invoices: the line under it says the old account keeps its last 4', async () => {
+    await drawer.getByRole('checkbox', { name: 'Print it on future invoices' }).check();
+    await expect(drawer.getByText('Only the last 4 digits of Hapoalim ••4417 will be kept.')).toBeVisible();
+  });
+  await step('Press Issue: the account is printed first, then the invoice issues with it', async () => {
+    await pressIssue(page);
+    await expect(drawer).toHaveCount(0);
+    expect(api.last('PATCH', /^\/v1\/payment-accounts\//)?.body).toMatchObject({ onDocuments: true, accountNumber: '554417' });
+    expect(issuedBody(api)).toMatchObject({ transfer: { paymentAccountId: leumiAccount.id } });
+  });
+});
+
+test('a number that does not end in the account’s last 4 is refused inline and Issue sends nothing', { tag: '@portal.invoicing.issue-transfer-tail-mismatch' }, async ({ page, step }) => {
+  const api = transferWorld();
+  let drawer: Awaited<ReturnType<typeof openIssue>>;
+  await step('Choose Leumi ••4417 and type 554418', async () => {
+    drawer = await openIssue(page, api);
+    await drawer.getByRole('button', { name: 'Change' }).click();
+    await drawer.getByRole('button', { name: /Leumi/ }).click();
+    await drawer.getByLabel('Branch').fill('610');
+    await drawer.getByLabel('Account number').fill('554418');
+  });
+  await step('Press Issue', async () => {
+    await pressIssue(page);
+    await expect(drawer.getByText('Must end in 4417')).toBeVisible();
+    expect(api.calls('POST', /^\/v1\/issued-documents$/)).toHaveLength(0);
+  });
+});
+
+test('Change lists the printed account, the other accounts, Don’t print and Add; picking the printed one again keeps nothing typed', { tag: '@portal.invoicing.issue-transfer-change' }, async ({ page, step }) => {
+  const api = transferWorld();
+  let drawer: Awaited<ReturnType<typeof openIssue>>;
+  await step('Press Change', async () => {
+    drawer = await openIssue(page, api);
+    await drawer.getByRole('button', { name: 'Change' }).click();
+    await expect(drawer.getByRole('button', { name: /Hapoalim/ }).first()).toBeVisible();
+    await expect(drawer.getByRole('button', { name: /Leumi/ })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Don’t print on this one' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: '+ Add account' })).toBeVisible();
+  });
+  await step('Choose Leumi, type a number, then choose the printed account again', async () => {
+    await drawer.getByRole('button', { name: /Leumi/ }).click();
+    await drawer.getByLabel('Account number').fill('554417');
+    await drawer.getByRole('button', { name: 'Change' }).click();
+    await drawer.getByRole('button', { name: /Hapoalim/ }).first().click();
+    await expect(drawer.getByLabel('Account number')).toBeHidden();
+    await pressIssue(page);
+    expect(issuedBody(api)).toMatchObject({ transfer: { paymentAccountId: printedAccount.id } });
+  });
+});
+
+test('Don’t print on this one sends no transfer for this invoice only', { tag: '@portal.invoicing.issue-transfer-remove' }, async ({ page, step }) => {
+  const api = transferWorld();
+  let drawer: Awaited<ReturnType<typeof openIssue>>;
+  await step('Press Change and Don’t print on this one: the line reads Not printed', async () => {
+    drawer = await openIssue(page, api);
+    await drawer.getByRole('button', { name: 'Change' }).click();
+    await drawer.getByRole('button', { name: 'Don’t print on this one' }).click();
+    await expect(drawer.getByText('Not printed')).toBeVisible();
+  });
+  await step('Press Issue: the request carries transfer null', async () => {
+    await pressIssue(page);
+    await expect(drawer).toHaveCount(0);
+    expect(issuedBody(api)).toMatchObject({ transfer: null });
+  });
+});
+
+test('with no account saved, «+ Transfer details» adds one saved for the next invoices and answers Yes', { tag: '@portal.invoicing.issue-transfer-add-save-next' }, async ({ page, step }) => {
+  const api = transferWorld({ accounts: [], answer: null });
+  let drawer: Awaited<ReturnType<typeof openIssue>>;
+  await step('Press + Transfer details: Save for next invoices is on', async () => {
+    drawer = await openIssue(page, api);
+    await drawer.getByRole('button', { name: '+ Transfer details' }).click();
+    await expect(drawer.getByRole('checkbox', { name: 'Save for next invoices' })).toBeChecked();
+  });
+  await step('Pick Hapoalim 12, branch 532, account 284417 and press Issue', async () => {
+    await drawer.getByLabel('Bank', { exact: true }).selectOption('12');
+    await drawer.getByLabel('Branch').fill('532');
+    await drawer.getByLabel('Account number').fill('284417');
+    await pressIssue(page);
+    await expect(drawer).toHaveCount(0);
+    expect(api.last('POST', /^\/v1\/payment-accounts$/)?.body).toMatchObject({ onDocuments: true, bankCode: '12', accountNumber: '284417' });
+    expect(api.last('PATCH', new RegExp(`^/v1/profiles/${OFFICE_A}$`))?.body).toEqual({ customersPayByTransfer: true });
+  });
+});
+
+test('the due date starts from the suggestion, tagged As last time for this customer', { tag: '@portal.invoicing.issue-due-as-last' }, async ({ page, step }) => {
+  const api = transferWorld({ due: { days: 14, source: 'CUSTOMER' } });
+  let drawer: Awaited<ReturnType<typeof openIssue>>;
+  await step('Open Issue and choose Client 1', async () => {
+    drawer = await openIssue(page, api);
+  });
+  await step('The due date is 14 days after the document date, with As last time; Issue sends it', async () => {
+    await expect(drawer.getByText('As last time')).toBeVisible();
+    await expect(drawer.getByLabel('Due date')).not.toHaveValue('');
+    await pressIssue(page);
+    expect(issuedBody(api)).toMatchObject({ dueDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+  });
+});
+
+test('a bookkeeper picks or removes the account and types another’s number, with no Add and no switch', { tag: '@portal.invoicing.issue-transfer-bookkeeper' }, async ({ page, step }) => {
+  const api = transferWorld({ role: 'BOOKKEEPER' });
+  let drawer: Awaited<ReturnType<typeof openIssue>>;
+  await step('Open Issue and press Change: no Add account', async () => {
+    drawer = await openIssue(page, api);
+    await drawer.getByRole('button', { name: 'Change' }).click();
+    await expect(drawer.getByRole('button', { name: '+ Add account' })).toHaveCount(0);
+  });
+  await step('Choose Leumi: the number fields show without the print switch', async () => {
+    await drawer.getByRole('button', { name: /Leumi/ }).click();
+    await expect(drawer.getByLabel('Account number')).toBeVisible();
+    await expect(drawer.getByRole('checkbox', { name: 'Print it on future invoices' })).toHaveCount(0);
+  });
+});
+
+test('Style and defaults asks no payment terms and no bank box, and the preview has no bank line', { tag: '@portal.invoicing.defaults-no-terms-bank' }, async ({ page, step }) => {
+  const api = transferWorld();
+  await step('Open the profile chip’s sheet › Invoicing › Style and defaults', async () => {
+    await api.open(page, `/p/${OFFICE_A}/you/invoicing`);
+    await page.getByRole('heading', { level: 2, name: 'Style and defaults' }).click();
+  });
+  await step('No payment terms and no bank details field', async () => {
+    await expect(page.getByLabel('Payment terms, in days')).toHaveCount(0);
+    await expect(page.getByLabel(/Bank details/)).toHaveCount(0);
+  });
+});
