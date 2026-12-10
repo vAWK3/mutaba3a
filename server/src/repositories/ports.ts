@@ -6379,6 +6379,9 @@ export type PaymentAccountKind = 'CARD' | 'BANK';
 /**
  * One card or bank account of a profile, known by its last 4 digits only (never a full number, expiry or CVV).
  * Archived, never deleted: the expenses, payments and statements that name it keep reading its tail.
+ *
+ * MUT-1639 (ADR-501): this is the one shared entity. Seams for the cheque release, not wired yet: MUT-1623 (an ISSUED
+ * cheque's `paymentAccountId`, a BANK account of the same profile), MUT-1543 (cheque books), MUT-1556 (feed connections).
  */
 export interface PaymentAccountRecord {
   id: string;
@@ -6393,6 +6396,8 @@ export interface PaymentAccountRecord {
   currency: string | null;
   /** At most one live default per kind (partial unique index). */
   isDefault: boolean;
+  /** MUT-1639: CARD only, who issued the card; absent on a device's older records (reads none). */
+  issuer?: string | null;
   /** MUT-1606 (ADR-488): a bank outside the Israeli list, by name. BANK only. */
   bankName: string | null;
   /** MUT-1606 (ADR-488): the full transfer details, non-null only while `onDocuments` (CHECK). Never logged. */
@@ -6449,6 +6454,8 @@ export interface CreatePaymentAccountInput {
   /** True clears the kind's earlier default in the same transaction. */
   isDefault: boolean;
   createdByUserId: string | null;
+  /** MUT-1639: CARD only. */
+  issuer?: string | null;
   /** MUT-1606: absent = none. Full details only with `onDocuments` (the route checks; the CHECK refuses otherwise). */
   transfer?: Partial<PaymentAccountTransferFields>;
   /** MUT-1606: true clears the profile's earlier printed account, and its full details, in the same transaction. */
@@ -6462,6 +6469,8 @@ export interface CreatePaymentAccountInput {
  */
 export interface UpdatePaymentAccountPatch {
   label?: string | null;
+  /** MUT-1639: CARD only (the route checks). */
+  issuer?: string | null;
   bankCode?: string | null;
   currency?: string | null;
   isDefault?: boolean;

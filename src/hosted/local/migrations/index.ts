@@ -384,6 +384,14 @@ export function addCheques(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, cheques: new Map() } };
 }
 
+/**
+ * MUT-1639 (ADR-501), 34 → 35: a card may name its issuer; none does yet on a device: null on every account.
+ */
+export function addPaymentAccountIssuer(snapshot: StoredSnapshot): StoredSnapshot {
+  const accounts = snapshot.maps.paymentAccounts as Map<string, PaymentAccountRecord>;
+  return { ...snapshot, maps: { ...snapshot.maps, paymentAccounts: new Map([...accounts].map(([id, a]) => [id, { ...a, issuer: null }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -452,6 +460,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 31, to: 32, migrate: addTransferDetails },
   { from: 32, to: 33, migrate: addCustomerKind },
   { from: 33, to: 34, migrate: addCheques },
+  { from: 34, to: 35, migrate: addPaymentAccountIssuer },
 ];
 
 /**

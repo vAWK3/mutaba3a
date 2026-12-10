@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Payment accounts: a card names its issuer; the shared entity is MUT-1472's table (MUT-1639, epic MUT-1402, ADR-501; API 1.373.0-mut1639)
+**Why:** MUT-1639 asked for one per-profile payment-account entity shared by "how was it paid", cheques, cheque books and feeds. `payment_accounts` (MUT-1472, ADR-482; MUT-1606, ADR-488) already is that entity and expenses, bill payments, income payments and statements already point at it, so no second table and no data move (flagged to Basel on the ticket). What was missing for this release: who issued a card.
+- **Server:** nullable `issuer` (CARD only, <= 40, never a number) on `payment_accounts`: `POST`/`PATCH /v1/payment-accounts` take it, reads answer it on cards (absent on bank accounts); 422 `ISSUER_ONLY_FOR_CARD`, `ISSUER_TOO_LONG`, `LOOKS_LIKE_ACCOUNT_NUMBER`. Rules: `checkedIssuer` in `payment-accounts/rules.ts`. Migration `20261211100000_mut1639_payment_account_issuer` (one column, one CHECK, additive).
+- **Local mode:** snapshot format 34 → 35 (`addPaymentAccountIssuer`: `issuer` null on every account); the format fingerprint and fixture carry it. Renumber at merge if another branch took 35.
+- **Seams, nothing wired (cheques wait for the next release):** MUT-1623 (an ISSUED cheque names the BANK account it is drawn on), MUT-1543 (cheque books belong to one), MUT-1556 (feed connections attach to one). Marked at `PaymentAccountRecord` in `ports.ts`.
+- **Tests:** `rules.test.ts`, `routes-payment-accounts.test.ts`, `store-contract-payment-accounts.ts` (memory + Prisma), records-export parity.
+
 ## 2026-12-11 — Sort-direction icons on the documents table (MUT-1596)
 - Claude Design's `sort-up` / `sort-down` (byte for byte, symmetric, no RTL file) join the icon set (`SortUpIcon`, `SortDownIcon`, inventory rows added). The sorted header (Date or Amount) of `IssuedDocumentsTable` shows the matching 16 px mark after its text, `aria-hidden`; `aria-sort` stays the accessible state. Test: IssuedDocumentsList (right icon per direction, none on the unsorted header). Icons only, no API or contract change.
 ## 2026-12-10 — Documents list: the empty-state illustration (MUT-1585, MUT-1594's placeholder)

@@ -181,6 +181,27 @@ describe('MUT-1472: payment accounts CRUD', () => {
   });
 });
 
+describe('MUT-1639: a card names its issuer', () => {
+  it('a card takes an issuer on add and PATCH and reads it back; a bank account has none and refuses one', async () => {
+    const { rana, add, patch, list } = await setup();
+    const card = await read(await add(rana, { kind: 'CARD', tail: '4417', issuer: ' Isracard ' }));
+    expect(card).toMatchObject({ kind: 'CARD', issuer: 'Isracard' });
+    const plain = await read(await add(rana, { kind: 'CARD', tail: '9901' }));
+    expect(plain.issuer).toBeNull();
+    const changed = await read(await patch(rana, card, { issuer: 'Visa Cal' }));
+    expect(changed.issuer).toBe('Visa Cal');
+    expect((await read(await patch(rana, changed, { issuer: null }))).issuer).toBeNull();
+    const bank = await read(await add(rana, { kind: 'BANK', tail: '0042' }));
+    expect('issuer' in bank).toBe(false);
+    expect((await read(await add(rana, { kind: 'BANK', tail: '0043', issuer: 'Isracard' }))).error.details.reason).toBe('ISSUER_ONLY_FOR_CARD');
+    expect((await read(await patch(rana, bank, { issuer: 'Isracard' }))).error.details.reason).toBe('ISSUER_ONLY_FOR_CARD');
+    const res = await add(rana, { kind: 'CARD', tail: '1234', issuer: 'Visa 4580-1234-5678-9012' });
+    expect(res.status).toBe(422);
+    expect(await res.text()).not.toMatch(/4580|5678|9012/);
+    expect((await list(rana)).find((a) => a.id === card.id).issuer).toBeNull();
+  });
+});
+
 describe('MUT-1472: who may add and change accounts', () => {
   it('a bookkeeper writes; a submitter reads and picks but cannot add, change or remove (403 ROLE_NOT_PERMITTED)', async () => {
     const { h, rana, lina, omar, add, patch, list } = await setup();

@@ -5064,6 +5064,8 @@ model PaymentAccount {
   bankCode        String?            @db.VarChar(3)
   currency        String?            @db.VarChar(3)
   isDefault       Boolean            @default(false)
+  /// MUT-1639 (ADR-501): CARD only, who issued the card (e.g. "Isracard"), <= 40, never a number (CHECK).
+  issuer          String?            @db.VarChar(40)
   /// MUT-1606 (ADR-488): a bank outside the Israeli list, by name (BANK only, CHECK).
   bankName        String?            @db.VarChar(60)
   /// MUT-1606 (ADR-488): the full transfer details, only on the one account printed on invoices (CHECKs in the migration).

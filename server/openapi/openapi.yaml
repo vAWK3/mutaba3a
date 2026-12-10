@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.372.0-mut1664
+  version: 1.373.0-mut1639
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -14716,6 +14716,10 @@ components:
           pattern: ^\d{4}$
           description: The last 4 digits, never more.
           example: "4417"
+        issuer:
+          type: string
+          nullable: true
+          description: 'MUT-1639: CARD only, who issued the card (≤ 40, e.g. "Isracard"); never a number. Present on cards (null when not given), absent on bank accounts. Since 1.373.0-mut1639.'
         bankCode:
           type: string
           nullable: true
@@ -14789,6 +14793,11 @@ components:
           nullable: true
           maxLength: 200
           description: Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none.
+        issuer:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: "MUT-1639: CARD only (ISSUER_ONLY_FOR_CARD), up to 40 characters (ISSUER_TOO_LONG), never a number (LOOKS_LIKE_ACCOUNT_NUMBER). Empty is none. Since 1.373.0-mut1639."
         bankCode:
           type: string
           nullable: true
@@ -14841,6 +14850,11 @@ components:
           nullable: true
           maxLength: 200
           description: Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none.
+        issuer:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: "MUT-1639: CARD only (ISSUER_ONLY_FOR_CARD), up to 40 characters (ISSUER_TOO_LONG), never a number (LOOKS_LIKE_ACCOUNT_NUMBER). Empty is none. Since 1.373.0-mut1639."
         bankCode:
           type: string
           nullable: true

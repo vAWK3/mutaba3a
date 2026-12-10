@@ -9181,6 +9181,16 @@ MUT-1209 ticket; `docs/moments/README.md` "The catalog tips". Number: renumber a
 
 **Consequences:** catalog 1.6.0, API 1.341.0-mut1209, analytics contract 2.58.0. The phone re-syncs the catalog and renders the phone tips.
 
+## ADR-501: One payment-account entity serves "how was it paid", cheques, cheque books and feeds; a card names its issuer (MUT-1639, epic MUT-1402; builds on ADR-482, ADR-488), 2026-12-11
+Basel, 2026-12-10 (epic cross-reference, decision 4): one per-profile payment account instead of four descriptions of it. Renumber at merge if another branch took 501.
+
+1. **The entity is `payment_accounts` (ADR-482), not a new table.** It is already per profile, kind CARD | BANK, last 4 digits only, archived never deleted, with nullable RESTRICT FKs from expenses, bill payments, income payments and statement reads and confirms. A second table with a row move would duplicate it with no new capability and break those FKs; the 2026-12-10 "new entity and migrate" wording is met by MUT-1472's rows already being the migration. Overrides nothing in ADR-482 or ADR-488.
+2. **A card names its issuer:** nullable `issuer` (<= 40, CARD only by CHECK and by `checkedIssuer`, never a run of 5+ digits). Full card numbers are never stored; the only full bank details stay on the one printed BANK account (ADR-488).
+3. **Consumers attach by `paymentAccountId` on their own row**, as the expense family does: a cheque drawn on an account (MUT-1623, ISSUED only), a cheque book (MUT-1543), a feed connection (MUT-1556). One account cannot belong to two profiles (`organizationId`, and every consumer resolves within it). Printing a cheque needs the drawn-on account's branch and number, which ADR-488 keeps only on the printed account: the cheque release decides then whether to widen that rule. **None of these is wired in this release** (cheques are on hold, Basel 2026-12-11).
+4. **Local mode:** snapshot format 35 (`issuer` null on every device account); renumber at merge if another branch took 35.
+
+**Consequences:** API 1.373.0-mut1639, migration `20261211100000_mut1639_payment_account_issuer` (additive). Records export carries `issuer` on cards.
+
 ## ADR-482: Payment accounts: a profile's cards and bank accounts by their last 4 digits only, named by payments and statements (MUT-1472, epic MUT-1402; amends ADR-481, MUT-791's statement rule), 2026-12-08
 Basel, 2026-12-08: a business has several cards and bank accounts; a payment by card names the card, a transfer the account it left from; statements link to the card or account. Accounts design B with his five rules (submitters pick but can't add; per profile; the vendor's last account first; card income settles into a bank account; a statement with no digits asks which), and the refined B's 8 changes. Renumber at merge if another branch took 482.
 
