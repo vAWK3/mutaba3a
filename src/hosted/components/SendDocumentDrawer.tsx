@@ -147,7 +147,7 @@ export function SendDocumentDrawer({ profile, document: doc, customerEmail, onli
     >
       <form id={FORM_ID} className="hp-send-form" onSubmit={(e) => void submit(e)} noValidate>
         {recipients.length > 0 && (
-          <ul className="hp-send-chips" aria-label={t('hosted.issue.send.to')}>
+          <ul className="hp-send-chips">
             {recipients.map((address, index) => {
               const outcome = outcomes.get(address);
               return (
@@ -156,7 +156,7 @@ export function SendDocumentDrawer({ profile, document: doc, customerEmail, onli
                     <bdi dir="ltr">{address}</bdi>
                     {outcome === 'failed' || outcome === 'limited' || outcome === 'consent' ? <em className="hp-send-notsent">{t('hosted.issue.send.notSent')}</em> : null}
                     <button type="button" className="hp-send-chip-x" aria-label={t('hosted.issue.send.remove', { email: address })} onClick={() => remove(address)} disabled={busy}>
-                      <CloseIcon width={14} height={14} aria-hidden />
+                      <CloseIcon size={14} />
                     </button>
                   </span>
                   {(asksFor(address, index) || outcome === 'consent') && (

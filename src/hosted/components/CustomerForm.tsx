@@ -27,7 +27,7 @@ export interface CustomerFormValues {
 export const emptyCustomerForm = (): CustomerFormValues => ({ kind: 'PERSON', name: '', contactName: '', taxId: '', email: '', phone: '', address: '' });
 
 export const customerFormOf = (c: Customer): CustomerFormValues => ({
-  kind: c.kind,
+  kind: c.kind ?? 'PERSON',
   name: c.name,
   contactName: c.contactName ?? '',
   taxId: c.taxId ?? '',

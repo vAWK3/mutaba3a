@@ -180,6 +180,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.77.0': '8e42b7da5b453eb00a51d78393869e1dd5a90dd9da55252e0da72edd447a7264',
   // MUT-1436 (epic MUT-1400): document_sent.channel gains sms (2.76.0 is reserved for MUT-1443).
   '2.78.0': '94df8b62f5a629b04bd7e7402d976e036702aa15fe950cdb6511fbce3e792fa9',
+  // MUT-1582 (epic MUT-1400): customer_saved, send_after_issue_opened, send_after_issue_closed (portal); document_sent gains `recipients`.
+  '2.81.0': '9f9266ec09d4205c5f8e0f5ba42e949bb02190d4dde3b98d8d7f6b65d56a9a6e',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -377,6 +379,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       issued_document_action: ['portal', 'ios', 'android'],
       // MUT-1411 (contract 2.67.0): an issued document sent to a customer.
       document_sent: ['portal', 'ios', 'android'],
+      // MUT-1582 (contract 2.81.0): business customers and the send after issuing.
+      customer_saved: ['portal'],
+      send_after_issue_opened: ['portal'],
+      send_after_issue_closed: ['portal'],
       // MUT-1412 (contract 2.71.0): the accountant's client drawer and Full details.
       client_drawer_opened: ['portal', 'ios', 'android'],
       client_details_opened: ['portal', 'ios', 'android'],
