@@ -293,7 +293,7 @@ features:
       - On a 375px phone, open the chip
     expect:
       - The chip shows Nour Studio, aria-haspopup dialog, aria-expanded false
-      - The sheet opens in one tap; each profile carries one mark (a firm you are a member of says Member), and This profile, New profile and Manage profiles show
+      - The sheet opens in one tap; each profile carries one mark (a firm you are a member of says Member), and the open profile's settings and New profile show
       - The down arrow moves to the next profile and Tab stays in the sheet
       - Escape closes the sheet and focus is on the chip
       - Spent stays Spent on Nour Accounting
@@ -308,7 +308,7 @@ features:
       - src/hosted/shell/ProfileSheet.tsx
     steps:
       - Open /p/<id>/you/profiles
-      - Open ?newProfile and ?manageProfiles
+      - Open ?newProfile and ?manageProfiles (the second opens the chip's sheet)
     expect:
       - The address becomes /p/<id>?profiles=1 and the sheet is open
       - New profile and Profiles open as drawers

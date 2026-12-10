@@ -353,15 +353,14 @@
       "switcher": {
         "sourceMalafat": "الإيرادات تُسجَّل في Malafat",
         "sourceExpensesOnly": "المصروفات فقط",
-        "newProfile": "+ ملف جديد",
-        "manage": "إدارة الملفات"
+        "newProfile": "+ ملف جديد"
       },
       "language": "اللغة",
       "chip": {
         "label": "الملف: {name}",
         "sheet": "الملفات",
         "allProfiles": "كل الملفات",
-        "thisProfile": "هذا الملف",
+        "settingsOf": "إعدادات {name}",
         "mark": {
           "yours": "لك",
           "coOwned": "مشترك",

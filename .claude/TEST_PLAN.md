@@ -6191,3 +6191,10 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Bulk send (MUT-1636 part 1)
 - `routes-issuing-states.test.ts`: dry run (toSend, each skip reason, alreadySent, nothing written); send, skip, replay with the same key, send again with a new one; the hourly allowance cutting a batch (dry run `rateLimited`, `RATE_LIMITED` skips, `retryAt`); filter over 50 is 422 TOO_MANY, more than 50 ids refused, key required unless dry, flag off is 404.
+
+## Chip door and gear (MUT-1658)
+- `ProfileSheet.test.tsx`: order (profiles, open profile settings, New), no This profile or Manage profiles, door and gear open the page with `entry` and heading focus, no gear on the open row, `?manageProfiles` opens the sheet.
+- `ProfilePageDetails.test.tsx`: the former drawer's edit and type-change suites on the page (MG3-MG7, TC1-TC7), the synced firm, a profile that is not the person's.
+- `AccountantMessages.test.tsx`: the row after Notifications in Settings.
+- Not run: the 15 skipped ProfilesManageDrawer tests are gone with it; recorded QA for `portal.profile.chip-*` and `settings-person-only` waits for QA.
+

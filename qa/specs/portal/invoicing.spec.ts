@@ -4,7 +4,7 @@ import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, customerSummary, payment, receivable, type DueSeed } from '../../support/portalApi';
-import { openProfileSheet } from '../../support/you';
+import { openOpenProfileSettings, openProfileSheet } from '../../support/you';
 
 /**
  * MUT-646: the invoicing setup (round 3, variant 2): the letterhead is the map of the five steps, each saved on its
@@ -31,7 +31,7 @@ test('set up issuing: three cards, then each step saved on its own until the let
 
   await step('Open the profile chip’s sheet on Nour Studio and choose Invoicing', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await openProfileSheet(page);
+    await openOpenProfileSettings(page);
     const entry = page.getByRole('link', { name: /^Invoicing/ });
     await expect(entry).toContainText('Set up issuing tax invoices and receipts');
     await entry.click();
@@ -134,7 +134,7 @@ test('only a business profile whose owner issues documents has the way in', { ta
     const off = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
     await off.open(page, `/p/${OFFICE_A}/payments`);
     await openProfileSheet(page);
-    await expect(page.getByRole('link', { name: /Manage profiles/ }).or(page.getByRole('button', { name: /Manage profiles/ }))).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /New profile/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /^Invoicing/ })).toHaveCount(0);
   });
 
@@ -1336,7 +1336,7 @@ test('turning on «I issue my invoices in another program» hides To issue and e
 
   await step('Open the profile chip’s sheet › Invoicing and turn on «I issue my invoices in another program»', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await openProfileSheet(page);
+    await openOpenProfileSettings(page);
     await page.getByRole('link', { name: /^Invoicing/ }).click();
     await expect(page).toHaveURL(new RegExp(`${setupPath}$`));
     const toggle = page.getByRole('switch', { name: ELSEWHERE_TOGGLE });
@@ -1423,7 +1423,7 @@ test('the (i) beside «I issue my invoices in another program» in Invoices sett
   const info = page.getByRole('button', { name: 'What does this mean?' });
   await step('Open the profile chip’s sheet › Invoicing', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await openProfileSheet(page);
+    await openOpenProfileSettings(page);
     await page.getByRole('link', { name: /^Invoicing/ }).click();
     await expect(page).toHaveURL(new RegExp(`${setupPath}$`));
   });

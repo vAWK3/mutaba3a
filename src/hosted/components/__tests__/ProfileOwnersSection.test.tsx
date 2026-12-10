@@ -268,10 +268,10 @@ describe('Owners section (MUT-373)', () => {
 });
 
 describe('Shared cue and cap hint (MUT-373 DR2, DR12)', () => {
-  it('names the other owners in the Manage list', async () => {
-    portal([coOwned, builtIn], {}, `/p/${ORG_B}?manageProfiles=true`);
-    const dialog = await screen.findByRole('dialog', { name: 'Profiles' });
-    expect(within(dialog).getByText('Business · Shared with Basel Sader')).toBeInTheDocument();
+  it('counts the owners in the profile page’s Owners row (the Manage list is gone, MUT-1658)', async () => {
+    portal([coOwned, builtIn], {}, `/p/${ORG_B}/profiles/${STUDIO}`);
+    const page = await findProfilePage();
+    expect(within(page).getByRole('link', { name: /^Owners/ })).toHaveTextContent('2 owners');
   });
 });
 

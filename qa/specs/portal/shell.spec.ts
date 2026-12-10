@@ -173,14 +173,14 @@ test('the profile chip’s sheet lists each profile with its mark, switching kee
   await step('Open the profile chip: each profile with one mark, the open one ticked', async () => {
     await openProfileSheet(page);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?profiles=1$`));
-    await expect(sheet.getByRole('button', { name: /Nour Studio/ })).toHaveAttribute('aria-current', 'true');
-    await expect(sheet.getByRole('button', { name: /Nour Studio/ })).toContainText('Yours');
-    await expect(sheet.getByRole('button', { name: /Nour Accounting/ })).toContainText('Yours');
-    await expect(sheet.getByRole('button', { name: /Haddad & Partners/ })).toContainText('Member');
+    await expect(sheet.locator('[data-profile-row]', { hasText: 'Nour Studio' })).toHaveAttribute('aria-current', 'true');
+    await expect(sheet.locator('[data-profile-row]', { hasText: 'Nour Studio' })).toContainText('Yours');
+    await expect(sheet.locator('[data-profile-row]', { hasText: 'Nour Accounting' })).toContainText('Yours');
+    await expect(sheet.locator('[data-profile-row]', { hasText: 'Haddad & Partners' })).toContainText('Member');
   });
 
   await step('Switch to Nour Accounting: Income stays Income, its figures read for that profile', async () => {
-    await sheet.getByRole('button', { name: /Nour Accounting/ }).click();
+    await sheet.locator('[data-profile-row]', { hasText: 'Nour Accounting' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/owed$`));
     await expect(page.locator('#hp-profile-chip')).toContainText('Nour Accounting');
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
@@ -212,20 +212,21 @@ test('the profile chip names the open profile, opens its sheet in one tap, keeps
     await expect(chip).toHaveAttribute('aria-expanded', 'false');
   });
 
-  await step('One tap opens the sheet: each profile with exactly one mark, then This profile, then New and Manage profiles', async () => {
+  await step('One tap opens the sheet: each profile with exactly one mark, then the open profile’s settings and New profile', async () => {
     await chip.click();
     await expect(sheet).toBeVisible();
     await expect(chip).toHaveAttribute('aria-expanded', 'true');
-    await expect(sheet.getByRole('button', { name: /Haddad & Partners/ })).toContainText(/^Haddad & Partners\s*Member$/);
-    await expect(sheet.getByText('This profile', { exact: true })).toBeVisible();
+    await expect(sheet.locator('[data-profile-row]', { hasText: 'Haddad & Partners' })).toContainText(/^Haddad & Partners\s*Member$/);
+    await expect(sheet.getByText('This profile', { exact: true })).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: 'Nour Studio settings' })).toBeVisible();
     await expect(sheet.getByRole('button', { name: '+ New profile' })).toBeVisible();
-    await expect(sheet.getByRole('button', { name: 'Manage profiles' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Manage profiles' })).toHaveCount(0);
     await attachScreenshot(page, 'portal-profile-sheet-en');
   });
 
   await step('The arrow keys walk the profiles, and Tab stays inside the sheet', async () => {
     await page.keyboard.press('ArrowDown');
-    await expect(sheet.getByRole('button', { name: /Nour Accounting/ })).toBeFocused();
+    await expect(sheet.locator('[data-profile-row]', { hasText: 'Nour Accounting' })).toBeFocused();
     for (let i = 0; i < 20; i += 1) await page.keyboard.press('Tab');
     expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   });
@@ -238,7 +239,7 @@ test('the profile chip names the open profile, opens its sheet in one tap, keeps
 
   await step('Reopen and switch to Nour Accounting: Spent stays Spent', async () => {
     await chip.click();
-    await sheet.getByRole('button', { name: /Nour Accounting/ }).click();
+    await sheet.locator('[data-profile-row]', { hasText: 'Nour Accounting' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/expenses$`));
     await expect(chip).toContainText('Nour Accounting');
   });
@@ -265,11 +266,12 @@ test('the old the profile chip’s sheet address opens the profile with the chip
     await expect(page.getByRole('dialog', { name: 'Profiles' })).toBeVisible();
   });
 
-  await step('?newProfile and ?manageProfiles open their drawers over the page', async () => {
+  await step('?newProfile opens its drawer over the page and ?manageProfiles opens the chip’s sheet', async () => {
     await page.goto(`/p/${OFFICE_A}?newProfile=true`);
     await expect(page.getByRole('dialog', { name: 'New profile' })).toBeVisible();
     await page.goto(`/p/${OFFICE_A}?manageProfiles=true`);
     await expect(page.getByRole('dialog', { name: 'Profiles' })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}\\?profiles=1$`));
   });
 });
 
@@ -688,7 +690,7 @@ test('the You island is the person only, opens You › Account lit, and a second
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/reports\\?`));
     await expect(page.locator('.hp-reports')).toHaveAttribute('aria-current', 'page');
     await openProfileSheet(page);
-    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /Nour Accounting/ }).click();
+    await page.getByRole('dialog', { name: 'Profiles' }).locator('[data-profile-row]', { hasText: 'Nour Accounting' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/reports$`));
   });
 });

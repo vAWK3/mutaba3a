@@ -26,10 +26,10 @@ features:
     steps:
       - From Payments, open You › Account from the island
       - Open Billing, Your data and Change password in turn, pressing Back after each
-      - On a profile page, open the profile chip's sheet and do the same with New profile and Manage profiles
+      - On a profile page, open the profile chip's sheet and do the same with New profile
     expect:
       - The page shows the name and email, and Account · Notifications · App · Help with Account current; the URL keeps from=payments
-      - Each row opens its drawer (billing, yourData, changePassword) on the You page's URL, and newProfile and manageProfiles on the profile page's own URL
+      - Each row opens its drawer (billing, yourData, changePassword) on the You page's URL, and newProfile on the profile page's own URL
       - Back closes each drawer and leaves the You page as it was
   - id: signed-out
     title: Signed out on this device, the You page shows only what needs no account
@@ -100,22 +100,19 @@ features:
       - The page is right to left and shows تسجيل الخروج and إغلاق حسابي
       - There is no sideways scroll, and a screenshot is attached for review
   - id: profile-logos
-    title: Each profile shows its invoicing logo in the profile chip's sheet and Manage profiles, and the Hosted chip is gone
+    title: Each profile shows its invoicing logo in the profile chip's sheet, and the Hosted chip is gone
     tier: secondary
     tickets: [MUT-646]
     paths:
       - src/hosted/components/ProfileLogo.tsx
       - src/hosted/shell/ProfileSheet.tsx
-      - src/hosted/components/ProfilesManageDrawer.tsx
       - src/hosted/data/issuingQueries.ts
       - server/src/routes/me.ts
     steps:
       - Open the profile chip's sheet with two profiles, one with a logo set in the invoicing setup
-      - Open Manage profiles
     expect:
       - Only the profile with a logo shows a picture before its name, and only it is asked for a logo
       - No profile row carries a Hosted chip
-      - Manage profiles shows the same logo on the same row
   - id: get-started-tab
     title: Get started is a fifth part of You only while the person has steps; without them its address goes to Account
     tier: secondary

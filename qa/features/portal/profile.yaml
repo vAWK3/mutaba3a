@@ -6,6 +6,7 @@ paths:
   - src/hosted/pages/profile/**
   - src/hosted/analytics/profileSettingsAnalytics.ts
   - src/hosted/shell/ProfileDrawers.tsx
+  - src/hosted/shell/ProfileSheet.tsx
   - src/hosted/components/ScheduleDrawer.tsx
   - src/hosted/components/BusinessDetailsDrawer.tsx
 features:
@@ -76,3 +77,32 @@ features:
     expect:
       - Details reads Managed by the firm with the name and currency, nothing to save
       - The rows are Details and Firm only
+  - id: chip-door-current-profile
+    title: The chip's sheet opens the current profile's settings page
+    tier: secondary
+    tickets: [MUT-1658]
+    steps:
+      - Open the profile chip's sheet
+      - Press the open profile's settings
+    expect:
+      - The sheet lists the profiles, then the open profile's settings and New profile; there is no This profile section and no Manage profiles
+      - The profile's settings page opens and its heading has focus
+  - id: chip-gear-other-profile-no-switch
+    title: A gear on another profile opens its settings without switching the open profile
+    tier: secondary
+    tickets: [MUT-1658]
+    steps:
+      - Open the profile chip's sheet
+      - Press the gear on another profile
+    expect:
+      - The open profile's row has no gear
+      - The other profile's settings page opens and the work profile in the address is still the open one
+  - id: settings-person-only
+    title: Settings holds only the person; From your accountant follows Notifications
+    tier: secondary
+    tickets: [MUT-1658]
+    steps:
+      - Open Settings as a person who has received an accountant's message
+    expect:
+      - No profile rows are in Settings
+      - From your accountant is the row after Notifications, with the unread count

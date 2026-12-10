@@ -2,28 +2,23 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Keyb
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
-import { BusinessDetailsEntryRow } from '../components/BusinessDetailsEntryRow';
-import { EmployeesEntryRow } from '../components/EmployeesEntryRow';
-import { InvoicingEntryRow } from '../components/InvoicingEntryRow';
-import { MalafatMembersSection } from '../components/MalafatMembersSection';
 import { ProfileLogo } from '../components/ProfileLogo';
-import { ScheduleEntryRow } from '../components/ScheduleEntryRow';
-import { SharingEntryRow } from '../components/SharingEntryRow';
-import { RowButton, RowGroup, RowNavLink } from '../components/YouRows';
-import { YouAccountantMessagesRow } from '../components/YouAccountantMessagesRow';
+import { RowButton, RowGroup } from '../components/YouRows';
+import { SettingsIcon } from '../../components/icons/generated';
 import { atProfileCap, canCreateProfile, profileMarkOf } from '../data/profileRules';
-import { maySeeFirmPage, maySeeMembers } from '../data/roleAccess';
-import { useMe, useWritableFor } from '../session/me';
+import { useMe } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { PROFILE_CHIP_ID, PROFILE_SHEET_ID } from './ProfileChip';
 import { useProfileDrawers } from './ProfileDrawers';
 import { switchTarget } from './profileSwitch';
+import { profilePagePath } from './youRoutes';
+import type { ProfileSettingsEntry } from '../analytics/profileSettingsAnalytics';
 import { useTp } from '../../lib/i18n/plural';
 
 /**
- * The profile chip's sheet (MUT-1389, Model 2): every profile with one mark (Yours, Co-owned, Personal, Member; a firm's
- * invitation says Invited), then «This profile» (everything that belongs to the open profile: what You › Profiles held,
- * plus Categories), then New profile and Manage profiles. A popover under the chip on a desktop and a bottom sheet on a phone
+ * The profile chip's sheet (MUT-1389, Model 2; MUT-1658): every profile with one mark (Yours, Co-owned, Personal, Member; a
+ * firm's invitation says Invited) and, on each other profile, a gear to its settings page; then the open profile's
+ * settings (the door) and New profile. What «This profile» and Manage profiles held lives on that page (MUT-1657). A popover under the chip on a desktop and a bottom sheet on a phone
  * (one DOM, CSS decides). Its state is the URL key `?profiles=1` (Back closes it), so the old You › Profiles address can
  * open it. A dialog: focus goes in, Tab stays in, the arrow keys walk the profiles, Escape and a tap outside close it and
  * give focus back to the chip. `active` is null on the Glance's cross-profile page only when no profile is open.
@@ -41,6 +36,9 @@ function chipAnchor(): CSSProperties | undefined {
   return { '--hp-sheet-x': `${rtl ? window.innerWidth - rect.right : rect.left}px`, '--hp-sheet-top': `${rect.bottom + 8}px` } as CSSProperties;
 }
 
+/** The sheet's fade before the settings page takes over (MUT-1658 AC3). */
+const SHEET_FADE_MS = 150;
+
 export function ProfileSheet({ active }: { active: HostedProfile | null }) {
   const drawers = useProfileDrawers();
   if (!drawers.state.profiles) return null;
@@ -57,6 +55,17 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const panelRef = useRef<HTMLDivElement>(null);
   const [anchor] = useState(chipAnchor);
+  const [leaving, setLeaving] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  /** The sheet fades out (150 ms) and the page takes over; Reduce motion skips the wait. */
+  const openSettings = (profile: HostedProfile, entry: Exclude<ProfileSettingsEntry, 'deeplink'>) => {
+    if (!active) return;
+    const go = () => void navigate({ to: profilePagePath(active.id, profile.id), search: { entry } as never });
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return go();
+    setLeaving(true);
+    timer.current = window.setTimeout(go, SHEET_FADE_MS);
+  };
   const canCreate = canCreateProfile(me);
   const atCap = atProfileCap(me);
   const newProfileSub = atCap
@@ -119,13 +128,14 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
         aria-modal="true"
         aria-label={t('hosted.shell.chip.sheet')}
         className="hp-sheet"
+        data-leaving={leaving || undefined}
         style={anchor}
         onKeyDown={onKeyDown}
       >
         <RowGroup>
           {me.profiles.map((profile) => {
             const current = profile.id === active?.id;
-            return (
+            const row = (
               <RowButton
                 key={profile.id}
                 current={current}
@@ -145,6 +155,16 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
                 onClick={() => void navigate({ to: switchTarget(pathname, profile.id, profile) })}
               />
             );
+            if (current || !active) return row;
+            // MUT-1658: a quiet gear opens that profile's settings without switching the work profile.
+            return (
+              <div key={profile.id} className="hp-profile-row-gear">
+                {row}
+                <button type="button" className="hp-profile-gear press" aria-label={t('hosted.shell.chip.settingsOf', { name: profile.name })} onClick={() => openSettings(profile, 'gear')}>
+                  <SettingsIcon size={20} />
+                </button>
+              </div>
+            );
           })}
           {/* MUT-1130 (MUT-306): a firm that invited this person; the row reopens "Join {firm}?" */}
           {!local &&
@@ -162,50 +182,12 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
               />
             ))}
         </RowGroup>
-        {active && <ThisProfile profile={active} local={local} />}
         <RowGroup>
+          {active && <RowButton tone="action" label={t('hosted.shell.chip.settingsOf', { name: active.name })} onClick={() => openSettings(active, 'chip')} />}
           <RowButton tone="action" inert={!canCreate} label={t('hosted.shell.switcher.newProfile')} sub={newProfileSub} onClick={drawers.openNew} />
-          <RowButton tone="action" label={t('hosted.shell.switcher.manage')} onClick={drawers.openManage} />
         </RowGroup>
       </div>
     </div>
   );
 }
 
-/** «This profile»: what belongs to the open profile. Each row shows only where its page would open (the same rules as before). */
-function ThisProfile({ profile, local }: { profile: HostedProfile; local: boolean }) {
-  const t = useT();
-  const drawers = useProfileDrawers();
-  const writable = useWritableFor(profile);
-  return (
-    <section className="hp-sheet-this" aria-label={t('hosted.shell.chip.thisProfile')}>
-      <h2 className="hp-you-group-label">{t('hosted.shell.chip.thisProfile')}</h2>
-      {/* MUT-1409: the business profile's registration details */}
-      <BusinessDetailsEntryRow profile={profile} />
-      {/* MUT-561: the profile's Sharing page, for its owner on a server with accountant access */}
-      <SharingEntryRow profile={profile} place="you" />
-      {/* MUT-984: what the person's accountants sent them (the list is the person's; the server holds no profile on a message) */}
-      {!local && <YouAccountantMessagesRow />}
-      {/* MUT-604: the Business profile's accountant's schedule */}
-      <ScheduleEntryRow profile={profile} />
-      {/* MUT-646: the profile's invoicing setup, where issuing is on for it */}
-      <InvoicingEntryRow profile={profile} />
-      {/* MUT-995: the profile's Employees, for its owner where payroll is on */}
-      <EmployeesEntryRow profile={profile} />
-      {/* MUT-964: the expense category editor, which only a person who can write may open */}
-      {writable && (
-        <RowGroup>
-          <RowButton label={t('hosted.categories.title')} onClick={drawers.openCategories} />
-        </RowGroup>
-      )}
-      {/* MUT-1430: Firm left the pill; a firm's owner and bookkeeper open its page from here */}
-      {maySeeFirmPage(profile) && (
-        <RowGroup>
-          <RowNavLink label={t('hosted.shell.chip.firm')} to={`/p/${profile.id}/firm`} />
-        </RowGroup>
-      )}
-      {/* MUT-596: the firm's members, read-only, when Malafat manages them; MUT-305: not for a firm submitter */}
-      {profile.managedInMalafat && !local && maySeeMembers(profile) && <MalafatMembersSection profileId={profile.id} />}
-    </section>
-  );
-}

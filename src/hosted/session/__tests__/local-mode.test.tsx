@@ -327,9 +327,9 @@ describe('the shell signed out', () => {
     const { user } = renderPortal(`/p/${ORG_A}`);
     await openProfileSheet(user);
     const sheet = await screen.findByRole('dialog', { name: 'Profiles' });
-    await within(sheet).findByRole('button', { name: /Personal/ });
+    await within(sheet).findAllByRole('button', { name: /Personal/ });
     expect(screen.queryByText('Hosted')).toBeNull();
-    expect(youRows(sheet)).toEqual(['✓PersonalPersonal', 'Categories', '+ New profile', 'Manage profiles']);
+    expect(youRows(sheet)).toEqual(['✓PersonalPersonal', 'Personal settings', '+ New profile']);
   });
 
   it('shows no Malafat suggestion even on an owned business profile (AC5)', async () => {

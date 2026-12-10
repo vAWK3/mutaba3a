@@ -9543,6 +9543,8 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 
 **Consequences:** entry rows elsewhere may keep linking the old addresses; the redirects carry them. MUT-1658 adds the chip's door and gear and owns `?manageProfiles`.
 
+**Amended by MUT-1658 (2026-12-10):** the chip's sheet is profiles (switch) plus a gear on each other profile, then the open profile's settings and New profile. «This profile», Manage profiles and `ProfilesManageDrawer` are gone; `?manageProfiles=true` opens the sheet. «From your accountant» is a Settings row after Notifications.
+
 ## ADR-497: Document-first money pages: Needs receipt has no start date, "No receipt" is a bucket by currency and category, income mirrors it (MUT-1651, epic MUT-1650 under MUT-1402; overrides ADR-391 d8's since-date scope for direct expenses; amends ADR-480, ADR-457, ADR-258), 2026-12-10
 
 **Status:** Accepted (Basel, 2026-12-10, planning session, MUT-1650 comment 16814, D1-D12). Server only: the portal is MUT-1652, the phone MUT-1653, the Books check period picker MUT-1654.

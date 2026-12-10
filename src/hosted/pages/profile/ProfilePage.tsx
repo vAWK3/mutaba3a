@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/ui/Button';
@@ -10,6 +10,8 @@ import { trackProfileSettingsOpened, type ProfileSettingsEntry } from '../../ana
 import { CategoriesDrawer } from '../../components/CategoriesDrawer';
 import { BusinessDetailsPane } from '../../components/BusinessDetailsDrawer';
 import { MalafatMembersSection } from '../../components/MalafatMembersSection';
+import { ProfileBanner } from '../../components/ProfileBanner';
+import type { ProfileBanner as ProfileBannerValue } from '../../components/profileApiErrors';
 import { ProfileEditForm } from '../../components/ProfileEditForm';
 import { ProfileLogo } from '../../components/ProfileLogo';
 import { ProfileOwnersSection } from '../../components/ProfileOwnersSection';
@@ -18,7 +20,7 @@ import { RowGroup, RowNavLink } from '../../components/YouRows';
 import { useToast } from '../../components/Toast';
 import { CATEGORIES_LIST, CATEGORIES_NEW } from '../../data/filters';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
-import { useIssuingSetup } from '../../data/issuingQueries';
+import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { opensInManage, profileMarkOf } from '../../data/profileRules';
 import { useOnline } from '../../data/useOnline';
 import { withProfileLeft } from '../../data/profileQueries';
@@ -78,6 +80,11 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
   useEffect(() => {
     trackProfileSettingsOpened(shown, entry);
   }, [shown, entry]);
+  // Focus lands on the page heading when the page was opened from the chip's sheet or a gear (MUT-1658).
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (entry !== 'deeplink') heading.current?.focus();
+  }, [entry]);
 
   // A section this person can't open here is not offered by address either.
   if (section === 'invoicing' && invoicing.pending) return <div className="hp-profile-page-wait" aria-busy="true" />;
@@ -99,7 +106,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
         <header className="hp-you-head hp-profile-page-head">
           {!local && <ProfileLogo profile={edited} />}
           <div className="hp-you-who">
-            <h1 className="hp-you-name" dir="auto">
+            <h1 ref={heading} tabIndex={-1} className="hp-you-name" dir="auto">
               {edited.name}
             </h1>
             {!markRepeatsName(edited.name, mark) && <small className="hp-profile-mark">{mark}</small>}
@@ -167,7 +174,10 @@ function DetailsPane({ edited }: { edited: HostedProfile }) {
   const t = useT();
   const showToast = useToast();
   const [round, setRound] = useState(0);
-  const leftProfile = useLeftProfile();
+  // A refusal (403, 404) restarts the form from what the server has and says why above it.
+  const [banner, setBanner] = useState<ProfileBannerValue | null>(null);
+  // A type change that left expenses without a category keeps a lasting note with the way to them (design review Issue 6).
+  const [typeChanged, setTypeChanged] = useState<{ type: HostedProfile['type']; count: number } | null>(null);
   if (!opensInManage(edited)) {
     return (
       <div className="hp-profile-facts">
@@ -184,19 +194,37 @@ function DetailsPane({ edited }: { edited: HostedProfile }) {
     );
   }
   return (
-    <ProfileEditForm
-      key={`${edited.id}:${round}`}
-      profile={edited}
-      footerSlot={null}
-      place="page"
-      onSaved={() => {
-        showToast(t('hosted.profiles.saved'), { tone: 'info' });
-        setRound((n) => n + 1);
-      }}
-      onLeave={() => setRound((n) => n + 1)}
-      onLeftProfile={(left) => void leftProfile(left)}
-      onOwnersBusy={() => undefined}
-    />
+    <>
+      {typeChanged && (
+        <ProfileBanner
+          banner={{ tone: 'info', key: 'hosted.profiles.typeChanged', count: typeChanged.count, vars: { type: t(typeChanged.type === 'BUSINESS' ? 'hosted.profiles.kind.business' : 'hosted.profiles.kind.personal') } }}
+        >
+          {' '}
+          <Link to={`/p/${edited.id}/expenses`} className="hp-link">
+            {t('hosted.profiles.openExpenses')}
+          </Link>
+        </ProfileBanner>
+      )}
+      {banner && <ProfileBanner banner={banner} />}
+      <ProfileEditForm
+        key={`${edited.id}:${round}`}
+        profile={edited}
+        onSaved={(result) => {
+          setBanner(null);
+          const count = result.typeChange?.uncategorizedExpenses ?? 0;
+          if (result.typeChange && count > 0) setTypeChanged({ type: result.profile.type, count });
+          else {
+            setTypeChanged(null);
+            showToast(t('hosted.profiles.saved'), { tone: 'info' });
+          }
+          setRound((n) => n + 1);
+        }}
+        onLeave={(next) => {
+          setBanner(next);
+          setRound((n) => n + 1);
+        }}
+      />
+    </>
   );
 }
 
@@ -252,7 +280,8 @@ function useInvoicingShown(profile: HostedProfile, local: boolean): { shown: boo
   const shown = Boolean(setup.data) || inbox === 'on';
   // Until both answers are in, a deep link to Invoicing waits instead of bouncing to Details.
   const pending = !shown && (setup.isPending || inbox === 'checking');
-  const value = !setup.data ? null : setup.data.canIssue ? 'hosted.invoicing.entryReady' : 'hosted.invoicing.entrySub';
+  // Inbox only, switch off: no sub-line about issuing. While «We issue invoices in another system» is on, the row says so.
+  const value = issuesElsewhere(profile) ? 'hosted.invoicing.entryElsewhere' : !setup.data ? null : setup.data.canIssue ? 'hosted.invoicing.entryReady' : 'hosted.invoicing.entrySub';
   return { shown, value, pending };
 }
 

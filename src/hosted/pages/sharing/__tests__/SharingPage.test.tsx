@@ -96,22 +96,14 @@ describe('who gets the Sharing page (D8)', () => {
 });
 
 describe('the ways in', () => {
-  it('the profile chip’s sheet offers "Share with your accountant" for the open profile, to its owner', async () => {
-    const { user, router } = portal(`/p/${ORG_B}?profiles=1`);
-    const link = await screen.findByRole('link', { name: /Share with your accountant/ });
-    expect(link).toHaveTextContent('Studio');
-    await user.click(link);
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/profiles/${ORG_B}/accountant`));
-  });
-
   it.each([
     ['a member of a firm profile', on([personal, firm])],
     ['a server with accountant access off', me([personal, studio])],
     ['MUT-577: a person without the accountant_access feature', { ...me([personal, studio]), clients: [] }],
-  ])('the chip’s sheet has no such row for %s', async (_label, account) => {
-    portal(`/p/${ORG_B}?profiles=1`, {}, account);
-    await screen.findByRole('button', { name: /Manage profiles/ });
-    expect(screen.queryByRole('link', { name: /Share with your accountant/ })).not.toBeInTheDocument();
+  ])('the profile page has no Accountant row for %s', async (_label, account) => {
+    portal(`/p/${ORG_B}/profiles/${ORG_B}`, {}, account);
+    const page = await findProfilePage();
+    expect(within(page).queryByRole('link', { name: /^Accountant/ })).not.toBeInTheDocument();
   });
 
   it("the profile page has an Accountant row that opens that section (MUT-1657)", async () => {

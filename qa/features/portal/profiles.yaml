@@ -6,7 +6,6 @@ tier: secondary
 paths:
   - src/hosted/shell/ProfileDrawers.tsx
   - src/hosted/shell/ProfileSheet.tsx
-  - src/hosted/components/ProfilesManageDrawer.tsx
   - src/hosted/components/ProfileEditForm.tsx
   - src/hosted/components/ProfileTypeCards.tsx
   - src/hosted/components/ProfileBanner.tsx
@@ -28,7 +27,6 @@ paths:
   - src/hosted/data/useTransferDraft.ts
   - src/lib/banking/legacyBankText.ts
   - server/src/payment-accounts/transfer.ts
-  - src/hosted/components/BusinessDetailsEntryRow.tsx
   - src/hosted/components/TaxIdentityForm.tsx
   - src/hosted/data/taxIdentityQueries.ts
   - src/hosted/data/taxIdentityRules.ts
@@ -134,7 +132,6 @@ features:
     tier: secondary
     paths:
       - src/hosted/components/ProfileOwnersSection.tsx
-      - src/hosted/components/ProfilesManageDrawer.tsx
     steps:
       - On the shared profile, open its Owners
       - Choose Leave, then Leave Sader & Haddad in the confirm

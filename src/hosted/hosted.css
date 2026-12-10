@@ -3483,3 +3483,13 @@ div.hp-msg-row-main { cursor: default; }
   .hp-profile-page[data-view="group"] .hp-profile-page-eyebrow { display: block; }
   .hp-profile-page[data-view="group"] .hp-settings-pane-title { display: block; }
 }
+
+/* MUT-1658: a profile row in the chip's sheet with its quiet gear (the gear is its own 44 px target); the sheet fades out as the page opens. */
+.hp-profile-row-gear { display: flex; align-items: center; }
+.hp-profile-row-gear + .hp-profile-row-gear, .hp-you-row + .hp-profile-row-gear, .hp-profile-row-gear + .hp-you-row { border-top: 1px solid var(--divider); }
+.hp-profile-row-gear > .hp-you-row { flex: 1; min-width: 0; border-top: 0; }
+.hp-profile-gear { flex: none; inline-size: 44px; block-size: 44px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; color: var(--ink2, var(--muted)); cursor: pointer; }
+.hp-profile-gear:hover { color: var(--text); }
+.hp-profile-gear:active { background: var(--surface-2); }
+.hp-profile-gear:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-sheet[data-leaving='true'] { opacity: 0; transition: opacity 150ms linear; pointer-events: none; }

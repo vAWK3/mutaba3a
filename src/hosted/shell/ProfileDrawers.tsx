@@ -3,7 +3,6 @@ import { Navigate, useNavigate, useSearch } from '@tanstack/react-router';
 import type { HostedProfile } from '../api/client';
 import { CATEGORIES_LIST, CATEGORIES_NEW, omitShellOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
 import { ProfileCreateDrawer } from '../components/ProfileCreateDrawer';
-import { ProfilesManageDrawer } from '../components/ProfilesManageDrawer';
 import { CategoriesDrawer } from '../components/CategoriesDrawer';
 import { BusinessDetailsDrawer } from '../components/BusinessDetailsDrawer';
 import { ScheduleDrawer } from '../components/ScheduleDrawer';
@@ -32,10 +31,6 @@ export function useProfileDrawers() {
     /** MUT-1430: the ✦ Special corner's menu (`?special=1`). */
     openSpecial: () => go({ special: 1 }, false),
     openNew: () => go({ newProfile: true }, false),
-    openManage: () => go({ manageProfiles: true }, false),
-    /** Within the Manage drawer: swap panes in place, no extra history entry. */
-    showEdit: (profileId: string) => go({ editProfile: profileId }, true),
-    showList: () => go({ manageProfiles: true }, true),
     /** MUT-604: the accountant's schedule of one profile (`?schedule=<id>`). */
     openSchedule: (profileId: string) => go({ schedule: profileId }, false),
     /** MUT-1409: the business profile's Business details (`?businessDetails=<id>`). */
@@ -61,18 +56,8 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
   if (state.categories && active) {
     return <CategoriesHost profile={active} pane={state.categories} drawers={drawers} />;
   }
-  if (state.manageProfiles || state.editProfile) {
-    return (
-      <ProfilesManageDrawer
-        active={active}
-        editId={state.editProfile}
-        onEdit={drawers.showEdit}
-        onBack={drawers.showList}
-        onNew={drawers.openNew}
-        onClose={drawers.close}
-      />
-    );
-  }
+  // MUT-1658: Manage profiles is gone; its old address opens the chip's sheet.
+  if (state.manageProfiles) return <Navigate to="." search={((prev: Raw) => ({ ...omitShellOverlay(prev), profiles: 1 })) as never} replace />;
   return null;
 }
 

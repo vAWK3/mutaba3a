@@ -38,11 +38,10 @@ test('every row on the You page opens its drawer over the page, and Back closes 
     });
   }
 
-  await step('On a profile page, the chip’s sheet opens New profile and Manage profiles the same way', async () => {
+  await step('On a profile page, the chip’s sheet opens New profile the same way', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
     for (const [row, key, dialog] of [
       ['+ New profile', 'newProfile', 'New profile'],
-      ['Manage profiles', 'manageProfiles', 'Profiles'],
     ] as const) {
       await openProfileSheet(page);
       await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: row }).click();
@@ -203,7 +202,7 @@ test('on a 375px phone in Arabic the Sign out or close account screen reads righ
   });
 });
 
-test('each profile shows its invoicing logo in the profile chip’s sheet and Manage profiles, and the Hosted chip is gone', { tag: '@portal.you.profile-logos' }, async ({ page, step }) => {
+test('each profile shows its invoicing logo in the profile chip’s sheet, and the Hosted chip is gone', { tag: '@portal.you.profile-logos' }, async ({ page, step }) => {
   const api = new FakeApi({
     profiles: [{ ...office(OFFICE_A, 'Nour Studio'), hasLogo: true }, office(OFFICE_B, 'Nour Accounting')],
     invoicing: 'ready',
@@ -226,11 +225,6 @@ test('each profile shows its invoicing logo in the profile chip’s sheet and Ma
     await expect(page.getByRole('dialog', { name: 'Profiles' }).getByText('Hosted', { exact: true })).toHaveCount(0);
   });
 
-  await step('Manage profiles shows the same logo on the studio row', async () => {
-    await youRow(page, 'Manage profiles').click();
-    const drawer = page.getByRole('dialog', { name: 'Profiles' });
-    await expect(drawer.locator('img.hp-profile-logo')).toHaveCount(1);
-  });
 });
 
 test('Get started is a fifth part of You only while the person has steps; without them its address goes to Account', { tag: '@portal.you.get-started-tab' }, async ({ page, step }) => {

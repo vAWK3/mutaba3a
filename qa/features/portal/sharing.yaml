@@ -10,7 +10,6 @@ paths:
   - src/hosted/data/sharingQueries.ts
   - src/hosted/components/AccessScopeList.tsx
   - src/hosted/components/Scene.tsx
-  - src/hosted/components/SharingEntryRow.tsx
   - src/components/illustrations/**
 features:
   - id: entry

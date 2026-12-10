@@ -12,11 +12,18 @@ import type { Step } from './qa';
 export type YouPart = 'account' | 'notifications' | 'app' | 'help';
 const PART_GROUP: Record<YouPart, string | null> = { account: 'security', notifications: 'notifications', app: null, help: 'help' };
 
-/** MUT-1389: the profile chip's sheet (switch profile, «This profile», New and Manage profiles). Already open: left open. */
+/** MUT-1389, MUT-1658: the profile chip's sheet (switch profile, a gear on each other profile, the open profile's settings, New profile). Already open: left open. */
 export async function openProfileSheet(page: Page): Promise<void> {
   const chip = page.locator('#hp-profile-chip');
   if ((await chip.getAttribute('aria-expanded')) !== 'true') await chip.click();
   await expect(page.getByRole('dialog').locator('.hp-you-box').first()).toBeVisible();
+}
+
+/** MUT-1658: the sheet's door: the open profile's settings page. */
+export async function openOpenProfileSettings(page: Page): Promise<void> {
+  await openProfileSheet(page);
+  await page.getByRole('dialog', { name: 'Profiles' }).locator('.hp-you-row--action').first().click();
+  await expect(page.getByTestId('profile-page')).toBeVisible();
 }
 
 export async function openYou(page: Page, part: YouPart = 'account'): Promise<void> {

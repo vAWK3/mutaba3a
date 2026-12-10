@@ -338,15 +338,14 @@
       "switcher": {
         "sourceMalafat": "ההכנסות נרשמות ב-Malafat",
         "sourceExpensesOnly": "הוצאות בלבד",
-        "newProfile": "+ פרופיל חדש",
-        "manage": "ניהול פרופילים"
+        "newProfile": "+ פרופיל חדש"
       },
       "language": "שפה",
       "chip": {
         "label": "פרופיל: {name}",
         "sheet": "פרופילים",
         "allProfiles": "כל הפרופילים",
-        "thisProfile": "הפרופיל הזה",
+        "settingsOf": "הגדרות {name}",
         "mark": {
           "yours": "שלך",
           "coOwned": "משותף",

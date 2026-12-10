@@ -5,7 +5,7 @@ import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, OFFICE_B, malafatFirm, office, FIRM } from '../../support/portal';
 import { FakeApi, type StubGrant, type StubShareLink } from '../../support/portalApi';
 import { actAsPerson } from '../../support/posthog';
-import { youRow, openProfileSheet } from '../../support/you';
+import { openOpenProfileSettings, openProfileSheet } from '../../support/you';
 
 /**
  * MUT-561 slice A (epic MUT-558, layout B): the owner's Sharing page on MUT-559's routes. The in-memory API keeps each
@@ -48,21 +48,19 @@ async function openSharing(page: Page, api: FakeApi, language: 'en' | 'ar' = 'en
 test('only an owner, with accountant access on, sees the way into Sharing', { tag: '@portal.sharing.entry' }, async ({ page, step }) => {
   await step('Open the profile chip’s sheet as the owner of Studio', async () => {
     await seeded().open(page, `/p/${OFFICE_B}/payments`);
-    await openProfileSheet(page);
-    const entry = page.getByRole('link', { name: /Share with your accountant/ });
-    await expect(entry).toContainText('Studio');
+    await openOpenProfileSettings(page);
+    const entry = page.getByTestId('profile-page').getByRole('link', { name: /^Accountant/ });
     await entry.click();
     await expect(page).toHaveURL(new RegExp(`${sharingPath}$`));
     await expect(profileName(page, 'Studio')).toBeVisible();
     await expect(profilePage(page).getByRole('link', { name: /^Accountant/ })).toHaveAttribute('aria-current', 'page');
   });
 
-  await step('Back, open Manage profiles and choose Studio: its Accountant row opens the same section', async () => {
+  await step('Back, open the Studio’s gear in the chip’s sheet: its Accountant row opens the same section', async () => {
     await profilePage(page).getByRole('link', { name: /Back/ }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}$`));
     await openProfileSheet(page);
-    await youRow(page, 'Manage profiles').click();
-    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /^Studio/ }).click();
+    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: 'Studio settings' }).click();
     await expect(page).toHaveURL(new RegExp(`/profiles/${OFFICE_B}/details$`));
     await profilePage(page).getByRole('link', { name: /^Accountant/ }).click();
     await expect(page).toHaveURL(new RegExp(`${sharingPath}$`));
@@ -78,9 +76,8 @@ test('only an owner, with accountant access on, sees the way into Sharing', { ta
     const member = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), malafatFirm()], accountants: {} });
     await member.open(page, `/p/${FIRM}/payments`);
     await openProfileSheet(page);
-    await expect(youRow(page, 'Manage profiles')).toBeVisible();
-    await expect(page.getByRole('link', { name: /Share with your accountant/ })).toHaveCount(0);
-    await page.goto(`/p/${FIRM}/you/sharing`);
+    await expect(page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /New profile/ })).toBeVisible();
+        await page.goto(`/p/${FIRM}/you/sharing`);
     await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/profiles/${FIRM}$`));
     await expect(profilePage(page).getByRole('link', { name: /^Accountant/ })).toHaveCount(0);
   });
@@ -89,9 +86,8 @@ test('only an owner, with accountant access on, sees the way into Sharing', { ta
     const unfeatured = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), studio()], accountants: {}, accountantAccess: false });
     await unfeatured.open(page, `/p/${OFFICE_B}/payments`);
     await openProfileSheet(page);
-    await expect(youRow(page, 'Manage profiles')).toBeVisible();
-    await expect(page.getByRole('link', { name: /Share with your accountant/ })).toHaveCount(0);
-    await page.goto(oldSharingPath);
+    await expect(page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /New profile/ })).toBeVisible();
+        await page.goto(oldSharingPath);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/profiles/${OFFICE_B}$`));
     await expect(profilePage(page).getByRole('link', { name: /^Accountant/ })).toHaveCount(0);
   });
@@ -100,9 +96,8 @@ test('only an owner, with accountant access on, sees the way into Sharing', { ta
     const off = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), studio()] });
     await off.open(page, `/p/${OFFICE_B}/payments`);
     await openProfileSheet(page);
-    await expect(youRow(page, 'Manage profiles')).toBeVisible();
-    await expect(page.getByRole('link', { name: /Share with your accountant/ })).toHaveCount(0);
-    await page.goto(oldSharingPath);
+    await expect(page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /New profile/ })).toBeVisible();
+        await page.goto(oldSharingPath);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/profiles/${OFFICE_B}$`));
     await expect(profilePage(page).getByRole('link', { name: /^Accountant/ })).toHaveCount(0);
   });

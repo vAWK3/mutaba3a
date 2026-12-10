@@ -1,6 +1,9 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, OFFICE_B, QA_USER_ID, office, type StubOwner, type StubProfile } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
+import { openProfileSheet } from '../../support/you';
+import { ClientBooksApi } from '../../support/clientBooksApi';
+import { MessagesStub } from '../../support/messagesStub';
 
 /**
  * MUT-1657 (You area Y1): a profile's settings are one page, `/p/<work>/profiles/<id>[/<section>]`, opened from its
@@ -174,5 +177,65 @@ test('A firm bookkeeper sees Details read-only and Firm', { tag: '@portal.profil
     await expect(pane(page)).toContainText('Managed by the firm');
     await expect(pane(page)).toContainText('Sader & Partners');
     await expect(pane(page).getByRole('button', { name: 'Save' })).toHaveCount(0);
+  });
+});
+
+test('The chip’s sheet lists the profiles, then the open profile’s settings and New profile, and the door opens its page', { tag: '@portal.profile.chip-door-current-profile' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [shared, personal] });
+
+  await step('Open the profile chip’s sheet', async () => {
+    await api.open(page, `/p/${OFFICE_A}`);
+    await openProfileSheet(page);
+  });
+
+  await step('The sheet ends with the open profile’s settings and New profile', async () => {
+    const sheet = page.getByRole('dialog', { name: 'Profiles' });
+    await expect(sheet.getByText('This profile', { exact: true })).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: 'Manage profiles' })).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: 'Sader & Haddad settings' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: '+ New profile' })).toBeVisible();
+  });
+
+  await step('Press the open profile’s settings: its page opens with the heading focused', async () => {
+    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: 'Sader & Haddad settings' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Sader & Haddad' })).toBeFocused();
+  });
+});
+
+test('A gear on another profile opens its settings without switching the open profile', { tag: '@portal.profile.chip-gear-other-profile-no-switch' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [shared, personal] });
+
+  await step('Open the profile chip’s sheet: the open profile has no gear', async () => {
+    await api.open(page, `/p/${OFFICE_A}`);
+    await openProfileSheet(page);
+    const sheet = page.getByRole('dialog', { name: 'Profiles' });
+    await expect(sheet.locator('.hp-profile-gear')).toHaveCount(1);
+    await expect(sheet.getByRole('button', { name: 'Personal settings' })).toBeVisible();
+  });
+
+  await step('Press the other profile’s gear: its page opens under the open profile', async () => {
+    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: 'Personal settings' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_B}`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Personal' })).toBeVisible();
+  });
+});
+
+test('Settings holds only the person, and From your accountant follows Notifications', { tag: '@portal.profile.settings-person-only' }, async ({ page, step }) => {
+  const messages = new MessagesStub();
+  messages.receive('Hello.');
+  const api = new ClientBooksApi({ messages });
+
+  await step('Open Settings', async () => {
+    await api.open(page, `/p/${OFFICE_A}/settings`);
+    await expect(page.locator('nav.hp-settings-list')).toBeVisible();
+  });
+
+  await step('No profile rows; From your accountant is right after Notifications', async () => {
+    const rows = page.locator('nav.hp-settings-list a.hp-you-row');
+    await expect(rows.filter({ hasText: 'Office A' })).toHaveCount(0);
+    const texts = await rows.allInnerTexts();
+    const at = texts.findIndex((text) => text.includes('Notifications'));
+    expect(texts[at + 1]).toContain('From your accountant');
   });
 });

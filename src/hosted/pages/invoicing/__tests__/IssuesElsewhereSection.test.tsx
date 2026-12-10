@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler, openProfileSheet } from '../../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import type { HostedProfile, IssuingSetup } from '../../../api/client';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
@@ -124,19 +124,17 @@ describe('MUT-1296: reaching the page without invoicing (P15)', () => {
   });
 });
 
-describe('MUT-1296: the way in from the profile chip’s sheet (P16)', () => {
+describe('MUT-1296: the way in from the profile’s settings page (P16; the chip’s sheet since MUT-1658)', () => {
   const INBOX = { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND'), 'GET /v1/income-invoices/counts': () => ok({ toReview: 0, reading: 0 }) };
 
   it('shows with the inbox only, and says «In another system» while on', async () => {
-    const { user } = portal(`/p/${ORG_A}`, shop({ issuesInvoicesElsewhere: true }), INBOX, ['invoice_inbox']);
-    await openProfileSheet(user);
+    portal(`/p/${ORG_A}/profiles/${ORG_A}`, shop({ issuesInvoicesElsewhere: true }), INBOX, ['invoice_inbox']);
     const row = await screen.findByRole('link', { name: /^Invoicing/ });
     expect(row).toHaveTextContent('In another system');
   });
 
   it('is not there with neither invoicing nor the inbox', async () => {
-    const { user } = portal(`/p/${ORG_A}`, shop(), { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND') }, []);
-    await openProfileSheet(user);
+    portal(`/p/${ORG_A}/profiles/${ORG_A}`, shop(), { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND') }, []);
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Invoicing/ })).toBeNull();
   });

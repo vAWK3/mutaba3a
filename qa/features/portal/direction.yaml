@@ -19,7 +19,6 @@ paths:
   - src/hosted/components/ExpenseDrawer.tsx
   - src/hosted/components/ProfileCreateDrawer.tsx
   - src/hosted/components/ProfileEditForm.tsx
-  - src/hosted/components/ProfilesManageDrawer.tsx
   - src/hosted/components/Drawer.tsx
   - src/hosted/components/Brand.tsx
   - src/hosted/components/TermsEnglishNote.tsx
