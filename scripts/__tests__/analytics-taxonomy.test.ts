@@ -188,13 +188,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.82.0': 'f2e6bfa94061b2ed7aff151990f827cf4e0a0f700932360ca28642820485ca36',
   // MUT-1451 (epic MUT-1400): client_documents_opened (layout), client_document_previewed (kind), client_documents_filtered (kind).
   '2.83.0': 'e01e75b06e02d6e875ff042c849bbaa1c52b73c7831c3a515eb2db9775482f06',
-<<<<<<< HEAD
   // MUT-1582 (epic MUT-1400): customer_saved, send_after_issue_opened, send_after_issue_closed (portal); document_sent gains `recipients`.
   '2.84.0': '50d5b56b09f590db738cde6ca4e99897753225ba2135268f350e05328b865757',
-=======
   // MUT-1554: entries_sheet_opened.from gains swipe, chip and a11y_action (the feed sheet from the Capture bar, the Saved chip).
-  '2.84.0': '83db9386040782869fc85d35f602df2d9c41c48879dcd75cf52bfb41ee08db3d',
->>>>>>> feature/mut-1554-events
+  '2.85.0': '6518c3e304ee66ca0c91f346f8b249852b194c6e3bfe6693714955586f903555',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
