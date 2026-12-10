@@ -9413,3 +9413,15 @@ Basel's calls of 2026-12-09 on MUT-1582 (take the recommended option on each: pr
 5. **Local mode:** snapshot format 33 (customers gain `kind` and `contactName`; a device's customers are people).
 6. **Analytics:** `client_created` gains `kind` (person | business), contract 2.74.0.
 
+## ADR-493: Sending an issued document by SMS: the same send with a second channel, a short link of our own, an allowance per plan as data (MUT-1436, epic MUT-1400), 2026-12-10
+Basel's calls: "Email now, SMS later via an Israeli provider, metered" (2026-12-08); allowance option A (2026-12-09): Business 50 a month, Firm 200, Solo and Starter none.
+
+**Decision:**
+1. **One route, two channels.** `POST /v1/issued-documents/{id}/send` takes `channel: SMS` with `to: { phone }` (flag `DOCUMENT_SMS`, needs `DOCUMENT_SEND`; `document_sms` in /v1/me features). Same consent (MUT-1184, keyed by the E.164 number), same SEND copy and delivery row, same 60 an hour per profile, same Idempotency-Key replay rule. Only a mobile (+9725x) is accepted: 422 `PHONE_INVALID` | `PHONE_NOT_MOBILE`.
+2. **Text:** business name, document kind and number, a short link; never an amount; in the document's language; cut the business name to stay within two segments.
+3. **Short link:** `GET /d/{token}` on the portal origin redirects (302) to the signed `/v1/document-links/...` path. The token carries its own HMAC (pepper-keyed, 16 characters), so it stores nothing and rotating the pepper turns it off. No third-party shortener. The portal origin must route `/d/*` to the API (before-release.md).
+4. **Provider port** `server/src/sms/` (`send({to, text, senderId}) -> {providerId}`; transports `http`, `log`, `memory`). The HTTP transport retries a 5xx or a network failure in place, three attempts; the send answers 502 `SEND_FAILED` after that and the same key sends again (as email does; no Cloud Tasks). Delivery receipts: `POST /v1/sms/dlr`, HMAC-SHA256 of the raw body under `SMS_DLR_SECRET` in `x-sms-signature`; delivered -> DELIVERED, failed -> BOUNCED. Sender id `MTB3A`.
+5. **Metering:** usage kind `DOCUMENT_SENT_SMS` on the meter `DOC_SMS`, a hard cap on every plan with limits from `documentSmsPerMonth` (plan data, operator-editable, MUT-949): Starter 0, Solo 0, Business 50, Firm 200. Over it: 409 `PLAN_LIMIT` with `limit: documentSms` (the code's one refusal shape; the ticket's `LIMIT_REACHED` is this). The count moves on a send that went out.
+6. **Audit** keeps the last three digits of the number. **Analytics:** the server never emits (contract); `document_sent.channel` gains `sms` for the clients (contract 2.78.0).
+7. **Secrets** only in Secret Manager (`SMS_PROVIDER_API_KEY`, `SMS_DLR_SECRET`); config refuses a half-configured provider at startup and `log` or `memory` in production.
+

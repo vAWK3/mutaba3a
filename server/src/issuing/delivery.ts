@@ -20,7 +20,7 @@ export type EmailState = 'SENT' | 'DELIVERED' | 'BOUNCED' | 'FAILED';
 export interface Delivery {
   state: DeliveryState;
   at: Date | null;
-  channel: 'EMAIL' | 'SHARE' | null;
+  channel: 'EMAIL' | 'SMS' | 'SHARE' | null;
   to: string | null;
   /** MUT-1435: SENT = the provider accepted it, DELIVERED / BOUNCED from its webhook, FAILED = never handed over. Of the latest SEND copy. */
   emailState: EmailState | null;
@@ -42,7 +42,7 @@ function latest(copies: readonly DeliveryCopy[]): DeliveryCopy | undefined {
 export function deliveryOf(copies: readonly DeliveryCopy[]): Delivery {
   const emailState = emailStateOf(latest(copies.filter((c) => c.channel === 'SEND')));
   const sent = latest(copies.filter((c) => c.channel === 'SEND' && !NOT_COUNTED.has(c.deliveryState ?? '')));
-  if (sent) return { state: 'SENT', at: sent.producedAt, channel: 'EMAIL', to: sent.recipient ?? null, emailState };
+  if (sent) return { state: 'SENT', at: sent.producedAt, channel: (sent.recipient ?? '').startsWith('+') ? 'SMS' : 'EMAIL', to: sent.recipient ?? null, emailState };
   const shared = latest(copies.filter((c) => c.channel === 'SHARE' || c.channel === 'EMAIL'));
   if (shared) return { state: 'SHARED', at: shared.producedAt, channel: 'SHARE', to: null, emailState };
   return { ...NOT_SENT, emailState };

@@ -683,16 +683,17 @@ const EmployeesLimitSchema = z.number().int().optional().openapi({ description: 
 /** MUT-1072: receipts filed from forwarded emails a month (Starter 0). Additive since 1.260.0-mut1072. */
 const EmailReceiptsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072.' });
 const AccountantMessagesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-981: client books an accountant\'s messages reach a month, a hard cap. Additive since 1.266.0-mut981.' });
+const DocumentSmsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436.' });
 
 /** MUT-950: one plan's limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
 export const PlanLimitsSchema = z
-  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema })
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, documentSmsPerMonth: DocumentSmsLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema })
   .openapi('PlanLimits');
 
 /** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
 export const PlanNoticeSchema = z
   .object({
-    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'members', 'employees']),
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'documentSmsPerMonth', 'members', 'employees']),
     from: z.number().int(),
     to: z.number().int(),
     direction: z.enum(['increase', 'decrease']),
@@ -798,7 +799,7 @@ export const BillingPilotSchema = z
       z.object({
         plan: z.enum(['solo', 'business', 'firm']),
         expectedMonthly: PerCurrencyAmountSchema,
-        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema }),
+        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, documentSmsPerMonth: DocumentSmsLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema }),
       }),
     ),
   })
@@ -1077,6 +1078,8 @@ export const StripeWebhookResponseSchema = z
 export const EmailWebhookResponseSchema = z
   .object({ received: z.literal(true), result: z.enum(['suppressed', 'ignored']) })
   .openapi('EmailWebhookResponse');
+
+export const SmsDlrResponseSchema = z.object({ received: z.literal(true), result: z.enum(['applied', 'ignored']) }).openapi('SmsDlrResponse');
 
 /** MUT-360: one reconcile run. Always 200; `errors` lists what needs the operator (subscriptionId null: listing failed). */
 export const StripeReconcileSummarySchema = z
@@ -7554,9 +7557,9 @@ export const IssuedDeliverySchema = z
   .object({
     state: z.enum(['NOT_SENT', 'SENT', 'SHARED']).openapi({ description: 'SENT: MTB3A emailed it. SHARED: a copy went to the share sheet or an email app. NOT_SENT: neither. Since 1.340.0-mut1605.' }),
     at: z.string().datetime().nullable().openapi({ description: 'When the latest SENT or SHARED copy was produced; null when NOT_SENT' }),
-    channel: z.enum(['EMAIL', 'SHARE']).nullable().openapi({ description: 'EMAIL: sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT' }),
+    channel: z.enum(['EMAIL', 'SMS', 'SHARE']).nullable().openapi({ description: 'EMAIL or SMS (MUT-1436): sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT' }),
     to: z.string().nullable().openapi({ description: 'The address MTB3A sent it to; null for a share and when NOT_SENT' }),
-    emailState: z.enum(['SENT', 'DELIVERED', 'BOUNCED', 'FAILED']).nullable().openapi({ description: 'MUT-1435: what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435.' }),
+    emailState: z.enum(['SENT', 'DELIVERED', 'BOUNCED', 'FAILED']).nullable().openapi({ description: 'MUT-1435 (MUT-1436: also the SMS provider): what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435.' }),
   })
   .openapi('IssuedDelivery');
 
@@ -7621,15 +7624,24 @@ export const IssuedCopyRequestSchema = z
   ])
   .openapi('IssuedCopyRequest', { description: 'MUT-1184: SEND records a copy handed to a recipient (a partner app on the owner\'s session); it needs a GIVEN consent for that contact or an inline one, else 409 DIGITAL_CONSENT_REQUIRED.' });
 // ---- MUT-1435: send an issued document to a customer by email ----
-export const SendIssuedDocumentRequestSchema = z
+const SendByEmailRequestSchema = z
   .object({
     channel: z.literal('EMAIL'),
     to: z.string().min(3).max(254),
     consent: InlineConsentSchema.optional(),
     saveToCustomer: z.boolean().optional().openapi({ description: 'Store the address on the document\'s customer when it has none; never overwrites.' }),
   })
-  .strict()
-  .openapi('SendIssuedDocumentRequest');
+  .strict();
+/** MUT-1436 (flag DOCUMENT_SMS): the same send over SMS; `to.phone` is a mobile (local numbers read with the profile's country). */
+const SendBySmsRequestSchema = z
+  .object({
+    channel: z.literal('SMS'),
+    to: z.object({ phone: z.string().min(3).max(32) }).strict(),
+    consent: InlineConsentSchema.optional(),
+    saveToCustomer: z.boolean().optional().openapi({ description: 'Store the number on the document\'s customer when it has none; never overwrites.' }),
+  })
+  .strict();
+export const SendIssuedDocumentRequestSchema = z.discriminatedUnion('channel', [SendByEmailRequestSchema, SendBySmsRequestSchema]).openapi('SendIssuedDocumentRequest');
 export const SentIssuedDocumentSchema = z
   .object({
     copyIndex: z.number().int(),
@@ -7690,7 +7702,7 @@ export const IssueDueRequestSchema = z
  */
 export const PlanLimitDetailsSchema = z
   .object({
-    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority', 'members', 'accountantMessages', 'employees']).openapi({ description: 'MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.' }),
+    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority', 'members', 'accountantMessages', 'documentSms', 'employees']).openapi({ description: 'MUT-1436: `documentSms` (monthly; documents sent by SMS) additive since 1.357.0-mut1436. MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.' }),
     plan: z.string(),
     nextPlan: z.enum(['solo', 'business', 'firm']).nullable(),
     canUpgrade: z.boolean(),
@@ -7784,8 +7796,8 @@ const UsageMonthQuery = z
 
 const UsageMeterViewSchema = z
   .object({
-    /** MUT-1013: `ai_reads` added (additive since 1.232.0-mut1013). MUT-1072: `email_receipts` (additive since 1.260.0-mut1072). MUT-981: `acct_messages`, client books an accountant's messages reached (additive since 1.266.0-mut981). */
-    meter: z.enum(['documents', 'scans', 'ai_reads', 'email_receipts', 'acct_messages']),
+    /** MUT-1013: `ai_reads` added (additive since 1.232.0-mut1013). MUT-1072: `email_receipts` (additive since 1.260.0-mut1072). MUT-981: `acct_messages`, client books an accountant's messages reached (additive since 1.266.0-mut981). MUT-1436: `doc_sms`, documents sent by SMS (additive since 1.357.0-mut1436). */
+    meter: z.enum(['documents', 'scans', 'ai_reads', 'email_receipts', 'acct_messages', 'doc_sms']),
     used: z.number().int().nonnegative(),
     limit: z.number().int().nonnegative().nullable(),
     level: z.enum(['ok', 'near', 'nudge', 'at_cap']),

@@ -731,6 +731,22 @@ variable "document_actions" {
 
 variable "document_send" {
   description = "MUT-1435 (epic MUT-1400): sets DOCUMENT_SEND=true: POST /v1/issued-documents/{id}/send answers (a link to the PDF, by email, covered by the customer's digital-document consent) and `document_send` is in /v1/me features, so the portal and the phone show Send. Off: the route answers 404."
+  type        = bool
+  default     = false
+}
+
+variable "document_sms" {
+  description = "MUT-1436 (epic MUT-1400): sets DOCUMENT_SMS=true and SMS_PROVIDER=http: the SMS channel of the document send (a short signed link to the customer's mobile, metered per plan: Business 50, Firm 200 a month), `document_sms` in /v1/me features, and the provider's delivery receipts at POST /v1/sms/dlr. Needs document_send, and a version in the two secrets (SMS provider API key, receipt secret) with the provider's url in sms_provider_url, and sender id MTB3A registered. Off = the SMS channel answers 404."
+  type        = bool
+  default     = false
+}
+
+variable "sms_provider_url" {
+  description = "MUT-1436: the SMS provider's send endpoint (https), used when document_sms is on."
+  type        = string
+  default     = null
+}
+
 variable "review_inbox" {
   description = "MUT-1489 (epic MUT-1402): sets REVIEW_INBOX=true: GET /v1/review and /v1/review/counts (one list and one count of everything waiting before the books, money in and out) and `review_inbox` in /v1/me features. No migration. false (default) = those routes answer 404 before auth. Turn on after QA of the portal and phone To review tickets (MUT-1491, MUT-1492)."
   type        = bool

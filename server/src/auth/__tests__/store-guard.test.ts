@@ -87,7 +87,7 @@ describe('STORE_ACCESS', () => {
     expect(methods.length).toBeGreaterThan(jobs.size);
     for (const [, method, access] of methods) {
       if (jobs.has(method)) expect(access, method).toBe('operator');
-      else expect(access, method).toEqual(['getById', 'list', 'counts', 'matchFacts', 'approvalClients'].includes(method) ? { read: 'payments' } : { write: 'payments' });
+      else expect(access, method).toEqual(['getById', 'list', 'counts', 'matchFacts', 'approvalClients', 'directionCounts'].includes(method) ? { read: 'payments' } : { write: 'payments' });
     }
   });
 
@@ -272,6 +272,8 @@ describe('STORE_ACCESS', () => {
       'invoiceCopies.listStuck',
       'invoiceCopies.settle',
       'invoiceCopies.startEmail',
+      // MUT-1435: the email provider's delivery webhook (sent → delivered / bounced), on the unguarded store.
+      'issuing.applyDeliveryEvent',
       // MUT-571 AC3: the re-consent reminder job reads every profile's connection end, on the unguarded store.
       'issuing.taxConnectionsEndingBetween',
       // MUT-644: closed profiles' issued documents: the hourly purge job and /admin only.
