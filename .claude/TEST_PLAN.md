@@ -6177,3 +6177,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `server/src/issuing/__tests__/list-filter.test.ts`: amount parsing (separators, Arabic-Indic digits, refusals), name / number / amount matching, both sorts, cursor round trip.
 - `store-contract-issued-states.ts` (memory and Prisma): search by name, number (stored and PR-0007), gross and outstanding amount, with state filters; counts equal the list for each chip with a search; every sort paged at limits 3, 7 and 50 equals the pure ordering.
 - `routes-issuing-states.test.ts`: `q` (Arabic-Indic digits, validation 422), each sort paged, another sort's cursor refused, month with search and counts.
+
+## Bulk send (MUT-1636 part 1)
+- `routes-issuing-states.test.ts`: dry run (toSend, each skip reason, alreadySent, nothing written); send, skip, replay with the same key, send again with a new one; the hourly allowance cutting a batch (dry run `rateLimited`, `RATE_LIMITED` skips, `retryAt`); filter over 50 is 422 TOO_MANY, more than 50 ids refused, key required unless dry, flag off is 404.

@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Bulk send: many documents through the one send action (MUT-1636 part 1, epic MUT-1585, API 1.366.0-mut1636)
+**Why:** the documents list's "Send {n}" (MUT-1595, MUT-1637) needs one request, a dry run for its confirmation dialog, and no second send path.
+- `POST /v1/issued-documents/send-batch` (flag DOCUMENT_SEND, `issuing:write`; accountants 403): `ids` (1 to 50) or the list's `filter` (over 50 matches is 422 `TOO_MANY {count, max}`). Each document goes through `sendIssuedDocument` to the customer's email on record (never from the request); bulk never records consent. Skipped, not errors: NO_EMAIL, NO_CONSENT, CANCELLED, NOT_FOUND, RATE_LIMITED (sends what fits, `retryAt`), FAILED. Sent-before documents are sent again. At most 4 run at once. Audit `issued_document.batch_sent {count, skipped}`; each send writes its own `issued_document.sent`.
+- `dryRun: true` needs no key, writes nothing and answers `{toSend, skipped, alreadySent[{id, docType, number, to, at}], capped, rateLimited}`; `RateLimiter.peek` reads the hourly room without using it.
+- A replay with the same Idempotency-Key answers the first result; each document's own key derives from it.
+- Not in this change: the zip (`POST /v1/issued-documents/zip-ticket`, selection type `issued`), still to build under MUT-1636.
+- Files: `server/src/issuing/send-batch.ts`, `server/src/routes/issuing.ts`, `server/src/schemas.ts`, `server/src/rate-limit.ts`, `server/src/errors.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`. Tests: four route tests in `routes-issuing-states.test.ts` (dry run, send/skip/replay/resend, hourly cut, TOO_MANY and guards).
 ## 2026-12-10 — Documents list: search, sort and month on the status model, plus the epic's analytics events (MUT-1635, epic MUT-1585, API 1.365.0-mut1635, contract 2.89.0)
 **Why:** the documents list (MUT-1594/1596/1597) needs to find a document by client, number or amount, order by date or amount and narrow to a month, on MUT-1641's one status model.
 - `GET /v1/issued-documents` and `/counts` take `q` (1 to 100 chars) and the list takes `sort` (`date_desc` default | `date_asc` | `amount_desc` | `amount_asc`). `q` matches the customer snapshot's name (case-insensitive, any script, `%` and `_` literal), the number (stored or as shown, PR-0007) or an amount equal to the gross or the outstanding, typed with or without separators, Western or Arabic-Indic digits. The month is the existing `from` / `to` (the clients turn `month=YYYY-MM` into them).

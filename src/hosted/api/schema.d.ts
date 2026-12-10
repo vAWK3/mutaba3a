@@ -24937,6 +24937,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issued-documents/send-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send up to 50 issued documents by email, one email each
+         * @description MUT-1636 (flag DOCUMENT_SEND). `ids` (1 to 50) or `filter` (the list's: state, notSent, q, from, to; more than 50 matches is 422 TOO_MANY {count, max}). Each document goes through the one send action to the customer's email on record, never an address from the request, and bulk never records consent. Skipped, never an error: NO_EMAIL, NO_CONSENT, CANCELLED, NOT_FOUND, RATE_LIMITED (the 60 an hour ran out: it sends what fits; `retryAt`) and FAILED. Documents sent before are sent again. `dryRun: true` sends and writes nothing, needs no Idempotency-Key and answers `{toSend, skipped, alreadySent, capped, rateLimited}`. Otherwise the Idempotency-Key is required, and a replay sends nothing new (each document's own key derives from it). Owners and bookkeepers who may issue; accountants get 403. Since 1.365.0-mut1636.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SendBatchRequest"];
+                };
+            };
+            responses: {
+                /** @description The result, or the dry run's plan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SendBatchResult"] | components["schemas"]["SendBatchDryRun"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description MAILER_NOT_CONFIGURED, or the signing outage as on the copy route */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/document-links/{organizationId}/{documentId}/{copyIndex}/{expires}/{signature}": {
         parameters: {
             query?: never;
@@ -60892,6 +60992,75 @@ export interface components {
             consent?: components["schemas"]["InlineConsent"];
             /** @description Store the number on the document's customer when it has none; never overwrites. */
             saveToCustomer?: boolean;
+        };
+        SendBatchResult: {
+            sent: {
+                /** Format: uuid */
+                id: string;
+                copyIndex: number;
+                /** @enum {string} */
+                channel: "EMAIL";
+                to: string;
+            }[];
+            skipped: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                reason: "NO_EMAIL" | "NO_CONSENT" | "CANCELLED" | "NOT_FOUND" | "RATE_LIMITED" | "FAILED";
+            }[];
+            /**
+             * Format: date-time
+             * @description When the documents skipped as RATE_LIMITED can go.
+             */
+            retryAt?: string | null;
+        };
+        SendBatchDryRun: {
+            toSend: number;
+            skipped: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                reason: "NO_EMAIL" | "NO_CONSENT" | "CANCELLED" | "NOT_FOUND" | "RATE_LIMITED" | "FAILED";
+            }[];
+            /** @description Of the documents that would go out: those sent before, with the latest send's address and time. */
+            alreadySent: {
+                /** Format: uuid */
+                id: string;
+                docType: components["schemas"]["IssuedDocType"];
+                number: number;
+                to: string;
+                /** Format: date-time */
+                at: string;
+            }[];
+            /** @description A filter matched more than 50; only the first 50 are counted. */
+            capped: boolean;
+            /** @description How many can go now, and when the rest can, when the hourly allowance (60) will not cover them all. */
+            rateLimited: {
+                now: number;
+                /** Format: date-time */
+                retryAt: string;
+            } | null;
+        };
+        /** @description MUT-1636 (flag DOCUMENT_SEND): up to 50 documents by id, or by the list's filter (more than 50 matches is 422 TOO_MANY). Each goes by email to the customer's address on record. */
+        SendBatchRequest: {
+            ids?: string[];
+            filter?: components["schemas"]["IssuedSelectionFilter"];
+            /** @description Sends and writes nothing; answers what a send would do. */
+            dryRun?: boolean;
+        };
+        IssuedSelectionFilter: {
+            /** @enum {string} */
+            state?: "unpaid" | "overdue" | "paid" | "cancelled";
+            notSent?: boolean;
+            q?: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            from?: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            to?: string;
+            docType?: components["schemas"]["IssuedDocType"];
+            /** Format: uuid */
+            customerId?: string;
+            currency?: components["schemas"]["Currency"];
         };
         ExternalInvoiceReading: {
             /** @description false when no reader is configured or it could not read the file: the person types the fields */
