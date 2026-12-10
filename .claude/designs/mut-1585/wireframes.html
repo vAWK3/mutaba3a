@@ -162,6 +162,8 @@ table.tb{width:100%;border-collapse:separate;border-spacing:0;background:var(--s
 .pane{position:relative;display:flex;flex-direction:column;min-height:0;background:var(--bg)}
 /* panel / overlay / drawers */
 .scrim{position:absolute;inset:0;background:var(--scrim);z-index:30;display:flex}
+.dlg{margin:auto;width:min(440px,92%);background:var(--surface);border-radius:16px;display:flex;flex-direction:column;box-shadow:var(--shadow);animation:pop .22s cubic-bezier(.2,.9,.3,1)}
+.dlg .sl{font-size:13px;color:var(--ink2,inherit);padding:2px 0}
 .scrim.lite{background:var(--scrimLite)}
 .panel{margin-inline-start:auto;width:760px;height:100%;background:var(--bg);display:flex;flex-direction:column;box-shadow:var(--shadow);animation:din .3s cubic-bezier(.2,.9,.3,1)}
 .qlook{margin:auto;width:760px;height:92%;background:var(--bg);border-radius:20px;display:flex;flex-direction:column;box-shadow:var(--shadow);overflow:hidden;animation:pop .22s cubic-bezier(.2,.9,.3,1)}
@@ -174,7 +176,7 @@ table.tb{width:100%;border-collapse:separate;border-spacing:0;background:var(--s
 .sheet.tall{height:92%;background:var(--bg)}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 0}
 @keyframes sin{from{transform:translateY(60px);opacity:.4}}
-@media (prefers-reduced-motion:reduce){.drawer,.sheet,.panel,.qlook{animation:none}}
+@media (prefers-reduced-motion:reduce){.drawer,.sheet,.panel,.qlook,.dlg{animation:none}}
 .dh{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:600}
 .dh .grow{font-size:17px}
 .db{padding:18px;flex:1;overflow:auto;display:flex;flex-direction:column;gap:14px}
@@ -243,14 +245,14 @@ var T={
 en:{
  title:'Documents',owedTab:'Owed',invTab:'Invoices',recTab:'Received',toIssueTab:'To issue',docsTab:'Documents',
  home:'Home',income:'Income',expenses:'Expenses',customers:'Customers',profile:'Rana Studio',
- all:'All',unpaid:'Unpaid',overdue:'Overdue',paid:'Paid',cancelled:'Cancelled',notSent:'Not sent',leftOutChip:'Left out · {n}',
+ all:'All',unpaid:'Unpaid',overdue:'Overdue',paid:'Paid',cancelled:'Cancelled',notSent:'Not sent',leftOutChip:'Skipped · {n}',
  vNotSent:'Not sent',vOverdue:'Overdue',vUnpaid:'Unpaid',vLast:'Last month',vAll:'All',
  search:'Search',sNew:'Newest first',sOld:'Oldest first',sHigh:'Highest amount',sLow:'Lowest amount',mAll:'All months',mDec:'December 2026',mNov:'November 2026',
  cDoc:'Document',cClient:'Client',cDate:'Date',cState:'State',cDeliv:'Delivery',cAmt:'Amount',
  stUnpaid:'Unpaid',stPartly:'Partly paid',stPaid:'Paid',stCancelled:'Cancelled',stCredited:'Cancelled by credit note',stCn:'Credit note',
  dSent:'Sent',dShared:'Shared',dNotSent:'Not sent',
  selCount:'{n} selected',selAll:'Select all {n}',selAllDone:'All {n} selected',clear:'Clear',select:'Select',
- bSend:'Send {n}',bTitle:'Send {n} documents',toSend:'{n} to send',before:'{n} of them sent before',leftOut:'{n} left out',
+ confirmSkip:'Send {x}, skip {y}',confirm1:'Send {x}',skipLine:'{y} skipped: {r}',sentOne:'{d} already sent to {a} on {t}, send again?',sentMany:'{n} of them already sent, send again?',moreN:'and {n} more',skipped:'{n} skipped',bSend:'Send {n}',bTitle:'Send {n} documents',toSend:'{n} to send',before:'{n} of them sent before',leftOut:'{n} left out',
  rNoEmail:'{n} no email',rNoConsent:'{n} no consent',rCancelled:'{n} cancelled',rowNoEmail:'No email',rowNoConsent:'No consent',rowCancelled:'Cancelled',
  cap:'Up to 50 per send · {n} stay selected',rate:'{n} can go now · the rest after {t}',sending:'Sending {i} of {n}',
  sent:'{n} sent',failed:'{n} not sent',show:'Show them',none:'Nothing to send',done:'Done',cancel:'Cancel',tryAgain:'Try again',
@@ -264,16 +266,16 @@ en:{
 ar:{
  title:'المستندات',owedTab:'المستحق',invTab:'الفواتير',recTab:'المقبوضات',toIssueTab:'للإصدار',docsTab:'المستندات',
  home:'الرئيسية',income:'الدخل',expenses:'المصاريف',customers:'العملاء',profile:'استوديو رنا',
- all:'الكل',unpaid:'لم يُدفع',overdue:'تأخّر الدفع',paid:'دُفع بالكامل',cancelled:'أُلغي',notSent:'لم يُرسَل',leftOutChip:'المستثناة · {n}',
+ all:'الكل',unpaid:'لم يُدفع',overdue:'تأخّر الدفع',paid:'دُفع بالكامل',cancelled:'أُلغي',notSent:'لم يُرسَل',leftOutChip:'المتخطّاة · {n}',
  vNotSent:'لم يُرسَل',vOverdue:'تأخّر الدفع',vUnpaid:'لم يُدفع',vLast:'الشهر الماضي',vAll:'الكل',
  search:'بحث',sNew:'الأحدث أولاً',sOld:'الأقدم أولاً',sHigh:'الأعلى مبلغاً',sLow:'الأقل مبلغاً',mAll:'كل الأشهر',mDec:'كانون الأول 2026',mNov:'تشرين الثاني 2026',
  cDoc:'المستند',cClient:'العميل',cDate:'التاريخ',cState:'الحالة',cDeliv:'الإرسال',cAmt:'المبلغ',
  stUnpaid:'لم يُدفع',stPartly:'دُفع جزئياً',stPaid:'دُفع بالكامل',stCancelled:'أُلغي',stCredited:'أُلغي بإشعار دائن',stCn:'إشعار دائن',
  dSent:'أُرسل',dShared:'تمّت المشاركة',dNotSent:'لم يُرسَل',
  selCount:'{n} محدّد',selAll:'تحديد الكل · {n}',selAllDone:'الكل محدّد · {n}',clear:'إلغاء التحديد',select:'تحديد',
- bSend:'إرسال {n}',bTitle:'إرسال المستندات · {n}',toSend:'{n} للإرسال',before:'{n} منها أُرسل من قبل',leftOut:'{n} مستثنى',
- rNoEmail:'{n} بلا بريد إلكتروني',rNoConsent:'{n} بلا موافقة',rCancelled:'{n} ملغى',rowNoEmail:'بلا بريد إلكتروني',rowNoConsent:'بلا موافقة',rowCancelled:'ملغى',
- cap:'50 على الأكثر في كل إرسال · يبقى {n} محدّداً',rate:'{n} يُرسَل الآن · الباقي بعد {t}',sending:'يُرسَل {i} من {n}',
+ confirmSkip:'إرسال {x} وتخطّي {y}',confirm1:'إرسال {x}',skipLine:'المتخطّاة · {y}: {r}',sentOne:'سبق إرسال {d} إلى {a} في {t}. إعادة الإرسال؟',sentMany:'سبق إرسال {n} منها. إعادة الإرسال؟',moreN:'و{n} غيرها',skipped:'المتخطّاة · {n}',bSend:'إرسال {n}',bTitle:'إرسال المستندات · {n}',toSend:'{n} للإرسال',before:'{n} منها أُرسل من قبل',leftOut:'{n} مستثنى',
+ rNoEmail:'بلا بريد إلكتروني · {n}',rNoConsent:'بلا موافقة · {n}',rCancelled:'ملغاة · {n}',rowNoEmail:'بلا بريد إلكتروني',rowNoConsent:'بلا موافقة',rowCancelled:'ملغى',
+ cap:'حدّ الإرسال 50 · يبقى {n} في التحديد',rate:'{n} يُرسَل الآن · الباقي بعد {t}',sending:'يُرسَل {i} من {n}',
  sent:'أُرسل {n}',failed:'لم يُرسَل {n}',show:'عرضها',none:'لا شيء للإرسال',done:'تمّ',cancel:'إلغاء',tryAgain:'حاول مجددًا',
  download:'تنزيل',share:'مشاركة',preparing:'جارٍ التحضير…',zipCap:'200 مستند على الأكثر في الملف',zipFile:'مستندات 10-12-2026.zip',
  empty:'لا مستندات بعد',emptyAct:'إصدار مستند',noMatch:'لا مستندات مطابقة',noMatchAct:'مسح الفلاتر',error:'تعذّر تحميل المستندات.',retry:'إعادة المحاولة',offline:'غير متصل',more:'عرض المزيد',
@@ -285,14 +287,14 @@ ar:{
 he:{
  title:'מסמכים',owedTab:'חובות',invTab:'חשבוניות',recTab:'התקבלו',toIssueTab:'להפקה',docsTab:'מסמכים',
  home:'בית',income:'הכנסות',expenses:'הוצאות',customers:'לקוחות',profile:'הסטודיו של ראנה',
- all:'הכל',unpaid:'לא שולם',overdue:'באיחור',paid:'שולם',cancelled:'בוטל',notSent:'לא נשלח',leftOutChip:'לא נכללו · {n}',
+ all:'הכל',unpaid:'לא שולם',overdue:'באיחור',paid:'שולם',cancelled:'בוטל',notSent:'לא נשלח',leftOutChip:'דולגו · {n}',
  vNotSent:'לא נשלח',vOverdue:'באיחור',vUnpaid:'לא שולם',vLast:'החודש הקודם',vAll:'הכל',
  search:'חיפוש',sNew:'החדשים קודם',sOld:'הישנים קודם',sHigh:'הסכום הגבוה קודם',sLow:'הסכום הנמוך קודם',mAll:'כל החודשים',mDec:'דצמבר 2026',mNov:'נובמבר 2026',
  cDoc:'מסמך',cClient:'לקוח',cDate:'תאריך',cState:'מצב',cDeliv:'שליחה',cAmt:'סכום',
  stUnpaid:'לא שולם',stPartly:'שולם חלקית',stPaid:'שולם',stCancelled:'בוטל',stCredited:'בוטל בחשבונית זיכוי',stCn:'חשבונית זיכוי',
  dSent:'נשלח',dShared:'שותף',dNotSent:'לא נשלח',
  selCount:'נבחרו {n}',selAll:'בחירת כל ה־{n}',selAllDone:'כל ה־{n} נבחרו',clear:'ביטול הבחירה',select:'בחירה',
- bSend:'שליחת {n}',bTitle:'שליחת {n} מסמכים',toSend:'{n} יישלחו',before:'{n} מהם נשלחו בעבר',leftOut:'{n} לא נכללו',
+ confirmSkip:'שליחת {x}, דילוג על {y}',confirm1:'שליחת {x}',skipLine:'דילוג על {y}: {r}',sentOne:'המסמך {d} כבר נשלח אל {a} ב־{t}. לשלוח שוב?',sentMany:'{n} מהם כבר נשלחו. לשלוח שוב?',moreN:'ועוד {n}',skipped:'דולגו {n}',bSend:'שליחת {n}',bTitle:'שליחת {n} מסמכים',toSend:'{n} יישלחו',before:'{n} מהם נשלחו בעבר',leftOut:'{n} לא נכללו',
  rNoEmail:'{n} בלי אימייל',rNoConsent:'{n} בלי הסכמה',rCancelled:'{n} מבוטלים',rowNoEmail:'בלי אימייל',rowNoConsent:'בלי הסכמה',rowCancelled:'בוטל',
  cap:'עד 50 בכל שליחה · {n} נשארים בבחירה',rate:'{n} יישלחו עכשיו · השאר אחרי {t}',sending:'נשלחים {i} מתוך {n}',
  sent:'נשלחו {n}',failed:'{n} לא נשלחו',show:'הצגה',none:'אין מה לשלוח',done:'סיום',cancel:'ביטול',tryAgain:'ניסיון חוזר',
@@ -443,7 +445,7 @@ function plan(s){
     if(isCancelled(d)&&d.ty!=='cn')p.cancelled.push(id);
     else if(!d.em)p.noEmail.push(id);
     else if(!d.cs)p.noConsent.push(id);
-    else{p.send.push(id);if(d.dl==='sent')p.before++;}
+    else{p.send.push(id);if(d.dl==='sent'){p.before++;(p.prev=p.prev||[]).push(d);}}
   });
   p.nSend=p.send.length;p.nNoEmail=p.noEmail.length;p.nNoConsent=p.noConsent.length;p.nCancelled=p.cancelled.length;
   if(G.edge==='overcap'&&L[s].allMatching&&p.n<matchCount(s)){p.n=matchCount(s);p.nSend=p.n-7;p.before=4;p.nNoEmail=5;p.nNoConsent=2;p.nCancelled=0;}
@@ -518,7 +520,7 @@ function primaryIsSend(s){var f=filt(s);return sendAvail()&&(f.state==='unpaid'|
 function selBar(s){
   var l=L[s],n=selCount(s);
   if(l.result&&!l.ov){
-    var r=l.result;return '<div class="selbar" role="status"><span class="cnt">'+t('sent',{n:num(r.sent)})+'</span>'+(r.left?'<span>'+t('leftOut',{n:num(r.left)})+'</span><button class="lnk" data-a="show" data-s="'+s+'">'+t('show')+'</button>':'')+'<button class="lnk" data-a="resx" data-s="'+s+'">'+t('done')+'</button></div>';
+    var r=l.result;return '<div class="selbar" role="status"><span class="cnt">'+t('sent',{n:num(r.sent)})+'</span>'+(r.left?'<span>'+t('skipped',{n:num(r.left)})+'</span><button class="lnk" data-a="show" data-s="'+s+'">'+t('show')+'</button>':'')+'<button class="lnk" data-a="resx" data-s="'+s+'">'+t('done')+'</button></div>';
   }
   if(l.ov&&l.ov.hidden&&l.ov.phase==='sending')return '<div class="selbar" role="status"><span class="cnt">'+t('sending',{i:num(l.ov.i),n:num(l.ov.p.now)})+'</span></div>';
   if(!n||(s==='f'&&!l.selMode&&G.alt!=='A'))return '';
@@ -575,24 +577,29 @@ function navBtns(s){
 function sendDialog(s){
   var l=L[s],o=l.ov,p=o.p,body='',foot='';
   if(o.phase==='confirm'){
-    if(!p.nSend){body='<div class="big">'+t('none')+'</div>';}
-    else body='<div class="big">'+t('toSend',{n:num(p.nSend)})+'</div>'+(p.before?'<div class="line">'+t('before',{n:num(p.before)})+'</div>':'');
-    if(p.left){var rs=[];if(p.nNoEmail)rs.push(t('rNoEmail',{n:num(p.nNoEmail)}));if(p.nNoConsent)rs.push(t('rNoConsent',{n:num(p.nNoConsent)}));if(p.nCancelled)rs.push(t('rCancelled',{n:num(p.nCancelled)}));
-      body+='<div class="line"><b>'+t('leftOut',{n:num(p.left)})+'</b>'+rs.join(' · ')+'</div>';}
+    var nSkip=p.left;
+    if(nSkip){var rs=[];if(p.nNoEmail)rs.push(t('rNoEmail',{n:num(p.nNoEmail)}));if(p.nNoConsent)rs.push(t('rNoConsent',{n:num(p.nNoConsent)}));if(p.nCancelled)rs.push(t('rCancelled',{n:num(p.nCancelled)}));
+      body+='<div class="line"><b>'+t('skipLine',{y:num(nSkip),r:rs.join(' · ')})+'</b></div>';}
+    var pv=p.prev||[];
+    if(p.before===1&&pv[0])body+='<div class="line">'+t('sentOne',{d:'<bdi>'+docTitle(pv[0])+'</bdi>',a:'<bdi>billing'+pv[0].no+'@example.com</bdi>',t:dateOf(pv[0],true)})+'</div>';
+    else if(p.before>1){body+='<div class="line">'+t('sentMany',{n:num(p.before)})+'</div>';
+      pv.slice(0,5).forEach(function(d){body+='<div class="sl"><bdi>'+docTitle(d)+'</bdi> · <bdi>billing'+d.no+'@example.com</bdi> · '+dateOf(d,true)+'</div>';});
+      if(p.before>5)body+='<div class="sl">'+t('moreN',{n:num(p.before-5)})+'</div>';}
     if(p.capped)body+='<div class="line" style="color:var(--butterInk)">'+t('cap',{n:num(p.stay)})+'</div>';
     else if(p.rated)body+='<div class="line" style="color:var(--butterInk)">'+t('rate',{n:num(p.now),t:'<bdi>15:40</bdi>'})+'</div>';
-    foot='<button class="btn" data-a="x" data-s="'+s+'">'+t('cancel')+'</button>'+(p.nSend?'<button class="btn main" data-a="go" data-s="'+s+'">'+t('bSend',{n:num(p.now)})+'</button>':(p.left?'<button class="btn main" data-a="show" data-s="'+s+'">'+t('show')+'</button>':''));
+    var lbl=nSkip?t('confirmSkip',{x:num(p.now),y:num(nSkip)}):t('confirm1',{x:num(p.now)});
+    foot='<button class="btn" data-a="x" data-s="'+s+'">'+t('cancel')+'</button>'+(p.nSend?'<button class="btn main" data-a="go" data-s="'+s+'">'+lbl+'</button>':(p.left?'<button class="btn main" data-a="show" data-s="'+s+'">'+t('show')+'</button>':''));
   }else if(o.phase==='sending'){
     body='<div class="big" role="status">'+t('sending',{i:num(o.i),n:num(p.now)})+'</div><div class="prog"><i style="width:'+Math.round(o.i/p.now*100)+'%"></i></div>';
     foot='<button class="btn" data-a="hide" data-s="'+s+'">'+t('close')+'</button>';
   }else{
     var r=o.r;
-    body='<div class="res" role="status"><div class="big">'+t('sent',{n:num(r.sent)})+'</div>'+(r.fail?'<div><b>'+t('failed',{n:num(r.fail)})+'</b><button class="lnk" data-a="refail" data-s="'+s+'">'+t('tryAgain')+'</button></div>':'')+(r.left?'<div><b>'+t('leftOut',{n:num(r.left)})+'</b><button class="lnk" data-a="show" data-s="'+s+'">'+t('show')+'</button></div>':'')+(r.stay?'<div class="line">'+t('selCount',{n:num(r.stay)})+'</div>':'')+'</div>';
+    body='<div class="res" role="status"><div class="big">'+t('sent',{n:num(r.sent)})+'</div>'+(r.fail?'<div><b>'+t('failed',{n:num(r.fail)})+'</b><button class="lnk" data-a="refail" data-s="'+s+'">'+t('tryAgain')+'</button></div>':'')+(r.left?'<div><b>'+t('skipped',{n:num(r.left)})+'</b><button class="lnk" data-a="show" data-s="'+s+'">'+t('show')+'</button></div>':'')+(r.stay?'<div class="line">'+t('selCount',{n:num(r.stay)})+'</div>':'')+'</div>';
     foot='<button class="btn main" data-a="x" data-s="'+s+'">'+t('done')+'</button>';
   }
   var title=t('bTitle',{n:num(p.n)});
-  var box=s==='p'?'drawer':'sheet';
-  return '<div class="scrim" data-a="x" data-s="'+s+'" data-scrim="1"><div class="'+box+'" role="dialog" aria-label="'+esc(title.replace(/<[^>]+>/g,''))+'">'+(s==='f'?'<div class="grab"></div>':'')+'<div class="dh"><span class="grow">'+title+'</span><button class="ibtn" data-a="x" data-s="'+s+'" aria-label="'+t('close')+'">✕</button></div><div class="db">'+body+'</div><div class="df">'+foot+'</div></div></div>';
+  var box='dlg';
+  return '<div class="scrim" data-a="x" data-s="'+s+'" data-scrim="1"><div class="'+box+'" role="dialog" aria-label="'+esc(title.replace(/<[^>]+>/g,''))+'">'+'<div class="dh"><span class="grow">'+title+'</span><button class="ibtn" data-a="x" data-s="'+s+'" aria-label="'+t('close')+'">✕</button></div><div class="db">'+body+'</div><div class="df">'+foot+'</div></div></div>';
 }
 function overlays(s){
   var l=L[s],h='';

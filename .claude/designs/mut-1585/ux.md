@@ -1,6 +1,6 @@
 # MUT-1585 Documents list: preview, status and bulk actions — UX
 
-ux-architect (epic-ops), 2026-12-10. Inputs: `research.md`, `shape.md`, `code-survey.md`, MUT-1584's `ux.md` and `wireframes.html` (decisions binding: state words, main-button rule, layout B with the bottom action bar), `DESIGN.md`, MColors (`mutaba3a_theme.dart`), the shipped receipts selection (`ReceiptSelectionBar.tsx`, `receiptSelection.ts`) and its ar/en/he strings. Wireframes: `wireframes.html` (three alternatives, portal 1280 px + iPhone 16 393 × 852). Arabic and Hebrew strings are drafts for `arabic-copy-pass`; English for `/slopmonster`. **Waiting for Basel's pick (Q6).**
+ux-architect (epic-ops), 2026-12-10. Inputs: `research.md`, `shape.md`, `code-survey.md`, MUT-1584's `ux.md` and `wireframes.html` (decisions binding: state words, main-button rule, layout B with the bottom action bar), `DESIGN.md`, MColors (`mutaba3a_theme.dart`), the shipped receipts selection (`ReceiptSelectionBar.tsx`, `receiptSelection.ts`) and its ar/en/he strings. Wireframes: `wireframes.html` (three alternatives, portal 1280 px + iPhone 16 393 × 852). Arabic and Hebrew strings are drafts for `arabic-copy-pass`; English for `/slopmonster`. **Basel picked A on 2026-12-10** (chips + table; a row opens the document in a panel over the list, a sheet on the phone) and answered Q1–Q8; see §10. Where §3–§5 and §10 differ, §10 wins.
 
 **Recommendation: A (chips above the table, the document opens in a panel over the list), with B's ↑/↓ inside the panel.** Reasons in §8.
 
@@ -101,19 +101,19 @@ There is no new noun for "preview": the panel is the document itself. No "batch"
 3. The floating selection bar (receipts' `hp-selbar`, glass, rises from the bottom; phone: pinned above the home indicator) shows: count · Select all {n} · Clear · **Download** (Share on the phone) · **Send {n}** (filled, last; flag on and owner only). The main button rule carries over: the filled one is the likely next step; in an Unpaid or Not sent filter that is Send, in Paid or a month filter it is Download.
 4. Selection survives opening a document, a chip change (drops only rows no longer matching), Show more, and a phone call; it is cleared by Clear, Escape (portal), ✕ (phone), or leaving the list.
 
-### F7 Bulk send (flag on, owner)
-1. **Send {n}** → a drawer (portal, 480 px, inline end) / sheet (phone) titled "Send {n} documents", body only counts:
-   - "**12 to send**" (· "2 of them sent before" when any; Q3: sent again)
-   - "**3 left out**: 2 no email · 1 no consent" (and "· 1 cancelled" when any)
-   - Over the cap (Q4): "Up to 50 per send · 23 stay selected"; the button reads Send 50.
-   - Hourly limit: "8 can go now · the rest after 15:40"; button Send 8; the rest stay selected.
-   - Footer: Cancel · **Send 12**. No recipient list (it would be 12 lines nobody reads); each row in the list already shows the client.
-2. Send → the drawer body becomes progress: "Sending 7 of 12" with a determinate bar (`hp-progress`, 4 px). The drawer can be closed; sending carries on server-side (one request; the client polls or streams the per-document result), and the selection bar shows "Sending 7 of 12" until done.
-3. Result (same drawer): "**10 sent**" · "**2 left out**" with **Show them** · when the server failed some: "**1 not sent**" with **Try again**. Done closes. Rows that went out flip to Sent in place (row flash). Sent ones leave the selection; failed ones stay selected.
-4. **Show them** closes the drawer and filters the list to the left-out documents: a removable chip "Left out · 2" in place of the state chips' selection (state chips show unselected); each row shows its reason under the client ("No email", "No consent"). Opening one shows page B whose Send drawer captures the email or the consent per document (MUT-1184; Q2). ✕ on the chip returns to the previous filter.
-5. Partial failure (network or 5xx mid-batch): the result says sent / not sent / left out; Try again resends only the not-sent ones (same Idempotency-Key per document, so nothing sends twice).
-6. Rate-limited after confirm (429 mid-batch): result says "{n} sent · {m} wait until 15:40"; the waiting ones stay selected.
-7. Analytics: `documents_bulk_sent { sent_bucket, left_out: [no_email|no_consent|cancelled], failed: bool, capped: bool }` (buckets, never a count; the server sends no events, ADR-024, so no per-document `document_sent` fires for a bulk send).
+### F7 Bulk send (flag on, owner) — Basel's rules, 2026-12-10
+1. **Send {n}** → `POST …/send-batch` with `dryRun: true` → a **confirmation dialog** (portal: a centred dialog, `ConfirmDialog`; phone: an alert-style dialog). The body says only:
+   - when any are skipped: "{y} skipped: {n} no email · {n} no consent · {n} cancelled";
+   - when exactly one selected document was sent before: "{document} already sent to {address} on {date}, send again?";
+   - when several were sent before: "{n} of them already sent, send again?" and then one line per document, "{document} · {address} · {date}", up to 5, then "and {m} more";
+   - over the cap: "Up to 50 per send · {n} stay selected";
+   - over the hourly limit: "{n} can go now · the rest after {time}".
+   Buttons: **Send {x}, skip {y}** (filled; just **Send {x}** when nothing is skipped) and **Cancel**. Already-sent documents are inside {x} (sent again). When every selected document is skipped: the body is the skip line and the buttons are **Show them** and Cancel.
+2. Confirm → the dialog shows "Sending {i} of {n}" with a determinate bar; closing it moves the progress to the selection bar; sending carries on server-side (one request).
+3. Result (in the dialog, or the selection bar when it was closed): "{n} sent" · "{n} skipped" with **Show them** · "{n} not sent" with **Try again** when some failed. Rows that went out flip to Sent in place. Sent ones leave the selection; failed and over-cap ones stay selected.
+4. **Show them** filters the list to the skipped documents (chip "Skipped · {n}", ✕ returns to the previous filter); each row shows its reason under the client. Opening one shows page B, whose Send drawer captures the email or the consent per document (MUT-1184).
+5. Partial failure, rate limit: as before (Try again resends only the not-sent, same Idempotency-Key per document).
+6. Analytics: `documents_bulk_sent { sent_bucket, skipped: [no_email|no_consent|cancelled], resent: bool, failed: bool, capped: bool }`.
 
 ### F8 Download zip (portal) / Share zip (phone)
 1. **Download** → button busy "Preparing…" → the browser's downloader is the confirmation (no toast, receipts precedent). File `مستندات 2026-12-10.zip` / `Documents 2026-12-10.zip`; inside, each file "{type} {number}.pdf" in the profile's language (Q5); kept original, else a signed copy; never a counted copy.
@@ -276,3 +276,38 @@ Dates: `getLocale` Levantine months (10 كانون الأول 2026), 24-hour tim
 - **C3 (code):** the phone list formats every amount as shekels (code-survey); must be fixed here (ADR-004).
 - **C4 (MUT-1584):** none against its decisions: the preview is page B, the state words and the main-button rule are reused; the panel shows page B's one-column (< 760 px) layout, which MUT-1584 §11b already defines.
 - Memory rules: Arabic first RTL (page opens in Arabic), Levantine months and 24 h, minimal copy, icons only as `[icon: …]` placeholders, no money totals (counts only), drawer-first (panel, drawers, sheets), desktop + phone in every alternative, accountant read-only: all held. Icons the builder needs (from our set or Claude Design via the moments pass): doc-type icons (exist, `DocTypeIcon`), search, sort, checkbox, close, previous/next, send, share, download. `[D? still: no documents yet]` for the empty state.
+
+---
+
+## 10. Basel's answers (2026-12-10, 21:30, via the dispatcher; applied)
+
+- **Layout A**: chips + table; a row opens the document (MUT-1584 page B) in a panel over the list; phone: a sheet. B and C are dropped.
+- **Q1** Not sent is a toggle on any chip: yes.
+- **Q2/Q3** Skips and already-sent: one confirmation dialog before sending (F7.1): the skip count with reasons, and "{document} already sent to {address} on {date}, send again?"; buttons "Send X, skip Y" and "Cancel". This replaces D5's counts-only drawer: already-sent documents are named with their address and date.
+- **Q4** 50 per send, 200 per zip: yes. Bigger zips (over 200) go through MUT-1640's background runner when it exists; until then the 200 cap holds (MUT-1636).
+- **Q5** "{type} {number}.pdf": yes. **Q7** month filter in v1: yes. **Q8** one email per document: yes.
+- "Left out" is renamed "Skipped" everywhere (Basel's word).
+- The status model, filters and counts now come from MUT-1641 (`status-model.md`).
+
+### Copy deck changes (replace the §5 rows of the same key; Arabic passed `arabic-copy-pass` 2026-12-10: checker clean, second model (gpt) agreed; draft until Basel approves)
+
+| Key | en | ar | he |
+|---|---|---|---|
+| bulk.title | Send {n} documents | إرسال المستندات · {n} | שליחת {n} מסמכים |
+| bulk.confirmSkip | Send {x}, skip {y} | إرسال {x} وتخطّي {y} | שליחת {x}, דילוג על {y} |
+| bulk.confirm | Send {x} | إرسال {x} | שליחת {x} |
+| cancel | Cancel | إلغاء | ביטול |
+| bulk.skipLine | {y} skipped: {reasons} | المتخطّاة · {y}: {reasons} | דילוג על {y}: {reasons} |
+| reason.noEmail | {n} no email | بلا بريد إلكتروني · {n} | {n} בלי אימייל |
+| reason.noConsent | {n} no consent | بلا موافقة · {n} | {n} בלי הסכמה |
+| reason.cancelled | {n} cancelled | ملغاة · {n} | {n} מבוטלים |
+| bulk.sentOne | {document} already sent to {address} on {date}, send again? | سبق إرسال {document} إلى {address} في {date}. إعادة الإرسال؟ | המסמך {document} כבר נשלח אל {address} ב־{date}. לשלוח שוב? |
+| bulk.sentMany | {n} of them already sent, send again? | سبق إرسال {n} منها. إعادة الإرسال؟ | {n} מהם כבר נשלחו. לשלוח שוב? |
+| bulk.sentLine | {document} · {address} · {date} | {document} · {address} · {date} | {document} · {address} · {date} |
+| bulk.more | and {m} more | و{m} غيرها | ועוד {m} |
+| bulk.sent | {n} sent | أُرسل {n} | נשלחו {n} |
+| bulk.skipped | {n} skipped | المتخطّاة · {n} | דולגו {n} |
+| chip.skipped | Skipped · {n} | المتخطّاة · {n} | דולגו · {n} |
+| bulk.cap | Up to 50 per send · {n} stay selected | حدّ الإرسال 50 · يبقى {n} في التحديد | עד 50 בכל שליחה · {n} נשארים בבחירה |
+
+Removed keys: `bulk.toSend`, `bulk.before`, `bulk.leftOut`, `chip.leftOut`, `bulk.none` (the all-skipped case shows the skip line). Arabic plurals: every count sits in a noun phrase or after "·", so no verb or adjective agrees with {n} (no ICU plural forms needed); the passive «أُرسل {n}» keeps the verb first (singular). Hebrew: draft for native review. English: /slopmonster at build time.
