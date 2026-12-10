@@ -419,8 +419,9 @@ import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/type
  *    `onDocuments`. (`orgs` gained an optional `customersPayByTransfer`, written only once answered.)
  * 33 (MUT-1621): `custs` gained `kind` and `contactName`.
  * 34 (MUT-1443, ADR-493): a new `cheques` map; `recs` gained an optional `bouncedChequeId`.
+ * 35 (MUT-1639, ADR-501): `paymentAccounts` gained `issuer`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 34;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 35;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -6214,9 +6215,10 @@ export class MemoryLedgerStore implements LedgerStore {
       const { transfer, onDocuments = false, ...fields } = input;
       const details = { ...NO_TRANSFER_DETAILS, ...transfer };
       this.assertTransferChecks(fields.kind, details, onDocuments, null, fields.tail);
+      if (fields.issuer && fields.kind !== 'CARD') throw new StateConflict('payment_accounts', 'issuer belongs to a card');
       if (input.isDefault) this.clearAccountDefault(input.organizationId, input.kind, at);
       if (onDocuments) this.clearPrintedAccount(input.organizationId, null, at);
-      const record: PaymentAccountRecord = { id: randomUUID(), ...fields, ...details, onDocuments, archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+      const record: PaymentAccountRecord = { id: randomUUID(), ...fields, issuer: fields.issuer ?? null, ...details, onDocuments, archivedAt: null, version: 1, createdAt: at, updatedAt: at };
       this.paymentAccountMap.set(record.id, record);
       return { ...record };
     },
@@ -6252,6 +6254,10 @@ export class MemoryLedgerStore implements LedgerStore {
       if (isDefault && !a.isDefault) this.clearAccountDefault(organizationId, a.kind, at);
       if (onDocuments && !a.onDocuments) this.clearPrintedAccount(organizationId, a.id, at);
       if (patch.label !== undefined) a.label = patch.label;
+      if (patch.issuer) {
+        if (a.kind !== 'CARD') throw new StateConflict('payment_accounts', 'issuer belongs to a card');
+      }
+      if (patch.issuer !== undefined) a.issuer = patch.issuer;
       if (patch.currency !== undefined) a.currency = patch.currency;
       Object.assign(a, { bankCode, ...details, onDocuments, archivedAt, isDefault, version: a.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...a } };

@@ -5708,6 +5708,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (onDocuments && !current.onDocuments) await clearPrintedAccount(tx, organizationId, id, at);
           const data: Prisma.PaymentAccountUpdateManyMutationInput = { version: { increment: 1 }, updatedAt: at, archivedAt, isDefault, onDocuments, ...definedTransferFields(patch.transfer ?? {}), ...(onDocuments ? {} : PRINTED_ONLY_CLEARED) };
           if (patch.label !== undefined) data.label = patch.label;
+          if (patch.issuer !== undefined) data.issuer = patch.issuer;
           if (patch.bankCode !== undefined) data.bankCode = patch.bankCode;
           if (patch.currency !== undefined) data.currency = patch.currency;
           const { count } = await tx.paymentAccount.updateMany({ where: { id, organizationId, version: expectedVersion }, data });
@@ -8296,6 +8297,7 @@ function toPaymentAccount(row: Prisma.PaymentAccountGetPayload<object>): Payment
     kind: row.kind,
     label: row.label,
     tail: row.tail,
+    issuer: row.issuer,
     bankCode: row.bankCode,
     bankName: row.bankName,
     branchCode: row.branchCode,

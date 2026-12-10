@@ -2237,6 +2237,7 @@ export const OrganizationAddressSchema = z
 
 /** Long enough that a pasted full number reaches the server's own check (422 LOOKS_LIKE_ACCOUNT_NUMBER), never echoed. */
 const accountTailInput = z.string().max(64).openapi({ description: 'Exactly the last 4 digits. More digits answer 422 VALIDATION_FAILED reason LOOKS_LIKE_ACCOUNT_NUMBER; anything else TAIL_INVALID.', example: '4417' });
+const accountIssuerInput = z.string().max(200).openapi({ description: 'MUT-1639: CARD only (ISSUER_ONLY_FOR_CARD), up to 40 characters (ISSUER_TOO_LONG), never a number (LOOKS_LIKE_ACCOUNT_NUMBER). Empty is none. Since 1.373.0-mut1639.' });
 const accountLabelInput = z.string().max(200).openapi({ description: 'Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none.' });
 const bankCodeInput = z.string().max(8).openapi({ description: 'BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none.' });
 
@@ -4908,6 +4909,7 @@ export const PaymentAccountSchema = z
     kind: PaymentAccountKindSchema,
     label: z.string().nullable().openapi({ description: 'The person’s name for it (≤ 40, e.g. "Isracard business"); never holds an account number.' }),
     tail: accountTail,
+    issuer: z.string().nullable().optional().openapi({ description: 'MUT-1639: CARD only, who issued the card (≤ 40, e.g. "Isracard"); never a number. Present on cards (null when not given), absent on bank accounts. Since 1.373.0-mut1639.' }),
     bankCode: z.string().nullable().openapi({ description: 'BANK only: the Israeli bank code (e.g. "12" Hapoalim). Null on a card or when not given.' }),
     currency: CurrencySchema.nullable(),
     isDefault: z.boolean().openapi({ description: 'The kind’s default: a new payment by this kind with no account named takes it. At most one per kind.' }),
@@ -4945,6 +4947,7 @@ export const CreatePaymentAccountRequestSchema = z
     kind: PaymentAccountKindSchema,
     tail: accountTailInput.optional().openapi({ description: 'Exactly the last 4 digits. Required unless accountNumber is sent (MUT-1606: then it may be left out and is taken from the number, or must equal its last 4 digits, TAIL_MISMATCH).' }),
     label: accountLabelInput.nullable().optional(),
+    issuer: accountIssuerInput.nullable().optional(),
     bankCode: bankCodeInput.nullable().optional(),
     currency: CurrencySchema.nullable().optional(),
     isDefault: z.boolean().optional().openapi({ description: 'True makes it the kind’s default (the earlier default stops being one). The kind’s first account becomes its default when this is absent.' }),
@@ -4957,6 +4960,7 @@ export const CreatePaymentAccountRequestSchema = z
 export const UpdatePaymentAccountRequestSchema = z
   .object({
     label: accountLabelInput.nullable().optional(),
+    issuer: accountIssuerInput.nullable().optional(),
     bankCode: bankCodeInput.nullable().optional(),
     currency: CurrencySchema.nullable().optional(),
     isDefault: z.boolean().optional(),

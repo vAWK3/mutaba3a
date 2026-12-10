@@ -60246,6 +60246,8 @@ export interface components {
              * @example 4417
              */
             tail: string;
+            /** @description MUT-1639: CARD only, who issued the card (≤ 40, e.g. "Isracard"); never a number. Present on cards (null when not given), absent on bank accounts. Since 1.373.0-mut1639. */
+            issuer?: string | null;
             /** @description BANK only: the Israeli bank code (e.g. "12" Hapoalim). Null on a card or when not given. */
             bankCode: string | null;
             currency: components["schemas"]["Currency"] & unknown;
@@ -60281,6 +60283,8 @@ export interface components {
             tail?: string;
             /** @description Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none. */
             label?: string | null;
+            /** @description MUT-1639: CARD only (ISSUER_ONLY_FOR_CARD), up to 40 characters (ISSUER_TOO_LONG), never a number (LOOKS_LIKE_ACCOUNT_NUMBER). Empty is none. Since 1.373.0-mut1639. */
+            issuer?: string | null;
             /** @description BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none. */
             bankCode?: string | null;
             currency?: components["schemas"]["Currency"] & unknown;
@@ -60303,6 +60307,8 @@ export interface components {
         UpdatePaymentAccountRequest: {
             /** @description Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none. */
             label?: string | null;
+            /** @description MUT-1639: CARD only (ISSUER_ONLY_FOR_CARD), up to 40 characters (ISSUER_TOO_LONG), never a number (LOOKS_LIKE_ACCOUNT_NUMBER). Empty is none. Since 1.373.0-mut1639. */
+            issuer?: string | null;
             /** @description BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none. */
             bankCode?: string | null;
             currency?: components["schemas"]["Currency"] & unknown;

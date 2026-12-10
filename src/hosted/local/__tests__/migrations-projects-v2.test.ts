@@ -29,9 +29,9 @@ describe('29 → 30 (MUT-1456): project dates and notes', () => {
 
   it('is reached by migrate()', async () => {
     const { snapshot } = await formatTwentyNine();
-    // MUT-1472: then on to 31 (payment accounts), 32 (MUT-1606, transfer details) 33 (MUT-1621, customer kind) and 34 (MUT-1443, cheques), the current format.
+    // MUT-1472: then on to 31 (payment accounts), 32 (MUT-1606, transfer details) 33 (MUT-1621, customer kind) and 34 (MUT-1443, cheques) and 35 (MUT-1639, issuer), the current format.
     const migrated = migrate(snapshot);
-    expect(migrated.formatVersion).toBe(34);
+    expect(migrated.formatVersion).toBe(35);
     expect((migrated.maps.projs as Map<string, ProjectRecord>).size).toBeGreaterThan(0);
   });
 });
