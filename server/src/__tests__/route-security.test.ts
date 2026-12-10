@@ -210,6 +210,9 @@ const ISSUING_OPERATIONS = [
   'POST /v1/issued-documents',
   'GET /v1/issued-documents',
   'GET /v1/issued-documents/{documentId}',
+  // MUT-1641: the status chips' counts and a document's log.
+  'GET /v1/issued-documents/counts',
+  'GET /v1/issued-documents/{documentId}/events',
   // MUT-640: the PDF.
   'GET /v1/issued-documents/{documentId}/pdf',
   'POST /v1/issued-documents/{documentId}/pdf',

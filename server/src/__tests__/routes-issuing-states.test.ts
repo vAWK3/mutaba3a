@@ -1,0 +1,150 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import pino from 'pino';
+import { describe, expect, it } from 'vitest';
+import { createMailer } from '../email/mailer.js';
+import { MemoryMailTransport } from '../email/transports/memory.js';
+import { SlidingWindowRateLimiter } from '../rate-limit.js';
+import { MemoryLedgerStore } from '../repositories/memory.js';
+import { ADMIN, businessOf, idem, issuingHarness, json, person, read, shared, T0, type AccountantHarness } from './helpers/accountants.js';
+
+/** MUT-1641: the documents list's status filters, counts and log over the routes, and the one send action. */
+const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', email: 'billing@barmajiyat.example.com' };
+const CONSENT = { method: 'ELECTRONIC', wordingVersion: 'v1', source: 'portal' };
+
+function harness(options: { documentSend?: boolean; limit?: number } = {}) {
+  const store = new MemoryLedgerStore();
+  const transport = new MemoryMailTransport(() => T0);
+  const mailer = createMailer({ transport, store, logger: pino({ level: 'silent' }), now: () => T0, fromAddress: 'no-reply@mail.example.test', replyTo: 'help@example.test', limits: { daily: 500, securityReserve: 50, perRecipient: 50 } });
+  const h = issuingHarness({ store, mailer, documentSend: options.documentSend ?? true, ...(options.limit ? { documentSendLimiter: new SlidingWindowRateLimiter(options.limit, 3_600_000) } : {}) });
+  // The harness reads its outbox (the accountant invite) from `transport`: point it at ours.
+  return { ...h, transport } as typeof h;
+}
+
+async function world(h: AccountantHarness) {
+  const owner = await person(h);
+  expect((await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
+  const profileId = await businessOf(h, owner, 'Barmajiyat');
+  const on = owner.on(profileId);
+  expect((await h.app.request('/v1/issuer', json(ISSUER, on, 'PUT'))).status).toBe(200);
+  expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, on, 'PUT'))).status).toBe(200);
+  const customer = await read(await h.app.request('/v1/customers', json({ name: 'Acme Digital Ltd.' }, { ...on, ...idem() })));
+  const issue = async (over: Record<string, unknown> = {}) =>
+    read(await h.app.request('/v1/issued-documents', json({ docType: 'TAX_INVOICE', documentDate: '2026-11-05', currency: 'ILS', language: 'en', customerId: customer.id, lines: [{ description: 'Development', kind: 'SERVICE', quantity: '1', unitPrice: '1000.00' }], ...over }, { ...on, ...idem() })));
+  return { owner, profileId, on, customerId: customer.id as string, issue };
+}
+type World = Awaited<ReturnType<typeof world>>;
+
+const list = async (h: AccountantHarness, w: World, query: string, headers = w.on) => (await read(await h.app.request(`/v1/issued-documents?${query}`, { headers }))).items as Array<{ id: string; delivery: { to: string | null; sendCount: number } }>;
+const counts = async (h: AccountantHarness, w: World, query = '', headers = w.on) => read(await h.app.request(`/v1/issued-documents/counts?${query}`, { headers }));
+const sendEmail = (h: AccountantHarness, w: World, id: string, key = idem()) => h.app.request(`/v1/issued-documents/${id}/send`, json({ channel: 'EMAIL', to: 'dana@example.com', consent: CONSENT }, { ...w.on, ...key }));
+
+describe('issued documents by status over the routes (MUT-1641)', () => {
+  it('state and notSent filter the list, counts match it, delivery carries sendCount', async () => {
+    const h = harness();
+    const w = await world(h);
+    const sent = await w.issue({ dueDate: '2026-11-30' });
+    const open = await w.issue({ dueDate: '2026-11-30' });
+    const receipt = await w.issue({ docType: 'RECEIPT', appliesToDocumentId: open.id, payment: { method: 'BANK', receivedOn: '2026-11-05' }, lines: [{ description: 'Part', kind: 'SERVICE', quantity: '1', unitPrice: '100.00' }] });
+    expect((await sendEmail(h, w, sent.id)).status).toBe(200);
+    expect((await sendEmail(h, w, sent.id)).status).toBe(200);
+
+    // One clock: both issued at the same instant, so the newest-first tie falls to the id.
+    expect((await list(h, w, 'state=unpaid')).map((d) => d.id).sort()).toEqual([open.id, sent.id].sort());
+    expect((await list(h, w, 'state=unpaid&notSent=true')).map((d) => d.id)).toEqual([open.id]);
+    expect((await list(h, w, 'state=paid')).map((d) => d.id)).toEqual([receipt.id]);
+    expect(await list(h, w, 'state=cancelled')).toEqual([]);
+    expect((await list(h, w, '')).find((d) => d.id === sent.id)!.delivery).toMatchObject({ state: 'SENT', to: 'dana@example.com', sendCount: 2 });
+    expect(await counts(h, w)).toEqual({ all: 3, unpaid: 2, overdue: 0, paid: 1, cancelled: 0, notSent: 2 });
+    expect(await counts(h, w, 'notSent=true')).toEqual({ all: 2, unpaid: 1, overdue: 0, paid: 1, cancelled: 0, notSent: 2 });
+    expect(await counts(h, w, 'docType=RECEIPT')).toMatchObject({ all: 1, paid: 1 });
+  });
+
+  it('overdue turns at midnight in the profile\'s timezone (Asia/Jerusalem), not the server\'s', async () => {
+    const h = harness();
+    const w = await world(h);
+    const doc = await w.issue({ dueDate: '2026-11-20' });
+    // 23:30 in Jerusalem on the due date (21:30 UTC): not yet late.
+    h.setNow(new Date('2026-11-20T21:30:00Z'));
+    expect(await list(h, w, 'state=overdue')).toEqual([]);
+    expect(await counts(h, w)).toMatchObject({ unpaid: 1, overdue: 0 });
+    // 00:30 the next day in Jerusalem, still 20 November in UTC: late.
+    h.setNow(new Date('2026-11-20T22:30:00Z'));
+    expect((await list(h, w, 'state=overdue')).map((d) => d.id)).toEqual([doc.id]);
+    expect(await counts(h, w)).toMatchObject({ unpaid: 1, overdue: 1 });
+  });
+
+  it('with sending off, notSent is ignored and its count is null', async () => {
+    const h = harness({ documentSend: false });
+    const w = await world(h);
+    await w.issue();
+    expect(await list(h, w, 'notSent=true')).toHaveLength(1);
+    // No due date given: it falls due on its own date (5 November), before today.
+    expect(await counts(h, w, 'notSent=true')).toEqual({ all: 1, unpaid: 1, overdue: 1, paid: 0, cancelled: 0, notSent: null });
+  });
+
+  it('the log lists issue, send and payment with time and user; an accountant sees the state and the log, never the address', async () => {
+    const h = harness();
+    const w = await world(h);
+    const doc = await w.issue();
+    expect((await sendEmail(h, w, doc.id)).status).toBe(200);
+    await w.issue({ docType: 'RECEIPT', appliesToDocumentId: doc.id, payment: { method: 'BANK', receivedOn: '2026-11-05' }, lines: [{ description: 'Part', kind: 'SERVICE', quantity: '1', unitPrice: '100.00' }] });
+    const log = await read(await h.app.request(`/v1/issued-documents/${doc.id}/events`, { headers: w.on }));
+    expect(log.items.map((e: { kind: string }) => e.kind)).toEqual(['ISSUED', 'SENT', 'PAYMENT']);
+    expect(log.items[0]).toMatchObject({ actorUserId: w.owner.userId, number: doc.number, at: expect.any(String) });
+    expect(log.items[1]).toMatchObject({ channel: 'EMAIL', to: 'dana@example.com', copyIndex: 0, actorUserId: w.owner.userId });
+    expect(log.items[2]).toMatchObject({ amount: '100.00', actorUserId: w.owner.userId });
+
+    const acc = await shared(h, w.owner, w.profileId);
+    const asAccountant = acc.on(w.profileId);
+    const theirs = await read(await h.app.request(`/v1/issued-documents/${doc.id}/events`, { headers: asAccountant }));
+    expect(theirs.items.map((e: { to: string | null }) => e.to)).toEqual([null, null, null]);
+    expect((await list(h, w, 'state=unpaid', asAccountant))[0]!.delivery).toMatchObject({ state: 'SENT', to: null, sendCount: 1 });
+    expect(await counts(h, w, '', asAccountant)).toMatchObject({ all: 2, unpaid: 1 });
+    expect((await h.app.request('/v1/issued-documents/00000000-0000-4000-8000-000000000000/events', { headers: w.on })).status).toBe(404);
+  });
+});
+
+describe('one send action writes every SEND copy (MUT-1641, M4)', () => {
+  it('over the hourly allowance: 429 with Retry-After and retryAt, nothing recorded', async () => {
+    const h = harness({ limit: 1 });
+    const w = await world(h);
+    const doc = await w.issue();
+    expect((await sendEmail(h, w, doc.id)).status).toBe(200);
+    const limited = await sendEmail(h, w, doc.id);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBeTruthy();
+    const body = await read(limited);
+    expect(new Date(body.error.details.retryAt).getTime()).toBeGreaterThan(T0.getTime());
+    expect((await h.store.issuing.copiesOf(w.profileId, [doc.id])).get(doc.id)).toHaveLength(1);
+  });
+
+  it('a replay of the same key sends nothing new; missing consent writes nothing', async () => {
+    const h = harness();
+    const w = await world(h);
+    const doc = await w.issue();
+    const key = idem();
+    const first = await read(await sendEmail(h, w, doc.id, key));
+    expect(await read(await sendEmail(h, w, doc.id, key))).toEqual(first);
+    const refused = await h.app.request(`/v1/issued-documents/${doc.id}/send`, json({ channel: 'EMAIL', to: 'nobody@example.com' }, { ...w.on, ...idem() }));
+    expect(refused.status).toBe(409);
+    expect((await h.store.issuing.copiesOf(w.profileId, [doc.id])).get(doc.id)).toHaveLength(1);
+    expect((await read(await h.app.request(`/v1/issued-documents/${doc.id}`, { headers: w.on }))).delivery.sendCount).toBe(1);
+  });
+
+  it('no code outside send-action.ts writes a SEND copy (source scan)', () => {
+    const root = join(import.meta.dirname, '..');
+    const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) return name === '__tests__' ? [] : files(path);
+      return path.endsWith('.ts') ? [path] : [];
+    });
+    // The store ports and adapters define recordSend; the guard lists it; everything else goes through the action.
+    const allowed = new Set(['issuing/send-action.ts', 'repositories/ports.ts', 'repositories/memory.ts', 'repositories/prisma.ts', 'auth/store-guard.ts']);
+    const writers = files(root).filter((f) => /\brecordSend\b/.test(readFileSync(f, 'utf8'))).map((f) => relative(root, f));
+    expect(writers.filter((f) => !allowed.has(f))).toEqual([]);
+    expect(files(root).filter((f) => /channel: 'SEND'/.test(readFileSync(f, 'utf8'))).map((f) => relative(root, f)).filter((f) => !allowed.has(f))).toEqual([]);
+    const routes = readFileSync(join(root, 'routes/issuing.ts'), 'utf8');
+    expect(routes).toMatch(/sendIssuedDocument\(sendContext\(/);
+  });
+});
