@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Issued documents: one status model (MUT-1641, epic MUT-1585, ADR-495, API 1.361.0-mut1641)
+**Why:** the documents list chips and counts, bulk send, every send channel, payment lines and the document log need one state each reads the same way, filterable past a page.
+- Server: migration `20261210200000_mut1641_issued_document_states` (view `issued_document_states` + two indexes); `deriveStates` (one derivation for every document read), `matchesStatus`/`countStates`, `documentEventsOf`, `sendCountOf`; store `list` takes `status {state, notSent, today}`, new `counts` and `documentEvents` (memory and Prisma, store guard `read: issuing`).
+- Routes: `GET /v1/issued-documents?state=&notSent=`, `GET /v1/issued-documents/counts`, `GET /v1/issued-documents/{id}/events`; `delivery.sendCount` on every read; recipients hidden from accountants. `sendIssuedDocument` (`issuing/send-action.ts`) is the one send action (behaviour unchanged; 429 adds `retryAt`).
+- Tests: parity of the view vs the pure derivation and a 5,000-document EXPLAIN/timing check (`test:db`); a shared store contract for filters, counts and the log (memory and Prisma); route tests incl. the Asia/Jerusalem midnight; a source scan for SEND writers.
+- No screen: the user-visible flows are recorded by MUT-1594, MUT-1595 and MUT-1598.
+
 ## 2026-12-10 — Client desk, part 2 (MUT-1631, epic MUT-1400, API 1.360.0-mut1631)
 **Why:** MUT-1412 left gaps: the old columns beside the identity ones, no Settings door for Client numbers, "Keep" remembered per browser, search hints repeating a column, no line of business in the drawer.
 - Server: `GET/PUT /v1/clients/numbering` answers `saved` (the accountant has saved ranges: any override row). No migration.

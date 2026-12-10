@@ -6157,3 +6157,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Help drawer (MUT-1243)
 `src/content/guides/__tests__/{topics,guideSchema}.test.ts` (features, search folding, reviewedAt), `src/hosted/help/__tests__/HelpDrawer.test.tsx` (page head, guide round trip, Ask door, gap once, search), `scripts/__tests__/phone-guides.test.ts` (format 2, sha), server `context-pack.test.ts` (feature). QA specs `portal.help.*` written, not recorded.
+
+## Issued documents: one status model (MUT-1641)
+- Pure: `server/src/issuing/__tests__/{document-states,document-events,delivery}.test.ts` (filters, counts, log order, send count).
+- Stores: `store-contract-issued-states.ts` (memory and Prisma: every state × notSent × two todays, paging, counts = list totals, the log); `store-prisma-issued-states.test.ts` (`test:db`: view vs `deriveStates` on every fixture; 5,000 documents under 300 ms, no seq scan on copies, the paging index).
+- Routes: `routes-issuing-states.test.ts` (filters, counts, Asia/Jerusalem midnight, sending off, the log, accountant redaction, 429 `retryAt`, replay and missing consent, the SEND-writer source scan); existing `routes-issuing-send`/`-sms`/`-pdf` unchanged; `route-security.test.ts` lists the two routes.
+- QA: no screen; recorded by MUT-1594, MUT-1595, MUT-1598.
