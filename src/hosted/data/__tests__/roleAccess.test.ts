@@ -40,8 +40,8 @@ describe('destinationsFor (DR2: a submitter’s nav is Expenses only)', () => {
 describe('mayOpenPath and roleLandingPath (DR2: the profile opens on Expenses)', () => {
   const id = submitter.id;
 
-  it('lets a submitter open Expenses, its Receipts and the You page', () => {
-    for (const path of [`/p/${id}/expenses`, `/p/${id}/expenses/receipts`, `/p/${id}/expenses/receipts/r-1`, `/p/${id}/you`, `/p/${id}/you/account`]) {
+  it('lets a submitter open Expenses, its Receipts, the You page and a profile settings page (MUT-1657)', () => {
+    for (const path of [`/p/${id}/expenses`, `/p/${id}/expenses/receipts`, `/p/${id}/expenses/receipts/r-1`, `/p/${id}/you`, `/p/${id}/you/account`, `/p/${id}/profiles/${id}`, `/p/${id}/profiles/${id}/details`]) {
       expect(mayOpenPath(submitter, path), path).toBe(true);
     }
   });

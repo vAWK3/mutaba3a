@@ -16,7 +16,6 @@ const EXTERNAL_PDF = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 const setupPath = `/p/${OFFICE_A}/profiles/${OFFICE_A}/invoicing`;
 const oldSetupPath = `/p/${OFFICE_A}/you/invoicing`;
 const C1 = customer(0).id;
-const iso = (text: string) => `⁨${text}⁩`;
 
 const seeded = () =>
   new FakeApi({

@@ -54,9 +54,11 @@ export interface ProfileOwnersSectionProps {
   onBusyChange: (busy: boolean) => void;
   /** The leave confirm is open: the form's footer steps aside so nothing is half-saved (DR4). */
   onLeaveConfirmChange: (open: boolean) => void;
+  /** On the profile page the pane's own title is the heading; this one stays for focus and the region name (MUT-1657). */
+  quietHeading?: boolean;
 }
 
-export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveConfirmChange }: ProfileOwnersSectionProps) {
+export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveConfirmChange, quietHeading = false }: ProfileOwnersSectionProps) {
   const t = useT();
   const support = useSupportDrawers();
   const { language } = useLanguage();
@@ -282,7 +284,7 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
 
   return (
     <section className="hp-owners" aria-labelledby={`${ids}-heading`}>
-      <h3 id={`${ids}-heading`} ref={headingRef} tabIndex={-1} className="form-label">
+      <h3 id={`${ids}-heading`} ref={headingRef} tabIndex={-1} className={quietHeading ? 'sr-only' : 'form-label'}>
         {t('hosted.profiles.owners.title')}
       </h3>
       {banner && <ProfileBanner banner={banner} />}

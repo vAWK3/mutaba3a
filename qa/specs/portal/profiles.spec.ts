@@ -501,11 +501,11 @@ test('Solo offers no partner invitation; Business invites two partners and not a
   const solo: StubProfile = { ...office(OFFICE_A, 'Solo Studio'), ownerInvites: [], ownerLimit: 1 };
   const business: StubProfile = { ...office(OFFICE_B, 'Business Office'), ownerInvites: [], ownerLimit: 3 };
   const api = new FakeApi({ profiles: [solo, business] });
-  const owners = (_name: string) => ownersOf(page);
+  const owners = () => ownersOf(page);
 
   await step('Open the Solo profile’s Owners: no Invite a partner, one seat of one', async () => {
     await api.open(page, ownersPath(OFFICE_B, OFFICE_A));
-    const section = owners('Solo Studio');
+    const section = owners();
     await expect(section.getByText('1 of 1 owners')).toBeVisible();
     await expect(section.getByText('Only you own this profile.')).toBeVisible();
     await expect(section.getByRole('button', { name: 'Invite a partner' })).toHaveCount(0);
@@ -513,11 +513,11 @@ test('Solo offers no partner invitation; Business invites two partners and not a
 
   await step('Open the Business profile: Invite a partner is offered', async () => {
     await page.goto(ownersPath(OFFICE_B, OFFICE_B));
-    await expect(owners('Business Office').getByRole('button', { name: 'Invite a partner' })).toBeVisible();
+    await expect(owners().getByRole('button', { name: 'Invite a partner' })).toBeVisible();
   });
 
   await step('Invite the first partner, reem@studio.ps', async () => {
-    const section = owners('Business Office');
+    const section = owners();
     await section.getByRole('button', { name: 'Invite a partner' }).click();
     await section.getByLabel("Partner's email").fill('reem@studio.ps');
     await section.getByRole('button', { name: 'Send invitation' }).click();
@@ -526,7 +526,7 @@ test('Solo offers no partner invitation; Business invites two partners and not a
   });
 
   await step('Invite the second partner, omar@studio.ps', async () => {
-    const section = owners('Business Office');
+    const section = owners();
     await section.getByRole('button', { name: 'Invite a partner' }).click();
     await section.getByLabel("Partner's email").fill('omar@studio.ps');
     await section.getByRole('button', { name: 'Send invitation' }).click();
@@ -534,7 +534,7 @@ test('Solo offers no partner invitation; Business invites two partners and not a
   });
 
   await step('A third partner is not offered: "3 of 3 owners" replaces Invite a partner', async () => {
-    const section = owners('Business Office');
+    const section = owners();
     await expect(section.getByText('3 of 3 owners')).toBeVisible();
     await expect(section.getByRole('button', { name: 'Invite a partner' })).toHaveCount(0);
     expect(api.calls('POST', new RegExp(`^/v1/profiles/${OFFICE_B}/owner-invites$`))).toHaveLength(2);

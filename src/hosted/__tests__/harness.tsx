@@ -188,3 +188,6 @@ export async function openYouEnd(user: ReturnType<typeof renderPortal>['user']) 
   await user.click(await screen.findByRole('link', { name: /^Sign out or close account/ }));
   await screen.findByRole('button', { name: /^Sign out$/ });
 }
+
+/** MUT-1657: a profile's settings are a page, not a drawer; its root stands where the dialog stood in older suites. */
+export const findProfilePage = (): Promise<HTMLElement> => screen.findByTestId('profile-page');

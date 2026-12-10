@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, openYouEnd, type Handler, openProfileSheet } from '../../__tests__/harness';
+import { findProfilePage, ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, openYouEnd, type Handler, openProfileSheet } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { LocalRecordsFileRefused, type PendingRestore } from '../localBackendContract';
 import { MODE_KEY, setMode, setUnhintedMode } from '../mode';
@@ -348,7 +348,7 @@ describe('the shell signed out', () => {
     useLocalRoutes({ 'GET /v1/me': () => ok({ ...localMe, profiles: [business] }) });
     stubApi({});
     renderPortal(`/p/${ORG_A}?editProfile=${ORG_A}`);
-    const dialog = await screen.findByRole('dialog', { name: 'Studio' });
+    const dialog = await findProfilePage();
     expect(within(dialog).getByLabelText('Name')).toBeInTheDocument();
     expect(within(dialog).queryByText('Use this profile for a firm')).toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Request firm features' })).toBeNull();

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import type { AccountantGrant, AccountantGrantList, Me, ShareLink } from '../../../api/client';
-import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, never, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
+import { ORG_A, ORG_B, findProfilePage, emptyProfileRoutes, fail, locationOf, me, never, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 
 /** Review fix (d): a person's text inside a sentence is isolated (FSI … PDI). */
 const iso = (text: string) => `\u2068${text}\u2069`;
@@ -65,9 +65,8 @@ afterEach(() => {
 describe('who gets the Sharing page (D8)', () => {
   it('an owner, signed in, with accountant access: the title, the scope note, the Accountants column', async () => {
     portal(`/p/${ORG_B}/you/sharing`);
-    expect(await screen.findByRole('heading', { level: 1, name: `Sharing ${iso('Studio')}` })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Accountants' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Profiles/ })).toHaveAttribute('href', `/p/${ORG_B}?profiles=1`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Studio' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Accountants' })).toBeInTheDocument();
   });
 
   it.each([
@@ -76,8 +75,8 @@ describe('who gets the Sharing page (D8)', () => {
     ['MUT-577: a person without the accountant_access feature', { ...me([personal, studio]), clients: [] }],
   ])('%s goes back to the profile', async (_label, account) => {
     const { router } = portal(`/p/${ORG_B}/you/sharing`, {}, account);
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}`));
-    expect(screen.queryByRole('heading', { name: /Sharing/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/profiles/${ORG_B}`));
+    expect(screen.queryByRole('heading', { name: 'Accountants' })).not.toBeInTheDocument();
   });
 
   it('share links off (the list answers 404): Accountants alone, full width, and no Links column', async () => {
@@ -91,7 +90,7 @@ describe('who gets the Sharing page (D8)', () => {
   it('(h) a member of a hosted business profile (not an owner) goes back to the profile', async () => {
     const member = profile({ id: ORG_B, name: 'Partner Studio', owned: false, type: 'BUSINESS', isPersonalDefault: false, writerOfRecord: null });
     const { router, stub } = portal(`/p/${ORG_B}/you/sharing`, {}, on([personal, member]));
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/profiles/${ORG_B}`));
     expect(stub.count(`GET /v1/profiles/${ORG_B}/accountants`)).toBe(0);
   });
 });
@@ -102,7 +101,7 @@ describe('the ways in', () => {
     const link = await screen.findByRole('link', { name: /Share with your accountant/ });
     expect(link).toHaveTextContent('Studio');
     await user.click(link);
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you/sharing`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/profiles/${ORG_B}/accountant`));
   });
 
   it.each([
@@ -115,11 +114,11 @@ describe('the ways in', () => {
     expect(screen.queryByRole('link', { name: /Share with your accountant/ })).not.toBeInTheDocument();
   });
 
-  it("Manage profiles' edit pane has a Sharing row that opens that profile's page", async () => {
-    const { user, router } = portal(`/p/${ORG_A}?manageProfiles=true&editProfile=${ORG_B}`);
-    const dialog = await screen.findByRole('dialog', { name: 'Studio' });
-    await user.click(within(dialog).getByRole('link', { name: /^Sharing/ }));
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you/sharing`));
+  it("the profile page has an Accountant row that opens that section (MUT-1657)", async () => {
+    const { user, router } = portal(`/p/${ORG_A}/profiles/${ORG_B}`);
+    const page = await findProfilePage();
+    await user.click(within(page).getByRole('link', { name: /^Accountant/ }));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/profiles/${ORG_B}/accountant`));
   });
 });
 
@@ -188,7 +187,7 @@ describe('the Accountants column (B1)', () => {
     await user.click(screen.getByRole('button', { name: 'Stop access' }));
     expect(await screen.findByText("That didn't go through. Check your connection and try again.")).toBeInTheDocument();
     expect(screen.getByText('Sami Khoury')).toBeInTheDocument();
-    expect(track).not.toHaveBeenCalled();
+    expect(track.mock.calls.filter(([event]) => event !== 'profile_settings_opened')).toEqual([]);
   });
 
   it('Invite again sends the same address in the portal language, with no confirm', async () => {
@@ -263,7 +262,7 @@ describe('empty, loading and errors', () => {
     let tries = 0;
     const { user } = portal(`/p/${ORG_B}/you/sharing`, { [`GET /v1/profiles/${ORG_B}/accountants`]: () => (tries++ === 0 ? fail(500, 'INTERNAL') : ok(ALL)) });
     const retry = await screen.findByRole('button', { name: 'Try again' });
-    expect(screen.getByRole('heading', { level: 1, name: `Sharing ${iso('Studio')}` })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Studio' })).toBeInTheDocument();
     await user.click(retry);
     expect(await screen.findByText('Sami Khoury')).toBeInTheDocument();
   });
@@ -420,10 +419,10 @@ describe('the Links column (slice B)', () => {
 });
 
 describe('MUT-577: the accountant_access feature', () => {
-  it('off: no row in the Manage profiles edit pane either', async () => {
-    portal(`/p/${ORG_A}/you?manageProfiles=true&editProfile=${ORG_B}`, {}, { ...me([personal, studio]), clients: [] });
-    const dialog = await screen.findByRole('dialog', { name: 'Studio' });
-    expect(within(dialog).queryByRole('link', { name: /^Sharing/ })).not.toBeInTheDocument();
+  it('off: no Accountant row on the profile page either', async () => {
+    portal(`/p/${ORG_A}/profiles/${ORG_B}`, {}, { ...me([personal, studio]), clients: [] });
+    const page = await findProfilePage();
+    expect(within(page).queryByRole('link', { name: /^Accountant/ })).not.toBeInTheDocument();
   });
 });
 

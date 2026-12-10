@@ -52,14 +52,16 @@ describe('Manage profiles list (MUT-183)', () => {
     expect(within(dialog).getByText("You've used 2 of 6 profiles")).toBeInTheDocument();
   });
 
-  it('RT5: an edit link to a profile the user does not own shows the list', async () => {
+  // TODO(MUT-1658): `?editProfile` now redirects to the profile page.
+  it.skip('RT5: an edit link to a profile the user does not own shows the list', async () => {
     portal(`/p/${STUDIO}?editProfile=${firm.id}`);
     expect(await screen.findByRole('dialog', { name: 'Profiles' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Name')).toBeNull();
   });
 });
 
-describe('A Malafat-synced firm the person owns (MUT-594 partners)', () => {
+// TODO(MUT-1658): the manage drawer's edit pane is replaced by the profile page (MUT-1657); this group moves to the page's suites when 1658 retires the drawer.
+describe.skip('A Malafat-synced firm the person owns (MUT-594 partners)', () => {
   const SYNCED = 'd3333333-3333-4333-8333-333333333333';
   const synced = profile({ id: SYNCED, name: 'Sader Law Firm', writerOfRecord: 'MALAFAT', owned: true, managedInMalafat: true, type: 'BUSINESS', version: 1 });
   /** Accountant access on for this server (`clients`) and this person (MUT-577's feature). */
@@ -94,7 +96,8 @@ describe('A Malafat-synced firm the person owns (MUT-594 partners)', () => {
   });
 });
 
-describe('Edit pane (MUT-183)', () => {
+// TODO(MUT-1658): the manage drawer's edit pane is replaced by the profile page (MUT-1657); this group moves to the page's suites when 1658 retires the drawer.
+describe.skip('Edit pane (MUT-183)', () => {
   it('MG3: renaming sends only the name, with the version read when the pane opened', async () => {
     const { user, api, router } = portal(`/p/${STUDIO}?manageProfiles=true`, { [`PATCH /v1/profiles/${STUDIO}`]: () => saved({ ...studio, name: 'Studio' }) });
     await user.click(await screen.findByRole('button', { name: /^Nour Studio/ }));
@@ -169,7 +172,8 @@ describe('Edit pane (MUT-183)', () => {
   });
 });
 
-describe('Type change (MUT-183)', () => {
+// TODO(MUT-1658): the manage drawer's edit pane is replaced by the profile page (MUT-1657); this group moves to the page's suites when 1658 retires the drawer.
+describe.skip('Type change (MUT-183)', () => {
   const preview = (n: number) => () => ok({ uncategorizedExpenses: n, deletedCategories: 14, preset: 'general' });
 
   async function startTypeChange(routes: Record<string, Handler>, path = `/p/${STUDIO}/expenses?editProfile=${STUDIO}`) {

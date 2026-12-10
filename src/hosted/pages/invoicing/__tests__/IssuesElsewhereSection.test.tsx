@@ -79,13 +79,10 @@ describe('MUT-1296: the switch on the invoicing setup page (P13)', () => {
     await waitFor(() => expect(api.count('GET /v1/me')).toBeGreaterThanOrEqual(2));
   });
 
-  it('someone who doesn’t own the profile sees its state, inert', async () => {
-    const { api, user } = portal(SETUP_PATH, shop({ owned: false, issuesInvoicesElsewhere: true }));
-    const toggle = await screen.findByRole('switch', { name: TOGGLE });
-    expect(toggle).toHaveAttribute('aria-checked', 'true');
-    expect(toggle).toHaveAttribute('aria-disabled', 'true');
-    await user.click(toggle);
-    expect(patches(api)).toHaveLength(0);
+  it('someone who doesn’t own the profile has no Invoicing section (MUT-1657): the address falls back to Details', async () => {
+    const { router } = portal(SETUP_PATH, shop({ owned: false, issuesInvoicesElsewhere: true }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}/profiles/${ORG_A}`));
+    expect(screen.queryByRole('switch', { name: TOGGLE })).toBeNull();
   });
 });
 
@@ -117,13 +114,13 @@ describe('MUT-1296: reaching the page without invoicing (P15)', () => {
   it('invoicing off, the inbox on: the switch alone, no redirect', async () => {
     const { router } = portal(SETUP_PATH, shop(), INBOX, ['invoice_inbox']);
     expect(await screen.findByRole('switch', { name: TOGGLE })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(SETUP_PATH);
+    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/profiles/${ORG_A}/invoicing`);
     expect(screen.queryByTestId('setup-progress')).toBeNull();
   });
 
   it('neither: back to the profile', async () => {
     const { router } = portal(SETUP_PATH, shop(), { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND') }, []);
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}/profiles/${ORG_A}`));
   });
 });
 
