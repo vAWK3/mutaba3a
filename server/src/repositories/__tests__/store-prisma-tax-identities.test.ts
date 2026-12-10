@@ -30,10 +30,10 @@ if (!url) {
         const created = await store.organizations.createOwned(user.id, { name: legalName, slug: `p-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at }, 10, { actorId: user.id, requestId: null });
         if (created.kind !== 'created') throw new Error('cap');
         ids.push(created.organization.id);
-        await store.issuing.putIssuer(created.organization.id, { legalName, vatId, dealerType, vatIdScheme: 'IL_TAX_ID', country: 'IL', address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, defaultDocumentsPreference: 'ON_PAYMENT' }, null, at);
+        await store.issuing.putIssuer(created.organization.id, { legalName, vatId, dealerType, vatIdScheme: 'IL_TAX_ID', country: 'IL', address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, defaultDocumentsPreference: 'ON_PAYMENT' }, null, at);
       }
       const personal = (await store.organizations.list()).find((o) => o.personalOwnerUserId === user.id)!;
-      await store.issuing.putIssuer(personal.id, { legalName: 'Me', vatId: '123456782', dealerType: 'EXEMPT', vatIdScheme: 'IL_TAX_ID', country: 'IL', address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, defaultDocumentsPreference: 'ON_PAYMENT' }, null, at);
+      await store.issuing.putIssuer(personal.id, { legalName: 'Me', vatId: '123456782', dealerType: 'EXEMPT', vatIdScheme: 'IL_TAX_ID', country: 'IL', address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, defaultDocumentsPreference: 'ON_PAYMENT' }, null, at);
       const prisma = (store as unknown as { prisma: PrismaClient }).prisma;
       await prisma.profileTaxIdentity.deleteMany({ where: { organizationId: { in: [...ids, personal.id] } } });
       await prisma.$executeRawUnsafe(backfill);
