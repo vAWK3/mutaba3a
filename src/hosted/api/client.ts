@@ -209,6 +209,10 @@ export type ItemStatus = Schemas['ItemStatus'];
 export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
 /** MUT-309 (ADR-360): a firm's vendor bills, their payments and what it owes. */
 export type Bill = Schemas['Bill'];
+/** MUT-1491: a To review row (MUT-1489). */
+export type ReviewItem = Schemas['ReviewItem'];
+export type ReviewCounts = Schemas['ReviewCounts'];
+export type ReviewConfirmResult = Schemas['ReviewConfirmResult'];
 export type BillDetail = Schemas['BillDetail'];
 export type BillPayment = Schemas['BillPayment'];
 export type PaymentAccount = Schemas['PaymentAccount'];
@@ -1510,6 +1514,16 @@ export const api = {
   deleteStatement: (profileId: string, readId: string) => request<void>('DELETE', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
   needsReceipt: (profileId: string, cursor?: string, filter: { vendorId?: string; from?: string; to?: string } = {}) =>
     request<NeedsReceiptPage>('GET', '/v1/expenses/needs-receipt', { profileId, query: { limit: 100, ...filter, ...(cursor ? { cursor } : {}) } }),
+  // To review (MUT-1489/1490/1491, epic MUT-1402): one list and one count over every intake source, in and out.
+  review: (profileId: string, query: Query<'/v1/review'> = {}, signal?: AbortSignal) => request<Get<'/v1/review'>>('GET', '/v1/review', { profileId, query, signal }),
+  reviewCounts: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/review/counts'>>('GET', '/v1/review/counts', { profileId, signal }),
+  reviewRoute: (profileId: string, itemId: string, version: number, body: Schemas['ReviewRouteRequest'], idempotencyKey: string) =>
+    request<Schemas['ReviewItem']>('POST', `/v1/review/${encodeURIComponent(itemId)}/route`, { profileId, body, idempotencyKey, ifMatchVersion: String(version) }),
+  reviewConfirm: (profileId: string, items: Array<{ id: string; version: number }>, idempotencyKey: string) =>
+    request<Schemas['ReviewConfirmResponse']>('POST', '/v1/review/confirm', { profileId, body: { items }, idempotencyKey }),
+  /** An unsorted entry (ADR-048) filed on this profile: money out, or money in as Received. The entry's amount, day and note travel. */
+  fileInboxEntry: (profileId: string, entryId: string, direction: 'IN' | 'OUT', idempotencyKey: string) =>
+    request<unknown>('POST', `/v1/inbox/${encodeURIComponent(entryId)}/${direction === 'OUT' ? 'file-as-expense' : 'file-as-income'}`, { profileId, body: direction === 'OUT' ? {} : { kind: 'received' }, idempotencyKey }),
   /** MUT-1486: the VAT period the profile files for now (null: none), for the Date filter's VAT period preset. */
   expenseVatPeriod: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/expenses/vat-period'>>('GET', '/v1/expenses/vat-period', { profileId, signal }),
   setReceiptWaived: (profileId: string, expenseId: string, waived: boolean) =>

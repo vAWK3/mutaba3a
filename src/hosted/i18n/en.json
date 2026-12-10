@@ -7067,6 +7067,87 @@
       "clear": "Clear",
       "none": "—"
     },
+    "review": {
+        "title": "To review",
+        "tab": "To review",
+        "tabCount": "To review · {count}",
+        "seeAll": "To review",
+        "views": {
+          "label": "Show",
+          "all": "All",
+          "income": "Income",
+          "expenses": "Expenses"
+        },
+        "question": "Income or expense?",
+        "chip": {
+          "reading": "Reading…",
+          "failed": "Couldn't read",
+          "DIRECTION": "Income or expense?",
+          "PROFILE": "Which profile?",
+          "AMOUNT": "No amount",
+          "DATE": "No date",
+          "NUMBER": "No number",
+          "PARTY": "No name",
+          "PAID_HOW": "How was it paid?"
+        },
+        "source": {
+          "SCAN": "Scan",
+          "UPLOAD": "Upload",
+          "EMAIL": "Email",
+          "SHARE": "Shared",
+          "POS": "From your system",
+          "STATEMENT": "From a statement",
+          "CLAUDE": "From Claude",
+          "CAPTURE": "Typed on the phone"
+        },
+        "kind": {
+          "RECEIPT": "Receipt",
+          "BILL": "Bill",
+          "TAX_INVOICE": "Tax invoice",
+          "INVOICE_COPY": "Invoice copy",
+          "CHEQUE": "Cheque",
+          "STATEMENT": "Statement",
+          "BATCH": "Batch",
+          "ENTRY": "Entry",
+          "UNKNOWN": "Document"
+        },
+        "rows": {
+          "one": "{count} row",
+          "other": "{count} rows"
+        },
+        "expires": "Until {date}",
+        "action": {
+          "confirm": "Confirm",
+          "open": "Review",
+          "file": "File here",
+          "income": "Income",
+          "expense": "Expense"
+        },
+        "select": "Select {name}",
+        "confirmN": {
+          "one": "Confirm {count}",
+          "other": "Confirm {count}"
+        },
+        "confirmed": {
+          "one": "{count} confirmed",
+          "other": "{count} confirmed"
+        },
+        "refused": {
+          "one": "{count} needs a look",
+          "other": "{count} need a look"
+        },
+        "failed": "Couldn't save. Try again.",
+        "moved": "Moved to Expenses",
+        "movedIncome": "Moved to Income",
+        "empty": "Nothing to review",
+        "unreachable": "Couldn't load",
+        "count": {
+          "one": "{count} to review",
+          "other": "{count} to review"
+        },
+        "loadMore": "Show more",
+        "unnamed": "No name"
+      },
     "paidHow": {
       "question": "How was it paid?",
       "unpaid": "Not paid yet",

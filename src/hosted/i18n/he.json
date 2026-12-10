@@ -7204,6 +7204,92 @@
       "clear": "ניקוי",
       "none": "—"
     },
+    "review": {
+        "title": "לבדיקה",
+        "tab": "לבדיקה",
+        "tabCount": "לבדיקה · {count}",
+        "seeAll": "לבדיקה",
+        "views": {
+          "label": "הצג",
+          "all": "הכול",
+          "income": "הכנסות",
+          "expenses": "הוצאות"
+        },
+        "question": "הכנסה או הוצאה?",
+        "chip": {
+          "reading": "קורא…",
+          "failed": "לא ניתן לקרוא",
+          "DIRECTION": "הכנסה או הוצאה?",
+          "PROFILE": "לאיזה פרופיל?",
+          "AMOUNT": "אין סכום",
+          "DATE": "אין תאריך",
+          "NUMBER": "אין מספר",
+          "PARTY": "אין שם",
+          "PAID_HOW": "איך שולם?"
+        },
+        "source": {
+          "SCAN": "סריקה",
+          "UPLOAD": "העלאה",
+          "EMAIL": "מייל",
+          "SHARE": "שיתוף",
+          "POS": "מהמערכת שלך",
+          "STATEMENT": "מדף חשבון",
+          "CLAUDE": "מ-Claude",
+          "CAPTURE": "הוקלד בטלפון"
+        },
+        "kind": {
+          "RECEIPT": "קבלה",
+          "BILL": "חשבון ספק",
+          "TAX_INVOICE": "חשבונית מס",
+          "INVOICE_COPY": "העתק חשבונית",
+          "CHEQUE": "צ׳ק",
+          "STATEMENT": "דף חשבון",
+          "BATCH": "אצווה",
+          "ENTRY": "רשומה",
+          "UNKNOWN": "מסמך"
+        },
+        "rows": {
+          "two": "שתי שורות",
+          "one": "שורה אחת",
+          "other": "{count} שורות"
+        },
+        "expires": "עד {date}",
+        "action": {
+          "confirm": "אישור",
+          "open": "בדיקה",
+          "file": "רשום כאן",
+          "income": "הכנסה",
+          "expense": "הוצאה"
+        },
+        "select": "בחירת {name}",
+        "confirmN": {
+          "two": "אישור שניים",
+          "one": "אישור אחד",
+          "other": "אישור {count}"
+        },
+        "confirmed": {
+          "two": "שניים אושרו",
+          "one": "אחד אושר",
+          "other": "{count} אושרו"
+        },
+        "refused": {
+          "two": "שניים דורשים מבט",
+          "one": "אחד דורש מבט",
+          "other": "{count} דורשים מבט"
+        },
+        "failed": "לא ניתן לשמור. נסו שוב.",
+        "moved": "הועבר להוצאות",
+        "movedIncome": "הועבר להכנסות",
+        "empty": "אין מה לבדוק",
+        "unreachable": "לא ניתן לטעון",
+        "count": {
+          "two": "שניים לבדיקה",
+          "one": "אחד לבדיקה",
+          "other": "{count} לבדיקה"
+        },
+        "loadMore": "עוד",
+        "unnamed": "אין שם"
+      },
     "paidHow": {
       "question": "איך שולם?",
       "unpaid": "טרם שולם",
