@@ -1,5 +1,5 @@
 {
-  "version": "2.77.0",
+  "version": "2.83.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -321,8 +321,8 @@
       }
     },
     "tax_identity_answered": {
-      "emitters": ["portal"],
-      "description": "MUT-1409 (epic MUT-1400, contract 2.57.0): a business profile's business type was set: at setup, from the Home card, or in Business details. Never a number or a name.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1409 (epic MUT-1400, contract 2.57.0): a business profile's business type was set: at setup, from the Home card, or in Business details. Never a number or a name. MUT-1437 (contract 2.82.0): the phone sends it too (surface ios or android): at setup (New profile), prompt (the one-time prompt) or settings (Business details).",
       "properties": {
         "business_type": { "type": "enum", "values": ["licensed", "exempt", "company", "partnership", "nonprofit"], "description": "The type chosen." },
         "at": { "type": "enum", "values": ["setup", "prompt", "settings"], "description": "setup = the New profile drawer; prompt = the Home card on an existing profile; settings = Business details." },
@@ -330,15 +330,15 @@
       }
     },
     "tax_identity_later": {
-      "emitters": ["portal"],
-      "description": "MUT-1409 (contract 2.57.0): the person put the business type off (Later on the New profile drawer, or on the Home card); the Books check says it is missing.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1409 (contract 2.57.0): the person put the business type off (Later on the New profile drawer, or on the Home card); the Books check says it is missing. MUT-1437 (contract 2.82.0): the phone sends it too.",
       "properties": {
         "at": { "type": "enum", "values": ["setup", "prompt"], "description": "Where Later was tapped." }
       }
     },
     "client_search_used": {
-      "emitters": ["portal"],
-      "description": "MUT-1408 (epic MUT-1400, contract 2.59.0): an accountant's search on the client books desk or in the send flow's Who step found a client; counted once per settled search. Never the query, a name or a number.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1408 (epic MUT-1400, contract 2.59.0): an accountant's search on the client books desk or in the send flow's Who step found a client; counted once per settled search. Never the query, a name or a number. MUT-1438 (contract 2.82.0): the phone sends it too; place is desk.",
       "properties": {
         "matched_field": { "type": "enum", "values": ["name", "owner_name", "legal_name", "trade_name", "client_number", "company_number", "id_number", "withholding_file", "phone", "email", "id_lookup"], "description": "The field of the top result that matched; id_lookup = a full ID number found by the server." },
         "place": { "type": "enum", "values": ["desk", "who"], "description": "The desk's search box or the Who step's Pick list." }
@@ -785,14 +785,14 @@
       "description": "MUT-1384 / MUT-1241: a thread with an unread team reply was opened. No properties."
     },
     "help_opened": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1243 (epic MUT-1404): the ? Help drawer opened from a page or record drawer head. Once per opening. Never what was typed.",
       "properties": {
         "feature": { "type": "enum", "values": ["home", "income", "expenses", "customers", "customer", "reports", "owed", "documents", "bills", "needs_receipt", "statements", "client_books", "projects", "income_drawer", "expense_drawer", "customer_drawer", "issue_document", "bill_payment", "settings"], "description": "The page or drawer the ? is in: its id with dashes as underscores (HELP_FEATURES)." }
       }
     },
     "help_topic_opened": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1243: a guide row pressed in Help (guide_opened follows).",
       "properties": {
         "feature": { "type": "enum", "values": ["home", "income", "expenses", "customers", "customer", "reports", "owed", "documents", "bills", "needs_receipt", "statements", "client_books", "projects", "income_drawer", "expense_drawer", "customer_drawer", "issue_document", "bill_payment", "settings"], "description": "The page or drawer the ? is in: its id with dashes as underscores (HELP_FEATURES)." },
@@ -808,7 +808,7 @@
       }
     },
     "help_topic_gap": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1243: Help opened for a feature with no guide, so only Ask for help showed. Once per feature per tab session.",
       "properties": {
         "feature": { "type": "enum", "values": ["home", "income", "expenses", "customers", "customer", "reports", "owed", "documents", "bills", "needs_receipt", "statements", "client_books", "projects", "income_drawer", "expense_drawer", "customer_drawer", "issue_document", "bill_payment", "settings"], "description": "The page or drawer the ? is in: its id with dashes as underscores (HELP_FEATURES)." }
@@ -1081,6 +1081,27 @@
         "has_thumb": { "type": "boolean", "description": "Its card showed a server-made thumbnail." }
       }
     },
+    "client_documents_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1451 (epic MUT-1400, contract 2.83.0): the accountant switched the client book's Entries between Table and Gallery. Never the client or a document.",
+      "properties": {
+        "layout": { "type": "enum", "values": ["table", "gallery"], "description": "The layout switched to." }
+      }
+    },
+    "client_document_previewed": {
+      "emitters": ["portal"],
+      "description": "MUT-1451 (contract 2.83.0): a document opened or stepped to in the client book's gallery preview. Never its name, number or amount.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["receipt", "issued", "external"], "description": "receipt = an expense receipt; issued = a document issued here; external = an invoice issued elsewhere." }
+      }
+    },
+    "client_documents_filtered": {
+      "emitters": ["portal"],
+      "description": "MUT-1451 (contract 2.83.0): the gallery's All / Income / Expenses control changed, sent once the person stops changing it.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["all", "income", "expenses"], "description": "The side shown." }
+      }
+    },
     "receipts_filtered": {
       "emitters": ["portal"],
       "description": "MUT-1334 (epic MUT-1331, contract 2.43.0): the Receipts page's filters or sort changed, sent once the person stops changing them. Which filters are on, never a date.",
@@ -1267,10 +1288,26 @@
       "description": "MUT-1256: the last step of Invoicing setup was finished, so the profile can issue documents. Once per profile."
     },
     "language_changed": {
-      "emitters": ["portal"],
-      "description": "MUT-1256: the person chose a different interface language. Not sent for the first-visit default.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1256: the person chose a different interface language. Not sent for the first-visit default. MUT-1577: from and source added; the phone sends it too.",
       "properties": {
-        "to": { "type": "enum", "values": ["ar", "en", "he"], "description": "The language chosen." }
+        "to": { "type": "enum", "values": ["ar", "en", "he"], "description": "The language chosen." },
+        "from": { "type": "enum", "values": ["ar", "en", "he"], "description": "The language before the choice." },
+        "source": { "type": "enum", "values": ["settings", "first_run"], "description": "Where it was chosen: Settings' Language row, or the control on the first screens (MUT-1626)." }
+      }
+    },
+    "settings_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1577 (epic MUT-1404): a Settings screen opened: the list or one group. Once per opening of a group. Never a value. The surface is the shared property.",
+      "properties": {
+        "group": { "type": "enum", "values": ["list", "security", "plan", "notifications", "privacy", "ways", "about", "help", "get_started", "end"], "description": "Which screen: the list, or a group." }
+      }
+    },
+    "setting_info_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1577 (MUT-1578 pattern): the (i) beside a setting was opened. Once per opening.",
+      "properties": {
+        "setting": { "type": "enum", "values": ["usage", "receipt_ai", "tips", "quiet_days", "unclaimed_alerts"], "description": "Which setting's one-line explanation." }
       }
     },
     "home_view_changed": {
@@ -1302,7 +1339,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1411 (epic MUT-1400, contract 2.69.0): an issued document was sent to a customer, once the server accepted it. Never an address, an amount or a document.",
       "properties": {
-        "channel": { "type": "enum", "values": ["email"], "description": "How it was sent. Email only until SMS ships (MUT-1436)." }
+        "channel": { "type": "enum", "values": ["email", "sms"], "description": "How it was sent. MUT-1436 (contract 2.78.0): sms added; clients send it with their SMS channel (MUT-1411 / MUT-1439). The server never emits." }
       }
     },
     "client_drawer_opened": {
@@ -1418,6 +1455,41 @@
         "international": { "type": "boolean", "description": "true when the IBAN prints." },
         "due_source": { "type": "enum", "values": ["customer", "profile", "terms", "none"], "description": "Where the suggested due date came from (GET /v1/issuing/due-suggestion source)." },
         "due_changed": { "type": "boolean", "description": "true when the person changed the suggested due date." }
+      }
+    },
+    "cheque_recorded": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1443 (ADR-493): one or more cheques saved with their money (one event per save; a bundle is one). Never a number, bank, branch, account, name or amount.",
+      "properties": {
+        "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
+        "source": { "type": "enum", "values": ["scan", "manual"], "description": "Read from a photo (MUT-1478) or typed." },
+        "count": { "type": "integer", "description": "How many cheques this save recorded: 1, or a bundle's size." },
+        "post_dated": { "type": "boolean", "description": "Whether any of them is dated after the day it was handed over." },
+        "place": { "type": "enum", "values": ["income", "owed", "bundle", "bill_payment", "expense", "issue", "cheques"], "description": "Where it was recorded (the shared `surface` says which app)." }
+      }
+    },
+    "cheque_read": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1443/MUT-1478: a cheque photo was read and the person confirmed it. Counts only, never a value.",
+      "properties": {
+        "fields_read": { "type": "integer", "description": "How many of the cheque's fields the reading filled." },
+        "fields_edited": { "type": "integer", "description": "How many of those the person changed before saving." }
+      }
+    },
+    "cheque_state_changed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1443: a cheque was deposited, cleared, bounced or returned, or a bounce or return undone.",
+      "properties": {
+        "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
+        "to": { "type": "enum", "values": ["deposited", "cleared", "bounced", "returned", "in_hand", "issued"], "description": "The state it moved to (in_hand or issued after an undo)." }
+      }
+    },
+    "cheques_to_clear_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1443: the To clear list was opened.",
+      "properties": {
+        "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
+        "from": { "type": "enum", "values": ["in", "out", "home", "client"], "description": "Where it was opened from." }
       }
     },
     "receipt_kind_corrected": {

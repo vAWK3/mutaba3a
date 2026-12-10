@@ -20,7 +20,7 @@ features:
     title: Before Stripe or the GA prices are set, Billing says subscriptions open soon and offers no Subscribe
     tier: secondary
     paths:
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
       - src/hosted/i18n/en.json
       - src/hosted/i18n/ar.json
       - src/hosted/hosted.css
@@ -134,7 +134,7 @@ features:
     paths:
       - src/hosted/components/LapseGate.tsx
       - src/hosted/data/trialPrompt.ts
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
     steps:
       - Open Expenses on a profile whose plan is paused
       - Press Resume now on the banner

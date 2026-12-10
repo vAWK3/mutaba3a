@@ -147,6 +147,8 @@ export type AppEnv = {
     documentActions: boolean;
     /** MUT-1435 (DOCUMENT_SEND): /v1/me names `document_send` in features. */
     documentSend: boolean;
+    /** MUT-1436 (DOCUMENT_SMS): /v1/me names `document_sms` in features. */
+    documentSms: boolean;
     /** MUT-1489 (app-shell.ts, from REVIEW_INBOX): /v1/me names `review_inbox` in features. */
     reviewInbox: boolean;
     /**
@@ -154,6 +156,8 @@ export type AppEnv = {
      * profiles take and return the transfer details and the transfer answer. Off, those fields are refused (422 FEATURE_OFF) and absent.
      */
     businessDetails: boolean;
+    /** MUT-1443 (app-shell.ts, from CHEQUES, ADR-493): cheques; off, `/v1/cheques*` answers 404 and the `cheque` field is refused. */
+    cheques: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */

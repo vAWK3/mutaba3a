@@ -13,6 +13,31 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "settings": {
+      "title": "הגדרות",
+      "language": "שפה",
+      "group": {
+        "security": "כניסה ואבטחה",
+        "plan": "מינוי",
+        "notifications": "התראות",
+        "privacy": "פרטיות ונתונים",
+        "ways": "דרכים לרישום",
+        "about": "אודות MTB3A"
+      },
+      "help": "עזרה",
+      "end": "יציאה או סגירת החשבון",
+      "getStarted": "להתחיל",
+      "info": {
+        "a11y": "מה זה אומר?",
+        "usage": "ספירות אנונימיות של מה שאתה משתמש בו, בלי שמות או סכומים.",
+        "receiptAi": "כשהקריאה הרגילה מפספסת שדה, הבינה המלאכותית משלימה אותו.",
+        "tips": "כמה טיפים יוצגו לך.",
+        "quietDays": "תזכורת אחרי ימים בלי רישום."
+      },
+      "back": "הגדרות",
+      "signIn": "כניסה",
+      "version": "גרסה"
+    },
     "brand": "MTB3A",
     "crash": {
       "title": "הדף הפסיק לעבוד",
@@ -3650,6 +3675,40 @@
       },
       "free": "{readable} מתוך {freeLimit} כרטסות לקוחות חינמיות",
       "needsPlan": "דורש מסלול רואה חשבון",
+      "gallery": {
+        "layout": {
+          "label": "תצוגה",
+          "table": "טבלה",
+          "gallery": "גלריה"
+        },
+        "side": {
+          "label": "מסמכים",
+          "all": "הכל",
+          "income": "הכנסות",
+          "expenses": "הוצאות"
+        },
+        "count": {
+          "one": "מסמך אחד",
+          "other": "{count} מסמכים"
+        },
+        "countAll": {
+          "one": "מסמך אחד · {income} הכנסות · {expenses} הוצאות",
+          "other": "{count} מסמכים · {income} הכנסות · {expenses} הוצאות"
+        },
+        "empty": "אין מסמכים בתקופה הזו.",
+        "emptyIncome": "אין מסמכי הכנסה בתקופה הזו.",
+        "emptyExpenses": "אין קבלות הוצאה בתקופה הזו.",
+        "elsewhere": "הופק במקום אחר",
+        "listLabel": "מסמכים",
+        "title": "מסמך",
+        "close": "סגירה",
+        "download": "הורדה",
+        "downloading": "מכין…",
+        "position": "{index} מתוך {count}",
+        "previous": "הקודם",
+        "next": "הבא",
+        "failed": "לא ניתן לטעון את הקובץ."
+      },
       "needsPlanTitle": "{profile} דורש מסלול רואה חשבון",
       "subscribeAria": "הירשמו למסלול רואה חשבון כדי לקרוא את {profile}",
       "planPrompt": "קריאה של עד {count} כרטסות לקוחות היא חינם. הירשמו למסלול רואה חשבון כדי לקרוא יותר.",

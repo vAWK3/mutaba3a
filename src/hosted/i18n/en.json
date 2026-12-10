@@ -13,6 +13,31 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "settings": {
+      "title": "Settings",
+      "language": "Language",
+      "group": {
+        "security": "Sign-in & security",
+        "plan": "Plan",
+        "notifications": "Notifications",
+        "privacy": "Privacy & data",
+        "ways": "Ways to log",
+        "about": "About MTB3A"
+      },
+      "help": "Help",
+      "end": "Sign out or close account",
+      "getStarted": "Get started",
+      "info": {
+        "a11y": "What does this mean?",
+        "usage": "Anonymous counts of what you use. No names or amounts.",
+        "receiptAi": "When the normal reading misses a field, AI fills it.",
+        "tips": "How many tips you see.",
+        "quietDays": "A nudge after days with nothing logged."
+      },
+      "back": "Settings",
+      "signIn": "Sign in",
+      "version": "Version"
+    },
     "brand": "MTB3A",
     "crash": {
       "title": "This page stopped working",
@@ -3569,6 +3594,40 @@
       },
       "free": "{readable} of {freeLimit} free client books",
       "needsPlan": "Needs the Accountant plan",
+      "gallery": {
+        "layout": {
+          "label": "Layout",
+          "table": "Table",
+          "gallery": "Gallery"
+        },
+        "side": {
+          "label": "Documents",
+          "all": "All",
+          "income": "Income",
+          "expenses": "Expenses"
+        },
+        "count": {
+          "one": "{count} document",
+          "other": "{count} documents"
+        },
+        "countAll": {
+          "one": "{count} document · {income} income · {expenses} expenses",
+          "other": "{count} documents · {income} income · {expenses} expenses"
+        },
+        "empty": "No documents in this period.",
+        "emptyIncome": "No income documents in this period.",
+        "emptyExpenses": "No expense receipts in this period.",
+        "elsewhere": "Issued elsewhere",
+        "listLabel": "Documents",
+        "title": "Document",
+        "close": "Close",
+        "download": "Download",
+        "downloading": "Preparing…",
+        "position": "{index} of {count}",
+        "previous": "Previous",
+        "next": "Next",
+        "failed": "Couldn't load this file."
+      },
       "needsPlanTitle": "{profile} needs the Accountant plan",
       "subscribeAria": "Subscribe to the Accountant plan to read {profile}",
       "planPrompt": "Reading up to {count} client books is free. Subscribe to the Accountant plan to read more.",

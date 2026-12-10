@@ -9376,6 +9376,22 @@ Basel, 2026-12-07, answering the lawyer notes left in the drafts (the lawyer's a
 9. **Staged hosting stays staged.** The new "Information stored outside Israel" section has a Europe text (live) and an Israel text (`abroadIsrael`) that follow `LIVE_HOSTING_PLACE` like `hostedAccounts` (MUT-1213).
 10. **Everyone accepts again:** `CURRENT_TERMS` moves to 2026-12-07. Release web first (the text must be live before the server asks for it; `check-terms-live` refuses otherwise), then the server.
 
+## ADR-493: One cheque model for cheques received and cheques the business pays with (MUT-1443, epic MUT-1401), 2026-12-10
+Planner design `.claude/designs/mut-1401/cheques.md` C1–C9 (MUT-1417 D3/D4), Basel's calls of 2026-12-08 (a bounced cheque has no document of its own, only a visible entry; the scan reads everything on it; a post-dated cheque received is Received, marked to clear; a bundle gets one receipt, MUT-1481).
+
+**Decision:**
+1. **A cheque is a record on its payment, 1:1** (`cheques`): direction RECEIVED (an income `Payment`) or ISSUED (a `BillPayment` or a direct expense paid by CHEQUE); exactly one owner (CHECK). Number, bank code, branch, the whole account number, the date written on it (`maturityOn`), the payment's date (`handedOn`, so "post-dated" is exact), drawer, payee, photo, reading. Amount and currency are always the payment's. A CHEQUE payment without a row stays valid ("Add cheque details": `POST /v1/cheques`).
+2. **Widths follow the uniform file:** number ≤ 10 digits (D120 1310 N10), account ≤ 15 (1309 N15), branch ≤ 5, bank 1–3 digits (any code: ADR-488's list is not a whitelist). Dated ≥ six months before the payment or > three years after it is MATURITY_INVALID.
+3. **States** (`cheques/states.ts`, one pure table): RECEIVED IN_HAND → DEPOSITED → CLEARED | BOUNCED (bounce straight from IN_HAND allowed); ISSUED ISSUED → CLEARED | RETURNED. "To clear" is derived, never stored. Deposit and clear move the state only (cash basis, ADR-422).
+4. **Bounce** (one transaction): the payment is reversed (`reversalReasonCode = CHEQUE_BOUNCED`) and its allocations released, so the Owed it paid reopens; what it had not paid becomes a new Owed of its client (`receivables.bouncedChequeId`; none without a client). The issued receipt stays. **Undo** the same day only: the Owed it raised is removed (refused once paid or credited), the payment POSTED again with the allocations it had (refused when an Owed was paid otherwise meanwhile), the state before (`previousState`). The payment is un-reversed, not replaced, so its number and its receipt keep pointing at it.
+5. **Return** (ISSUED): a bill payment is reversed with its bills reopened (undo the same day re-pays them); a direct expense becomes a bill through ADR-481's make-bill (`?dueDate=`), with no undo (change the bill).
+6. **Writes:** `cheque {…}` on `POST /v1/income` (received), `/v1/receivables/{id}/settle` (and settle-and-issue), `/v1/receivables/settle`, `/v1/payments`, `/v1/bill-payments`, and `/v1/expenses` create/patch (attached after the row, the expense's `paidWith` decides). Income and bill payments write the cheque in the payment's own transaction. `POST /v1/cheque-bundles`: N payments (one per cheque, one `bundleId`) in one transaction, Owed filled oldest first; one Idempotency-Key (the first payment carries the request key).
+7. **Issuing:** the payment line takes `cheque {number, bankCode, branch, account, maturityOn}`; with it CHEQUE is issuable (MUT-1448's CHEQUE_DETAILS_REQUIRED stays without it). From a Received paid by cheque, the recorded cheque. The document keeps it in `paymentDetails.cheque` (JSON, no migration); the payment the document posts records it; the PDF prints number, bank, branch, account, date (ar/en/he drafts); D120 writes 1307–1310 and 1311 = the cheque's date (other methods unchanged).
+8. **Reminder:** MUT-601's phone engine plans "Deposit the cheque" from `period-status.cheques.toDeposit` (counts by day, next 60 days; overdue on today), reminder kind `cheques` (on by default), under its caps. No server push.
+9. **Access and privacy:** reads are the `payments` domain (accountants read, never write); income-side writes `capture`, returns `bills`. Audit `cheque.recorded`, `cheque.updated`, `cheque.state_changed` carry ids, direction and states only: the account number never reaches a log, an audit row or analytics (test). Purge: `cheques` first, `createdByUserId` anonymised.
+10. **Flag `CHEQUES`** (Terraform `cheques`, default false; `cheques` in /v1/me features): off, the routes answer 404 before authentication (local mode: the route's own check, `createLocalApp({ cheques })`) and a `cheque` field is 422 FEATURE_OFF. Local format 33 (`cheques` map), records file and hosted export carry it.
+11. **Analytics** (contract 2.79.0, clients emit): `cheque_recorded {direction, source, count, post_dated, place}`, `cheque_read {fields_read, fields_edited}`, `cheque_state_changed {direction, to}`, `cheques_to_clear_opened {direction, from}`. (`place`/`from` instead of the plan's `surface`, which is the shared property.)
+
 ## ADR-491: A step that asks for a code is kept for ten minutes after the page or app was last left; sensitive changes too (MUT-1627), 2026-12-10
 Basel, 2026-12-10: code pages disappearing on leaving the app or tab is bad UX; a 10-minute window is enough, and sensitive actions get the same window. Number is provisional: renumber at merge.
 
@@ -9413,3 +9429,55 @@ Basel's calls of 2026-12-09 on MUT-1582 (take the recommended option on each: pr
 5. **Local mode:** snapshot format 33 (customers gain `kind` and `contactName`; a device's customers are people).
 6. **Analytics:** `client_created` gains `kind` (person | business), contract 2.74.0.
 
+## ADR-493: Sending an issued document by SMS: the same send with a second channel, a short link of our own, an allowance per plan as data (MUT-1436, epic MUT-1400), 2026-12-10
+Basel's calls: "Email now, SMS later via an Israeli provider, metered" (2026-12-08); allowance option A (2026-12-09): Business 50 a month, Firm 200, Solo and Starter none.
+
+**Decision:**
+1. **One route, two channels.** `POST /v1/issued-documents/{id}/send` takes `channel: SMS` with `to: { phone }` (flag `DOCUMENT_SMS`, needs `DOCUMENT_SEND`; `document_sms` in /v1/me features). Same consent (MUT-1184, keyed by the E.164 number), same SEND copy and delivery row, same 60 an hour per profile, same Idempotency-Key replay rule. Only a mobile (+9725x) is accepted: 422 `PHONE_INVALID` | `PHONE_NOT_MOBILE`.
+2. **Text:** business name, document kind and number, a short link; never an amount; in the document's language; cut the business name to stay within two segments.
+3. **Short link:** `GET /d/{token}` on the portal origin redirects (302) to the signed `/v1/document-links/...` path. The token carries its own HMAC (pepper-keyed, 16 characters), so it stores nothing and rotating the pepper turns it off. No third-party shortener. The portal origin must route `/d/*` to the API (before-release.md).
+4. **Provider port** `server/src/sms/` (`send({to, text, senderId}) -> {providerId}`; transports `http`, `log`, `memory`). The HTTP transport retries a 5xx or a network failure in place, three attempts; the send answers 502 `SEND_FAILED` after that and the same key sends again (as email does; no Cloud Tasks). Delivery receipts: `POST /v1/sms/dlr`, HMAC-SHA256 of the raw body under `SMS_DLR_SECRET` in `x-sms-signature`; delivered -> DELIVERED, failed -> BOUNCED. Sender id `MTB3A`.
+5. **Metering:** usage kind `DOCUMENT_SENT_SMS` on the meter `DOC_SMS`, a hard cap on every plan with limits from `documentSmsPerMonth` (plan data, operator-editable, MUT-949): Starter 0, Solo 0, Business 50, Firm 200. Over it: 409 `PLAN_LIMIT` with `limit: documentSms` (the code's one refusal shape; the ticket's `LIMIT_REACHED` is this). The count moves on a send that went out.
+6. **Audit** keeps the last three digits of the number. **Analytics:** the server never emits (contract); `document_sent.channel` gains `sms` for the clients (contract 2.78.0).
+7. **Secrets** only in Secret Manager (`SMS_PROVIDER_API_KEY`, `SMS_DLR_SECRET`); config refuses a half-configured provider at startup and `log` or `memory` in production.
+
+
+## ADR-494: Settings is one list behind the avatar on the portal and the phone, language first; the phone gets a language control before sign-in (MUT-1577, MUT-1626, epic MUT-1404; overrides MUT-682 ux D2; amends the You page of MUT-425/MUT-1389), 2026-12-09
+
+**Status:** Accepted (Basel, 2026-12-09, wireframe A, "take all recommendations").
+
+**Override log:**
+- **What changes:** MUT-682 ux decision D2 (`.claude/designs/mut-682/ux.md` §Decisions, D2:
+  "No new signed-out picker on the phone; declare `he` for iOS/Android per-app language instead";
+  also its surface table: "We do not add a signed-out picker to the phone"). D2 lives only in
+  that design doc; ADR-376 is silent on pickers, so no ADR text is replaced.
+- **Why:** a watched user could not find how to leave Arabic. A person in the wrong language
+  can't read the labels that lead to the fix, and the OS per-app setting is invisible to most people.
+- **What replaces it:** the phone's welcome, sign-in and sign-up screens carry the same control
+  as the portal's sign-in header: the globe (`language.svg`) and the endonyms «العربية · עברית ·
+  English» (MUT-682 D1 order) inside the screen's header. The per-app language declaration for
+  iOS and Android stays.
+- **Date / who:** 2026-12-09, Basel.
+
+**Decision:**
+1. One Settings home on both surfaces, opened by the avatar (portal You island, phone Capture
+   avatar), accessible name «الإعدادات» / Settings / הגדרות. Order: person card · Language ·
+   Get started (when there are steps) · Sign-in & security · Plan · Notifications · Privacy & data ·
+   Ways to log · About MTB3A · Help · Sign out or close account. Each person-level setting has
+   exactly one home in it; contextual doors (prompts, offers, strips) stay and write the same state.
+2. Profile settings stay on the profile chip (ADR-472, Model 2); the chip is hidden on Settings.
+3. Language is an inline radio group of endonyms with the globe, never translated names, two
+   options when the Hebrew build flag is off (ADR-376 §3). A press switches at once; no confirm.
+4. Language resolution is unchanged (ADR-077 as amended by ADR-376 §2). A choice made before sign-in
+   is an explicit device choice, so it wins over the account locale; signed in, a choice also sets
+   the account locale (ADR-376 §8).
+5. Portal: the You tabs (Account · Notifications · App · Help) become `/…/settings[/<group>]`
+   (list + pane at ≥ 760 px, list then page below); old paths redirect. Phone: the Settings level
+   under Account is removed; `/capture/account` is Settings home; old paths redirect.
+6. Unclaimed-account alerts move from Privacy to Notifications (phone).
+7. A switch whose effect is not obvious carries the (i) one-line pattern of MUT-1578.
+8. Before sign-in the portal's first screens (sign-in, sign-up, setup, recover, welcome, share link, terms update, account closing, trial step) carry `LanguageControl` in a `<header>` landmark with `source: first_run`; the phone's welcome, sign-in and sign-up screens carry the same control. A choice made there is kept through sign-in and sign-up: a new account is created in it and an existing account's locale is set to it when it differs (ADR-376 §8). The phone sends `language_changed` only when the person has opted in to usage counts.
+
+**Consequences:** the sign-in header control sits in a landmark (closes MUT-941; the `portalSignIn` axe known list is empty). MUT-897 is
+obsolete (`UserMenu` is gone). Events: `language_changed` gains phone emitters, `from` and
+`source`; new `settings_opened` and `setting_info_opened`. No server change.

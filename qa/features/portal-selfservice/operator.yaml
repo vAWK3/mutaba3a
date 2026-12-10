@@ -89,7 +89,7 @@ features:
     title: Someone who isn't an operator never sees the console
     tickets: [MUT-460]
     paths:
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
       - src/hosted/router.tsx
       - src/hosted/session/features.ts
     steps:

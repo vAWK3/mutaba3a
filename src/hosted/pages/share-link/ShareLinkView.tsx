@@ -12,7 +12,7 @@ import { Drawer } from '../../components/Drawer';
 import { EntriesTable, linkRow, type EntryRow } from '../../components/EntriesTable';
 import { SelectFilter } from '../../components/FilterControls';
 import { Unreachable } from '../../components/QueryView';
-import { LanguageSwitch, Wordmark } from '../../components/Brand';
+import { LanguageControl, Wordmark } from '../../components/Brand';
 import { addMonths, firstDay, monthsBetween, periodLabel, type Month } from '../client-books/clientBooksRules';
 
 /**
@@ -74,7 +74,7 @@ export function ShareLinkView({ digest, unlock, onViewFailed }: ShareLinkViewPro
     <div className="hp-two-panel hp-two-panel-wide">
       <header className="hp-two-panel-top">
         <Wordmark markSize={32} />
-        <LanguageSwitch />
+        <LanguageControl source="first_run" />
       </header>
       <main className="hp-share-view">
         <p className="hp-share-eyebrow">{t('hosted.shareLink.sharedBy')}</p>

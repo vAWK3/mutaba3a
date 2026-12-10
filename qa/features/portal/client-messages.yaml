@@ -7,8 +7,8 @@ tier: secondary
 # goes through first is AuthGate's own, covered with the sign-in flows.
 paths:
   - src/hosted/pages/you/AccountantMessagesPage.tsx
-  - src/hosted/pages/you/YouPage.tsx
-  - src/hosted/pages/you/YouNotifications.tsx
+  - src/hosted/pages/settings/SettingsPage.tsx
+  - src/hosted/pages/settings/YouNotifications.tsx
   - src/hosted/components/AccountantMessageMutes.tsx
   - src/hosted/components/YouAccountantMessagesRow.tsx
   - src/hosted/pages/mail-off/AccountantMessageMailOff.tsx

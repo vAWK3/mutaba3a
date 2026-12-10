@@ -20,6 +20,7 @@ import type {
   InstallmentRecord,
   PaymentRecord,
   PaymentAccountRecord,
+  ChequeRecord,
   ProfileExportField,
   ProfileExportRecords,
   ProjectRecord,
@@ -69,6 +70,7 @@ const RECEIVABLE = cols<ReceivableRecord>()({
   id: true, organizationId: true, customerId: true, projectId: true, agreementId: true, origin: true, originId: true, currency: true, netMinor: true,
   vatMinor: true, grossMinor: true, paidMinor: true, creditedMinor: true, vatTreatment: true, vatRateBasisPoints: true, title: true, dueDate: true,
   postingDate: true, postedAt: true, status: true, createdByUserId: true, deletedAt: true, notForInvoice: true, number: true, version: true, createdAt: true,
+  bouncedChequeId: true,
 });
 const SUPPLEMENT = cols<SupplementRecord>()({ id: true, organizationId: true, agreementId: true, amountMinor: true, resultingAmountMinor: true, distribution: true, effectiveDate: true, description: true, reasonCode: true, appliedGrossMinor: true, creditedMinor: true, requestId: true, createdAt: true });
 const RETAINER_VERSION = cols<RetainerVersionRecord>()({
@@ -140,6 +142,12 @@ const PAYMENT_ACCOUNT = cols<PaymentAccountRecord>()({
   id: true, organizationId: true, kind: true, label: true, tail: true, bankCode: true, currency: true, isDefault: true, archivedAt: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
   bankName: true, branchCode: true, accountNumber: true, holderName: true, iban: true, onDocuments: true,
 });
+// MUT-1443 (ADR-493): a cheque on its payment, whole (the receipt and the uniform file print its account).
+const CHEQUE = cols<ChequeRecord>()({
+  id: true, organizationId: true, direction: true, paymentId: true, billPaymentId: true, expenseId: true, number: true, bankCode: true, branch: true, account: true,
+  amountMinor: true, currency: true, maturityOn: true, handedOn: true, drawerName: true, payeeName: true, state: true, previousState: true, stateOn: true, bundleId: true,
+  imageFileId: true, readId: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
+});
 const VENDOR_NAME = cols<VendorNameRecord>()({ id: true, organizationId: true, vendorId: true, name: true, nameKey: true, createdAt: true });
 const INBOX_ENTRY = cols<InboxEntryRecord>()({ id: true, userId: true, kind: true, amountMinor: true, currency: true, occurredOn: true, note: true, captureSource: true, version: true, createdAt: true, updatedAt: true });
 
@@ -153,6 +161,7 @@ export const EXPORT_COLUMNS: ReadonlyArray<{ model: string; select: Record<strin
   { model: 'ExpenseCategory', select: EXPENSE_CATEGORY }, { model: 'ExpenseReceipt', select: EXPENSE_RECEIPT }, { model: 'Conversion', select: CONVERSION },
   { model: 'ExpenseGroup', select: EXPENSE_GROUP }, { model: 'ExpenseGroupOverride', select: GROUP_MARK }, { model: 'InboxEntry', select: INBOX_ENTRY },
   { model: 'Vendor', select: VENDOR }, { model: 'VendorName', select: VENDOR_NAME }, { model: 'PaymentAccount', select: PAYMENT_ACCOUNT },
+  { model: 'Cheque', select: CHEQUE },
 ];
 
 /** The rows one Prisma delegate returns for `findMany`: what every id-keyed export read needs from it. */
@@ -186,6 +195,7 @@ function idKeyed(prisma: PrismaClient): { [F in Exclude<ProfileExportField, 'cou
     vendorNames: { delegate: d(prisma.vendorName), select: VENDOR_NAME },
     refunds: { delegate: d(prisma.refund), select: REFUND },
     paymentAccounts: { delegate: d(prisma.paymentAccount), select: PAYMENT_ACCOUNT },
+    cheques: { delegate: d(prisma.cheque), select: CHEQUE },
   };
 }
 

@@ -9,7 +9,7 @@ paths:
   - src/hosted/data/getStartedQueries.ts
   - src/hosted/components/GetStartedRows.tsx
   - src/hosted/pages/home/GetStartedCard.tsx
-  - src/hosted/pages/you/YouGetStarted.tsx
+  - src/hosted/pages/settings/YouGetStarted.tsx
 features:
   - id: card-appears
     title: Home shows the Get started card with the steps that apply and how far along the person is, in Arabic and in English

@@ -988,6 +988,31 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-1435 (epic MUT-1400): send an issued document to a customer by email; off = the send route answers 404 and /v1/me does not name document_send.
         dynamic "env" {
           for_each = var.document_send ? { DOCUMENT_SEND = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1436 (epic MUT-1400): the SMS channel of that send (sms.tf); off = the SMS channel answers 404 and /v1/me does not name document_sms.
+        dynamic "env" {
+          for_each = local.sms_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.sms_secret_env
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
         # MUT-1489 (epic MUT-1402): To review, one list and one count over every intake source; off = /v1/review* answers 404 and /v1/me does not name review_inbox.
         dynamic "env" {
           for_each = var.review_inbox ? { REVIEW_INBOX = "true" } : {}
@@ -1121,6 +1146,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-1606 (ADR-488): the business's details (transfer answer, printed account); off = those fields are refused and absent.
         dynamic "env" {
           for_each = var.business_details ? { BUSINESS_DETAILS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1443 (ADR-493): cheques; off = their routes answer 404 and the cheque field is refused.
+        dynamic "env" {
+          for_each = var.cheques ? { CHEQUES = "true" } : {}
           content {
             name  = env.key
             value = env.value

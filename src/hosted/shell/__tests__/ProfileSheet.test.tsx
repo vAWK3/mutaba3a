@@ -71,7 +71,7 @@ describe('the profile chip', () => {
 
   it('is hidden on the You pages and on a profile-less page', async () => {
     portal(`/p/${ORG_A}/you/account`);
-    await screen.findByRole('heading', { level: 1, name: 'Nour Haddad' });
+    await screen.findByText('Nour Haddad');
     expect(screen.queryByRole('button', { name: /^Profile:/ })).not.toBeInTheDocument();
   });
 });

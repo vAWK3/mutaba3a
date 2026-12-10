@@ -1,5 +1,8 @@
 import { COUNTED } from '../expenses/approval.js';
 import { requestUsage } from '../usage/request.js';
+import { hardCapOf } from '../usage/caps.js';
+import { smsDocumentText, readShortLinkToken, shortLinkToken } from '../issuing/sms-text.js';
+import { SmsSendError, type SmsTransport } from '../sms/ports.js';
 import { giftDetail, nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { resetsOn, usageMonthOf } from '../usage/month.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
@@ -24,15 +27,17 @@ import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, type IssuedDocType } from '../issuin
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { stateOf } from '../issuing/settlement.js';
 import { deliveryOf } from '../issuing/delivery.js';
-import { checkDocumentLink, documentLinkUrl, DOCUMENT_LINK_TTL_DAYS, linkExpiryOf } from '../issuing/send.js';
+import { checkDocumentLink, documentLinkPath, documentLinkUrl, DOCUMENT_LINK_TTL_DAYS, linkExpiryOf } from '../issuing/send.js';
 import { isPlainAddress, type Mailer } from '../email/ports.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { assertIssuablePaymentMethod } from '../issuing/payment-method.js';
+import { issuedChequeOf } from '../cheques/service.js';
 import { formatMoney, type Currency } from '../money.js';
 import { creditCap } from '../issuing/credit-split.js';
 import { registerDocumentsDueRoutes } from './documents-due.js';
 import { usageEvent } from '../usage/event.js';
 import { consentInputOf, contactOf, registerDocumentConsentRoutes } from './document-consents.js';
+import { isMobilePhone, normalizeContact } from '../issuing/consent.js';
 import { rulesFor } from '../issuing/rules.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
@@ -373,6 +378,8 @@ export interface DocumentSendDeps {
   /** The origin the link is built on (the portal's, where /v1 is served). Null: sending answers 503 MAILER_NOT_CONFIGURED. */
   linkOrigin: string | null;
   limiter: RateLimiter;
+  /** MUT-1436 (DOCUMENT_SMS): the SMS channel; null = off (the SMS channel answers 404). */
+  sms: { transport: SmsTransport; senderId: string } | null;
 }
 
 export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null): OpenAPIHono<AppEnv> {
@@ -421,12 +428,15 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // I1-a: a document for a captured Received prints how that money came in.
       const fromPayment = body.fromEntry?.kind === 'received' ? await store.payments.getById(organization.id, body.fromEntry.id) : null;
       if (body.fromEntry?.kind === 'received' && !fromPayment) throw new ApiError('NOT_FOUND', 'No such entry', { field: 'fromEntry' });
-      const payment = fromPayment
+      const line = fromPayment
         ? { method: fromPayment.method, reference: fromPayment.reference, receivedOn: fromPayment.receivedOn }
         : body.payment
           ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: pastMoneyDate(body.payment.receivedOn, todayFor(organization, now), 'payment.receivedOn') }
           : null;
-      assertIssuablePaymentMethod(payment?.method);
+      // MUT-1443 (ADR-493): a cheque line prints its cheque; from a Received, the one recorded with it.
+      const cheque = await issuedChequeOf(c, store, organization.id, line, { fromPaymentId: fromPayment?.id ?? null, typed: body.payment?.cheque });
+      assertIssuablePaymentMethod(line?.method, cheque);
+      const payment = line ? { ...line, ...(cheque ? { cheque } : {}) } : null;
       const input: IssueDocumentInput = {
         organizationId: organization.id,
         docType: body.docType,
@@ -1285,7 +1295,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const organization = await issuingProfile(c, 'read');
         const issuer = await mustIssuer(organization.id);
         const body = c.req.valid('json');
-        assertIssuablePaymentMethod(body.payment?.method);
+        const previewCheque = body.payment ? await issuedChequeOf(c, store, organization.id, { method: body.payment.method, receivedOn: body.payment.receivedOn }, { fromPaymentId: null, typed: body.payment.cheque }) : undefined;
+        assertIssuablePaymentMethod(body.payment?.method, previewCheque);
         const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
         const original = await creditedInvoice(organization.id, body);
         const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, c.get('now')()), original);
@@ -1314,7 +1325,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           ink: issuer.ink,
           notes: body.notes ?? null,
           originalId: body.originalId ?? body.appliesToDocumentId ?? null,
-          paymentDetails: body.payment ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: body.payment.receivedOn } : null,
+          paymentDetails: body.payment ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: body.payment.receivedOn, ...(previewCheque ? { cheque: previewCheque } : {}) } : null,
           allocationNumber: null,
           allocationSource: null,
           receivableId: null,
@@ -1401,6 +1412,55 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       },
     );
 
+    // MUT-1436: the SMS channel of the send below: a mobile, the same consent and the same copy, a short signed link, one metered text.
+    async function sendBySms(
+      c: Context<AppEnv>,
+      a: { organization: Organization; user: { id: string }; doc: IssuedDocumentRecord; documentId: string; body: Extract<z.infer<typeof SendIssuedDocumentRequestSchema>, { channel: 'SMS' }>; key: string; now: Date },
+    ) {
+      const { organization, user, doc, documentId, body, key, now } = a;
+      const sms = send?.sms;
+      if (!send || !sms) throw new ApiError('NOT_FOUND', 'Not found');
+      const issuer = await store.issuing.getIssuer(organization.id);
+      const phone = normalizeContact({ phone: body.to.phone }, issuer?.country ?? DEFAULT_COUNTRY);
+      if (!phone) throw new ApiError('VALIDATION_FAILED', 'That is not a valid phone number', { field: 'to', reason: 'PHONE_INVALID' });
+      if (!isMobilePhone(phone.contact)) throw new ApiError('VALIDATION_FAILED', 'Texts go to a mobile number', { field: 'to', reason: 'PHONE_NOT_MOBILE' });
+      // The monthly allowance of the payer's plan: checked before anything is recorded or sent (the count moves on a send that went out).
+      const stamp = metering ? await requestUsage(store, c, organization)() : null;
+      const cap = stamp ? hardCapOf(stamp.plan, 'DOC_SMS', stamp.caps, stamp.limits) : null;
+      if (stamp && cap !== null) {
+        const used = (await store.usage.countersFor(stamp.subjectKey, [usageMonthOf(now)])).find((row) => row.meter === 'DOC_SMS')?.count ?? 0;
+        if (used >= cap) throw planLimitError({ limit: 'documentSms', plan: stamp.plan, nextPlan: nextPlanFor(stamp.plan), canUpgrade: false, used, cap, resetsOn: resetsOn(usageMonthOf(now)) });
+      }
+      const consent = body.consent ? consentInputOf(body.consent, phone, { state: 'GIVEN', customerId: doc.customerId ?? null, userId: user.id, requestKey: `send:${createHash('sha256').update(key).digest('hex').slice(0, 40)}` }, now) : null;
+      const sent = await store.issuing.recordSend(organization.id, documentId, { producedByUserId: user.id, requestKey: key, contactKind: 'PHONE', recipient: phone.contact, consent }, now);
+      if (!sent) throw new ApiError('NOT_FOUND', 'No such document');
+      if (sent.kind === 'consent_required') throw new ApiError('DIGITAL_CONSENT_REQUIRED', 'This number has not agreed to receive documents digitally', { contactKind: 'PHONE' });
+      const expiresAt = linkExpiryOf(now);
+      const answer = (state: 'PENDING' | 'SENT' | 'DELIVERED' | 'BOUNCED', at: Date) => c.json({ copyIndex: sent.copyIndex, to: phone.contact, deliveryState: state, sentAt: at.toISOString(), linkExpiresAt: new Date(expiresAt * 1000).toISOString() }, 200);
+      const before = await store.issuing.deliveryOf(organization.id, documentId, sent.copyIndex);
+      if (sent.replayed && before && before.state !== 'FAILED') return answer(before.state, before.updatedAt);
+      await producedPdf(c, doc, sent.copyIndex);
+      const token = shortLinkToken(send.pepper, { organizationId: organization.id, documentId, copyIndex: sent.copyIndex, expiresAt });
+      const language = doc.language === 'ar' || doc.language === 'en' ? doc.language : 'he';
+      const text = smsDocumentText({ language, businessName: String(doc.issuer.legalName ?? ''), docType: doc.docType, number: doc.number, link: `${send.linkOrigin!.replace(/\/+$/, '')}/d/${token}` });
+      let providerId: string;
+      try {
+        providerId = (await sms.transport.send({ to: phone.contact, text, senderId: sms.senderId })).providerId;
+      } catch (err) {
+        await store.issuing.saveDelivery(organization.id, documentId, sent.copyIndex, { state: 'FAILED', retry: Boolean(before) }, now);
+        throw new ApiError('SEND_FAILED', 'The text could not be sent', { reason: err instanceof SmsSendError && !err.retryable ? 'refused' : 'unavailable' });
+      }
+      await store.issuing.saveDelivery(organization.id, documentId, sent.copyIndex, { state: 'SENT', providerMessageId: providerId, retry: Boolean(before) }, now);
+      if (body.saveToCustomer && doc.customerId) {
+        const customer = await store.customers.getById(organization.id, doc.customerId);
+        if (customer && !customer.phone) await store.customers.update(organization.id, customer.id, customer.version, { phone: phone.contact }, now);
+      }
+      if (stamp) await store.usage.record(usageEvent(stamp, { kind: 'DOCUMENT_SENT_SMS', detail: null, entityKey: `document-sent-sms:${documentId}:${sent.copyIndex}`, organizationId: organization.id }, now), null);
+      // The number is never in the audit trail: its last three digits only.
+      await audit(c, 'issued_document.sent', 'issued_document', documentId, { channel: 'SMS', contactKind: 'PHONE', toEnding: phone.contact.slice(-3), copyIndex: sent.copyIndex });
+      return answer('SENT', now);
+    }
+
     // MUT-1435: send an issued document to a customer by email, as a link to its PDF (no attachment).
     app.openapi(
       createRoute({
@@ -1441,6 +1501,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           c.header('Retry-After', String(budget.retryAfterSeconds));
           throw new ApiError('RATE_LIMITED', 'Too many documents sent; try again later', { retryAfterSeconds: budget.retryAfterSeconds });
         }
+        if (body.channel === 'SMS') return sendBySms(c, { organization, user, doc, documentId, body, key, now });
         const contact = await contactOf(store, organization.id, { email: body.to });
         const consent = body.consent ? consentInputOf(body.consent, contact, { state: 'GIVEN', customerId: doc.customerId ?? null, userId: user.id, requestKey: `send:${createHash('sha256').update(key).digest('hex').slice(0, 40)}` }, now) : null;
         const sent = await store.issuing.recordSend(organization.id, documentId, { producedByUserId: user.id, requestKey: key, contactKind: 'EMAIL', recipient: contact.contact, consent }, now);
@@ -1503,6 +1564,28 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const keeper = await store.issuing.originalCopyIndex(doc.organizationId, doc.id);
         const bytes = keeper === p.copyIndex ? (await store.issuing.getOriginalPdf(doc.organizationId, doc.id))!.bytes : await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(doc.organizationId, doc), cancelledAs: await cancelledAsOf(doc.organizationId, doc) }));
         return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
+      },
+    );
+
+    // MUT-1436: the short link in a document text. Public; its own signature is the credential. It only points at the signed
+    // document link (our own path, never a third-party shortener), and answers the same calm 404 for anything it does not know.
+    app.openapi(
+      createRoute({
+        method: 'get',
+        path: '/d/{token}',
+        tags: ['Issuing'],
+        summary: 'A short link in a document text: redirects to the document link',
+        description: 'MUT-1436. Public. 302 to the signed `/v1/document-links/...` path while the link is live; an unknown, forged or expired token is 404. Additive since 1.357.0-mut1436.',
+        security: [],
+        request: { params: z.object({ token: z.string().min(20).max(120) }) },
+        responses: { 302: { description: 'To the document link' }, ...notFoundResponse },
+      }),
+      async (c) => {
+        const gone = () => new ApiError('NOT_FOUND', 'This link is no longer active', { reason: 'DOCUMENT_LINK_UNAVAILABLE' });
+        if (!send) throw gone();
+        const parts = readShortLinkToken(send.pepper, c.req.valid('param').token);
+        if (!parts || parts.expiresAt * 1000 < c.get('now')().getTime()) throw gone();
+        return c.redirect(documentLinkPath(send.pepper, parts), 302);
       },
     );
   }

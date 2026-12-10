@@ -1414,6 +1414,8 @@ export interface ReceivableRecord {
   number: string;
   version: number;
   createdAt: Date;
+  /** MUT-1443 (ADR-493): the bounced cheque this Owed was raised for; absent or null on every other receivable. */
+  bouncedChequeId?: string | null;
 }
 
 export interface PostingInput {
@@ -1926,6 +1928,8 @@ export interface CreatePaymentInput {
   statementConfirmId?: string | null;
   /** MUT-1472: the bank account it went into (rules.ts: income names a BANK account); absent or null = none. */
   paymentAccountId?: string | null;
+  /** MUT-1443 (ADR-493): method CHEQUE only: its cheque, written in the same transaction (direction RECEIVED). */
+  cheque?: NewCheque | null;
 }
 
 /**
@@ -1952,6 +1956,8 @@ export interface CaptureReceivedInput {
   statementConfirmId?: string | null;
   /** MUT-1472: the bank account it went into (rules.ts: income names a BANK account); absent or null = none. */
   paymentAccountId?: string | null;
+  /** MUT-1443 (ADR-493): method CHEQUE only: its cheque, written in the same transaction. */
+  cheque?: NewCheque | null;
 }
 
 /** The reversal reason `payments.undoCapture` records (and the route audits). */
@@ -2045,6 +2051,11 @@ export interface PaymentRepository {
    * Throws InsufficientCapacity when a receivable can no longer absorb its allocation (a race the preview token did not catch).
    */
   create(input: CreatePaymentInput, at: Date): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] }>;
+  /**
+   * MUT-1443 (ADR-493): a bundle of cheques: several payments, each with its allocations and its cheque, in one
+   * transaction, in the order given (each stamped 1 ms after the one before). All or nothing, with `create`'s throws.
+   */
+  createMany(inputs: readonly CreatePaymentInput[], at: Date): Promise<Array<{ payment: PaymentRecord; allocations: AllocationRecord[] }>>;
   getById(organizationId: string, id: string): Promise<PaymentRecord | null>;
   list(organizationId: string, filter: PaymentFilter, page: PageRequest): Promise<Page<PaymentRecord>>;
   listAllocations(organizationId: string, paymentId: string): Promise<AllocationRecord[]>;
@@ -3845,6 +3856,8 @@ export interface LedgerStore {
   expenseCategories: ExpenseCategoryRepository;
   /** MUT-1472 (ADR-482): the profile's cards and bank accounts, by their last 4 digits. Domain `expenses`. */
   paymentAccounts: PaymentAccountRepository;
+  /** MUT-1443 (ADR-493): cheques received and paid with, on their payments. Domain `payments`. */
+  cheques: ChequeRepository;
   expenseReceipts: ExpenseReceiptRepository;
   /** MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.cloud by verified senders. */
   inboundEmails: InboundEmailRepository;
@@ -6143,6 +6156,172 @@ export interface ExpenseCategoryRepository {
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpenseCategoryPatch, at: Date): Promise<UpdateResult<ExpenseCategoryRecord>>;
 }
 
+// ---- MUT-1443 (epic MUT-1401, ADR-493): cheques ----------------------------------------------------------
+
+/** Which way a cheque went: handed to the business (income), or one it paid with (a bill payment or a direct expense). */
+export type ChequeDirection = 'RECEIVED' | 'ISSUED';
+/** RECEIVED: IN_HAND → DEPOSITED → CLEARED | BOUNCED. ISSUED: ISSUED → CLEARED | RETURNED (cheques/states.ts). */
+export type ChequeState = 'IN_HAND' | 'DEPOSITED' | 'CLEARED' | 'BOUNCED' | 'ISSUED' | 'RETURNED';
+
+/** What the cheque prints, plus the photo and the reading that filled it. Checked by cheques/rules.ts. */
+export interface ChequeDetails {
+  number: string;
+  bankCode: string;
+  branch: string;
+  /** The whole account number. Customer data: never in a log, an audit row or analytics. */
+  account: string;
+  maturityOn: IsoDate;
+  drawerName: string | null;
+  payeeName: string | null;
+  imageFileId: string | null;
+  readId: string | null;
+}
+
+/** What a money write carries to record its cheque with it; direction, amount, currency and maker come from the payment. */
+export interface NewCheque extends ChequeDetails {
+  /** Its payment's date: the day it was handed over or paid with (post-dated when `maturityOn` is after it). */
+  handedOn: IsoDate;
+  /** The organization's day it was recorded (the first `stateOn`). */
+  recordedOn: IsoDate;
+  bundleId: string | null;
+}
+
+/** One cheque, 1:1 with its payment: exactly one of paymentId (RECEIVED), billPaymentId or expenseId (ISSUED). */
+export interface ChequeRecord extends ChequeDetails {
+  id: string;
+  organizationId: string;
+  direction: ChequeDirection;
+  paymentId: string | null;
+  billPaymentId: string | null;
+  expenseId: string | null;
+  /** Its payment's date (post-dated when `maturityOn` is after it). */
+  handedOn: IsoDate;
+  /** Its payment's amount and currency, always (written with it, never edited apart from it). */
+  amountMinor: bigint;
+  currency: string;
+  state: ChequeState;
+  /** The state before a bounce or a return (where the same-day undo goes back to); null otherwise. */
+  previousState: ChequeState | null;
+  /** The organization's day of the last state change. */
+  stateOn: IsoDate;
+  bundleId: string | null;
+  createdByUserId: string | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** GET /v1/cheques. `customerId` reads the RECEIVED cheques of that client's payments. */
+export interface ChequeFilter {
+  direction?: ChequeDirection;
+  /** Only the states "to clear" covers (cheques/states.ts). */
+  toClear?: boolean;
+  /** maturityOn on or before. */
+  maturityBefore?: IsoDate;
+  customerId?: string;
+  /** The cheques handed over together (POST /v1/cheque-bundles). */
+  bundleId?: string;
+}
+
+/** Keyset order of the list: maturity first, then id. */
+export interface ChequeCursor {
+  maturityOn: IsoDate;
+  id: string;
+}
+
+/** Which money a cheque rides on. */
+export type ChequeOwner = { paymentId: string } | { billPaymentId: string } | { expenseId: string };
+
+export type AttachChequeResult =
+  | { kind: 'created'; record: ChequeRecord }
+  /** The payment already has its cheque. */
+  | { kind: 'exists'; record: ChequeRecord }
+  /** No such payment in this profile, a reversed or deleted one, or one whose method isn't CHEQUE. */
+  | { kind: 'not_found' }
+  | { kind: 'not_cheque' };
+
+export type ChequePatch = Partial<ChequeDetails>;
+
+/** Bounce (RECEIVED): the payment reversed, its Owed reopened, or a new Owed raised for what it had not paid. */
+export type BounceResult =
+  | { kind: 'bounced'; record: ChequeRecord; payment: PaymentRecord; reopenedIds: string[]; owed: ReceivableRecord | null }
+  | { kind: 'stale'; record: ChequeRecord }
+  | { kind: 'not_found' };
+
+export type UndoBounceResult =
+  | { kind: 'restored'; record: ChequeRecord; payment: PaymentRecord; removedOwedId: string | null }
+  | { kind: 'stale'; record: ChequeRecord }
+  | { kind: 'not_found' };
+
+/** Return (ISSUED): a bill payment reversed (its bills reopen). A direct expense becomes a bill through make-bill (the route). */
+export type ReturnResult =
+  | { kind: 'returned'; record: ChequeRecord }
+  | { kind: 'stale'; record: ChequeRecord }
+  | { kind: 'not_found' };
+
+/** The Owed a bounce raises: its client, matter and day; the store fills the money from the payment. */
+export interface BounceOwedInput {
+  customerId: string;
+  projectId: string | null;
+  postingDate: IsoDate;
+  dueDate: IsoDate;
+  postedAt: Date;
+  createdByUserId: string;
+  requestId: string | null;
+}
+
+export interface ChequeRepository {
+  /**
+   * Records the cheque of money already written (a CHEQUE payment saved with no details: "Add cheque details"). Its
+   * amount, currency and direction come from that money, in one write; a second cheque on the same money is `exists`.
+   */
+  attach(organizationId: string, owner: ChequeOwner, cheque: NewCheque, createdByUserId: string | null, at: Date): Promise<AttachChequeResult>;
+  getById(organizationId: string, id: string): Promise<ChequeRecord | null>;
+  /** Maturity first, then id; `limit` + 1 read to know whether there is more. */
+  list(organizationId: string, filter: ChequeFilter, page: { limit: number; cursor: ChequeCursor | null }): Promise<{ items: ChequeRecord[]; nextCursor: ChequeCursor | null }>;
+  /** The cheques on these payments (income), bill payments or expenses, by their owner's id. */
+  forPayments(organizationId: string, paymentIds: readonly string[]): Promise<Map<string, ChequeRecord>>;
+  forBillPayments(organizationId: string, billPaymentIds: readonly string[]): Promise<Map<string, ChequeRecord>>;
+  forExpenses(organizationId: string, expenseIds: readonly string[]): Promise<Map<string, ChequeRecord>>;
+  /** The fields only (never money or state), on the version; the route has checked the state allows it. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: ChequePatch, at: Date): Promise<UpdateResult<ChequeRecord>>;
+  /**
+   * Deposit and clear: the state only, from one of `from` (re-checked here), on the version. `stale` when the version or
+   * the state moved meanwhile.
+   */
+  setState(organizationId: string, id: string, expectedVersion: number, from: readonly ChequeState[], to: ChequeState, stateOn: IsoDate, at: Date): Promise<UpdateResult<ChequeRecord>>;
+  /**
+   * One transaction: the RECEIVED cheque BOUNCED, its POSTED payment reversed (`CHEQUE_BOUNCED`, every live allocation
+   * released so those Owed reopen), and, when the payment had money not paying any Owed and `owed` is given, a new
+   * Owed for that much (`bouncedChequeId`). Throws StateConflict('payment', 'PAYMENT_NOT_POSTED' | 'PAYMENT_HAS_REFUND').
+   */
+  bounce(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date, owed: BounceOwedInput | null): Promise<BounceResult>;
+  /**
+   * The same day's undo, one transaction: the Owed the bounce raised is removed (StateConflict('cheque',
+   * 'OWED_ALREADY_PAID') once anything paid or credited it), the payment POSTED again with the allocations it had
+   * (InsufficientCapacity when an Owed was paid otherwise meanwhile), and the cheque back to its previous state.
+   */
+  undoBounce(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date): Promise<UndoBounceResult>;
+  /**
+   * An ISSUED cheque RETURNED. On a bill payment, one transaction with its reversal (the bills reopen, the posted
+   * expenses go); on a direct expense the state only (the route makes the expense a bill first, ADR-481).
+   */
+  markReturned(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date, reason: string): Promise<ReturnResult>;
+  /** The same day's undo of a bill payment's return: the payment POSTED again, its bills paid and its expenses back. */
+  undoReturn(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date): Promise<ReturnResult>;
+  /**
+   * MUT-1443 AC 7 (MUT-601's engine): how many RECEIVED cheques IN_HAND mature on each day up to `through`, for the
+   * phone to plan one "deposit" reminder per day under its caps. One already past its date counts on `today`. Counts only.
+   */
+  toDepositByDay(organizationId: string, today: IsoDate, through: IsoDate): Promise<Array<{ on: IsoDate; count: number }>>;
+}
+
+/** The reversal reason code a bounce writes (MUT-443's column; not a credit reason), and its reason text. */
+export const CHEQUE_BOUNCED = 'CHEQUE_BOUNCED';
+export const CHEQUE_BOUNCED_REASON = 'Cheque bounced';
+/** The bill payment reversal reason a returned cheque writes. */
+export const CHEQUE_RETURNED_REASON = 'Cheque returned';
+
 // ---- MUT-1472 (epic MUT-1402, ADR-482): a profile's payment accounts ----------------------------------------
 
 /** A card, or a bank account. */
@@ -6966,6 +7145,8 @@ export interface ProfileExportRecords {
   refunds: RefundRecord;
   /** MUT-1472 (format 31): the profile's cards and bank accounts, archived ones too, so the file's `paymentAccountId` links resolve. */
   paymentAccounts: PaymentAccountRecord;
+  /** MUT-1443 (format 34): cheques with their states, so a restored ledger keeps what is to clear and what bounced. */
+  cheques: ChequeRecord;
 }
 
 export type ProfileExportField = keyof ProfileExportRecords;
@@ -7275,6 +7456,20 @@ export interface IssuedPaymentDetails {
   method: PaymentMethod;
   reference: string | null;
   receivedOn: IsoDate;
+  /**
+   * MUT-1443 (ADR-493, §5(ב)): a cheque's details as the document prints them and the uniform file writes them
+   * (1307–1311). Present only on a CHEQUE payment line; absent on every document issued before.
+   */
+  cheque?: IssuedCheque;
+}
+
+/** MUT-1443: what a receipt prints of a cheque. */
+export interface IssuedCheque {
+  number: string;
+  bankCode: string;
+  branch: string;
+  account: string;
+  maturityOn: IsoDate;
 }
 
 /** MUT-1184: one row of the digital-document consent log. Never updated or deleted. */
@@ -7656,6 +7851,8 @@ export interface IssuingRepository {
   attachExternal(input: AttachExternalInvoiceInput, file: ExternalInvoiceFileInput | null): Promise<{ kind: 'attached'; record: ExternalInvoiceRecord } | { kind: 'exists'; record: ExternalInvoiceRecord }>;
   /** The live external invoices of these entries (one whole row per entry at most, MUT-507: or a daily total's parts). */
   liveExternal(organizationId: string, entryKind: ExternalEntryKind, entryIds: readonly string[]): Promise<ExternalInvoiceRecord[]>;
+  /** MUT-1451: the live external invoices whose document date is in `from`…`to` (inclusive), newest first, at most `limit`; the accountant's gallery of a client's income documents. */
+  listExternalBetween(organizationId: string, from: string, to: string, limit: number): Promise<ExternalInvoiceRecord[]>;
   getExternal(organizationId: string, id: string): Promise<ExternalInvoiceRecord | null>;
   /**
    * Marks it removed and its file's attachment deleted (both rows stay); null when there is no live one with that id.
@@ -8324,6 +8521,8 @@ export interface RecordBillPaymentInput {
   clientRequestKey: string | null;
   /** MUT-1472: the card or bank account it was paid from (checked by the route); absent or null = none. */
   paymentAccountId?: string | null;
+  /** MUT-1443 (ADR-493): method CHEQUE only: the cheque it was paid with, written in the same transaction (direction ISSUED). */
+  cheque?: NewCheque | null;
 }
 
 export interface BillAllocationRefusal {

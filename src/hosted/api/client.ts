@@ -1242,6 +1242,9 @@ export const api = {
   /** MUT-647: invoices issued elsewhere, attached to an Owed or a Received (404 where issuing is off). */
   externalInvoices: (profileId: string, entryKind: ExternalEntryKind, entryIds: readonly string[], signal?: AbortSignal) =>
     request<Schemas['ExternalInvoiceList']>('GET', '/v1/issuing/external-invoices', { profileId, query: { entryKind, entryIds: entryIds.join(',') }, signal }),
+  /** MUT-1451: every invoice issued elsewhere dated in `from`…`to` (inclusive), newest first. */
+  externalInvoicesBetween: (profileId: string, range: { from: string; to: string }, signal?: AbortSignal) =>
+    request<Schemas['ExternalInvoiceList']>('GET', '/v1/issuing/external-invoices', { profileId, query: range, signal }),
   /** Reads a file (number, date, total) without storing it. */
   readExternalInvoice: (profileId: string, file: Blob) => request<ExternalInvoiceReading>('POST', '/v1/issuing/external-invoices/read', { profileId, file }),
   attachExternalInvoice: (profileId: string, query: { entryKind: ExternalEntryKind; entryId: string; number: string; documentDate: string; filename: string }, file: Blob) =>

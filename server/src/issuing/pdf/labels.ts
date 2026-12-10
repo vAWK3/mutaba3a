@@ -42,6 +42,8 @@ export interface PdfLabels {
   paymentHeading: string;
   /** MUT-1607 (drafts until the Arabic copy pass): the transfer block's heading and its parts. */
   transfer: { heading: string; bank: string; branch: string; account: string; holder: string; iban: string };
+  /** MUT-1443 (§5(ב); drafts until the Arabic copy pass): a cheque's number and the date on it (bank, branch and account as `transfer`). */
+  cheque: { number: string; maturityOn: string };
   method: Record<PaymentMethod, string>;
   reference: string;
   receivedOn: string;
@@ -87,6 +89,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     totalRequested: 'סה״כ לתשלום',
     paymentHeading: 'פרטי התשלום',
     transfer: { heading: 'פרטי העברה בנקאית', bank: 'בנק', branch: 'סניף', account: 'חשבון', holder: 'שם בעל החשבון', iban: 'IBAN' },
+    cheque: { number: 'מספר שיק', maturityOn: 'תאריך פירעון' },
     method: { CASH: 'מזומן', BANK: 'העברה בנקאית', CARD: 'כרטיס אשראי', CHEQUE: 'שיק' },
     reference: 'אסמכתא',
     receivedOn: 'תאריך התשלום',
@@ -129,6 +132,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     totalRequested: 'المبلغ المطلوب',
     paymentHeading: 'تفاصيل الدفع',
     transfer: { heading: 'بيانات التحويل البنكي', bank: 'البنك', branch: 'الفرع', account: 'رقم الحساب', holder: 'اسم صاحب الحساب', iban: 'IBAN' },
+    cheque: { number: 'رقم الشيك', maturityOn: 'تاريخ الاستحقاق' },
     method: { CASH: 'نقدًا', BANK: 'تحويل بنكي', CARD: 'بطاقة ائتمان', CHEQUE: 'شيك' },
     reference: 'المرجع',
     receivedOn: 'تاريخ الدفع',
@@ -171,6 +175,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     totalRequested: 'Total requested',
     paymentHeading: 'Payment',
     transfer: { heading: 'Transfer details', bank: 'Bank', branch: 'Branch', account: 'Account', holder: 'Account holder', iban: 'IBAN' },
+    cheque: { number: 'Cheque no.', maturityOn: 'Cheque date' },
     method: { CASH: 'Cash', BANK: 'Bank transfer', CARD: 'Credit card', CHEQUE: 'Cheque' },
     reference: 'Reference',
     receivedOn: 'Received on',

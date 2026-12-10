@@ -152,6 +152,16 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   const payment: LabelValue[] = doc.paymentDetails
     ? [
         { label: l.paymentHeading, value: l.method[doc.paymentDetails.method] },
+        // MUT-1443 (§5(ב)): a cheque's number, bank, branch, account and the date on it.
+        ...(doc.paymentDetails.cheque
+          ? [
+              { label: l.cheque.number, value: doc.paymentDetails.cheque.number },
+              { label: l.transfer.bank, value: doc.paymentDetails.cheque.bankCode },
+              { label: l.transfer.branch, value: doc.paymentDetails.cheque.branch },
+              { label: l.transfer.account, value: doc.paymentDetails.cheque.account },
+              { label: l.cheque.maturityOn, value: formatDate(doc.paymentDetails.cheque.maturityOn) },
+            ]
+          : []),
         ...(doc.paymentDetails.reference ? [{ label: l.reference, value: doc.paymentDetails.reference }] : []),
         { label: l.receivedOn, value: formatDate(doc.paymentDetails.receivedOn) },
       ]

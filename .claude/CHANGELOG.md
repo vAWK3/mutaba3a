@@ -11,6 +11,46 @@
 - Icons: none added. The set has no camera, statement or cheque icon, so those slots stay out (needs camera, statement and cheque icons from Claude Design).
 - QA: `qa/features/portal/review.yaml` (drawer-walk, route-strip, home-dot, income-invoices-redirect), `qa/specs/portal/review.spec.ts` over `qa/support/reviewApi.ts` (written, not yet run). Tests: `ReviewDrawer.test.tsx`, `reviewRows.test.ts`.
 - Not in this branch: the drawer's Remove button, copying the three icons, moving the copies drawer to the profile chip and deleting `InvoicesPage`, the Expenses door and Home lane merge, `portal.review.*` scenarios 1-19 beyond the four above.
+## 2026-12-10 — Client books: gallery of a client's documents (MUT-1451, epic MUT-1400, API 1.359.0-mut1451, contract 2.83.0)
+**Why:** an accountant checks a client's documents card by card (Basel picked A, 2026-12-09).
+- Server: `GET /v1/issuing/external-invoices` also answers `from`/`to` (no ids): every live invoice issued elsewhere dated in the range, newest first, at most 500 (`issuing.listExternalBetween` in ports, memory and Prisma; store guard `read: issuing`). The only list there was by entry ids. Same route, same scope, accountant-readable as before. No migration, no local format change.
+- Portal: `ClientBookPage` Table / Gallery control (`?layout=gallery`), `ClientDocumentsGallery` (All / Income / Expenses = the table's `kind`, count line, 48 a page), `ClientDocumentPreview` (drawer, `?doc=kind:id`, ‹ › and arrow keys mirrored in RTL, touch swipe, flick down closes, download-only tile for files that can't be drawn), `clientDocumentsRules.ts` (merge by date with the safe-prefix rule, tested), `useClientDocuments` (receipts paged: invoice-dated and no-invoice-date sources; issued and elsewhere read whole). `ReceiptCard` gains `onOpen`.
+- Events (contract 2.83.0): `client_documents_opened {layout}`, `client_document_previewed {kind}`, `client_documents_filtered {kind}`.
+- QA: five features `client-books.documents-*` and specs written (stub routes in `qa/support/clientBooksApi.ts`), not recorded. ar/he strings are drafts for the copy pass.
+- Not done: 1:1 finger-following drag and slide animation in the preview (a threshold swipe instead); issued documents' PDF thumbnails (tiles only, as planned).
+## 2026-12-10 — Language control on the first screens, portal (MUT-1626, epic MUT-1404, ADR-494)
+**Why:** a person in the wrong language must be able to switch before signing in; overrides MUT-682 D2 (phone part in mutaba3a-flutter).
+- `LanguageControl` (`source: first_run`) replaces `LanguageSwitch` in a `<header>` on `AuthLayout`, WelcomePage, TwoPanelLayout, ShareLinkView, TermsUpdatePage, AccountClosingPage and SoloTrialStep; `LanguageSwitch` and `.hp-lang` removed.
+- `HostedLanguageProvider.adoptAccountLocale`: a choice made before sign-in sets the account's locale when it differs (ADR-376 section 8).
+- `portalSignIn` axe known list emptied (closes MUT-941). ADR-494; MUT-682 ux D2 marked overridden.
+- Tests: `AuthLayout.test.tsx`, `HostedLanguageProvider.test.tsx`, `Brand.test.tsx`. QA: `signin-language-header` (manual). The usability check with 3 to 5 people stays manual (MUT-1626 AC9).
+## 2026-12-10 — Portal Settings: one list behind the You island, language first (MUT-1577, epic MUT-1404, contract 2.80.0)
+**Why:** a watched user could not find how to leave Arabic (3 clicks, behind the word "App"). Basel picked A (2026-12-09). The ADR (next free number, overriding MUT-682 D2) is written with MUT-1626.
+- Routes: `/p/:id/settings[/<group>]` and `/settings[/<group>]` (`SETTINGS_GROUPS`, `settingsPath`, `legacyYouRedirect`, `isSettingsPath` in `youRoutes.ts`); every old `/you/<part>` path replaces to its group with the search kept; `youPath` now returns Settings addresses. The island opens Settings (name Settings) and the chip stays hidden there.
+- `pages/settings/`: `SettingsPage` (list: person, Language, Get started, groups, Help, Sign out or close; pane beside it at 760 px and up, own route with a back link below), `SettingsPanes` (security, plan, privacy, ways, about), `settingsRows.ts` (each person setting once). `pages/you/YouPage|YouAccount|YouApp` removed.
+- `LanguageControl` (Brand.tsx): globe and endonyms, radiogroup, roving tabindex, arrows follow the visual direction, 200 ms cross-fade (instant under reduced motion); exported for MUT-1626 (`source: first_run`).
+- (i) (MUT-1578 `InfoToggleHint`) on Share usage counts, Read receipts with AI, Tips and Quiet days. `privacy.svg` ported to the portal icon set. The Notifications row has no icon until Claude Design's bell arrives.
+- Events: `language_changed` gains `from`, `source` and the phone; `settings_opened`, `setting_info_opened`; 2.74.0 pinned.
+- QA: `qa/features/portal/settings.yaml` and `settings.spec.ts` written, not recorded; `qa/support/you.ts` remapped to Settings; MUT-897 had no axe entry to remove. Old you.spec flows that click rows by their old tab (Billing, Your data under Account) need QA to remap their group.
+- ar/he strings are drafts for the copy pass.
+## 2026-12-10 — Cheques received and paid with: one model, states, bounce, bundles, issuing, D120 (MUT-1443, epic MUT-1401, ADR-493, flag CHEQUES)
+**Why:** a cheque is recorded when handed over (§19א), its receipt carries its details (§5(ב)), and a bounced cheque makes the money owed again, visibly.
+- Migration `20261210000000_mut1443_cheques` (additive: enums `ChequeDirection`, `ChequeState`, table `cheques` with owner/state/digit CHECKs, `receivables.bouncedChequeId`).
+- `server/src/cheques/` (`rules.ts`, `states.ts`, `service.ts`), `routes/cheques.ts` (list, one, attach, PATCH, deposit/clear/bounce/undo-bounce/return/undo-return, bundles); `ChequeRepository` in both stores; `payments.createMany`; `cheque` on income, settle, lump-sum settle, payments, bill payments and expenses; payments, bill payments and an expense embed their cheque.
+- Issuing: `payment.cheque` makes CHEQUE issuable; `paymentDetails.cheque` on the document; the PDF cheque line; D120 1307–1311.
+- Reminder feed `period-status.cheques.toDeposit` and reminder kind `cheques`.
+- Flag `CHEQUES` (Terraform `cheques`), `cheques` in /v1/me features; local format 34; records file and hosted export; purge; store guard; contract 2.79.0 (four events). API 1.353.0-mut1443.
+- Tests: `routes-cheques.test.ts`, `routes-issuing-cheque.test.ts`, `cheques/__tests__/states.test.ts`, store contract (memory + Postgres), export parity, D120 fields, local mode (`src/hosted/local/__tests__/cheques.test.ts`), fingerprint, route inventories.
+## 2026-12-10 — Send an issued document by SMS (server, MUT-1436, epic MUT-1400, API 1.357.0, contract 2.80.0, ADR-493, flag DOCUMENT_SMS)
+**Why:** the same send as email, to a customer's mobile; metered because texts cost per message.
+- `POST /v1/issued-documents/{id}/send` with `channel: SMS`: mobile check, consent, copy and delivery row as email; text with a `/d/<token>` short link (`GET /d/{token}` redirects to the signed link); `deliveryOf` reports channel SMS.
+- `server/src/sms/` (port, `http`/`log`/`memory` transports, delivery-receipt verification), `POST /v1/sms/dlr`, `server/src/issuing/sms-text.ts` (text, segments, short token).
+- Usage kind `DOCUMENT_SENT_SMS`, meter `DOC_SMS`, plan limit `documentSmsPerMonth` (Starter 0, Solo 0, Business 50, Firm 200), `PLAN_LIMIT` limit `documentSms`.
+- Config `DOCUMENT_SMS`, `SMS_PROVIDER`, `SMS_PROVIDER_URL`, `SMS_PROVIDER_API_KEY`, `SMS_DLR_SECRET`, `SMS_SENDER_ID`; Terraform `document_sms`, `sms_provider_url`, `sms.tf` (secrets). Also repairs the broken `document_send` variable and env block in `main.tf`/`variables.tf` left by an earlier merge.
+- Not here: portal and phone channel pickers (MUT-1411 / MUT-1439 follow-ups), the provider account, sender id registration, the `/d/*` route to the API (before-release.md). No migration.
+- Tests: `routes-issuing-sms.test.ts`, `sms/__tests__/http.test.ts`; fixtures of the plan limits.
+
+## 2026-12-10 — Business customers: kind, contact name, Attn on documents, offer to email after issuing (server, MUT-1621, epic MUT-1400, API 1.353.0, contract 2.74.0, ADR-492)
 
 ## 2026-12-10 — Books check covers expenses: R10, R11, R12 (MUT-1422, epic MUT-1402)
 **Why:** what a person skipped or left open should come back: "How was it paid? · Later", a bill past its due date, a paid bill with no קבלה.
