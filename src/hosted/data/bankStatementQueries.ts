@@ -209,6 +209,10 @@ export function useWaiveReceipt(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ expenseId, waived }: { expenseId: string; waived: boolean }) => api.setReceiptWaived(profileId, expenseId, waived),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: needsReceiptKey(profileId) }),
+    // MUT-1652: the mark also moves the row into (or out of) the Without receipt bucket, which keys under the expenses.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: needsReceiptKey(profileId) });
+      invalidateExpenses(queryClient, profileId);
+    },
   });
 }

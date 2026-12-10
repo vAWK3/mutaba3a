@@ -168,7 +168,7 @@ export interface ScheduleCompositionInput {
  * specs parsed in the currency, split at the given rate, and each line's due date if it posted today.
  */
 export function composeSchedule(input: ScheduleCompositionInput): { items: ScheduledInstallment[]; totals: ScheduleTotals; dueDates: IsoDate[] } {
-  const specs = toInstallmentSpecs(input.installments, input.currency);
+  const specs = toInstallmentSpecs(input.installments, input.currency, input.today);
   // A contingency agreement with no upfront schedules nothing; every other empty list is NO_INSTALLMENTS from the schedule.
   const noUpfront = input.contingency && input.amountMinor === 0n && specs.length === 0;
   const { items, totals } = noUpfront ? { items: [], totals: NO_TOTALS } : scheduleOrThrow({ amountMinor: input.amountMinor, pricingBasis: input.pricingBasis, defaultTreatment: input.defaultTreatment, rateBasisPoints: input.rateBasisPoints, installments: specs });

@@ -123,6 +123,17 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
 - **Rows with their own actions:** the row's name and meta come first. Then come text buttons (`.hp-link-button`, danger ones with `.hp-danger`), always visible and at least 44px tall, never only on hover. They wrap under the meta line at 375 px. Recipes: `.hp-passkey-row` (`PasskeysDrawer.tsx`), `.hp-profile-row` (`ProfilesManageDrawer.tsx`, `ProfileOwnersSection.tsx`). Reuse one of these before making a third.
 - **Names in a row:** `dir="auto"`, one line with an ellipsis where the row is a choice (`.hp-profile-row-name`), wrapping anywhere where it's the subject (`.hp-passkey-name`).
 
+### Bucket rows (MUT-1652, MUT-1650 option A)
+
+- **What:** a document-first list (Expenses on a business profile, Income › Documents) shows documented money only. What has no document and was marked so (No receipt, Not for invoice) is one **bucket row**, the list's last, for the same period: `BucketRow` (`src/hosted/components/documentFirst/`).
+- **Look:** like the list's own rows. An empty thumbnail with a dashed `--border-strong` edge and the receipt (or tax invoice) icon in `--muted`; the name (`«بلا إيصال»` / Without receipt / `«ללא קבלה»`, or Without document) in 600 weight; the count as a `--text-label` `--muted` line; the totals stacked one per currency at the inline end (ADR-004: never summed, never converted); a › that mirrors in RTL. On `--surface` with a `--border` box, at least 56 px tall, hover `--surface-hover`.
+- **Hidden** when the bucket is empty, on a personal profile, and wherever the server does not offer it (404/403).
+- **Opens a drawer from a URL key** (`?withoutReceipt=1`, `?withoutDocument=1`), never a page: `BucketDrawer`. A currency switch (`SegmentedTabs`, codes) only with more than one currency; the chosen currency's total in `--text-title` with its count; By category as `CategoryBars` with % (expenses only); then the rows (`BucketItem`) with their text buttons always visible: Attach receipt / Needs a receipt, or Attach invoice / Needs a document.
+- **Month action:** Needs receipt's month heading carries a text button, No receipt for this month (`.hp-needs-month-head`), with one Undo toast for the whole month.
+- **Desk:** an accountant sees the same totals and `CategoryBars` in the client book's side (`ClientWithoutReceipt`), never the rows (ADR-258).
+- **Marked Owed / Received:** a neutral `Badge` «بلا مستند» / No document / «ללא מסמך» with Needs a document beside it (`NotForInvoiceAction`).
+- **Home never shows a bucket's money.**
+
 ### The "or" divider
 
 - **Divider:** `.hp-divider` (`src/hosted/hosted.css`, MUT-115 DR1). A `--text-label` word between two `--border` rules, in `--muted`. Its only use today is between the password form and "Sign in with a passkey" (`src/hosted/pages/auth/SignInPage.tsx`). It isn't rendered when the second way in isn't offered (no passkey support).

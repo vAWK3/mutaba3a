@@ -519,3 +519,51 @@ features:
     expect:
       - The expense is created without paidWith
 
+  - id: document-first
+    title: On a business profile the Expenses list shows only expenses with their receipt or bill; one without shows only in Needs receipt (MUT-1652, MUT-1650 D1/D5)
+    tier: secondary
+    tickets: [MUT-1652]
+    paths:
+      - src/hosted/data/documentFirst.ts
+      - src/hosted/data/documentFirstQueries.ts
+    steps:
+      - On a business profile, record one expense with a receipt and one without
+      - Open Expenses › Receipts, then Needs receipt
+      - Switch to a personal profile and open Expenses
+    expect:
+      - GET /v1/expenses is asked with receipt=with and lists only the expense with the receipt
+      - The expense without a receipt is listed under Needs receipt only
+      - The personal profile lists every expense, with no Without receipt row
+  - id: no-receipt-month
+    title: No receipt for this month marks the whole month; its rows leave Needs receipt, the Without receipt row shows their total per currency, and Undo puts them back (MUT-1652, D6/D7)
+    tier: secondary
+    tickets: [MUT-1652]
+    paths:
+      - src/hosted/pages/statements/NeedsReceiptPage.tsx
+      - src/hosted/analytics/documentFirst.ts
+    steps:
+      - Open Expenses › Needs receipt with two November expenses
+      - Choose No receipt for this month on November
+      - Open Expenses › Receipts, then go back and choose Undo on the toast
+    expect:
+      - POST /v1/expenses/needs-receipt/waive-month gets month 2026-11 and the toast says 2 marked No receipt
+      - The Without receipt row is the list's last row, with the count and one total per currency
+      - Undo posts the ids to /v1/expenses/needs-receipt/unwaive and the rows are back in Needs receipt
+  - id: without-receipt-drawer
+    title: The Without receipt row opens its drawer; categories with %, then the expenses; Needs a receipt sends one back to Needs receipt (MUT-1652, D8)
+    tier: secondary
+    tickets: [MUT-1652]
+    paths:
+      - src/hosted/components/documentFirst/BucketRow.tsx
+      - src/hosted/components/documentFirst/BucketDrawer.tsx
+      - src/hosted/components/documentFirst/WithoutReceipt.tsx
+      - src/hosted/components/documentFirst/documentFirst.css
+    steps:
+      - With expenses marked No receipt in ILS and USD, open Expenses › Receipts
+      - Open the Without receipt row
+      - Switch to USD, then back to ILS
+      - Choose Needs a receipt on one expense
+    expect:
+      - The drawer opens at ?withoutReceipt=1 with a currency switch, the big total and count
+      - By category shows ranked bars with %, uncategorised last
+      - Needs a receipt posts its id to /v1/expenses/needs-receipt/unwaive and the expense is back in Needs receipt

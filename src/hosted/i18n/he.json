@@ -13,6 +13,50 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "documentFirst": {
+      "withoutReceipt": "ללא קבלה",
+      "withoutDocument": "ללא מסמך",
+      "expensesCount": {
+        "one": "הוצאה אחת",
+        "two": "{count} הוצאות",
+        "other": "{count} הוצאות"
+      },
+      "paymentsCount": {
+        "one": "תשלום אחד",
+        "two": "{count} תשלומים",
+        "other": "{count} תשלומים"
+      },
+      "currency": "מטבע",
+      "byCategory": "לפי קטגוריה",
+      "expenses": "הוצאות",
+      "payments": "תשלומים",
+      "noCategory": "ללא קטגוריה",
+      "attachReceipt": "צירוף קבלה",
+      "needsReceipt": "חסרה קבלה",
+      "attachInvoice": "צירוף חשבונית",
+      "needsDocument": "חסר מסמך",
+      "noDocument": "ללא מסמך",
+      "monthNoReceipt": "כל החודש ללא קבלה",
+      "monthMarked": {
+        "one": "{count} סומנה ללא קבלה",
+        "two": "{count} סומנו ללא קבלה",
+        "other": "{count} סומנו ללא קבלה"
+      },
+      "undo": "ביטול",
+      "backInNeeds": "חזרה לחסרה קבלה",
+      "failed": "השמירה נכשלה. נסו שוב.",
+      "showMore": "עוד",
+      "ways": {
+        "label": "דרכים לצירוף",
+        "scan": "סריקה",
+        "photo": "תמונה",
+        "file": "קובץ או PDF",
+        "email": "העברה במייל"
+      },
+      "emptyAttach": "עוד לא צורף דבר",
+      "nothingToAttach": "אין מה לצרף",
+      "deskNeeds": "חסרה קבלה · {count}"
+    },
     "settings": {
       "title": "הגדרות",
       "language": "שפה",
@@ -6945,6 +6989,7 @@
         "invoicesCount": "חשבוניות · {count}",
         "received": "התקבל",
         "toIssue": "להפקה",
+        "toAttach": "לצירוף",
         "documents": "מסמכים"
       },
       "view": {
