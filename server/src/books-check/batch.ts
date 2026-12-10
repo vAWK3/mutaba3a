@@ -16,7 +16,7 @@ export const BATCH_SWEEP_LIMIT = 50;
 
 export interface BooksCheckBatchDeps extends BooksCheckRunDeps {
   /** The store beneath the guard: the reader, the job and the sweep act for no principal. */
-  store: Pick<LedgerStore, 'booksCheck' | 'organizations' | 'expenseReceipts' | 'fxDaily'>;
+  store: Pick<LedgerStore, 'booksCheck' | 'organizations' | 'expenseReceipts' | 'expenses' | 'fxDaily'>;
   /** Asks for the job (`<runId>-0` in Cloud Tasks); an inline dispatcher locally. */
   dispatcher: ReadDispatcher;
 }

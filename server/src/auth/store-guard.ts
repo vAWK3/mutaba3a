@@ -453,6 +453,14 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1135: Needs receipt reads like the list; "No receipt" is a write (an accountant reads, never marks).
     needsReceipt: { read: 'expenses' },
     needsReceiptCounts: { read: 'expenses' },
+    // MUT-1651 (ADR-497): ids for Books check R4, the desk's per-client count, and the Without receipt bucket's totals (no rows) read like the counts; the month waive and the undo are writes (an accountant reads, never marks).
+    needsReceiptIds: { read: 'expenses' },
+    needsReceiptTotals: { read: 'expenses' },
+    withoutReceiptSummaries: { read: 'expenses' },
+    // The bucket's ROWS are expenses with no receipt: classified as a read, refused for an accountant below (ACCOUNTANT_REFUSED_READS, ADR-258).
+    withoutReceiptItems: { read: 'expenses' },
+    waiveNeedsReceiptMonth: { write: 'expenses' },
+    unwaiveReceipts: { write: 'expenses' },
     setReceiptWaived: { write: 'expenses' },
     // MUT-1468: how it was paid, a change of the expense (outside the month close; the route decides).
     setPaidWith: { write: 'expenses' },
@@ -1417,8 +1425,22 @@ export const PROFILE_FEED_READS: ReadonlySet<string> = new Set(['entries.list', 
  */
 export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_FEED_READS, 'features.activeFor', 'billing.factsFor', 'billing.ownedBusinessesOf']);
 
+/**
+ * MUT-1651 (ADR-258, D10): reads that return expense ROWS with no receipt behind them. An accountant never gets them:
+ * the desk sees only totals per currency and category (`withoutReceiptSummaries`) and a count (`needsReceiptTotals`).
+ */
+export const ACCOUNTANT_REFUSED_READS: ReadonlySet<string> = new Set(['expenses.withoutReceiptItems']);
+
 export function accountantStoreGuard(): StoreGuard {
-  return { ...readOnlyStoreGuard(ACCOUNTANT_EXTRA_READS, accountantReadOnly), narrow: accountantExpenseView };
+  const base = readOnlyStoreGuard(ACCOUNTANT_EXTRA_READS, accountantReadOnly);
+  return {
+    ...base,
+    assertCanCall(repo, method) {
+      if (ACCOUNTANT_REFUSED_READS.has(`${repo}.${method}`)) throw accountantReadOnly();
+      base.assertCanCall(repo, method);
+    },
+    narrow: accountantExpenseView,
+  };
 }
 
 /**

@@ -70,7 +70,7 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const covered = new Set<string>([...copies.copyIds, ...grouped, ...r5.flatMap((f) => f.refs.receiptIds)]);
   const r3 = r3Findings(receipts, covered);
   const candidateIds = new Set(results.flatMap((r) => r.candidates.map((c) => c.expenseId)));
-  const r4 = snapshot.business ? r4Findings(expenses, snapshot.today, candidateIds) : [];
+  const r4 = snapshot.business ? r4Findings(expenses, snapshot.needsReceiptIds, candidateIds) : [];
   const r6 = r6Findings(expenses);
   const r7 = r7Findings(expenses, receiptById, vendorById, snapshot.business);
   const r9 = r9Findings(snapshot);

@@ -31,6 +31,7 @@ import { MemorySecurity } from './memory-security.js';
 import { paymentFactsOf } from '../partners/facts.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import { cantClaimCount } from '../accountants/desk-counts.js';
+import { withoutReceiptSummariesOf, type WithoutReceiptGroup } from '../expenses/without-receipt.js';
 import type { PlanLimitRow } from '../billing/plan-limits.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import { randomUUID } from 'node:crypto';
@@ -270,6 +271,8 @@ import type {
   ResolveVendorInput,
   VendorSuggestion,
   ExpenseRepository,
+  NeedsReceiptFilter,
+  WithoutReceiptFilter,
   UpdateExpenseCategoryPatch,
   UpdateConversionPatch,
   UpdateExpensePatch,
@@ -353,7 +356,7 @@ import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameK
 import { todayIn, type IsoDate } from '../dates.js';
 import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf, moneyDateOf } from '../entries/merge.js';
 import { allocationStateOf } from '../payments/allocation-state.js';
-import { issuesElsewhereWrite, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
+import { isBusinessProfile, issuesElsewhereWrite, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -5836,18 +5839,12 @@ export class MemoryLedgerStore implements LedgerStore {
       const e = this.exps.get(id);
       return e && e.organizationId === organizationId && !e.deletedAt && (!options?.withReceipt || this.hasReadyReceipt(e.id)) && ownsRow(e, options) ? { ...e } : null;
     },
-    needsReceipt: async (organizationId, page, rule, filter) => {
-      const monthOf = (e: ExpenseRecord) => (e.statementConfirmId ? (this.statementConfirmMap.get(e.statementConfirmId)?.statementMonth ?? '') : e.occurredOn.slice(0, 7));
-      const since = rule?.directSince ?? null;
-      // MUT-1448 (ADR-480): a statement's, a bill payment's, or a direct expense entered since the switch.
-      const expected = (e: ExpenseRecord) => Boolean(e.statementConfirmId) || Boolean(e.billPaymentId) || (since !== null && e.createdAt.getTime() >= since.getTime());
+    needsReceipt: async (organizationId, page, filter) => {
       const key = (month: string, occurredOn: string, id: string) => [month, occurredOn, id] as const;
       const before = (a: readonly string[], b: readonly string[]) => (a[0] !== b[0] ? a[0]! < b[0]! : a[1] !== b[1] ? a[1]! < b[1]! : a[2]! < b[2]!);
       const c = page.cursor;
-      const rows = [...this.exps.values()]
-        .filter((e) => e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' && expected(e) && !this.hasProofReceipt(e.id))
-        .filter((e) => (!filter?.vendorId || e.vendorId === filter.vendorId) && (!filter?.from || e.occurredOn >= filter.from) && (!filter?.to || e.occurredOn <= filter.to))
-        .map((e) => ({ expense: e, statementMonth: monthOf(e) }))
+      const rows = this.needsReceiptRows(organizationId, filter)
+        .map((e) => ({ expense: e, statementMonth: this.needsReceiptMonthOf(e) }))
         .filter((x) => !c || before(key(x.statementMonth, x.expense.occurredOn, x.expense.id), key(c.statementMonth, c.occurredOn, c.id)))
         .sort((a, b) => (before(key(a.statementMonth, a.expense.occurredOn, a.expense.id), key(b.statementMonth, b.expense.occurredOn, b.expense.id)) ? 1 : -1))
         .slice(0, page.limit + 1);
@@ -5855,16 +5852,54 @@ export class MemoryLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { statementMonth: last.statementMonth, occurredOn: last.expense.occurredOn, id: last.expense.id } : null };
     },
-    needsReceiptCounts: async (organizationId, rule) => {
-      const since = rule?.directSince ?? null;
-      return tallyByCurrency(
-        [...this.exps.values()].filter(
-          (e) =>
-            e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' &&
-            (Boolean(e.statementConfirmId) || Boolean(e.billPaymentId) || (since !== null && e.createdAt.getTime() >= since.getTime())) &&
-            !this.hasProofReceipt(e.id),
-        ),
-      );
+    needsReceiptCounts: async (organizationId) => tallyByCurrency(this.needsReceiptRows(organizationId)),
+    needsReceiptIds: async (organizationId, filter) =>
+      this.needsReceiptRows(organizationId, filter)
+        .sort((a, b) => (a.occurredOn !== b.occurredOn ? (a.occurredOn < b.occurredOn ? 1 : -1) : a.id < b.id ? 1 : -1))
+        .map((e) => e.id),
+    needsReceiptTotals: async (organizationIds) => {
+      const out = new Map<string, number>();
+      for (const organizationId of organizationIds) {
+        const n = this.needsReceiptRows(organizationId).length;
+        if (n > 0) out.set(organizationId, n);
+      }
+      return out;
+    },
+    waiveNeedsReceiptMonth: async (organizationId, month, at) => {
+      const rows = this.needsReceiptRows(organizationId).filter((e) => this.needsReceiptMonthOf(e) === month);
+      for (const e of rows) Object.assign(e, { receiptWaived: true, version: e.version + 1, updatedAt: at });
+      return rows.map((e) => e.id).sort();
+    },
+    unwaiveReceipts: async (organizationId, ids, at) => {
+      const changed: string[] = [];
+      for (const id of new Set(ids)) {
+        const e = this.exps.get(id);
+        if (!e || e.organizationId !== organizationId || e.deletedAt || !e.receiptWaived) continue;
+        Object.assign(e, { receiptWaived: false, version: e.version + 1, updatedAt: at });
+        changed.push(id);
+      }
+      return changed.sort();
+    },
+    withoutReceiptSummaries: async (organizationIds, filter) => {
+      const groups = new Map<string, WithoutReceiptGroup>();
+      for (const organizationId of organizationIds) {
+        for (const e of this.withoutReceiptRows(organizationId, filter)) {
+          const k = `${organizationId}|${e.currency}|${e.categoryId ?? ''}`;
+          const g = groups.get(k) ?? { organizationId, currency: e.currency, categoryId: e.categoryId, totalMinor: 0n, count: 0 };
+          groups.set(k, { ...g, totalMinor: g.totalMinor + e.amountMinor, count: g.count + 1 });
+        }
+      }
+      return withoutReceiptSummariesOf([...groups.values()]);
+    },
+    withoutReceiptItems: async (organizationId, page, filter) => {
+      const c = page.cursor;
+      const rows = this.withoutReceiptRows(organizationId, filter)
+        .filter((e) => !c || e.occurredOn < c.occurredOn || (e.occurredOn === c.occurredOn && e.id < c.id))
+        .sort((a, b) => (a.occurredOn !== b.occurredOn ? (a.occurredOn < b.occurredOn ? 1 : -1) : a.id < b.id ? 1 : -1))
+        .slice(0, page.limit + 1);
+      const items = rows.slice(0, page.limit).map((e) => ({ ...e }));
+      const last = items[items.length - 1];
+      return { items, nextCursor: rows.length > page.limit && last ? { occurredOn: last.occurredOn, id: last.id } : null };
     },
     setReceiptWaived: async (organizationId, id, waived, at) => {
       const e = this.exps.get(id);
@@ -8653,6 +8688,31 @@ export class MemoryLedgerStore implements LedgerStore {
     const owed = [...this.recs.values()].filter((r) => r.organizationId === w.organizationId && !r.deletedAt && after(r.postingDate)).length;
     const direct = [...this.pays.values()].filter((p) => p.organizationId === w.organizationId && p.status === 'POSTED' && p.reversalReason !== CAPTURE_UNDO_REASON && after(p.receivedOn) && !settling.has(p.id)).length;
     return { invoices: owed + direct, receipts: receipted.length, cantClaim: cantClaimCount(receipted, w.firm) };
+  }
+
+  /** MUT-1651: `needsReceiptWhere` (prisma.ts) in memory: a business profile's live, not rejected, not marked, proof-less expenses. The one rule body of the memory store. */
+  private needsReceiptRows(organizationId: string, filter?: NeedsReceiptFilter): ExpenseRecord[] {
+    const org = this.orgs.get(organizationId);
+    if (!org || !isBusinessProfile(org)) return [];
+    return [...this.exps.values()].filter(
+      (e) =>
+        e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' && !this.hasProofReceipt(e.id) &&
+        (!filter?.vendorId || e.vendorId === filter.vendorId) && (!filter?.from || e.occurredOn >= filter.from) && (!filter?.to || e.occurredOn <= filter.to),
+    );
+  }
+
+  /** The month a Needs receipt row lists under: its statement's, else that of its own date. */
+  private needsReceiptMonthOf(e: ExpenseRecord): string {
+    return e.statementConfirmId ? (this.statementConfirmMap.get(e.statementConfirmId)?.statementMonth ?? '') : e.occurredOn.slice(0, 7);
+  }
+
+  /** MUT-1651: `withoutReceiptWhere` (prisma.ts) in memory. */
+  private withoutReceiptRows(organizationId: string, filter?: WithoutReceiptFilter): ExpenseRecord[] {
+    const org = this.orgs.get(organizationId);
+    if (!org || !isBusinessProfile(org)) return [];
+    return [...this.exps.values()].filter(
+      (e) => e.organizationId === organizationId && !e.deletedAt && e.receiptWaived === true && e.approval !== 'REJECTED' && !this.hasProofReceipt(e.id) && (!filter?.from || e.occurredOn >= filter.from) && (!filter?.to || e.occurredOn <= filter.to),
+    );
   }
 
   /** ExpenseFilter `withReceipt` (Prisma: `receipts: { some: READY_RECEIPT }`): a READY receipt on the expense, not deleted. */

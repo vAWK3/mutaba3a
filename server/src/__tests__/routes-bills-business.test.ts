@@ -24,8 +24,6 @@ const json = (body: unknown, headers: Record<string, string> = {}, method = 'POS
 const idem = () => ({ 'idempotency-key': `biz-bill-${++seq}-${Math.random().toString(36).slice(2, 8)}` });
 const keyOf = (url: string) => new URL(url).pathname.replace(/^\/+/, '').replace(/^upload\//, '');
 const FILE = { filename: 'kabala.pdf', mimeType: 'application/pdf', sizeBytes: 2048 };
-/** The instant Needs receipt starts listing direct expenses (NEEDS_RECEIPT_SINCE). */
-const SINCE = new Date('2026-12-01T00:00:00Z');
 
 async function setup() {
   const store = new MemoryLedgerStore();
@@ -43,7 +41,6 @@ async function setup() {
     attachmentUrlTtlSeconds: 600,
     receiptUploadLimiter: new SlidingWindowRateLimiter(1_000),
     receiptsLibrary: true,
-    needsReceiptSince: SINCE,
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 60 * 24 * 400, absoluteHours: 24 * 400, secureCookie: true, trustedProxyHops: 1 },
   });
   const email = `biz-bills${++seq}@studio.ps`;
@@ -192,15 +189,14 @@ describe('MUT-1448: paying a bill asks for its receipt (קבלה)', () => {
 });
 
 describe('MUT-1448: Needs receipt widens without flooding', () => {
-  it('a direct expense entered before NEEDS_RECEIPT_SINCE never lists; one entered after does, under the month of its date', async () => {
+  it('MUT-1651 (ADR-497, D3): a direct expense lists whenever it was entered, under the month of its date: there is no start date', async () => {
     const { app, as, clock, directExpense } = await setup();
-    const old = await directExpense('Coffee before the switch');
+    const old = await directExpense('Coffee entered long ago');
     clock.now = new Date('2026-12-02T09:00:00Z');
-    const fresh = await directExpense('Taxi after the switch');
+    const fresh = await directExpense('Taxi entered lately');
     const page = await read(await app.request('/v1/expenses/needs-receipt', { headers: as }));
     const ids = (page.groups as Loose[]).flatMap((g) => g.items.map((e: Loose) => e.id));
-    expect(ids).toEqual([fresh]);
-    expect(ids).not.toContain(old);
+    expect(ids.sort()).toEqual([old, fresh].sort());
     expect(page.groups[0].statementMonth).toBe('2026-11');
   });
 
