@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, type Customer, type UpdateCustomerRequest } from '../api/client';
+import { ApiError, api, type CreateCustomerRequest, type Customer, type UpdateCustomerRequest } from '../api/client';
 import { profileKey } from '../session/me';
 import { useAttemptKey } from './attemptKey';
 
@@ -15,8 +15,9 @@ export function useCreateCustomer(profileId: string) {
   const queryClient = useQueryClient();
   const attempt = useAttemptKey();
   return useMutation({
-    mutationFn: (name: string): Promise<Customer> => {
-      const body = { name };
+    // A name alone (the picker's Add «name»), or the whole form (MUT-1582: kind, contact, number, email, phone, address).
+    mutationFn: (input: string | CreateCustomerRequest): Promise<Customer> => {
+      const body: CreateCustomerRequest = typeof input === 'string' ? { name: input } : input;
       return api.createCustomer(profileId, body, attempt.keyFor(body));
     },
     onSuccess: () => {

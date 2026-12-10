@@ -2196,6 +2196,14 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 /* MUT-1411: the Send drawer's consent box. */
 .hp-send-form { display: grid; gap: var(--space-4); }
 .hp-send-consent { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-label); }
+.hp-send-chips { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.hp-send-recipient { display: grid; gap: var(--space-1); justify-items: start; }
+.hp-send-chip { display: inline-flex; align-items: center; gap: var(--space-2); max-inline-size: 100%; padding-block: var(--space-1); padding-inline: var(--space-3) var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); font-size: var(--text-label); }
+.hp-send-recipient[data-state='failed'] .hp-send-chip, .hp-send-recipient[data-state='limited'] .hp-send-chip, .hp-send-recipient[data-state='consent'] .hp-send-chip { border-color: var(--error); }
+.hp-send-notsent { color: var(--error); font-style: normal; }
+.hp-send-chip-x { display: inline-grid; place-items: center; inline-size: 24px; block-size: 24px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); cursor: pointer; }
+.hp-send-chip-x:hover { color: var(--text); }
+.hp-send-chip-x:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 @media (max-width: 480px) { .hp-business-list { grid-template-columns: 1fr; } }
 
 /* MUT-646: You › Profiles › Invoicing — the letterhead as the map of the setup (round 3, variant 2). */
