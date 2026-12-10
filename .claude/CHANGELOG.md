@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Support by hand: shared mailbox, one-working-day rule, saved replies, contact log (MUT-1239, epic MUT-1238)
+**Why:** S0 of the support desk: until (and beside) the desk, mail to info@, WhatsApp and calls need the same promise, owner and log as desk threads. No code.
+- `docs/operations/support-mailbox.md`: the shared mailbox and its P1/P2/P3/owner categories (the desk's D6 split), the one-working-day rule on the desk's clock (Mon-Fri 09:00-17:00 Asia/Jerusalem; P1 4 working hours), the sweeps (Basel Mon/Wed/Fri, the assistant Tue/Thu pending), the contact log's columns (the desk's categories and outcomes), and §6 what only Basel can do.
+- `docs/operations/support-saved-replies.md`: cancellation, failed card, pilot price, password reset in en/ar/he, using the portal's own labels (Arabic through arabic-copy-pass; ar and he are drafts until approved). `support-contact-log-template.csv`.
+- `docs/commercial/pilot-offer.md` §4 and `pilot-runbook.md` §6 say one working day. The terms and privacy policy still say 2 working days: Basel's call (a terms change is a re-accept). `before-release.md`: the checklist item.
 ## 2026-12-10 — Accountants with a grant read a client's VAT period (MUT-1646, epic MUT-1402)
 **Why:** `GET /v1/expenses/vat-period` (MUT-1486) is tagged `expenses:read`, so the derived accountant allowlist held it, but its store call `vatPeriods.viewsOf` is `sessionOnly`, so an accountant met 403 ACCOUNTANT_READ_ONLY and the VAT period preset was missing on a client's Bills and Needs receipt.
 - `server/src/auth/store-guard.ts`: `vatPeriods.viewsOf` joins `ACCOUNTANT_EXTRA_READS` (the route reads it for the one shared profile). Every other vatPeriods method stays refused under the accountant guard. No API contract change.

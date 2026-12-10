@@ -851,9 +851,12 @@ Plain email from the support inbox, in the person's language. EN draft (the AR v
   - There's no WhatsApp and no phone (Basel, 2026-10-19).
   - Settled by MUT-382: MTB3A has its own inbox. If the address ever changes, the terms, the privacy policy,
     `SUPPORT_EMAIL`, the phone's `legal_links.dart` and this line change together.
-- **Promise:** a reply within **2 working days** (pilot-offer §4, the terms).
-  - Working days are **Monday–Friday** (UK, where the seller is; Basel, 2026-11-02). An email that arrives on a
-    Friday evening is due by the end of Tuesday.
+- **Promise:** a first reply within **one working day**, P1 within 4 working hours (pilot-offer §4; MUT-1239). The
+  terms still say 2 working days until Basel changes them (`support-mailbox.md` §6).
+  - Working time is **Monday–Friday 09:00–17:00 Asia/Jerusalem**, holidays skipped, the support desk's settings
+    (Basel, 2026-12-07). A mail that arrives at 16:30 on Friday is due by 16:30 on Monday.
+- **The routine, the shared mailbox, the saved replies and the contact log:** `support-mailbox.md` (it replaces the
+  triage routine below where they differ).
 - **Triage routine:**
   1. **Each working morning,** read the inbox, and Netlify Forms › `hosted-request` (new /hosted
      requests, and their Spam folder weekly; INFRA.md §1).
