@@ -97,6 +97,25 @@ test('Needs receipt lists entries from a statement; No receipt takes one off wit
   });
 });
 
+test('An accountant on a client\'s Needs receipt picks the VAT period and the list narrows to it', { tag: '@portal.statements.needs-vat-period' }, async ({ page, step }) => {
+  // MUT-1646 (MUT-1486's preset): the server answers the client's VAT period to an accountant with a grant.
+  const api = new StatementsApi({ needs: 2, shared: true, vatPeriod: { periodKey: '2026-11', kind: 'BIMONTHLY', startDate: '2026-11-01', endDate: '2026-12-31' } });
+
+  await step('Open the client\'s Needs receipt', async () => {
+    await api.open(page, `${SPENT}?view=needs`);
+    await expect(page.getByTestId('needs-receipt-row')).toHaveCount(2);
+    expect(api.calls('GET', /^\/v1\/expenses\/vat-period$/)).toHaveLength(1);
+  });
+
+  await step('Period offers VAT period; picking it asks for that range', async () => {
+    const period = page.getByLabel('Period');
+    await expect(period.locator('option', { hasText: 'VAT period' })).toHaveCount(1);
+    await period.selectOption({ label: 'VAT period' });
+    await expect(page.getByLabel('From')).toHaveValue('2026-11-01');
+    await expect(page.getByLabel('To')).toHaveValue('2026-12-31');
+  });
+});
+
 test('With statements off on the server, Spent has no Statements tab', { tag: '@portal.statements.off' }, async ({ page, step }) => {
   const api = new StatementsApi({ off: true });
   await step('Open Spent', async () => {

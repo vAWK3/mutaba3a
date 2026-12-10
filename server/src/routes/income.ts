@@ -174,8 +174,9 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (undone.result === 'reversed-elsewhere') {
         // MUT-453 (review D6): a person may reverse a capture too, so who did is read from the reversal's own audit row, not
         // from the profile: a disconnected firm reads as writer-null, yet Malafat may have reversed there before it went.
-        const { items } = await store.audit.list(organization.id, { entityType: 'payment', entityId: incomeId, action: 'payment.reversed' }, { limit: 1, cursor: null });
-        if (items[0]?.actorType === 'USER') throw new ApiError('CONFLICT', 'This entry has already been reversed', { reason: 'ALREADY_REVERSED' });
+        // MUT-456: every reversal row of the payment, not the first in whatever order the store returns them.
+        const { items } = await store.audit.list(organization.id, { entityType: 'payment', entityId: incomeId, action: 'payment.reversed' }, { limit: 100, cursor: null });
+        if (items.some((row) => row.actorType === 'USER')) throw new ApiError('CONFLICT', 'This entry has already been reversed', { reason: 'ALREADY_REVERSED' });
         throw new ApiError('CONFLICT', 'Malafat reversed this entry; it is no longer yours to undo', { reason: 'REVERSED_BY_MALAFAT' });
       }
       if (undone.result === 'reversed' && undone.payment) {

@@ -35,6 +35,10 @@ export interface StatementsOptions {
   off?: boolean;
   /** Entries a statement made that still need a receipt. */
   needs?: number;
+  /** MUT-1486/1646: the VAT period GET /v1/expenses/vat-period answers (the owner's, or an accountant's with a grant); null = files no VAT. */
+  vatPeriod?: { periodKey: string; kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; startDate: string; endDate: string } | null;
+  /** MUT-1646: the profile is a client's, shared with the signed-in accountant (not owned, read-only). */
+  shared?: boolean;
 }
 
 export class StatementsApi {
@@ -56,7 +60,7 @@ export class StatementsApi {
   }
 
   async open(page: Page, path: string, language: 'en' | 'ar' = 'en') {
-    const profiles: StubProfile[] = [{ id: PROFILE, name: 'Nour Studio', type: 'BUSINESS', owned: true, writerOfRecord: null }];
+    const profiles: StubProfile[] = [{ id: PROFILE, name: 'Nour Studio', type: 'BUSINESS', owned: !this.options.shared, writerOfRecord: null }];
     return openSignedInPortal(page, { profiles, language, path, handle: (route, request, url) => this.handle(route, request, url) });
   }
 
@@ -140,6 +144,7 @@ export class StatementsApi {
         return json(this.read(id!));
       }
     }
+    if (key === 'GET /v1/expenses/vat-period') return json({ period: this.options.vatPeriod ?? null });
     if (key === 'GET /v1/expenses/needs-receipt') {
       const items = this.needs.filter((n) => !this.waived.has(n.id)).map((n) => ({ id: n.id, occurredOn: '2026-11-03', title: n.title, vendor: null, amount: '45.00', currency: 'ILS', categoryId: CATEGORY }));
       // MUT-1402: the server's real totals per currency come beside the first page.

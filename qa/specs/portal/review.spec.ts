@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { PARTIES, PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
+import { CLAUDE_PARTY, PARTIES, PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
 
 /** To review (MUT-1491, MUT-1630, epic MUT-1402): the wide drawer and its walk, the route strip, the Home dot, the Invoices redirect. */
 
@@ -58,5 +58,28 @@ test('The old Invoices address opens To review filtered to Income', { tag: '@por
     await api.open(page, `/p/${PROFILE}/owed/invoices`);
     await expect(page).toHaveURL(new RegExp(`${REVIEW}\\?view=income`));
     await expect(page.getByRole('tab', { name: /^Invoices/ })).toHaveCount(0);
+  });
+});
+
+test('What Claude logged is reviewed in the To review drawer like any other source, never on a page of its own', { tag: '@portal.review.from-claude' }, async ({ page, step }) => {
+  // MUT-1648: no separate "From Claude" review (MUT-1392 folded in).
+  const api = new ReviewApi({ claude: true });
+  await step('Open To review: the row says From Claude', async () => {
+    await api.open(page);
+    const title = page.getByRole('button', { name: `Entry ${CLAUDE_PARTY}` });
+    await expect(title).toBeVisible();
+    await expect(page.getByText(/From Claude/).first()).toBeVisible();
+    await title.click();
+  });
+  await step('It opens in the drawer, on To review', async () => {
+    const drawer = page.getByRole('dialog');
+    await expect(drawer).toContainText(CLAUDE_PARTY);
+    await expect(drawer).toContainText('From Claude');
+    await expect(page).toHaveURL(new RegExp(`/p/${PROFILE}/review`));
+  });
+  await step('File here files it and it leaves the list', async () => {
+    await page.getByRole('dialog').getByRole('button', { name: 'File here' }).click();
+    await expect.poll(() => api.calls('POST', /\/v1\/inbox\/[^/]+\/file-as-expense$/).length).toBe(1);
+    await expect(page.getByRole('button', { name: `Entry ${CLAUDE_PARTY}` })).toHaveCount(0);
   });
 });

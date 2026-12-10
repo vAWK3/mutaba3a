@@ -32,6 +32,14 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
+- [ ] **MUT-1239 (epic MUT-1238): the shared support mailbox, the one-working-day rule and the contact log. No code, nothing in the
+      release.** Basel's steps, in order, are in `docs/operations/support-mailbox.md` §6: share `info@mtb3a.com` with the assistant (Read
+      and manage + Send as), create the P1/P2/P3/Owner/Done categories, add the four saved replies
+      (`support-saved-replies.md`; approve the Arabic and Hebrew first) as My Templates on both accounts and, once `support_desk`
+      is on, in the desk's saved replies, create the contact log sheet from `support-contact-log-template.csv` and back-fill it
+      from the start date, agree the assistant's sweep days (Tue/Thu proposed). The internal pilot offer now says one working
+      day; the terms and the privacy policy still say 2 working days and change only on his word (a new terms version is a
+      re-accept). After ten log rows, share the sheet in MUT-1238.
 - [ ] **MUT-1436 (API 1.357.0-mut1436, ADR-493), dark: flag `document_sms` (Terraform), needs `document_send`. No migration.**
       Before turning it on: open the SMS provider account (Israeli provider) and register sender id `MTB3A`; add a version to
       the secrets `mutaba3a-api-sms-provider-api-key` and `mutaba3a-api-sms-dlr-secret`; set `sms_provider_url`; give the
@@ -151,6 +159,7 @@ Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has
 
 ## server
 
+- **MUT-1651 (API 1.363.0-mut1651, ADR-497, epic MUT-1650 under MUT-1402): document-first money pages, server.** No migration, no flag. `NEEDS_RECEIPT_SINCE` is gone end to end: delete `needs_receipt_since = "2026-12-08T22:00:00Z"` from `server/infrastructure/terraform/production.tfvars` (line 186) before the plan, or Terraform warns about an undeclared variable. From this release, Needs receipt and Books check R4 list every direct business expense without a receipt, however old, so first-time counts can jump; the month "No receipt" clears a backlog. Profiles that issue elsewhere now get To attach on documents due, so their Home count changes.
 - **MUT-1422 (API 1.356.0-mut1422, epic MUT-1402): the Books check covers expenses: R10 How was it paid? left open, R11 bill past due, R12 paid bill with no קבלה (R13 cheque with no image stays dark until the cheque model).** No migration. New Terraform variable `books_check_paid_with_since` (YYYY-MM-DD, default null = R10 off) sets `BOOKS_CHECK_PAID_WITH_SINCE`: set it to the release day that shipped MUT-1420 so older expenses never flood the report. The engine version moves to 3, so the next run re-emits findings (dismissals hold). Contract 2.77.0 (`books_check_fix_opened` rule enum gains r10-r13).
 - **MUT-1490 (API 1.349.0-mut1490, ADR-489, epic MUT-1402): To review's re-route and bulk confirm, behind the same `review_inbox`.** No migration, no new env var; they switch on with MUT-1489's flag.
 - **MUT-1489 (API 1.345.0-mut1489, ADR-489, epic MUT-1402): To review, one list and one count over every intake source, dark behind `review_inbox`.** No migration. New Terraform variable `review_inbox` (default false) sets `REVIEW_INBOX`; `/v1/me` then names `review_inbox` in features and `/v1/review`, `/v1/review/counts` answer (off: 404 before auth). Switch on after QA of the portal and phone To review tickets (MUT-1491, MUT-1492); flipping it before them changes nothing visible. Contract 2.65.0 (six `review_*` events).

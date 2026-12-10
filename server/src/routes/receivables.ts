@@ -13,7 +13,7 @@ import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { checkCredit, splitCredit } from '../payments/credit.js';
 import { InsufficientCapacity, LockConflict } from '../repositories/memory.js';
-import type { AllocationRecord, LedgerStore, NewCheque, PaymentAccountSummary, PaymentMethod, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { AllocationRecord, CreditRecord, LedgerStore, NewCheque, PaymentAccountSummary, PaymentMethod, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
 import { chequeFromBody, type ChequeBody } from '../cheques/service.js';
 import { validateAllocations } from '../payments/allocate.js';
 import { splitsByEntry } from '../issuing/documents-due.js';
@@ -431,13 +431,16 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const split = splitCredit({ amountMinor, treatment: receivable.vatTreatment, rateBasisPoints: receivable.vatRateBasisPoints });
       let result;
       try {
-        result = await store.receivables.credit(organization.id, receivable.id, { amountMinor: split.amountMinor, netMinor: split.netMinor, vatMinor: split.vatMinor, reason: body.reason, reasonCode: body.reasonCode ?? null, effectiveDate, requestId: c.get('requestId') }, now);
+        // MUT-456: the audit row commits with the credit, or neither does.
+        const auditFor = (r: { receivable: ReceivableRecord; credit: CreditRecord }) => [
+          { organizationId: organization.id, ...actor, action: 'receivable.credited', entityType: 'receivable', entityId: receivable.id, metadata: { creditId: r.credit.id, amount: body.amount, reason: body.reason, ...(body.reasonCode ? { reasonCode: body.reasonCode } : {}), settled: r.receivable.status === 'SETTLED' }, requestId: c.get('requestId') },
+        ];
+        result = await store.receivables.credit(organization.id, receivable.id, { amountMinor: split.amountMinor, netMinor: split.netMinor, vatMinor: split.vatMinor, reason: body.reason, reasonCode: body.reasonCode ?? null, effectiveDate, requestId: c.get('requestId') }, now, { auditFor });
       } catch (err) {
         if (err instanceof InsufficientCapacity) throw new ApiError('CONFLICT', 'The receivable changed while crediting; re-read and retry', { reason: 'VERSION_MISMATCH' });
         throw err;
       }
       if (!result) throw new ApiError('NOT_FOUND', 'No such receivable');
-      await store.audit.append({ organizationId: organization.id, ...actor, action: 'receivable.credited', entityType: 'receivable', entityId: receivable.id, metadata: { creditId: result.credit.id, amount: body.amount, reason: body.reason, ...(body.reasonCode ? { reasonCode: body.reasonCode } : {}), settled: result.receivable.status === 'SETTLED' }, requestId: c.get('requestId') });
       return c.json({ receivable: serializeReceivable(result.receivable, today), credit: serializeCredit(result.credit, currency) }, 201);
     },
   );
