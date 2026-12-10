@@ -214,10 +214,10 @@ describe('MUT-1443: cheques I pay with', () => {
   });
 
   it('an expense paid directly by cheque takes its cheque; its return makes it a bill (ADR-481)', async () => {
-    const { post, act } = await setup();
+    const { post, app, as } = await setup();
     const expense = await read(await post('/v1/expenses', { occurredOn: '2026-12-01', amount: '90.00', currency: 'ILS', vendor: 'Nablus Paper', paidWith: 'CHEQUE', cheque: cheque({ maturityOn: '2026-12-01', drawerName: null }) }));
     expect(expense.cheque).toMatchObject({ direction: 'ISSUED', expenseId: expense.id, amount: '90.00' });
-    const returned = await read(await act(expense.cheque, 'return', { dueDate: '2026-12-20' }));
+    const returned = await read(await app.request(`/v1/cheques/${expense.cheque.id}/return?dueDate=2026-12-20`, { method: 'POST', headers: { ...as, 'if-match': String(expense.cheque.version) } }));
     expect(returned.cheque.state).toBe('RETURNED');
     expect(returned.billId).toBeTruthy();
   });

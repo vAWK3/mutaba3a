@@ -9588,7 +9588,6 @@ export const ChequeChangeResponseSchema = z
   })
   .openapi('ChequeChangeResponse');
 
-export const ChequeTransitionRequestSchema = z
-  .object({ dueDate: IsoDateSchema.optional().openapi({ description: 'Return of a direct expense only: the new bill’s due date (default the return day).' }) })
-  .strict()
-  .openapi('ChequeTransitionRequest');
+export const ChequeTransitionQuerySchema = z.object({
+  dueDate: IsoDateSchema.optional().openapi({ description: 'Return of a direct expense only: the new bill’s due date (default the return day).' }),
+});

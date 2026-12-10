@@ -23,7 +23,7 @@ import {
   ChequeIdParamSchema,
   ChequePageSchema,
   ChequeSchema,
-  ChequeTransitionRequestSchema,
+  ChequeTransitionQuerySchema,
   IfMatchHeaderSchema,
   ListChequesQuerySchema,
   UpdateChequeRequestSchema,
@@ -223,11 +223,11 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Cheques'],
       summary: 'Deposit, clear, bounce or return a cheque, or undo a bounce or return the same day',
       description:
-        'RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `dueDate`, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money. 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. ' +
+        'RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `?dueDate=`, default the return day, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money. 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. ' +
         SINCE,
       security: PERSON,
       middleware: [requireScope('capture:write'), ifMatch()] as const,
-      request: { params: ActionParamSchema, headers: IfMatchHeaderSchema, body: { required: false, content: { 'application/json': { schema: ChequeTransitionRequestSchema } } } },
+      request: { params: ActionParamSchema, headers: IfMatchHeaderSchema, query: ChequeTransitionQuerySchema },
       responses: { 200: json('Changed', ChequeChangeResponseSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
@@ -240,14 +240,8 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const to = nextState(existing.direction, existing.state, action, existing.previousState);
       if (to === null) throw stateConflict(existing, action);
       if ((action === 'undo-bounce' || action === 'undo-return') && existing.stateOn !== todayFor(organization, c.get('now')())) throw new ApiError('CONFLICT', 'Only the same day', { reason: 'CHEQUE_STATE', state: existing.state, action });
-      let body: { dueDate?: string | undefined } = {};
       try {
-        body = c.req.valid('json') ?? {};
-      } catch {
-        body = {};
-      }
-      try {
-        const change = await transition(c, existing, action, expected, body.dueDate);
+        const change = await transition(c, existing, action, expected, c.req.valid('query').dueDate);
         await auditCheque(store, c, organization.id, user.id, 'cheque.state_changed', change.cheque, { from: existing.state, owedId: change.owedId });
         return c.json({ ...change, cheque: serializeCheque(change.cheque) }, 200);
       } catch (err) {
