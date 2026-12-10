@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Client books: gallery of a client's documents (MUT-1451, epic MUT-1400, API 1.359.0-mut1451, contract 2.83.0)
+**Why:** an accountant checks a client's documents card by card (Basel picked A, 2026-12-09).
+- Server: `GET /v1/issuing/external-invoices` also answers `from`/`to` (no ids): every live invoice issued elsewhere dated in the range, newest first, at most 500 (`issuing.listExternalBetween` in ports, memory and Prisma; store guard `read: issuing`). The only list there was by entry ids. Same route, same scope, accountant-readable as before. No migration, no local format change.
+- Portal: `ClientBookPage` Table / Gallery control (`?layout=gallery`), `ClientDocumentsGallery` (All / Income / Expenses = the table's `kind`, count line, 48 a page), `ClientDocumentPreview` (drawer, `?doc=kind:id`, ‹ › and arrow keys mirrored in RTL, touch swipe, flick down closes, download-only tile for files that can't be drawn), `clientDocumentsRules.ts` (merge by date with the safe-prefix rule, tested), `useClientDocuments` (receipts paged: invoice-dated and no-invoice-date sources; issued and elsewhere read whole). `ReceiptCard` gains `onOpen`.
+- Events (contract 2.83.0): `client_documents_opened {layout}`, `client_document_previewed {kind}`, `client_documents_filtered {kind}`.
+- QA: five features `client-books.documents-*` and specs written (stub routes in `qa/support/clientBooksApi.ts`), not recorded. ar/he strings are drafts for the copy pass.
+- Not done: 1:1 finger-following drag and slide animation in the preview (a threshold swipe instead); issued documents' PDF thumbnails (tiles only, as planned).
 ## 2026-12-10 — Language control on the first screens, portal (MUT-1626, epic MUT-1404, ADR-494)
 **Why:** a person in the wrong language must be able to switch before signing in; overrides MUT-682 D2 (phone part in mutaba3a-flutter).
 - `LanguageControl` (`source: first_run`) replaces `LanguageSwitch` in a `<header>` on `AuthLayout`, WelcomePage, TwoPanelLayout, ShareLinkView, TermsUpdatePage, AccountClosingPage and SoloTrialStep; `LanguageSwitch` and `.hp-lang` removed.

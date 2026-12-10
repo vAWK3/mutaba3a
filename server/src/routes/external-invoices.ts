@@ -48,6 +48,8 @@ export interface ExternalInvoiceRouteDeps {
 
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
 const errorOf = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
+/** MUT-1451: the most invoices one by-date list answers (a period is at most a year). */
+const EXTERNAL_BETWEEN_LIMIT = 500;
 const FILE_BODY = { required: true as const, content: { 'application/pdf': { schema: z.string().openapi({ format: 'binary' }) }, 'image/jpeg': { schema: z.string().openapi({ format: 'binary' }) }, 'image/png': { schema: z.string().openapi({ format: 'binary' }) } } };
 
 /** A PDF, JPEG or PNG by its own first bytes (never the header's word). */
@@ -215,7 +217,7 @@ export function registerExternalInvoiceRoutes(app: OpenAPIHono<AppEnv>, deps: Ex
       tags: ['Issuing'],
       summary: 'The invoices issued elsewhere attached to these entries',
       description:
-        'MUT-647: one request for the page of Owed or Received on screen (at most 100 ids); entries without one are left out. MUT-507: an entry made from a day’s walk-in sales lists each original (`part`); `docType` says what each is. Also with invoicing off where the invoice inbox is on.',
+        'MUT-647: one request for the page of Owed or Received on screen (at most 100 ids); entries without one are left out. MUT-1451: or, with `from` and `to` and no ids, every one dated in that range. MUT-507: an entry made from a day’s walk-in sales lists each original (`part`); `docType` says what each is. Also with invoicing off where the invoice inbox is on.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { query: ExternalInvoiceListQuerySchema },
@@ -224,8 +226,10 @@ export function registerExternalInvoiceRoutes(app: OpenAPIHono<AppEnv>, deps: Ex
     async (c) => {
       const organization = await linksProfile(c, false);
       const q = c.req.valid('query');
-      if (!q.entryKind || q.entryIds.length === 0) return c.json({ items: [] }, 200);
-      const live = await store.issuing.liveExternal(organization.id, q.entryKind, q.entryIds);
+      if (q.from && q.to && !q.entryKind && q.entryIds.length === 0 && q.from > q.to) throw validationError('VALIDATION_FAILED', 'from is after to', { field: 'from' });
+      const byDate = q.from && q.to && !q.entryKind && q.entryIds.length === 0;
+      if (!byDate && (!q.entryKind || q.entryIds.length === 0)) return c.json({ items: [] }, 200);
+      const live = byDate ? await store.issuing.listExternalBetween(organization.id, q.from!, q.to!, EXTERNAL_BETWEEN_LIMIT) : await store.issuing.liveExternal(organization.id, q.entryKind!, q.entryIds);
       const items = await Promise.all(
         live.map(async (x) => {
           const file = await store.attachments.getById(organization.id, x.attachmentId);

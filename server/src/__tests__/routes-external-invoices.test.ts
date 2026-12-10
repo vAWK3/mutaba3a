@@ -95,6 +95,20 @@ describe('invoices issued elsewhere (MUT-647)', () => {
     expect((await read(again)).error.details).toMatchObject({ reason: 'EXTERNAL_INVOICE_EXISTS', externalInvoiceId: attached.id });
   });
 
+  it('MUT-1451 lists the profile’s invoices by document date, newest first; a removed one and another range are left out', async () => {
+    const w = await setup();
+    const second = await read(await w.h.app.request('/v1/income', json({ kind: 'owed', amount: '300.00', currency: 'ILS', occurredOn: '2026-11-20', customerId: w.customerId }, { ...w.on, ...idem() })));
+    const a = await read(await attach(w.h, w.on, { entryKind: 'OWED', entryId: w.owedId, number: '3381', documentDate: '2026-11-15', filename: 'a.pdf' }));
+    const b = await read(await attach(w.h, w.on, { entryKind: 'OWED', entryId: second.id, number: '3390', documentDate: '2026-12-02', filename: 'b.pdf' }));
+    const between = async (from: string, to: string) => (await read(await w.h.app.request(`/v1/issuing/external-invoices?from=${from}&to=${to}`, { headers: w.on }))).items.map((x: { id: string }) => x.id);
+    expect(await between('2026-11-01', '2026-12-31')).toEqual([b.id, a.id]);
+    expect(await between('2026-11-01', '2026-11-30')).toEqual([a.id]);
+    expect(await between('2026-10-01', '2026-10-31')).toEqual([]);
+    expect((await w.h.app.request('/v1/issuing/external-invoices?from=2026-12-01&to=2026-11-01', { headers: w.on })).status).toBe(422);
+    expect((await w.h.app.request(`/v1/issuing/external-invoices/${b.id}`, { method: 'DELETE', headers: w.on })).status).toBe(204);
+    expect(await between('2026-11-01', '2026-12-31')).toEqual([a.id]);
+  });
+
   it('AC3 issuing a MTB3A invoice for that entry is refused while it is attached; removing it allows it again', async () => {
     const w = await setup();
     const attached = await read(await attach(w.h, w.on, { entryKind: 'OWED', entryId: w.owedId, number: '3381', documentDate: '2026-11-15', filename: 'i.pdf' }));

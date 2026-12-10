@@ -24173,7 +24173,7 @@ export interface paths {
         };
         /**
          * The invoices issued elsewhere attached to these entries
-         * @description MUT-647: one request for the page of Owed or Received on screen (at most 100 ids); entries without one are left out. MUT-507: an entry made from a day’s walk-in sales lists each original (`part`); `docType` says what each is. Also with invoicing off where the invoice inbox is on.
+         * @description MUT-647: one request for the page of Owed or Received on screen (at most 100 ids); entries without one are left out. MUT-1451: or, with `from` and `to` and no ids, every one dated in that range. MUT-507: an entry made from a day’s walk-in sales lists each original (`part`); `docType` says what each is. Also with invoicing off where the invoice inbox is on.
          */
         get: {
             parameters: {
@@ -24182,6 +24182,10 @@ export interface paths {
                     entryKind?: components["schemas"]["ExternalEntryKind"] & unknown;
                     /** @description Comma-separated entry ids (at most 100): the page of Owed or Received on screen */
                     entryIds?: string;
+                    /** @description MUT-1451: with `to` and no entry ids, every live invoice whose document date is in the range (the client book gallery); newest first, at most 500. Since 1.359.0-mut1451. */
+                    from?: string;
+                    /** @description MUT-1451: see `from`. */
+                    to?: string;
                 };
                 header?: never;
                 path?: never;
