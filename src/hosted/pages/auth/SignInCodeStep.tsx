@@ -28,6 +28,10 @@ type AskBanner = Exclude<SelfServiceFailure, { kind: 'closed' } | { kind: 'notAc
 
 interface SignInCodeStepProps {
   email: string;
+  /** MUT-1627: when the code was sent, for a step coming back after the page was left; it then asks for no new code. */
+  sentAt?: number | null;
+  /** MUT-1627: a code was sent (the first ask or a resend), at this time. */
+  onSent?: (at: number) => void;
   onSignedIn: (me: Me) => void;
   onUnderReview: () => void;
   onUsePassword: () => void;
@@ -41,23 +45,23 @@ function isUnexpected(error: unknown): boolean {
   return error.status >= 500;
 }
 
-export function SignInCodeStep({ email, onSignedIn, onUnderReview, onUsePassword, onTwoFactor }: SignInCodeStepProps) {
+export function SignInCodeStep({ email, sentAt: resumedAt = null, onSent, onSignedIn, onUnderReview, onUsePassword, onTwoFactor }: SignInCodeStepProps) {
   const t = useT();
   const tp = useTp();
   const { language } = useLanguage();
   const locale = language;
   const ids = useId();
   const codeRef = useRef<HTMLInputElement>(null);
-  /** The first ask goes out as soon as the check passes: the person already pressed the link. */
-  const waiting = useRef(true);
+  /** The first ask goes out as soon as the check passes: the person already pressed the link (not on a resumed step). */
+  const waiting = useRef(resumedAt === null);
   const resending = useRef(false);
 
-  const [phase, setPhase] = useState<Phase>('asking');
+  const [phase, setPhase] = useState<Phase>(resumedAt === null ? 'asking' : 'code');
   const [code, setCode] = useState('');
   const [codeMissing, setCodeMissing] = useState(false);
   const [askBanner, setAskBanner] = useState<AskBanner | null>(null);
   const [refusal, setRefusal] = useState<CodeFailure | null>(null);
-  const [sentAt, setSentAt] = useState<number | null>(null);
+  const [sentAt, setSentAt] = useState<number | null>(resumedAt);
   const [resent, setResent] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
@@ -79,6 +83,13 @@ export function SignInCodeStep({ email, onSignedIn, onUnderReview, onUsePassword
     return () => window.clearInterval(timer);
   }, [cooling]);
 
+  // MUT-1627: a resumed step is ready for the code it already sent.
+  useEffect(() => {
+    if (resumedAt !== null) codeRef.current?.focus();
+    // Once, on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function ask(turnstileToken: string) {
     const isResend = resending.current;
     setAskBanner(null);
@@ -87,6 +98,7 @@ export function SignInCodeStep({ email, onSignedIn, onUnderReview, onUsePassword
       countPublicPage({ event: 'sign_in_code_requested', properties: { resend: isResend } });
       const sent = Date.now();
       setSentAt(sent);
+      onSent?.(sent);
       setNow(sent);
       setResent(isResend);
       setRefusal(null);

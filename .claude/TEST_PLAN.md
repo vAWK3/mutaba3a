@@ -6136,3 +6136,11 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - **`TermsPage.test.tsx`**: latest is 2026-12-07; Israeli law and Jerusalem courts (en, ar).
 - **QA `web.legal.*`**: reads 2026-12-07 as the latest version; the manifest lists three versions.
 
+## MUT-1627 (2026-12-10): code steps kept for ten minutes after leaving
+- **`session/__tests__/keptStep.test.ts`**: ten-minute window, counted from the last keep; own window closes it; drop; malformed or foreign values; blocked storage fails soft.
+- **`SignInCode.test.tsx`** (MUT-1627 block): a reload comes back on the code step with no second ask and signs in; nothing typed is stored; gone at ten minutes; a hidden page restarts the window; Use my password instead forgets it.
+- **`SignInTwoFactor.test.tsx`**: the second step resumes and finishes with the same challenge; a lapsed challenge is not resumed; Back to sign in forgets it.
+- **`TwoFactorDrawer.test.tsx`**: a change resumes after a reload with no second challenge; Cancel forgets it. **`enrolmentResume.test.ts`**: ten minutes.
+- **Phone:** `code_step_store_test.dart`, `sign_in_email_code_test.dart` (resume, ten minutes, Use my password instead), `two_factor_screen_test.dart` (change survives a rebuild with no second challenge), `two_factor_enrolment_store_test.dart` (ten minutes).
+- **QA (to record at the sprint's QA):** `portal-selfservice.signin.email-code-resume`, `portal-selfservice.two-factor.change-resume`, `portal-selfservice.two-factor.sign-in-resume`.
+
