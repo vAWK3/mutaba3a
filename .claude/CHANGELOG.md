@@ -51,6 +51,14 @@
 - Analytics contract 2.66.0 (three events, pinned). QA: 10 features and specs (signup-path, profiles, invoicing), the live selfservice API runs with `BUSINESS_DETAILS=true` and the three flows that cross the business step press Later; `qa/features/portal/invoicing.yaml` had unquoted titles with colons (invalid YAML since MUT-1589/1590), quoted.
 - Not here: the accountant's own read of the group (the group is in the owner's Business details drawer only); the guide `invoices-issued-elsewhere` still names the old label.
 - Files: `src/hosted/components/{Unfold,InfoToggleHint,ElsewhereSwitchRow,TransferDetailsFields,TransferQuestion,TransferGroup}.tsx`, `src/hosted/data/{transferRules,useTransferDraft}.ts`, `src/lib/banking/legacyBankText.ts`, `SignupBusinessStep.tsx`, `ProfileCreateDrawer.tsx`, `BusinessDetailsDrawer.tsx`, `IssuesElsewhereSection.tsx`, locales ar/en/he, `hosted.css`, `docs/analytics/events.json`.
+## 2026-12-09 — A business profile's line of business, server + portal (MUT-1416, epic MUT-1401, ADR-490, API 1.350.0-mut1416, contract 2.67.0)
+**Why:** the directives pick the bookkeeping appendix by main activity and the accountant and the ledger's chart template need it; the business type (legal and VAT form) is a different answer.
+- `profile_tax_identities.activity` (`ProfileActivity` SERVICES | LIBERAL_PROFESSION, default SERVICES); migration `20261209240000_mut1416_line_of_business` (additive). Registration field in `fieldChanges`, the owner's changed marker and the owner mail (`activity` label in ar/en/he).
+- `tax-identity/`: `PROFILE_ACTIVITIES`, plan-write, service, schemas; both repositories; the desk's `ClientIdentity.activity`; OpenAPI + `schema.d.ts` regenerated.
+- Period report Summary: a "Line of business" line (`period-pack/rows.ts`, `report.ts`, `columns.ts`), own downloads with CLIENT_IDENTITY on.
+- Portal: `TaxIdentityForm` gets one select "Line of business" (`taxIdentity.activity.*` in ar/en/he, ar/he drafts for the copy pass); `tax_identity_answered` gains `field` (events.json 2.67.0, pinned).
+- QA: `portal.profiles.business-details-activity` (feature + spec); `qa/support/identityStub.ts` carries it.
+- Tests: `routes-tax-identity-activity.test.ts` (default, owner, accountant, setup, flag, document set pinned), store contract, `report-activity.test.ts`, `BusinessType.test.tsx`, `taxIdentityRules.test.ts`.
 ## 2026-12-09 — Digital-document consent per customer contact, and SEND copies, server (MUT-1184, §18ב)
 **Why:** a document handed to a customer by SMS, WhatsApp or email needs that contact's consent on record (epic MUT-1175; MUT-1435 sends through it).
 - `POST /v1/issuing/document-consents` (Idempotency-Key, owners) and `GET /v1/issuing/document-consents?phone|email|customerId`: append-only log per contact (E.164 phone or lowercased email), withdrawing is a new row; audited `document_consent.recorded|withdrawn`.

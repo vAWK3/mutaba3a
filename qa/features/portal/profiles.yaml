@@ -359,6 +359,22 @@ features:
       - Save is disabled until something changed, and PUT sends only the changed fields with If-Match
       - The ID number reads •••••1234 until Show, which is an audited read
       - A wrong number reads "Not a valid ID number" under the field and nothing is sent
+  - id: business-details-activity
+    title: The owner sets the line of business in Business details (Services by default, Liberal profession after Save) and finds it when reopened (MUT-1416)
+    tier: secondary
+    tickets: [MUT-1416]
+    paths:
+      - src/hosted/components/TaxIdentityForm.tsx
+      - src/hosted/data/taxIdentityRules.ts
+      - src/hosted/components/BusinessDetailsDrawer.tsx
+    steps:
+      - Open the profile chip's sheet and choose Business details
+      - Change Line of business from Services to Liberal profession and press Save
+      - Close Business details and open it again
+    expect:
+      - Line of business reads Services before anything is changed, and Save is disabled
+      - PUT sends only { activity: LIBERAL_PROFESSION } with If-Match
+      - Reopened, Line of business reads Liberal profession
   - id: business-details-changed-by-accountant
     title: A field the accountant changed reads «Changed by your accountant» until the owner opens Business details (MUT-1409)
     tier: secondary

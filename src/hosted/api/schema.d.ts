@@ -53307,11 +53307,12 @@ export interface components {
                 legalName: string | null;
                 tradeName: string | null;
                 businessType: components["schemas"]["BusinessType"];
+                activity: components["schemas"]["ProfileActivity"];
                 companyNumber: string | null;
                 idLast4: string | null;
                 withholdingFileNumber: string | null;
                 /** @description Registration fields the client changed after you last opened the client (after you took the client on, when you never did). */
-                changedByClient: ("businessType" | "incomeTaxTrack" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber")[];
+                changedByClient: ("businessType" | "incomeTaxTrack" | "activity" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber")[];
             } | null;
             /** @description MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0. */
             viaPartnerLink: boolean;
@@ -53330,6 +53331,8 @@ export interface components {
         } | null;
         /** @enum {string|null} */
         BusinessType: "LICENSED" | "EXEMPT" | "COMPANY" | "PARTNERSHIP" | "NONPROFIT" | null;
+        /** @enum {string} */
+        ProfileActivity: "SERVICES" | "LIBERAL_PROFESSION";
         ClientContact: {
             contactPhone: string | null;
         };
@@ -58181,7 +58184,7 @@ export interface components {
                 paymentAccountId?: string;
                 /** @description Print the IBAN too. Omitted: yes on an English document, when the account has one. */
                 iban?: boolean;
-                /** @description For an account that is not the one printed on invoices, or for no saved account: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. With `paymentAccountId` the number must end with that account's last 4 digits and a bank named here must be the account's; without it a bank (`bankCode` or `bankName`) and the account number are required. Never saved, logged or audited. Since 1.349.0-mut1620. */
+                /** @description For an account that is not the one printed on invoices, or for no saved account: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. With `paymentAccountId` the number must end with that account's last 4 digits and a bank named here must be the account's; without it a bank (`bankCode` or `bankName`) and the account number are required. Never saved, logged or audited. Since 1.350.0-mut1416. */
                 details?: {
                     bankCode?: string | null;
                     bankName?: string | null;
@@ -64350,6 +64353,7 @@ export interface components {
             tradeName: string | null;
             businessType: components["schemas"]["BusinessType"];
             incomeTaxTrack: components["schemas"]["IncomeTaxTrack"] & unknown;
+            activity: components["schemas"]["ProfileActivity"];
             companyNumber: string | null;
             idNumber: {
                 last4: string;
@@ -64374,7 +64378,7 @@ export interface components {
             warnings: "WITHHOLDING_FILE_UNUSUAL"[];
         };
         /** @enum {string} */
-        TaxIdentityField: "businessType" | "incomeTaxTrack" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber";
+        TaxIdentityField: "businessType" | "incomeTaxTrack" | "activity" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber";
         UpdateTaxIdentityRequest: {
             /** @description The registered name (at most 200 characters after trimming). Can’t be cleared once invoicing is set up. */
             legalName?: string | null;
@@ -64386,6 +64390,7 @@ export interface components {
              * @enum {string|null}
              */
             incomeTaxTrack?: "REGULAR" | "SMALL_BUSINESS" | "COMPANY" | null;
+            activity?: components["schemas"]["ProfileActivity"] & unknown;
             /** @description ח.פ. (a company’s, nonprofit’s or partnership’s number): 9 digits with the check digit; shorter is left-padded, dashes ignored. */
             companyNumber?: string | null;
             /** @description ת.ז.: 9 digits with the check digit. Sealed at rest; answered back only as its last 4. */
