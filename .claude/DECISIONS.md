@@ -9375,3 +9375,15 @@ Basel, 2026-12-07, answering the lawyer notes left in the drafts (the lawyer's a
 8. **Pilot screen recordings** are kept 90 days after the session, in Google Cloud in Israel, then deleted.
 9. **Staged hosting stays staged.** The new "Information stored outside Israel" section has a Europe text (live) and an Israel text (`abroadIsrael`) that follow `LIVE_HOSTING_PLACE` like `hostedAccounts` (MUT-1213).
 10. **Everyone accepts again:** `CURRENT_TERMS` moves to 2026-12-07. Release web first (the text must be live before the server asks for it; `check-terms-live` refuses otherwise), then the server.
+
+## ADR-491: A step that asks for a code is kept for ten minutes after the page or app was last left; sensitive changes too (MUT-1627), 2026-12-10
+Basel, 2026-12-10: code pages disappearing on leaving the app or tab is bad UX; a 10-minute window is enough, and sensitive actions get the same window. Number is provisional: renumber at merge.
+
+**Decision:**
+1. **Kept: the step, never the answer.** The sign-in's emailed-code step (address, when the code was sent, a partner code on the phone), the sign-in's second step (its challenge), a change to two-step sign-in (who, which change, its challenge) and the setup step (ADR-274's enrolment). Never the digits typed or the password.
+2. **Ten minutes from the last time the page or app was left**, and never past the step's own server window (a challenge's or enrolment's `expiresAt`). Turning off two-step sign-in, new recovery codes and switching method get the same window (no shorter one).
+3. **Where:** the portal keeps it in this tab's sessionStorage (gone with the tab); the phone in the Keychain (`code_step_v1`), like the session. Both fail soft: the step starts again.
+4. **Coming back sends nothing:** no second mailed code, no new challenge; the resend wait counts from the first send.
+5. **Leaving the step forgets it:** Use my password instead, Back to sign in, Cancel, closing the drawer, signing in, or a pane change.
+6. **Not kept:** Malafat's linked second step (its ticket lives only on screen, ADR-421), the recovery codes pane.
+

@@ -69,4 +69,6 @@ setUnhintedMode('remote');
 afterEach(() => {
   setUnhintedMode('remote');
   vi.clearAllMocks();
+  // Each test is a fresh tab: a code step one test left open (kept per tab, MUT-1627) must not open the next one.
+  if (typeof window !== 'undefined') sessionStorage.clear();
 });
