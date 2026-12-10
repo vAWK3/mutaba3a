@@ -17,6 +17,7 @@ import { useReceiptSelection } from '../../data/receiptSelection';
 import { createAttemptKey } from '../../data/attemptKey';
 import { profileKey } from '../../session/me';
 import { stateLabel } from '../../components/stateLabel';
+import { Scene } from '../../components/Scene';
 import { Skeleton } from '../../components/QueryView';
 import { DocTypeIcon } from './docTypeIcons';
 import { SearchInput } from '../../../components/filters/SearchInput';
@@ -232,7 +233,9 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
         <Skeleton />
       ) : rows.length === 0 && !narrowed ? (
         <div data-testid="issued-empty">
-          {/* TODO(MUT-1585 empty state): the Claude Design still for "No documents yet" goes here; text only until it is picked. */}
+          <div className="hp-documents-empty">
+            <Scene name="documents-empty" size={120} motion="drop-in" />
+          </div>
           <p className="hp-muted">{t('hosted.issue.list.empty.title')}</p>
           {onIssue && (
             <Button variant="secondary" size="sm" onClick={onIssue} data-testid="issued-empty-issue">

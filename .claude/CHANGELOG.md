@@ -3,6 +3,8 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Documents list: the empty-state illustration (MUT-1585, MUT-1594's placeholder)
+- Claude Design's `documents-empty` (and `-rtl`) scene replaces the text placeholder in the empty documents list: the sheet (`doc`) drops into the mint tray, 18 px on the spring, 600 ms, once (`translate`, so the sheet keeps its tilt; reduced motion shows the still). The delivered SVGs were converted to the generator's source dialect (`id` for `data-part`, the palette's hexes for the tokens); the sheet's `#fffcf7` is a new palette entry for `var(--m-surface)`. Scene registered in `validate_illustrations.mjs`, art regenerated. Tests: Scene.test (drawn, -rtl, tokens only, parts, the drop-in on the sheet), illustration-set palette.
 ## 2026-12-10 — Real thumbnails and a Bill chip on expense rows (MUT-1664, server + portal; epic MUT-1650 D16/D17; API 1.371.0-mut1664)
 **Why:** the document-first Expenses list showed no preview of the document that put an expense there, and a bill-only expense looked like a paid one.
 - Server: `GET /v1/expenses` and `GET /v1/expenses/needs-receipt` rows gain an additive `firstReceipt {id, kind} | null` (schemas `ExpenseRow`, `ExpenseFirstReceipt`): the READY receipt the row shows, proof of payment (RECEIPT, TAX_INVOICE_RECEIPT, CARD_SLIP) first, then any other or unread, a BILL last. One extra batched read per page, `expenseReceipts.firstReadyByExpenseIds` (memory and Prisma, `pickFirstReceipts` in ports.ts, guard class read/expenses); no migration, no new route.
