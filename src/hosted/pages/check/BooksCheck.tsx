@@ -3,7 +3,8 @@ import { Navigate, useNavigate } from '@tanstack/react-router';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Button } from '../../../components/ui/Button';
-import { ApiError, type BooksCheckLatest } from '../../api/client';
+import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
+import { ApiError, type BooksCheckLatest, type BooksCheckWindow } from '../../api/client';
 import { trackBooksCheck } from '../../analytics/portalAnalytics';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
@@ -14,6 +15,7 @@ import {
   staleReasonOf,
   useApplyFinding,
   useBooksCheckLatest,
+  useBooksCheckWindow,
   useDismissFinding,
   useFixAll,
   useRestoreFinding,
@@ -41,6 +43,7 @@ import './booksCheck.css';
  */
 
 const LAST_OPENED_KEY = 'mtb3a.booksCheck.lastOpened';
+const WINDOWS: readonly BooksCheckWindow[] = ['MONTH', 'M3', 'M12'];
 
 interface BooksCheckProps {
   profileId: string;
@@ -102,6 +105,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   const undo = useUndoFinding(profileId);
   const fixAll = useFixAll(profileId);
   const undoFixAll = useUndoFixAll(profileId);
+  const windowChoice = useBooksCheckWindow(profileId, (next) => trackBooksCheck('books_check_window_changed', { window: next.toLowerCase() }));
   const attach = useAttachReceipt(profileId);
   const fileInput = useRef<HTMLInputElement>(null);
   const addFor = useRef<Row | null>(null);
@@ -243,9 +247,21 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     );
   };
 
+  // The period is the report's own control: it is the person's, so an accountant on a client's books has it too.
+  const windowTabs = (
+    <SegmentedTabs<BooksCheckWindow>
+      className="hp-bc-window"
+      label={t('hosted.booksCheck.window.label')}
+      options={WINDOWS.map((w) => ({ value: w, label: t(`hosted.booksCheck.window.${w}`) }))}
+      value={windowChoice.pending ?? data.window}
+      onChange={(next) => next !== (windowChoice.pending ?? data.window) && windowChoice.change(next)}
+    />
+  );
+
   const header = (
     <div className="hp-bc-head">
       <h2>{t('hosted.booksCheck.title')}</h2>
+      {windowTabs}
       {data.run?.finishedAt && (
         <p className="hp-bc-checked">
           {t('hosted.booksCheck.checked', { d: formatRunTime(data.run.finishedAt, language) })}

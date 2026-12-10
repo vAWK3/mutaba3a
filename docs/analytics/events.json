@@ -1,5 +1,5 @@
 {
-  "version": "2.91.0",
+  "version": "2.92.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1178,6 +1178,13 @@
       "properties": {
         "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r9", "r10", "r11", "r12", "r13"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
+      }
+    },
+    "books_check_window_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1654 (epic MUT-1650, contract 2.92.0): a person chose another period on the Books check (the server answered 200). Home's count and the reminder always read the default, M3. The phone adds it with its own picker.",
+      "properties": {
+        "window": { "type": "enum", "values": ["month", "m3", "m12"], "description": "The period chosen: this month, the last 3 months, the last 12 months." }
       }
     },
     "books_check_teaser_seen": {

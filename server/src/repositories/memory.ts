@@ -1039,6 +1039,12 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(u, { offerMail: choice, updatedAt: at });
       return { ...u };
     },
+    setBooksCheckWindow: async (id, window, at) => {
+      const u = this.people.get(id);
+      if (!u) return null;
+      Object.assign(u, { booksCheckWindow: window, updatedAt: at });
+      return { ...u };
+    },
     setLocale: async (id, locale, at) => {
       const u = this.people.get(id);
       if (!u) return null;
@@ -3813,6 +3819,7 @@ export class MemoryLedgerStore implements LedgerStore {
       accountantAt: null,
       monthlySummaryMail: null,
       getStartedDismissedAt: null,
+      booksCheckWindow: null,
       phone: null,
       offerMail: null,
       createdAt: input.at,

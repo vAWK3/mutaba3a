@@ -4,7 +4,8 @@ import { SUPPORTED_CURRENCIES, type Currency } from '../money.js';
 import type { BooksCheckSnapshotRows, ExpenseReceiptRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { isBusinessProfile } from '../personal-profile.js';
 import { taxIdentityStateOf } from '../tax-identity/service.js';
-import { monthsBack, R4_FULL_MONTHS } from './rules/r4-no-receipt.js';
+import { monthsBack } from './rules/r4-no-receipt.js';
+import { WIDEST_BOOKS_CHECK_WINDOW, windowFrom } from './window.js';
 import type { SnapBill, SnapExpense, SnapReceipt, Snapshot } from './types.js';
 
 /**
@@ -173,7 +174,7 @@ export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck'
   const wider = widenBounds(bounds, first.receipts.map(snapReceipt));
   const rows = wider === bounds ? first : await store.booksCheck.snapshot(organization.id, wider);
   // MUT-1651 (D2): R4's rows are Needs receipt's own query, over the R4 window (this month and the three before).
-  const needsReceiptIds = isBusinessProfile(organization) ? new Set(await store.expenses.needsReceiptIds(organization.id, { from: monthsBack(today, R4_FULL_MONTHS), to: today })) : new Set<string>();
+  const needsReceiptIds = isBusinessProfile(organization) ? new Set(await store.expenses.needsReceiptIds(organization.id, { from: windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW), to: today })) : new Set<string>();
   const snapshot = snapshotFromRows(organization, rows, today, dismissals, await taxIdentityOpenOf(taxIdentities, organization), paidWithSince, needsReceiptIds);
   const pairs = fxPairsNeeded(snapshot);
   if (!fx || pairs.length === 0) return { snapshot, fxSkipped: fx ? 0 : pairs.length };

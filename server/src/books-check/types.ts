@@ -6,7 +6,7 @@ import type { IsoDate } from '../dates.js';
  */
 
 /** Bump when a rule changes what it finds: a new version re-emits findings; dismissals hold while the fingerprint does. */
-export const ENGINE_VERSION = 3;
+export const ENGINE_VERSION = 4;
 
 /** R8 is MUT-1362's (cross-profile duplicates); R9 is MUT-1409's (the business type is missing). */
 export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R9', 'R10', 'R11', 'R12', 'R13'] as const;

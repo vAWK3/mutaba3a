@@ -1,4 +1,5 @@
 import type { SupportRepository } from '../support/records.js';
+import type { BooksCheckWindow } from '../books-check/window.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
 import type { ClientRecordRepository } from '../client-records/records.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
@@ -2206,6 +2207,8 @@ export interface UserRecord {
   monthlySummaryMail: MonthlySummaryChoice | null;
   /** MUT-675: when the person dismissed the Get started card; null = not dismissed. */
   getStartedDismissedAt: Date | null;
+  /** MUT-1654 (ADR-497 D11): the Books check period the person last chose; null = the default (M3). */
+  booksCheckWindow: BooksCheckWindow | null;
   /** MUT-762: the person's own phone number as typed (validated by routes/phone.ts); null = none. Personal data: never logged. */
   phone: string | null;
   /** ADR-279: promotional mail (the come-back offer); 'OFF' once the person opted out, null = the default (on). */
@@ -2387,6 +2390,8 @@ export interface UserRepository {
   updateTrialPrompt(id: string, action: TrialPromptAction, at: Date): Promise<UserRecord | null>;
   /** MUT-684 (D18): sets the person's language (the one mails and pushes read). Null for an unknown user. */
   setLocale(id: string, locale: UserLocale, at: Date): Promise<UserRecord | null>;
+  /** MUT-1654: remember the person's Books check period (last write wins); null when the person does not exist. */
+  setBooksCheckWindow(id: string, window: BooksCheckWindow, at: Date): Promise<UserRecord | null>;
   /**
    * MUT-237: a signed-in person changes their own password. One transaction under the same row-lock
    * discipline ADR-088 §7a added for `--lock`/redeem: sets the password (clearing any lockout), revokes

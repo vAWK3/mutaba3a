@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.372.0-mut1664
+  version: 1.373.0-mut1654
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1426,6 +1426,21 @@ components:
       required:
         - locale
       additionalProperties: false
+    BooksCheckWindowChange:
+      type: object
+      properties:
+        window:
+          $ref: "#/components/schemas/BooksCheckWindow"
+      required:
+        - window
+      additionalProperties: false
+    BooksCheckWindow:
+      type: string
+      enum:
+        - MONTH
+        - M3
+        - M12
+      description: MONTH = this month; M3 = the last three full months and this one (the default); M12 = the last twelve full months and this one. Applied to each finding's own day.
     TermsAcceptanceRequest:
       type: object
       properties:
@@ -9887,6 +9902,10 @@ components:
           enum:
             - full
             - counts
+        window:
+          allOf:
+            - $ref: "#/components/schemas/BooksCheckWindow"
+            - description: "MUT-1654: the period `run.counts`, `findings` and `dismissed` are filtered to, by each finding's own day."
         nextPlan:
           type: string
           nullable: true
@@ -9918,6 +9937,7 @@ components:
           $ref: "#/components/schemas/BooksCheckSubjects"
       required:
         - access
+        - window
         - nextPlan
         - run
         - running
@@ -34342,6 +34362,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/books-check-window:
+    patch:
+      tags:
+        - Sessions
+      summary: Remember the person's Books check period (MUT-1654, D11)
+      description: "MONTH, M3 or M12: the period the Books check shows when `GET /v1/books-check/latest` is asked with no `window`. Per person, so every device and every profile (an accountant's client books too) opens on it. Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Home's count and the reminder always read M3. Since 1.373.0-mut1654."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BooksCheckWindowChange"
+      responses:
+        "200":
+          description: The period now stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksCheckWindowChange"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Invalid body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/me/terms-acceptance:
     post:
       tags:
@@ -42851,6 +42911,15 @@ paths:
       security:
         - session: []
         - deviceSession: []
+      parameters:
+        - schema:
+            allOf:
+              - $ref: "#/components/schemas/BooksCheckWindow"
+              - description: "MUT-1654 (D11): the period to show. Absent = the one the person chose last (PATCH /v1/me/books-check-window), else M3. Home's count and the reminder ask for M3."
+          required: false
+          description: "MUT-1654 (D11): the period to show. Absent = the one the person chose last (PATCH /v1/me/books-check-window), else M3. Home's count and the reminder ask for M3."
+          name: window
+          in: query
       responses:
         "200":
           description: The report

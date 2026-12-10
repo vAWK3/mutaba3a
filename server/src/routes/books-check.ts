@@ -4,13 +4,16 @@ import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { roleNotPermitted } from '../auth/firm-roles.js';
 import { booksCheckAccess, BOOKS_CHECK_NEXT_PLAN, type BooksCheckAccess } from '../books-check/access.js';
 import { RULES, type Rule } from '../books-check/types.js';
+import { booksCheckWindowOf, DEFAULT_BOOKS_CHECK_WINDOW, filterByWindow, type BooksCheckWindow } from '../books-check/window.js';
+import { countsOf } from '../books-check/engine.js';
+import { todayIn } from '../dates.js';
 import { startRun, type BooksCheckRunDeps } from '../books-check/run.js';
 import { isIsoMonth } from '../dates.js';
 import { ApiError } from '../errors.js';
 import type { FxHistoryDeps } from '../fx-history.js';
 import type { Logger } from '../logger.js';
 import type { BooksCheckFindingRecord, BooksCheckRunRecord, LedgerStore, Organization } from '../repositories/ports.js';
-import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, BooksCheckSubjectsSchema, ErrorEnvelopeSchema, type ReceiptCheckSchema } from '../schemas.js';
+import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, BooksCheckSubjectsSchema, BooksCheckWindowSchema, ErrorEnvelopeSchema, type ReceiptCheckSchema } from '../schemas.js';
 import { checkRole, loadSubjects, subjectsOfFinding, type Subjects } from '../books-check/subjects.js';
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse } from './shared.js';
@@ -90,9 +93,12 @@ const BooksCheckFindingSchema = z
 const AccessSchema = z.enum(['full', 'counts']);
 const NextPlanSchema = z.enum(['solo', 'business', 'firm']).nullable().openapi({ description: 'The plan that opens findings and fixes; null with full access.' });
 
+const LatestQuerySchema = z.object({ window: BooksCheckWindowSchema.optional().openapi({ description: 'MUT-1654 (D11): the period to show. Absent = the one the person chose last (PATCH /v1/me/books-check-window), else M3. Home\'s count and the reminder ask for M3.' }) });
+
 const LatestSchema = z
   .object({
     access: AccessSchema,
+    window: BooksCheckWindowSchema.openapi({ description: 'MUT-1654: the period `run.counts`, `findings` and `dismissed` are filtered to, by each finding\'s own day.' }),
     nextPlan: NextPlanSchema,
     run: BooksCheckRunSchema.nullable().openapi({ description: 'The latest finished run; null before the first.' }),
     running: z.boolean().openapi({ description: 'A run is going now.' }),
@@ -154,6 +160,15 @@ export function serializeRun(run: BooksCheckRunRecord) {
 
 export function serializeFinding(f: BooksCheckFindingRecord) {
   return { id: f.id, rule: f.rule, confidence: f.confidence, action: f.action, actionArgs: f.actionArgs, receiptIds: f.refs.receiptIds, expenseIds: f.refs.expenseIds, candidates: f.refs.candidates, subjectOn: f.subjectOn, status: f.status };
+}
+
+/**
+ * The run's counts for a window: the stored ones are the default window's (what Home reads), so another window counts
+ * the stored findings again. Counts are per rule, EXACT and SUGGESTED, with the FX skips the run recorded.
+ */
+function withWindowCounts(latest: { run: BooksCheckRunRecord; findings: readonly BooksCheckFindingRecord[] }, window: BooksCheckWindow): BooksCheckRunRecord {
+  if (window === DEFAULT_BOOKS_CHECK_WINDOW || !latest.run.counts) return latest.run;
+  return { ...latest.run, counts: countsOf(latest.findings, latest.run.counts.fxSkipped) };
 }
 
 export function zeroCounts(): Record<Rule, number> {
@@ -234,19 +249,26 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
         '`full` access (Solo, Business, Firm; never a running trial) lists the open findings. `counts` access gets the counts per rule and `nextPlan`, never a finding. ' +
         '403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.',
       security: PERSON,
+      request: { query: LatestQuerySchema },
       middleware: [requireScope('expenses:read')] as const,
       responses: { 200: { description: 'The report', content: { 'application/json': { schema: LatestSchema } } }, ...forbidden, ...errorResponses },
     }),
     async (c) => {
       const { organization, access } = await accessOf(c);
-      const [latest, newest] = await Promise.all([store.booksCheck.latest(organization.id), store.booksCheck.newestRun(organization.id)]);
-      const dismissed = access === 'full' ? await store.booksCheck.dismissedFindings(organization.id) : [];
+      const window: BooksCheckWindow = c.req.valid('query').window ?? booksCheckWindowOf(c.get('identity').user.booksCheckWindow) ?? DEFAULT_BOOKS_CHECK_WINDOW;
+      const today = todayIn(organization.timezone, c.get('now')());
+      const [stored, newest] = await Promise.all([store.booksCheck.latest(organization.id), store.booksCheck.newestRun(organization.id)]);
+      // MUT-1654 (D11): the run keeps the widest window; every view filters it by the finding's own day.
+      const latest = stored ? { ...stored, findings: filterByWindow(stored.findings, today, window) } : null;
+      const allDismissed = access === 'full' ? await store.booksCheck.dismissedFindings(organization.id) : [];
+      const dismissed = filterByWindow(allDismissed, today, window);
       const subjects = access === 'full' && latest ? await loadSubjects(store, organization.id, [...latest.findings, ...dismissed], options.scanning !== false) : null;
       return c.json(
         {
           access,
+          window,
           nextPlan: access === 'full' ? null : BOOKS_CHECK_NEXT_PLAN,
-          run: latest ? serializeRun(latest.run) : null,
+          run: latest ? serializeRun(withWindowCounts(latest, window)) : null,
           running: newest?.status === 'RUNNING',
           ...(access === 'full' ? { findings: (latest?.findings ?? []).map(serializeFinding), dismissed: dismissed.map(serializeFinding) } : {}),
           ...(subjects ? { subjects } : {}),

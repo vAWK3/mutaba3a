@@ -204,6 +204,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.90.0': '96469234e0fef275d82cd7a2f989b2dd3a0d32c633e1952a462e0dc938c87008',
   // MUT-1245 (epic MUT-1238): support_call_picked (kind) and support_call_link_opened (portal and phone).
   '2.91.0': '688b529c1742165b519a28ee6fc1d9b5ce61826c8a1264c078043b23ae1871f6',
+  // MUT-1654 (epic MUT-1650): books_check_window_changed {window}, portal only.
+  '2.92.0': 'e62f95c796d801ff8bfca851e25ead031805e3f3ac6d6424013721fbd099558d',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -629,6 +631,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       acct_msg_test_sent: ['portal'],
       client_acct_msg_opened: ['portal', 'ios', 'android'],
       client_acct_msg_muted: ['portal', 'ios', 'android'],
+      // MUT-1654: the period picker's event is the portal's alone until the phone has the picker.
+      books_check_window_changed: ['portal'],
       // MUT-1060 (epic MUT-1055): the books check (MUT-1062/1063 send them; MUT-1094 the fixes).
       ...Object.fromEntries(
         ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned'].map((e) => [e, ['portal', 'ios', 'android']]),

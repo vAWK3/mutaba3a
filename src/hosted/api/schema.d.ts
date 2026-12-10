@@ -669,6 +669,76 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/me/books-check-window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Remember the person's Books check period (MUT-1654, D11)
+         * @description MONTH, M3 or M12: the period the Books check shows when `GET /v1/books-check/latest` is asked with no `window`. Per person, so every device and every profile (an accountant's client books too) opens on it. Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Home's count and the reminder always read M3. Since 1.373.0-mut1654.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BooksCheckWindowChange"];
+                };
+            };
+            responses: {
+                /** @description The period now stored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckWindowChange"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid body */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/v1/me/terms-acceptance": {
         parameters: {
             query?: never;
@@ -13688,7 +13758,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description MUT-1654 (D11): the period to show. Absent = the one the person chose last (PATCH /v1/me/books-check-window), else M3. Home's count and the reminder ask for M3. */
+                    window?: components["schemas"]["BooksCheckWindow"] & unknown;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -55083,6 +55156,14 @@ export interface components {
         UserLocaleChange: {
             locale: components["schemas"]["UserLocale"];
         };
+        BooksCheckWindowChange: {
+            window: components["schemas"]["BooksCheckWindow"];
+        };
+        /**
+         * @description MONTH = this month; M3 = the last three full months and this one (the default); M12 = the last twelve full months and this one. Applied to each finding's own day.
+         * @enum {string}
+         */
+        BooksCheckWindow: "MONTH" | "M3" | "M12";
         TermsAcceptanceRequest: {
             version: components["schemas"]["TermsVersion"];
             locale: components["schemas"]["UserLocale"];
@@ -58382,6 +58463,7 @@ export interface components {
         BooksCheckLatest: {
             /** @enum {string} */
             access: "full" | "counts";
+            window: components["schemas"]["BooksCheckWindow"] & unknown;
             /**
              * @description The plan that opens findings and fixes; null with full access.
              * @enum {string|null}

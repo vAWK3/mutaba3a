@@ -6225,3 +6225,11 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `store-contract-expenses.ts` (memory and Prisma): `firstReadyByExpenseIds` picks proof of payment over unread over bill, drops deleted receipts, is scoped to the profile, empty input.
 - `routes-document-first.test.ts`: list rows carry `firstReceipt`, null without a receipt. `BillChip.test.tsx`: label in ar/en/he, nothing for other kinds.
 - Not run: recorded QA; Prisma contract run against Postgres (CI `test:db`).
+
+
+
+## Books check period (MUT-1654)
+- `books-check/__tests__/window.test.ts`: window starts (month, 3, 12), year edge, first-day inclusion, undated findings in every window, unknown stored value.
+- `routes-books-check.test.ts` (MUT-1654): default M3, MONTH and M12 filter every finding by its own day and the counts follow, `PATCH /v1/me/books-check-window` is remembered and an explicit M3 (Home) never moves, counts-only plan gets the window's counts and no finding, 422 for an unknown window.
+- `BooksCheck.test.tsx` (picker): remembered period shown, one PATCH on change, report asked again; counts ask for `window=M3`.
+- Not run: recorded QA of `portal.books-check.window` (entry added, no spec yet); the Postgres store contract (no `booksCheckWindow` case beyond the memory store).
