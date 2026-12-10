@@ -21280,6 +21280,107 @@ components:
         - items
         - notAdded
         - heldUntil
+    ReviewRouteRequest:
+      type: object
+      properties:
+        direction:
+          type: string
+          enum:
+            - IN
+            - OUT
+          description: Money in or money out. A receipt to IN becomes an invoice copy; an invoice copy to OUT becomes a receipt.
+        kind:
+          allOf:
+            - $ref: "#/components/schemas/ReviewKind"
+            - description: RECEIPT (money out) or INVOICE_COPY (money in) imply the direction; any other kind answers 409 KIND_NOT_SUPPORTED until MUT-1421.
+        profileId:
+          type: string
+          format: uuid
+          description: Another profile of the caller's. Not together with direction or kind.
+      additionalProperties: false
+    ReviewConfirmResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewConfirmResult"
+        confirmed:
+          type: integer
+          minimum: 0
+      required:
+        - results
+        - confirmed
+    ReviewConfirmResult:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+            - confirmed
+            - refused
+        reason:
+          type: string
+          nullable: true
+          enum:
+            - NOT_FOUND
+            - REVIEW_ITEM_CHANGED
+            - REVIEW_ITEM_INCOMPLETE
+            - REVIEW_ITEM_OPENS_ONLY
+            - REVIEW_ITEM_REFUSED
+            - null
+          description: "REVIEW_ITEM_INCOMPLETE: `details.missing` lists what the row lacks. REVIEW_ITEM_OPENS_ONLY: statements, batches and copies that need a person's choice open their own review. REVIEW_ITEM_REFUSED: the source's own approval refused (`details.code`)."
+        entry:
+          type: object
+          nullable: true
+          properties:
+            kind:
+              type: string
+              enum:
+                - EXPENSE
+                - OWED
+                - RECEIVED
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+          description: What the item became.
+        details:
+          type: object
+          additionalProperties:
+            nullable: true
+      required:
+        - id
+        - status
+        - reason
+        - entry
+    ReviewConfirmRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                pattern: ^[a-z]+:[0-9a-f-]{36}$/i
+              version:
+                type: integer
+                minimum: 0
+                exclusiveMinimum: true
+            required:
+              - id
+              - version
+          minItems: 1
+          maxItems: 50
+      required:
+        - items
+      additionalProperties: false
     BusinessLookup:
       type: object
       properties:
@@ -53418,6 +53519,136 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/review/{itemId}/route:
+    post:
+      tags:
+        - To review
+      summary: Change what a To-review item is, or which profile it is on, without uploading it again
+      description: "A receipt to IN becomes an invoice copy; an invoice copy to OUT becomes a receipt; either to another profile of yours. One change per request (422 ROUTE_ONE_CHANGE). The file is copied once inside the bucket, what was read and what you corrected travel, the old record leaves, and the scan is never counted again. If-Match is the item's `version`: 409 REVIEW_ITEM_CHANGED when it moved (`details.currentVersion`). A receipt to an invoice copy follows the invoice inbox's own gate (its refusals as they are); an invoice copy to OUT needs the receipts library. Statements, entries and batches cannot be routed (409 REVIEW_ITEM_NOT_ROUTABLE). Answers the new row."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^[a-z]+:[0-9a-f-]{36}$/i
+          required: true
+          name: itemId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRouteRequest"
+      responses:
+        "200":
+          description: Routed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewItem"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/review/confirm:
+    post:
+      tags:
+        - To review
+      summary: Confirm clean To-review items together, each through its own approval
+      description: "At most 50 items `{id, version}`. Each is its own transaction and answers on its own: a receipt is approved into an expense from what it read; an invoice copy is approved the way its suggestion says (add, attach or settle) with no choice left to make. A row whose `missing` is not empty is refused REVIEW_ITEM_INCOMPLETE (`details.missing`); a stale version REVIEW_ITEM_CHANGED; statements, unsorted entries, batches and copies that need a choice REVIEW_ITEM_OPENS_ONLY. The same Idempotency-Key answers the same."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewConfirmRequest"
+      responses:
+        "200":
+          description: Per item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewConfirmResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
           content:
             application/json:
               schema:
