@@ -624,6 +624,10 @@ export interface FakeApiSeed {
   shareLinks?: Record<string, StubShareLink[]>;
   /** MUT-561 + MUT-314: period downloads on (the ticket and the stream answer); absent = off, every call 404. */
   periodDownloads?: boolean;
+  /** MUT-1585: issued documents already on a profile's Documents list (by profile id), newest first, as the server would hold them. */
+  issuedDocs?: Record<string, StubIssuedSeed[]>;
+  /** MUT-1585: the person's `document_send` feature (Not sent, Delivery, bulk Send) and `document_actions` (the document page). */
+  documentFeatures?: { send?: boolean; actions?: boolean };
   /** MUT-646: issuing on for every business profile (the invoicing setup answers); off, every issuing call is 404. */
   invoicing?: boolean | 'ready' | 'details' | 'ready-no-contact';
   /** MUT-1578: the issuer's old free-text bank box (`bankDetails`), which Business details offers to review; null when absent. */
@@ -738,6 +742,24 @@ interface StubIssuedOwed {
   customerId: string | null;
   docId?: string;
   postingDate?: string;
+}
+
+/** MUT-1585: one issued document a spec seeds on the Documents list. Money in decimals, dates as YYYY-MM-DD. */
+export interface StubIssuedSeed {
+  docType: 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'RECEIPT' | 'CREDIT_NOTE' | 'PAYMENT_REQUEST';
+  number: number;
+  customerId?: string;
+  customerName: string;
+  gross: string;
+  documentDate: string;
+  settlement?: 'OPEN' | 'PARTLY_PAID' | 'PAID' | 'CANCELLED';
+  outstanding?: string;
+  dueDate?: string | null;
+  overdue?: boolean;
+  delivery?: 'SENT' | 'SHARED' | 'NOT_SENT' | 'BOUNCED';
+  to?: string | null;
+  /** Bulk send skips it: the customer has no email on record. */
+  noEmail?: boolean;
 }
 
 interface StubIssuing {
@@ -1111,6 +1133,13 @@ export class FakeApi {
   readonly periodDownloads: boolean;
   /** MUT-646: per profile; null = issuing off. */
   readonly issuing: Map<string, StubIssuing> | null;
+  private readonly issuedSeeds: Record<string, StubIssuedSeed[]>;
+  private readonly documentFeatures: { send?: boolean; actions?: boolean } | undefined;
+  /** MUT-1585: seeded documents whose customer has no email (bulk send skips them). */
+  private readonly noEmailDocs = new Set<string>();
+  /** MUT-1585: bulk sends answered so far (the spec reads the body), and the issued zips' tickets. */
+  readonly bulkSends: { dryRun: boolean; body: Record<string, Json> }[] = [];
+  private readonly issuedZips = new Map<string, Record<string, Json>[]>();
   /** MUT-570: the setup done (details and numbering), so issuing is open. */
   private readonly invoicingReady: boolean;
   /** MUT-1617: a ready profile whose saved details have no phone and no email (it predates the gate). */
@@ -1256,6 +1285,8 @@ export class FakeApi {
     this.accountants = seed.accountants ? new Map(Object.entries(seed.accountants).map(([id, grants]) => [id, [...grants]])) : null;
     this.periodDownloads = seed.periodDownloads ?? false;
     this.issuing = seed.invoicing ? new Map() : null;
+    this.issuedSeeds = seed.issuedDocs ?? {};
+    this.documentFeatures = seed.documentFeatures;
     this.issuerBankDetails = seed.issuerBankDetails ?? null;
     this.invoicingReady = seed.invoicing === 'ready' || seed.invoicing === 'ready-no-contact';
     this.issuerWithoutContact = seed.invoicing === 'ready-no-contact';
@@ -1462,7 +1493,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.businessDetails ? ['business_details'] : [])] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
@@ -2626,6 +2657,21 @@ export class FakeApi {
         state.issuer = { ...ISSUER_DEFAULTS, bankDetails: this.issuerBankDetails, offerAfterSave: this.offerAfterSave, legalName: 'Nour Studio Ltd.', vatId: '516123452', dealerType: 'COMPANY', address: '12 Hermon St', city: 'Nazareth', phone: '0501234567', email: null, website: null, version: 1 };
         state.introSeen = true;
       }
+      (this.issuedSeeds[profileId!] ?? []).forEach((d, i) => {
+        const id = uid(0xd0, 500 + i);
+        if (d.noEmail) this.noEmailDocs.add(id);
+        const settled = d.settlement ?? 'PAID';
+        state.docs.push({
+          ...this.composeDoc({ docType: d.docType, pricesIncludeVat: true, lines: [{ description: 'Services', kind: 'SERVICE', quantity: '1', unitPrice: d.gross, discount: '' }] }),
+          style: 'PROFESSIONAL', ink: 'BLACK', issuer: state.issuer ?? {}, notes: null, paymentId: null, refundId: null,
+          id, docType: d.docType, number: d.number, documentDate: d.documentDate, issuedAt: `${d.documentDate}T10:00:00.000Z`, currency: 'ILS', language: 'en',
+          customerId: d.customerId ?? null, customer: { name: d.customerName }, gross: d.gross, net: d.gross, allocationNumber: null, allocationSource: null,
+          receivableId: null, originalId: null, paymentDetails: null, coreVersion: '1.0.0',
+          settlement: settled, settled: settled === 'PAID' ? d.gross : '0.00', outstanding: settled === 'PAID' || settled === 'CANCELLED' ? (settled === 'PAID' ? '0.00' : null) : d.outstanding ?? d.gross,
+          dueDate: d.dueDate ?? null, overdue: d.overdue ?? false,
+          delivery: { state: d.delivery ?? 'NOT_SENT', at: d.delivery && d.delivery !== 'NOT_SENT' ? `${d.documentDate}T11:00:00.000Z` : null, channel: d.delivery === 'SENT' || d.delivery === 'BOUNCED' ? 'EMAIL' : null, to: d.to ?? null, emailState: d.delivery === 'BOUNCED' ? 'BOUNCED' : null, sendCount: d.delivery && d.delivery !== 'NOT_SENT' ? 1 : 0 },
+        });
+      });
       this.issuing.set(profileId!, state);
     }
     const body = (e.body ?? {}) as Record<string, Json>;
@@ -2742,9 +2788,37 @@ export class FakeApi {
       const status = cancellation ? 'CANCELLED' : covered >= toMinor(String(d.gross)) ? 'PAID' : covered > 0 ? 'PARTLY_PAID' : 'UNPAID';
       return { ...d, displayNumber, paymentRequest: { status, covered: toDecimal(covered), linked: linked.map((x) => ({ id: x.id, docType: x.docType, number: x.number, gross: x.gross })), cancellation } };
     };
+    // MUT-1594/1596: the list's filters (state chip, Not sent, search, month range, sort), as the server applies them.
+    const matching = (q: (key: string) => string | null | undefined, withState: boolean) => {
+      const text = (q('q') ?? '').trim().toLowerCase();
+      return state.docs.map(withFacts).filter((d) => {
+        const customer = (d.customer as { name?: string } | undefined)?.name ?? '';
+        return (!q('customerId') || d.customerId === q('customerId'))
+          && (!q('docType') || d.docType === q('docType'))
+          && (!q('from') || String(d.documentDate) >= q('from')!)
+          && (!q('to') || String(d.documentDate) <= q('to')!)
+          && (!text || `${d.displayNumber} ${customer}`.toLowerCase().includes(text))
+          && (q('notSent') !== 'true' || (d.delivery as { state: string }).state === 'NOT_SENT')
+          && (!withState || this.issuedStateMatches(d, q('state')));
+      });
+    };
+    const sorted = (rows: Record<string, Json>[], sort: string | null | undefined) => {
+      const key = (d: Record<string, Json>) => (sort?.startsWith('amount') ? toMinor(String(d.gross)) : String(d.documentDate));
+      const dir = sort?.endsWith('_asc') ? 1 : -1;
+      return [...rows].sort((a, b) => (key(a) < key(b) ? -dir : key(a) > key(b) ? dir : 0));
+    };
     if (method === 'GET' && !id) {
-      const customerId = e.query.get('customerId');
-      return page(state.docs.filter((d) => !customerId || d.customerId === customerId).map(withFacts));
+      const rows = sorted(matching((k) => e.query.get(k), true), e.query.get('sort'));
+      return paged(rows, Number(e.query.get('limit') ?? 50), e.query.get('cursor') ?? undefined);
+    }
+    if (method === 'POST' && id === 'send-batch') return this.sendBatchAnswer(e, matching, state);
+    if (method === 'POST' && id === 'zip-ticket') {
+      const b = (e.body ?? {}) as { ids?: string[]; filter?: Record<string, string> };
+      const rows = b.ids ? state.docs.filter((d) => b.ids!.includes(String(d.id))) : matching((k) => b.filter?.[k] ?? null, true);
+      if (rows.length > 200) return json({ error: { code: 'TOO_MANY', message: 'too many', details: { count: rows.length, max: 200 } } }, 422);
+      const ticket = `qa-zip-issued-${this.issuedZips.size + 1}`;
+      this.issuedZips.set(ticket, rows as Record<string, Json>[]);
+      return json({ ticket, expiresAt: new Date(Date.now() + 120_000).toISOString(), count: rows.length });
     }
     if (method === 'POST' && id && sub === 'cancel') {
       const d = state.docs.find((x) => x.id === id);
@@ -2766,9 +2840,9 @@ export class FakeApi {
       return json({ ...totals, creditNote, allocation: this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
     }
     if (method === 'GET' && id === 'counts') {
-      const all = state.docs.map(withFacts);
+      const all = matching((k) => e.query.get(k), false);
       const by = (v: string) => all.filter((d) => d.settlement === v).length;
-      return json({ all: all.length, unpaid: by('OPEN') + by('PARTLY_PAID'), overdue: 0, paid: by('PAID'), cancelled: by('CANCELLED'), notSent: all.length });
+      return json({ all: all.length, unpaid: by('OPEN') + by('PARTLY_PAID'), overdue: all.filter((d) => d.overdue === true).length, paid: by('PAID'), cancelled: by('CANCELLED'), notSent: this.documentFeatures?.send ? all.filter((d) => (d.delivery as { state: string }).state === 'NOT_SENT').length : null });
     }
     if (method === 'GET' && id && !sub) {
       const d = state.docs.find((x) => x.id === id);
@@ -2836,6 +2910,39 @@ export class FakeApi {
       return json(withFacts(doc), 201);
     }
     return notFound();
+  }
+
+  /** MUT-1594: a list state chip's rule (unpaid = open or partly paid; overdue is a subset of unpaid). */
+  private issuedStateMatches(d: Record<string, Json>, state: string | null | undefined): boolean {
+    if (!state) return true;
+    if (state === 'unpaid') return d.settlement === 'OPEN' || d.settlement === 'PARTLY_PAID';
+    if (state === 'overdue') return d.overdue === true;
+    if (state === 'paid') return d.settlement === 'PAID';
+    return d.settlement === 'CANCELLED';
+  }
+
+  /** MUT-1636: POST /v1/issued-documents/send-batch: a dry run plans, the real call marks each sent document Sent. */
+  private sendBatchAnswer(e: Logged, matching: (q: (key: string) => string | null | undefined, withState: boolean) => Record<string, Json>[], state: StubIssuing) {
+    const body = (e.body ?? {}) as { ids?: string[]; filter?: Record<string, string>; dryRun?: boolean };
+    this.bulkSends.push({ dryRun: body.dryRun === true, body: body as Record<string, Json> });
+    const rows = body.ids ? state.docs.filter((d) => body.ids!.includes(String(d.id))) : matching((k) => body.filter?.[k] ?? null, true);
+    const skipReason = (d: Record<string, Json>) => (d.settlement === 'CANCELLED' ? 'CANCELLED' : this.noEmailDocs.has(String(d.id)) ? 'NO_EMAIL' : null);
+    const skipped = rows.flatMap((d) => (skipReason(d) ? [{ id: String(d.id), reason: skipReason(d) }] : []));
+    const toSend = rows.filter((d) => !skipReason(d));
+    if (body.dryRun) {
+      const sentBefore = toSend.filter((d) => (d.delivery as { state: string }).state === 'SENT');
+      return json({ toSend: toSend.length, skipped, alreadySent: sentBefore.map((d) => ({ id: d.id, docType: d.docType, number: d.number, to: (d.delivery as { to: string | null }).to ?? 'client@example.com', at: (d.delivery as { at: string | null }).at })), capped: false, rateLimited: null });
+    }
+    for (const d of toSend) d.delivery = { state: 'SENT', at: '2026-12-11T09:00:00.000Z', channel: 'EMAIL', to: 'client@example.com', emailState: null, sendCount: 1 };
+    return json({ sent: toSend.map((d) => ({ id: d.id, copyIndex: 1, channel: 'EMAIL', to: 'client@example.com' })), skipped });
+  }
+
+  /** MUT-1595: the zip an issued-documents ticket stands for, on the period downloads' stream. */
+  private issuedZipStreamAnswer(ticket: string) {
+    const rows = this.issuedZips.get(ticket);
+    if (!rows) return notFound();
+    const entries = rows.map((d) => ({ name: `${String(d.docType).toLowerCase()}-${d.number}.pdf`, data: Buffer.from(`%PDF-1.4 qa ${d.id}`) }));
+    return { status: 200, contentType: 'application/zip', headers: { 'Content-Disposition': `attachment; filename="mtb3a-documents-${rows.length}.zip"` }, body: storeZip(entries) };
   }
 
   /** MUT-643: a credit note's facts against its original: still owed, the part of this credit already paid, the cap. */
@@ -3019,6 +3126,7 @@ export class FakeApi {
     // MUT-1333: the receipts library's zip is a ticket of its own on the same stream.
     if (e.method === 'POST' && id === 'stream') {
       const zipTicket = new URLSearchParams(e.raw?.toString() ?? '').get('ticket') ?? '';
+      if (zipTicket.startsWith('qa-zip-issued-')) return this.issuedZipStreamAnswer(zipTicket);
       if (zipTicket.startsWith('qa-zip-')) return this.zipStreamAnswer(zipTicket);
     }
     if (!this.periodDownloads) return notFound();
