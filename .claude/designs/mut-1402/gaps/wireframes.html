@@ -187,197 +187,167 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 <div class="wrap" id="app"></div>
 <script>
 (function () {
-  var S = { alt: 'A', lang: 'ar', theme: 'light', step: 1, offline: false, failed: false, empty: false, differ: false };
+  var S = { lang: 'ar', theme: 'light', step: 1, offline: false, failed: false, empty: false, differ: false, multi: false };
 
   var T = {
     en: {
-      title: 'MUT-1424 · Cheques I pay with: three alternatives',
-      sub: 'Paying a bill or an expense by cheque marks it paid on the hand-over day and asks for the supplier\'s receipt. The cheque runs handed over → cleared or returned; returned reopens the bill. Desktop portal and phone, one flow: pick a step or click through the frames.',
-      alt: 'Alternative', lang: 'Language', theme: 'Theme', step: 'Step', states: 'States', light: 'Light', dark: 'Dark',
-      s1: '1 Pay', s2: '2 Read', s3: '3 Confirm', s4: '4 Saved', s5: '5 To clear', s6: '6 Cleared', s7: '7 Returned',
-      stOffline: 'Offline (phone)', stFailed: 'Read failed', stEmpty: 'Empty list', stDiffer: 'Amount differs',
-      desk: 'Portal, desktop (1120)', phone: 'Phone (375 pt)', recommended: 'Recommended',
+      title: 'MUT-1424 · Cheques I pay with: A refined',
+      sub: 'Basel picked A (2026-12-09). Paying a bill or an expense by cheque marks it paid on the hand-over day and asks for the supplier\'s receipt. The cheque runs handed over → cleared or returned; returned reopens the bill. Pick a step or click through the frames.',
+      lang: 'Language', theme: 'Theme', step: 'Step', states: 'States', light: 'Light', dark: 'Dark',
+      s1: '1 Pay', s2: '2 Read', s3: '3 Confirm', s4: '4 Saved', s5: '5 To clear', s6: '6 Cleared', s7: '7 Returned', s8: '8 Own cheque',
+      stOffline: 'Offline (phone)', stFailed: 'Read failed', stEmpty: 'Empty list', stDiffer: 'Amount differs', stMulti: '3 cheques',
+      desk: 'Portal, desktop (1120)', phone: 'Phone (375 pt)',
       pIn: 'In', pOut: 'Out', pCust: 'Customers', pSpecial: 'Special', pHome: 'Home', profile: 'Rana Studio',
       out: 'Out', vReview: 'To review', vBills: 'Bills', vReceipts: 'Receipts', vNeeds: 'Needs receipt', vToClear: 'To clear',
-      open: 'Open', overdue: 'Overdue', paid: 'Paid',
+      open: 'Open', paid: 'Paid', pay: 'Pay',
       sPrint: 'Ramallah Print House', sPaper: 'Nazareth Paper', sRent: 'Al-Amal Rent', sBezeq: 'Bezeq',
       billOf: 'Bill · 2 Dec', due: 'Due', dueOn: 'Due {d}', wasDue: 'Was due {d}', dueToday: 'Due today',
       recordPay: 'Record payment', amount: 'Amount', paidOn: 'Paid on · handed over', method: 'Method',
       cash: 'Cash', card: 'Card', cheque: 'Cheque', bank: 'Bank transfer',
       scanOne: 'Scan cheque', drop: 'Drop the cheque photo', upload: 'Upload', typeIt: 'Type it',
-      receipt: 'Receipt', receiptHint: 'Upload', reading: 'Reading…', readsOnline: 'Reads when online',
-      chequeNo: 'Cheque no.', bankF: 'Bank', branch: 'Branch', account: 'Account', dueDate: 'Due date', payee: 'Payee', drawer: 'Drawer',
+      receipt: 'Receipt', reading: 'Reading…', readsOnline: 'Reads when online',
+      chequeNo: 'Cheque no.', bankF: 'Bank', branch: 'Branch', account: 'Account', dueDate: 'Due date', payee: 'Payee',
       fromPhoto: 'From the photo', check: 'Check this', postDated: 'Post-dated', details: 'Details', fromAcc: 'From', leumi: 'Leumi •••• 5521',
       fromBill: 'From the bill', asLast: 'As the last one', nextCheque: '+ Next cheque',
       readFail: 'Couldn\'t read it · type the fields', amountDiff: 'The cheque says {a}', use: 'Use {a}',
-      toastPaid: 'Payment recorded · Cheque 004812 · due 15 Jan', paidTag: 'Paid', payments: 'Payments', toClearTag: 'To clear',
-      needs: 'Needs receipt', add: 'Add', photo: 'photo',
+      toastPaid: 'Payment recorded · Cheque 004812 · due 15 Jan', toastPaid3: 'Payment recorded · 3 cheques', paidTag: 'Paid', payments: 'Payments', toClearTag: 'To clear',
+      needs: 'Needs receipt', add: 'Add',
       gDue: 'Due · past due', gLater: 'Later', clearedQ: 'Cleared?', clearedA: 'Cleared', returnedA: 'Returned', handed: 'Handed over',
       clearedT: 'Cleared · 9 Dec', toastCleared: 'Cheque cleared', undo: 'Undo', openA: 'Open',
       toastReturned: 'Cheque returned · Bill open again · {a}', returnedTag: 'Cheque returned · 9 Dec',
-      empty: 'Nothing to clear.', offline: 'Offline', sumLine: '₪ to clear',
-      theCheque: 'The cheque', later: 'Later', saveCheque: 'Save cheque', step2of3: 'Step 2 of 3', step3of3: 'Step 3 of 3',
-      cheques: 'Cheques', dIn: 'In', dOut: 'Out', stAll: 'To clear', stCl: 'Cleared', stRet: 'Returned / bounced', direction: 'Direction',
-      addPhoto: 'Add photo', noPhoto: 'No photo', fromLast: 'Last cheque on this account + 1',
-      linesClear: '4 cheques to clear · ₪13,600', stmt: 'Leumi •••• 5521 statement · Dec', stmtRow: 'Cheque 004809 · −₪1,240 · 9 Dec',
-      matched: 'Cheque 004809 · Nazareth Paper', clearedSugg: 'Cleared?', moreFields: 'Bank 10 · Branch 912 · Account ••5521',
-      next: 'Next', back: 'Back', saveC: 'Save', supplier: 'Supplier', left: 'Left', state: 'State', none: '—',
-      captured: 'Cheque · 1', done: 'Done · 1', kReceipt: 'Receipt', kCheque: 'Cheque',
-      afterPay: 'After Record payment: the cheque step, then the receipt step.'
+      empty: 'Nothing to clear.', offline: 'Offline', toClearSum: 'to clear',
+      moreFields: 'Bank 10 · Branch 912 · Account ••5521 · Payee from the bill',
+      supplier: 'Supplier', left: 'Left', state: 'State', kReceipt: 'Receipt', kCheque: 'Cheque',
+      sysScanner: 'System document scanner (VisionKit / ML Kit) · closed', linesTotal: '3 cheques · {a}', ofLeft: 'Left on the bill: {a}',
+      ownCheque: 'Your own cheque · Leumi •••• 5521', recordAsPay: 'Record as a payment', itsReceived: 'It\'s received',
+      whatPays: 'What does it pay?', anExpense: 'An expense', billLeft: 'Bill {d} · {a} left', capture: 'Capture',
+      changes: 'Changes since the pick', altersMark: 'changes what Basel saw'
     },
     ar: {
-      title: 'MUT-1424 · الشيكات التي أدفع بها: ثلاثة بدائل',
-      sub: 'الدفع بشيك يجعل الفاتورة أو المصروف مدفوعاً يوم تسليم الشيك ويطلب إيصال المورّد. الشيك: مُسلَّم ← صُرف أو رجع؛ إذا رجع تُفتح الفاتورة من جديد. البوابة على الحاسوب والهاتف، تدفّق واحد: اختر خطوة أو انقر داخل الإطارات.',
-      alt: 'البديل', lang: 'اللغة', theme: 'المظهر', step: 'الخطوة', states: 'حالات', light: 'فاتح', dark: 'داكن',
-      s1: '1 الدفع', s2: '2 القراءة', s3: '3 التأكيد', s4: '4 حُفظ', s5: '5 بانتظار الصرف', s6: '6 صُرف', s7: '7 رجع',
-      stOffline: 'بلا اتصال (الهاتف)', stFailed: 'فشلت القراءة', stEmpty: 'قائمة فارغة', stDiffer: 'مبلغ مختلف',
-      desk: 'البوابة، الحاسوب (1120)', phone: 'الهاتف (375 نقطة)', recommended: 'مُوصى به',
+      title: 'MUT-1424 · الشيكات التي أدفع بها: البديل أ مُحسّناً',
+      sub: 'اختار باسل البديل أ (9 كانون الأول 2026). الدفع بشيك يجعل الفاتورة أو المصروف مدفوعاً يوم تسليم الشيك ويطلب إيصال المورّد. الشيك: مُسلَّم ← صُرف أو رجع؛ إذا رجع تُفتح الفاتورة من جديد. اختر خطوة أو انقر داخل الإطارات.',
+      lang: 'اللغة', theme: 'المظهر', step: 'الخطوة', states: 'حالات', light: 'فاتح', dark: 'داكن',
+      s1: '1 الدفع', s2: '2 القراءة', s3: '3 التأكيد', s4: '4 حُفظ', s5: '5 بانتظار الصرف', s6: '6 صُرف', s7: '7 رجع', s8: '8 شيكك أنت',
+      stOffline: 'بلا اتصال (الهاتف)', stFailed: 'فشلت القراءة', stEmpty: 'قائمة فارغة', stDiffer: 'مبلغ مختلف', stMulti: '3 شيكات',
+      desk: 'البوابة، الحاسوب (1120)', phone: 'الهاتف (375 نقطة)',
       pIn: 'الدخل', pOut: 'المصاريف', pCust: 'الزبائن', pSpecial: 'ميزات خاصة', pHome: 'الرئيسية', profile: 'استوديو رنا',
       out: 'المصاريف', vReview: 'للمراجعة', vBills: 'فواتير', vReceipts: 'إيصالات', vNeeds: 'ينقصها إيصال', vToClear: 'بانتظار الصرف',
-      open: 'مفتوحة', overdue: 'متأخرة', paid: 'مدفوعة',
+      open: 'مفتوحة', paid: 'مدفوعة', pay: 'ادفع',
       sPrint: 'مطبعة رام الله', sPaper: 'ورق الناصرة', sRent: 'إيجار الأمل', sBezeq: 'بيزك',
       billOf: 'فاتورة · 2 كانون الأول', due: 'الاستحقاق', dueOn: 'يُصرف {d}', wasDue: 'استُحق {d}', dueToday: 'يُصرف اليوم',
       recordPay: 'سجّل الدفعة', amount: 'المبلغ', paidOn: 'تاريخ الدفع · التسليم', method: 'طريقة الدفع',
       cash: 'نقداً', card: 'بطاقة', cheque: 'شيك', bank: 'تحويل بنكي',
       scanOne: 'صوّر الشيك', drop: 'اسحب صورة الشيك هنا', upload: 'ارفع', typeIt: 'اكتبه',
-      receipt: 'الإيصال', receiptHint: 'ارفع', reading: 'تُقرأ…', readsOnline: 'تُقرأ عند الاتصال',
-      chequeNo: 'رقم الشيك', bankF: 'البنك', branch: 'الفرع', account: 'الحساب', dueDate: 'تاريخ الاستحقاق', payee: 'المستفيد', drawer: 'الساحب',
+      receipt: 'الإيصال', reading: 'تُقرأ…', readsOnline: 'تُقرأ عند الاتصال',
+      chequeNo: 'رقم الشيك', bankF: 'البنك', branch: 'الفرع', account: 'الحساب', dueDate: 'تاريخ الاستحقاق', payee: 'المستفيد',
       fromPhoto: 'من الصورة', check: 'تأكّد منه', postDated: 'مؤجّل', details: 'التفاصيل', fromAcc: 'من', leumi: 'لئومي •••• 5521',
       fromBill: 'من الفاتورة', asLast: 'مثل السابق', nextCheque: '+ الشيك التالي',
       readFail: 'ما انقرأ الشيك · اكتب الحقول', amountDiff: 'الشيك مكتوب بـ {a}', use: 'اعتمد {a}',
-      toastPaid: 'سُجّلت الدفعة · شيك 004812 · يُصرف 15 كانون الثاني', paidTag: 'مدفوعة', payments: 'الدفعات', toClearTag: 'بانتظار الصرف',
-      needs: 'ينقصها إيصال', add: 'أضف', photo: 'صورة',
+      toastPaid: 'سُجّلت الدفعة · شيك 004812 · يُصرف 15 كانون الثاني', toastPaid3: 'سُجّلت الدفعة · 3 شيكات', paidTag: 'مدفوعة', payments: 'الدفعات', toClearTag: 'بانتظار الصرف',
+      needs: 'ينقصها إيصال', add: 'أضف',
       gDue: 'مستحقة · متأخرة', gLater: 'لاحقاً', clearedQ: 'صُرف؟', clearedA: 'صُرف', returnedA: 'رجع', handed: 'مُسلَّم',
       clearedT: 'صُرف · 9 كانون الأول', toastCleared: 'صُرف الشيك', undo: 'تراجع', openA: 'افتح',
       toastReturned: 'رجع الشيك · الفاتورة مفتوحة من جديد · {a}', returnedTag: 'شيك راجع · 9 كانون الأول',
-      empty: 'لا شيكات بانتظار الصرف.', offline: 'بلا اتصال', sumLine: '₪ بانتظار الصرف',
-      theCheque: 'الشيك', later: 'لاحقاً', saveCheque: 'احفظ الشيك', step2of3: 'الخطوة 2 من 3', step3of3: 'الخطوة 3 من 3',
-      cheques: 'الشيكات', dIn: 'الدخل', dOut: 'المصاريف', stAll: 'بانتظار الصرف', stCl: 'صُرف', stRet: 'راجع / مرتد', direction: 'الاتجاه',
-      addPhoto: 'أضف صورة', noPhoto: 'بلا صورة', fromLast: 'آخر شيك من هذا الحساب + 1',
-      linesClear: '4 شيكات بانتظار الصرف · ₪13,600', stmt: 'كشف لئومي •••• 5521 · كانون الأول', stmtRow: 'شيك 004809 · −₪1,240 · 9 كانون الأول',
-      matched: 'شيك 004809 · ورق الناصرة', clearedSugg: 'صُرف؟', moreFields: 'البنك 10 · الفرع 912 · الحساب ••5521',
-      next: 'التالي', back: 'رجوع', saveC: 'احفظ', supplier: 'المورّد', left: 'المتبقي', state: 'الحالة', none: '—',
-      captured: 'شيك · 1', done: 'تم · 1', kReceipt: 'إيصال', kCheque: 'شيك',
-      afterPay: 'بعد «سجّل الدفعة»: خطوة الشيك، ثم خطوة الإيصال.'
+      empty: 'لا شيكات بانتظار الصرف.', offline: 'بلا اتصال', toClearSum: 'بانتظار الصرف',
+      moreFields: 'البنك 10 · الفرع 912 · الحساب ••5521 · المستفيد من الفاتورة',
+      supplier: 'المورّد', left: 'المتبقي', state: 'الحالة', kReceipt: 'إيصال', kCheque: 'شيك',
+      sysScanner: 'ماسح المستندات في النظام (VisionKit / ML Kit) · أُغلق', linesTotal: '3 شيكات · {a}', ofLeft: 'المتبقي على الفاتورة: {a}',
+      ownCheque: 'شيكك أنت · لئومي •••• 5521', recordAsPay: 'سجّله كدفعة', itsReceived: 'وصلني',
+      whatPays: 'ماذا يدفع؟', anExpense: 'مصروف', billLeft: 'فاتورة {d} · يبقى {a}', capture: 'التسجيل',
+      changes: 'التغييرات منذ الاختيار', altersMark: 'يغيّر ما رآه باسل'
     }
   };
-  var MON = { en: { dec: 'Dec', jan: 'Jan', feb: 'Feb' }, ar: { dec: 'كانون الأول', jan: 'كانون الثاني', feb: 'شباط' } };
+  var MON = { en: { dec: 'Dec', jan: 'Jan', feb: 'Feb', mar: 'Mar' }, ar: { dec: 'كانون الأول', jan: 'كانون الثاني', feb: 'شباط', mar: 'آذار' } };
   function t(k, v) { var s = (T[S.lang][k] != null ? T[S.lang][k] : T.en[k]) || k; if (v) for (var p in v) s = s.split('{' + p + '}').join(v[p]); return s; }
   function d(day, m) { return day + ' ' + MON[S.lang][m]; }
   function amt(x) { return '<bdi class="amt">' + x + '</bdi>'; }
   function num(x) { return '<bdi class="n">' + x + '</bdi>'; }
-
-  var ALTS = {
-    A: { en: ['A · Inline cheque line + To clear chip', 'Cheque grows the shared cheque line in Record payment and the expense form: scan or drop first, Type it last. Out gets the same To clear chip as In.', 'zero new places; same as In\'s picked A; the photo is taken while the cheque is in hand.', 'a longer payment pane for 3+ cheques (lines fold).', 'morning/Rivhit lines, BILL state on the payment, Qoyod sort by due.'],
-         ar: ['أ · سطر الشيك داخل النموذج + فلتر «بانتظار الصرف»', 'اختيار «شيك» يفتح سطر الشيك المشترك داخل «سجّل الدفعة» ونموذج المصروف: التصوير أو السحب أولاً، والكتابة أخيراً. وفي المصاريف نفس فلتر «بانتظار الصرف» الموجود في الدخل.', 'لا مكان جديد؛ مثل البديل أ الذي اختير للدخل؛ الصورة تُلتقط والشيك في اليد.', 'نموذج الدفع يطول مع 3 شيكات أو أكثر (الأسطر تُطوى).', 'أسطر morning/Rivhit، حالة الشيك على الدفعة في BILL، ترتيب Qoyod حسب الاستحقاق.'] },
-    B: { en: ['B · The cheque as a step after paying + one Cheques place', 'Record payment stays short; then "The cheque" step, then the receipt step. One Cheques register shared by In and Out.', 'forms untouched; a full register for heavy cheque users and the accountant.', 'always two extra steps; a new place that changes the In/Out map; skips pile up in Books check.', 'Daftra cheque cycle, BILL payment record.'],
-         ar: ['ب · الشيك خطوة بعد الدفع + مكان واحد للشيكات', '«سجّل الدفعة» يبقى قصيراً؛ بعده خطوة «الشيك» ثم خطوة الإيصال. سجلّ شيكات واحد للدخل والمصاريف.', 'النماذج كما هي؛ سجلّ كامل لمن يكثر الشيكات وللمحاسب.', 'خطوتان إضافيتان دائماً؛ مكان جديد يغيّر خريطة الدخل/المصاريف؛ ما يُترك يتراكم في فحص الدفاتر.', 'دورة الشيكات في Daftra، سجلّ الدفعة في BILL.'] },
-    C: { en: ['C · Chequebook memory + the statement clears it', 'No scan needed: the line is prefilled from the last cheque on the account (number + 1); the photo is optional. No list: one line on Bills; the bank statement suggests Cleared.', 'fewest taps for many cheques; clearing almost automatic.', 'the photo (the ticket\'s proof) becomes optional; needs statements uploaded; no overview; differs from In.', 'Daftra chequebook, Hashavshevet/QuickBooks reconciliation.'],
-         ar: ['ج · ذاكرة دفتر الشيكات + الكشف يؤكد الصرف', 'لا حاجة للتصوير: السطر يُملأ من آخر شيك على الحساب (الرقم + 1)؛ الصورة اختيارية. لا قائمة: سطر واحد في الفواتير؛ كشف البنك يقترح «صُرف».', 'أقل نقرات لمن يكتب شيكات كثيرة؛ الصرف شبه تلقائي.', 'الصورة (إثبات الدفع في التذكرة) تصير اختيارية؛ يعتمد على رفع الكشوف؛ لا نظرة شاملة؛ يختلف عن الدخل.', 'دفتر الشيكات في Daftra، المطابقة في חשבשבת/QuickBooks.'] }
-  };
-  var LBL = { en: ['Best', 'Costs', 'Learns from'], ar: ['أفضل ما فيه', 'كلفته', 'يتعلّم من'] };
+  function icon(name) { return '<span class="ph" style="width:22px;height:22px;font-size:8px" title="existing Claude Design icon">' + name + '</span>'; }
 
   /* ---------- shared pieces ---------- */
-  function chequePhoto(hl) {
+  function chequePhoto() {
     return '<div class="cheque"><span class="tagp">' + (S.lang === 'ar' ? 'بنك لئومي · فرع 912' : 'Bank Leumi · Branch 912') + '</span>' +
       '<div>' + (S.lang === 'ar' ? 'ادفعوا لأمر: مطبعة رام الله' : 'Pay to: Ramallah Print House') + '</div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center"><span>15/01/2027</span><span class="amtbox">' + (S.differ ? '₪4,860.00' : '₪4,680.00') + '</span></div>' +
-      '<div class="micr ' + (hl ? 'hl' : '') + '">⑈004812⑈ 10⑆912⑆ 2205521⑈</div></div>';
+      '<div class="micr">⑈004812⑈ 10⑆912⑆ 2205521⑈</div></div>';
   }
   function methodRow(sel) {
     var ms = ['cash', 'card', 'cheque', 'bank'];
-    return '<div class="f"><div class="lab">' + t('method') + '</div><div class="ans" role="radiogroup">' +
-      ms.map(function (m) { return '<button class="a' + (m === sel ? ' on' : '') + '" role="radio" aria-checked="' + (m === sel) + '">' + t(m) + '</button>'; }).join('') + '</div></div>';
+    return '<div class="f"><div class="lab">' + t('method') + '</div><div class="ans" role="radiogroup" aria-label="' + t('method') + '">' +
+      ms.map(function (m) { return '<button class="a' + (m === sel ? ' on' : '') + '" role="radio" aria-checked="' + (m === sel) + '" style="min-height:44px">' + t(m) + '</button>'; }).join('') + '</div></div>';
   }
   function payTop() {
-    return '<div class="row2"><div class="f"><div class="lab">' + t('amount') + '</div><div class="inp">' + amt(S.differ && S.step >= 3 ? '₪4,860.00' : '₪4,680.00') + '</div></div>' +
+    var a = S.multi ? '₪12,000.00' : (S.differ && S.step >= 3 ? '₪4,860.00' : '₪4,680.00');
+    return '<div class="row2"><div class="f"><div class="lab">' + t('amount') + '</div><div class="inp">' + amt(a) + (S.multi && S.step >= 3 ? '<span class="src">' + (S.lang === 'ar' ? 'من الشيكات' : 'From the cheques') + '</span>' : '') + '</div></div>' +
       '<div class="f"><div class="lab">' + t('paidOn') + '</div><div class="inp">' + d(9, 'dec') + '</div></div></div>';
   }
   function receiptSlot() {
-    return '<div class="f"><div class="lab">' + t('receipt') + '</div><div class="slot"><span class="ph" style="width:34px;height:34px">[D2]</span><span class="grow muted">' + t('receiptHint') + '</span><button class="btn sm">' + t('upload') + '</button></div></div>';
+    return '<div class="f"><div class="lab">' + t('receipt') + '</div><div class="slot">' + icon('upload') + '<span class="grow muted">' + (S.lang === 'ar' ? 'إيصال المورّد' : 'The supplier\'s receipt') + '</span><button class="btn sm">' + t('upload') + '</button></div></div>';
   }
-  function fieldsSheet(compact) {
+  /* Refined: a clean read collapses to one summary line; only unsure fields open. */
+  function summaryLine(no, due, a, mark) {
+    return '<div class="slot" style="margin-bottom:6px;flex-wrap:wrap">' + t('cheque') + ' ' + num(no) + ' · ' + t('leumi') + ' · ' + t('dueOn', { d: due }) + ' · ' + amt(a) + '<span class="grow"></span><span class="src">' + mark + '</span></div>';
+  }
+  function fieldsSheet() {
     if (S.failed) {
-      return '<div class="banner err">' + t('readFail') + '</div>' +
-        ['chequeNo', 'bankF', 'branch', 'account', 'dueDate', 'amount'].map(function (k) { return '<div class="f"><div class="lab">' + t(k) + '</div><div class="inp"></div></div>'; }).join('');
+      return '<div class="banner err">' + t('readFail') + '</div><div class="row2">' +
+        ['chequeNo', 'dueDate', 'bankF', 'branch', 'account', 'amount'].map(function (k) { return '<div class="f"><div class="lab">' + t(k) + '</div><div class="inp"></div></div>'; }).join('') + '</div>';
     }
-    var diff = S.differ ? '<div class="fwarn">' + t('amountDiff', { a: amt('₪4,860') }) + ' <button class="btn sm" data-go="3">' + t('use', { a: amt('₪4,860') }) + '</button></div>' : '';
-    return '<div class="f"><div class="lab">' + t('branch') + ' <span class="tag t-butter">' + t('check') + '</span></div><div class="inp warnf">' + num('912') + '<span class="src">' + t('fromPhoto') + '</span></div></div>' +
-      '<div class="row2"><div class="f"><div class="lab">' + t('chequeNo') + '</div><div class="inp">' + num('004812') + '<span class="src">' + t('fromPhoto') + '</span></div></div>' +
-      '<div class="f"><div class="lab">' + t('dueDate') + ' <span class="tag t-lav">' + t('postDated') + '</span></div><div class="inp">' + d(15, 'jan') + '<span class="src">' + t('fromPhoto') + '</span></div></div></div>' +
-      '<div class="f"><div class="lab">' + t('amount') + '</div><div class="inp' + (S.differ ? ' warnf' : '') + '">' + amt(S.differ ? '₪4,860.00' : '₪4,680.00') + '<span class="src">' + t('fromPhoto') + '</span></div>' + diff + '</div>' +
-      (compact ? '' : '<div class="f"><div class="lab">' + t('payee') + '</div><div class="inp">' + t('sPrint') + '<span class="src">' + t('fromBill') + '</span></div></div>') +
-      '<div class="f"><div class="lab">' + t('fromAcc') + '</div><div class="inp">' + t('leumi') + '<span class="src">' + t('fromPhoto') + '</span></div></div>' +
-      '<div class="fold">▾ ' + t('details') + ' · <span class="muted">' + t('moreFields') + '</span></div>';
+    var diff = S.differ ? '<div class="f"><div class="lab">' + t('amount') + '</div><div class="inp warnf">' + amt('₪4,860.00') + '<span class="src">' + t('fromPhoto') + '</span></div><div class="fwarn">' + t('amountDiff', { a: amt('₪4,860') }) + ' <button class="btn sm">' + t('use', { a: amt('₪4,860') }) + '</button></div></div>' : '';
+    var h = summaryLine('004812', d(15, 'jan'), S.differ ? '₪4,860' : '₪4,680', t('fromPhoto')) +
+      '<div class="f"><div class="lab">' + t('branch') + ' <span class="tag t-butter">' + t('check') + '</span></div><div class="inp warnf">' + num('912') + '<span class="src">' + t('fromPhoto') + '</span></div></div>' + diff +
+      '<div class="muted" style="margin-bottom:6px"><span class="tag t-lav">' + t('postDated') + '</span></div>' +
+      '<div class="fold">▸ ' + t('details') + ' · <span class="muted">' + t('moreFields') + '</span></div>';
+    if (S.multi) {
+      h += '<div style="height:8px"></div>' + summaryLine('004813', d(15, 'feb'), '₪4,000', t('asLast')) + summaryLine('004814', d(15, 'mar'), '₪3,320', t('asLast')) +
+        '<div class="muted">' + t('linesTotal', { a: amt('₪12,000') }) + ' · ' + t('ofLeft', { a: amt('₪12,000') }) + '</div>';
+    }
+    return h;
   }
-  function toast(msg, extra) {
-    return '<div class="toast" role="status"><span>' + msg + '</span>' + (extra || '') + '</div>';
-  }
+  function toast(msg, extra) { return '<div class="toast" role="status"><span>' + msg + '</span>' + (extra || '') + '</div>'; }
 
   /* ---------- desktop ---------- */
   function deskChrome() {
     return '<div class="chrome"><div class="chip glass">' + t('profile') + ' ▾</div><div class="mid"><div class="pill glass">' +
       '<span>' + t('pHome') + '</span><span>' + t('pIn') + '</span><span class="on">' + t('pOut') + '</span><span>' + t('pCust') + '</span><span>' + t('pSpecial') + '</span></div></div><div class="island">R</div></div>';
   }
+  function clearCount() { return S.empty ? 0 : (S.step >= 6 ? 3 : 4); }
   function viewChips(active) {
     var v = [['vReview', 'review'], ['vBills', 'bills'], ['vReceipts', 'receipts'], ['vNeeds', 'needs']];
-    var h = v.map(function (x) { return '<button class="vchip" aria-pressed="' + (active === x[1]) + '" data-go="' + (x[1] === 'bills' ? 1 : S.step) + '">' + t(x[0]) + '</button>'; }).join('');
-    if (S.alt === 'A') h += '<button class="vchip" aria-pressed="' + (active === 'clear') + '" data-go="5">' + t('vToClear') + ' · ' + num(S.empty ? '0' : (S.step >= 6 ? '3' : '4')) + '</button>';
-    if (S.alt === 'B') h += '<span class="muted" style="margin-inline-start:8px">' + t('cheques') + ' ›</span>';
+    var h = v.map(function (x) { return '<button class="vchip" aria-pressed="' + (active === x[1]) + '"' + (x[1] === 'bills' ? ' data-go="1"' : '') + '>' + t(x[0]) + '</button>'; }).join('');
+    if (clearCount() > 0 || active === 'clear') h += '<button class="vchip" aria-pressed="' + (active === 'clear') + '" data-go="5">' + t('vToClear') + ' · ' + num(String(clearCount())) + '</button>';
     return '<div class="views">' + h + '</div>';
   }
   function billsTable(reopened) {
     var rows = [
-      [t('sPrint'), d(7, 'jan'), '₪4,680', S.step >= 4 && !reopened ? 'paid' : 'open'],
+      [t('sPrint'), d(7, 'jan'), S.multi ? '₪12,000' : '₪4,680', S.step >= 4 && S.step !== 8 && !reopened ? 'paid' : 'open'],
       [t('sBezeq'), d(12, 'dec'), '₪389', 'open'],
       [t('sRent'), d(1, 'dec'), '₪3,500', reopened ? 'returned' : 'paid']
     ];
     return '<table class="tbl"><thead><tr><th>' + t('supplier') + '</th><th>' + t('due') + '</th><th>' + t('left') + '</th><th></th><th></th></tr></thead><tbody>' +
       rows.map(function (r) {
         var tag = r[3] === 'paid' ? '<span class="tag t-mint">' + t('paidTag') + '</span>' : r[3] === 'returned' ? '<span class="tag t-rose">' + t('returnedTag') + '</span>' : '<span class="tag t-none">' + t('open') + '</span>';
-        return '<tr' + (r[3] === 'returned' ? ' class="ro"' : '') + '><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + amt(r[3] === 'paid' ? '₪0' : r[2]) + '</td><td>' + tag + '</td><td class="acts">' + (r[3] === 'paid' ? '' : '<button class="btn sm pri" data-go="1">' + (S.lang === 'ar' ? 'ادفع' : 'Pay') + '</button>') + '</td></tr>';
+        return '<tr' + (r[3] === 'returned' ? ' class="ro"' : '') + '><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + amt(r[3] === 'paid' ? '₪0' : r[2]) + '</td><td>' + tag + '</td><td class="acts">' + (r[3] === 'paid' ? '' : '<button class="btn sm pri" data-go="1">' + t('pay') + '</button>') + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
   function deskPayPane() {
-    var s = S.step, body = '', foot = '', wide = false, title = t('recordPay');
-    if (S.alt === 'A') {
-      body = payTop() + methodRow('cheque') + '<div class="block"><h5>' + t('theCheque') + '</h5>';
-      if (s === 1) body += '<div class="drop"><span class="ph" style="width:40px;height:40px">[D2]</span><b>' + t('drop') + '</b><button class="btn sm" data-go="2">' + t('upload') + '</button></div><div style="text-align:end"><button class="lnk" data-go="3">' + t('typeIt') + '</button></div>';
-      if (s === 2) body += '<div class="grid2"><div>' + chequePhoto(true) + '</div><div><div class="muted">' + t('reading') + '</div><div class="shimmer"></div><div class="shimmer"></div><div class="shimmer" style="width:60%"></div></div></div>';
-      if (s === 3) { wide = true; body += '<div class="grid2"><div>' + chequePhoto(false) + '<div style="margin-top:8px"><button class="lnk">' + t('nextCheque') + '</button></div></div><div>' + fieldsSheet() + '</div></div>'; }
-      body += '</div>' + receiptSlot();
-      foot = '<button class="btn pri" data-go="' + (s < 3 ? s + 1 : 4) + '"' + (s === 2 ? '' : '') + '>' + t('recordPay') + '</button>';
-    } else if (S.alt === 'B') {
-      if (s === 1) { body = payTop() + methodRow('cheque') + '<div class="anno">' + t('afterPay') + '</div>'; foot = '<button class="btn pri" data-go="2">' + t('recordPay') + '</button>'; }
-      else {
-        title = t('theCheque'); wide = s === 3;
-        body = '<div class="steps"><span class="on"></span><span class="on"></span><span></span></div><div class="muted" style="margin-bottom:8px">' + t('step2of3') + '</div>';
-        if (s === 2) body += '<div class="grid2"><div class="drop"><span class="ph" style="width:40px;height:40px">[D2]</span><b>' + t('drop') + '</b><button class="btn sm" data-go="3">' + t('upload') + '</button></div><div><div class="muted">' + t('reading') + '</div><div class="shimmer"></div><div class="shimmer"></div></div></div><div style="text-align:end"><button class="lnk" data-go="3">' + t('typeIt') + '</button></div>';
-        if (s === 3) body += '<div class="grid2"><div>' + chequePhoto(false) + '</div><div>' + fieldsSheet() + '</div></div>';
-        foot = '<button class="btn pri" data-go="' + (s + 1) + '">' + t('saveCheque') + '</button><button class="btn" data-go="4">' + t('later') + '</button>';
-      }
-    } else {
-      body = payTop() + methodRow('cheque') + '<div class="block"><h5>' + t('theCheque') + ' <span class="tag t-lav">' + t('asLast') + '</span></h5>' +
-        '<div class="row3"><div class="f"><div class="lab">' + t('chequeNo') + '</div><div class="inp">' + num('004812') + '</div></div>' +
-        '<div class="f"><div class="lab">' + t('fromAcc') + '</div><div class="inp">' + t('leumi') + '</div></div>' +
-        '<div class="f"><div class="lab">' + t('dueDate') + '</div><div class="inp">' + d(15, 'jan') + '</div></div></div>' +
-        '<div class="muted">' + t('fromLast') + '</div>' +
-        (s >= 2 && s <= 3 ? '<div class="slot" style="margin-top:8px">' + '<div style="width:150px">' + chequePhoto(false) + '</div><span class="muted">' + (s === 2 ? t('reading') : t('fromPhoto') + ' ✓') + '</span></div>' : '<div style="margin-top:6px"><button class="lnk" data-go="2">' + t('addPhoto') + '</button> <span class="muted">(' + (S.lang === 'ar' ? 'اختياري' : 'optional') + ')</span></div>') +
-        '<div><button class="lnk">' + t('nextCheque') + '</button></div></div>' + receiptSlot();
-      foot = '<button class="btn pri" data-go="4">' + t('recordPay') + '</button>';
-    }
-    return '<div class="scrim"></div><div class="drawer' + (wide ? ' wide' : '') + '"><div class="dh"><h5>' + title + '</h5><span class="grow"></span><span class="muted">' + t('sPrint') + ' · ' + t('billOf') + '</span></div><div class="db">' + body + '</div><div class="df">' + foot + '</div></div>';
+    var s = S.step, wide = s >= 2;
+    var body = payTop() + methodRow('cheque') + '<div class="block"><h5>' + t('cheque') + '</h5>';
+    if (s === 1) body += '<div class="drop">' + icon('upload') + '<b>' + t('drop') + '</b><button class="btn sm" data-go="2">' + t('upload') + '</button></div><div style="text-align:end"><button class="lnk" data-go="3">' + t('typeIt') + '</button></div>';
+    if (s === 2) body += '<div class="grid2"><div>' + chequePhoto() + '</div><div><div class="muted">' + t('reading') + '</div><div class="shimmer"></div><div class="shimmer"></div><div class="shimmer" style="width:60%"></div></div></div>';
+    if (s === 3) body += '<div class="grid2"><div>' + chequePhoto() + '</div><div>' + fieldsSheet() + '<button class="lnk">' + t('nextCheque') + '</button></div></div>';
+    body += '</div>' + receiptSlot();
+    var foot = '<button class="btn pri" data-go="' + (s < 3 ? s + 1 : 4) + '">' + t('recordPay') + '</button>';
+    return '<div class="scrim"></div><div class="drawer' + (wide ? ' wide' : '') + '"><div class="dh"><h5>' + t('recordPay') + '</h5><span class="grow"></span><span class="muted">' + t('sPrint') + ' · ' + t('billOf') + '</span></div><div class="db">' + body + '</div><div class="df">' + foot + '</div></div>';
   }
   function deskSavedPane() {
-    if (S.alt === 'B') {
-      var b = '<div class="steps"><span class="on"></span><span class="on"></span><span class="on"></span></div><div class="muted" style="margin-bottom:8px">' + t('step3of3') + '</div>' + receiptSlot();
-      return '<div class="scrim"></div><div class="drawer"><div class="dh"><h5>' + t('receipt') + '</h5></div><div class="db">' + b + '</div><div class="df"><button class="btn pri" data-go="5">' + t('saveC') + '</button><button class="btn" data-go="5">' + t('later') + '</button></div></div>' + toast(t('toastPaid'));
-    }
-    var photo = S.alt === 'C' ? '<span class="tag t-butter">' + t('noPhoto') + '</span> <button class="lnk">' + t('addPhoto') + '</button>' : '<span class="ph" style="width:46px;height:22px">' + t('photo') + '</span>';
-    var body = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><span class="tag t-mint">' + t('paidTag') + '</span><span class="grow"></span>' + amt('₪4,680') + '</div>' +
-      '<div class="lab muted">' + t('payments') + '</div><div class="slot" style="margin:6px 0 12px;flex-wrap:wrap">' + d(9, 'dec') + ' · ' + t('cheque') + ' ' + num('004812') + ' · ' + t('dueOn', { d: d(15, 'jan') }) + ' <span class="tag t-lav">' + t('toClearTag') + '</span><span class="grow"></span>' + photo + '</div>' +
-      '<div class="slot"><span class="tag t-butter">' + t('needs') + '</span><span class="grow"></span><button class="btn sm">' + t('add') + '</button></div>';
-    return '<div class="scrim"></div><div class="drawer"><div class="dh"><h5>' + t('sPrint') + '</h5><span class="grow"></span><span class="muted">' + t('billOf') + '</span></div><div class="db">' + body + '</div><div class="df"><button class="btn" data-go="5">' + (S.alt === 'A' ? t('vToClear') : t('vBills')) + ' ›</button></div></div>' + toast(t('toastPaid'));
+    var pays = S.multi ? [['004812', d(15, 'jan'), '₪4,680'], ['004813', d(15, 'feb'), '₪4,000'], ['004814', d(15, 'mar'), '₪3,320']] : [['004812', d(15, 'jan'), '₪4,680']];
+    var body = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><span class="tag t-mint">' + t('paidTag') + '</span><span class="grow"></span>' + amt(S.multi ? '₪12,000' : '₪4,680') + '</div>' +
+      '<div class="lab muted">' + t('payments') + '</div>' + pays.map(function (p) {
+        return '<div class="slot" style="margin:6px 0;flex-wrap:wrap">' + d(9, 'dec') + ' · ' + t('cheque') + ' ' + num(p[0]) + ' · ' + t('dueOn', { d: p[1] }) + ' <span class="tag t-lav">' + t('toClearTag') + '</span><span class="grow"></span>' + amt(p[2]) + '<span class="ph" style="width:46px;height:22px">photo</span></div>';
+      }).join('') +
+      '<div class="slot" style="margin-top:12px"><span class="tag t-butter">' + t('needs') + '</span><span class="grow"></span><button class="btn sm">' + t('add') + '</button></div>';
+    return '<div class="scrim"></div><div class="drawer"><div class="dh"><h5>' + t('sPrint') + '</h5><span class="grow"></span><span class="muted">' + t('billOf') + '</span></div><div class="db">' + body + '</div><div class="df"><button class="btn" data-go="5">' + t('vToClear') + ' ›</button></div></div>' + toast(S.multi ? t('toastPaid3') : t('toastPaid'));
   }
   var CHQ = [
     { s: 'sPaper', no: '004809', due: [1, 'dec'], a: '₪1,240', g: 'due', past: true },
@@ -387,66 +357,47 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   ];
   function chqActions(c, phone) {
     var off = phone && S.offline;
-    var clr = '<button class="btn sm" data-go="6">' + (c.past ? t('clearedQ') : t('clearedA')) + '</button>';
-    var ret = '<button class="btn sm danger" data-go="7"' + (off ? ' disabled' : '') + '>' + (off ? t('returnedA') + ' · ' + t('offline') : t('returnedA')) + '</button>';
+    if (S.step === 6 && c.no === '004809') return '<button class="btn sm">' + t('undo') + '</button>';
+    if (S.step === 7 && c.no === '004811') return '<button class="btn sm">' + t('undo') + '</button>';
+    var clr = '<button class="btn sm' + (c.past ? ' pri' : '') + '" data-go="6" style="min-height:' + (phone ? 44 : 32) + 'px">' + (c.past ? t('clearedQ') : t('clearedA')) + '</button>';
+    var ret = '<button class="btn sm danger" data-go="7"' + (off ? ' disabled' : '') + ' style="min-height:' + (phone ? 44 : 32) + 'px">' + (off ? t('returnedA') + ' · ' + t('offline') : t('returnedA')) + '</button>';
     return clr + ret;
   }
   function chqState(c) {
     if (S.step === 6 && c.no === '004809') return '<span class="tag t-mint">' + t('clearedT') + '</span>';
     if (S.step === 7 && c.no === '004811') return '<span class="tag t-rose">' + t('returnedA') + '</span>';
-    if (c.past || c.today) return '<span class="tag t-butter">' + t('handed') + '</span>';
-    return '<span class="tag t-none">' + t('handed') + '</span>';
+    return '<span class="tag ' + (c.past || c.today ? 't-butter' : 't-none') + '">' + t('handed') + '</span>';
   }
   function dueText(c) { return c.past ? t('wasDue', { d: d(c.due[0], c.due[1]) }) : c.today ? t('dueToday') : t('dueOn', { d: d(c.due[0], c.due[1]) }); }
   function deskToClear() {
-    if (S.empty) return '<div class="empty"><span class="ph" style="width:120px;height:80px">[empty scene, existing]</span><p>' + t('empty') + '</p></div>';
+    if (S.empty) return '<div class="empty"><span class="ph" style="width:120px;height:80px">empty-state scene (exists)</span><p>' + t('empty') + '</p></div>';
     var rows = '', g = '';
     CHQ.forEach(function (c) {
-      if (c.g !== g) { g = c.g; rows += '<tr class="grp"><td colspan="6">' + (g === 'due' ? t('gDue') : t('gLater')) + '</td></tr>'; }
+      if (c.g !== g) { g = c.g; rows += '<tr class="grp"><td colspan="5">' + (g === 'due' ? t('gDue') : t('gLater')) + '</td></tr>'; }
       var cls = S.step === 6 && c.no === '004809' ? ' class="hi"' : S.step === 7 && c.no === '004811' ? ' class="ro"' : '';
       rows += '<tr' + cls + '><td>' + t(c.s) + '<div class="muted">' + t('cheque') + ' ' + num(c.no) + ' · ' + t('fromAcc') + ' ' + t('leumi') + '</div></td><td>' + dueText(c) + '</td><td>' + chqState(c) + '</td><td>' + amt(c.a) + '</td><td class="acts">' + chqActions(c, false) + '</td></tr>';
     });
-    return '<div class="sum">' + amt('₪13,600') + ' ' + (S.lang === 'ar' ? 'بانتظار الصرف' : 'to clear') + '</div><table class="tbl"><thead><tr><th>' + t('supplier') + '</th><th>' + t('due') + '</th><th>' + t('state') + '</th><th>' + t('amount') + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+    return '<div class="sum">' + amt('₪13,600') + ' ' + t('toClearSum') + '</div><table class="tbl"><thead><tr><th>' + t('supplier') + '</th><th>' + t('due') + '</th><th>' + t('state') + '</th><th>' + t('amount') + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
   }
-  function deskRegisterB() {
-    var head = '<div class="views"><span class="muted">' + t('direction') + '</span><button class="vchip" aria-pressed="false">' + t('dIn') + '</button><button class="vchip" aria-pressed="true">' + t('dOut') + '</button><span style="width:16px"></span>' +
-      '<button class="vchip" aria-pressed="true">' + t('stAll') + '</button><button class="vchip" aria-pressed="false">' + t('stCl') + '</button><button class="vchip" aria-pressed="false">' + t('stRet') + '</button></div>';
-    return head + deskToClear();
-  }
-  function deskC() {
-    if (S.step === 5 || S.step === 6) {
-      var hi = S.step === 6;
-      return '<div class="banner info" style="justify-content:space-between"><span>' + t('linesClear') + '</span><span>›</span></div>' + billsTable(false) +
-        '<h4 style="margin:18px 0 8px">' + t('stmt') + '</h4><table class="tbl"><tbody><tr' + (hi ? ' class="hi"' : '') + '><td>' + t('stmtRow') + '</td><td>' + t('matched') + '</td><td class="acts">' + (hi ? '<span class="tag t-mint">' + t('clearedT') + '</span>' : '<button class="btn sm pri" data-go="6">' + t('clearedSugg') + '</button>') + '</td></tr></tbody></table>';
-    }
-    return billsTable(S.step === 7);
+  function whatPaysBody() {
+    return '<div class="banner info">' + t('ownCheque') + '</div><div style="width:220px;margin-bottom:10px">' + chequePhoto() + '</div><div class="lab muted" style="margin-bottom:6px">' + t('whatPays') + '</div>' +
+      '<div class="slot" style="margin-bottom:6px"><b>' + t('sPrint') + '</b><span class="grow muted">' + t('billLeft', { d: d(7, 'jan'), a: amt('₪4,680') }) + '</span><button class="btn sm pri" data-go="3">' + t('pay') + '</button></div>' +
+      '<div class="slot"><b>' + t('anExpense') + '</b><span class="grow"></span><button class="btn sm">›</button></div>';
   }
   function deskPage() {
-    var s = S.step, content = '', overlay = '', view = 'bills', title = t('out');
+    var s = S.step, content = '', overlay = '', view = 'bills';
     if (s <= 3) { content = billsTable(false); overlay = deskPayPane(); }
     else if (s === 4) { content = billsTable(false); overlay = deskSavedPane(); }
-    else if (s === 7) {
-      content = S.alt === 'C' ? deskC() : billsTable(true);
-      overlay = toast(t('toastReturned', { a: amt('₪3,500') }), '<b>' + t('undo') + '</b><b>' + t('openA') + '</b>');
-      if (S.alt !== 'C') content = '<div class="muted" style="margin-bottom:6px">' + t('vBills') + ' · ' + t('open') + '</div>' + content;
-    } else {
-      if (S.alt === 'A') { view = 'clear'; content = deskToClear(); }
-      else if (S.alt === 'B') { title = t('cheques'); view = ''; content = deskRegisterB(); }
-      else content = deskC();
-      if (s === 6) overlay = toast(t('toastCleared'), '<b>' + t('undo') + '</b>');
-    }
-    var chips = S.alt === 'B' && s >= 5 && s <= 6 ? '' : viewChips(view);
-    return '<div class="desk" dir="' + (S.lang === 'ar' ? 'rtl' : 'ltr') + '" lang="' + S.lang + '">' + deskChrome() + '<div class="pg"><div class="head"><h4>' + title + '</h4></div>' + chips + content + '</div>' + overlay + '</div>';
+    else if (s === 7) { content = '<div class="muted" style="margin-bottom:6px">' + t('vBills') + ' · ' + t('open') + '</div>' + billsTable(true); overlay = toast(t('toastReturned', { a: amt('₪3,500') }), '<b>' + t('undo') + '</b><b>' + t('openA') + '</b>'); }
+    else if (s === 8) { view = 'review'; content = billsTable(false); overlay = '<div class="scrim"></div><div class="drawer"><div class="dh"><h5>' + t('recordAsPay') + '</h5></div><div class="db">' + whatPaysBody() + '</div></div>'; }
+    else { view = 'clear'; content = deskToClear(); if (s === 6) overlay = toast(t('toastCleared'), '<b>' + t('undo') + '</b>'); }
+    return '<div class="desk" dir="' + (S.lang === 'ar' ? 'rtl' : 'ltr') + '" lang="' + S.lang + '">' + deskChrome() + '<div class="pg"><div class="head"><h4>' + t('out') + '</h4></div>' + viewChips(view) + content + '</div>' + overlay + '</div>';
   }
 
   /* ---------- phone ---------- */
-  function phoneChrome() {
-    return '<div class="notch"></div><div class="pbar"><div class="chip glass">' + t('profile') + ' ▾</div><span class="grow"></span><div class="island" style="width:40px;height:40px">R</div></div>';
-  }
-  function fbar() {
-    return '<div class="fbar glass"><span>' + t('pHome') + '</span><span>' + t('pIn') + '</span><span class="on">' + t('pOut') + '</span><span>' + t('pCust') + '</span></div>';
-  }
-  function phoneList(rows) {
+  function phoneChrome() { return '<div class="notch"></div><div class="pbar"><div class="chip glass">' + t('profile') + ' ▾</div><span class="grow"></span><div class="island" style="width:40px;height:40px">R</div></div>'; }
+  function fbar() { return '<div class="fbar glass"><span>' + t('pHome') + '</span><span>' + t('pIn') + '</span><span class="on">' + t('pOut') + '</span><span>' + t('pCust') + '</span></div>'; }
+  function phoneList() {
     if (S.empty) return '<div class="empty">' + t('empty') + '</div>';
     var h = '', g = '';
     CHQ.forEach(function (c) {
@@ -459,86 +410,65 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   function phoneChipsRow(active) {
     var v = [['vReview', 'r'], ['vBills', 'bills'], ['vNeeds', 'n']];
     var h = v.map(function (x) { return '<button class="vchip" aria-pressed="' + (active === x[1]) + '">' + t(x[0]) + '</button>'; }).join('');
-    if (S.alt === 'A') h += '<button class="vchip" aria-pressed="' + (active === 'clear') + '" data-go="5">' + t('vToClear') + ' · ' + num(S.empty ? '0' : '4') + '</button>';
+    if (clearCount() > 0 || active === 'clear') h += '<button class="vchip" aria-pressed="' + (active === 'clear') + '" data-go="5">' + t('vToClear') + ' · ' + num(String(clearCount())) + '</button>';
     return '<div class="views" style="flex-wrap:nowrap;overflow:auto">' + h + '</div>';
   }
   function phoneBillsList(reopened) {
-    var r = [[t('sPrint'), '₪4,680', S.step >= 4 && !reopened && S.step !== 7 ? 'paid' : 'open'], [t('sBezeq'), '₪389', 'open'], [t('sRent'), '₪3,500', reopened ? 'returned' : 'paid']];
+    var r = [[t('sPrint'), S.multi ? '₪12,000' : '₪4,680', S.step >= 4 && S.step !== 8 && !reopened ? 'paid' : 'open'], [t('sBezeq'), '₪389', 'open'], [t('sRent'), '₪3,500', reopened ? 'returned' : 'paid']];
     return r.map(function (x) {
-      var tag = x[2] === 'paid' ? '<span class="tag t-mint">' + t('paidTag') + '</span>' : x[2] === 'returned' ? '<span class="tag t-rose">' + t('returnedTag') + '</span>' : '<button class="btn sm pri" data-go="1">' + (S.lang === 'ar' ? 'ادفع' : 'Pay') + '</button>';
+      var tag = x[2] === 'paid' ? '<span class="tag t-mint">' + t('paidTag') + '</span>' : x[2] === 'returned' ? '<span class="tag t-rose">' + t('returnedTag') + '</span> <button class="btn sm pri" data-go="1">' + t('pay') + '</button>' : '<button class="btn sm pri" data-go="1" style="min-height:44px">' + t('pay') + '</button>';
       return '<div class="prow' + (x[2] === 'returned' ? ' ro' : '') + '"><div class="top"><b>' + x[0] + '</b>' + amt(x[1]) + '</div><div style="margin-top:6px">' + tag + '</div></div>';
     }).join('');
   }
-  function phoneCamera() {
-    return '<div class="cam"><div style="height:40px"></div><div class="vf"><div class="frm">' + chequePhoto(true) + '</div>' +
-      '<div style="position:absolute;bottom:10px" class="muted">' + (S.offline ? '<span class="tag t-butter">' + t('readsOnline') + '</span>' : '') + '</div></div>' +
-      '<div class="kchips"><span>' + t('kReceipt') + '</span><span class="on">' + t('kCheque') + '</span></div>' +
-      '<div class="shut"><span class="ph" style="width:44px;height:44px;color:#ddd">' + t('captured') + '</span><button class="sh" aria-label="shutter" data-go="3"></button><button class="btn sm" data-go="3">' + t('done') + '</button></div>' +
-      '<div style="text-align:center;font-size:10px;opacity:.6;padding-bottom:8px">[D5 motion: edge snap + capture]</div></div>';
-  }
   function phoneSheet(body, foot, title) {
-    return '<div class="scrim"></div><div class="sheet"><div class="grab"></div><div style="padding:0 16px;display:flex;gap:8px;align-items:center"><b style="font-size:17px">' + title + '</b><span class="grow"></span><span class="muted">' + t('sPrint') + '</span></div><div class="sb">' + body + '</div><div class="sf">' + foot + '</div></div>';
+    return '<div class="scrim"></div><div class="sheet"><div class="grab"></div><div style="padding:0 16px;display:flex;gap:8px;align-items:center"><b style="font-size:17px">' + title + '</b><span class="grow"></span><span class="muted">' + t('sPrint') + '</span></div><div class="sb">' + body + '</div>' + (foot ? '<div class="sf">' + foot + '</div>' : '') + '</div>';
+  }
+  function phoneTray() {
+    return '<div class="muted" style="font-size:11px;margin-bottom:6px">' + t('sysScanner') + '</div><div class="slot"><div style="width:120px">' + chequePhoto() + '</div><div class="grow"><div class="seg" role="group"><button aria-pressed="false">' + t('kReceipt') + '</button><button aria-pressed="true">' + t('kCheque') + '</button></div>' +
+      '<div class="muted" style="margin-top:6px">' + (S.offline ? '<span class="tag t-butter">' + t('readsOnline') + '</span>' : t('reading')) + '</div></div></div>';
   }
   function phonePay() {
     var s = S.step;
-    if (S.alt === 'A') {
-      if (s === 2) return phoneCamera();
-      var b = payTop() + methodRow('cheque') + '<div class="block"><h5>' + t('theCheque') + '</h5>';
-      if (s === 1) b += '<button class="btn pri wide" data-go="2"><span class="ph" style="width:22px;height:22px;font-size:8px">[D2]</span> ' + t('scanOne') + '</button><div style="text-align:center"><button class="lnk" data-go="3">' + t('typeIt') + '</button></div>';
-      if (s === 3) b += (S.offline && !S.failed ? '<div class="banner warn">' + t('readsOnline') + '</div><div style="width:160px">' + chequePhoto(false) + '</div>' : chequePhoto(false) + '<div style="height:8px"></div>' + fieldsSheet(true)) + '<button class="lnk">' + t('nextCheque') + '</button>';
-      b += '</div>' + receiptSlot();
-      return phoneSheet(b, '<button class="btn pri wide" data-go="' + (s === 1 ? 2 : 4) + '">' + t('recordPay') + '</button>', t('recordPay'));
-    }
-    if (S.alt === 'B') {
-      if (s === 1) return phoneSheet(payTop() + methodRow('cheque') + '<div class="anno">' + t('afterPay') + '</div>' + '', '<button class="btn pri wide" data-go="2">' + t('recordPay') + '</button>', t('recordPay'));
-      if (s === 2) return phoneSheet('<div class="steps"><span class="on"></span><span class="on"></span><span></span></div><div class="muted">' + t('step2of3') + '</div><div style="height:10px"></div><button class="btn pri wide" data-go="3">' + t('scanOne') + '</button><div style="text-align:center"><button class="lnk" data-go="3">' + t('typeIt') + '</button></div>', '<button class="btn wide" data-go="4">' + t('later') + '</button>', t('theCheque'));
-      return phoneSheet('<div class="steps"><span class="on"></span><span class="on"></span><span></span></div>' + chequePhoto(false) + '<div style="height:8px"></div>' + fieldsSheet(true), '<button class="btn pri wide" data-go="4">' + t('saveCheque') + '</button>', t('theCheque'));
-    }
-    var c = payTop() + methodRow('cheque') + '<div class="block"><h5>' + t('theCheque') + ' <span class="tag t-lav">' + t('asLast') + '</span></h5><div class="row2"><div class="f"><div class="lab">' + t('chequeNo') + '</div><div class="inp">' + num('004812') + '</div></div><div class="f"><div class="lab">' + t('dueDate') + '</div><div class="inp">' + d(15, 'jan') + '</div></div></div><div class="muted">' + t('leumi') + ' · ' + t('fromLast') + '</div>' +
-      (s >= 2 ? '<div class="slot" style="margin-top:6px"><div style="width:120px">' + chequePhoto(false) + '</div><span class="muted">' + (s === 2 ? t('reading') : '✓') + '</span></div>' : '<button class="lnk" data-go="2">' + t('addPhoto') + '</button>') + '</div>' + receiptSlot();
-    return phoneSheet(c, '<button class="btn pri wide" data-go="4">' + t('recordPay') + '</button>', t('recordPay'));
+    var b = payTop() + methodRow('cheque') + '<div class="block"><h5>' + t('cheque') + '</h5>';
+    if (s === 1) b += '<button class="btn pri wide" data-go="2">' + icon('camera') + ' ' + t('scanOne') + '</button><div style="text-align:center"><button class="lnk" data-go="3" style="min-height:44px">' + t('typeIt') + '</button></div>';
+    if (s === 2) b += phoneTray();
+    if (s === 3) b += S.offline && !S.failed ? phoneTray() : fieldsSheet() + '<button class="lnk" style="min-height:44px">' + t('nextCheque') + '</button>';
+    b += '</div>' + receiptSlot();
+    return phoneSheet(b, '<button class="btn pri wide" data-go="' + (s === 1 ? 2 : s === 2 ? 3 : 4) + '">' + t('recordPay') + '</button>', t('recordPay'));
   }
   function phonePage() {
     var s = S.step, inner = '', overlay = '';
     if (s <= 3) { inner = phoneChipsRow('bills') + phoneBillsList(false); overlay = phonePay(); }
-    else if (s === 4) {
-      if (S.alt === 'B') overlay = phoneSheet('<div class="steps"><span class="on"></span><span class="on"></span><span class="on"></span></div><div class="muted">' + t('step3of3') + '</div>' + receiptSlot(), '<button class="btn pri wide" data-go="5">' + t('scanOne').replace(S.lang === 'ar' ? 'الشيك' : 'cheque', S.lang === 'ar' ? 'الإيصال' : 'receipt') + '</button><div style="text-align:center"><button class="lnk" data-go="5">' + t('later') + '</button></div>', t('receipt'));
-      inner = phoneChipsRow('bills') + phoneBillsList(false);
-      overlay += toast(S.lang === 'ar' ? 'سُجّلت الدفعة · شيك 004812' : 'Payment recorded · Cheque 004812');
-    } else if (s === 7) {
-      inner = phoneChipsRow('bills') + phoneBillsList(true);
-      overlay = toast(t('toastReturned', { a: amt('₪3,500') }).split(' · ').slice(0, 2).join(' · '), '<b>' + t('undo') + '</b>');
-    } else {
-      if (S.alt === 'A') inner = phoneChipsRow('clear') + '<div class="sum">' + amt('₪13,600') + '</div>' + phoneList();
-      else if (S.alt === 'B') inner = '<h3 style="margin:4px 0 8px">' + t('cheques') + '</h3><div class="views"><button class="vchip">' + t('dIn') + '</button><button class="vchip" aria-pressed="true">' + t('dOut') + '</button></div>' + phoneList();
-      else inner = phoneChipsRow('bills') + '<div class="banner info">' + t('linesClear') + ' ›</div>' + '<div class="prow' + (s === 6 ? ' hi' : '') + '"><div class="muted">' + t('stmt') + '</div><div class="top"><span>' + t('stmtRow') + '</span></div><div class="acts">' + (s === 6 ? '<span class="tag t-mint">' + t('clearedT') + '</span>' : '<button class="btn sm pri" data-go="6">' + t('clearedSugg') + '</button>') + '</div></div>' + phoneBillsList(false);
-      if (s === 6) overlay = toast(t('toastCleared'), '<b>' + t('undo') + '</b>');
-    }
+    else if (s === 4) { inner = phoneChipsRow('bills') + phoneBillsList(false); overlay = toast(S.multi ? t('toastPaid3') : (S.lang === 'ar' ? 'سُجّلت الدفعة · شيك 004812' : 'Payment recorded · Cheque 004812')); }
+    else if (s === 7) { inner = phoneChipsRow('bills') + phoneBillsList(true); overlay = toast(S.lang === 'ar' ? 'رجع الشيك · الفاتورة مفتوحة' : 'Cheque returned · Bill open', '<b>' + t('undo') + '</b>'); }
+    else if (s === 8) { inner = '<div class="muted">' + t('capture') + '</div>'; overlay = phoneSheet(whatPaysBody() + '<div style="text-align:center"><button class="lnk" style="min-height:44px">' + t('itsReceived') + '</button></div>', '', t('recordAsPay')); }
+    else { inner = phoneChipsRow('clear') + (S.empty ? '' : '<div class="sum">' + amt('₪13,600') + ' ' + t('toClearSum') + '</div>') + phoneList(); if (s === 6) overlay = toast(t('toastCleared'), '<b>' + t('undo') + '</b>'); }
     var off = S.offline ? '<div class="offl banner warn" style="margin:0">' + t('offline') + '</div>' : '';
-    return '<div class="phone" dir="' + (S.lang === 'ar' ? 'rtl' : 'ltr') + '" lang="' + S.lang + '">' + phoneChrome() + off + '<div class="ppg" style="' + (S.offline ? 'top:120px' : '') + '"><h3 style="margin:0 0 8px;font-size:22px">' + t('out') + '</h3>' + inner + '</div>' + fbar() + overlay + '</div>';
+    return '<div class="phone" dir="' + (S.lang === 'ar' ? 'rtl' : 'ltr') + '" lang="' + S.lang + '">' + phoneChrome() + off + '<div class="ppg" style="' + (S.offline ? 'top:120px' : '') + '"><h3 style="margin:0 0 8px;font-size:22px">' + (s === 8 ? t('capture') : t('out')) + '</h3>' + inner + '</div>' + (s === 8 ? '' : fbar()) + overlay + '</div>';
   }
 
   /* ---------- notes ---------- */
   var NOTES = {
-    en: {
-      1: 'Method Cheque grows the cheque block. A: drop / scan first, Type it last; Receipt is a separate slot (the cheque photo is never the receipt). B: nothing until after Record payment. C: the line is already filled from the last cheque.',
-      2: 'Reading happens in place; the person can keep editing amount and date. Phone: the scanner opens at once from Cheque; the Cheque chip lights when the CMC-7 line is found. Offline: photos queue and read later.',
-      3: 'The shared fields sheet (MUT-1401 §13). Only unsure fields open (Check this); the rest fold under Details. Payee from the bill, From = own account read from the cheque. Toggle "Amount differs" for the warning with one-tap Use.',
-      4: 'Paid on the hand-over day. The payment row carries the cheque, its due date, To clear and its photo. Receipt empty → Needs receipt (pick A of MUT-1423). B shows its third step here.',
-      5: 'Cheques to clear, by due date, today and past due first. Cleared? appears after the due date. A: a chip in Out (same as In). B: one Cheques place with In/Out. C: one line on Bills; the statement suggests Cleared.',
-      6: 'One tap, mint, Undo in the toast; the row leaves after the toast. No money moves (paid at hand-over).',
-      7: 'Returned reverses that payment: the bill is open again (rose tag), toast with Undo and Open. Phone offline: Returned is disabled (it reverses money).'
-    },
-    ar: {
-      1: 'اختيار «شيك» يفتح سطر الشيك. أ: التصوير أو السحب أولاً والكتابة أخيراً؛ الإيصال خانة منفصلة (صورة الشيك ليست الإيصال). ب: لا شيء قبل «سجّل الدفعة». ج: السطر مملوء من آخر شيك.',
-      2: 'القراءة في مكانها؛ يمكن تعديل المبلغ والتاريخ أثناءها. الهاتف: الكاميرا تفتح فوراً من «شيك»؛ شريحة «شيك» تضيء عند إيجاد سطر CMC-7. بلا اتصال: الصور تنتظر وتُقرأ لاحقاً.',
-      3: 'ورقة الحقول المشتركة (MUT-1401 §13). فقط الحقول غير المؤكدة مفتوحة؛ الباقي تحت «التفاصيل». المستفيد من الفاتورة، و«من» حساب المصلحة المقروء من الشيك. جرّب «مبلغ مختلف».',
-      4: 'مدفوعة يوم التسليم. سطر الدفعة يحمل الشيك وتاريخ استحقاقه و«بانتظار الصرف» وصورته. بلا إيصال ← «ينقصها إيصال». في ب تظهر هنا الخطوة الثالثة.',
-      5: 'الشيكات بانتظار الصرف حسب الاستحقاق، المستحق والمتأخر أولاً. «صُرف؟» بعد تاريخ الاستحقاق. أ: فلتر في المصاريف مثل الدخل. ب: مكان «الشيكات» للاتجاهين. ج: سطر في الفواتير والكشف يقترح «صُرف».',
-      6: 'نقرة واحدة، أخضر، «تراجع» في الإشعار؛ السطر يخرج بعده. لا حركة مال (الدفع تمّ عند التسليم).',
-      7: '«رجع» يلغي تلك الدفعة: الفاتورة مفتوحة من جديد (وسم وردي)، إشعار مع «تراجع» و«افتح». الهاتف بلا اتصال: «رجع» معطّل لأنه يعكس مالاً.'
-    }
+    1: 'Method Cheque grows the cheque block under the method row (spring from the row, folds back if another method is chosen; the draft is kept while the pane is open). Portal: drop zone first (existing upload icon), Type it last. Phone: Scan cheque (camera icon, picked for MUT-1444) opens the system scanner. The Receipt slot is the supplier\'s receipt and stays separate.',
+    2: 'The system scanner closes; the shot lands in our tray (lightImpact). Detection runs after capture: the Receipt · Cheque segment cross-fades to Cheque (150 ms, selectionClick). Reading happens in place; amount and date stay editable. Offline: "Reads when online", the photo queues.',
+    3: 'A clean read is one summary line ("From the photo"). Only unsure fields open (Branch: Check this); fields fade in 150 ms, 30 ms stagger (D3 as UI motion). Payee and the rest fold under Details. Toggle Amount differs (Use ₪x) and 3 cheques (+ Next cheque: number +1, due +1 month, "As the last one").',
+    4: 'Paid on the hand-over day; one payment row per cheque with its due date, To clear and its photo (tap opens the viewer). Receipt empty → Needs receipt. Success haptic only here (existing save moment).',
+    5: 'Out › To clear, same component as In › Received › To clear. Today and past due first. The chip hides at 0; the empty state shows only when the last one leaves. Cleared? is the primary button once the due date has passed.',
+    6: 'One tap: the tag turns mint on the press frame, lightImpact, toast with Undo; the row stays with an Undo until the toast ends, then leaves.',
+    7: 'Returned: rose on the press frame, mediumImpact, toast "Bill open again" with Undo and Open. The bill is Open with "Cheque returned · 9 Dec" and Pay. Offline: Returned is disabled (it reverses money).',
+    8: 'From Capture › Scan (MUT-1480): the reader says it is your own cheque. Record as a payment → What does it pay? (that payee\'s open bills, oldest first, then An expense). Pay continues at step 3 with the photo already read.'
   };
+  var CHANGES = [
+    ['Phone camera is the system document scanner; no custom viewfinder, no live chip. Detection after capture, in our tray (Receipt · Cheque segment).', true],
+    ['Step 3: a clean read is one summary line; only unsure fields open (was: every field listed).', true],
+    ['New step 8: own cheque from Capture → What does it pay? (designed in ux.md, not drawn before).', true],
+    ['New state "3 cheques": folded lines under + Next cheque, total vs what is left.', false],
+    ['To clear chip hidden at 0 (was always shown with its count).', true],
+    ['Cleared? is the primary button once past due; after a tap the row keeps Undo until the toast ends.', false],
+    ['Icons: Scan cheque uses the picked camera (MUT-1444 camera-B); drop zone and Receipt slot use the existing upload icon; no cheque icon on methods.', false],
+    ['Phone targets 44 pt on Pay, Cleared?, Returned and Type it.', false],
+    ['B and C removed from the page.', false]
+  ];
 
   /* ---------- page ---------- */
   function seg(group, items) {
@@ -547,24 +477,19 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   function tog(key, label) { return '<button data-tog="' + key + '" aria-pressed="' + S[key] + '">' + label + '</button>'; }
   function render() {
     document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
-    if (S.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); else document.documentElement.setAttribute('data-theme', 'light');
-    var L = LBL[S.lang];
-    var cards = ['A', 'B', 'C'].map(function (k) {
-      var a = ALTS[k][S.lang];
-      return '<button class="opt" data-set="alt" data-val="' + k + '" aria-pressed="' + (S.alt === k) + '"><b>' + a[0] + (k === 'A' ? '<span class="rec">' + t('recommended') + '</span>' : '') + '</b><p>' + a[1] + '</p><p><b>' + L[0] + ':</b> ' + a[2] + '</p><p><b>' + L[1] + ':</b> ' + a[3] + '</p><p><b>' + L[2] + ':</b> ' + a[4] + '</p></button>';
-    }).join('');
-    var bar = '<div class="bar"><div class="grp"><span>' + t('alt') + '</span>' + seg('alt', [['A', 'A'], ['B', 'B'], ['C', 'C']]) + '</div>' +
-      '<div class="grp"><span>' + t('lang') + '</span>' + seg('lang', [['ar', 'العربية'], ['en', 'English']]) + '</div>' +
+    document.documentElement.setAttribute('data-theme', S.theme);
+    var bar = '<div class="bar"><div class="grp"><span>' + t('lang') + '</span>' + seg('lang', [['ar', 'العربية'], ['en', 'English']]) + '</div>' +
       '<div class="grp"><span>' + t('theme') + '</span>' + seg('theme', [['light', t('light')], ['dark', t('dark')]]) + '</div>' +
-      '<div class="grp"><span>' + t('step') + '</span>' + seg('step', [[1, t('s1')], [2, t('s2')], [3, t('s3')], [4, t('s4')], [5, t('s5')], [6, t('s6')], [7, t('s7')]]) + '</div>' +
-      '<div class="grp"><span>' + t('states') + '</span><div class="seg">' + tog('offline', t('stOffline')) + tog('failed', t('stFailed')) + tog('differ', t('stDiffer')) + tog('empty', t('stEmpty')) + '</div></div></div>';
+      '<div class="grp"><span>' + t('step') + '</span>' + seg('step', [1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return [i, t('s' + i)]; })) + '</div>' +
+      '<div class="grp"><span>' + t('states') + '</span><div class="seg">' + tog('offline', t('stOffline')) + tog('failed', t('stFailed')) + tog('differ', t('stDiffer')) + tog('multi', t('stMulti')) + tog('empty', t('stEmpty')) + '</div></div></div>';
     var stage = '<div class="stage"><div class="scroller"><p class="cap">' + t('desk') + '</p>' + deskPage() + '</div><div><p class="cap">' + t('phone') + '</p>' + phonePage() + '</div></div>';
-    var notes = '<div class="notes"><h3>' + ALTS[S.alt][S.lang][0] + ' · ' + t('s' + S.step) + '</h3>' + NOTES[S.lang][S.step] + '<ul><li>[D2] camera icon, [D5] capture motion, [D3] read fields light on the photo: Claude Design placeholders (moments pass, after the pick).</li><li>Methods and states are words, no icons (MUT-1402 D13).</li></ul></div>';
-    document.getElementById('app').innerHTML = '<h1>' + t('title') + '</h1><p class="sub">' + t('sub') + '</p><div class="opts">' + cards + '</div>' + bar + stage + notes;
+    var notes = '<div class="notes" dir="ltr" lang="en"><h3>' + t('s' + S.step) + '</h3>' + NOTES[S.step] + '</div>';
+    var ch = '<div class="notes" dir="ltr" lang="en"><h3>Changes since the pick</h3><ul>' + CHANGES.map(function (c) { return '<li>' + c[0] + (c[1] ? ' <span class="tag t-butter">changes what Basel saw</span>' : '') + '</li>'; }).join('') + '</ul></div>';
+    document.getElementById('app').innerHTML = '<h1>' + t('title') + '</h1><p class="sub">' + t('sub') + '</p>' + bar + stage + notes + ch;
   }
   document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-set],[data-tog],[data-go]') : null;
-    if (!el || (el.disabled)) return;
+    if (!el || el.disabled) return;
     if (el.hasAttribute('data-set')) { var g = el.getAttribute('data-set'), v = el.getAttribute('data-val'); S[g] = g === 'step' ? Number(v) : v; }
     else if (el.hasAttribute('data-tog')) { var k = el.getAttribute('data-tog'); S[k] = !S[k]; }
     else { S.step = Number(el.getAttribute('data-go')); }

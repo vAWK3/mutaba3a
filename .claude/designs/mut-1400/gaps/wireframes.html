@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MUT-1400 Gap Wireframes</title>
+<title>MUT-1400 Gaps Refined</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Noto+Sans+Hebrew:wght@400;500;700&display=swap">
 <style>
@@ -191,13 +191,13 @@ h2.sec{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 <script>
 (function(){
 'use strict';
-var S={sec:1,alt:'A',lang:'ar',theme:'light',st1:'normal',st2:'after-email',open:null};
-try{var saved=JSON.parse(localStorage.getItem('mut1400gaps')||'null');if(saved){for(var k in saved){if(k in S)S[k]=saved[k];}}}catch(e){}
+var S={sec:1,alt:'A',v:2,lang:'ar',theme:'light',st1:'normal',st2:'after-email',open:null};
+try{var saved=JSON.parse(localStorage.getItem('mut1400gaps')||'null');if(saved&&saved.v===2){for(var k in saved){if(k in S)S[k]=saved[k];}}S.alt='A';}catch(e){}
 function save(){try{localStorage.setItem('mut1400gaps',JSON.stringify(S));}catch(e){}}
 
 var T={
 ar:{
- h1:'MUT-1400 · فجوتان',sec1:'1 · معرض المستندات (MUT-1451)',sec2:'2 · زبون مصلحة والإرسال بعد الإصدار (MUT-1582)',alt:'البديل',lang:'اللغة',theme:'المظهر',state:'الحالة',
+ h1:'MUT-1400 · فجوتان · A المختار',sec1:'1 · معرض المستندات (MUT-1451)',sec2:'2 · زبون مصلحة والإرسال بعد الإصدار (MUT-1582)',alt:'البديل',lang:'اللغة',theme:'المظهر',state:'الحالة',
  auto:'تلقائي',light:'فاتح',dark:'داكن',rec:'المقترح',
  back:'‹ دفاتر العملاء',client:'رامي حداد · استوديو حداد',ro:'للقراءة فقط · مشترك منذ 3 تشرين الأول',profile:'مكتب سهى خطيب',
  period:'الفترة',month:'شهر',quarter:'ربع',year:'سنة',custom:'مخصص',type:'النوع',expenses:'المصاريف',income:'الدخل',withReceipt:'مع إيصال فقط',
@@ -211,7 +211,7 @@ ar:{
  // section 2
  issued:'فاتورة ضريبية 1048',to:'إلى',addEmail:'أضف بريدًا',sendTitle:'أرسل بالبريد',sendTo2:'أرسل إلى 2',sendTo1:'أرسل',saveCust:'احفظه للزبون',
  consent:'وافق على استلام المستندات بالبريد',invalidEmail:'بريد غير صحيح',sent:'أُرسلت · rami@haddad.studio +1 · 14:32',notSent:'لم تُرسَل',failedSend:'لم تُرسَل. حاول مجددًا.',tryAgain:'حاول مجددًا',
- unpaid:'غير مدفوعة',notSentLine:'لم تُرسَل',actions:'الإجراءات',send:'أرسل',
+ unpaid:'غير مدفوعة',notSentLine:'لم تُرسَل',actions:'الإجراءات',send:'أرسل',recordPayment:'سجّل دفعة',
  person:'شخص',business:'مصلحة',businessName:'اسم المصلحة',contactName:'اسم جهة الاتصال',name:'الاسم',vatOrCompany:'رقم المشتغل أو رقم الشركة',idOrVat:'رقم الهوية أو رقم المشتغل',
  email:'البريد',phone:'الهاتف',address:'العنوان',save:'حفظ',cancel:'إلغاء',edit:'تعديل',newCustomer:'زبون جديد',details:'التفاصيل',
  found:'وُجدت في السجل: مطبعة النور م.ض.',invalidNo:'رقم غير صحيح',addContact:'+ جهة اتصال',
@@ -223,7 +223,7 @@ ar:{
  stCustomerPage:'صفحة الزبون'
 },
 en:{
- h1:'MUT-1400 · two gaps',sec1:'1 · Documents gallery (MUT-1451)',sec2:'2 · Business customer + send after issuing (MUT-1582)',alt:'Alternative',lang:'Language',theme:'Theme',state:'State',
+ h1:'MUT-1400 · two gaps · A refined',sec1:'1 · Documents gallery (MUT-1451)',sec2:'2 · Business customer + send after issuing (MUT-1582)',alt:'Alternative',lang:'Language',theme:'Theme',state:'State',
  auto:'Auto',light:'Light',dark:'Dark',rec:'Recommended',
  back:'‹ Client books',client:'Rami Haddad · Haddad Studio',ro:'Read only · shared since 3 October',profile:'Suha Khatib office',
  period:'Period',month:'Month',quarter:'Quarter',year:'Year',custom:'Custom',type:'Type',expenses:'Expenses',income:'Income',withReceipt:'Only with a receipt',
@@ -236,7 +236,7 @@ en:{
  showMore:'Show more',receiptImg:'[receipt image: server thumbnail]',pdfImg:'[PDF: server thumbnail]',
  issued:'Tax invoice 1048',to:'To',addEmail:'Add email',sendTitle:'Send by email',sendTo2:'Send to 2',sendTo1:'Send',saveCust:'Save to customer',
  consent:'agreed to get documents by email',invalidEmail:'Not a valid email',sent:'Sent · rami@haddad.studio +1 · 14:32',notSent:'Not sent',failedSend:'Not sent. Try again.',tryAgain:'Try again',
- unpaid:'Unpaid',notSentLine:'Not sent',actions:'Actions',send:'Send',
+ unpaid:'Unpaid',notSentLine:'Not sent',actions:'Actions',send:'Send',recordPayment:'Record payment',
  person:'Person',business:'Business',businessName:'Business name',contactName:'Contact name',name:'Name',vatOrCompany:'VAT file or company number',idOrVat:'ID or VAT file number',
  email:'Email',phone:'Phone',address:'Address',save:'Save',cancel:'Cancel',edit:'Edit',newCustomer:'New customer',details:'Details',
  found:'Found in the registry: Al-Nour Print Ltd.',invalidNo:'Not a valid number',addContact:'+ Contact name',
@@ -282,7 +282,7 @@ var ALT={
  C:{t:'C · Business card + Contacts card; inline Send card on the issued page',best:'Several contacts per business, ready for later.',cost:'Contacts model and more UI than asked; the inline card competes with the bar’s main Send (two Sends on one page).',learn:'Xero contact persons'}
 }};
 var ST1=[['normal','Normal (All)'],['income','Filtered: Income'],['preview','Preview open'],['notprev','Not previewable (preview)'],['loading','Loading'],['empty','Empty, unfiltered'],['emptyf','Empty, filtered (Income)'],['error','Error'],['gone','No longer shared'],['table','Table (today)']];
-var ST2=[['form-business','Form: Business (lookup found)'],['form-person','Form: Person'],['form-invalid','Form: invalid number'],['card','Customer card'],['settings','Setting (off by default)'],['after-off','After issue, setting off'],['after-email','After issue: with email'],['after-noemail','After issue: no email'],['after-extra','After issue: extra emails'],['after-consent','After issue: consent needed'],['after-sending','After issue: sending'],['after-sent','After issue: sent'],['after-failed','After issue: one failed'],['after-closed','Closed: nothing sent']];
+var ST2=[['form-business','Form: Business (lookup found)'],['form-person','Form: Person'],['form-invalid','Form: invalid number'],['card','Customer card'],['settings','Setting (off by default)'],['after-off','After issue, setting off'],['after-email','After issue: with email'],['after-noemail','After issue: no email'],['after-extra','After issue: adding a second email'],['after-invalid','After issue: invalid extra (after Enter)'],['after-consent','After issue: consent needed'],['after-sending','After issue: sending'],['after-sent','Sent: status line tints, main → Record payment'],['after-failed','After issue: one failed'],['after-ratelimit','After issue: rate limited'],['after-offline','After issue: offline'],['after-closed','Closed: nothing sent']];
 
 // ---------- controls ----------
 function segBtns(name,opts,cur){return '<span class="seg" role="group" aria-label="'+name+'">'+opts.map(function(o){return '<button type="button" data-set="'+name+'" data-val="'+o[0]+'" aria-pressed="'+(String(cur)===String(o[0]))+'">'+esc(o[1])+'</button>';}).join('')+'</span>';}
@@ -290,16 +290,19 @@ function renderCtl(){
  var st=S.sec===1?ST1:ST2,cur=S.sec===1?S.st1:S.st2;
  document.getElementById('ctl').innerHTML='<h1>'+esc(t('h1'))+'</h1>'+
  '<span class="grp">'+segBtns('sec',[[1,t('sec1')],[2,t('sec2')]],S.sec)+'</span>'+
- '<span class="grp"><span class="seg-label">'+esc(t('alt'))+'</span>'+segBtns('alt',[['A','A · '+t('rec')],['B','B'],['C','C']],S.alt)+'</span>'+
+ 
  '<span class="grp"><span class="seg-label">'+esc(t('lang'))+'</span>'+segBtns('lang',[['ar','العربية'],['en','English']],S.lang)+'</span>'+
  '<span class="grp"><span class="seg-label">'+esc(t('theme'))+'</span>'+segBtns('theme',[['auto',t('auto')],['light',t('light')],['dark',t('dark')]],S.theme)+'</span>'+
  '<label class="grp"><span class="seg-label">'+esc(t('state'))+'</span><select class="st" data-set="st">'+st.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select></label>';
 }
+var PASS={
+1:['Response: a card scales to .98 on press; the thumbnail fades in (150 ms) once loaded, never pops.','Spatial consistency: the preview drawer comes from the inline end and returns there; focus goes back to the card that opened it.','Interruptible stepping: ‹ › and the arrow keys (mirrored in RTL) move to the next document; the content slides in the direction of travel and a new press retargets mid-slide.','Direct manipulation (narrow): the sheet follows the finger 1:1 sideways between documents, rubber-bands at the first and last, and a downward flick dismisses it (velocity projection).','Grouping & mapping: the All / Income / Expenses control and its count sit in one row directly above the grid they describe.','Simplicity: an issued-document tile names the type and number only; the customer moves to the line under it (it was shown twice).','Wayfinding: “3 of 38” in the preview; Previous disabled on the first, Next on the last.','Reduced motion: stepping and the drawer become a 150 ms cross-fade.'],
+2:['One ask (Purpose): with the setting on, the page’s own Send opens by itself; with it off, the page is MUT-1584’s, unchanged.','Spatial consistency: the Send drawer comes from the inline end on desktop and returns there; on the phone the sheet rises from the bar’s Send button and drags down to close (closing sends nothing).','Inline validation, not on every keystroke: an extra address is checked on Enter, comma or blur; only then “Not a valid email”.','Grouping & mapping: each consent tick sits under the address it covers; the Send label counts the addresses that will go.','Feedback (completion): on success the drawer closes on the same frame the status line tints; the phone fires a success haptic on that frame; the main button moves on to Record payment (MUT-1590 rule: the invoice is still owed).','Forgiveness: a partly failed send keeps the drawer open; the sent address shows ✓, Try again resends only the failed one.','Simplicity: the customer card drops the “Business” chip; the contact line already says it.','Reduced motion: drawer and sheet fade (150 ms); nothing loops.']};
 function renderThesis(){
  var a=ALT[S.sec][S.alt];
- document.getElementById('thesis').innerHTML='<h2>'+esc(a.t)+(a.rec?'<span class="rec">Recommended</span>':'')+'</h2><dl><dt>Best at</dt><dd>'+esc(a.best)+'</dd><dt>Costs</dt><dd>'+esc(a.cost)+'</dd><dt>Learns from</dt><dd>'+esc(a.learn)+'</dd></dl>'+
+ document.getElementById('thesis').innerHTML='<h2>'+esc(a.t)+'<span class="rec">Picked · refined</span>'+'</h2><dl><dt>Best at</dt><dd>'+esc(a.best)+'</dd><dt>Costs</dt><dd>'+esc(a.cost)+'</dd><dt>Learns from</dt><dd>'+esc(a.learn)+'</dd></dl><details style="margin-top:8px"><summary style="cursor:pointer;font-size:14px;font-weight:500">/apple-design pass (refined after Basel’s pick, 2026-12-09)</summary><ol style="font-size:13px;margin:6px 0 0;padding-inline-start:20px">'+PASS[S.sec].map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ol></details>'+
  (S.sec===1?'<p class="note">Server: no new endpoint. Expenses = GET /v1/receipts (accountant may read: expenses:read); Income = GET /v1/issued-documents + /v1/issuing/external-invoices (issuing:read). Same contents as the period documents zip. Phone/iPad gallery is a follow-up; the narrow frame is the portal at phone width. Click a card to open it.</p>':
- '<p class="note">The form part and the send part can be mixed (e.g. A’s form with C’s contacts later). Send drawer = MUT-1411 F9, extended with extra emails and consent per address. Rule with MUT-1590: setting off → the page’s main Send only; setting on (A) → that same Send opens by itself; closing sends nothing and nothing asks again.</p>');
+ '<p class="note">Send drawer = MUT-1411 F9, extended with extra emails and consent per address. Rule with MUT-1590: setting off → the page’s main Send only; setting on (A) → that same Send opens by itself; closing sends nothing and nothing asks again.</p>');
 }
 
 // ---------- shared bits ----------
@@ -309,7 +312,7 @@ function cardOut(o,i){
  return '<button type="button" class="card" data-open="o'+i+'">'+img+'<span class="meta"><b dir="auto">'+esc(L(o))+'</b><span class="amt">'+o.amt+' ₪</span><span class="mut">'+esc(L(o.d))+'</span></span></button>';
 }
 function cardIn(o,i){
- return '<button type="button" class="card" data-open="i'+i+'"><div class="tile"><span class="tt">'+esc(L(o.type))+'</span><span class="tn">'+o.no+'</span><span class="tc" dir="auto">'+esc(L(o.cust))+'</span>'+(o.elsewhere?'<span><span class="chip lav">'+esc(t('elsewhere'))+'</span></span>':'')+'</div><span class="meta"><b dir="auto">'+esc(L(o.cust))+'</b><span class="amt">'+o.amt+' ₪</span><span class="mut">'+esc(L(o.d))+'</span></span></button>';
+ return '<button type="button" class="card" data-open="i'+i+'"><div class="tile"><span class="tt">'+esc(L(o.type))+'</span><span class="tn">'+o.no+'</span>'+(o.elsewhere?'<span><span class="chip lav">'+esc(t('elsewhere'))+'</span></span>':'')+'</div><span class="meta"><b dir="auto">'+esc(L(o.cust))+'</b><span class="amt">'+o.amt+' ₪</span><span class="mut">'+esc(L(o.d))+'</span></span></button>';
 }
 function mixed(){var r=[];for(var i=0;i<8;i++){if(i<4)r.push(cardIn(IN[i],i));r.push(cardOut(OUT[i],i));}return r;}
 function docsFor(st){
@@ -359,7 +362,7 @@ function s1Desktop(){
   main='<div class="row"><span class="segc"><span class="on">'+esc(t('entries'))+'</span><span>'+esc(t('invoices'))+'</span></span><span class="grow"></span><span class="segc"><button type="button" class="on">'+esc(t('table'))+'</button><button type="button" data-st1="normal">'+esc(t('gallery'))+'</button></span></div><div class="ph" style="margin-top:14px;height:420px;display:grid;place-items:center">[EntriesTable — unchanged]</div>';
  } else if(alt==='A'){
   main='<div class="row"><span class="segc"><span class="on">'+esc(t('entries'))+'</span><span>'+esc(t('invoices'))+'</span></span><span class="grow"></span><span class="segc"><button type="button" data-st1="table">'+esc(t('table'))+'</button><button type="button" class="on">'+esc(t('gallery'))+'</button></span></div>'+
-   '<div class="row" style="margin-top:12px">'+inOut(st)+'</div>'+(st==='loading'||st==='error'?'':countLine(st))+bodyState(st,'grid',docsFor(st));
+   '<div class="row" style="margin:12px 0">'+inOut(st)+(st==='loading'||st==='error'?'':countLine(st).replace('class="count"','class="count" style="margin:0"'))+'</div>'+bodyState(st,'grid',docsFor(st));
  } else if(alt==='B'){
   var groups=st==='income'?[[AR()?'كانون الأول 2026':'December 2026','2',[0,1]],[AR()?'تشرين الثاني 2026':'November 2026','2',[2,3]]]:null;
   var grid;
@@ -420,7 +423,7 @@ function customerForm(kind,variant){
 function customerCard(){
  var alt=S.alt,name=AR()?'مطبعة النور م.ض.':'Al-Nour Print Ltd.';
  if(alt==='C')return '<div class="cardc"><h3>'+esc(name)+'</h3><dl class="kv"><dt>'+esc(t('vatOrCompany'))+'</dt><dd class="ltr">515123456</dd><dt>'+esc(t('address'))+'</dt><dd>'+(AR()?'شارع بولس السادس 12، الناصرة':'12 Paulus VI St, Nazareth')+'</dd></dl></div><div class="cardc" style="margin-top:12px"><div class="row"><b class="grow">'+esc(t('contacts'))+'</b><button class="btn sec sm" type="button">'+esc(t('addPerson'))+'</button></div><div class="row"><span class="grow">'+(AR()?'رامي حداد':'Rami Haddad')+' · <span class="ltr">rami@alnour.co.il</span></span><span class="chip mint">'+esc(t('getsDocs'))+'</span></div><div class="row"><span class="grow">'+(AR()?'قسم الحسابات':'Accounts')+' · <span class="ltr">accounts@alnour.co.il</span></span><span class="chip mint">'+esc(t('getsDocs'))+'</span></div></div>';
- return '<div class="cardc"><div class="row"><h3 class="grow">'+esc(name)+'</h3>'+(alt==='A'?'<span class="chip lav">'+esc(t('business'))+'</span>':'')+'</div><p class="mut" style="margin:0">'+esc(t('contactLine'))+'</p><dl class="kv"><dt>'+esc(t('vatOrCompany'))+'</dt><dd class="ltr">515123456</dd><dt>'+esc(t('email'))+'</dt><dd class="ltr">rami@alnour.co.il</dd><dt>'+esc(t('phone'))+'</dt><dd class="ltr">052-418-3307</dd><dt>'+esc(t('address'))+'</dt><dd>'+(AR()?'شارع بولس السادس 12، الناصرة':'12 Paulus VI St, Nazareth')+'</dd></dl><div><button class="btn sec sm" type="button">'+esc(t('edit'))+'</button></div></div>';
+ return '<div class="cardc"><div class="row"><h3 class="grow">'+esc(name)+'</h3>'+'</div><p class="mut" style="margin:0">'+esc(t('contactLine'))+'</p><dl class="kv"><dt>'+esc(t('vatOrCompany'))+'</dt><dd class="ltr">515123456</dd><dt>'+esc(t('email'))+'</dt><dd class="ltr">rami@alnour.co.il</dd><dt>'+esc(t('phone'))+'</dt><dd class="ltr">052-418-3307</dd><dt>'+esc(t('address'))+'</dt><dd>'+(AR()?'شارع بولس السادس 12، الناصرة':'12 Paulus VI St, Nazareth')+'</dd></dl><div><button class="btn sec sm" type="button">'+esc(t('edit'))+'</button></div></div>';
 }
 function settingsView(){
  return '<h2 class="ptitle" style="font-size:22px">'+esc(t('settings'))+'</h2><div class="setrow" style="margin-top:12px"><span>'+esc(t('docsPref'))+'</span><span class="mut">'+(AR()?'عند الدفع':'On payment')+' ▾</span></div><div class="setrow" style="margin-top:8px"><span>'+esc(t('offerSend'))+'</span><button class="toggle" type="button" aria-pressed="false" aria-label="'+esc(t('offerSend'))+'"></button></div>'+(S.alt==='C'?'<p class="hint">C: the setting shows or hides the inline Send card.</p>':S.alt==='B'?'<p class="hint">B: the setting adds the recipients row and “Issue and send” to the issue drawer.</p>':'<p class="hint">A: the setting opens the page’s Send drawer right after issuing. Hidden while DOCUMENT_SEND is off.</p>');
@@ -434,20 +437,23 @@ function recipients(st){
  if(st==='after-noemail'){field='<div class="in focus"><span class="ltr">rami@alnour.co.il</span></div><label class="check row" style="font-size:14px"><input type="checkbox" checked> '+esc(t('saveCust'))+'</label>';}
  else{
   chips=a;
-  if(st==='after-extra')chips+=b;
+  if(st==='after-extra'||st==='after-invalid')chips+=b;
   if(st==='after-consent')chips+=b;
   if(st==='after-sending')chips+=b;
   if(st==='after-failed')chips='<span class="echip"><span class="ltr">rami@alnour.co.il</span> ✓</span>'+failedChip;
-  field='<div class="in'+(st==='after-extra'?'':'')+'">'+chips+'<span class="hint ltr" style="flex:1">'+(st==='after-extra'?'accounts@alnour':esc(t('addEmail')))+'</span></div>'+(st==='after-extra'?'<span class="ferr">'+esc(t('invalidEmail'))+'</span><p class="hint">'+(AR()?'(يصبح البريد شريحة بعد Enter أو فاصلة)':'(an address becomes a chip on Enter, comma or blur)')+'</p>':'');
+  var typing=st==='after-extra'?'<span class="ltr" style="flex:1">info@alno|</span>':st==='after-invalid'?'<span class="ltr" style="flex:1">info@alnour</span>':'<span class="hint" style="flex:1">'+esc(t('addEmail'))+'</span>';
+  field='<div class="in'+(st==='after-invalid'?' err':(st==='after-extra'?' focus':''))+'">'+chips+typing+'</div>'+(st==='after-invalid'?'<span class="ferr">'+esc(t('invalidEmail'))+'</span>':'')+(st==='after-extra'?'<p class="hint">[annotation] checked on Enter, comma or blur; no error while typing</p>':'');
  }
  if(st==='after-consent')extra='<div class="consent"><input type="checkbox" aria-label="consent"><span><span class="ltr">accounts@alnour.co.il</span> '+esc(t('consent'))+'</span></div>';
  if(st==='after-failed')extra='<div class="banner">'+esc(t('failedSend'))+'</div>';
+ if(st==='after-ratelimit')extra='<div class="banner">'+esc(t('rateLimited'))+'</div>';
+ if(st==='after-offline')extra='<div class="consent" style="background:var(--surface-2);color:var(--muted)">'+esc(t('offline'))+'</div>';
  return '<div class="field"><label>'+esc(t('to'))+'</label>'+field+'</div>'+extra;
 }
 function sendBtn(st){
- var n=(st==='after-extra'||st==='after-consent'||st==='after-sending')?2:1;
+ var n=(st==='after-extra'||st==='after-invalid'||st==='after-consent'||st==='after-sending')?2:1;
  var label=st==='after-failed'?t('tryAgain'):(n===2?t('sendTo2'):t('sendTo1'));
- var dis=st==='after-consent'?' disabled':'';
+ var dis=(st==='after-consent'||st==='after-offline'||st==='after-ratelimit')?' disabled':'';
  var busy=st==='after-sending'?' busy':'';
  return '<button class="btn'+busy+'" type="button"'+dis+' style="flex:1">'+esc(label)+'</button>';
 }
@@ -460,7 +466,7 @@ function issuedPage(st,phone){
   inline='<div class="inline-send"><b>'+esc(t('sendTitle'))+'</b><label class="row" style="font-size:14px"><input type="checkbox" checked> '+(AR()?'رامي حداد':'Rami Haddad')+' <span class="ltr mut">rami@alnour.co.il</span></label><label class="row" style="font-size:14px"><input type="checkbox" checked> '+(AR()?'قسم الحسابات':'Accounts')+' <span class="ltr mut">accounts@alnour.co.il</span></label>'+(st==='after-consent'?'<div class="consent"><input type="checkbox"><span><span class="ltr">accounts@alnour.co.il</span> '+esc(t('consent'))+'</span></div>':'')+(st==='after-failed'?'<div class="banner">'+esc(t('failedSend'))+'</div>':'')+'<div class="row"><button class="btn sec sm" type="button">'+esc(t('later'))+'</button><span class="grow"></span>'+sendBtn(st).replace('style="flex:1"','')+'</div><p class="hint">C: note the bar below still has its own Send.</p></div>';
  }
  var doc='<div class="doc">'+moment+inline+'<h2 class="ptitle" style="font-size:'+(phone?'20':'24')+'px">'+esc(t('issued'))+'</h2><p class="mut" style="margin:0">'+(AR()?'مطبعة النور م.ض.':'Al-Nour Print Ltd.')+' · '+(AR()?'لعناية: رامي حداد':'Attn: Rami Haddad')+' <span class="hint">(Q5)</span></p>'+status+'<div class="pdf" style="min-height:'+(phone?'260':'330')+'px"><b>'+esc(t('issued'))+'</b><div class="l" style="width:50%"></div><div class="l"></div><div class="row"><span class="grow">'+esc(t('line1'))+'</span><span>'+esc(t('lineAmt'))+'</span></div><div class="l" style="width:70%"></div><span style="margin-top:auto">'+esc(t('total'))+' '+esc(t('lineAmt'))+'</span></div></div>';
- var mainSend=sentLine?t('download'):t('send');
+ var mainSend=sentLine?t('recordPayment'):t('send');
  var bar=(phone?'<div class="ph-bar">':'<div class="ibar">')+'<button class="btn sec" type="button">'+esc(t('actions'))+'</button><button class="btn'+((st==='after-off'||st==='after-closed')&&!phone?' focusring':'')+'" type="button" data-st2="after-email">'+esc(mainSend)+'</button></div>';
  return {doc:doc,bar:bar};
 }
@@ -497,7 +503,7 @@ function s2Frame(phone){
    var p=issuedPage(st,phone);
    inner=p.doc;
    overlay=p.bar;
-   if(alt==='A'&&['after-email','after-noemail','after-extra','after-consent','after-sending','after-failed'].indexOf(st)>=0)overlay+=sendDrawerHtml(st,phone);
+   if(alt==='A'&&['after-email','after-noemail','after-extra','after-invalid','after-consent','after-sending','after-failed','after-ratelimit','after-offline'].indexOf(st)>=0)overlay+=sendDrawerHtml(st,phone);
   }
  }
  if(phone)return '<div class="ph-notch"><span>14:32</span><span>●●●</span></div><div class="ph-body">'+inner+'</div>'+overlay;

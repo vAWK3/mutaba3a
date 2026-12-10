@@ -1,7 +1,9 @@
 # MUT-1577: where language and settings live (ux-architect, 2026-12-09)
 
+**Status: A picked by Basel, 2026-12-09** (relayed by the planner in his words: "take all recommendations", plus yes to the language control on the phone's first screen, which overrides MUT-682 ux D2). Q4–Q9 stand as recommended. This file is refined for A: the final IA is §14, routes and redirects §15, changes since the pick §16, the apple-design pass §17, the ADR draft §18 and the ticket split §19. §12 keeps B and C for the record; the A/B/C page Basel picked from is kept as `wireframes-pick-ABC.html` in the ux-architect scratchpad, and `wireframes.html` here is now A only.
+
 Epic MUT-1404 (shell). Ticket MUT-1577. Related: MUT-897, MUT-941, MUT-682, MUT-1578.
-Wireframes: `wireframes.html` beside this file (A recommended, B, C; portal desktop and phone, ar/en, light/dark).
+Wireframes: `wireframes.html` beside this file (A refined; portal desktop and 375 px, phone, first run; ar/en/he, light/dark, owner/accountant, online/offline).
 
 Read before this: memory `account-vs-profile-navigation` (Model 2: You = the person, profile chip = the profile), `phone-nav-mut-1530-decisions` (chip in the phone top bar, More is a sheet), MUT-682 D1 (endonyms, order ar · he · en), ADR-077 as amended by MUT-682 (Hebrew device → Hebrew, everything else → Arabic). None of these is re-asked here.
 
@@ -115,7 +117,7 @@ The only real duplicate is the phone's "Settings" row subtitle, "Plan · Notific
 
 Two gaps:
 - **Privacy:** port the phone's `privacy.svg` into the portal's source set. It is our own house-style icon, so this is not a new drawing.
-- **Notifications:** needs a bell icon from Claude Design. Until it arrives, the group row is drawn without an icon. The phone keeps today's `pending` on the row it already has; the planner should note that its meaning is a poor fit.
+- **Notifications:** needs a bell icon from Claude Design. Until it arrives, the group row is drawn without an icon. The phone drops today's `pending` hourglass from it, because an hourglass doesn't mean notifications, and a slot that doesn't fit stays empty rather than taking a stand-in (refined 2026-12-09, §19).
 
 ---
 
@@ -142,7 +144,7 @@ These notes come from product knowledge and were not re-verified on 2026-12-09.
 
 ---
 
-## 3. Information architecture (A, recommended)
+## 3. Information architecture (A; superseded in detail by §14)
 
 ### 3.1 Settings home
 
@@ -353,7 +355,7 @@ The usability check (3–5 non-Arabic readers, unaided) is run by Basel or a tes
 
 ---
 
-## 11. Open product questions (each with a recommended answer)
+## 11. Open product questions (answered 2026-12-09: all as recommended; Q1 yes on both surfaces; Q3 = A)
 
 | # | Question | Recommended |
 |---|---|---|
@@ -394,3 +396,300 @@ The usability check (3–5 non-Arabic readers, unaided) is run by Basel or a tes
   - The language control is a radio group (`role="radiogroup"`, arrow keys), each option with its own `lang`.
   - 44 px targets.
   - Dynamic Type: the endonyms wrap onto two lines on the phone at the largest sizes rather than truncate.
+
+---
+
+# Refinement after the pick (A, 2026-12-09)
+
+## 14. Final IA (A)
+
+### 14.1 Settings home: the same rows in the same order on both surfaces
+
+The avatar opens it: the You island on the portal, the avatar on Capture on the phone. Its accessible name is «الإعدادات» / Settings / הגדרות.
+
+| # | Row | What it holds | Portal | Phone |
+|---|---|---|---|---|
+| 1 | Person card | avatar, name, email. Not a button | ✓ | ✓ (today it opens Sign-in & security; it stops being a door) |
+| 2 | **Language** | globe + «العربية · עברית · English», inline | ✓ | ✓ |
+| 3 | Get started | only while there are steps (MUT-676) | ✓ | ✓ |
+| 4 | **Sign-in & security** | password, passkeys, two-step sign-in, phone number, connected apps, Connect Claude (portal, when `agent_access`), App Lock (phone) | pane | page |
+| 5 | **Plan** (value: plan name) | plan and billing, accountant plan | pane (the plan rows; Billing opens `?billing`) | opens the billing screen directly; the Accountant plan row moves into it |
+| 6 | **Notifications** | permission (phone), phone reminders (Accountant's date, Receipts to check, Bank texts, Quiet days, Customers past due, Logging streak), Tips, Best time and Days off (phone), Email (Monthly summary, Accountant notices, Periods, Product news), Accountant messages (portal), Daily check-in, Unclaimed-account alerts (accountants with client books, phone) | pane | page |
+| 7 | **Privacy & data** | Share usage counts, Read receipts with AI (paid), Download my records (portal), Restore from file (portal, signed out) | pane | page |
+| 8 | **Ways to log** | Receipts by email, Shortcuts (phone), Get the phone app (portal), Malafat (switch and link) | pane | page |
+| 9 | **About MTB3A** | Terms, Privacy policy, Version, Update | pane | page |
+| 10 | Help | Ask, Your questions, Guides (unchanged content) | pane | page |
+| 11 | Sign out or close account | Sign out, Close my account (unchanged second screen) | pane | page |
+
+- **Portal desktop (≥ 760 px):** rows 1–3 and the group list on the start pane, and the open group on the end pane. The default group is Sign-in & security.
+- **Portal under 760 px:** the list is the page, and a group opens as its own route with a back link «الإعدادات».
+- **Phone:** the Account shell's first tab is renamed Settings. Its pill tabs become Settings · Reports (· Client books).
+- **Phone Profiles group:** stays after row 9 on the phone only, unchanged, until the Q7 follow-up.
+- **Profile settings:** stay on the profile chip (Model 2), and the profile chip is hidden on Settings routes, as on the You pages today.
+
+### 14.2 One-line explanations ((i), the MUT-1578 pattern)
+
+The (i) appears on these rows:
+- Share usage counts
+- Read receipts with AI
+- Tips
+- Quiet days
+- Unclaimed-account alerts
+
+The copy is in §7.
+
+## 15. Routes and redirects
+
+### 15.1 Portal (`src/hosted/router.tsx`, `src/hosted/shell/youRoutes.ts`)
+
+New routes:
+- `/p/$profileId/settings` and `/settings` (signed out, or a person without a profile). On desktop they show the default pane; under 760 px, the list.
+- `/p/$profileId/settings/$group` and `/settings/$group`, where `group` ∈ `security | plan | notifications | privacy | ways | about | help | get-started | end`.
+- The `from` and `back` search keys carry over unchanged (MUT-426 D7).
+
+Each redirect replaces the history entry and keeps the search:
+
+| Old | New |
+|---|---|
+| `/p/:id/you/account`, `/you/account` | `/p/:id/settings/security`, `/settings/security` |
+| `/p/:id/you/account/end`, `/you/account/end` | `…/settings/end` |
+| `/p/:id/you/notifications`, `/you/notifications` | `…/settings/notifications` |
+| `/p/:id/you/app`, `/you/app` | `…/settings` (Language in view) |
+| `/p/:id/you/help`, `/you/help` | `…/settings/help` |
+| `/p/:id/you/get-started`, `/you/get-started` | `…/settings/get-started` (→ `…/settings` when there are no steps) |
+
+Unchanged:
+- `/p/:id/you` and `/you/profiles` still open the chip sheet (MUT-1389).
+- The profile pages `/p/:id/you/sharing|invoicing|employees` keep their paths. Today the island stays lit on them, although they belong to the chip; moving them under `/p/:id/…` goes to a follow-up under MUT-1404.
+- `/operator/you` is unchanged.
+- Every drawer URL key works over the Settings pages as before: `?changePassword`, `?passkeys`, `?twoFactor`, `?phone`, `?billing[&step]`, `?yourData`, `?emailReceipts`, `?connectClaude`, `?connectedApps`, `?closeAccount`, `?ask`, `?thread`, `?guide`.
+- Server mail links: grepping `server/` found no links to the old You tabs, so no template changes.
+
+### 15.2 Phone (`lib/presentation/routes/app_router.dart`, `AppRoutes`)
+
+Settings home stays at `/capture/account` (the path is kept, the title changes). Group routes:
+
+| Group | Route |
+|---|---|
+| Sign-in & security | `/capture/account/security` (exists) |
+| Plan | `/capture/account/billing` (exists) |
+| Notifications | `/capture/account/notifications` (**new**; hosts today's reminders screen) |
+| Privacy & data | `/capture/account/privacy` (exists) |
+| Ways to log | `/capture/account/ways` (exists) |
+| About MTB3A | `/capture/account/about` (exists) |
+| Help | `/capture/account/help` (exists) |
+| Sign out or close account | `/capture/account/end` (exists) |
+
+| Old | New |
+|---|---|
+| `/capture/settings` (today → `/capture/account/settings`) | `/capture/account` |
+| `/capture/account/settings` | `/capture/account` |
+| `/capture/account/settings/password` | `/capture/account/security/password` |
+| `/capture/account/settings/passkeys` | `/capture/account/security/passkeys` |
+| `/capture/account/settings/two-step` | `/capture/account/security/two-step` |
+| `/capture/account/settings/connected-apps` | `/capture/account/security/connected-apps` |
+| `/capture/account/settings/reminders` | `/capture/account/notifications` (push and email deep links land here) |
+| `/capture/account/settings/shortcuts`, `…/shortcuts/talk` | `/capture/account/ways/shortcuts`, `…/ways/shortcuts/talk` |
+| `/capture/account/settings/categories` | the current profile's Categories page (a profile setting; the route keeps working) |
+
+**Builder:** grep for the old paths in the iOS and Android native code too: widgets, Siri and App Intents, quick actions, and notification payloads. Keep a redirect for every hit.
+
+## 16. Changes since the pick
+
+Rows marked **alters** differ from the A frames Basel saw.
+
+| # | Change | Alters? |
+|---|---|---|
+| C1 | The profile chip is hidden on the desktop Settings page; the A frame showed it. This matches the existing You-page rule (DESIGN.md: "hidden on the You pages"). | **alters** (small) |
+| C2 | Unclaimed-account alerts appear only for accountants with client books; the A frame showed them to an owner. | **alters** (correctness) |
+| C3 | On the phone, Plan opens the billing screen directly (the Accountant plan row moves into it). The A frame opened a three-row Plan page. The portal keeps the pane. | **alters** (one level fewer on the phone) |
+| C4 | The portal at 375 px: the list is the page, and a group opens with a back link. | no (not shown before; wireframe toggle added) |
+| C5 | Language sits above Get started, so the steps card never pushes it down. | no (Get started wasn't in the frames) |
+| C6 | After a language press, focus lands on the chosen option; the arrow keys move inside the control and follow the visual direction (RTL or LTR). | no |
+| C7 | The phone's person card is no longer a button (today it opens Sign-in & security). | no |
+| C8 | The Help row opens in the pane on desktop. | no |
+| C9 | The phone group page's back link reads «الإعدادات». | no |
+
+## 17. apple-design pass (A)
+
+| Finding | Principle | Resolution |
+|---|---|---|
+| Language, group rows and (i) highlight on release in today's code | Response (§1) | `.press` (`:active` scale .97, 100 ms) on every control; the phone uses `InkWell` press state |
+| The direction flip could read as a jump | Spatial consistency, reduced motion (§7, §14) | Cross-fade `<main>` for 200 ms, never a mirror animation; scroll position kept; instant under `prefers-reduced-motion` |
+| After switching, the person must find the control again to undo | Agency: undo over confirm | Focus and the selection stay on the control; the previous language is one press away; no toast |
+| Saving the language server-side can fail | Feedback (four kinds), Calm | The device choice is the status; the account save retries silently; no error, because nothing failed for the person |
+| A group page needs to say where you are | Wayfinding | Desktop: the selected row uses the Selected role (`--accent-subtle` / `--on-accent-subtle`) and the pane heading is the group name. Narrow and phone: the back link names «الإعدادات» |
+| Push and pop | Spatial consistency, interruptibility | Phone: a native page route from the row, swipe back interruptible. Portal narrow: the route enters from the inline end and leaves the same way. Desktop pane: 150 ms opacity, no slide (no spatial origin) |
+| Haptics | Causality, harmony, utility (§13) | Phone: `HapticFeedback.selectionClick()` on the same frame as the language change; nowhere else in Settings |
+| Endonyms in one font look foreign | Typography | Each endonym in its own face: Thmanyah Sans (Arabic, English), IBM Plex Sans Hebrew (Hebrew), `--text-body`; the selected one is semibold |
+| Large text | Accessibility, Dynamic Type | The control wraps under the label; it never truncates; 44 px targets |
+| Screen readers | Accessibility | `role="radiogroup"` named «اللغة» / Language; each option `role="radio"` with `lang`; roving tabindex; arrows move and select. Flutter: `Semantics(inMutuallyExclusiveGroup: true, selected: …)` |
+| A globe in the chrome was considered | Purpose, Calm | Not added (A). If the usability check fails, B's globe is the fallback (§12) |
+| Sign out next to everyday rows | Grouping | Its own box, last, after Help |
+
+## 18. ADR draft (goes into `.claude/DECISIONS.md` with the first ticket that merges)
+
+**Number:** ADR-490 and ADR-492 are already used in unmerged worktrees (cheques MUT-1443; line of business MUT-1414 / MUT-1416). ADR-491 looks free, but it sits between them. Take the next free number at merge (likely ADR-493), written below as ADR-49x.
+
+```
+## ADR-49x: Settings is one list behind the avatar on the portal and the phone, language first; the phone gets a language control before sign-in (MUT-1577, epic MUT-1404; overrides MUT-682 ux D2; amends the You page of MUT-425/MUT-1389), 2026-12-09
+
+**Status:** Accepted (Basel, 2026-12-09, wireframe A, "take all recommendations").
+
+**Override log:**
+- **What changes:** MUT-682 ux decision D2 (`.claude/designs/mut-682/ux.md` §Decisions, D2:
+  "No new signed-out picker on the phone; declare `he` for iOS/Android per-app language instead";
+  also its surface table: "We do not add a signed-out picker to the phone"). D2 lives only in
+  that design doc; ADR-376 is silent on pickers, so no ADR text is replaced.
+- **Why:** a watched user could not find how to leave Arabic. A person in the wrong language
+  can't read the labels that lead to the fix, and the OS per-app setting is invisible to most people.
+- **What replaces it:** the phone's welcome, sign-in and sign-up screens carry the same control
+  as the portal's sign-in header: the globe (`language.svg`) and the endonyms «العربية · עברית ·
+  English» (MUT-682 D1 order) inside the screen's header. The per-app language declaration for
+  iOS and Android stays.
+- **Date / who:** 2026-12-09, Basel.
+
+**Decision:**
+1. One Settings home on both surfaces, opened by the avatar (portal You island, phone Capture
+   avatar), accessible name «الإعدادات» / Settings / הגדרות. Order: person card · Language ·
+   Get started (when there are steps) · Sign-in & security · Plan · Notifications · Privacy & data ·
+   Ways to log · About MTB3A · Help · Sign out or close account. Each person-level setting has
+   exactly one home in it; contextual doors (prompts, offers, strips) stay and write the same state.
+2. Profile settings stay on the profile chip (ADR-472, Model 2); the chip is hidden on Settings.
+3. Language is an inline radio group of endonyms with the globe, never translated names, two
+   options when the Hebrew build flag is off (ADR-376 §3). A press switches at once; no confirm.
+4. Language resolution is unchanged (ADR-077 as amended by ADR-376 §2). A choice made before sign-in
+   is an explicit device choice, so it wins over the account locale; signed in, a choice also sets
+   the account locale (ADR-376 §8).
+5. Portal: the You tabs (Account · Notifications · App · Help) become `/…/settings[/<group>]`
+   (list + pane at ≥ 760 px, list then page below); old paths redirect. Phone: the Settings level
+   under Account is removed; `/capture/account` is Settings home; old paths redirect.
+6. Unclaimed-account alerts move from Privacy to Notifications (phone).
+7. A switch whose effect is not obvious carries the (i) one-line pattern of MUT-1578.
+
+**Consequences:** the sign-in header control sits in a landmark (closes MUT-941). MUT-897 is
+obsolete (`UserMenu` is gone). Events: `language_changed` gains phone emitters, `from` and
+`source`; new `settings_opened` and `setting_info_opened`. No server change.
+```
+
+## 19. Ticket split (children of MUT-1404; MUT-1577 stays the story they close)
+
+### T1: Portal Settings, one list behind the You island, language first
+
+- **Repo:** mini-crm.
+- **Build:** sonnet.
+- **Size:** **M**.
+- **Flag:** none (a layout move with redirects). If wanted, ride `VITE_HEBREW_UI` for the third endonym, as today.
+- **Depends on:** nothing. **Blocks:** T2 (events.json), T3.
+
+**Files**
+- **Routes and shell:**
+  - `src/hosted/shell/youRoutes.ts`: `SETTINGS_GROUPS`, `settingsPath`, `legacyYouRedirect`, `isSettingsPath`.
+  - `src/hosted/router.tsx`: the new routes and the redirects in §15.1.
+  - `src/hosted/shell/YouIsland.tsx`: its target and accessible name.
+  - `src/hosted/shell/HostedShell.tsx`: the chip is hidden on Settings.
+- **Pages:**
+  - `src/hosted/pages/you/YouPage.tsx` is replaced by `src/hosted/pages/settings/SettingsPage.tsx`: the list, the pane, and the narrow route.
+  - Group panes are made from the current `YouAccount.tsx`, `YouNotifications.tsx`, `YouApp.tsx`, `YouHelp.tsx`, `YouEnd.tsx` and `YouGetStarted.tsx`.
+- **Components:**
+  - `src/hosted/components/Brand.tsx`: `LanguageSwitch` becomes `LanguageControl` (`LanguageIcon` + endonyms, radiogroup, roving tabindex).
+  - `src/hosted/components/YouRows.tsx`: reuse MUT-1578's info-row component if it has merged; otherwise build it here and MUT-1578 reuses it.
+  - Add the (i) to `UsageSwitchRow.tsx`, `ReceiptAiSwitchRow.tsx` and `PhoneRemindersGroup.tsx` (Tips, Quiet days).
+- **Icons:** `assets/icons/source/privacy.svg`, copied from the phone set, plus the generated component.
+- **Other:**
+  - `src/i18n/locales/{ar,en,he}.json`.
+  - `docs/analytics/events.json`, plus its contract bump.
+  - `qa/support/axe.ts`: remove MUT-897's entry if it is listed.
+  - The `.claude` knowledge files.
+
+**Acceptance criteria**
+1. From any signed-in page, the You island (accessible name «الإعدادات» / Settings / הגדרות) opens Settings. Pressing it again on Settings returns to the page it came from (the `back` key).
+2. The start pane order is exactly §14.1. On desktop, the end pane shows the open group; the default is Sign-in & security. Under 760 px the list is the page, and a group opens with a back link «الإعدادات».
+3. **Language row:**
+   - The globe and the endonyms appear in the order العربية · עברית · English; only two show when Hebrew is off.
+   - The row is a radio group with `lang` on each option, the arrow keys follow the visual direction, and every target is 44 px.
+   - A press switches the language at once, with a 200 ms cross-fade (instant under reduced motion). Focus and scroll stay on the control.
+   - The choice is saved with the chosen flag, and signed in it also sets the account locale. When offline, or when the account save fails, nothing is shown and the save retries.
+4. Every person setting from the §1.1 audit appears exactly once, in the group §14.1 names. A unit test lists the rows per group.
+5. The (i) on Share usage counts, Read receipts with AI, Tips and Quiet days follows MUT-1578's pattern: 44 px, separate from the switch, `aria-expanded`, height and opacity over about 200 ms, and a cross-fade under reduced motion.
+6. Every old path in §15.1 redirects with its search kept, and every drawer URL key still opens over Settings.
+7. The profile chip is hidden on Settings routes.
+8. Signed-out local mode shows only Language, Privacy & data (Download, Restore), About and Help. Plan-gated rows are hidden, not disabled.
+9. **Events, added to events.json first:**
+   - `language_changed {to, from, source: settings}`
+   - `settings_opened {group, surface: portal}`
+   - `setting_info_opened {setting}`
+10. The page works in ar, en and he, RTL and LTR, light and dark, with no overflow at 375 px, and axe passes. The copy has gone through `arabic-copy-pass` and is a draft until approved.
+
+**QA:** `qa/features/portal/settings.yaml` with `settings-language-two-clicks`, `settings-groups`, `settings-legacy-redirects`, `settings-info-line`, `settings-hebrew-rtl`, `settings-local-mode`, `settings-narrow`. Specs go in `qa/specs/portal/settings.spec.ts`. The old `you.yaml` entries are remapped.
+
+### T2: Phone Settings, the Account tab becomes Settings, language first
+
+- **Repo:** mutaba3a-flutter (`mutaba3a/`).
+- **Build:** sonnet.
+- **Size:** **M**.
+- **Depends on:** T1's events.json merge (the phone's events need mini-crm first). **Blocks:** T3 (phone).
+
+**Files**
+- **Screens:**
+  - `lib/presentation/screens/account/account_screen.dart` becomes Settings home, in the §14.1 order.
+  - `account_tab_bar.dart` gets the label Settings.
+  - `account_shell_screen.dart`.
+  - `screens/settings/settings_screen.dart` is removed, and its `_LanguageTile` becomes `lib/presentation/widgets/language_control.dart` (`MLanguageIcon`, endonyms, mutually-exclusive semantics, `selectionClick`).
+- **Groups:**
+  - `settings/settings_tiles.dart`: `DeskAlertsTile` moves to Notifications; `UsageTile` gets the (i).
+  - `settings/receipt_ai_tile.dart`: the (i).
+  - `settings/reminders_settings_screen.dart`: served at `/capture/account/notifications`, with the (i) on Tips and Quiet days.
+  - `account/account_security_screen.dart`: reached from its row; the person card is no longer a button.
+  - `billing/billing_screen.dart`: hosts the Accountant plan row.
+- **Routes:** `lib/presentation/routes/app_router.dart`, with the redirects in §15.2. Grep native deep links (widgets, App Intents, quick actions, notification payloads) for the old paths.
+- **Copy:** `lib/presentation/l10n/app_{ar,en,he}.arb`.
+
+**Acceptance criteria**
+1. From Capture, the avatar and then a language is 2 taps. The page switches in place, stays on Settings, and keeps its scroll position.
+2. **Language control:**
+   - The endonyms always appear, with no translated names, including the two-option case when `HEBREW_UI` is off.
+   - VoiceOver and TalkBack read a radio group with each option in its own language.
+   - At the largest Dynamic Type size the control wraps rather than truncating.
+   - `selectionClick` fires on the same frame as the switch.
+3. The Settings home order is exactly §14.1. The old Settings page and its "Plan · Notifications · Language" subtitle are gone.
+4. Unclaimed-account alerts sit in Notifications, shown only to accountants with client books. Privacy & data holds Usage and Receipt AI.
+5. Plan opens the billing screen, which also shows the Accountant plan row where it applies.
+6. Every old route in §15.2 redirects, including the reminders deep link from a push.
+7. The (i) on Usage, Receipt AI, Tips, Quiet days and Unclaimed-account alerts follows the MUT-1578 pattern.
+8. Events `language_changed {to, from, source: settings}` and `settings_opened {group, surface: ios|android}`.
+9. ar, en, he; light and dark; iPhone 16 and SE; on iPad, two panes (list and group) as on desktop.
+
+**QA (release-qa):** `settings-language-two-taps`, `settings-groups`, `settings-legacy-routes`, `settings-info-line`, `settings-accountant-alerts`, `hebrew-off-endonyms`.
+
+### T3: The language control on the first screen, portal and phone
+
+- **Repos:** mini-crm and mutaba3a-flutter (one branch each).
+- **Build:** sonnet.
+- **Size:** **S** on the portal + **S** on the phone = **M** in total.
+- **Depends on:** T1 (`LanguageControl`) and T2 (`language_control.dart`).
+- **Closes:** MUT-941. **Writes:** ADR-49x (§18) into mini-crm `.claude/DECISIONS.md`.
+
+**Files**
+- **Portal:**
+  - `src/hosted/pages/auth/AuthLayout.tsx`: `.hp-signin-top` becomes a `<header>` with `LanguageControl`.
+  - The same control goes in `pages/auth/WelcomePage.tsx`, `components/TwoPanelLayout.tsx`, `pages/share-link/ShareLinkView.tsx`, `TermsUpdatePage.tsx`, `AccountClosingPage.tsx` and `onboarding/SoloTrialStep.tsx`.
+  - `qa/support/axe.ts`: the `portalSignIn` list ends up empty.
+- **Phone:**
+  - `lib/presentation/screens/auth/sign_in_screen.dart`, `signup/signup_flow_screen.dart` and the `/welcome` screen get a header row with `LanguageControl`.
+  - `providers/locale_providers.dart`: a choice made before sign-in is saved as an explicit device choice; per ADR-376 §2 it already wins over the account locale.
+
+**Acceptance criteria**
+1. Every listed screen shows the globe and endonyms in a header landmark at the screen's top inline end. One press switches the screen.
+2. A choice made before sign-in survives sign-in and sign-up. A new account is created with the chosen locale. An existing account's locale is updated to it, per ADR-376 §8.
+3. The portal's `portalSignIn` axe known list is empty (MUT-941 acceptance criteria).
+4. Telemetry: signed out, the portal sends nothing (unchanged rule). The phone sends `language_changed {source: first_run}` only once the person has opted in, so in practice it is usually absent.
+5. The ADR-49x text is in DECISIONS.md, and the MUT-682 ux D2 line carries "overridden by ADR-49x".
+6. ar, en, he; RTL and LTR; light and dark; 375 px.
+
+**QA:**
+- Portal: `portal-selfservice/signin.yaml` with `signin-language-header` and `signup-keeps-language`.
+- Phone: `first-run-language` and `signup-keeps-language`.
+- Usability check (from the MUT-1577 acceptance criteria): 3–5 non-Arabic readers on the T1–T3 build. Each must find the language unaided, from the first screen and from a signed-in page. Basel or a tester runs it, manual.
+
+**Order:** T1, then T2 and the T3 portal branch in parallel, then the T3 phone branch. **Claude Design:** one bell icon for the Notifications row (both sets). The rows ship without an icon until it arrives, with no stand-in. That goes to the moments-designer's brief.

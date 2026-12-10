@@ -1,6 +1,6 @@
 # MUT-1400 gaps: UX for MUT-1451 (documents gallery) and MUT-1582 (business customers, send after issuing)
 
-ux-architect (epic-ops), 2026-12-09. Inputs: MUT-1451, MUT-1582 and their links (1411, 1412, 1435, 1184, 1406, 1438, 1439, 1584/1590), `.claude/designs/mut-1400/` (layout B picked: table + drawer, no confirm step), `.claude/designs/mut-1584/ux.md` (bar + "issued" moment), mac-main bf6b7ba8a code (`ClientBookPage`, `ClientReceiptPane`, `ReceiptCard`, `ReceiptPreview`, `ReceiptsGallery`, `ClientInvoices`, `ClientBusinessDetails`, `IssuedActionBar`, the server's `writability.ts`, `receipts.ts`, `issuing.ts`, `external-invoices.ts`, `attachments.ts`), phone `customer_edit_sheet.dart`, `issued_document_screen.dart`. Research: `research.md`. Wireframes: `wireframes.html` (section 1 = MUT-1451, section 2 = MUT-1582; A/B/C each; ar/en; light/dark; states).
+ux-architect (epic-ops), 2026-12-09. **Basel picked A for both tickets (2026-12-09, "take all recommendations"); all nine answers in §3 stand as recommended. This document is now the refined A; §5–§8 hold the changes since the pick, the /apple-design pass, the build outlines and the moments list.** The server half of MUT-1582 is MUT-1621 (Customer.kind, contactName, the Attn line, IssuerDetails.offerSendAfterIssue). Inputs: MUT-1451, MUT-1582 and their links (1411, 1412, 1435, 1184, 1406, 1438, 1439, 1584/1590), `.claude/designs/mut-1400/` (layout B picked: table + drawer, no confirm step), `.claude/designs/mut-1584/ux.md` (bar + "issued" moment), mac-main bf6b7ba8a code (`ClientBookPage`, `ClientReceiptPane`, `ReceiptCard`, `ReceiptPreview`, `ReceiptsGallery`, `ClientInvoices`, `ClientBusinessDetails`, `IssuedActionBar`, the server's `writability.ts`, `receipts.ts`, `issuing.ts`, `external-invoices.ts`, `attachments.ts`), phone `customer_edit_sheet.dart`, `issued_document_screen.dart`. Research: `research.md`. Wireframes: `wireframes.html` (section 1 = MUT-1451, section 2 = MUT-1582; A/B/C each; ar/en; light/dark; states).
 
 Already decided, not re-asked: Hebrew לקוח for both; «رقم المشتغل أو رقم الشركة» / «מספר עוסק או ח.פ.» as the one combined label (MUT-1406); no confirm/approve step; drawer-first; icons only from our set (wireframes use labelled placeholders); minimal copy, no explainer lines; 24-hour times, Levantine months.
 
@@ -116,7 +116,7 @@ Arabic plural forms via ICU (`{n, plural, …}`; مستند/مستندان/مس�
 
 | | Thesis | Best at | Costs | Learns from |
 |---|---|---|---|---|
-| **A (recommended)** | The ticket as written: Table / Gallery inside Entries; one All / Income / Expenses control; a preview drawer that steps ‹ ›. | Reuses `ReceiptCard`, `ReceiptPreview`, `Drawer`, the URL search; one new control; checks a period card by card. | The grid is flat (no month headers); stepping is the only fast path. | Xero Files toggle, Dext in/out, morning's issued tiles |
+| **A (picked)** | The ticket as written: Table / Gallery inside Entries; one All / Income / Expenses control; a preview drawer that steps ‹ ›. | Reuses `ReceiptCard`, `ReceiptPreview`, `Drawer`, the URL search; one new control; checks a period card by card. | The grid is flat (no month headers); stepping is the only fast path. | Xero Files toggle, Dext in/out, morning's issued tiles |
 | B | Documents as its own view (Entries · Documents · Invoices · Payroll), a dense contact sheet under month headers, a full-screen viewer with a filmstrip. | Scanning a year: months read at a glance; the viewer is the biggest image. | A fourth view beside Invoices (which already lists issued documents); a full-screen viewer is a new pattern (not drawer-first). | Apple Photos, Dext viewer |
 | C | Master-detail: a narrow list of documents and a large preview beside it; ↑/↓ move. | The fastest sequential check on a wide screen, no open/close. | Small thumbnails; on the narrow portal it degrades to a list + pushed preview; a second layout to maintain beside the owner's gallery. | Hubdoc |
 
@@ -234,7 +234,7 @@ Phone (follow-up of MUT-1439): `qa/features/ios/issuing.yaml` `send-after-issue-
 
 | | Customer form | After issuing | Best at | Costs | Learns from |
 |---|---|---|---|---|---|
-| **A (recommended)** | Person / Business switch at the top; labels follow the kind. | The setting makes the page's own Send drawer open by itself; extra emails as chips; consent per address. | One ask (satisfies the MUT-1590 note by construction); reuses MUT-1411's drawer; leaves `IssueDocumentDrawer` alone (mini-crm-83 is changing it). | A new `kind` field and backfill. | Zoho, morning, Stripe |
+| **A (picked)** | Person / Business switch at the top; labels follow the kind. | The setting makes the page's own Send drawer open by itself; extra emails as chips; consent per address. | One ask (satisfies the MUT-1590 note by construction); reuses MUT-1411's drawer; leaves `IssueDocumentDrawer` alone (mini-crm-83 is changing it). | A new `kind` field and backfill. | Zoho, morning, Stripe |
 | B | No kind: Name, then "+ Contact name" (progressive); a business is whatever has a number or a contact. | "Issue and send" inside the issue drawer: recipients row above the footer when the setting is on; nothing after. | Fewest steps (one button issues and sends). | Touches `IssueDocumentDrawer` while mini-crm-83 changes it; consent inside an already long drawer; a failed send after a successful issue needs its own state in the issue drawer; labels can't say "Business name". | QuickBooks "Save and send", morning's issue form |
 | C | Business card + a Contacts card (people, each with "Gets documents"), Xero-style. | No popup: an inline Send card at the top of the issued page, recipients ticked from the contacts, Send / Later. | Several contacts per business, ready for later. | More model (contacts table), more UI than the ticket asks; the inline card competes with the bar's main Send (two Sends on one page). | Xero contact persons |
 
@@ -242,7 +242,7 @@ Recommendation: **A** for both parts. Reasons: (1) it is the only option where t
 
 ---
 
-## 3. Open product questions (recommended answers; the planner puts them in Basel's inbox once)
+## 3. Product questions (all answered by Basel on 2026-12-09 as recommended)
 
 1. **MUT-1451 filter words:** In / Out (ticket) vs Income / Expenses (the page's existing words). Recommend **Income / Expenses**.
 2. **MUT-1451 unfiled receipts:** show receipts the owner hasn't filed yet ("To review") in the accountant's gallery? Recommend **yes, with a «للمراجعة» chip** (the library is shared; the accountant checks completeness).
@@ -255,6 +255,85 @@ Recommendation: **A** for both parts. Reasons: (1) it is the only option where t
 9. **MUT-1582 layout:** A, B or C. Recommend **A**.
 
 ## 4. Placeholders for the moments-designer
-- `[D? still: documents empty, maybe existing empty-receipts art]` for the gallery's unfiltered empty state.
-- `[icon: file]` for the not-previewable tile, `[icon: send]` (exists per MUT-1584 list? check `assets/icons/source`), `[icon: chevron]` for ‹ ›. Any missing → Claude Design; builders leave the slot out.
+Superseded by §8 (none needed).
 - Haptics (phone follow-ups): light on stepping between documents; success on Send (MUT-1439 already has it).
+
+
+---
+
+## 5. Changes since the pick
+
+Marked **[visible]** where it alters what Basel saw in the A frames; the rest is behaviour he could not see in a static frame.
+
+### MUT-1451
+1. **[visible]** The count line moved onto the same row as All / Income / Expenses (end side), instead of a line under it. Grouping & mapping; one less row above the grid.
+2. **[visible]** An issued-document tile shows type, number and (when so) «صادرة من مكان آخر» only; the customer appears once, in the line under the tile (it was shown twice).
+3. Previous is disabled on the first document and Next on the last; on the narrow portal the sheet rubber-bands at both ends.
+4. Stepping slides the preview in the direction of travel (←/→ mirrored in RTL: in Arabic and Hebrew, ← is Next); a press during a slide retargets.
+5. Thumbnails fade in (150 ms) when loaded; the skeleton has the card's shape.
+6. Narrow portal: sideways drag between documents follows the finger 1:1; a downward flick closes the sheet.
+
+### MUT-1582
+1. **[visible]** After a successful send on an owed invoice, the bar's main button becomes **Record payment** (MUT-1590 rule 2: not out → Send; owed → Record payment). The earlier frame showed Download.
+2. **[visible]** The customer card dropped the «مصلحة» chip next to the name; the contact line («جهة الاتصال: رامي حداد») already says it is a business.
+3. **[visible]** An extra address is validated on Enter, comma or blur, not while typing. The earlier frame showed "Not a valid email" mid-typing; now there are two states: typing (no error) and invalid after Enter.
+4. Added states: rate limited (banner, Send disabled) and offline (Send disabled, shell offline state).
+5. Phone: the Send sheet rises from the bar's Send button and drags down to close; closing sends nothing. Success haptic on the frame the status line tints.
+
+## 6. /apple-design pass (refined A)
+
+### MUT-1451
+| # | Principle | Finding → change |
+|---|---|---|
+| 1 | Response | Card `:active` scale .98 on pointer-down; the preview's ‹ › react on press. |
+| 2 | Spatial consistency | Drawer in from the inline end, out the same way; focus returns to the opening card; the sheet (narrow) comes up from the bottom and returns there. |
+| 3 | Interruptibility | Stepping animates from the current position; a second press retargets instead of queueing. |
+| 4 | Direct manipulation | Narrow sheet: 1:1 horizontal drag between documents, rubber-band at the ends, flick-down dismiss with momentum projection (decision by velocity sign). |
+| 5 | Grouping & mapping | Filter + count in one row directly above the grid (change 1). |
+| 6 | Simplicity | Customer shown once per issued tile (change 2); no new words: the page's own Income / Expenses. |
+| 7 | Wayfinding | "3 of 38"; Escape/✕/scrim close; ‹ Client books stays. |
+| 8 | Materials (dim to focus) | Preview drawer keeps the scrim: checking one document is a focused task. |
+| 9 | Craft | Numbers in Plex Mono, tabular, LTR-isolated in RTL rows; Levantine months; amounts never wrap. |
+| 10 | Reduced motion | Slides and the drawer become a 150 ms cross-fade. |
+
+### MUT-1582
+| # | Principle | Finding → change |
+|---|---|---|
+| 1 | Purpose | One ask: the setting changes only whether the page's own Send opens by itself (no second prompt, no toast, no re-open on reload). |
+| 2 | Spatial consistency | Desktop drawer from the inline end; phone sheet from the bar's Send button, back to it. |
+| 3 | Feedback: validation inline | Addresses checked at Enter/comma/blur (change 3); company number check digit as the field loses focus. |
+| 4 | Grouping & mapping | Each consent tick under its address; "Send to 2" counts what will go. |
+| 5 | Feedback: completion | Drawer closes on the same frame the status line tints; phone success haptic on that frame (Harmony); main button moves on (change 1). |
+| 6 | Agency / forgiveness | Partly failed: ✓ on what went, Try again only for the failed one; a removed chip can be typed back; closing sends nothing. |
+| 7 | Simplicity | No «مصلحة» chip on the card (change 2); Person/Business is the only question in the form; labels follow it. |
+| 8 | Familiarity | Chips for recipients (mail clients); the same drawer as Send from the page (MUT-1411). |
+| 9 | Craft | Emails and numbers LTR inside RTL; contact name `dir="auto"`. |
+| 10 | Reduced motion | Drawer/sheet fade 150 ms. |
+
+## 7. Build outlines (portal)
+
+### MUT-1451 — Client books: documents gallery (portal)
+- **Files:** `src/hosted/pages/client-books/ClientBookPage.tsx` (layout control, gallery branch, hide Type checkboxes in Gallery), new `ClientDocumentsGallery.tsx` (grid, filter row, count, paging), new `ClientDocumentPreview.tsx` (drawer, stepping), `clientBooksRules.ts` (`layout` and `doc` in `ClientBookSearch`; merge-by-date helper), `src/hosted/data/clientBooksQueries.ts` (`useClientDocuments(profileId, period, kind)`: `api.listReceipts` with `invoiceFrom/To` + an `invoice=none` page by upload date, `api.issuedDocuments`, external invoices list), router search schema for `/client-books/$profileId`, i18n ar/en/he, `docs/analytics/events.json`, `portalAnalytics.ts`.
+- **Reuse:** `ReceiptCard` (thumbnail, `useSeen`, image/PDF/file-name), `ReceiptPreview` (Fit / Actual size, Open full size, Download), `Drawer`, `SegmentedControl`, `Skeleton`, `Unreachable`, `isClientGone` + `NoLongerShared`, `api.viewPdf` + the PDF frame as in `ClientInvoices`, the load-more `Button` pattern. No new server endpoint (§1.0).
+- **ACs:** (1) Table / Gallery in Entries, `?layout=gallery`; (2) every READY receipt and every issued / issued-elsewhere document in the period, newest first, 48 a page, Show more; (3) All / Income / Expenses = the `kind` param shared with Table, count line as §1.5; (4) empty unfiltered / filtered, loading, error, offline; (5) not previewable → file-name tile, Download only; (6) «للمراجعة» chip on unfiled receipts; (7) preview drawer `?doc=`, ‹ › and ←/→ (mirrored in RTL), "i of n", focus back to the card; (8) 404 → no longer shared; (9) ar/en/he, RTL, reduced motion, 44 px targets; (10) no write endpoints; (11) events §1.6; (12) lint, typecheck, `test:run`, build (Node 22).
+- **QA ids** (`qa/features/portal/client-books.yaml`): `documents-gallery`, `documents-filter`, `documents-preview-step`, `documents-not-previewable`, `documents-revoked`.
+- **Size:** M. **Build:** sonnet. **Flag:** none needed (read-only, inside an existing page); optional `CLIENT_DOCUMENTS_GALLERY` if the planner wants a dark launch.
+
+### MUT-1582 — Business customers and send after issuing (portal; server = MUT-1621)
+- **Files:** `src/hosted/components/AddClientDrawer.tsx` (Person / Business, the new fields), `src/hosted/components/ClientBusinessDetails.tsx` and `src/hosted/pages/views/ClientDetailPage.tsx` (card: business name + contact line; edit form with kind), `src/hosted/components/ClientPicker.tsx` (second line = contact name), `src/hosted/pages/invoicing/InvoicingSteps.tsx` (the setting row beside the documents preference), `src/hosted/pages/views/IssuedDocuments.tsx` (issued page: on `?issued=true` and setting on, open the Send drawer instead of focusing the main button; consume the param), MUT-1411's Send drawer (extend: recipient chips, extra addresses, consent per address, partial failure, fan-out), `src/hosted/api/client.ts` types (from MUT-1621's OpenAPI), i18n ar/en/he, `docs/analytics/events.json`.
+- **Reuse:** `Drawer`, `SegmentedControl`, `Input`, the taxId validator + `useBusinessLookup` (MUT-642: fills an empty business name), `IssuedActionBar` (unchanged), MUT-1411's Send drawer and `useSendDocument` (MUT-1435), MUT-1184 consent check (409 `DIGITAL_CONSENT_REQUIRED`), `trackPortal`.
+- **ACs:** (1) form Person / Business; Business = business name, VAT file or company number (check digit, lookup), contact name, email, phone, address; Person = name, ID or VAT file number, email, phone, address; switching keeps typed values; (2) card shows business name + "Contact: {name}"; (3) Invoicing settings row "Offer to email after issuing", default off, absent while `DOCUMENT_SEND` is off; (4) setting off → MUT-1584's page unchanged; on → the Send drawer opens on arrival, no other prompt; reload doesn't re-open; (5) To prefilled; extra addresses as chips, validated on Enter/comma/blur, max 5, duplicates ignored; (6) no email → field + "Save to customer" (never overwrites); (7) any address without consent → its tick; Send disabled until ticked or removed; (8) one Send → one `POST …/send` per address, own idempotency key each; partial failure keeps the drawer, Try again resends only failures; (9) success → drawer closes, status line "Sent · {first} +{n} · {time}" tints, main → Record payment when owed; (10) close sends nothing; (11) rate limit, offline, 409 states; (12) accountant and signed-out: no setting, no drawer; (13) events §2.6; (14) ar/en/he, RTL, emails LTR; (15) behind `DOCUMENT_SEND`; lint, typecheck, `test:run`, build (Node 22).
+- **QA ids** (`qa/features/portal/invoicing.yaml`): `customer-business-form`, `customer-number-invalid`, `send-after-issue-off`, `send-after-issue-email`, `send-after-issue-extra`, `send-after-issue-no-email`, `send-after-issue-consent`, `send-after-issue-close`.
+- **Depends on:** MUT-1621 (server fields + setting + Attn line), MUT-1411 (the Send drawer), MUT-1435 / MUT-1184 (send + consent), MUT-1590 (bar). **Size:** M. **Build:** sonnet.
+
+### Phone parity note for MUT-1439 (mutaba3a-flutter)
+MUT-1439 builds the customer Details card and Send by email. To match MUT-1582 it should also (or a small follow-up should):
+- `customer_edit_sheet.dart`: a Person / Business `SegmentedButton` at the top; Business shows business name, VAT file or company number (existing lookup fills the name), contact name, email, phone, address; models mirror MUT-1621's API version (cited).
+- `customer_details_tab.dart`: business name, then "Contact: {name}".
+- Invoicing settings (phone): the same "Offer to email after issuing" switch, reading `offerSendAfterIssue` (one setting per profile, shared with the portal).
+- `issued_document_screen.dart` / `issued_moment.dart`: setting on → the Send sheet rises from the bar's Send after the issued moment; drag down or ✕ closes and sends nothing; success haptic on the frame the status tints; main then Record payment when owed. Extra addresses as chips, consent per address, partial failure as the portal.
+- ARB ar/en/he parity with §2.5; `flutter analyze` + affected tests via the heavy queue; QA ids `qa/features/ios/issuing.yaml` `send-after-issue-email`, `customer-business-form`.
+
+## 8. Moments for Claude Design
+
+**None.** The gallery's empty states are text, like the client book's table today; not-previewable uses the existing `file` icon (`assets/icons/source/file.svg`); ‹ › are text buttons (a `chevron` icon exists if wanted); the issued moment keeps its existing art; the Send drawer has no art. Haptics (phone): success on send (MUT-1439 already has it), light on stepping between documents (phone gallery follow-up).

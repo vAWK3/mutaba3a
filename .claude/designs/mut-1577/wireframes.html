@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MUT-1577 Settings Wireframes</title>
+<title>MUT-1577 Settings Refined</title>
 <style>
 :root{
   --canvas:#FCF6ED;--surface:#FFFCF7;--surface2:#F3EEE6;--line:#E6E2ED;--ink:#392F4B;--ink2:#564E68;
@@ -56,6 +56,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .pill span.on{background:var(--lavender);color:var(--lavenderInk);font-weight:600}
 .spacer{flex:1}
 .hot{outline:2px dashed var(--primary);outline-offset:3px}
+.lit{background:var(--ink);border-color:var(--ink)}
+.endo button:focus-visible,.row:focus-visible,button:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.desk.narrow{width:375px}.desk.narrow .pane-s{width:100%;border:0}.desk.narrow .pane-e{padding:4px 16px 24px}.desk.narrow .pill{display:none}
 svg.i{width:20px;height:20px;flex:none}
 .rtl .flip{transform:scaleX(-1)}
 /* home page content */
@@ -141,8 +144,8 @@ svg.i{width:20px;height:20px;flex:none}
 <script>
 (function(){
 'use strict';
-var S={alt:'A',lang:'ar',theme:'light',offline:false,
-  d:{screen:'home',group:'security',pop:false,info:{}},
+var S={alt:'A',lang:'ar',theme:'light',offline:false,role:'owner',narrow:false,focusLang:null,
+  d:{screen:'home',group:'security',pop:false,info:{},narrowOpen:false},
   p:{screen:'home',group:null,pop:false,info:{}},
   taps:{d:0,p:0}};
 try{var mq=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)');if(mq&&mq.matches)S.theme='dark';}catch(e){}
@@ -205,7 +208,7 @@ function isRtl(){return S.lang!=='en';}
 function endo(f){
   var opts=[['ar','العربية'],['he','עברית'],['en','English']];
   return '<span class="endo" role="radiogroup" aria-label="'+t('language')+'">'+opts.map(function(o){
-    return '<button class="press" role="radio" lang="'+o[0]+'" aria-checked="'+(S.lang===o[0])+'" data-act="setlang" data-v="'+o[0]+'" data-f="'+f+'">'+o[1]+'</button>';}).join('')+'</span>';
+    return '<button class="press" role="radio" tabindex="'+(S.lang===o[0]?0:-1)+'" lang="'+o[0]+'" aria-checked="'+(S.lang===o[0])+'" data-act="setlang" data-v="'+o[0]+'" data-f="'+f+'">'+o[1]+'</button>';}).join('')+'</span>';
 }
 function langRow(f){return '<div class="box"><div class="lang-row"><span class="ico">'+ic('language')+'</span><b style="flex:1;min-width:60px">'+t('language')+'</b>'+endo(f)+'</div></div>';}
 function sw(on){return '<span class="sw'+(on?' on':'')+'" role="switch" aria-checked="'+on+'"></span>';}
@@ -223,7 +226,7 @@ function groupBody(f,g){
   switch(g){
    case 'security':return '<div class="box">'+simple('pw')+simple('passkeys','2')+simple('twostep',S.lang==='en'?'On':S.lang==='he'?'מופעל':'مفعّل')+simple('phone','<span class="num">050-555-0142</span>')+(phone?swRow('applock',true):'')+simple('apps')+'</div>';
    case 'plan':return '<div class="box">'+simple('plan',t('bizplan'))+simple('billing')+simple('acctplan')+'</div>'+offTag();
-   case 'notifications':return '<div class="grp">'+t('reminders')+'</div><div class="box">'+infoRow(f,'quiet','quiet',true,'infoQuiet')+swRow('owedR',true)+simple('tips',t('tipsNormal'))+'</div><div class="grp">'+t('email')+'</div><div class="box">'+swRow('monthly',true)+'</div><div class="box">'+simple('checkin',S.lang==='en'?'19:00':'<span class="num">19:00</span>')+'</div><div class="box">'+infoRow(f,'unclaimed','unclaimed',false,'infoUnclaimed')+'</div>';
+   case 'notifications':return '<div class="grp">'+t('reminders')+'</div><div class="box">'+infoRow(f,'quiet','quiet',true,'infoQuiet')+swRow('owedR',true)+simple('tips',t('tipsNormal'))+'</div><div class="grp">'+t('email')+'</div><div class="box">'+swRow('monthly',true)+'</div><div class="box">'+simple('checkin',S.lang==='en'?'19:00':'<span class="num">19:00</span>')+'</div>'+(S.role==='accountant'?'<div class="box">'+infoRow(f,'unclaimed','unclaimed',false,'infoUnclaimed')+'</div>':'');
    case 'privacy':return '<div class="box">'+infoRow(f,'usage','usage',false,'infoUsage')+infoRow(f,'ai','ai',true,'infoAi')+(phone?'':simple('download'))+'</div>';
    case 'ways':return '<div class="box">'+simple('emailin','<span class="num">rana.k7@in.mtb3a.com</span>')+(phone?simple('shortcuts'):simple('getapp'))+simple('malafat')+'</div>';
    case 'about':return '<div class="box">'+simple('terms')+simple('ppolicy')+simple('version','<span class="num">0.13.0</span>')+'</div>';
@@ -240,22 +243,21 @@ function tail(f){return '<div class="box"><button class="row press" data-act="no
 
 /* ---------- desktop ---------- */
 function deskChrome(){
-  var a=S.alt, hot=S.d.screen==='home';
-  var you='<button class="glass obj round press'+(hot&&a!=='C'?' hot':'')+'" data-act="openSettings" data-f="d" aria-label="'+t('settings')+'"><span class="avatar">'+(S.lang==='en'?'RS':'رس')+'</span></button>';
-  var globe=a==='B'?'<button class="glass obj round press'+(hot?' hot':'')+'" data-act="pop" data-f="d" aria-label="'+t('language')+'" aria-expanded="'+S.d.pop+'">'+ic('language')+'</button>':'';
-  var gear=a==='C'?'<button class="glass obj round press'+(hot?' hot':'')+'" data-act="openSettings" data-f="d" aria-label="'+t('settings')+'">'+ic('settings')+'</button>':'';
-  var pill='<div class="glass pill"><span class="'+(S.d.screen==='home'?'on':'')+'">'+t('home')+'</span><span>'+t('income')+'</span><span class="'+(S.d.screen==='home'?'':'')+'">'+t('expenses')+'</span><span>'+t('customers')+'</span></div>';
-  var chip='<button class="glass obj press" data-act="home" data-f="d"><span class="dot"></span>'+t('profile')+' ▾</button>';
-  return '<div class="chrome">'+chip+pill+'<span class="spacer"></span>'+globe+gear+you+'</div>';
+  var onHome=S.d.screen==='home', onSet=S.d.screen==='settings';
+  var you='<button class="glass obj round press'+(onHome?' hot':'')+(onSet?' lit':'')+'" data-act="'+(onSet?'home':'openSettings')+'" data-f="d" aria-label="'+t('settings')+'"><span class="avatar">'+(S.lang==='en'?'RS':'رس')+'</span></button>';
+  var pill='<div class="glass pill"><span>'+t('home')+'</span><span>'+t('income')+'</span><span class="'+(onHome?'on':'')+'">'+t('expenses')+'</span><span>'+t('customers')+'</span></div>';
+  var chip=onSet?'':'<span class="glass obj"><span class="dot"></span>'+t('profile')+' ▾</span>';
+  return '<div class="chrome">'+chip+pill+'<span class="spacer"></span>'+you+'</div>';
 }
 function deskHome(){
   return deskChrome()+'<div class="page"><h3>'+t('expenses')+'</h3><div class="list">'+EXP.map(function(e){return '<div class="li"><span>'+(S.lang==='en'?e[1]:e[0])+'<small>'+t('today')+'</small></span><span class="num">₪ '+e[2]+'</span></div>';}).join('')+'</div></div>';
 }
 function deskSettings(){
-  var a=S.alt;
-  if(a==='C') return deskChrome()+'<div class="page" style="max-width:720px">'+'<h3>'+t('settings')+'</h3><div class="search">'+ic('search')+t('search')+'</div>'+langRow('d')+GROUPS.map(function(g){return '<div class="box"><div class="card-h">'+gIcon(g[0],g[1])+t(g[0])+'</div>'+groupBody('d',g[0]).replace(/class="box"/g,'class=""')+'</div>';}).join('')+'</div>';
-  var start=whoCard()+(a==='A'?langRow('d'):'')+'<div class="box">'+GROUPS.map(function(g){return groupRow('d',g[0],g[1],S.d.group===g[0]);}).join('')+'</div>'+tail('d');
-  return deskChrome()+'<div class="set"><div class="pane-s">'+start+'</div><div class="pane-e"><h3 style="font-size:24px;margin:8px 0 14px">'+t(S.d.group)+'</h3>'+groupBody('d',S.d.group)+'</div></div>';
+  var start=whoCard()+langRow('d')+'<div class="box">'+GROUPS.map(function(g){return groupRow('d',g[0],g[1],!S.narrow&&S.d.group===g[0]);}).join('')+'</div>'+tail('d');
+  var paneHead=S.narrow?'<div class="phead" style="padding:4px 0 0"><button class="press" data-act="narrowBack" data-f="d" aria-label="'+t('settings')+'" style="height:44px;display:inline-flex;align-items:center;gap:4px">'+back()+t('settings')+'</button></div>':'';
+  var pane='<div class="pane-e">'+paneHead+'<h3 style="font-size:24px;margin:8px 0 14px">'+t(S.d.group)+'</h3>'+groupBody('d',S.d.group)+'</div>';
+  if(S.narrow) return deskChrome()+'<div class="set">'+(S.d.narrowOpen?pane:'<div class="pane-s">'+start+'</div>')+'</div>';
+  return deskChrome()+'<div class="set"><div class="pane-s">'+start+'</div>'+pane+'</div>';
 }
 function firstRun(f){
   return '<div class="first"><header>'+ic('language')+endo(f)+'</header><div class="logo">'+(S.lang==='en'?'MTB3A':S.lang==='he'?'MTB3A':'متابعة')+'</div><div style="color:var(--ink2)">'+t('signin')+'</div><div class="field">'+t('emailF')+'</div><div class="field">'+t('pwF')+'</div><div class="btnp">'+t('signin')+'</div><p style="font-size:13px;color:var(--ink2);text-align:center">'+t('noacc')+'</p></div>';
@@ -267,36 +269,27 @@ function popover(f){
 
 /* ---------- phone ---------- */
 function phoneTop(){
-  var a=S.alt;
-  var av='<button class="press'+(a!=='C'?' hot':'')+'" data-act="openSettings" data-f="p" aria-label="'+t('settings')+'" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center"><span class="avatar">'+(S.lang==='en'?'RS':'رس')+'</span></button>';
-  var globe=a==='B'?'<button class="press hot" data-act="pop" data-f="p" aria-label="'+t('language')+'" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center">'+ic('language')+'</button>':'';
-  var gear=a==='C'?'<button class="press hot" data-act="openSettings" data-f="p" aria-label="'+t('settings')+'" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center">'+ic('settings')+'</button>':'';
-  return '<div class="ptop">'+av+globe+gear+'<span class="streak">'+t('days6')+'</span><span class="spacer"></span><span class="chip"><span class="dot"></span>'+t('profile')+' ▾</span></div>';
+  var av='<button class="press hot" data-act="openSettings" data-f="p" aria-label="'+t('settings')+'" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center"><span class="avatar">'+(S.lang==='en'?'RS':'رس')+'</span></button>';
+  return '<div class="ptop">'+av+'<span class="streak">'+t('days6')+'</span><span class="spacer"></span><span class="chip"><span class="dot"></span>'+t('profile')+' ▾</span></div>';
 }
 function phoneHome(){
   return phoneTop()+'<div class="amount"><small>'+t('amountLbl')+'</small>0</div><div class="keys">'+['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(function(k){return '<span>'+k+'</span>';}).join('')+'</div>'+
   '<div class="pbar"><span>'+t('income')+'</span><span>'+t('expenses')+'</span><span class="kp">'+ic('keypad')+'</span><span>'+t('customers')+'</span><span>'+t('more')+'</span></div>';
 }
 function phoneSettings(){
-  var a=S.alt;
-  var head='<div class="phead"><button class="press" data-act="home" data-f="p" aria-label="back" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center">'+back()+'</button></div>';
-  if(a==='C') return head+'<div class="pbody"><div class="ptitle">'+t('settings')+'</div><div class="search">'+ic('search')+t('search')+'</div>'+langRow('p')+GROUPS.map(function(g){return '<div class="box"><div class="card-h">'+gIcon(g[0],g[1])+t(g[0])+'</div>'+groupBody('p',g[0]).replace(/class="box"/g,'class=""')+'</div>';}).join('')+'</div>';
-  return head+'<div class="pbody"><div class="ptitle">'+t('settings')+'</div>'+whoCard()+(a==='A'?langRow('p'):'')+'<div class="box">'+GROUPS.map(function(g){return groupRow('p',g[0],g[1],false);}).join('')+'</div>'+tail('p')+'<div style="height:70px"></div></div>'+
+  var head='<div class="phead"><button class="press" data-act="home" data-f="p" aria-label="'+(S.lang==='en'?'Close':S.lang==='he'?'סגירה':'إغلاق')+'" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center">'+back()+'</button></div>';
+  return head+'<div class="pbody"><div class="ptitle">'+t('settings')+'</div>'+whoCard()+langRow('p')+'<div class="box">'+GROUPS.map(function(g){return groupRow('p',g[0],g[1],false);}).join('')+'</div>'+tail('p')+'<div style="height:70px"></div></div>'+
    '<div class="glass tabs"><span class="on">'+t('settings')+'</span><span>'+(S.lang==='en'?'Reports':S.lang==='he'?'דוחות':'التقارير')+'</span></div>';
 }
 function phoneGroup(){
   var g=S.p.group;
-  return '<div class="phead"><button class="press" data-act="ungroup" data-f="p" aria-label="back" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center">'+back()+'</button><b>'+t('settings')+'</b></div><div class="pbody"><div class="ptitle">'+t(g)+'</div>'+groupBody('p',g)+'</div>';
+  return '<div class="phead"><button class="press" data-act="ungroup" data-f="p" aria-label="'+t('settings')+'" style="height:44px;display:inline-flex;align-items:center;gap:4px">'+back()+'<b>'+t('settings')+'</b></button></div><div class="pbody"><div class="ptitle">'+t(g)+'</div>'+groupBody('p',g)+'</div>';
 }
 
 /* ---------- page ---------- */
 var THESES={
- A:{en:['A · Settings is the avatar','The avatar opens one Settings list; Language is its first row (globe + endonyms inline). Desktop: groups at the start, the open group beside. 2 taps to language, no new chrome. Learns from Careem/Talabat (language at the top of the person’s tab), Revolut (avatar = you), Notion (two panes).'],
-     ar:['أ · الإعدادات خلف الصورة الرمزية','الصورة الرمزية تفتح قائمة إعدادات واحدة، أول صف فيها اللغة (الكرة الأرضية وأسماء اللغات بخطّها). على الحاسوب: المجموعات في البداية والمجموعة المفتوحة بجانبها. لمستان للّغة، بلا عنصر جديد في الواجهة.']},
- B:{en:['B · Globe in the chrome','A globe button sits beside the avatar on every screen and opens a small endonym popover; Settings is the same grouped list without the language row. 2 taps, zero reading, but a permanent object for a once-a-year choice and a crowded phone top bar. Learns from Wise, Google.'],
-     ar:['ب · كرة أرضية دائمة في الواجهة','زر كرة أرضية بجانب الصورة الرمزية في كل شاشة يفتح قائمة صغيرة بأسماء اللغات. الإعدادات نفس القائمة بلا صف اللغة. لمستان بلا قراءة، لكنه عنصر دائم لاختيار نادر ويزحم شريط الهاتف.']},
- C:{en:['C · Settings as its own place, with search','A gear handle beside the avatar opens one long Settings page of cards, every switch inline, search on top; Language card first. 2 taps, everything visible, but a third handle (breaks the two-handle Model 2), search is overhead at ~35 rows, long on the phone. Learns from Google account, Android Settings.'],
-     ar:['ج · مكان مستقل للإعدادات مع بحث','زر ترس بجانب الصورة الرمزية يفتح صفحة إعدادات طويلة من البطاقات، كل مفتاح ظاهر وبحث في الأعلى، واللغة أولًا. لمستان وكل شيء ظاهر، لكنه مقبض ثالث يكسر نموذج المقبضين، والبحث زائد لـ٣٥ صفًا.']}
+ A:{en:['A refined · Settings is the avatar','Basel picked A (2026-12-09). The avatar opens Settings; Language is the first row under the person card, the globe and each language in its own script. Desktop: the list at the start, the open group beside it; under 760 px the list is the page and a group opens with a back link. Phone: the Account tab becomes Settings; the old Settings level is gone. 2 taps to the language from any signed-in screen.'],
+     ar:['أ بعد التنقيح · الإعدادات خلف الصورة الرمزية','اختار باسل «أ» (٩ كانون الأول ٢٠٢٦). الصورة الرمزية تفتح الإعدادات، وأول صف تحت بطاقة الشخص هو اللغة: الكرة الأرضية وكل لغة بخطّها. على الحاسوب القائمة في البداية والمجموعة المفتوحة بجانبها، وتحت ٧٦٠ بكسل القائمة هي الصفحة. على الهاتف تبويب الحساب يصبح الإعدادات. لمستان للّغة من أي شاشة.']}
 };
 function render(){
   var root=document.documentElement;
@@ -311,22 +304,25 @@ function render(){
   function seg(name,vals,cur){return '<span class="seg" role="group" aria-label="'+name+'">'+vals.map(function(v){return '<button class="press" data-act="ctl" data-k="'+name+'" data-v="'+v[0]+'" aria-pressed="'+(cur===v[0])+'">'+v[1]+'</button>';}).join('')+'</span>';}
   app.innerHTML=
    '<div class="bar" dir="ltr"><h1>MUT-1577 · Settings &amp; language</h1>'+
-   '<span><span class="lbl">Alternative</span>'+seg('alt',[['A','A · recommended'],['B','B'],['C','C']],S.alt)+'</span>'+
+   '<span><span class="lbl">Portal width</span>'+seg('narrow',[['0','Desktop'],['1','375 px']],S.narrow?'1':'0')+'</span>'+
+   '<span><span class="lbl">Person</span>'+seg('role',[['owner','Owner'],['accountant','Accountant']],S.role)+'</span>'+
    '<span><span class="lbl">Language</span>'+seg('lang',[['ar','عربي'],['en','EN'],['he','עברית']],S.lang)+'</span>'+
    '<span><span class="lbl">Theme</span>'+seg('theme',[['light','Light'],['dark','Dark']],S.theme)+'</span>'+
    '<span><span class="lbl">Start</span>'+seg('start',[['home','Any page'],['settings','Settings'],['first','First run']],S.d.screen==='first'?'first':S.d.screen==='settings'?'settings':'home')+'</span>'+
    '<span><span class="lbl">State</span>'+seg('offline',[['0','Online'],['1','Offline']],S.offline?'1':'0')+'</span></div>'+
-   '<div class="thesis" dir="'+(S.lang==='en'?'ltr':'rtl')+'"><b>'+th[0]+'</b>'+(S.alt==='A'?'<span class="tag">'+(S.lang==='en'?'Recommended':'المقترح')+'</span>':'')+'<p>'+th[1]+'</p></div>'+
+   '<div class="thesis" dir="'+(S.lang==='en'?'ltr':'rtl')+'"><b>'+th[0]+'</b>'+(S.alt==='A'?'<span class="tag">'+(S.lang==='en'?'Picked':'المختار')+'</span>':'')+'<p>'+th[1]+'</p></div>'+
    '<div class="stage">'+
-    '<div class="col"><h2>Portal · desktop</h2><div class="desk"><div class="fr '+dir+'" dir="'+dir+'" lang="'+S.lang+'">'+dHTML+'</div></div><div class="counter">Clicks to language from any page: <b>'+(S.alt==='A'?'2 (avatar → endonym)':S.alt==='B'?'2 (globe → endonym)':'2 (gear → endonym)')+'</b> · clicks so far: <b>'+S.taps.d+'</b></div></div>'+
-    '<div class="col"><h2>Phone · Flutter</h2><div class="phone"><div class="fr '+dir+'" dir="'+dir+'" lang="'+S.lang+'">'+pHTML+'</div></div><div class="counter">Taps to language from Capture: <b>'+(S.alt==='A'?'2 (avatar → endonym)':S.alt==='B'?'2 (globe → endonym)':'2 (gear → endonym)')+'</b> · taps so far: <b>'+S.taps.p+'</b></div></div>'+
+    '<div class="col"><h2>Portal · '+(S.narrow?'375 px':'desktop')+'</h2><div class="desk'+(S.narrow?' narrow':'')+'"><div class="fr '+dir+'" dir="'+dir+'" lang="'+S.lang+'">'+dHTML+'</div></div><div class="counter">Clicks to language from any page: <b>'+'2 (avatar → endonym)'+'</b> · clicks so far: <b>'+S.taps.d+'</b></div></div>'+
+    '<div class="col"><h2>Phone · Flutter</h2><div class="phone"><div class="fr '+dir+'" dir="'+dir+'" lang="'+S.lang+'">'+pHTML+'</div></div><div class="counter">Taps to language from Capture: <b>'+'2 (avatar → endonym)'+'</b> · taps so far: <b>'+S.taps.p+'</b></div></div>'+
    '</div>'+
-   '<p class="legend" dir="ltr">Try it: start on <b>Any page</b>, press the dashed object, then an endonym: the whole frame switches language and direction (200 ms cross-fade; instant under reduced motion). Press a group row; press (i) on Quiet days, Unclaimed-account alerts, Share usage counts or Read receipts with AI for the one-line explanation. <b>First run</b> shows the sign-in header control (same on every alternative; fixes MUT-941 by sitting in a header landmark). Icons are from our custom set (language, settings, lock, badge, privacy [phone set; port to portal], email-in, info, help, logout, chevron, search, keypad). The Notifications row shows a labelled placeholder: no bell exists in either set, so it needs a bell icon from Claude Design. Seeded content is illustrative; copy is draft until approved (ux.md §7).</p>';
+   '<p class="legend" dir="ltr">Try it: start on <b>Any page</b>, press the dashed avatar, then an endonym. The frame switches language and direction with a 200 ms cross-fade (instant under reduced motion), and focus lands on the chosen language. Arrow keys move inside the language control (a radio group). Press a group row; on the desktop the pane beside it changes, at 375 px it opens with a back link. Press (i) on Quiet days, Share usage counts or Read receipts with AI (and Unclaimed-account alerts with Person = Accountant). <b>First run</b> shows the sign-in header control on both surfaces (MUT-941; phone override of MUT-682 D2, ADR-49x). The profile chip is hidden on Settings, as on the You pages today. Icons come from our custom set; the Notifications row shows a labelled placeholder until Claude Design draws a bell. Copy is a draft until approved (ux.md §7).</p>';
 }
 function fade(f){
   var nodes=document.querySelectorAll('.fr');
   for(var i=0;i<nodes.length;i++) nodes[i].classList.add('fading');
-  setTimeout(function(){render();},120);
+  setTimeout(function(){render();
+    if(S.focusLang){var el=document.querySelector((S.focusLang==='d'?'.desk':'.phone')+' .endo [aria-checked="true"]');if(el)el.focus();S.focusLang=null;}
+  },120);
 }
 document.addEventListener('click',function(e){
   var b=e.target.closest?e.target.closest('[data-act]'):null;
@@ -339,6 +335,8 @@ document.addEventListener('click',function(e){
     else if(k==='lang'){S.lang=v;}
     else if(k==='theme'){S.theme=v;}
     else if(k==='offline'){S.offline=v==='1';}
+    else if(k==='narrow'){S.narrow=v==='1';S.d.narrowOpen=false;}
+    else if(k==='role'){S.role=v;}
     else if(k==='start'){S.d.screen=v;S.p.screen=v;S.p.group=null;S.d.pop=S.p.pop=false;S.taps={d:0,p:0};}
     render();return;
   }
@@ -346,12 +344,20 @@ document.addEventListener('click',function(e){
   if(act==='openSettings'){S[f].screen='settings';S[f].pop=false;render();return;}
   if(act==='home'){S[f].screen='home';S[f].pop=false;render();return;}
   if(act==='pop'){S[f].pop=!S[f].pop;render();return;}
-  if(act==='group'){ if(f==='d'){S.d.group=v;} else {S.p.group=v;S.p.screen='group';} render();return;}
+  if(act==='group'){ if(f==='d'){S.d.group=v;S.d.narrowOpen=S.narrow;} else {S.p.group=v;S.p.screen='group';} render();return;}
+  if(act==='narrowBack'){S.d.narrowOpen=false;render();return;}
   if(act==='ungroup'){S.p.screen='settings';S.p.group=null;render();return;}
   if(act==='info'){S[f].info[v]=!S[f].info[v];render();return;}
-  if(act==='setlang'){S.lang=v;S.d.pop=S.p.pop=false;fade();return;}
+  if(act==='setlang'){if(S.lang===v)return;S.lang=v;S.focusLang=f;fade();return;}
 });
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&(S.d.pop||S.p.pop)){S.d.pop=S.p.pop=false;render();}});
+document.addEventListener('keydown',function(e){
+  var r=e.target.closest&&e.target.closest('.endo');
+  if(r&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+    var bs=[].slice.call(r.querySelectorAll('button')),i=bs.indexOf(e.target);if(i<0)return;
+    var rtl=getComputedStyle(r).direction==='rtl',step=(e.key==='ArrowRight')!==rtl?1:-1;
+    var nb=bs[(i+step+bs.length)%bs.length];e.preventDefault();nb.click();
+  }
+});
 render();
 })();
 </script>
