@@ -5,7 +5,7 @@
 
 ## 2026-12-10 — Guide `invoices-issued-elsewhere` names the new switch label (MUT-1578)
 **Why:** the issues-elsewhere switch was relabelled in MUT-1578; the guide's note still quoted the old label.
-- `src/content/guides/invoices-issued-elsewhere.json` note: ar «أُصدر فواتيري من برنامج آخر», en "I issue my invoices in another program", he «החשבוניות שלי מופקות בתוכנה אחרת» (exactly as `hosted.invoicing.elsewhere.toggle`). Regenerated `server/src/support/ai/guides.generated.ts`. The guide is portal and web only, so the phone bundle and both sha256 pins are unchanged (verified: rebuilt bundle is byte-identical). Flutter: `invoicingElsewhereInfo` (ar) no longer carries a Latin name, same wording as the portal's info line.
+- `src/content/guides/invoices-issued-elsewhere.json` note: ar «أُصدر فواتيري من برنامج آخر», en "I issue my invoices in another program", he «החשבוניות שלי מופקות בתוכנה אחרת» (exactly as `hosted.invoicing.elsewhere.toggle`). Regenerated `server/src/support/ai/guides.generated.ts`. The guide is portal and web only, so the phone bundle and both sha256 pins are unchanged (verified: rebuilt bundle is byte-identical). The PDF «Transfer details» labels and the ar/he bank names (MUT-1606/1607) went through the Arabic copy pass: checker clean, no code change; proposals are on the Review Desk (inbox mut-1607-1210190016). Flutter: `invoicingElsewhereInfo` (ar) no longer carries a Latin name, same wording as the portal's info line.
 
 ## 2026-12-10 — Client books desk: identifiers table, client drawer, Full details, number ranges, portal (MUT-1412, flag CLIENT_IDENTITY)
 **Why:** an accountant sees every number they work by and edits registration details in one place (epic MUT-1400).
