@@ -5177,15 +5177,20 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((r) => r.organizationId === organizationId && r.customerId === customerId && r.currency === currency && r.status === 'OPEN' && !r.deletedAt && outstanding(r) > 0n)
         .sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : a.postingDate < b.postingDate ? -1 : a.postingDate > b.postingDate ? 1 : a.id < b.id ? -1 : 1))
         .map((r) => ({ ...r })),
-    credit: async (organizationId, receivableId, input: CreditInput, at) => {
+    credit: async (organizationId, receivableId, input: CreditInput, at, options) => {
       const r = this.recs.get(receivableId);
       // MUT-568 (review fix 2): a document's Owed is corrected only by a credit note.
       if (!r || r.organizationId !== organizationId || r.deletedAt || r.origin === 'ISSUED_DOCUMENT') return null;
       if (r.status !== 'OPEN' || input.amountMinor > outstanding(r)) throw new InsufficientCapacity(receivableId);
       const credit: CreditRecord = { id: randomUUID(), organizationId, receivableId, ...input, reasonCode: input.reasonCode ?? null, createdAt: at };
+      // MUT-456: the audit rows are built before anything is written, so a throw leaves nothing behind (as Postgres's rollback).
+      const after: ReceivableRecord = { ...r, creditedMinor: r.creditedMinor + input.amountMinor };
+      settle(after);
+      const audit = options?.auditFor?.({ receivable: { ...after }, credit: { ...credit } }) ?? [];
       this.credits.set(credit.id, credit);
       r.creditedMinor += input.amountMinor;
       settle(r);
+      this.pushEvents(audit, at);
       return { receivable: { ...r }, credit: { ...credit } };
     },
     listCredits: async (organizationId, receivableId) =>
@@ -5367,13 +5372,17 @@ export class MemoryLedgerStore implements LedgerStore {
         const a = this.allocs.get(id);
         return a ? [{ ...a }] : [];
       }),
-    reverse: async (organizationId, paymentId, reason, at) => {
+    reverse: async (organizationId, paymentId, reason, at, options) => {
       const payment = this.pays.get(paymentId);
       if (!payment || payment.organizationId !== organizationId) return null;
-      if (payment.status === 'REVERSED') return { payment: { ...payment }, changed: false };
+      if (payment.status === 'REVERSED') return { payment: { ...payment }, changed: false, allocationsUndone: 0 };
       if (this.hasRefundSource(paymentId)) throw new StateConflict('payment', 'PAYMENT_HAS_REFUND');
+      // MUT-456: counted and audited in the same synchronous step as the reversal; the rows are built before any write.
+      const allocationsUndone = [...this.allocs.values()].filter((a) => a.paymentId === paymentId && !a.releasedAt).length;
+      const audit = options?.auditFor?.({ payment: { ...payment, allocatedMinor: 0n, status: 'REVERSED', reversedAt: at, reversalReason: reason, reversalReasonCode: null, version: payment.version + 1, updatedAt: at }, allocationsUndone }) ?? [];
       this.reverseNow(payment, reason, null, at);
-      return { payment: { ...payment }, changed: true };
+      this.pushEvents(audit, at);
+      return { payment: { ...payment }, changed: true, allocationsUndone };
     },
     // MUT-443 (R7): synchronous from the first check to the last write, so nothing interleaves (as Postgres's one
     // transaction). Every check runs before anything is touched; the replacement's capacity counts what the reversal releases.
@@ -5917,7 +5926,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { occurredOn: last.occurredOn, id: last.id } : null };
     },
-    update: async (organizationId, id, expectedVersion, patch: UpdateExpensePatch, at, own) => {
+    update: async (organizationId, id, expectedVersion, patch: UpdateExpensePatch, at, own, options) => {
       const e = this.exps.get(id);
       if (!e || e.organizationId !== organizationId || e.deletedAt || !ownsRow(e, own)) return { kind: 'not_found' };
       // MUT-312 (§9.2): the old date and the new one (Postgres checks before its version check too).
@@ -5929,9 +5938,11 @@ export class MemoryLedgerStore implements LedgerStore {
       assertExpenseVatColumns({ ...e, ...definedOnly(patch) });
       assertRejectionReasonColumn({ ...e, ...definedOnly(patch) });
       if (patch.allocationNumber !== undefined) assertAllocationNumberColumn(patch.allocationNumber);
-      Object.assign(e, definedOnly(patch));
-      e.version += 1;
-      e.updatedAt = at;
+      // MUT-881: the audit rows are built before the write, so a throw leaves nothing behind (as Postgres's rollback).
+      const next: ExpenseRecord = { ...e, ...definedOnly(patch), version: e.version + 1, updatedAt: at };
+      const audit = options?.auditFor?.({ ...next }) ?? [];
+      Object.assign(e, next);
+      this.pushEvents(audit, at);
       return { kind: 'updated', record: { ...e } };
     },
     setPaidWith: async (organizationId, id, expectedVersion, paidWith, at, own, paymentAccountId) => {
@@ -6110,13 +6121,15 @@ export class MemoryLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { occurredOn: last.occurredOn, id: last.id } : null };
     },
-    update: async (organizationId, id, expectedVersion, patch: UpdateConversionPatch, at) => {
+    update: async (organizationId, id, expectedVersion, patch: UpdateConversionPatch, at, options) => {
       const c = this.convs.get(id);
       if (!c || c.organizationId !== organizationId || c.deletedAt) return { kind: 'not_found' };
       if (c.version !== expectedVersion) return { kind: 'stale', record: { ...c } };
-      Object.assign(c, definedOnly(patch));
-      c.version += 1;
-      c.updatedAt = at;
+      // MUT-881: the audit rows are built before the write, so a throw leaves nothing behind.
+      const next: ConversionRecord = { ...c, ...definedOnly(patch), version: c.version + 1, updatedAt: at };
+      const audit = options?.auditFor?.({ ...next }) ?? [];
+      Object.assign(c, next);
+      this.pushEvents(audit, at);
       return { kind: 'updated', record: { ...c } };
     },
     softDelete: async (organizationId, id, at) => {

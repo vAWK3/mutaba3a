@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Audit rows commit with their money writes; stale conversion edit is 409 (MUT-881, MUT-456, MUT-294, epic MUT-1372)
+**Why:** an audit appended after the write commits could fail and leave a reversal, credit or currency move with no record (and a 5xx for a write that landed); undo read "who reversed it" from whichever row came first; a stale conversion edit answered a field error instead of 409.
+- Store: `payments.reverse` and `receivables.credit` take `{ auditFor }` and write its rows in the write's own transaction (Prisma `writeAudit(tx)`; memory builds the rows before any write). `reverse` returns `allocationsUndone`, counted inside the transaction. `expenses.update` and `conversions.update` take the same option (written only when the update applied); `conversions.update` now runs in one transaction.
+- Routes: reverse, credits, `PATCH /v1/expenses/{id}` (ADR-096's `expense.updated` with the currency move) and `PATCH /v1/conversions/{id}` pass `auditFor` instead of appending afterwards. Undo's "who reversed it" reads every `payment.reversed` row (order-independent). Conversions PATCH compares the version before parsing (ADR-096 #3).
+- Tests: store contracts (memory + Prisma) for reverse/credit/conversion update with a throwing `auditFor` (nothing written) and the in-transaction count; route tests for the stale conversion 409 and one `conversion.updated` per edit.
+- Not in this branch: the other routes' post-write audits (payment record, allocate, correct, income edit, inbox, expenses' other writes) — follow-up ticket.
 ## 2026-12-10 — One To review: what Claude logs has no review of its own (MUT-1648, epic MUT-1402)
 **Why:** Basel 2026-12-10: Claude's lines and every other untyped source land in the one To review; MUT-1392's separate «من Claude» batch page folds in.
 - Nothing to remove: MUT-1392 (and its server MUT-1391) were never built, so no `/from-claude` route, link, phone screen or `claude_review_opened` event exists. Claude-logged items (MCP captures, `captureSource: 'mcp'`) already reach To review as `source: CLAUDE` unsorted entries (MUT-1630) that open in the drawer and file there with File here. No old links exist, so no redirect.
