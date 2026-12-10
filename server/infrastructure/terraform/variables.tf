@@ -759,6 +759,12 @@ variable "business_details" {
   default     = false
 }
 
+variable "cheques" {
+  description = "MUT-1443 (epic MUT-1401, ADR-493): sets CHEQUES=true: cheques received and paid with (/v1/cheques*, /v1/cheque-bundles, the cheque field on money writes and on the issue request's payment line, D120 fields 1307-1311, `cheques` in /v1/me features). Needs the mut1443 migration. false (default) = the routes answer 404 and the cheque field is refused. Turn on after QA with the portal and phone tickets (MUT-1415, MUT-1480)."
+  type        = bool
+  default     = false
+}
+
 variable "projects_v2" {
   description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of expense groups) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. false (default) = groups answer as before. Keep off until the projects_v2 data migration (branch feature/mut-1456-projects-full) is released, then the portal and the phone."
   type        = bool

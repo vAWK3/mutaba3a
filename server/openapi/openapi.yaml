@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.357.0-mut1436
+  version: 1.355.0-mut1443
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1252,7 +1252,6 @@ components:
                 - ATTACHMENTS_NOT_CONFIGURED
                 - BILLING_NOT_CONFIGURED
                 - MAILER_NOT_CONFIGURED
-                - SMS_NOT_CONFIGURED
                 - JOBS_NOT_CONFIGURED
                 - OAUTH_NOT_CONFIGURED
                 - FX_RATES_UNAVAILABLE
@@ -4471,6 +4470,30 @@ components:
           type: boolean
         reminderDefaults:
           $ref: "#/components/schemas/ReminderDefaults"
+        cheques:
+          type: object
+          nullable: true
+          properties:
+            toDeposit:
+              type: array
+              items:
+                type: object
+                properties:
+                  on:
+                    type: string
+                    pattern: ^\d{4}-\d{2}-\d{2}$
+                    description: Calendar date in the organization timezone, YYYY-MM-DD
+                  count:
+                    type: integer
+                    minimum: 0
+                    exclusiveMinimum: true
+                required:
+                  - on
+                  - count
+              description: Received cheques still in hand, by the day they can be deposited (one already due counts today), the next 60 days. Counts only. The phone plans one "Deposit the cheque" reminder per day under the caps (kind `cheques`).
+          required:
+            - toDeposit
+          description: "MUT-1443 AC 7: while CHEQUES is on; null otherwise. Since 1.353.0-mut1443."
       required:
         - profileId
         - rhythm
@@ -4937,6 +4960,9 @@ components:
             streak:
               type: boolean
               description: "MUT-1193: the logging-streak reminder (personal books only, on the phone). Off by default (opt-in, MUT-608). Additive since 1.297.0-mut1193."
+            cheques:
+              type: boolean
+              description: "MUT-1443: \"Deposit the cheque\" on a received cheque's date (period-status `cheques.toDeposit`). On by default. Additive since 1.353.0-mut1443."
           required:
             - period
             - receipts
@@ -4944,6 +4970,7 @@ components:
             - quietDays
             - owed
             - streak
+            - cheques
         bestTime:
           type: string
           enum:
@@ -4997,6 +5024,8 @@ components:
             owed:
               type: boolean
             streak:
+              type: boolean
+            cheques:
               type: boolean
           additionalProperties: false
         bestTime:
@@ -8739,6 +8768,111 @@ components:
         updatedAt:
           type: string
           format: date-time
+        cheque:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            direction:
+              $ref: "#/components/schemas/ChequeDirection"
+            paymentId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "RECEIVED: the income payment."
+            billPaymentId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "ISSUED: the bill payment it paid."
+            expenseId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "ISSUED: the expense it paid directly."
+            number:
+              type: string
+            bankCode:
+              type: string
+            branch:
+              type: string
+            account:
+              type: string
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Its payment’s amount, always.
+            currency:
+              $ref: "#/components/schemas/Currency"
+            maturityOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            postDated:
+              type: boolean
+              description: Dated after the day of its payment.
+            drawerName:
+              type: string
+              nullable: true
+            payeeName:
+              type: string
+              nullable: true
+            state:
+              $ref: "#/components/schemas/ChequeState"
+            stateOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: The day of the last state change (a bounce or return may be undone that day only).
+            toClear:
+              type: boolean
+              description: RECEIVED in hand or deposited; ISSUED not yet cleared or returned.
+            bundleId:
+              type: string
+              nullable: true
+              format: uuid
+            imageFileId:
+              type: string
+              nullable: true
+              format: uuid
+            readId:
+              type: string
+              nullable: true
+              format: uuid
+            version:
+              type: integer
+              minimum: 0
+              exclusiveMinimum: true
+              description: Send it back in If-Match on every write.
+            createdAt:
+              type: string
+              format: date-time
+          required:
+            - id
+            - direction
+            - paymentId
+            - billPaymentId
+            - expenseId
+            - number
+            - bankCode
+            - branch
+            - account
+            - amount
+            - currency
+            - maturityOn
+            - postDated
+            - drawerName
+            - payeeName
+            - state
+            - stateOn
+            - toClear
+            - bundleId
+            - imageFileId
+            - readId
+            - version
+            - createdAt
+          description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
       required:
         - id
         - occurredOn
@@ -8807,6 +8941,20 @@ components:
         - CARD
         - BANK
       description: "MUT-1472: a card, or a bank account. Since 1.337.0-mut1472."
+    ChequeDirection:
+      type: string
+      enum:
+        - RECEIVED
+        - ISSUED
+    ChequeState:
+      type: string
+      enum:
+        - IN_HAND
+        - DEPOSITED
+        - CLEARED
+        - BOUNCED
+        - ISSUED
+        - RETURNED
     FileAsExpenseRequest:
       type: object
       properties:
@@ -8906,6 +9054,111 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1472: `received` only, the bank account the money went into; null for `owed` or none named. Optional: a replay stored before 1.337.0 has none. Since 1.337.0-mut1472."
+        cheque:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            direction:
+              $ref: "#/components/schemas/ChequeDirection"
+            paymentId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "RECEIVED: the income payment."
+            billPaymentId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "ISSUED: the bill payment it paid."
+            expenseId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "ISSUED: the expense it paid directly."
+            number:
+              type: string
+            bankCode:
+              type: string
+            branch:
+              type: string
+            account:
+              type: string
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Its payment’s amount, always.
+            currency:
+              $ref: "#/components/schemas/Currency"
+            maturityOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            postDated:
+              type: boolean
+              description: Dated after the day of its payment.
+            drawerName:
+              type: string
+              nullable: true
+            payeeName:
+              type: string
+              nullable: true
+            state:
+              $ref: "#/components/schemas/ChequeState"
+            stateOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: The day of the last state change (a bounce or return may be undone that day only).
+            toClear:
+              type: boolean
+              description: RECEIVED in hand or deposited; ISSUED not yet cleared or returned.
+            bundleId:
+              type: string
+              nullable: true
+              format: uuid
+            imageFileId:
+              type: string
+              nullable: true
+              format: uuid
+            readId:
+              type: string
+              nullable: true
+              format: uuid
+            version:
+              type: integer
+              minimum: 0
+              exclusiveMinimum: true
+              description: Send it back in If-Match on every write.
+            createdAt:
+              type: string
+              format: date-time
+          required:
+            - id
+            - direction
+            - paymentId
+            - billPaymentId
+            - expenseId
+            - number
+            - bankCode
+            - branch
+            - account
+            - amount
+            - currency
+            - maturityOn
+            - postDated
+            - drawerName
+            - payeeName
+            - state
+            - stateOn
+            - toClear
+            - bundleId
+            - imageFileId
+            - readId
+            - version
+            - createdAt
+          description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
       required:
         - id
         - kind
@@ -9384,14 +9637,6 @@ components:
           type: integer
         R9:
           type: integer
-        R10:
-          type: integer
-        R11:
-          type: integer
-        R12:
-          type: integer
-        R13:
-          type: integer
       required:
         - R1
         - R2
@@ -9401,10 +9646,6 @@ components:
         - R6
         - R7
         - R9
-        - R10
-        - R11
-        - R12
-        - R13
     BooksCheckLatest:
       type: object
       properties:
@@ -9524,11 +9765,7 @@ components:
         - R6
         - R7
         - R9
-        - R10
-        - R11
-        - R12
-        - R13
-      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422)
+      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409)
     BooksCheckAction:
       type: string
       enum:
@@ -9541,10 +9778,6 @@ components:
         - SET_FIELD
         - OPEN_EXPENSE
         - OPEN_BUSINESS_DETAILS
-        - ANSWER_PAID_WITH
-        - PAY_BILL
-        - ADD_BILL_RECEIPT
-        - ADD_CHEQUE_IMAGE
     BooksCheckCandidate:
       type: object
       properties:
@@ -11049,6 +11282,111 @@ components:
         updatedAt:
           type: string
           format: date-time
+        cheque:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            direction:
+              $ref: "#/components/schemas/ChequeDirection"
+            paymentId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "RECEIVED: the income payment."
+            billPaymentId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "ISSUED: the bill payment it paid."
+            expenseId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "ISSUED: the expense it paid directly."
+            number:
+              type: string
+            bankCode:
+              type: string
+            branch:
+              type: string
+            account:
+              type: string
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Its payment’s amount, always.
+            currency:
+              $ref: "#/components/schemas/Currency"
+            maturityOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            postDated:
+              type: boolean
+              description: Dated after the day of its payment.
+            drawerName:
+              type: string
+              nullable: true
+            payeeName:
+              type: string
+              nullable: true
+            state:
+              $ref: "#/components/schemas/ChequeState"
+            stateOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: The day of the last state change (a bounce or return may be undone that day only).
+            toClear:
+              type: boolean
+              description: RECEIVED in hand or deposited; ISSUED not yet cleared or returned.
+            bundleId:
+              type: string
+              nullable: true
+              format: uuid
+            imageFileId:
+              type: string
+              nullable: true
+              format: uuid
+            readId:
+              type: string
+              nullable: true
+              format: uuid
+            version:
+              type: integer
+              minimum: 0
+              exclusiveMinimum: true
+              description: Send it back in If-Match on every write.
+            createdAt:
+              type: string
+              format: date-time
+          required:
+            - id
+            - direction
+            - paymentId
+            - billPaymentId
+            - expenseId
+            - number
+            - bankCode
+            - branch
+            - account
+            - amount
+            - currency
+            - maturityOn
+            - postDated
+            - drawerName
+            - payeeName
+            - state
+            - stateOn
+            - toClear
+            - bundleId
+            - imageFileId
+            - readId
+            - version
+            - createdAt
+          description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
       required:
         - id
         - number
@@ -11159,7 +11497,68 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476."
+        cheque:
+          $ref: "#/components/schemas/ChequeInput"
       additionalProperties: false
+    ChequeInput:
+      type: object
+      properties:
+        number:
+          type: string
+          minLength: 1
+          maxLength: 20
+          description: "The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID."
+          example: "000123"
+        bankCode:
+          type: string
+          minLength: 1
+          maxLength: 5
+          description: The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+          example: "12"
+        branch:
+          type: string
+          minLength: 1
+          maxLength: 8
+          description: The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+          example: "600"
+        account:
+          type: string
+          minLength: 1
+          maxLength: 30
+          description: The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+          example: "123456"
+        maturityOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "The date written on the cheque: not more than six months before the payment’s date nor three years after it (422 MATURITY_INVALID). After the payment’s date it is post-dated."
+        drawerName:
+          type: string
+          nullable: true
+          maxLength: 80
+          description: "Who signed it (a received cheque: the client or someone else)."
+        payeeName:
+          type: string
+          nullable: true
+          maxLength: 80
+          description: "The written “pay to” (a cheque you paid with: the supplier)."
+        imageFileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "The photo: an attachment of this profile (POST /v1/attachments)."
+        readId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The reading that filled the fields (MUT-1478), for accuracy counts.
+      required:
+        - number
+        - bankCode
+        - branch
+        - account
+        - maturityOn
+      additionalProperties: false
+      description: "MUT-1443: method CHEQUE only: its details, saved with the payment in one write. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
     AllocationPreviewResponse:
       type: object
       properties:
@@ -11415,6 +11814,8 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1472: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
+        cheque:
+          $ref: "#/components/schemas/ChequeInput"
       required:
         - customerId
         - currency
@@ -13601,6 +14002,8 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH, CHEQUE and no answer take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
+        cheque:
+          $ref: "#/components/schemas/ChequeInput"
       required:
         - occurredOn
         - amount
@@ -13691,6 +14094,8 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1472: absent keeps it (a paidWith change with no account moves to the new kind's default, or none); null clears it; an id must fit paidWith (422 ACCOUNT_KIND_MISMATCH). Since 1.337.0-mut1472."
+        cheque:
+          $ref: "#/components/schemas/ChequeInput"
       additionalProperties: false
     ExpenseMovePreview:
       type: object
@@ -14296,6 +14701,385 @@ components:
         - tail
         - label
       description: "MUT-1472: the account a row names (archived ones too). Since 1.337.0-mut1472."
+    ChequePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Cheque"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    Cheque:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        direction:
+          $ref: "#/components/schemas/ChequeDirection"
+        paymentId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "RECEIVED: the income payment."
+        billPaymentId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "ISSUED: the bill payment it paid."
+        expenseId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "ISSUED: the expense it paid directly."
+        number:
+          type: string
+        bankCode:
+          type: string
+        branch:
+          type: string
+        account:
+          type: string
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Its payment’s amount, always.
+        currency:
+          $ref: "#/components/schemas/Currency"
+        maturityOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        postDated:
+          type: boolean
+          description: Dated after the day of its payment.
+        drawerName:
+          type: string
+          nullable: true
+        payeeName:
+          type: string
+          nullable: true
+        state:
+          $ref: "#/components/schemas/ChequeState"
+        stateOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The day of the last state change (a bounce or return may be undone that day only).
+        toClear:
+          type: boolean
+          description: RECEIVED in hand or deposited; ISSUED not yet cleared or returned.
+        bundleId:
+          type: string
+          nullable: true
+          format: uuid
+        imageFileId:
+          type: string
+          nullable: true
+          format: uuid
+        readId:
+          type: string
+          nullable: true
+          format: uuid
+        version:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          description: Send it back in If-Match on every write.
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - direction
+        - paymentId
+        - billPaymentId
+        - expenseId
+        - number
+        - bankCode
+        - branch
+        - account
+        - amount
+        - currency
+        - maturityOn
+        - postDated
+        - drawerName
+        - payeeName
+        - state
+        - stateOn
+        - toClear
+        - bundleId
+        - imageFileId
+        - readId
+        - version
+        - createdAt
+      description: "MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+    AttachChequeRequest:
+      type: object
+      properties:
+        number:
+          type: string
+          minLength: 1
+          maxLength: 20
+          description: "The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID."
+          example: "000123"
+        bankCode:
+          type: string
+          minLength: 1
+          maxLength: 5
+          description: The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+          example: "12"
+        branch:
+          type: string
+          minLength: 1
+          maxLength: 8
+          description: The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+          example: "600"
+        account:
+          type: string
+          minLength: 1
+          maxLength: 30
+          description: The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+          example: "123456"
+        maturityOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "The date written on the cheque: not more than six months before the payment’s date nor three years after it (422 MATURITY_INVALID). After the payment’s date it is post-dated."
+        drawerName:
+          type: string
+          nullable: true
+          maxLength: 80
+          description: "Who signed it (a received cheque: the client or someone else)."
+        payeeName:
+          type: string
+          nullable: true
+          maxLength: 80
+          description: "The written “pay to” (a cheque you paid with: the supplier)."
+        imageFileId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "The photo: an attachment of this profile (POST /v1/attachments)."
+        readId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The reading that filled the fields (MUT-1478), for accuracy counts.
+        paymentId:
+          type: string
+          format: uuid
+          description: A POSTED income payment of this profile whose method is CHEQUE.
+        billPaymentId:
+          type: string
+          format: uuid
+          description: A POSTED bill payment whose method is CHEQUE.
+        expenseId:
+          type: string
+          format: uuid
+          description: An expense paid directly with paidWith CHEQUE.
+      required:
+        - number
+        - bankCode
+        - branch
+        - account
+        - maturityOn
+      additionalProperties: false
+      description: Exactly one of paymentId, billPaymentId or expenseId (422 CHEQUE_OWNER_REQUIRED).
+    UpdateChequeRequest:
+      type: object
+      properties:
+        number:
+          type: string
+          minLength: 1
+          maxLength: 20
+          description: "The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID."
+          example: "000123"
+        bankCode:
+          type: string
+          minLength: 1
+          maxLength: 5
+          description: The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+          example: "12"
+        branch:
+          type: string
+          minLength: 1
+          maxLength: 8
+          description: The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+          example: "600"
+        account:
+          type: string
+          minLength: 1
+          maxLength: 30
+          description: The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+          example: "123456"
+        maturityOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        drawerName:
+          type: string
+          nullable: true
+          maxLength: 80
+        payeeName:
+          type: string
+          nullable: true
+          maxLength: 80
+        imageFileId:
+          type: string
+          nullable: true
+          format: uuid
+      additionalProperties: false
+    ChequeChangeResponse:
+      type: object
+      properties:
+        cheque:
+          $ref: "#/components/schemas/Cheque"
+        paymentStatus:
+          type: string
+          nullable: true
+          enum:
+            - POSTED
+            - REVERSED
+            - null
+          description: Its payment after the change (RECEIVED or a bill payment); null for a direct expense.
+        reopenedReceivableIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: "Bounce: the Owed entries the payment had paid, open again."
+        owedId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "Bounce: the Owed raised for what the payment had not paid (needs a client); null otherwise."
+        billId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "Return of a direct expense: the bill it became (ADR-481); null otherwise."
+      required:
+        - cheque
+        - paymentStatus
+        - reopenedReceivableIds
+        - owedId
+        - billId
+    ChequeBundleResponse:
+      type: object
+      properties:
+        bundleId:
+          type: string
+          format: uuid
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payment"
+        cheques:
+          type: array
+          items:
+            $ref: "#/components/schemas/Cheque"
+      required:
+        - bundleId
+        - payments
+        - cheques
+    ChequeBundleRequest:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        currency:
+          $ref: "#/components/schemas/Currency"
+        receivedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The day they were handed over (default today; not later than today).
+        receivableIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          description: "The client’s Owed entries (recorded by a person) the cheques pay, oldest first by date; what they leave over stays unallocated. Absent: none."
+        cheques:
+          type: array
+          items:
+            type: object
+            properties:
+              number:
+                type: string
+                minLength: 1
+                maxLength: 20
+                description: "The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID."
+                example: "000123"
+              bankCode:
+                type: string
+                minLength: 1
+                maxLength: 5
+                description: The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+                example: "12"
+              branch:
+                type: string
+                minLength: 1
+                maxLength: 8
+                description: The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+                example: "600"
+              account:
+                type: string
+                minLength: 1
+                maxLength: 30
+                description: The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+                example: "123456"
+              maturityOn:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: "The date written on the cheque: not more than six months before the payment’s date nor three years after it (422 MATURITY_INVALID). After the payment’s date it is post-dated."
+              drawerName:
+                type: string
+                nullable: true
+                maxLength: 80
+                description: "Who signed it (a received cheque: the client or someone else)."
+              payeeName:
+                type: string
+                nullable: true
+                maxLength: 80
+                description: "The written “pay to” (a cheque you paid with: the supplier)."
+              imageFileId:
+                type: string
+                nullable: true
+                format: uuid
+                description: "The photo: an attachment of this profile (POST /v1/attachments)."
+              readId:
+                type: string
+                nullable: true
+                format: uuid
+                description: The reading that filled the fields (MUT-1478), for accuracy counts.
+              amount:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            required:
+              - number
+              - bankCode
+              - branch
+              - account
+              - maturityOn
+              - amount
+            additionalProperties: false
+          minItems: 1
+          maxItems: 60
+          description: Each cheque becomes its own payment (own date, own bounce), in the order sent.
+        captureSource:
+          $ref: "#/components/schemas/CaptureSource"
+      required:
+        - customerId
+        - currency
+        - cheques
+      additionalProperties: false
     IncomeCaptureResponse:
       allOf:
         - $ref: "#/components/schemas/IncomeResponse"
@@ -14350,6 +15134,8 @@ components:
           type: string
           format: date-time
           description: When the phone saved it (ISO 8601). Kept as when it was logged, clamped to [now − 48 h, now]; absent means now.
+        cheque:
+          $ref: "#/components/schemas/ChequeInput"
       required:
         - kind
         - amount
@@ -15462,10 +16248,49 @@ components:
               type: string
               pattern: ^\d{4}-\d{2}-\d{2}$
               description: Calendar date in the organization timezone, YYYY-MM-DD
+            cheque:
+              type: object
+              properties:
+                number:
+                  type: string
+                  minLength: 1
+                  maxLength: 20
+                  description: "The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID."
+                  example: "000123"
+                bankCode:
+                  type: string
+                  minLength: 1
+                  maxLength: 5
+                  description: The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+                  example: "12"
+                branch:
+                  type: string
+                  minLength: 1
+                  maxLength: 8
+                  description: The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+                  example: "600"
+                account:
+                  type: string
+                  minLength: 1
+                  maxLength: 30
+                  description: The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+                  example: "123456"
+                maturityOn:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: Calendar date in the organization timezone, YYYY-MM-DD
+              required:
+                - number
+                - bankCode
+                - branch
+                - account
+                - maturityOn
+              additionalProperties: false
+              description: "MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.353.0-mut1443."
           required:
             - method
             - receivedOn
-          description: "An invoice-receipt or a receipt: how the money came in. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED until a cheque carries its number, bank, branch and maturity date (MUT-1443)."
+          description: "An invoice-receipt or a receipt: how the money came in. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it."
         discount:
           type: string
           pattern: ^-?\d+(\.\d+)?$
@@ -15729,10 +16554,9 @@ components:
           nullable: true
           enum:
             - EMAIL
-            - SMS
             - SHARE
             - null
-          description: "EMAIL or SMS (MUT-1436): sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT"
+          description: "EMAIL: sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT"
         to:
           type: string
           nullable: true
@@ -15746,7 +16570,7 @@ components:
             - BOUNCED
             - FAILED
             - null
-          description: "MUT-1435 (MUT-1436: also the SMS provider): what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435."
+          description: "MUT-1435: what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435."
       required:
         - state
         - at
@@ -15878,6 +16702,28 @@ components:
               type: string
               pattern: ^\d{4}-\d{2}-\d{2}$
               description: Calendar date in the organization timezone, YYYY-MM-DD
+            cheque:
+              type: object
+              properties:
+                number:
+                  type: string
+                bankCode:
+                  type: string
+                branch:
+                  type: string
+                account:
+                  type: string
+                maturityOn:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: Calendar date in the organization timezone, YYYY-MM-DD
+              required:
+                - number
+                - bankCode
+                - branch
+                - account
+                - maturityOn
+              description: "MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443."
           required:
             - method
             - reference
@@ -16094,51 +16940,25 @@ components:
         - sentAt
         - linkExpiresAt
     SendIssuedDocumentRequest:
-      oneOf:
-        - type: object
-          properties:
-            channel:
-              type: string
-              enum:
-                - EMAIL
-            to:
-              type: string
-              minLength: 3
-              maxLength: 254
-            consent:
-              $ref: "#/components/schemas/InlineConsent"
-            saveToCustomer:
-              type: boolean
-              description: Store the address on the document's customer when it has none; never overwrites.
-          required:
-            - channel
-            - to
-          additionalProperties: false
-        - type: object
-          properties:
-            channel:
-              type: string
-              enum:
-                - SMS
-            to:
-              type: object
-              properties:
-                phone:
-                  type: string
-                  minLength: 3
-                  maxLength: 32
-              required:
-                - phone
-              additionalProperties: false
-            consent:
-              $ref: "#/components/schemas/InlineConsent"
-            saveToCustomer:
-              type: boolean
-              description: Store the number on the document's customer when it has none; never overwrites.
-          required:
-            - channel
-            - to
-          additionalProperties: false
+      type: object
+      properties:
+        channel:
+          type: string
+          enum:
+            - EMAIL
+        to:
+          type: string
+          minLength: 3
+          maxLength: 254
+        consent:
+          $ref: "#/components/schemas/InlineConsent"
+        saveToCustomer:
+          type: boolean
+          description: Store the address on the document's customer when it has none; never overwrites.
+      required:
+        - channel
+        - to
+      additionalProperties: false
     ExternalInvoiceReading:
       type: object
       properties:
@@ -16597,9 +17417,8 @@ components:
             - taxAuthority
             - members
             - accountantMessages
-            - documentSms
             - employees
-          description: "MUT-1436: `documentSms` (monthly; documents sent by SMS) additive since 1.357.0-mut1436. MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981."
+          description: "MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981."
         plan:
           type: string
         nextPlan:
@@ -16691,6 +17510,8 @@ components:
           $ref: "#/components/schemas/PaymentMethod"
         captureSource:
           $ref: "#/components/schemas/CaptureSource"
+        cheque:
+          $ref: "#/components/schemas/ChequeInput"
         issue:
           type: boolean
           description: Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue.
@@ -16772,6 +17593,8 @@ components:
         issue:
           type: boolean
           description: Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue.
+        cheque:
+          $ref: "#/components/schemas/ChequeInput"
       required:
         - customerId
         - currency
@@ -18516,7 +19339,6 @@ components:
             - aiReadsPerMonth
             - emailReceiptsPerMonth
             - accountantMessagesPerMonth
-            - documentSmsPerMonth
             - members
             - employees
         from:
@@ -18622,9 +19444,6 @@ components:
         accountantMessagesPerMonth:
           type: integer
           description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
-        documentSmsPerMonth:
-          type: integer
-          description: "MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436."
         members:
           type: integer
           description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -18835,9 +19654,6 @@ components:
                   accountantMessagesPerMonth:
                     type: integer
                     description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
-                  documentSmsPerMonth:
-                    type: integer
-                    description: "MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436."
                   members:
                     type: integer
                     description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -19429,8 +20245,6 @@ components:
                   type: integer
                 accountantMessagesPerMonth:
                   type: integer
-                documentSmsPerMonth:
-                  type: integer
                 members:
                   type: integer
                 employees:
@@ -19490,8 +20304,6 @@ components:
                 emailReceiptsPerMonth:
                   type: integer
                 accountantMessagesPerMonth:
-                  type: integer
-                documentSmsPerMonth:
                   type: integer
                 members:
                   type: integer
@@ -19738,7 +20550,6 @@ components:
                         - aiReadsPerMonth
                         - emailReceiptsPerMonth
                         - accountantMessagesPerMonth
-                        - documentSmsPerMonth
                         - members
                         - employees
                     value:
@@ -22015,6 +22826,111 @@ components:
         updatedAt:
           type: string
           format: date-time
+        cheque:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            direction:
+              $ref: "#/components/schemas/ChequeDirection"
+            paymentId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "RECEIVED: the income payment."
+            billPaymentId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "ISSUED: the bill payment it paid."
+            expenseId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "ISSUED: the expense it paid directly."
+            number:
+              type: string
+            bankCode:
+              type: string
+            branch:
+              type: string
+            account:
+              type: string
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Its payment’s amount, always.
+            currency:
+              $ref: "#/components/schemas/Currency"
+            maturityOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            postDated:
+              type: boolean
+              description: Dated after the day of its payment.
+            drawerName:
+              type: string
+              nullable: true
+            payeeName:
+              type: string
+              nullable: true
+            state:
+              $ref: "#/components/schemas/ChequeState"
+            stateOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: The day of the last state change (a bounce or return may be undone that day only).
+            toClear:
+              type: boolean
+              description: RECEIVED in hand or deposited; ISSUED not yet cleared or returned.
+            bundleId:
+              type: string
+              nullable: true
+              format: uuid
+            imageFileId:
+              type: string
+              nullable: true
+              format: uuid
+            readId:
+              type: string
+              nullable: true
+              format: uuid
+            version:
+              type: integer
+              minimum: 0
+              exclusiveMinimum: true
+              description: Send it back in If-Match on every write.
+            createdAt:
+              type: string
+              format: date-time
+          required:
+            - id
+            - direction
+            - paymentId
+            - billPaymentId
+            - expenseId
+            - number
+            - bankCode
+            - branch
+            - account
+            - amount
+            - currency
+            - maturityOn
+            - postDated
+            - drawerName
+            - payeeName
+            - state
+            - stateOn
+            - toClear
+            - bundleId
+            - imageFileId
+            - readId
+            - version
+            - createdAt
+          description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
       required:
         - id
         - number
@@ -22133,6 +23049,8 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1472: the card (CARD) or bank account (BANK) it was paid from. Absent takes the kind's default; null names none; CASH and CHEQUE take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
+        cheque:
+          $ref: "#/components/schemas/ChequeInput"
       required:
         - currency
         - amount
@@ -22750,6 +23668,8 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH, CHEQUE and no answer take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
+        cheque:
+          $ref: "#/components/schemas/ChequeInput"
         suggested:
           allOf:
             - $ref: "#/components/schemas/ReceiptSuggestion"
@@ -24906,7 +25826,6 @@ components:
             - ai_reads
             - email_receipts
             - acct_messages
-            - doc_sms
         used:
           type: integer
           minimum: 0
@@ -26621,7 +27540,6 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
-                  - documentSmsPerMonth
                   - members
                   - employees
               value:
@@ -26659,7 +27577,6 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
-                  - documentSmsPerMonth
                   - members
                   - employees
               value:
@@ -26724,7 +27641,6 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
-                  - documentSmsPerMonth
                   - members
                   - employees
               value:
@@ -26799,7 +27715,6 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
-                  - documentSmsPerMonth
                   - members
                   - employees
               value:
@@ -26837,7 +27752,6 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - accountantMessagesPerMonth
-                  - documentSmsPerMonth
                   - members
                   - employees
               value:
@@ -26902,9 +27816,6 @@ components:
                 accountantMessagesPerMonth:
                   type: integer
                   description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
-                documentSmsPerMonth:
-                  type: integer
-                  description: "MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -26932,9 +27843,6 @@ components:
                 accountantMessagesPerMonth:
                   type: integer
                   description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
-                documentSmsPerMonth:
-                  type: integer
-                  description: "MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -26962,9 +27870,6 @@ components:
                 accountantMessagesPerMonth:
                   type: integer
                   description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
-                documentSmsPerMonth:
-                  type: integer
-                  description: "MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -26992,9 +27897,6 @@ components:
                 accountantMessagesPerMonth:
                   type: integer
                   description: "MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981."
-                documentSmsPerMonth:
-                  type: integer
-                  description: "MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436."
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
@@ -30167,21 +31069,6 @@ components:
       required:
         - received
         - result
-    SmsDlrResponse:
-      type: object
-      properties:
-        received:
-          type: boolean
-          enum:
-            - true
-        result:
-          type: string
-          enum:
-            - applied
-            - ignored
-      required:
-        - received
-        - result
     OAuthAuthorizationRequest:
       type: object
       properties:
@@ -30757,6 +31644,111 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1472: `received` only, the bank account the money went into; null for `owed` or none named. Optional: a replay stored before 1.337.0 has none. Since 1.337.0-mut1472."
+        cheque:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            direction:
+              $ref: "#/components/schemas/ChequeDirection"
+            paymentId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "RECEIVED: the income payment."
+            billPaymentId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "ISSUED: the bill payment it paid."
+            expenseId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "ISSUED: the expense it paid directly."
+            number:
+              type: string
+            bankCode:
+              type: string
+            branch:
+              type: string
+            account:
+              type: string
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Its payment’s amount, always.
+            currency:
+              $ref: "#/components/schemas/Currency"
+            maturityOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            postDated:
+              type: boolean
+              description: Dated after the day of its payment.
+            drawerName:
+              type: string
+              nullable: true
+            payeeName:
+              type: string
+              nullable: true
+            state:
+              $ref: "#/components/schemas/ChequeState"
+            stateOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: The day of the last state change (a bounce or return may be undone that day only).
+            toClear:
+              type: boolean
+              description: RECEIVED in hand or deposited; ISSUED not yet cleared or returned.
+            bundleId:
+              type: string
+              nullable: true
+              format: uuid
+            imageFileId:
+              type: string
+              nullable: true
+              format: uuid
+            readId:
+              type: string
+              nullable: true
+              format: uuid
+            version:
+              type: integer
+              minimum: 0
+              exclusiveMinimum: true
+              description: Send it back in If-Match on every write.
+            createdAt:
+              type: string
+              format: date-time
+          required:
+            - id
+            - direction
+            - paymentId
+            - billPaymentId
+            - expenseId
+            - number
+            - bankCode
+            - branch
+            - account
+            - amount
+            - currency
+            - maturityOn
+            - postDated
+            - drawerName
+            - payeeName
+            - state
+            - stateOn
+            - toClear
+            - bundleId
+            - imageFileId
+            - readId
+            - version
+            - createdAt
+          description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
         key:
           type: string
           pattern: ^[A-Za-z0-9_-]{22}$
@@ -45693,6 +46685,440 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/cheques:
+    get:
+      tags:
+        - Cheques
+      summary: Cheques received and paid with, by maturity date
+      description: "toClear=true: RECEIVED in hand or deposited, ISSUED not yet cleared or returned (derived, never stored). Since 1.353.0-mut1443; 404 while CHEQUES is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+            description: Page size, 1–200.
+          required: false
+          description: Page size, 1–200.
+          name: limit
+          in: query
+        - schema:
+            type: string
+            description: Opaque `nextCursor` from the previous page.
+          required: false
+          description: Opaque `nextCursor` from the previous page.
+          name: cursor
+          in: query
+        - schema:
+            $ref: "#/components/schemas/ChequeDirection"
+          required: false
+          name: direction
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            description: "true: only RECEIVED in hand or deposited and ISSUED not yet cleared or returned."
+          required: false
+          description: "true: only RECEIVED in hand or deposited and ISSUED not yet cleared or returned."
+          name: toClear
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Dated on or before this day.
+          required: false
+          description: Dated on or before this day.
+          name: maturityBefore
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: The RECEIVED cheques of this client.
+          required: false
+          description: The RECEIVED cheques of this client.
+          name: customerId
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequePage"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Cheques
+      summary: Add cheque details to a CHEQUE payment saved without them
+      description: Exactly one of paymentId (income, RECEIVED), billPaymentId or expenseId (paid with, ISSUED) (422 CHEQUE_OWNER_REQUIRED). The money must be POSTED (404) and paid by CHEQUE (422 CHEQUE_METHOD_MISMATCH); a second cheque on it is 409 CHEQUE_EXISTS. Its amount and currency are the money's. Since 1.353.0-mut1443; 404 while CHEQUES is off.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttachChequeRequest"
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cheque"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/cheques/{chequeId}:
+    get:
+      tags:
+        - Cheques
+      summary: One cheque
+      description: Since 1.353.0-mut1443; 404 while CHEQUES is off.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: chequeId
+          in: path
+      responses:
+        "200":
+          description: The cheque
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cheque"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Cheques
+      summary: Correct a cheque’s details
+      description: The fields only, never its amount or state. While it is in hand, deposited or issued (409 CHEQUE_STATE once cleared, bounced or returned). Validation as on recording (422 CHEQUE_NUMBER_INVALID, BANK_CODE_INVALID, BRANCH_INVALID, ACCOUNT_INVALID, MATURITY_INVALID). If-Match. Since 1.353.0-mut1443; 404 while CHEQUES is off.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: chequeId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateChequeRequest"
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cheque"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/cheques/{chequeId}/{action}:
+    post:
+      tags:
+        - Cheques
+      summary: Deposit, clear, bounce or return a cheque, or undo a bounce or return the same day
+      description: "RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `?dueDate=`, default the return day, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money. 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. Since 1.353.0-mut1443; 404 while CHEQUES is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: chequeId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - deposit
+              - clear
+              - bounce
+              - undo-bounce
+              - return
+              - undo-return
+          required: true
+          name: action
+          in: path
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: "Return of a direct expense only: the new bill’s due date (default the return day)."
+          required: false
+          description: "Return of a direct expense only: the new bill’s due date (default the return day)."
+          name: dueDate
+          in: query
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeChangeResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/cheque-bundles:
+    post:
+      tags:
+        - Cheques
+      summary: "Several cheques from one client at once: one payment each, in one write"
+      description: "Each cheque is its own CHEQUE payment of the client (own maturity, own bounce), sharing one bundleId, all written in one transaction (all or nothing). receivableIds names the client's Owed entries they pay (each one a person recorded, origin ADJUSTMENT, in this currency; 404 otherwise): the cheques fill them oldest first, in the order sent; what is left stays unallocated. The Idempotency-Key covers the whole bundle; a retry after a 5xx answers with the bundle recorded before. 422 as on each cheque (cheques[i].…). One receipt for the bundle is MUT-1481. Since 1.353.0-mut1443; 404 while CHEQUES is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChequeBundleRequest"
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeBundleResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/income:
     post:
       tags:
@@ -48034,30 +49460,6 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: "MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE)."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /d/{token}:
-    get:
-      tags:
-        - Issuing
-      summary: "A short link in a document text: redirects to the document link"
-      description: MUT-1436. Public. 302 to the signed `/v1/document-links/...` path while the link is live; an unknown, forged or expired token is 404. Additive since 1.357.0-mut1436.
-      security: []
-      parameters:
-        - schema:
-            type: string
-            minLength: 20
-            maxLength: 120
-          required: true
-          name: token
-          in: path
-      responses:
-        "302":
-          description: To the document link
-        "404":
-          description: No such entity in this organization
           content:
             application/json:
               schema:
@@ -63821,38 +65223,6 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: MAILER_NOT_CONFIGURED
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/sms/dlr:
-    post:
-      tags:
-        - Issuing
-      summary: "SMS provider webhook: a document text was delivered or failed"
-      description: "MUT-1436. Called by the SMS provider only. The raw body is verified against `x-sms-signature` (hex HMAC-SHA256 under the endpoint secret); anything else is 401 and nothing is stored. `{ id, status }`: `delivered` marks the document copy DELIVERED; `failed`, `undelivered`, `rejected` and `expired` mark it BOUNCED; every other status is acknowledged and ignored. Additive since 1.357.0-mut1436."
-      security: []
-      responses:
-        "200":
-          description: Applied, or acknowledged and ignored
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SmsDlrResponse"
-        "401":
-          description: INVALID_WEBHOOK_SIGNATURE
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "413":
-          description: PAYLOAD_TOO_LARGE
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "503":
-          description: SMS_NOT_CONFIGURED
           content:
             application/json:
               schema:

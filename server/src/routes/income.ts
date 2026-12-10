@@ -15,6 +15,7 @@ import { assertNoInvoiceDocument, assertNoMoneyDocument } from '../payments/docu
 import { CAPTURE_UNDO_REASON, type LedgerStore } from '../repositories/ports.js';
 import { CreateIncomeRequestSchema, IfMatchHeaderSchema, IncomeCaptureResponseSchema, IncomeIdParamSchema, IncomeResponseSchema, UpdateIncomeRequestSchema } from '../schemas.js';
 import { serializeIncomeEntry } from '../serializers.js';
+import { chequeFromBody, chequeOf } from '../cheques/service.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { PERSON_OR_MALAFAT } from './security.js';
 import { DELEGATED_CAPTURE_SOURCE } from '../auth/delegation.js';
@@ -68,8 +69,10 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         // that payment and record nothing. receivedCount is left out: it is the count right after a new capture.
         const clientRequestKey = paymentRequestKey(c);
         const earlier = clientRequestKey ? await store.payments.findByClientRequestKey(organization.id, clientRequestKey) : null;
-        if (earlier) return c.json(serializeIncomeEntry({ kind: 'received', payment: earlier }), 201);
+        if (earlier) return c.json({ ...serializeIncomeEntry({ kind: 'received', payment: earlier }), ...(await chequeField(store, organization.id, earlier.id, body.cheque !== undefined)) }, 201);
         const method = body.method ?? 'CASH';
+        // MUT-1443: a cheque's details, saved with the payment in one write.
+        const cheque = await chequeFromBody(c, store, organization.id, method, body.cheque, occurredOn, today);
         // MUT-1472: the bank account it went into; absent takes the BANK default for a card or bank payment.
         const paymentAccountId = await resolvePaymentAccount(store, organization.id, 'income', method, body.paymentAccountId, { defaultWhenAbsent: true });
         const { payment, postedCount } = await store.payments.capture(
@@ -83,6 +86,7 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
             method,
             notes: body.notes ?? null,
             ...(paymentAccountId ? { paymentAccountId } : {}),
+            ...(cheque ? { cheque } : {}),
             requestId: c.get('requestId'),
             createdByUserId: user.id,
             // MUT-596: Malafat acting as the person reads "(via Malafat)".
@@ -93,8 +97,10 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           loggedAtOf(body.capturedAt, now),
         );
         await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'income.received', entityType: 'payment', entityId: payment.id, metadata, requestId: c.get('requestId') });
-        return c.json({ ...serializeIncomeEntry({ kind: 'received', payment }), receivedCount: postedCount }, 201);
+        return c.json({ ...serializeIncomeEntry({ kind: 'received', payment }), ...(await chequeField(store, organization.id, payment.id, cheque !== undefined)), receivedCount: postedCount }, 201);
       }
+
+      if (body.cheque !== undefined) throw validationError('CHEQUE_METHOD_MISMATCH', 'Owed money has no cheque yet', { field: 'cheque' });
 
       if (body.paymentAccountId) throw validationError('ACCOUNT_KIND_MISMATCH', 'Owed money has no bank account yet', { field: 'paymentAccountId' });
       if (!links.customerId) throw new ApiError('INTERNAL', 'resolveIncomeLinks guarantees a customerId for owed');
@@ -243,4 +249,10 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   );
 
   return app;
+}
+
+/** MUT-1443: `cheque` on the answer, only when the request carried one (other answers keep their shape). */
+async function chequeField(store: LedgerStore, organizationId: string, paymentId: string, asked: boolean): Promise<{ cheque?: ReturnType<typeof chequeOf> }> {
+  if (!asked) return {};
+  return { cheque: chequeOf(await store.cheques.forPayments(organizationId, [paymentId]), paymentId) };
 }

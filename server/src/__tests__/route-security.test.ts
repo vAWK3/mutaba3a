@@ -88,6 +88,13 @@ const EXPENSE_OPERATIONS = [
   'PATCH /v1/payment-accounts/{paymentAccountId}',
   'DELETE /v1/payment-accounts/{paymentAccountId}',
   'GET /v1/vendors/{vendorId}/last-payment',
+  // MUT-1443 (ADR-493): cheques received and paid with.
+  'GET /v1/cheques',
+  'GET /v1/cheques/{chequeId}',
+  'POST /v1/cheques',
+  'PATCH /v1/cheques/{chequeId}',
+  'POST /v1/cheques/{chequeId}/{action}',
+  'POST /v1/cheque-bundles',
 ];
 
 /** MUT-65: personal-profile income capture — session-only (Malafat has its own richer payment/allocation routes). */
@@ -797,6 +804,8 @@ const scopedKeys: string[] = [];
 
 beforeAll(async () => {
   app = createApp({
+    // MUT-1443: cheques mounted, so their routes are walked too.
+    cheques: true,
     store: new MemoryLedgerStore(),
     logger: pino({ level: 'silent' }),
     rateLimiter: new SlidingWindowRateLimiter(1_000_000),

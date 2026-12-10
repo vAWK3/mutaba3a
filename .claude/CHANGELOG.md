@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Cheques received and paid with: one model, states, bounce, bundles, issuing, D120 (MUT-1443, epic MUT-1401, ADR-493, flag CHEQUES)
+**Why:** a cheque is recorded when handed over (§19א), its receipt carries its details (§5(ב)), and a bounced cheque makes the money owed again, visibly.
+- Migration `20261210000000_mut1443_cheques` (additive: enums `ChequeDirection`, `ChequeState`, table `cheques` with owner/state/digit CHECKs, `receivables.bouncedChequeId`).
+- `server/src/cheques/` (`rules.ts`, `states.ts`, `service.ts`), `routes/cheques.ts` (list, one, attach, PATCH, deposit/clear/bounce/undo-bounce/return/undo-return, bundles); `ChequeRepository` in both stores; `payments.createMany`; `cheque` on income, settle, lump-sum settle, payments, bill payments and expenses; payments, bill payments and an expense embed their cheque.
+- Issuing: `payment.cheque` makes CHEQUE issuable; `paymentDetails.cheque` on the document; the PDF cheque line; D120 1307–1311.
+- Reminder feed `period-status.cheques.toDeposit` and reminder kind `cheques`.
+- Flag `CHEQUES` (Terraform `cheques`), `cheques` in /v1/me features; local format 34; records file and hosted export; purge; store guard; contract 2.79.0 (four events). API 1.353.0-mut1443.
+- Tests: `routes-cheques.test.ts`, `routes-issuing-cheque.test.ts`, `cheques/__tests__/states.test.ts`, store contract (memory + Postgres), export parity, D120 fields, local mode (`src/hosted/local/__tests__/cheques.test.ts`), fingerprint, route inventories.
 ## 2026-12-10 — Send an issued document by SMS (server, MUT-1436, epic MUT-1400, API 1.357.0, contract 2.78.0, ADR-493, flag DOCUMENT_SMS)
 **Why:** the same send as email, to a customer's mobile; metered because texts cost per message.
 - `POST /v1/issued-documents/{id}/send` with `channel: SMS`: mobile check, consent, copy and delivery row as email; text with a `/d/<token>` short link (`GET /d/{token}` redirects to the signed link); `deliveryOf` reports channel SMS.
