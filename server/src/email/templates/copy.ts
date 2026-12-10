@@ -1,3 +1,5 @@
+import { DOC_TYPE_TITLES } from '../../issuing/labels.js';
+import type { IssuedDocType } from '../../issuing/types.js';
 import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
 import { pilotEndBody } from './pilot-end-copy.js';
@@ -2156,6 +2158,36 @@ const accountantMessage: Copy<'accountant-message'> = {
 };
 
 /**
+ * MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF. DRAFT Arabic and Hebrew: both wait
+ * for the copy pass (docs/i18n/arabic-copy.md). The subject names the document and the business, never an amount. A
+ * transactional mail to a customer: no opt-out line.
+ */
+const documentTitleOf = (lang: UserLocale, docType: IssuedDocType, documentNumber: string) => `${DOC_TYPE_TITLES[lang][docType]} ${documentNumber}`;
+const issuedDocument: Copy<'issued-document'> = {
+  ar: ({ businessName, docType, documentNumber, link, validDays }) => ({
+    subject: `${documentTitleOf('ar', docType, documentNumber)} · ${businessName}`,
+    preheader: documentTitleOf('ar', docType, documentNumber),
+    headline: `${businessName} أرسل لك مستندًا`,
+    intro: [[documentTitleOf('ar', docType, documentNumber)], [`الرابط صالح لمدة ${validDays} يومًا.`]],
+    action: { label: 'فتح المستند', href: link },
+  }),
+  en: ({ businessName, docType, documentNumber, link, validDays }) => ({
+    subject: `${documentTitleOf('en', docType, documentNumber)} · ${businessName}`,
+    preheader: documentTitleOf('en', docType, documentNumber),
+    headline: `${businessName} sent you a document`,
+    intro: [[documentTitleOf('en', docType, documentNumber)], [`The link works for ${validDays} days.`]],
+    action: { label: 'Open the document', href: link },
+  }),
+  he: ({ businessName, docType, documentNumber, link, validDays }) => ({
+    subject: `${documentTitleOf('he', docType, documentNumber)} · ${businessName}`,
+    preheader: documentTitleOf('he', docType, documentNumber),
+    headline: `${businessName} שלח לך מסמך`,
+    intro: [[documentTitleOf('he', docType, documentNumber)], [`הקישור תקף ל־${validDays} ימים.`]],
+    action: { label: 'פתיחת המסמך', href: link },
+  }),
+};
+
+/**
  * MUT-1212 (ADR-433): the one notice before the me-west1 move: the day and the window, and where the data is kept
  * afterwards. A date and times, never a money date (the ADR-159 §5 exception, like account-closing's day).
  * DRAFT: Basel approves the wording (MUT-1212 AC7); until then MOVE_NOTICE_APPROVED is false and the operator command
@@ -2257,6 +2289,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'upgrade-confirmed': upgradeConfirmed,
   'receipt-email-gmail-confirm': receiptEmailGmailConfirm,
   'accountant-message': accountantMessage,
+  'issued-document': issuedDocument,
   // MUT-1104: one body builder for the six stages (pilot-end-copy.ts).
   'pilot-end-d30': { en: (v) => pilotEndBody('d30', v, 'en'), ar: (v) => pilotEndBody('d30', v, 'ar'), he: (v) => pilotEndBody('d30', v, 'he') },
   'pilot-end-d14': { en: (v) => pilotEndBody('d14', v, 'en'), ar: (v) => pilotEndBody('d14', v, 'ar'), he: (v) => pilotEndBody('d14', v, 'he') },

@@ -202,6 +202,8 @@ const ISSUING_OPERATIONS = [
   // MUT-640: the PDF.
   'GET /v1/issued-documents/{documentId}/pdf',
   'POST /v1/issued-documents/{documentId}/pdf',
+  // MUT-1435: send to a customer by email.
+  'POST /v1/issued-documents/{documentId}/send',
   'POST /v1/issued-documents/preview/pdf',
   // MUT-662: cancelling a payment request (owner only).
   'POST /v1/issued-documents/{documentId}/cancel',
@@ -714,7 +716,7 @@ const SESSION_OPERATIONS = [
 // MUT-434: connecting an agent is the portal's (cookie) alone; the phone has no consent page.
 const DEVICE_SESSION_OPERATIONS = [...SESSION_OPERATIONS.filter((k) => k !== 'DELETE /v1/sessions/current' && !AGENT_CONSENT_OPERATIONS.includes(k) && !OPERATOR_OPERATIONS.includes(k)), 'DELETE /v1/device-sessions/current'].sort();
 /** Sign-in (MUT-38, MUT-64), the setup-link pair (MUT-235), the public FX snapshot (MUT-287), the Stripe webhook (MUT-360, signed by Stripe) and the Resend webhook (MUT-359, signed by Svix): no session or key. */
-const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POST /v1/account-setup/check', 'POST /v1/account-setup', 'GET /v1/public/fx-rates', 'GET /v1/plans', 'POST /v1/billing/stripe/webhook', 'POST /v1/email/resend/webhook', 'POST /v1/signups', 'POST /v1/account-recovery', 'GET /v1/self-service',
+const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POST /v1/account-setup/check', 'POST /v1/account-setup', 'GET /v1/public/fx-rates', 'GET /v1/plans', 'POST /v1/billing/stripe/webhook', 'POST /v1/email/resend/webhook', 'GET /v1/document-links/{organizationId}/{documentId}/{copyIndex}/{expires}/{signature}', 'POST /v1/signups', 'POST /v1/account-recovery', 'GET /v1/self-service',
   // MUT-115: passkey sign-in and its challenge, public like the password sign-in.
   'POST /v1/passkey-challenges', 'POST /v1/sessions/passkey', 'POST /v1/device-sessions/passkey',
   // MUT-571: the Tax Authority sends the browser back here; it trusts only its signed state.

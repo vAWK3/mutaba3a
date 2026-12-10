@@ -426,6 +426,8 @@ const envSchema = z.object({
   SUPPORT_DESK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1589 (epic MUT-1584): `document_actions` in /v1/me features, so the portal and the phone show the issued document's new page (status line, bottom bar). Off: today's page. */
   DOCUMENT_ACTIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1435 (epic MUT-1400): `document_send` in /v1/me features, and POST /v1/issued-documents/{id}/send answers instead of 404. Off: no send. */
+  DOCUMENT_SEND: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1489 (epic MUT-1402): To review, one list and one count over every intake source (`/v1/review*`), and `review_inbox` in /v1/me features. Off: the routes answer 404 before auth and clients keep today's views. */
   REVIEW_INBOX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**

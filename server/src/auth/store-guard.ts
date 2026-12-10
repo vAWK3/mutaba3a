@@ -634,6 +634,10 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1184: SEND copies and the consent log.
     recordSend: { write: 'issuing' },
     recordConsent: { write: 'issuing' },
+    // MUT-1435: the delivery state of an emailed copy; the provider's webhook writes it on the unguarded store.
+    deliveryOf: { read: 'issuing' },
+    saveDelivery: { write: 'issuing' },
+    applyDeliveryEvent: 'operator',
     latestConsent: { read: 'issuing' },
     consentHistory: { read: 'issuing' },
     copiesOf: { read: 'issuing' },

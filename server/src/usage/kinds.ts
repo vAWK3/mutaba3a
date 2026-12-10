@@ -29,6 +29,8 @@ export const USAGE_KINDS = [
   // MUT-992 (epic MUT-989): a file on an employee's checklist; MUT-994's payslips (reserved here). Metered, never capped.
   'EMPLOYEE_DOCUMENT_UPLOADED',
   'PAYSLIP_UPLOADED',
+  // MUT-1435 (epic MUT-1400): an issued document emailed to a customer. Metered, no cap in v1.
+  'DOCUMENT_SENT_EMAIL',
 ] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
@@ -81,6 +83,7 @@ export const DETAIL_VOCABULARY: Readonly<Record<UsageKind, readonly string[] | n
   EMPLOYEE_DOCUMENT_UPLOADED: ['OWNER', 'ACCOUNTANT', 'LINK'],
   // MUT-994/997: one payslip, or one of a bulk upload.
   PAYSLIP_UPLOADED: ['SINGLE', 'BULK'],
+  DOCUMENT_SENT_EMAIL: null,
 };
 
 /** Throws on a detail outside the kind's vocabulary (a programming error, never a person's input). */
