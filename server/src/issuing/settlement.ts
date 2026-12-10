@@ -2,6 +2,10 @@ import type { IssuedDocumentRecord, ReceivableRecord } from '../repositories/por
 import type { PaymentRequestFacts } from './payment-request.js';
 
 /**
+ * MUT-1641 (ADR-495): Postgres mirrors this file, `deliveryOf` and `paymentRequestFacts` in the view
+ * `issued_document_states`. Change a rule here and replace the view in a new migration in the same commit; the parity
+ * test (`store-prisma-issued-states.test.ts`) fails until they agree.
+ *
  * MUT-664 (D22): how much of an issued document is settled, for the client page's Documents tab. Derived from the
  * Owed it stands on (`paidMinor + creditedMinor`; money with no Owed already settles the oldest open one first,
  * `OLDEST_FIRST`) and the credit notes against it. Pure. A credit note itself has no settlement.
