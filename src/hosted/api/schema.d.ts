@@ -60065,6 +60065,8 @@ export interface components {
              * @enum {string|null}
              */
             automaticOn: "solo" | "business" | "firm" | null;
+            /** @description MUT-1642: false while this server has no Tax Authority connection (the pilot, before MTB3A's software registration): no profile can connect, so the panel offers no connect guide and says automatic numbers are on the way. Additive since 1.363.0-mut1642. */
+            automaticAvailable: boolean;
         } | null;
         /** @description MUT-643: a credit note's facts against its original; null for other types. Since 1.137.0-mut643. */
         CreditNoteFacts: {

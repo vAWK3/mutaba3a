@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Pilot: ₪5,000+ tax invoices take a typed allocation number, with one line that automatic numbers are coming (MUT-1642, epic MUT-566, API 1.363.0-mut1642, contract 2.87.0)
+**Why:** every pilot tester issues tax invoices before MTB3A's Tax Authority registration (MUT-567) and SHAAM production (MUT-638).
+- Server: the preview's `allocation.automaticAvailable` (false while the server has no Tax Authority connection). Route test pins the boundary: ₪4,999.99 no step, ₪5,000.00 asks for the number.
+- Portal: `ManualAllocationPanel` shows `hosted.issue.allocation.automaticSoon` and hides How to connect when `automaticAvailable` is false; the setup's Tax Authority step shows the same line on a 404 `TAX_AUTHORITY_OFF`, with no Connect.
+- Analytics: `allocation_manual_entered`, `allocation_step_abandoned` (portal, ios, android; `doc_type`, `opened_link`).
+- QA: `portal.invoicing.manual-allocation` gains the boundary, the line and the setup step; `portal.guides.guide-over-issue-drawer` now runs with the connection on.
 ## 2026-12-10 — Portal To review, part 2: wide review drawer, Home dot, Invoices redirect, motion (MUT-1630, epic MUT-1402)
 **Why:** MUT-1491's first cut listed and confirmed in place; what was left of MUT-1444's layout A (refined) is the drawer that walks the list, the Home signal, and retiring Income › Invoices. All behind `review_inbox`.
 - `ReviewDrawer.tsx` (URL key `?item=<id>`; `review` is the shell's own key): wide (1040) beside the original for a receipt, narrow for the rest; ‹ "i of n" › and J/K walk the list in the page's order, Enter confirms a clean item and the drawer moves to the next (the previous at the end); a route strip answers Kind (receipts), Income or Expense, and Profile through `POST /v1/review/{id}/route`, and the drawer follows the item to its new record. Pure walk in `data/reviewRows.ts` (`walkTo`, `placeInWalk`, `afterConfirm`). Statements keep their own page; invoice copies open the invoice review as before.

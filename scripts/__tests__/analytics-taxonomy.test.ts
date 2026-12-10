@@ -194,6 +194,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.85.0': '6518c3e304ee66ca0c91f346f8b249852b194c6e3bfe6693714955586f903555',
   // MUT-1622 (epic MUT-1400): customer_saved, send_after_issue_opened, send_after_issue_closed gain the phone (ios, android). 2.85.0 is MUT-1554's.
   '2.86.0': '63928492ff2a3d5775b2cec56f92dbd63e6ad5b2cb8b0fef6bf9bbcb4c1872bc',
+  '2.87.0': '986a1cbc59b381e628e3481c4e1dfd19a11f2ff3a144367793fa714ddf361b82',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -410,6 +411,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       review_undo: ['portal', 'ios', 'android'],
       // MUT-1421: a person corrected a To-review receipt's document kind.
       receipt_kind_corrected: ['portal'],
+      allocation_manual_entered: ['portal', 'ios', 'android'],
+      allocation_step_abandoned: ['portal', 'ios', 'android'],
       issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
       business_details_answered: ['portal', 'ios', 'android'],
       payment_account_print_mark_moved: ['portal', 'ios', 'android'],

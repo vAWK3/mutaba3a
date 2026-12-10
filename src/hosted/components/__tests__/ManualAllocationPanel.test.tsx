@@ -11,7 +11,7 @@ vi.mock('../../../lib/utils', async (importOriginal) => ({ ...(await importOrigi
 /** MUT-711 (AC1): the manual allocation panel — the Tax Authority's details with Copy, the link, the input, a way out. */
 afterEach(() => localStorage.clear());
 
-const ALLOCATION: ManualAllocation = { mode: 'MANUAL', nextNumber: 14, documentDate: '2026-11-22', net: '6000.00', customerTaxId: '516123452', requestUrl: 'https://example.test/allocation', automaticOn: null };
+const ALLOCATION: ManualAllocation = { mode: 'MANUAL', nextNumber: 14, documentDate: '2026-11-22', net: '6000.00', customerTaxId: '516123452', requestUrl: 'https://example.test/allocation', automaticOn: null, automaticAvailable: true };
 
 function renderPanel(props: Partial<Parameters<typeof ManualAllocationPanel>[0]> = {}, language: 'en' | 'ar' = 'en') {
   localStorage.setItem(PORTAL_LANGUAGE_KEY, language);
@@ -82,5 +82,35 @@ describe('ManualAllocationPanel guide (MUT-679)', () => {
   it('offers nothing on Starter, where the plan is why the number is manual', () => {
     renderPanel({ allocation: { ...ALLOCATION, automaticOn: 'solo' } });
     expect(screen.queryByRole('button', { name: 'How to connect' })).toBeNull();
+  });
+});
+
+describe('ManualAllocationPanel in the pilot (MUT-1642)', () => {
+  const PILOT: ManualAllocation = { ...ALLOCATION, automaticAvailable: false };
+
+  it('says automatic numbers are coming, offers no connect guide, keeps the request link', () => {
+    renderPanel({ allocation: PILOT });
+    expect(screen.getByTestId('issue-allocation-automatic-soon')).toHaveTextContent('Allocation numbers will come automatically soon');
+    expect(screen.queryByRole('button', { name: 'How to connect' })).toBeNull();
+    expect(screen.getByRole('link', { name: /Open the Tax Authority's allocation page/ })).toHaveAttribute('href', 'https://example.test/allocation');
+  });
+
+  it('reads in Arabic', () => {
+    renderPanel({ allocation: PILOT }, 'ar');
+    expect(screen.getByTestId('issue-allocation-automatic-soon')).toHaveTextContent('ستصلك أرقام التخصيص تلقائيًا قريبًا');
+  });
+
+  it('tells the drawer when the request link is opened', async () => {
+    const onOpenLink = vi.fn();
+    renderPanel({ allocation: PILOT, onOpenLink });
+    const link = screen.getByRole('link', { name: /Open the Tax Authority's allocation page/ });
+    link.addEventListener('click', (e) => e.preventDefault());
+    await userEvent.setup().click(link);
+    expect(onOpenLink).toHaveBeenCalled();
+  });
+
+  it('says nothing about it once the connection exists on the server', () => {
+    renderPanel();
+    expect(screen.queryByTestId('issue-allocation-automatic-soon')).toBeNull();
   });
 });

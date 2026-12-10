@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.362.0-mut1641
+  version: 1.363.0-mut1642
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -16219,6 +16219,9 @@ components:
             - firm
             - null
           description: "MUT-736 (ADR-282): MANUAL because the payer’s plan has no Tax Authority connection; the plan on which numbers come automatically. Null otherwise. Additive since 1.143.0-mut736."
+        automaticAvailable:
+          type: boolean
+          description: "MUT-1642: false while this server has no Tax Authority connection (the pilot, before MTB3A's software registration): no profile can connect, so the panel offers no connect guide and says automatic numbers are on the way. Additive since 1.363.0-mut1642."
       required:
         - mode
         - nextNumber
@@ -16227,6 +16230,7 @@ components:
         - customerTaxId
         - requestUrl
         - automaticOn
+        - automaticAvailable
       description: "MUT-711: null when the document needs no allocation number. Since 1.133.0-mut711."
     CreditNoteFacts:
       type: object

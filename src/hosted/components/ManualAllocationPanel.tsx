@@ -21,6 +21,8 @@ function allocationDate(isoDate: string): string {
  * server refuses the issue if another document takes it first. Digits read left to right in either language (ADR-101).
  * MUT-736 (ADR-282): on Starter the panel is the same (Basel, 2026-11-26: no explanatory hint lines; `automaticOn` is
  * on the wire for a future design, unused here).
+ * MUT-1642: while this server has no Tax Authority connection (the pilot), no connect guide, and one line that
+ * automatic numbers are on the way.
  */
 export function ManualAllocationPanel(props: {
   allocation: ManualAllocation;
@@ -29,6 +31,8 @@ export function ManualAllocationPanel(props: {
   invalid: boolean;
   inputId: string;
   onChangeAmount: () => void;
+  /** MUT-1642: the request link was opened (for the abandonment event). */
+  onOpenLink?: () => void;
 }) {
   const { t, language } = useLanguage();
   const [copied, setCopied] = useState<string | null>(null);
@@ -65,12 +69,18 @@ export function ManualAllocationPanel(props: {
         <Button type="button" variant="secondary" size="sm" onClick={() => void copy('all', all)} data-testid="issue-allocation-copy-all">
           {t('hosted.issue.allocation.copyAll')}
         </Button>
-        <a className="hp-link" href={allocation.requestUrl} target="_blank" rel="noopener noreferrer" data-testid="issue-allocation-link">
+        <a className="hp-link" href={allocation.requestUrl} target="_blank" rel="noopener noreferrer" onClick={props.onOpenLink} data-testid="issue-allocation-link">
           {t('hosted.issue.allocation.open')} <span className="sr-only">{t('common.opensInNewTab')}</span>
         </a>
         {/* MUT-679: only where the person can connect; on Starter the plan is why the number is manual */}
-        {allocation.automaticOn === null && <GuideButton guide="tax-authority" label={t('hosted.invoicing.taxAuthority.guide')} />}
+        {/* MUT-1642: not while nobody can connect yet (the pilot) */}
+        {allocation.automaticOn === null && allocation.automaticAvailable && <GuideButton guide="tax-authority" label={t('hosted.invoicing.taxAuthority.guide')} />}
       </div>
+      {!allocation.automaticAvailable && (
+        <p className="form-hint" data-testid="issue-allocation-automatic-soon">
+          {t('hosted.issue.allocation.automaticSoon')}
+        </p>
+      )}
       <p className="form-hint" role="status" aria-live="polite">
         {copied === 'failed' ? t('hosted.copyField.failed') : copied ? t('hosted.copyField.copied') : ''}
       </p>
