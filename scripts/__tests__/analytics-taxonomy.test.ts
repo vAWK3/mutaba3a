@@ -176,8 +176,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.74.0': '2d19a3b3ebe408f8abee762bb85c7244b2aa32a8d62e7a65bbdb6e76ed092b5a',
   // MUT-1421: receipt_kind_corrected (portal): from, to.
   '2.75.0': 'f1c5d74f27aea7e211ccb0e1867336c88b11e77636731dca4eb709d83f77c3b3',
-  // MUT-1422: books_check_fix_opened and its twin gain the rules r10-r13.
-  '2.76.0': '629f268b5ae3614964a1a3a61193d277b354f2ad3cddbc60a8a4e5ba7071f547',
+  // MUT-1422: books_check_fix_opened and its twin gain the rules r10-r13 (2.76.0 is MUT-1443's).
+  '2.77.0': '8e42b7da5b453eb00a51d78393869e1dd5a90dd9da55252e0da72edd447a7264',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
