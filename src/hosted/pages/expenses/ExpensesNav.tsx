@@ -8,6 +8,7 @@ import { useStatementsAvailability } from '../../data/bankStatementQueries';
 import { usePendingExpenses } from '../../data/approvalQueries';
 import { pickShellOverlay, type ExpenseView } from '../../data/filters';
 import { approvalTabVisible, mayApproveExpenses } from '../../data/roleAccess';
+import { useReviewCounts, useReviewInbox } from '../../data/reviewQueries';
 import { useProfile } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { expenseViewChips } from './expensesViews';
@@ -28,7 +29,10 @@ export function ExpensesNav({ active, layout }: { active: ExpenseView | null; la
   const showApproval = !local && approvalTabVisible(profile, pending);
   const booksCheck = useBooksCheckEnabled(profile);
   const booksCheckCount = useBooksCheckCount(profile.id, booksCheck) ?? 0;
+  const reviewOn = useReviewInbox();
+  const reviewCount = useReviewCounts(profile.id, reviewOn).data?.total ?? 0;
   const tabs = [
+    ...(reviewOn ? [{ to: `/p/${profile.id}/review`, label: reviewCount > 0 ? t('hosted.review.tabCount', { count: reviewCount }) : t('hosted.review.tab') }] : []),
     ...(booksCheck ? [{ to: `/p/${profile.id}/check`, label: booksCheckCount > 0 ? t('hosted.booksCheck.tabCount', { n: booksCheckCount }) : t('hosted.booksCheck.tab'), icon: <BooksCheckIcon size={16} /> }] : []),
     ...(statements.availability === 'on' ? [{ to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.tab') }] : []),
     ...(showApproval ? [{ to: `/p/${profile.id}/expenses/approve`, label: pending ? t('hosted.approval.tabCount', { count: pending }) : t('hosted.approval.tab') }] : []),

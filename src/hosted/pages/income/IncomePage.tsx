@@ -18,6 +18,7 @@ import { PaymentsList } from '../views/PaymentsList';
 import { ReceivablesList } from '../views/ReceivablesList';
 import { incomeViewAvailable, useIncomeViewFacts } from '../views/incomeViews';
 import { PageHeader } from '../views/shared';
+import { ReviewLine } from '../review/ReviewLine';
 import { IncomeViewSwitch } from './IncomeViewSwitch';
 import { OwedStrip } from './OwedStrip';
 
@@ -74,6 +75,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
         </span>
       </PageHeader>
       <IncomeViewSwitch active={view} />
+      <ReviewLine profileId={profile.id} />
       {waitsForSetup ? (
         <Skeleton />
       ) : view === 'owed' ? (

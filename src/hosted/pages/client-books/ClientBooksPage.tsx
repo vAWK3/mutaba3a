@@ -41,6 +41,9 @@ import { useTp } from '../../../lib/i18n/plural';
 import { allVatConfirmed, FILING_FILTERS, filingCounts, lastFiledWords, matchesFiling, matchesVatFilter, vatDueWords, vatFilterCounts, vatPeriodWords, VAT_FILTERS, type ClientVat, type FilingFilter, type VatFilter } from './vatPeriodRules';
 import { buildDeskRows, edgeOf, filterCounts, matchDeskRow, matchesDeskFilter, nextActionOf, pillOf, sortByUrgency, type DeskFilter, type DeskRow, type Pill } from './deskRules';
 import { ClientContactDrawer } from './ClientContactDrawer';
+import { ClientDrawer } from './ClientDrawer';
+import { ClientNumbersRow, NumberRangesDrawer } from './ClientNumbers';
+import { changedByClientOf, registrationOf, sortRows, type DeskSort } from './clientIdentityRules';
 import { DeskList } from './DeskList';
 import { CountCell, Lit, MatchHint } from './DeskCells';
 import { fullIdQuery, matchedFieldEvent, matchedValue, type MatchField } from './clientSearch';
@@ -114,6 +117,7 @@ export function ClientBooksPage() {
   const closeDrawers = () => goTo({}, true);
   const customerRow = search.customer ? rows.find((row) => row.customer?.userId === search.customer) : undefined;
   const vatRow = search.vat ? rows.find((row) => row.client?.profileId === search.vat) : undefined;
+  const clientRow = identityOn && search.client ? rows.find((row) => row.client?.profileId === search.client && row.state !== 'ended' && !needsPlan(row.client)) : undefined;
   const contactRow = search.contact ? rows.find((row) => row.client?.profileId === search.contact && row.state !== 'ended') : undefined;
   // MUT-583 (design A): a partner gets Clients | Partner tabs; `?view=partner` keeps the tab through back, refresh and
   // deep links. Anyone else (or the program off) has no tab, and `?view=partner` falls back to Clients.
@@ -148,6 +152,7 @@ export function ClientBooksPage() {
           setNow(Date.now());
         }}
       />
+      {identityOn && rows.length > 0 && <ClientNumbersRow onEdit={() => goTo({ ranges: true })} />}
       {approved && rows.length > 0 && <DeskChips rows={rows} filter={filter} onFilter={setFilter} />}
       {filingChips && vatItems && <FilingChips items={vatItems} filter={filing} onFilter={setFiling} />}
       {vatChips && vatItems && <VatChips items={vatItems} filter={vatFilter} onFilter={setVatFilter} />}
@@ -182,6 +187,8 @@ export function ClientBooksPage() {
             isPhone={isPhone}
             now={today}
             onContact={(row) => goTo({ contact: row.client!.profileId })}
+            identity={identityOn}
+            onClient={(row) => goTo({ client: row.client!.profileId })}
             onVat={(row) => goTo({ vat: row.client!.profileId })}
             onSubscribe={() => setSubscribing(true)}
             onOpen={(row, pane) => goTo({ customer: row.customer!.userId, ...(pane ? { pane } : {}) })}
@@ -190,6 +197,8 @@ export function ClientBooksPage() {
       </QueryView>
       {search.newCustomer && approved && <AddCustomerDrawer onClose={closeDrawers} />}
       {vatRow?.client && vatBy?.has(vatRow.client.profileId) && <VatPeriodDrawer profileId={vatRow.client.profileId} name={vatRow.name} item={vatBy?.get(vatRow.client.profileId)} onClose={closeDrawers} />}
+      {clientRow?.client && <ClientDrawer key={clientRow.key} row={clientRow} onClose={closeDrawers} />}
+      {identityOn && search.ranges && <NumberRangesDrawer onClose={closeDrawers} />}
       {contactRow?.client && <ClientContactDrawer key={contactRow.key} row={contactRow} onClose={closeDrawers} />}
       {customerRow?.customer && <CustomerDrawer key={customerRow.key} row={customerRow} pane={search.pane} onClose={closeDrawers} onPane={(pane) => goTo({ customer: search.customer!, ...(pane ? { pane } : {}) }, true)} />}
     </>
@@ -206,6 +215,11 @@ export function ClientBooksPage() {
         {!partnerView && messagesOn && (
           <Button type="button" variant={messagesView ? 'primary' : 'secondary'} onClick={() => goTo({ ...(messagesView ? { view: 'messages' as const, tab: search.tab ?? 'sent' } : {}), send: true })} data-testid="send-message-button">
             {t('hosted.msg.send.cta')}
+          </Button>
+        )}
+        {!partnerView && !messagesView && identityOn && rows.length > 0 && (
+          <Button type="button" variant="secondary" onClick={() => goTo({ ranges: true })} data-testid="client-numbers-open">
+            {t('hosted.desk.identity.ranges.title')}
           </Button>
         )}
         {!partnerView && !messagesView && addButton}
@@ -329,9 +343,27 @@ function FilingChips({ items, filter, onFilter }: { items: readonly ClientVat[];
   );
 }
 
+/** MUT-1412: a sortable column header (a tap sorts, a second tap returns to the desk's own order). */
+function SortHeader({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className="hp-sort-header press" aria-pressed={active} onClick={onClick}>
+      {label}
+      {active && <span aria-hidden="true"> ↑</span>}
+    </button>
+  );
+}
+
+/** MUT-1412: a dot beside a registration value the client changed since the accountant last opened them (a label for tooltip and screen readers). */
+function ChangedDot({ label }: { label: string }) {
+  return <span className="hp-changed-dot" role="img" aria-label={label} title={label} />;
+}
+
 const needsPlan = (row: AccountantClientWithStats | null) => (row as ClientRowWithPlan | null)?.needsPlan === true;
 
 interface TableProps {
+  /** MUT-1412: CLIENT_IDENTITY is on: the No., Type, ID and Withholding columns and the client drawer. */
+  identity: boolean;
+  onClient: (row: DeskRow) => void;
   items: DeskRow[];
   query: string;
   filter: DeskFilter;
@@ -363,9 +395,11 @@ function hintOf(row: DeskRow, field: MatchField | undefined): string | null {
   return matchedValue(row.client, field);
 }
 
-function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPhone, now, onContact, onVat, onSubscribe, onOpen }: TableProps) {
+function ClientBooksTable({ identity, onClient, items, query, filter, vatBy, vatFilter, filing, isPhone, now, onContact, onVat, onSubscribe, onOpen }: TableProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
+  // MUT-1412: the table sorts by No. or Client name on a tap of the header; a second tap returns to the desk's own order.
+  const [sort, setSort] = useState<DeskSort>('urgency');
   // MUT-1408: a full ID number no loaded row holds goes to the server's digest lookup (asked once, online only).
   const online = useOnline();
   const idQuery = fullIdQuery(query);
@@ -388,8 +422,8 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
         (vatFilter === 'all' || matchesVatFilter(row.client ? vatBy?.get(row.client.profileId) : undefined, vatFilter)) &&
         (filing === 'all' || matchesFiling(row.client ? vatBy?.get(row.client.profileId) : undefined, filing)),
     );
-    return sortByUrgency(shown, vatBy, now);
-  }, [items, matchOf, filter, vatBy, vatFilter, filing, now]);
+    return sort === 'urgency' ? sortByUrgency(shown, vatBy, now) : sortRows(shown, sort);
+  }, [items, matchOf, filter, vatBy, vatFilter, filing, now, sort]);
   const searched = query.trim() !== '';
   const lookingUp = idQuery !== null && !localHit && online && lookup.isFetching;
   const idOffline = idQuery !== null && !localHit && !online;
@@ -418,7 +452,7 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
     () => [
       {
         key: 'customer',
-        header: t('hosted.desk.cols.client'),
+        header: identity ? <SortHeader label={t('hosted.desk.cols.client')} active={sort === 'name'} onClick={() => setSort(sort === 'name' ? 'urgency' : 'name')} /> : t('hosted.desk.cols.client'),
         cell: (row) => (
           <>
             {row.client && row.state !== 'ended' && !needsPlan(row.client) ? (
@@ -455,11 +489,68 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
                 <ViaLinkBadge show />
               </div>
             )}
+            {identity && row.client && row.state !== 'ended' && !needsPlan(row.client) && (
+              <button type="button" className="hp-link-button press" onClick={() => onClient(row)} aria-label={t('hosted.desk.identity.openAria', { profile: row.name })} data-testid="client-open-drawer">
+                {t('hosted.desk.identity.details')}
+              </button>
+            )}
             {needsPlan(row.client) && row.state !== 'ended' && <div className="hp-ended-note">{t('hosted.clientBooks.needsPlan')}</div>}
             {(row.client?.overdueBills ?? 0) > 0 && row.state !== 'ended' && <div className="hp-desk-cant">{tp('hosted.desk.overdueBills', row.client!.overdueBills!)}</div>}
           </>
         ),
       },
+      ...(identity
+        ? ([
+            {
+              key: 'number',
+              header: <SortHeader label={t('hosted.desk.identity.cols.no')} active={sort === 'number'} onClick={() => setSort(sort === 'number' ? 'urgency' : 'number')} />,
+              cell: (row) => {
+                const n = row.client && row.state !== 'ended' && !needsPlan(row.client) ? row.client.clientNumber : null;
+                return n != null ? <bdi dir="ltr" className="hp-number">{n}</bdi> : <span className="hp-muted">—</span>;
+              },
+            },
+            {
+              key: 'type',
+              header: t('hosted.desk.identity.cols.type'),
+              cell: (row) => {
+                const identityOf = row.client && row.state !== 'ended' && !needsPlan(row.client) ? row.client.identity : null;
+                const dot = changedByClientOf(row.client).has('businessType');
+                return (
+                  <>
+                    {identityOf?.businessType ? t(`hosted.taxIdentity.types.${identityOf.businessType}`) : <span className="hp-muted">—</span>}
+                    {dot && <ChangedDot label={t('hosted.desk.identity.changedByClient')} />}
+                  </>
+                );
+              },
+            },
+            {
+              key: 'registration',
+              header: t('hosted.desk.identity.cols.reg'),
+              cell: (row) => {
+                const { value, field } = row.client && row.state !== 'ended' && !needsPlan(row.client) ? registrationOf(row.client) : { value: null, field: null };
+                return (
+                  <>
+                    {value ? <bdi dir="ltr" className="hp-number">{value}</bdi> : <span className="hp-muted">—</span>}
+                    {field && changedByClientOf(row.client).has(field) && <ChangedDot label={t('hosted.desk.identity.changedByClient')} />}
+                  </>
+                );
+              },
+            },
+            {
+              key: 'withholding',
+              header: t('hosted.desk.identity.cols.wh'),
+              cell: (row) => {
+                const value = row.client && row.state !== 'ended' && !needsPlan(row.client) ? (row.client.identity?.withholdingFileNumber ?? null) : null;
+                return (
+                  <>
+                    {value ? <bdi dir="ltr" className="hp-number">{value}</bdi> : <span className="hp-muted">—</span>}
+                    {changedByClientOf(row.client).has('withholdingFileNumber') && <ChangedDot label={t('hosted.desk.identity.changedByClient')} />}
+                  </>
+                );
+              },
+            },
+          ] satisfies Column<DeskRow>[])
+        : []),
       {
         key: 'contact',
         header: t('hosted.desk.cols.contact'),
@@ -604,7 +695,7 @@ function ClientBooksTable({ items, query, filter, vatBy, vatFilter, filing, isPh
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tp` follows `t`; `itemOf` closes over `vatBy`
-    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips, matchOf, searched],
+    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips, matchOf, searched, identity, onClient, sort],
   );
   if (rows.length === 0) return <p className="hp-muted" role="status">{lookingUp ? t('hosted.desk.lookingUp') : idOffline ? t('hosted.taxIdentity.offline') : query.trim() ? t('hosted.clientBooks.searchEmpty', { query: query.trim() }) : t('hosted.desk.noMatch')}</p>;
   if (isPhone) return <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} payslips={payslips} hints={new Map(rows.map((row) => [row.key, searched ? hintOf(row, matchOf.get(row.key)) : null]))} />;

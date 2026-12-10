@@ -1,0 +1,65 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, type ReviewItem } from '../api/client';
+import { useMeOrNull, profileKey } from '../session/me';
+import { useIsLocalMode } from '../session/mode';
+import { directionOfView, type ReviewView } from './reviewRows';
+import { useCursorList } from './queries';
+
+/**
+ * MUT-1491 (epic MUT-1402): To review's reads and writes. The flag is the server's (`review_inbox` in /v1/me features);
+ * signed out nothing is asked. A write moves rows between the receipts library, the invoice inbox, the books and the
+ * unsorted entries, so each refreshes the profile's reads.
+ */
+
+const STALE_MS = 15_000;
+const PAGE_LIMIT = 50;
+
+export const reviewKey = (profileId: string, ...rest: unknown[]) => profileKey(profileId, 'review', ...rest);
+
+/** Whether this person has To review: signed in, on a server with `review_inbox`. */
+export function useReviewInbox(): boolean {
+  const me = useMeOrNull();
+  const local = useIsLocalMode();
+  return !local && me?.user.features.includes('review_inbox') === true;
+}
+
+export function useReview(profileId: string, view: ReviewView, enabled = true) {
+  const direction = directionOfView(view);
+  return useCursorList<ReviewItem>(reviewKey(profileId, 'list', view), (cursor) => api.review(profileId, { limit: PAGE_LIMIT, ...(direction ? { direction } : {}), ...(cursor ? { cursor } : {}) }), undefined, enabled);
+}
+
+export function useReviewCounts(profileId: string, enabled: boolean) {
+  return useQuery({ queryKey: reviewKey(profileId, 'counts'), queryFn: ({ signal }) => api.reviewCounts(profileId, signal), enabled, staleTime: STALE_MS });
+}
+
+/** After a write: this list and count, and everything the moved records show up in. */
+function useRefresh(profileId: string) {
+  const queryClient = useQueryClient();
+  return () => void queryClient.invalidateQueries({ queryKey: profileKey(profileId) });
+}
+
+const newKey = () => crypto.randomUUID();
+
+export function useRouteItem(profileId: string) {
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: ({ item, direction }: { item: ReviewItem; direction: 'IN' | 'OUT' }) => api.reviewRoute(profileId, item.id, item.version, { direction }, newKey()),
+    onSettled: refresh,
+  });
+}
+
+export function useConfirmItems(profileId: string) {
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: (items: ReviewItem[]) => api.reviewConfirm(profileId, items.map((i) => ({ id: i.id, version: i.version })), newKey()),
+    onSettled: refresh,
+  });
+}
+
+export function useFileEntry(profileId: string) {
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: (item: ReviewItem) => api.fileInboxEntry(profileId, item.opens.id, item.direction === 'IN' ? 'IN' : 'OUT', newKey()),
+    onSettled: refresh,
+  });
+}

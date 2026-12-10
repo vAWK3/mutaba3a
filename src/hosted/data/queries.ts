@@ -83,9 +83,10 @@ export function useProjectDirectory(profileId: string, customerId?: string) {
 /** MUT-56: how often a list looks again while a file is still being checked for malware. */
 export const SCAN_POLL_MS = 10_000;
 
-export function useCursorList<T>(key: readonly unknown[], load: (cursor: string | undefined) => Promise<Page<T>>, pollWhile?: (item: T) => boolean) {
+export function useCursorList<T>(key: readonly unknown[], load: (cursor: string | undefined) => Promise<Page<T>>, pollWhile?: (item: T) => boolean, enabled = true) {
   return useInfiniteQuery({
     queryKey: key,
+    enabled,
     queryFn: ({ pageParam }) => load(pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,

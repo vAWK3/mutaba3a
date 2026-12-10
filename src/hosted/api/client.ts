@@ -209,6 +209,10 @@ export type ItemStatus = Schemas['ItemStatus'];
 export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
 /** MUT-309 (ADR-360): a firm's vendor bills, their payments and what it owes. */
 export type Bill = Schemas['Bill'];
+/** MUT-1491: a To review row (MUT-1489). */
+export type ReviewItem = Schemas['ReviewItem'];
+export type ReviewCounts = Schemas['ReviewCounts'];
+export type ReviewConfirmResult = Schemas['ReviewConfirmResult'];
 export type BillDetail = Schemas['BillDetail'];
 export type BillPayment = Schemas['BillPayment'];
 export type PaymentAccount = Schemas['PaymentAccount'];
@@ -341,6 +345,13 @@ export type CreateProfileRequest = Schemas['CreateProfileRequest'];
 /** MUT-1409 (epic MUT-1400, ADR-474): a business profile's tax identity, through the owner's door. */
 export type TaxIdentity = Schemas['TaxIdentity'];
 export type UpdateTaxIdentityRequest = Schemas['UpdateTaxIdentityRequest'];
+/** MUT-1412: the accountant's door to a client's identity, the client record (number, notes) and the numbering ranges. */
+export type ClientTaxIdentity = Schemas['ClientTaxIdentity'];
+export type ClientRecord = Schemas['ClientRecord'];
+export type UpdateClientRecordRequest = Schemas['UpdateClientRecordRequest'];
+export type ClientNumbering = Schemas['ClientNumbering'];
+export type UpdateClientNumberingRequest = Schemas['UpdateClientNumberingRequest'];
+export type ClientNumberProposal = Schemas['ClientNumberProposal'];
 export type BusinessType = NonNullable<Schemas['BusinessType']>;
 export type IncomeTaxTrack = Schemas['IncomeTaxTrack'];
 export type ProfileActivity = Schemas['ProfileActivity'];
@@ -1510,6 +1521,16 @@ export const api = {
   deleteStatement: (profileId: string, readId: string) => request<void>('DELETE', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
   needsReceipt: (profileId: string, cursor?: string, filter: { vendorId?: string; from?: string; to?: string } = {}) =>
     request<NeedsReceiptPage>('GET', '/v1/expenses/needs-receipt', { profileId, query: { limit: 100, ...filter, ...(cursor ? { cursor } : {}) } }),
+  // To review (MUT-1489/1490/1491, epic MUT-1402): one list and one count over every intake source, in and out.
+  review: (profileId: string, query: Query<'/v1/review'> = {}, signal?: AbortSignal) => request<Get<'/v1/review'>>('GET', '/v1/review', { profileId, query, signal }),
+  reviewCounts: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/review/counts'>>('GET', '/v1/review/counts', { profileId, signal }),
+  reviewRoute: (profileId: string, itemId: string, version: number, body: Schemas['ReviewRouteRequest'], idempotencyKey: string) =>
+    request<Schemas['ReviewItem']>('POST', `/v1/review/${encodeURIComponent(itemId)}/route`, { profileId, body, idempotencyKey, ifMatchVersion: String(version) }),
+  reviewConfirm: (profileId: string, items: Array<{ id: string; version: number }>, idempotencyKey: string) =>
+    request<Schemas['ReviewConfirmResponse']>('POST', '/v1/review/confirm', { profileId, body: { items }, idempotencyKey }),
+  /** An unsorted entry (ADR-048) filed on this profile: money out, or money in as Received. The entry's amount, day and note travel. */
+  fileInboxEntry: (profileId: string, entryId: string, direction: 'IN' | 'OUT', idempotencyKey: string) =>
+    request<unknown>('POST', `/v1/inbox/${encodeURIComponent(entryId)}/${direction === 'OUT' ? 'file-as-expense' : 'file-as-income'}`, { profileId, body: direction === 'OUT' ? {} : { kind: 'received' }, idempotencyKey }),
   /** MUT-1486: the VAT period the profile files for now (null: none), for the Date filter's VAT period preset. */
   expenseVatPeriod: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/expenses/vat-period'>>('GET', '/v1/expenses/vat-period', { profileId, signal }),
   setReceiptWaived: (profileId: string, expenseId: string, waived: boolean) =>
@@ -1656,6 +1677,17 @@ export const api = {
   clientBooks: (signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal }),
   // MUT-1408: the readable clients whose profile holds this full ID number (8 or 9 digits; a digest match on the server, 30 a minute).
   clientBooksWithId: (idNumber: string, signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal, query: { idNumber } }),
+  // MUT-1412 (server MUT-1407, MUT-1410): a client's identity through the accountant's door, the client number and notes, the ranges.
+  clientTaxIdentity: (profileId: string, signal?: AbortSignal) => request<ClientTaxIdentity>('GET', `/v1/clients/${encodeURIComponent(profileId)}/tax-identity`, { signal }),
+  updateClientTaxIdentity: (profileId: string, body: UpdateTaxIdentityRequest, version: number) =>
+    request<ClientTaxIdentity>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/tax-identity`, { body, ...(version > 0 ? { ifMatchVersion: String(version) } : {}) }),
+  clientIdNumber: (profileId: string) => request<Schemas['TaxIdentityIdNumber']>('GET', `/v1/clients/${encodeURIComponent(profileId)}/tax-identity/id-number`),
+  clientIdentitySeen: (profileId: string) => request<void>('POST', `/v1/clients/${encodeURIComponent(profileId)}/tax-identity/seen`, { body: {} }),
+  nextClientNumber: (profileId: string) => request<ClientNumberProposal>('GET', `/v1/clients/${encodeURIComponent(profileId)}/next-number`),
+  setClientRecord: (profileId: string, body: UpdateClientRecordRequest, version: number) =>
+    request<ClientRecord>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/record`, { body, ...(version > 0 ? { ifMatchVersion: String(version) } : {}) }),
+  clientNumbering: (signal?: AbortSignal) => request<ClientNumbering>('GET', '/v1/clients/numbering', { signal }),
+  setClientNumbering: (body: UpdateClientNumberingRequest) => request<ClientNumbering>('PUT', '/v1/clients/numbering', { body }),
   removeClientBook: (profileId: string) => request<void>('DELETE', `/v1/clients/${encodeURIComponent(profileId)}`),
   // MUT-762 (desk v2): the accountant's own phone note for a client, and the person's own phone. Both answer 422 VALIDATION_FAILED for a bad number.
   setClientContactPhone: (profileId: string, contactPhone: string | null) =>
