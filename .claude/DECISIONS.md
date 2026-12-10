@@ -5322,6 +5322,7 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 - `sessionLifetime(kind, settings)` in `server/src/auth/sessions.ts` is the one place a session kind's idle/absolute lifetime is computed (sign-in routes and the change).
 - A change whose answer is lost leaves the phone on a revoked token: its next request signs it out, and the person signs in with the new password (copy says so). No server-side grace for the old token, by design.
 
+**Amendment (MUT-832, 2026-12-10, Basel):** D1/D2's opt-in is gone. A device session always rotates its token on a password change (200 `{ token }`); `rotateToken` stays in the schema, ignored. This is safe only once the phone's minimum-build floor is at or above the first rotating build (TD-251), so raising the production iOS and Android floors is a release step (`docs/operations/before-release.md`, with ALLOW_MIN_BUILD_CHANGE per MUT-850); until it is done, a phone older than MUT-262 that changes its password is signed out and signs in again.
 
 ## ADR-196: Per-User Feature Flags Are Operator Grants in Their Own Table, Read Fresh on Every Request (MUT-433, epic MUT-432)
 

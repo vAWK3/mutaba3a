@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — A device session always rotates its token on a password change (MUT-832, TD-251, ADR-194 amendment, epic MUT-1372, API 1.369.0-mut832)
+**Why:** rotation was opt-in (`rotateToken: true`), so a build older than MUT-262 kept its token after a password change. Basel 2026-12-10: drop the opt-in; the floor is raised at the release.
+- `POST /v1/me/password`: every session rotates; a device session gets 200 `{ token }`. `rotateToken` stays in the schema, deprecated and ignored (no phone build is refused for sending it). OpenAPI text and ADR-194 updated.
+- Release step (not done here, no prod config touched): `docs/operations/before-release.md`, raise `ios_min_build` and `android_min_build` to the new phone build with `ALLOW_MIN_BUILD_CHANGE` (MUT-850). The floors are 27 today.
+- Tests: `routes-sessions.test.ts` (a device without `rotateToken` now rotates).
 ## 2026-12-10 — Bulk send: many documents through the one send action (MUT-1636 part 1, epic MUT-1585, API 1.366.0-mut1636)
 **Why:** the documents list's "Send {n}" (MUT-1595, MUT-1637) needs one request, a dry run for its confirmation dialog, and no second send path.
 - `POST /v1/issued-documents/send-batch` (flag DOCUMENT_SEND, `issuing:write`; accountants 403): `ids` (1 to 50) or the list's `filter` (over 50 matches is 422 `TOO_MANY {count, max}`). Each document goes through `sendIssuedDocument` to the customer's email on record (never from the request); bulk never records consent. Skipped, not errors: NO_EMAIL, NO_CONSENT, CANCELLED, NOT_FOUND, RATE_LIMITED (sends what fits, `retryAt`), FAILED. Sent-before documents are sent again. At most 4 run at once. Audit `issued_document.batch_sent {count, skipped}`; each send writes its own `issued_document.sent`.

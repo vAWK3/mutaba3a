@@ -40,6 +40,11 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
       from the start date, agree the assistant's sweep days (Tue/Thu proposed). The internal pilot offer now says one working
       day; the terms and the privacy policy still say 2 working days and change only on his word (a new terms version is a
       re-accept). After ten log rows, share the sheet in MUT-1238.
+- [ ] **MUT-832 (TD-251, ADR-194 amendment): a device session always rotates its token on a password change. At the release that ships it, raise the production phone floors first.**
+      Set `ios_min_build` and `android_min_build` in `production.tfvars` to the new phone release's build (known only at release;
+      today they are 27, set for MUT-850), and run `make release server` with `ALLOW_MIN_BUILD_CHANGE=IOS_MIN_BUILD,ANDROID_MIN_BUILD`
+      (MUT-850's guard). Until the floor is at or above the first build that reads the 200 `{ token }` (MUT-262), a phone below it
+      that changes its password is signed out once and signs in again. Undo: DEPLOYMENT.md "Undo a bad floor". No migration.
 - [ ] **MUT-1642 (API 1.363.0-mut1642, contract 2.87.0), pilot: keep `TAX_AUTHORITY_ENV` unset on the production API**
       until the software registration (MUT-567) and SHAAM production (MUT-638) are done. Unset = every ₪5,000+ tax invoice
       takes a typed allocation number, the setup's Tax Authority step offers no Connect, and the issue panel says automatic
