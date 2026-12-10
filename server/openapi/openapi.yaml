@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.352.0-mut1243
+  version: 1.353.0-mut1621
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -699,6 +699,8 @@ components:
         customersPayByTransfer:
           type: boolean
           nullable: true
+        offerSendAfterIssue:
+          type: boolean
         taxIdentityState:
           $ref: "#/components/schemas/TaxIdentityState"
         billing:
@@ -9872,6 +9874,11 @@ components:
           nullable: true
         documentsPreference:
           $ref: "#/components/schemas/DocumentsPreference"
+        kind:
+          $ref: "#/components/schemas/CustomerKind"
+        contactName:
+          type: string
+          nullable: true
         status:
           $ref: "#/components/schemas/EntityStatus"
         archivedAt:
@@ -9899,6 +9906,8 @@ components:
         - taxId
         - address
         - documentsPreference
+        - kind
+        - contactName
         - status
         - archivedAt
         - externalReference
@@ -9915,6 +9924,11 @@ components:
         - NO_DOCUMENT
         - null
       description: "TAX_INVOICE_FIRST: a tax invoice when owed, then a receipt per payment. PAYMENT_REQUEST_FIRST: a payment request when owed, then an invoice-receipt per payment. ON_PAYMENT: an invoice-receipt per payment. NO_DOCUMENT: nothing is due (the income still counts, as Not for invoice)."
+    CustomerKind:
+      type: string
+      enum:
+        - PERSON
+        - BUSINESS
     EntityStatus:
       type: string
       enum:
@@ -9959,6 +9973,12 @@ components:
         address:
           type: string
           maxLength: 300
+        kind:
+          $ref: "#/components/schemas/CustomerKind"
+        contactName:
+          type: string
+          minLength: 1
+          maxLength: 120
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
       required:
@@ -10011,6 +10031,13 @@ components:
           maxLength: 300
         documentsPreference:
           $ref: "#/components/schemas/DocumentsPreference"
+        kind:
+          $ref: "#/components/schemas/CustomerKind"
+        contactName:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 120
       additionalProperties: false
     CustomerBalances:
       type: object
@@ -14653,6 +14680,9 @@ components:
           allOf:
             - $ref: "#/components/schemas/DocumentsPreference"
             - description: "MUT-660: the documents a client with no preference of its own is due"
+        offerSendAfterIssue:
+          type: boolean
+          description: "MUT-1621: after issuing, clients open the Send drawer (off by default; honoured by clients only while DOCUMENT_SEND is on)"
         version:
           type: integer
       required:
@@ -14674,6 +14704,7 @@ components:
         - footerNote
         - offerAfterSave
         - defaultDocumentsPreference
+        - offerSendAfterIssue
         - version
     DealerType:
       type: string
@@ -14771,6 +14802,9 @@ components:
           allOf:
             - $ref: "#/components/schemas/DocumentsPreference"
             - description: "MUT-660: the documents a client with no preference is due (unchanged when omitted)"
+        offerSendAfterIssue:
+          type: boolean
+          description: "MUT-1621: after issuing, clients offer the Send drawer (unchanged when omitted)"
       required:
         - documentStyle
         - ink

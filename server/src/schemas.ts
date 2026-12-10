@@ -1649,6 +1649,11 @@ export const HostedProfileSchema = z
      */
     customersPayByTransfer: z.boolean().nullable().optional(),
     /**
+     * MUT-1621: the profile's "offer to email after issuing" setting (issuer details). Present only on GET /v1/me while
+     * DOCUMENT_SEND is on; false until set. Owners set it with PUT /v1/issuer/defaults.
+     */
+    offerSendAfterIssue: z.boolean().optional(),
+    /**
      * MUT-1406 (ADR-474): a business profile's tax identity: MISSING (never answered, or nothing chosen), LATER (the owner
      * chose Later), ANSWERED (a business type was given). On GET /v1/me only, while CLIENT_IDENTITY is on; absent on
      * personal profiles and everywhere else. Additive since 1.327.0-mut1406.
@@ -3598,6 +3603,8 @@ export const DocumentsPreferenceSchema = z.enum(DOCUMENTS_PREFERENCES).openapi('
   description: 'TAX_INVOICE_FIRST: a tax invoice when owed, then a receipt per payment. PAYMENT_REQUEST_FIRST: a payment request when owed, then an invoice-receipt per payment. ON_PAYMENT: an invoice-receipt per payment. NO_DOCUMENT: nothing is due (the income still counts, as Not for invoice).',
 });
 
+export const CustomerKindSchema = z.enum(['PERSON', 'BUSINESS']).openapi('CustomerKind');
+
 export const CustomerSchema = z
   .object({
     id: uuid,
@@ -3612,6 +3619,10 @@ export const CustomerSchema = z
     address: z.string().nullable(),
     /** MUT-660: null follows the profile default (issuer details’ defaultDocumentsPreference, else ON_PAYMENT). */
     documentsPreference: DocumentsPreferenceSchema.nullable(),
+    /** MUT-1621: a person or a business (customers before this read PERSON, or BUSINESS when their number is a company number). Additive since the MUT-1621 contract. */
+    kind: CustomerKindSchema,
+    /** MUT-1621: a business's contact person, printed "Attn" on issued documents; null for a person. */
+    contactName: z.string().nullable(),
     status: EntityStatusSchema,
     archivedAt: z.string().datetime().nullable(),
     externalReference: ExternalReferenceSchema.nullable(),
@@ -3632,6 +3643,10 @@ export const CreateCustomerRequestSchema = z
     /** MUT-642: 9 digits with the check digit (shorter numbers are left-padded; dashes and spaces ignored), else 422 TAX_ID_INVALID. */
     taxId: z.string().max(20).optional(),
     address: z.string().trim().max(300).optional(),
+    /** MUT-1621: PERSON when omitted. */
+    kind: CustomerKindSchema.optional(),
+    /** MUT-1621: a business's contact person (1..120); refused with 422 FIELD_NOT_FOR_KIND on a PERSON. */
+    contactName: z.string().trim().min(1).max(120).optional(),
     /** When present and already known, the existing customer is returned (200) instead of a duplicate. */
     externalReference: ExternalReferenceSchema.optional(),
   })
@@ -3648,6 +3663,10 @@ export const UpdateCustomerRequestSchema = z
     address: z.string().trim().max(300).nullable().optional(),
     /** MUT-660: invoicing profiles only, from a person (404 elsewhere); null = the profile default. */
     documentsPreference: DocumentsPreferenceSchema.nullable().optional(),
+    /** MUT-1621: switching to PERSON clears the contact name. */
+    kind: CustomerKindSchema.optional(),
+    /** MUT-1621: null clears; refused with 422 FIELD_NOT_FOR_KIND when the customer is (or becomes) a PERSON. */
+    contactName: z.string().trim().min(1).max(120).nullable().optional(),
   })
   .strict()
   .openapi('UpdateCustomerRequest');
@@ -7132,6 +7151,7 @@ export const IssuerDetailsSchema = z
     footerNote: z.string().nullable(),
     offerAfterSave: z.boolean().openapi({ description: 'MUT-648: offer to issue a document after saving income' }),
     defaultDocumentsPreference: DocumentsPreferenceSchema.openapi({ description: 'MUT-660: the documents a client with no preference of its own is due' }),
+    offerSendAfterIssue: z.boolean().openapi({ description: 'MUT-1621: after issuing, clients open the Send drawer (off by default; honoured by clients only while DOCUMENT_SEND is on)' }),
     version: z.number().int(),
   })
   .openapi('IssuerDetails');
@@ -7280,6 +7300,7 @@ export const IssuerDefaultsRequestSchema = z
     footerNote: z.string().trim().max(300).nullable().optional().openapi({ description: 'Printed at the foot of every document' }),
     offerAfterSave: z.boolean().optional().openapi({ description: 'MUT-648: after saving an Owed or a Received, offer to issue its document (unchanged when omitted)' }),
     defaultDocumentsPreference: DocumentsPreferenceSchema.optional().openapi({ description: 'MUT-660: the documents a client with no preference is due (unchanged when omitted)' }),
+    offerSendAfterIssue: z.boolean().optional().openapi({ description: 'MUT-1621: after issuing, clients offer the Send drawer (unchanged when omitted)' }),
   })
   .openapi('IssuerDefaultsRequest');
 

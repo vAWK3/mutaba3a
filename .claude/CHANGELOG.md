@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Business customers: kind, contact name, Attn on documents, offer to email after issuing (server, MUT-1621, epic MUT-1400, API 1.353.0, contract 2.74.0, ADR-492)
+**Why:** the server half of MUT-1582: a customer is a person or a business, a business has a contact name that prints on its documents, and a profile can ask clients to open Send right after issuing.
+- Migration `20261210120000_mut1621_customer_kind` (additive): `customers.kind` (PERSON default, backfilled BUSINESS for company numbers 51/52/58), `customers.contactName`, `issuer_details.offerSendAfterIssue` (false).
+- `POST/PATCH /v1/customers` and every customer read carry `kind` and `contactName` (422 `FIELD_NOT_FOR_KIND` for a contact on a person; switching to PERSON clears it). Records export and local mode (snapshot format 33) carry both.
+- PDFs print «لعناية» / «לידי» / "Attn" and the contact under the customer name (document snapshot `contactName`); no line without a contact.
+- `PUT /v1/issuer/defaults` saves `offerSendAfterIssue`; `GET /v1/issuer` reads it; `GET /v1/me` profiles show it only with DOCUMENT_SEND (new `issuing.offerSendOrganizationIds`, one read for all profiles).
+- Analytics: `client_created` gains `kind` (portal and phone send it with MUT-1582 / MUT-1439).
+- Files: `server/prisma/schema.prisma`, `server/src/routes/{customers,issuing,me}.ts`, `server/src/issuing/pdf/*`, `server/src/repositories/*`, `server/src/schemas.ts`, `src/hosted/local/migrations/index.ts`, tests `routes-customer-kind.test.ts`, `paymentAccounts.test.ts` (L7).
+
 ## 2026-12-10 — The "?" Help drawer on every page and record drawer (MUT-1243, epic MUT-1404, contract 2.73.0, API 1.352.0)
 **Why:** help for the feature a person is on, from the existing guide content (help pattern MUT-1445, option A).
 - `src/content/guides/features.ts` (`HELP_FEATURES`), guide JSON gains `features` and `source.reviewedAt` (gov.il sources require it; tax-authority.json carries 2026-12-08, Basel's sign-off date, to confirm), `topics.ts` (`topicsFor`, `searchGuides`, Arabic/Hebrew-folding search), `loadAllGuides`. 16 guides tagged.

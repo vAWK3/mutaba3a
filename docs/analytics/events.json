@@ -1,5 +1,5 @@
 {
-  "version": "2.73.0",
+  "version": "2.74.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -78,7 +78,10 @@
     },
     "client_created": {
       "emitters": ["ios", "android"],
-      "description": "A client was created on the phone. Clients are created online only, so this fires when the server confirms the create, never on a failed attempt. The portal does not create clients."
+      "description": "A client was created on the phone. Clients are created online only, so this fires when the server confirms the create, never on a failed attempt. The portal does not create clients.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["person", "business"], "description": "MUT-1621 (contract 2.74.0): whether the new client is a person or a business. The phone sends it with MUT-1439." }
+      }
     },
     "income_recorded": {
       "emitters": ["portal", "ios", "android"],
