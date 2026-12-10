@@ -6582,6 +6582,37 @@ export const ReviewItemSchema = z
 
 export const ReviewPageSchema = z.object({ items: z.array(ReviewItemSchema), nextCursor: z.string().nullable() }).openapi('ReviewPage');
 
+export const ReviewItemIdParamSchema = z.object({ itemId: z.string().regex(/^[a-z]+:[0-9a-f-]{36}$/i, '<source>:<uuid>') });
+
+/** MUT-1490: one change per request. `kind` changes that keep the direction wait for MUT-1421's document kind. */
+export const ReviewRouteRequestSchema = z
+  .object({
+    direction: z.enum(['IN', 'OUT']).optional().openapi({ description: 'Money in or money out. A receipt to IN becomes an invoice copy; an invoice copy to OUT becomes a receipt.' }),
+    kind: ReviewKindSchema.optional().openapi({ description: 'RECEIPT (money out) or INVOICE_COPY (money in) imply the direction; any other kind answers 409 KIND_NOT_SUPPORTED until MUT-1421.' }),
+    profileId: uuid.optional().openapi({ description: 'Another profile of the caller\'s. Not together with direction or kind.' }),
+  })
+  .strict()
+  .openapi('ReviewRouteRequest');
+
+export const MAX_REVIEW_CONFIRMS = 50;
+
+export const ReviewConfirmRequestSchema = z
+  .object({ items: z.array(z.object({ id: z.string().regex(/^[a-z]+:[0-9a-f-]{36}$/i), version: z.number().int().positive() })).min(1).max(MAX_REVIEW_CONFIRMS) })
+  .strict()
+  .openapi('ReviewConfirmRequest');
+
+export const ReviewConfirmResultSchema = z
+  .object({
+    id: z.string(),
+    status: z.enum(['confirmed', 'refused']),
+    reason: z.enum(['NOT_FOUND', 'REVIEW_ITEM_CHANGED', 'REVIEW_ITEM_INCOMPLETE', 'REVIEW_ITEM_OPENS_ONLY', 'REVIEW_ITEM_REFUSED']).nullable().openapi({ description: 'REVIEW_ITEM_INCOMPLETE: `details.missing` lists what the row lacks. REVIEW_ITEM_OPENS_ONLY: statements, batches and copies that need a person\'s choice open their own review. REVIEW_ITEM_REFUSED: the source\'s own approval refused (`details.code`).' }),
+    entry: z.object({ kind: z.enum(['EXPENSE', 'OWED', 'RECEIVED']), id: uuid }).nullable().openapi({ description: 'What the item became.' }),
+    details: z.record(z.string(), z.unknown()).optional(),
+  })
+  .openapi('ReviewConfirmResult');
+
+export const ReviewConfirmResponseSchema = z.object({ results: z.array(ReviewConfirmResultSchema), confirmed: z.number().int().nonnegative() }).openapi('ReviewConfirmResponse');
+
 export const ReviewCountsSchema = z
   .object({
     total: z.number().int().nonnegative(),
