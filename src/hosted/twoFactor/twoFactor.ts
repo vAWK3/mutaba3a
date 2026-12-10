@@ -36,6 +36,18 @@ export function twoFactorChallengeOf(error: unknown): TwoFactorChallenge | null 
   };
 }
 
+/** MUT-1627: a challenge read back from this tab's storage has the shape the server sent. */
+export function isChallenge(value: unknown): value is TwoFactorChallenge {
+  const challenge = value as Partial<TwoFactorChallenge> | null;
+  return typeof challenge?.challengeToken === 'string' && (challenge.method === 'totp' || challenge.method === 'email') && typeof challenge.expiresAt === 'string';
+}
+
+/** MUT-1627: the challenge's own window is still open; one with no readable `expiresAt` is left to the server. */
+export function challengeLive(challenge: TwoFactorChallenge, now: number): boolean {
+  const ends = Date.parse(challenge.expiresAt);
+  return Number.isNaN(ends) || ends > now;
+}
+
 export function twoFactorFailure(error: unknown): TwoFactorFailure {
   if (!(error instanceof ApiError)) return { kind: 'unreachable' };
   switch (error.code) {

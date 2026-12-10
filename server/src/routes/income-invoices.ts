@@ -221,6 +221,76 @@ function receiptSuggestionOf(record: IncomeInvoiceRecord): ReceiptSuggestion {
   };
 }
 
+/**
+ * A To-review invoice copy becomes a To-review receipt on a copy of its file (MUT-507, MUT-1490): the read and the person's
+ * corrections travel as the receipt's suggestion, no second scan is counted (the copy is checked for malware again), and
+ * the copy is Moved. The one place that does it: the supplier's bill route and To review's re-route both call it. Storage
+ * first, outside any transaction; a failure before the copy is Moved leaves it To review and removes the receipt. `moved` is
+ * false when another request had already moved it (the stored receipt is answered).
+ */
+export async function moveInvoiceToReceipt(
+  deps: { store: LedgerStore; storage: AttachmentStorage },
+  actor: { organization: Organization; userId: string; requestId: string; now: Date },
+  record: IncomeInvoiceRecord,
+): Promise<{ invoice: IncomeInvoiceRecord; receiptId: string; moved: boolean }> {
+  const { store, storage } = deps;
+  const { organization, now } = actor;
+  const id = record.id;
+  const f = effectiveFieldsOf(record);
+  const created = await store.expenseReceipts.create(
+    { organizationId: organization.id, expenseId: null, filename: record.filename, mimeType: record.mimeType, sizeBytes: record.sizeBytes, receivedOn: f.documentDate ?? todayFor(organization, now), suggested: receiptSuggestionOf(record), uploadedByUserId: actor.userId, requestId: actor.requestId },
+    now,
+  );
+  const key = receiptStorageKey(organization.id, created.id);
+  const receipt = (await store.expenseReceipts.setKey(organization.id, created.id, key)) ?? created;
+  // A failure before the item is Moved leaves it To review: the receipt goes, and so does its copy.
+  const undo = async () => {
+    await store.expenseReceipts.softDelete(organization.id, receipt.id, now).catch(() => undefined);
+    await storage.remove(key).catch(() => undefined);
+  };
+  let moved: Awaited<ReturnType<LedgerStore['incomeInvoices']['markMoved']>>;
+  try {
+    // Storage first, outside any transaction. A copy is a new object: the receipt is scanned again (PENDING) and,
+    // with no read asked and no usage stamp, never read or counted a second time.
+    await storage.copy(record.storageKey, key);
+    const { generation } = await verifyUploadedObject(storage, { storageKey: key, sizeBytes: record.sizeBytes, mimeType: record.mimeType });
+    await store.expenseReceipts.complete(organization.id, receipt.id, now, undefined, null, generation);
+    moved = await store.incomeInvoices.markMoved(organization.id, id, receipt.id, now, new Date(now.getTime() + DISCARDED_FILE_RETENTION_MS));
+  } catch (err) {
+    await undo();
+    throw err;
+  }
+  if (moved.kind !== 'updated') {
+    await undo();
+    if (moved.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such invoice in the inbox');
+    if (moved.kind === 'not_reviewable' && moved.record.status === 'MOVED' && moved.record.outcome?.receiptId) return { invoice: moved.record, receiptId: moved.record.outcome.receiptId, moved: false };
+    throw new ApiError('CONFLICT', 'This invoice is no longer To review', { reason: 'NOT_REVIEWABLE', status: moved.record.status });
+  }
+  return { invoice: moved.record, receiptId: receipt.id, moved: true };
+}
+
+/** The context an approval runs in (MUT-507 slice 5): the issuer's payment terms and jurisdiction pack, who and when. Shared by the approve route and To review's bulk confirm (MUT-1490). */
+export async function approvalContextOf(
+  store: LedgerStore,
+  o: { organization: Organization; user: { id: string; locale: ApprovalContext['locale'] }; now: Date; requestId: string; batchKey: string; requireClean: boolean },
+): Promise<ApprovalContext> {
+  const issuer = await store.issuing.getIssuer(o.organization.id);
+  return {
+    store,
+    organization: o.organization,
+    userId: o.user.id,
+    locale: o.user.locale,
+    now: o.now,
+    today: todayFor(o.organization, o.now),
+    requestId: o.requestId,
+    batchKey: o.batchKey,
+    requireClean: o.requireClean,
+    issuer: { paymentTermsDays: issuer?.paymentTermsDays ?? null, dealerType: issuer?.dealerType ?? null },
+    pack: await issuerPackOf(store, o.organization.id),
+    numbersSeen: new Map(),
+  };
+}
+
 export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRouteOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   const { storage, reader } = options;
@@ -574,21 +644,7 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       const dailyTotals = body.dailyTotals ?? [];
       assertApprovalShape(items, dailyTotals);
       const now = c.get('now')();
-      const issuer = await store.issuing.getIssuer(organization.id);
-      const ctx: ApprovalContext = {
-        store,
-        organization,
-        userId: user.id,
-        locale: user.locale,
-        now,
-        today: todayFor(organization, now),
-        requestId: c.get('requestId'),
-        batchKey: c.req.valid('header')['idempotency-key'],
-        requireClean: options.scanning,
-        issuer: { paymentTermsDays: issuer?.paymentTermsDays ?? null, dealerType: issuer?.dealerType ?? null },
-        pack: await issuerPackOf(store, organization.id),
-        numbersSeen: new Map(),
-      };
+      const ctx = await approvalContextOf(store, { organization, user, now, requestId: c.get('requestId'), batchKey: c.req.valid('header')['idempotency-key'], requireClean: options.scanning });
       const results: ApproveItemResult[] = [];
       for (const item of items) results.push(...(await busyRetried([item.id], async () => [await approveItem(ctx, item)])));
       for (const group of dailyTotals) results.push(...(await busyRetried([...new Set(group.ids)], () => approveDaily(ctx, group))));
@@ -622,38 +678,9 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       if (!record.billToYou) throw new ApiError('CONFLICT', 'Only a bill issued to this business moves to receipts', { reason: 'NOT_BILL_TO_YOU' });
       if (options.scanning && record.scanStatus === 'INFECTED') throw new ApiError('CONFLICT', 'This file did not pass the malware check', { reason: 'FILE_INFECTED' });
 
-      const f = effectiveFieldsOf(record);
-      const created = await store.expenseReceipts.create(
-        { organizationId: organization.id, expenseId: null, filename: record.filename, mimeType: record.mimeType, sizeBytes: record.sizeBytes, receivedOn: f.documentDate ?? todayFor(organization, now), suggested: receiptSuggestionOf(record), uploadedByUserId: user.id, requestId: c.get('requestId') },
-        now,
-      );
-      const key = receiptStorageKey(organization.id, created.id);
-      const receipt = (await store.expenseReceipts.setKey(organization.id, created.id, key)) ?? created;
-      // A failure before the item is Moved leaves it To review: the receipt goes, and so does its copy.
-      const undo = async () => {
-        await store.expenseReceipts.softDelete(organization.id, receipt.id, now).catch(() => undefined);
-        await storage.remove(key).catch(() => undefined);
-      };
-      let moved: Awaited<ReturnType<LedgerStore['incomeInvoices']['markMoved']>>;
-      try {
-        // Storage first, outside any transaction. A copy is a new object: the receipt is scanned again (PENDING) and,
-        // with no read asked and no usage stamp, never read or counted a second time.
-        await storage.copy(record.storageKey, key);
-        const { generation } = await verifyUploadedObject(storage, { storageKey: key, sizeBytes: record.sizeBytes, mimeType: record.mimeType });
-        await store.expenseReceipts.complete(organization.id, receipt.id, now, undefined, null, generation);
-        moved = await store.incomeInvoices.markMoved(organization.id, id, receipt.id, now, new Date(now.getTime() + DISCARDED_FILE_RETENTION_MS));
-      } catch (err) {
-        await undo();
-        throw err;
-      }
-      if (moved.kind !== 'updated') {
-        await undo();
-        if (moved.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such invoice in the inbox');
-        if (moved.kind === 'not_reviewable' && moved.record.status === 'MOVED' && moved.record.outcome?.receiptId) return c.json({ invoice: await serializedOne(organization.id, moved.record), receiptId: moved.record.outcome.receiptId }, 200);
-        throw notReviewable(moved.record);
-      }
-      await audit(c, INCOME_INVOICE_MOVED, id, { receiptId: receipt.id });
-      return c.json({ invoice: await serializedOne(organization.id, moved.record), receiptId: receipt.id }, 200);
+      const done = await moveInvoiceToReceipt({ store, storage }, { organization, userId: user.id, requestId: c.get('requestId'), now }, record);
+      if (done.moved) await audit(c, INCOME_INVOICE_MOVED, id, { receiptId: done.receiptId });
+      return c.json({ invoice: await serializedOne(organization.id, done.invoice), receiptId: done.receiptId }, 200);
     },
   );
 

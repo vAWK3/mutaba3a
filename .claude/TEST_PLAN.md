@@ -6127,3 +6127,20 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `server/src/issuing/pdf/__tests__/gate.test.ts`: the due date and transfer block in he/ar/en across the three styles, missing parts left out, no block without an account, receipt never prints one, one page keeps the block whole.
 - `server/src/__tests__/routes-issuing-setup.test.ts`: `bankDetails` is no longer copied onto a document.
 - Not covered: the Postgres store (`test:db`, needs the database; `dueHistory` and the `dueDate` insert are exercised through the memory store only).
+- MUT-1620: `server/src/__tests__/routes-issuing-transfer.test.ts` (typed-only by code and by name, written nowhere, refusals, bank conflict with an id, flag off, receipt, log capture).
+
+
+## MUT-732 (2026-12-07): published privacy policy and terms 2026-12-07
+- **`scripts/__tests__/legal-terms.test.ts`**: frozen row for 2026-12-07; `CURRENT_TERMS` matches it; no `[TODO` in any published terms file or `landing.json`; no 2026-11-25 draft copies left in `docs/legal/drafts/`.
+- **`PrivacyPolicyPage.test.tsx`** (MUT-732 block): Barmajiyat Ltd responsible and owner of the account database, no Narabnd, no `[TODO`; pilot recordings 90 days in Google Cloud in Israel; "Information stored outside Israel" names europe-west1 and the own-risk AI line live, me-west1 once `VITE_PRIVACY_HOSTING=israel` (ar).
+- **`TermsPage.test.tsx`**: latest is 2026-12-07; Israeli law and Jerusalem courts (en, ar).
+- **QA `web.legal.*`**: reads 2026-12-07 as the latest version; the manifest lists three versions.
+
+## MUT-1627 (2026-12-10): code steps kept for ten minutes after leaving
+- **`session/__tests__/keptStep.test.ts`**: ten-minute window, counted from the last keep; own window closes it; drop; malformed or foreign values; blocked storage fails soft.
+- **`SignInCode.test.tsx`** (MUT-1627 block): a reload comes back on the code step with no second ask and signs in; nothing typed is stored; gone at ten minutes; a hidden page restarts the window; Use my password instead forgets it.
+- **`SignInTwoFactor.test.tsx`**: the second step resumes and finishes with the same challenge; a lapsed challenge is not resumed; Back to sign in forgets it.
+- **`TwoFactorDrawer.test.tsx`**: a change resumes after a reload with no second challenge; Cancel forgets it. **`enrolmentResume.test.ts`**: ten minutes.
+- **Phone:** `code_step_store_test.dart`, `sign_in_email_code_test.dart` (resume, ten minutes, Use my password instead), `two_factor_screen_test.dart` (change survives a rebuild with no second challenge), `two_factor_enrolment_store_test.dart` (ten minutes).
+- **QA (to record at the sprint's QA):** `portal-selfservice.signin.email-code-resume`, `portal-selfservice.two-factor.change-resume`, `portal-selfservice.two-factor.sign-in-resume`.
+

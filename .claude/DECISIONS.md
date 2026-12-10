@@ -9361,3 +9361,29 @@ Basel, 2026-12-08 (MUT-1444 comments 16471 and 16508): one general inbox for eve
 5. **Scope.** Owners, co-owners and bookkeepers see the profile's items; invoice copies need the invoice inbox's door and gate; statements are never shown to a firm submitter; a person's unsorted entries (ADR-048, still user-owned) are listed in each profile where the caller can file their kind (expenses:write for money out, payments:write for money in), never in another person's view. Accountants: 404.
 6. **Flag `REVIEW_INBOX`** (Terraform `review_inbox`, default false): off = 404 before auth; on = `review_inbox` in `/v1/me` features. Signed out (local mode) the same route runs with every source closed: an empty list, zero counts.
 7. **Analytics:** six client events (contract 2.65.0); `review_opened` carries `place`, not `surface` (a shared property already named that).
+
+## ADR-468: The rewritten privacy policy and terms (2026-11-25 rewrite) are published as terms 2026-12-07; Barmajiyat Ltd is the party, no software house is named yet (MUT-732, epic MUT-566), 2026-12-07
+Basel, 2026-12-07, answering the lawyer notes left in the drafts (the lawyer's answers, pasted in the session). Number: next after ADR-467; renumber at merge if another branch took it. Builds on ADR-279 (the rewrite), ADR-286 (Barmajiyat owns MTB3A and is the party), ADR-433 (me-west1 + AWS il-central-1).
+
+1. **Law:** Israeli law, the competent courts in Jerusalem; a consumer abroad keeps their own mandatory law and courts. The English text prevails.
+2. **IP:** the assignment of MTB3A's IP to Barmajiyat Ltd and Barmajiyat's licence to Narabnd are signed (Basel); the terms say only that MTB3A belongs to us or our licensors.
+3. **No software house is named yet.** Basel decided on 2026-12-08 that he personally registers as the software house (no Narabnd, no entity split). Until the registration (MUT-567) the terms say only that MTB3A is being registered and its registration number will be shown, and the privacy policy names no one for the Tax Authority connection. Naming the software house and its number is a new terms version.
+4. **Prices** are shown before VAT and VAT is added at checkout, consumers included (matches ADR-467 d2). Before a price change we tell people in advance; no fixed notice period is written.
+5. **A card trial that turns into a paid plan:** we email 3 days before it ends, on the day it ends before the charge, and after the charge. The terms promise it; the mails do not exist yet (card trials are not on sale; tech-debt ticket before they are).
+6. **14-day cancellation** ends once the person uses the service (adds or changes records, issues a document, downloads their data). The no-resale wording for the Tax Authority connection stands.
+7. **Privacy:** Barmajiyat Ltd owns the account database in Israel; we are below the size that needs a privacy protection officer or a registered database; data handled abroad is disclosed provider by provider, which is enough. AI reading is off unless the person turns it on and agrees, and then it is at their own risk.
+8. **Pilot screen recordings** are kept 90 days after the session, in Google Cloud in Israel, then deleted.
+9. **Staged hosting stays staged.** The new "Information stored outside Israel" section has a Europe text (live) and an Israel text (`abroadIsrael`) that follow `LIVE_HOSTING_PLACE` like `hostedAccounts` (MUT-1213).
+10. **Everyone accepts again:** `CURRENT_TERMS` moves to 2026-12-07. Release web first (the text must be live before the server asks for it; `check-terms-live` refuses otherwise), then the server.
+
+## ADR-491: A step that asks for a code is kept for ten minutes after the page or app was last left; sensitive changes too (MUT-1627), 2026-12-10
+Basel, 2026-12-10: code pages disappearing on leaving the app or tab is bad UX; a 10-minute window is enough, and sensitive actions get the same window. Number is provisional: renumber at merge.
+
+**Decision:**
+1. **Kept: the step, never the answer.** The sign-in's emailed-code step (address, when the code was sent, a partner code on the phone), the sign-in's second step (its challenge), a change to two-step sign-in (who, which change, its challenge) and the setup step (ADR-274's enrolment). Never the digits typed or the password.
+2. **Ten minutes from the last time the page or app was left**, and never past the step's own server window (a challenge's or enrolment's `expiresAt`). Turning off two-step sign-in, new recovery codes and switching method get the same window (no shorter one).
+3. **Where:** the portal keeps it in this tab's sessionStorage (gone with the tab); the phone in the Keychain (`code_step_v1`), like the session. Both fail soft: the step starts again.
+4. **Coming back sends nothing:** no second mailed code, no new challenge; the resend wait counts from the first send.
+5. **Leaving the step forgets it:** Use my password instead, Back to sign in, Cancel, closing the drawer, signing in, or a pane change.
+6. **Not kept:** Malafat's linked second step (its ticket lives only on screen, ADR-421), the recovery codes pane.
+
