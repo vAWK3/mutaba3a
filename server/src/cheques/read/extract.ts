@@ -36,7 +36,7 @@ export type ChequeFieldName = keyof ChequeFields;
 /** The fields the AI fallback fills when OCR misses one (AC 2). The names are left to the person. */
 export const REQUIRED_CHEQUE_FIELDS = ['number', 'bankCode', 'branch', 'account', 'amountMinor', 'date'] as const satisfies readonly ChequeFieldName[];
 
-const PAYEE_LABEL = /(?:לפקודת|לפקודה|pay\s+to\s+the\s+order\s+of|pay\s+to|ادفعوا\s+لأمر|ادفعو\s+لأمر|ادفعوا\s+لامر|لأمر|لامر)\s*[:\-]?\s*(.*)$/iu;
+const PAYEE_LABEL = /(?:לפקודת|לפקודה|pay\s+to\s+the\s+order\s+of|pay\s+to|ادفعوا\s+لأمر|ادفعو\s+لأمر|ادفعوا\s+لامر|لأمر|لامر)\s*[:-]?\s*(.*)$/iu;
 /** Rows that are the cheque's furniture, never a name. */
 const FURNITURE = /(?:שיק|בנק|סניף|חשבון|פקודת|ש"ח|שקל|₪|ils|nis|cheque|check|bank|branch|account|pay\b|order|date|תאריך|شيك|بنك|فرع|حساب|تاريخ|المبلغ|شيكل|شيقل|ادفعوا)/iu;
 const CMC7_SYMBOLS = /[⑆⑇⑈⑉]/u;
