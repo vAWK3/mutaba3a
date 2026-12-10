@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Books check covers expenses: R10, R11, R12 (MUT-1422, epic MUT-1402)
+**Why:** what a person skipped or left open should come back: "How was it paid? · Later", a bill past its due date, a paid bill with no קבלה.
+- Rules in `server/src/books-check/rules/`: **R10** an expense on a business profile with `paidWith` null, not posted by a bill payment, entered on or after `BOOKS_CHECK_PAID_WITH_SINCE` (unset = off); action `ANSWER_PAID_WITH` (the expense's own How was it paid? choice; Not paid yet makes it a bill). **R11** an OPEN bill whose due day passed; `PAY_BILL`. **R12** a SETTLED bill with no proof of payment 3+ days after its last payment (a receipt, tax-invoice receipt or card slip counts; a BILL or tax invoice kind does not; an unclassified receipt counts); `ADD_BILL_RECEIPT`. **R13** (cheque with no image) is a dark stub until MUT-1443's model. R4 is unchanged.
+- Snapshot gains `bills` (every OPEN bill and every one paid in the window, with its last payment day) and the receipts' `documentKind`; bill findings carry what the row draws in `actionArgs` (no subjects change). Engine version 3. `BooksCheckRule` and `BooksCheckAction` gain the new values.
+- Portal: four groups (paywith, billdue, billproof, cheque) with their causes and one-tap actions (the expense drawer, the bill's Pay drawer or the bill); ar/he drafts. Contract 2.76.0 (`books_check_fix_opened` rules r10-r13). API 1.355.0-mut1422.
+- Not in this branch: apply-side fixes for accountants on a client book (R10-R12 open the person's own drawers; the server has nothing to apply), the QA scenarios in `qa/features/portal/books-check.yaml`, MUT-1443's cheque rule body, the cutoff value (a release step).
+- Tests: `r10-r12-expenses.test.ts`, `routes-books-check-expenses.test.ts`, `booksCheckRules.test.ts`.
+
 ## 2026-12-10 — Business customers: kind, contact name, Attn on documents, offer to email after issuing (server, MUT-1621, epic MUT-1400, API 1.353.0, contract 2.75.0, ADR-492)
 **Why:** the server half of MUT-1582: a customer is a person or a business, a business has a contact name that prints on its documents, and a profile can ask clients to open Send right after issuing.
 - Migration `20261210120000_mut1621_customer_kind` (additive): `customers.kind` (PERSON default, backfilled BUSINESS for company numbers 51/52/58), `customers.contactName`, `issuer_details.offerSendAfterIssue` (false).

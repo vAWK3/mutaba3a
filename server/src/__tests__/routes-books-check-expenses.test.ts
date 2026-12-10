@@ -20,8 +20,8 @@ describe('books check: expenses (MUT-1422)', () => {
     return { h, owner, profileId, on: owner.on(profileId) };
   }
 
-  const addBill = (t: Awaited<ReturnType<typeof setup>>, dueDate: string, vendor = 'Ramallah Print House') =>
-    t.h.app.request('/v1/bills', json({ vendor, currency: 'ILS', amount: '585.00', vat: { treatment: 'STANDARD_RATED', rateBasisPoints: 1700 }, issueDate: '2026-10-01', dueDate, title: 'Cards' }, { ...t.on, ...idem() })).then(read);
+  const addBill = async (t: Awaited<ReturnType<typeof setup>>, dueDate: string, vendor = 'Ramallah Print House') =>
+    read(await t.h.app.request('/v1/bills', json({ vendor, currency: 'ILS', amount: '585.00', vat: { treatment: 'STANDARD_RATED', rateBasisPoints: 1700 }, issueDate: '2026-10-01', dueDate, title: 'Cards' }, { ...t.on, ...idem() })));
   const run = async (t: Awaited<ReturnType<typeof setup>>) => {
     const res = await t.h.app.request('/v1/books-check/runs', json({}, { ...t.on, ...idem() }));
     expect([200, 201, 202], await res.clone().text()).toContain(res.status);

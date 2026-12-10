@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bill, expense, receipt, snapshot } from '../__fixtures__/build.js';
+import { bill, expense, snapshot } from '../__fixtures__/build.js';
 import { countsOf, runBooksCheck } from '../engine.js';
 import { snapshotFromRows } from '../snapshot.js';
 import { r10Findings } from '../rules/r10-paid-with.js';
