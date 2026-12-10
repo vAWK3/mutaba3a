@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You Area Alternatives</title>
+<style>
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--surface2:#F3EEE6;--line:#E6E2ED;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--primaryHover:#6A4FA8;--lavender:#E0D7FF;--lavenderInk:#4A3A80;--mint:#BAEBD4;--mintInk:#134E39;--rose:#FFCED5;--butter:#F6E8B3;--butterInk:#6B5310;
+  --glass:rgba(255,252,247,.72);--shadow:0 8px 28px rgba(57,47,75,.14);--overlay:rgba(34,27,45,.35);--danger:#B23A4E;
+  --font:"Thmanyah Sans","IBM Plex Sans Arabic","Noto Sans Arabic","Noto Sans Hebrew",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --canvas:#221B2D;--surface:#2E273C;--surface2:#372F47;--line:#4B435A;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--primaryHover:#BCA9F7;
+  --lavender:#453A64;--lavenderInk:#E0D7FF;--mint:#134E39;--mintInk:#BAEBD4;--rose:#62313A;--butter:#57451E;--butterInk:#F6E8B3;--glass:rgba(46,39,60,.75);--shadow:0 8px 28px rgba(0,0,0,.45);--overlay:rgba(0,0,0,.5);--danger:#E58491;
+}}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--surface2:#372F47;--line:#4B435A;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--primaryHover:#BCA9F7;
+  --lavender:#453A64;--lavenderInk:#E0D7FF;--mint:#134E39;--mintInk:#BAEBD4;--rose:#62313A;--butter:#57451E;--butterInk:#F6E8B3;--glass:rgba(46,39,60,.75);--shadow:0 8px 28px rgba(0,0,0,.45);--overlay:rgba(0,0,0,.5);--danger:#E58491;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+button[disabled]{opacity:.45;cursor:not-allowed}
+.press:active{transform:scale(.97);transition:transform 100ms ease-out}
+button:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.wrap{max-width:1480px;margin:0 auto;padding:16px}
+.bar{position:sticky;top:0;z-index:40;background:var(--canvas);padding:10px 0 12px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.bar h1{font-size:17px;margin:0 8px 0 0;font-weight:700}
+.seg{display:inline-flex;background:var(--surface2);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{padding:6px 12px;border-radius:999px;font-size:13px;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.lbl{font-size:12px;color:var(--ink2);margin-inline-end:4px}
+.thesis{margin:14px 0 6px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.thesis b{font-size:15px}.thesis p{margin:4px 0 0;font-size:13px;color:var(--ink2)}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--mint);color:var(--mintInk);margin-inline-start:6px;vertical-align:middle}
+.stage{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;margin-top:12px}
+.col h2{font-size:13px;color:var(--ink2);font-weight:600;margin:0 0 6px}
+.counter{font-size:12px;color:var(--ink2);margin-top:6px;max-width:980px}
+.counter b{font-family:var(--mono)}
+.desk{width:min(980px,100%);height:640px;border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative;background:var(--canvas);box-shadow:var(--shadow)}
+.desk.narrow{width:375px;max-width:100%}
+.phone{width:393px;max-width:100%;height:852px;border:10px solid #15111c;border-radius:48px;overflow:hidden;position:relative;background:var(--canvas);box-shadow:var(--shadow)}
+.fr{position:absolute;inset:0;overflow:auto;transition:opacity 150ms ease}
+.fading{opacity:0}
+@media (prefers-reduced-motion: reduce){.fr{transition:none}}
+svg.i{width:20px;height:20px;flex:none}
+.rtl .flip{transform:scaleX(-1)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+/* chrome */
+.chrome{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:12px 16px;background:linear-gradient(var(--canvas) 70%,transparent)}
+.glass{background:var(--glass);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.obj{height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;font-size:14px;font-weight:600}
+.round{width:44px;padding:0}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--lavender);color:var(--lavenderInk);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--primary);display:inline-block;flex:none}
+.dot.personal{background:#3E9C74}.dot.member{background:#C08A2B}
+.pill{display:flex;gap:2px;padding:4px}
+.pill span{padding:8px 14px;border-radius:999px;font-size:14px}
+.pill span.on{background:var(--lavender);color:var(--lavenderInk);font-weight:600}
+.spacer{flex:1}
+.hot{outline:2px dashed var(--primary);outline-offset:3px}
+.lit{background:var(--ink);border-color:var(--ink)}
+.desk.narrow .pill{display:none}
+/* page + list */
+.page{padding:4px 28px 28px}
+.page h3{font-size:26px;margin:8px 0 14px;font-weight:700}
+.li{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}
+.li:first-child{border-top:0}
+.li small{display:block;color:var(--ink2);font-size:12px}
+.set{display:flex;height:calc(100% - 68px)}
+.pane-s{width:330px;flex:none;overflow:auto;padding:4px 16px 24px;border-inline-end:1px solid var(--line)}
+.pane-e{flex:1;overflow:auto;padding:4px 28px 24px;min-width:0}
+.desk.narrow .set{display:block;height:auto}
+.desk.narrow .pane-s{width:100%;border:0}
+.desk.narrow .pane-e{padding:4px 16px 24px}
+.who{display:flex;gap:12px;align-items:center;padding:10px 4px 14px}
+.who .avatar{width:48px;height:48px;font-size:16px}
+.who b{display:block;font-size:17px}.who small{color:var(--ink2);font-size:12px;direction:ltr;display:block;text-align:start}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 14px;border-top:1px solid var(--line);width:100%;text-align:start}
+.box>.row:first-child,.box>div:first-child>.row{border-top:0}
+.row .t{flex:1;min-width:0}.row .t small{display:block;color:var(--ink2);font-size:12px}
+.row .v{color:var(--ink2);font-size:13px;text-align:end}
+.row.sel{background:var(--lavender);color:var(--lavenderInk)}
+.row.sel .v,.row.sel small{color:var(--lavenderInk)}
+.ico{width:32px;height:32px;border-radius:10px;background:var(--surface2);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ph{font-size:8.5px;line-height:1.05;color:var(--ink2);border:1px dashed var(--ink2);border-radius:8px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;text-align:center;flex:none;padding:1px;overflow:hidden}
+.grp{font-size:13px;color:var(--ink2);margin:18px 4px 6px;font-weight:700;letter-spacing:.01em}
+.danger{color:var(--danger)}
+.lang-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 14px}
+.endo{display:inline-flex;background:var(--surface2);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap}
+.endo button{min-height:40px;min-width:44px;padding:0 14px;border-radius:999px;font-size:15px}
+.endo button[aria-checked="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:700;color:var(--ink)}
+.mark{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--surface2);color:var(--ink2);white-space:nowrap}
+.mark.yours{background:var(--lavender);color:var(--lavenderInk)}
+.mark.coOwned{background:var(--mint);color:var(--mintInk)}
+.mark.member{background:var(--butter);color:var(--butterInk)}
+.off{font-size:11px;background:var(--butter);color:var(--butterInk);padding:2px 8px;border-radius:999px;font-weight:600;vertical-align:middle}
+.eyebrow{font-size:13px;color:var(--ink2);font-weight:600;display:flex;align-items:center;gap:6px;margin-top:10px}
+.ph3{font-size:24px;margin:2px 0 14px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.backl{height:44px;display:inline-flex;align-items:center;gap:4px;color:var(--primary);font-weight:600;font-size:14px}
+.phead-p{display:flex;gap:14px;align-items:center;padding:10px 0 16px}
+.bigico{width:56px;height:56px;border-radius:16px;background:var(--lavender);color:var(--lavenderInk);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.bigico svg{width:28px;height:28px}
+.bigico.personal{background:var(--mint);color:var(--mintInk)}.bigico.member{background:var(--butter);color:var(--butterInk)}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;background:var(--primary);color:#fff;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+:root[data-theme="dark"] .btn{color:#221B2D}
+.btn2{min-height:44px;padding:0 14px;border-radius:12px;color:var(--primary);font-weight:600;display:inline-flex;align-items:center}
+.link{color:var(--primary);font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center}
+.foot{padding:4px 6px 14px;color:var(--ink2);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.field{height:44px;border:1px solid var(--line);border-radius:12px;background:var(--surface);display:flex;align-items:center;padding:0 12px;color:var(--ink2);flex:1;min-width:160px;direction:ltr}
+.scope{display:flex;gap:2px;background:var(--surface2);border-radius:14px;padding:3px;margin:8px 0 6px}
+.scope button{flex:1;min-height:44px;border-radius:11px;padding:0 10px;font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}
+.scope button span.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scope button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.compose{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.chipcat{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--lavender);color:var(--lavenderInk);font-size:13px;font-weight:600}
+.area{height:96px;border:1px solid var(--line);border-radius:12px;margin-top:10px;padding:10px;color:var(--ink2);font-size:13px}
+/* sheet / popover */
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:25}
+.pop{position:absolute;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:8px;width:310px;transform-origin:top;animation:popin 160ms cubic-bezier(.2,.9,.3,1)}
+@keyframes popin{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.pop .row,.sheet .row{border:0;border-radius:12px}
+.pop hr,.sheet hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-radius:24px 24px 0 0;padding:10px 12px 34px;animation:sheetin 300ms cubic-bezier(.2,.9,.3,1)}
+@keyframes sheetin{from{transform:translateY(100%)}to{transform:none}}
+@media (prefers-reduced-motion: reduce){.pop,.sheet{animation:none}}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.check{width:20px;text-align:center;color:var(--primary);font-weight:700;flex:none}
+/* phone */
+.ptop{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;padding:14px 12px 8px;background:var(--canvas)}
+.chip{height:40px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px;font-weight:600;max-width:200px}
+.chip span.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.amount{text-align:center;font-family:var(--mono);font-size:52px;margin:60px 0 8px}
+.amount small{display:block;font-family:var(--font);font-size:13px;color:var(--ink2)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 28px;direction:ltr}
+.keys span{height:58px;border-radius:16px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:22px}
+.pbar{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-around;align-items:center;padding:8px 6px 24px;background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);font-size:11px}
+.pbar span{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:56px}
+.pbar .kp{width:52px;height:52px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;min-width:0}
+.phead{display:flex;align-items:center;gap:6px;padding:14px 8px 6px;position:sticky;top:0;background:var(--canvas);z-index:5;min-height:58px}
+.pbody{padding:0 14px 90px}
+.ptitle{font-size:28px;font-weight:700;margin:4px 4px 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tabs{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:4px;font-size:12px;z-index:6}
+.tabs span{padding:8px 12px;border-radius:999px;white-space:nowrap}.tabs span.on{background:var(--lavender);color:var(--lavenderInk);font-weight:600}
+.pcard{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line);min-height:60px}
+.box>.pcard:first-child{border-top:0}
+.radio{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.radio i{width:20px;height:20px;border-radius:50%;border:2px solid var(--ink2);display:inline-block;position:relative}
+.radio i.on{border-color:var(--primary)}.radio i.on::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--primary)}
+.pcard .t{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.note{font-size:12px;color:var(--ink2);line-height:1.7;max-width:1200px}
+.ipad{margin-top:18px;padding:12px 14px;border:1px dashed var(--line);border-radius:14px;max-width:980px;background:var(--surface)}
+.ipad h2{margin:0 0 4px;font-size:14px}
+.mini{display:flex;gap:8px;margin-top:8px;font-size:12px;color:var(--ink2)}
+.mini div{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--canvas);min-height:90px}
+.mini b{color:var(--ink);display:block;margin-bottom:4px}
+@media (max-width:760px){.desk{height:600px}.pane-s{width:100%;border:0}.set{display:block}.pane-e{padding:4px 16px 24px}.page{padding:4px 16px 20px}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+(function(){
+'use strict';
+
+/* ---------- state ---------- */
+var S={alt:'B',lang:'ar',theme:'light',narrow:false,invites:false,who:'owner',offline:false,
+  d:{screen:'home',sel:{k:'group',g:'security'},pane:false,sheet:false,cur:'nal',scope:'me',scopeMenu:false,inviting:false,ask:false},
+  p:{stack:['capture'],sheet:false,cur:'nal',scope:'me',scopeMenu:false,inviting:false,ask:false},
+  taps:{d:0,p:0}};
+try{var mq=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)');if(mq&&mq.matches)S.theme='dark';}catch(e){}
+try{var saved=window.localStorage&&window.localStorage.getItem('you-area-wf');if(saved){var o=JSON.parse(saved);if(o&&o.alt)S.alt=o.alt;if(o&&o.lang)S.lang=o.lang;}}catch(e){}
+function persist(){try{window.localStorage&&window.localStorage.setItem('you-area-wf',JSON.stringify({alt:S.alt,lang:S.lang}));}catch(e){}}
+
+/* ---------- icons: paths copied from assets/icons/source (our custom set) ---------- */
+var IC={
+ language:'<circle cx="12" cy="12" r="9"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.5" r="1.5" fill="currentColor" stroke="none"/>',
+ lock:'<rect x="4" y="11" width="16" height="10" rx="3"/><path d="M7.5 11V7.5a4.5 4.5 0 0 1 9 0V11"/><circle cx="12" cy="16" r="1.6" fill="currentColor" stroke="none"/>',
+ badge:'<rect x="3" y="6" width="18" height="15" rx="3"/><path d="M8.5 17h7"/><path d="M9 6V3h6v3"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>',
+ bell:'<path d="M12 3v1.5M5 17c1-.8 1.6-2 1.6-3.4V10a5.4 5.4 0 0 1 10.8 0v3.6c0 1.4.6 2.6 1.6 3.4"/><path d="M4 17h16"/><circle cx="12" cy="20.4" r="1.6" fill="currentColor" stroke="none"/>',
+ privacy:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><circle cx="12" cy="11.5" r="2.2" fill="currentColor" stroke="none"/>',
+ emailin:'<rect x="6" y="4" width="12" height="9" rx="2.5"/><path d="M6.8 5.3L12 9l5.2-3.7"/><path d="M3 11v7a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-7"/><circle cx="12" cy="17.2" r="1.4" fill="currentColor" stroke="none"/>',
+ email:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/><circle cx="12" cy="16.2" r="1.4" fill="currentColor" stroke="none"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9.25 9a2.75 2.75 0 1 1 3.9 2.5c-.7.33-1.15 1-1.15 1.8v.2"/><circle cx="12" cy="17" r="1.5" fill="currentColor" stroke="none"/>',
+ logout:'<path d="M10 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/><path d="M16 7l5 5-5 5M21 12h-8"/><circle cx="9" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+ chevron:'<path d="M9 5l7 7-7 7"/>',
+ keypad:'<rect x="3" y="1.5" width="18" height="21" rx="3"/><path d="M8 6.5h.01M12 6.5h.01M16 6.5h.01M8 11h.01M12 11h.01M16 11h.01M8 15.5h.01M12 15.5h.01M16 15.5h.01"/><circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/>',
+ edit:'<path d="M5.5 14.5L15 5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9.5 18.5z"/><path d="M5.5 14.5L4 20l5.5-1.5"/><circle cx="19" cy="20" r="1.6" fill="currentColor" stroke="none"/>',
+ business:'<path d="M3.5 4h17l1.5 5H2z"/><path d="M4 9v11h16V9"/><path d="M10 20v-5h4v5"/><circle cx="17" cy="13" r="1.5" fill="currentColor" stroke="none"/>',
+ personal:'<path d="M8 8V3h9v5"/><path d="M10.5 5.5h4"/><path d="M5 8h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/><path d="M21 12h-4a2 2 0 0 0 0 4h4"/><circle cx="17" cy="14" r="1" fill="currentColor" stroke="none"/>',
+ people:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17.5" cy="9" r="2.2" fill="currentColor" stroke="none"/><path d="M17.5 14a4.5 4.5 0 0 1 4 6"/>',
+ accountant:'<circle cx="12" cy="6" r="3"/><path d="M4.5 19.5a7.5 7.5 0 0 1 15 0"/><rect x="8.5" y="15" width="7" height="6.5" rx="1.5"/><circle cx="12" cy="18.25" r="1.3" fill="currentColor" stroke="none"/>',
+ invoice:'<path d="M17 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/><path d="M14.5 8.5l-5 7"/><circle cx="9.5" cy="9" r="1.25" fill="currentColor" stroke="none"/><circle cx="14.5" cy="15" r="1.25" fill="currentColor" stroke="none"/>',
+ schedule:'<circle cx="12" cy="12" r="9"/><path d="M12 6.5V10M13.7 13.2l2.8 1.8"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>',
+ tag:'<path d="M12.6 3H5a2 2 0 0 0-2 2v7.6a2 2 0 0 0 .6 1.4l7.4 7.4a2 2 0 0 0 2.8 0l6.6-6.6a2 2 0 0 0 0-2.8L14 3.6a2 2 0 0 0-1.4-.6z"/><circle cx="7.8" cy="7.8" r="1.6" fill="currentColor" stroke="none"/>',
+ firm:'<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4"/><circle cx="10" cy="16" r="1.5" fill="currentColor" stroke="none"/>',
+ add:'<path d="M12 5v14M5 12h14"/>',
+ offline:'<path d="M7.5 7.6A6 6 0 0 1 17.7 10a4.5 4.5 0 0 1 2.6 7.4M17 19H7a5 5 0 0 1-2.3-9.4"/><path d="M3 3l15.5 15.5"/><circle cx="20.3" cy="20.3" r="1.5" fill="currentColor" stroke="none"/>'
+};
+function ic(n,cls){return '<svg class="i '+(cls||'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[n]+'</svg>';}
+function chev(){return ic('chevron','flip');}
+function backIc(){return '<span style="display:inline-flex;transform:scaleX(-1)">'+ic('chevron','flip')+'</span>';}
+
+/* ---------- strings [ar, en, he] ---------- */
+var T={
+ settings:['الإعدادات','Settings','הגדרות'],language:['اللغة','Language','שפה'],
+ security:['الدخول والأمان','Sign-in & security','כניסה ואבטחה'],plan:['الاشتراك','Plan','מינוי'],
+ notifications:['الإشعارات','Notifications','התראות'],privacy:['الخصوصية والبيانات','Privacy & data','פרטיות ונתונים'],
+ ways:['طرق التسجيل','Ways to log','דרכים לרישום'],about:['حول MTB3A','About MTB3A','אודות MTB3A'],
+ help:['مساعدة','Help','עזרה'],end:['الخروج أو إغلاق الحساب','Sign out or close account','יציאה או סגירת החשבון'],
+ msgs:['من محاسبك','From your accountant','מרואה החשבון'],unread:['غير مقروءة','unread','לא נקראו'],
+ home:['الرئيسية','Home','בית'],income:['الدخل','Income','הכנסות'],expenses:['المصاريف','Expenses','הוצאות'],customers:['الزبائن','Customers','לקוחות'],more:['المزيد','More','עוד'],
+ reports:['التقارير','Reports','דוחות'],
+ profiles:['الملفات','Profiles','פרופילים'],newProfile:['+ ملف جديد','+ New profile','+ פרופיל חדש'],
+ profSettings:['إعدادات الملف','Profile settings','הגדרות הפרופיל'],
+ settingsOf:['إعدادات {n}','{n} settings','הגדרות {n}'],
+ me:['أنا','Me','אני'],
+ details:['التفاصيل','Details','פרטים'],business:['تفاصيل المصلحة','Business details','פרטי העסק'],owners:['المالكون','Owners','בעלים'],
+ accountant:['المحاسب','Accountant','רואה החשבון'],invoicing:['الفوترة','Invoicing','הפקת מסמכים'],employees:['الموظفون','Employees','עובדים'],
+ categories:['التصنيفات','Categories','קטגוריות'],firm:['المكتب','Firm','משרד'],
+ yours:['لك','Yours','שלך'],coOwned:['مشترك','Co-owned','משותף'],personal:['شخصي','Personal','אישי'],member:['عضو','Member','חבר'],
+ bizType:['أعمال','Business','עסק'],
+ onlyYou:['أنت فقط','Only you','רק את/ה'],twoOwners:['مالكان','2 owners','2 בעלים'],
+ notShared:['غير مُشارك','Not shared','לא משותף'],
+ linaUntil:['لينا حداد · حتى ٣١ كانون الأول','Lina Haddad · until 31 Dec','לינא חדאד · עד 31 בדצמבר'],
+ ready:['جاهز','Ready','מוכן'],runByFirm:['يديره المكتب','Run by the firm','בניהול המשרד'],
+ mainOwner:['المالك الرئيسي','Main owner','יוצר הפרופיל'],you:['أنت','You','אני'],remove:['إزالة','Remove','הסרה'],leave:['مغادرة الملف','Leave profile','עזיבת הפרופיל'],
+ reqLead:['لإضافة شريك،','To add a partner,','להוספת שותף,'],reqLink:['راسلنا','write to us','כתבו לנו'],
+ invite:['دعوة شريك','Invite a partner','הזמנה לשותפות'],seats:['٢ من ٣ مالكين','2 of 3 owners','2 מתוך 3 בעלים'],
+ pending:['بانتظار الرد حتى ١٧ كانون الأول','Waiting until 17 Dec','ממתין עד 17 בדצמבר'],cancel:['إلغاء','Cancel','ביטול'],send:['إرسال','Send','שליחה'],
+ people:['الأشخاص','People','אנשים'],links:['الروابط','Links','קישורים'],oneLink:['رابط واحد يعمل','1 working link','קישור אחד פעיל'],
+ inviteAcc:['دعوة محاسب','Invite an accountant','הזמנת רואה חשבון'],schedule:['موعد المحاسب','Accountant’s schedule','לוח הזמנים של רואה החשבון'],
+ monthly15:['كل شهر · ١٥','Monthly · 15th','כל חודש · 15'],
+ name:['الاسم','Name','שם'],type:['النوع','Type','סוג'],currency:['العملة','Currency','מטבע'],tz:['المنطقة الزمنية','Time zone','אזור זמן'],
+ billsDue:['الفواتير مستحقة بعد','Bills due after','חשבונות לתשלום אחרי'],days30:['٣٠ يومًا','30 days','30 ימים'],
+ regNo:['رقم المشتغل','Registration no.','מספר עוסק'],address:['العنوان','Address','כתובת'],
+ numbering:['ترقيم المستندات','Numbering','מספור'],docLang:['لغة المستند','Document language','שפת המסמך'],taxAuth:['سلطة الضرائب','Tax Authority','רשות המסים'],connected:['متصل','Connected','מחובר'],
+ firmPage:['صفحة المكتب','Firm page','דף המשרד'],
+ offline:['غير متصل','Offline','אין חיבור'],
+ askTitle:['اسألنا','Ask us','שאלו אותנו'],askCat:['إضافة مالك','Add an owner','הוספת בעלים'],askBody:['اكتب اسم الشريك وبريده…','Partner’s name and email…','שם השותף והדוא״ל…'],
+ askNote:['تفتح «اسألنا» في المساعدة، والتصنيف مختار.','Opens Help › Ask with the category set.','נפתח ב-עזרה › שאלו, עם הקטגוריה.'],
+ capture:['تسجيل','Capture','רישום'],amountLbl:['مصروف · ₪','Expense · ₪','הוצאה · ₪'],today:['اليوم','Today','היום'],
+ pw:['تغيير كلمة المرور','Change password','שינוי סיסמה'],passkeys:['مفاتيح المرور','Passkeys','מפתחות גישה'],
+ bizplan:['الأعمال','Business','עסקי'],billing:['الفوترة والدفع','Billing','חיוב'],
+ unclaimed:['تنبيهات الحسابات غير المفعّلة','Unclaimed-account alerts','התראות על חשבונות לא מופעלים'],
+ reminders:['تذكيرات الهاتف','Phone reminders','תזכורות בטלפון'],monthlyMail:['ملخص الشهر بالبريد','Monthly summary email','סיכום חודשי בדוא״ל'],
+ usage:['مشاركة أعداد الاستخدام','Share usage counts','שיתוף ספירות שימוש'],emailin:['الإيصالات بالبريد','Receipts by email','קבלות בדוא״ל'],
+ terms:['شروط الخدمة','Terms of service','תנאי שימוש'],version:['الإصدار','Version','גרסה'],
+ ask:['اسألنا','Ask us','שאלו אותנו'],guides:['الأدلة','Guides','מדריכים'],signout:['الخروج','Sign out','יציאה'],
+ close:['إغلاق','Close','סגירה'],empPh:['[D? icon: employees]','[D? icon: employees]','[D? icon: employees]']
+};
+var LI={ar:0,en:1,he:2};
+function t(k,vars){var a=T[k];var v=a?(a[LI[S.lang]]!=null?a[LI[S.lang]]:a[1]):k;if(vars){for(var x in vars){v=v.split('{'+x+'}').join(vars[x]);}}return v;}
+function L3(a){return a[LI[S.lang]];}
+function isRtl(){return S.lang!=='en';}
+
+/* ---------- people and profiles (seed) ---------- */
+var PEOPLE={
+ owner:{name:['باسل صادر','Basel Sader','באסל סאדר'],ini:['بص','BS','בס'],email:'basel@nalsoftware.com',
+   profiles:[{id:'per',name:['شخصي','Personal','אישי'],kind:'personal',mark:'personal'},
+             {id:'nal',name:['نال للبرمجيات','Nal Software','נאל תוכנה'],kind:'business',mark:'yours',main:true,owners:2,acct:true},
+             {id:'firm',name:['مكتب سعيد للمحاسبة','Saeed Accounting Office','משרד סעיד להנהלת חשבונות'],kind:'firm',mark:'member'}],msgs:2},
+ coowner:{name:['سامر خوري','Samer Khoury','סאמר ח׳ורי'],ini:['سخ','SK','סח'],email:'samer@nalsoftware.com',
+   profiles:[{id:'per',name:['شخصي','Personal','אישי'],kind:'personal',mark:'personal'},
+             {id:'nal',name:['نال للبرمجيات','Nal Software','נאל תוכנה'],kind:'business',mark:'coOwned',main:false,owners:2,acct:true}],msgs:0},
+ accountant:{name:['لينا حداد','Lina Haddad','לינא חדאד'],ini:['لح','LH','לח'],email:'lina@haddad-cpa.com',
+   profiles:[{id:'per',name:['شخصي','Personal','אישי'],kind:'personal',mark:'personal'},
+             {id:'off',name:['مكتب حداد للمحاسبة','Haddad Accounting','חדאד הנהלת חשבונות'],kind:'business',mark:'yours',main:true,owners:1,acct:false}],msgs:0}
+};
+function person(){return PEOPLE[S.who];}
+function profs(){return person().profiles;}
+function prof(id){var ps=profs();for(var i=0;i<ps.length;i++)if(ps[i].id===id)return ps[i];return ps[0];}
+function pname(p){return L3(p.name);}
+function curOf(f){var ps=profs();for(var i=0;i<ps.length;i++)if(ps[i].id===S[f].cur)return ps[i];return ps[ps.length>1?1:0];}
+function markHtml(p){return '<span class="mark '+p.mark+'">'+t(p.mark)+'</span>';}
+function pIcon(p){return p.kind==='personal'?'personal':p.kind==='firm'?'firm':'business';}
+function dotCls(p){return p.kind==='personal'?'personal':p.kind==='firm'?'member':'';}
+
+/* sections of a profile: §1.2 order */
+function sectionsOf(p){
+  if(p.kind==='personal')return ['details','categories'];
+  if(p.kind==='firm')return ['details','firm'];
+  var s=['details','business','owners'];
+  if(p.main||S.who==='coowner')s.push('accountant');
+  s.push('invoicing');if(p.main)s.push('employees');s.push('categories');return s;
+}
+var SEC_ICON={details:'edit',business:'business',owners:'people',accountant:'accountant',invoicing:'invoice',employees:null,categories:'tag',firm:'firm'};
+function secVal(p,s){
+  switch(s){
+   case 'details':return p.kind==='firm'?t('runByFirm'):(p.kind==='personal'?t('personal'):t('bizType'))+' · ₪';
+   case 'owners':return p.owners>1?t('twoOwners'):t('onlyYou');
+   case 'accountant':return p.acct?t('linaUntil'):t('notShared');
+   case 'invoicing':return t('ready');
+   case 'employees':return S.lang==='ar'?'٣':'3';
+   case 'categories':return S.lang==='ar'?'١٤':'14';
+  }
+  return '';
+}
+function secIco(s){return SEC_ICON[s]?'<span class="ico">'+ic(SEC_ICON[s])+'</span>':'<span class="ph">'+t('empPh')+'</span>';}
+function secRow(f,p,s,sel){
+  return '<button class="row press'+(sel?' sel':'')+'" data-act="openSection" data-f="'+f+'" data-p="'+p.id+'" data-v="'+s+'">'+secIco(s)+'<span class="t">'+t(s)+'</span><span class="v">'+secVal(p,s)+'</span>'+chev()+'</button>';
+}
+function offTag(){return S.offline?' <span class="off">'+t('offline')+'</span>':'';}
+
+/* ---------- section bodies ---------- */
+function kv(label,val){return '<div class="row"><span class="t">'+t(label)+'</span><span class="v">'+val+'</span></div>';}
+function ownersBody(f,p){
+  var me=person(),basel=PEOPLE.owner,samer=PEOPLE.coowner;
+  var meIsMain=p.main;
+  var rows='';
+  if(p.owners===1){
+    rows='<div class="row"><span class="avatar">'+L3(me.ini)+'</span><span class="t">'+L3(me.name)+'<small>'+t('you')+' · '+t('mainOwner')+'</small></span></div>';
+  } else {
+    rows='<div class="row"><span class="avatar">'+L3(basel.ini)+'</span><span class="t">'+L3(basel.name)+'<small>'+(meIsMain?t('you')+' · ':'')+t('mainOwner')+'</small></span></div>'+
+         '<div class="row"><span class="avatar">'+L3(samer.ini)+'</span><span class="t">'+L3(samer.name)+'<small>'+(meIsMain?'samer@nalsoftware.com':t('you'))+'</small></span>'+(meIsMain?'<button class="btn2 press danger"'+(S.offline?' disabled':'')+'>'+t('remove')+'</button>':'')+'</div>';
+  }
+  if(S.invites&&meIsMain){
+    rows+='<div class="row"><span class="avatar" style="background:var(--surface2);color:var(--ink2)">ر</span><span class="t"><span class="num">rami@odeh.ps</span><small>'+t('pending')+'</small></span><button class="btn2 press"'+(S.offline?' disabled':'')+'>'+t('cancel')+'</button></div>';
+  }
+  var html='<div class="box">'+rows+'</div>';
+  if(S.invites&&meIsMain){
+    if(S[f].inviting){
+      html+='<div class="compose"><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="field">partner@email.com</span><button class="btn press" data-act="inviteSend" data-f="'+f+'">'+t('send')+'</button></div></div>';
+    } else {
+      html+='<div class="foot"><button class="btn press" data-act="invite" data-f="'+f+'"'+(S.offline?' disabled':'')+'>'+ic('add')+t('invite')+'</button><span>'+t('seats')+'</span></div>';
+    }
+  } else if(!S.invites){
+    html+='<div class="foot"><span>'+t('reqLead')+'</span><button class="link press" data-act="ask" data-f="'+f+'">'+t('reqLink')+'</button></div>';
+  }
+  if(!meIsMain)html+='<div class="foot"><button class="btn2 press danger"'+(S.offline?' disabled':'')+'>'+t('leave')+'</button></div>';
+  return html;
+}
+function accountantBody(f,p){
+  var shared=p.acct;
+  var html='<div class="grp">'+t('people')+'</div><div class="box">'+(shared?'<div class="row"><span class="ico">'+ic('accountant')+'</span><span class="t">'+(S.lang==='en'?'Lina Haddad':S.lang==='he'?'לינא חדאד':'لينا حداد')+'<small class="num">lina@haddad-cpa.com</small></span><span class="v">'+(S.lang==='ar'?'حتى ٣١ كانون الأول':S.lang==='he'?'עד 31 בדצמבר':'until 31 Dec')+'</span></div>':'<div class="row"><span class="t" style="color:var(--ink2)">'+t('notShared')+'</span></div>')+'</div>';
+  if(shared)html+='<div class="grp">'+t('links')+'</div><div class="box"><div class="row"><span class="t">'+t('oneLink')+'</span>'+chev()+'</div></div>';
+  html+='<div class="foot"><button class="btn press"'+(S.offline?' disabled':'')+'>'+ic('add')+t('inviteAcc')+'</button></div>';
+  html+='<div class="box"><div class="row"><span class="ico">'+ic('schedule')+'</span><span class="t">'+t('schedule')+'</span><span class="v">'+t('monthly15')+'</span>'+chev()+'</div></div>';
+  return html;
+}
+function sectionBody(f,p,s){
+  switch(s){
+   case 'details':
+     if(p.kind==='firm')return '<div class="box">'+kv('name',pname(p))+kv('type',t('firm'))+kv('currency','₪')+'</div><div class="foot"><span class="mark member">'+t('runByFirm')+'</span></div>';
+     return '<div class="box">'+kv('name',pname(p))+kv('type',p.kind==='personal'?t('personal'):t('bizType'))+kv('currency','₪ ILS')+kv('tz','<span class="num">Asia/Jerusalem</span>')+(p.kind==='personal'?'':kv('billsDue',t('days30')))+'</div>';
+   case 'business':return '<div class="box">'+kv('regNo','<span class="num">515 284 993</span>')+kv('address',S.lang==='en'?'Nazareth':S.lang==='he'?'נצרת':'الناصرة')+'</div>';
+   case 'owners':return ownersBody(f,p);
+   case 'accountant':return accountantBody(f,p);
+   case 'invoicing':return '<div class="box">'+kv('numbering','<span class="num">INV-0142</span>')+kv('docLang',S.lang==='en'?'Arabic':S.lang==='he'?'ערבית':'العربية')+kv('taxAuth',t('connected'))+'</div>';
+   case 'employees':return '<div class="box">'+[['ميار عودة','Mayar Odeh','מיאר עודה'],['خالد ناصر','Khaled Nasser','ח׳אלד נאסר'],['رنا سليمان','Rana Suleiman','ראנא סלימאן']].map(function(n){return '<div class="row"><span class="t">'+L3(n)+'</span>'+chev()+'</div>';}).join('')+'</div>';
+   case 'categories':return '<div class="box">'+[['برمجيات','Software','תוכנה'],['إيجار','Rent','שכירות'],['سفر','Travel','נסיעות'],['ضيافة','Hospitality','אירוח']].map(function(n){return '<div class="row"><span class="ico">'+ic('tag')+'</span><span class="t">'+L3(n)+'</span></div>';}).join('')+'</div>';
+   case 'firm':return '<div class="box"><button class="row press"><span class="ico">'+ic('firm')+'</span><span class="t">'+t('firmPage')+'</span>'+chev()+'</button></div>';
+  }
+  return '';
+}
+function askBody(f){
+  return '<div class="compose"><span class="chipcat">'+t('askCat')+'</span><div class="area">'+t('askBody')+'</div><div style="margin-top:10px"><button class="btn press"'+(S.offline?' disabled':'')+'>'+t('send')+'</button></div></div><p class="note">'+t('askNote')+'</p>';
+}
+
+/* ---------- person groups (MUT-1577 §14.1) ---------- */
+function endo(f){
+  var opts=[['ar','العربية'],['he','עברית'],['en','English']];
+  return '<span class="endo" role="radiogroup" aria-label="'+t('language')+'">'+opts.map(function(o){
+    return '<button class="press" role="radio" tabindex="'+(S.lang===o[0]?0:-1)+'" lang="'+o[0]+'" aria-checked="'+(S.lang===o[0])+'" data-act="setlang" data-f="'+f+'" data-v="'+o[0]+'">'+o[1]+'</button>';}).join('')+'</span>';
+}
+function langRow(f){return '<div class="box"><div class="lang-row"><span class="ico">'+ic('language')+'</span><b style="flex:1;min-width:60px">'+t('language')+'</b>'+endo(f)+'</div></div>';}
+var GROUPS=[['security','lock'],['plan','badge'],['notifications','bell'],['privacy','privacy'],['ways','emailin']];
+function simple(label,val){return '<div class="row"><span class="t">'+t(label)+'</span>'+(val?'<span class="v">'+val+'</span>':'')+chev()+'</div>';}
+function groupBody(g){
+  switch(g){
+   case 'security':return '<div class="box">'+simple('pw')+simple('passkeys','2')+'</div>';
+   case 'plan':return '<div class="box">'+simple('plan',t('bizplan'))+simple('billing')+'</div>';
+   case 'notifications':return '<div class="box">'+simple('reminders')+simple('monthlyMail')+(S.who==='accountant'?simple('unclaimed'):'')+'</div>';
+   case 'privacy':return '<div class="box">'+simple('usage')+'</div>';
+   case 'ways':return '<div class="box">'+simple('emailin','<span class="num">basel.k7@in.mtb3a.com</span>')+'</div>';
+   case 'about':return '<div class="box">'+simple('terms')+simple('version','<span class="num">0.13.0</span>')+'</div>';
+   case 'help':return '<div class="box">'+simple('ask')+simple('guides')+'</div>';
+   case 'end':return '<div class="box">'+simple('signout')+'</div>';
+   case 'msgs':return '<div class="box"><div class="row"><span class="ico">'+ic('email')+'</span><span class="t">'+(S.lang==='en'?'Q4 VAT documents':S.lang==='he'?'מסמכי מע״מ רבעון 4':'مستندات ضريبة الربع الرابع')+'<small>'+t('linaUntil').split(' · ')[0]+'</small></span></div></div>';
+  }
+  return '';
+}
+function groupRow(f,g,icon,sel){
+  var val=g==='plan'?'<span class="v">'+t('bizplan')+'</span>':g==='msgs'?'<span class="v">'+(S.lang==='ar'?'٢ ':'2 ')+t('unread')+'</span>':'';
+  return '<button class="row press'+(sel?' sel':'')+'" data-act="group" data-f="'+f+'" data-v="'+g+'">'+'<span class="ico">'+ic(icon)+'</span><span class="t">'+t(g)+'</span>'+val+chev()+'</button>';
+}
+function whoCard(){var p=person();return '<div class="who"><span class="avatar">'+L3(p.ini)+'</span><div><b>'+L3(p.name)+'</b><small>'+p.email+'</small></div></div>';}
+function isSel(f,k,v){var s=S.d.sel;if(f!=='d'||S.narrow)return false;if(k==='group')return s.k==='group'&&s.g===v;if(k==='profile')return (s.k==='profile'||s.k==='section')&&s.p===v;return false;}
+function personTop(f){
+  var html=whoCard()+langRow(f)+'<div class="box">'+GROUPS.map(function(g){return groupRow(f,g[0],g[1],isSel(f,'group',g[0]));}).join('')+(person().msgs?groupRow(f,'msgs','email',isSel(f,'group','msgs')):'')+'</div>';
+  return html;
+}
+function personFoot(f){
+  return '<div class="box">'+groupRow(f,'about','info',isSel(f,'group','about'))+groupRow(f,'help','help',isSel(f,'group','help'))+'</div><div class="box">'+groupRow(f,'end','logout',isSel(f,'group','end'))+'</div>';
+}
+function profileRowB(f,p,sel){
+  return '<button class="row press'+(sel?' sel':'')+'" data-act="openProfile" data-f="'+f+'" data-p="'+p.id+'"><span class="ico">'+ic(pIcon(p))+'</span><span class="t">'+pname(p)+'</span>'+markHtml(p)+chev()+'</button>';
+}
+function profilesPart(f){
+  return '<div class="grp">'+t('profiles')+'</div><div class="box">'+profs().map(function(p){return profileRowB(f,p,isSel(f,'profile',p.id));}).join('')+'<button class="row press" data-act="noop"><span class="ico">'+ic('add')+'</span><span class="t" style="color:var(--primary);font-weight:600">'+t('newProfile').replace('+ ','')+'</span></button></div>';
+}
+
+/* the profile page (shared by A, B, C) */
+function profileHead(p){return '<div class="phead-p"><span class="bigico '+(p.kind==='personal'?'personal':p.kind==='firm'?'member':'')+'">'+ic(pIcon(p))+'</span><div><div class="ptitle" style="margin:0;font-size:24px">'+pname(p)+' '+markHtml(p)+'</div></div></div>';}
+function profileSections(f,p,selSec){return '<div class="box">'+sectionsOf(p).map(function(s){return secRow(f,p,s,selSec===s);}).join('')+'</div>';}
+
+/* ---------- desktop ---------- */
+function deskChrome(opt){
+  var cur=curOf('d');
+  var you='<button class="glass obj round press'+(opt.hotYou?' hot':'')+(opt.lit?' lit':'')+'" data-act="'+(opt.lit?'home':'openSettings')+'" data-f="d" aria-label="'+t('settings')+'"><span class="avatar">'+L3(person().ini)+'</span></button>';
+  var pill='<div class="glass pill"><span>'+t('home')+'</span><span>'+t('income')+'</span><span class="'+(opt.onExp?'on':'')+'">'+t('expenses')+'</span><span>'+t('customers')+'</span></div>';
+  var chip=opt.chip?'<button class="glass obj press'+(opt.hotChip?' hot':'')+'" data-act="chip" data-f="d" aria-haspopup="dialog"><span class="dot '+dotCls(cur)+'"></span>'+pname(cur)+' ▾</button>':'';
+  return '<div class="chrome">'+chip+pill+'<span class="spacer"></span>'+you+'</div>';
+}
+function deskHome(){
+  var EXP=[['مطبعة الشرق','Al-Sharq Print','דפוס א-שרק','240.00'],['شركة الكهرباء','Electric company','חברת החשמל','612.40'],['Adobe','Adobe','Adobe','89.00'],['محطة وقود دور','Dor fuel','דור אלון','310.00']];
+  return deskChrome({chip:true,hotChip:true,hotYou:true,onExp:true})+'<div class="page"><h3>'+t('expenses')+'</h3><div class="box">'+EXP.map(function(e){return '<div class="li"><span>'+L3(e)+'<small>'+t('today')+'</small></span><span class="num">₪ '+e[3]+'</span></div>';}).join('')+'</div></div>';
+}
+function backTo(f,label,act,pid){return '<button class="backl press" data-act="'+act+'" data-f="'+f+'"'+(pid?' data-p="'+pid+'"':'')+'>'+backIc()+label+'</button>';}
+/* the end pane, for any selection */
+function paneFor(f,sel,narrowBack){
+  var head='';
+  if(sel.k==='group'){
+    if(narrowBack)head=backTo(f,t('settings'),'paneBack');
+    return head+'<div class="ph3">'+t(sel.g)+'</div>'+(S.d.ask&&sel.g==='help'?askBody(f):groupBody(sel.g));
+  }
+  var p=prof(sel.p);
+  if(sel.k==='profile'){
+    if(narrowBack)head=backTo(f,S.alt==='C'?t('settings'):t('settings'),'paneBack');
+    return head+profileHead(p)+profileSections(f,p,null);
+  }
+  /* section: eyebrow names the profile (AC 2) */
+  head=(S.alt==='A'&&!S.narrow)?'':backTo(f,pname(p),'openProfile',p.id);
+  return head+'<div class="eyebrow"><span class="dot '+dotCls(p)+'"></span>'+pname(p)+'</div><div class="ph3">'+t(sel.s)+offTag()+'</div>'+sectionBody(f,p,sel.s);
+}
+function deskSettings(){
+  var sel=S.d.sel,list='';
+  if(S.alt==='B'){list=personTop('d')+profilesPart('d')+personFoot('d');}
+  else if(S.alt==='A'){list=personTop('d')+personFoot('d');}
+  else {list=scopeCtl('d')+(S.d.scope==='me'?personTop('d')+personFoot('d'):profileHead(prof(S.d.scope))+profileSections('d',prof(S.d.scope),sel.k==='section'?sel.s:null));}
+  var chrome=deskChrome({chip:false,lit:true});
+  if(S.narrow){
+    return chrome+'<div class="set">'+(S.d.pane?'<div class="pane-e">'+paneFor('d',sel,true)+'</div>':'<div class="pane-s">'+list+'</div>')+'</div>';
+  }
+  return chrome+'<div class="set"><div class="pane-s">'+list+'</div><div class="pane-e">'+paneFor('d',sel,false)+'</div></div>';
+}
+/* A: the profile settings page, chip visible */
+function deskProfilePage(){
+  var p=curOf('d'),sel=S.d.sel;
+  var chrome=deskChrome({chip:true});
+  var list=profileHead(p)+profileSections('d',p,sel.k==='section'?sel.s:null);
+  if(S.narrow){
+    return chrome+'<div class="set">'+(S.d.pane&&sel.k==='section'?'<div class="pane-e">'+backTo('d',pname(p),'paneBack')+'<div class="eyebrow"><span class="dot '+dotCls(p)+'"></span>'+pname(p)+'</div><div class="ph3">'+t(sel.s)+offTag()+'</div>'+sectionBody('d',p,sel.s)+'</div>':'<div class="pane-s">'+list+'</div>')+'</div>';
+  }
+  var s=sel.k==='section'?sel.s:'details';
+  return chrome+'<div class="set"><div class="pane-s">'+list+'</div><div class="pane-e"><div class="eyebrow"><span class="dot '+dotCls(p)+'"></span>'+pname(p)+'</div><div class="ph3">'+t(s)+offTag()+'</div>'+sectionBody('d',p,s)+'</div></div>';
+}
+function scopeCtl(f){
+  var st=S[f],cur=curOf(f),sp=st.scope==='me'?cur:prof(st.scope);
+  var html='<div class="scope" role="group"><button class="press" aria-pressed="'+(st.scope==='me')+'" data-act="scope" data-f="'+f+'" data-v="me">'+t('me')+'</button><button class="press" aria-pressed="'+(st.scope!=='me')+'" data-act="scope" data-f="'+f+'" data-v="'+sp.id+'"><span class="dot '+dotCls(sp)+'"></span><span class="nm">'+pname(sp)+'</span> ▾</button></div>';
+  if(st.scopeMenu){
+    html+='<div class="box">'+profs().map(function(p){return '<button class="row press" data-act="scopePick" data-f="'+f+'" data-v="'+p.id+'"><span class="check">'+(st.scope===p.id?'✓':'')+'</span><span class="t">'+pname(p)+'</span>'+markHtml(p)+'</button>';}).join('')+'</div>';
+  }
+  return html;
+}
+function chipSheetRows(f){
+  var cur=curOf(f);
+  var rows=profs().map(function(p){return '<button class="row press" data-act="switch" data-f="'+f+'" data-v="'+p.id+'"><span class="check">'+(p.id===cur.id?'✓':'')+'</span><span class="t">'+pname(p)+'</span>'+markHtml(p)+'</button>';}).join('');
+  var doorLabel=S.alt==='A'?t('profSettings'):t('settingsOf',{n:pname(cur)});
+  return rows+'<hr><button class="row press hot" data-act="door" data-f="'+f+'"><span class="ico">'+ic(pIcon(cur))+'</span><span class="t" style="font-weight:600">'+doorLabel+'</span>'+chev()+'</button><button class="row press" data-act="noop"><span class="t" style="color:var(--primary);font-weight:600">'+t('newProfile')+'</span></button>';
+}
+function deskSheet(){return '<div class="scrim" data-act="closeSheet" data-f="d" style="background:transparent"></div><div class="pop" style="top:64px;inset-inline-start:16px" role="dialog" aria-label="'+t('profiles')+'">'+chipSheetRows('d')+'</div>';}
+
+/* ---------- phone ---------- */
+function phoneTop(){
+  var cur=curOf('p');
+  var av='<button class="press hot" data-act="openSettings" data-f="p" aria-label="'+t('settings')+'" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center"><span class="avatar">'+L3(person().ini)+'</span></button>';
+  return '<div class="ptop">'+av+'<span class="spacer"></span><button class="chip press hot" data-act="chip" data-f="p"><span class="dot '+dotCls(cur)+'"></span><span class="nm">'+pname(cur)+'</span> ▾</button></div>';
+}
+function phoneCapture(){
+  return phoneTop()+'<div class="amount"><small>'+t('amountLbl')+'</small>0</div><div class="keys">'+['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(function(k){return '<span>'+k+'</span>';}).join('')+'</div>'+
+  '<div class="pbar"><span>'+t('income')+'</span><span>'+t('expenses')+'</span><span class="kp">'+ic('keypad')+'</span><span>'+t('customers')+'</span><span>'+t('more')+'</span></div>';
+}
+function phoneHead(label,act){return '<div class="phead"><button class="backl press" data-act="'+(act||'pop')+'" data-f="p" style="color:var(--ink)">'+backIc()+(label?'<b>'+label+'</b>':'')+'</button></div>';}
+function phoneProfileCards(){
+  return '<div class="grp">'+t('profiles')+'</div><div class="box">'+profs().map(function(p){
+    var on=p.id===S.p.cur;
+    return '<div class="pcard"><button class="radio press" data-act="switch" data-f="p" data-v="'+p.id+'" role="radio" aria-checked="'+on+'"><i class="'+(on?'on':'')+'"></i></button><button class="t press" data-act="openProfile" data-f="p" data-p="'+p.id+'" style="min-height:44px;justify-content:center"><b>'+pname(p)+'</b>'+markHtml(p)+'</button>'+chev()+'</div>';
+  }).join('')+'<button class="row press" data-act="noop"><span class="ico">'+ic('add')+'</span><span class="t" style="color:var(--primary);font-weight:600">'+t('newProfile').replace('+ ','')+'</span></button></div>';
+}
+function phoneSettings(){
+  var body;
+  if(S.alt==='B')body=personTop('p')+phoneProfileCards()+personFoot('p');
+  else if(S.alt==='A')body=personTop('p')+personFoot('p');
+  else body=scopeCtl('p')+(S.p.scope==='me'?personTop('p')+personFoot('p'):profileHead(prof(S.p.scope))+profileSections('p',prof(S.p.scope),null));
+  return phoneHead('', 'home')+'<div class="pbody"><div class="ptitle">'+t('settings')+'</div>'+body+'</div><div class="glass tabs"><span class="on">'+t('settings')+'</span><span>'+t('reports')+'</span></div>';
+}
+function prevLabel(){var st=S.p.stack;var prev=st[st.length-2]||'capture';if(prev==='settings')return t('settings');if(prev==='capture')return t('capture');if(prev.indexOf('profile:')===0)return pname(prof(prev.split(':')[1]));return t('settings');}
+function phoneScreen(){
+  var top=S.p.stack[S.p.stack.length-1];
+  if(top==='capture')return phoneCapture();
+  if(top==='settings')return phoneSettings();
+  var bits=top.split(':');
+  if(bits[0]==='group')return phoneHead(prevLabel())+'<div class="pbody"><div class="ptitle">'+t(bits[1])+'</div>'+(S.p.ask&&bits[1]==='help'?askBody('p'):groupBody(bits[1]))+'</div>';
+  if(bits[0]==='profile'){var p=prof(bits[1]);return phoneHead(prevLabel())+'<div class="pbody">'+profileHead(p)+profileSections('p',p,null)+'</div>';}
+  if(bits[0]==='section'){var q=prof(bits[1]);return phoneHead(prevLabel())+'<div class="pbody"><div class="eyebrow"><span class="dot '+dotCls(q)+'"></span>'+pname(q)+'</div><div class="ptitle">'+t(bits[2])+offTag()+'</div>'+sectionBody('p',q,bits[2])+'</div>';}
+  return '';
+}
+function phoneSheet(){return '<div class="scrim" data-act="closeSheet" data-f="p"></div><div class="sheet" role="dialog" aria-label="'+t('profiles')+'"><div class="grab"></div>'+chipSheetRows('p')+'</div>';}
+
+/* ---------- page ---------- */
+var THESES={
+ A:{en:['A · Two doors, one pattern (strict Model 2)','The avatar opens your Settings only; the chip opens everything about a profile, including a profile settings page with the same list + pane. The chip stays visible there, so switching profile re-targets the page. Phone: Settings loses its Profiles group; profile pages are reached from the chip. Learns from Slack / Xero. Cost: Basel looked under You for co-owners; Add profile and the default-capture radio need new homes.'],
+    ar:['أ · بابان ونمط واحد (النموذج ٢ حرفيًا)','الصورة الرمزية تفتح إعداداتك أنت فقط، والشريحة تفتح كل ما يخصّ الملف، ومنها صفحة إعدادات الملف بنفس القائمة واللوحة. الشريحة تبقى ظاهرة فيها، فتبديل الملف يبدّل الصفحة. على الهاتف تفقد الإعدادات مجموعة الملفات، وتصل صفحات الملفات من الشريحة. التكلفة: باسل بحث عن المالكين تحت «أنت».']},
+ B:{en:['B · One You area, two headed parts (recommended)','Settings lists your groups, then a part headed Profiles with every profile and its mark; a profile opens its page (desktop: in the pane; narrow and phone: pushed). The chip keeps one door, “‹Name› settings”, to the same page. Phone already has this shape (MUT-1349), so MUT-1625 barely changes. Learns from Notion and QuickBooks. Owners: 2 clicks from Settings, 2 from the chip sheet.'],
+    ar:['ب · منطقة «أنت» واحدة بجزأين معنونين (المقترح)','الإعدادات تعرض مجموعاتك، ثم جزءًا عنوانه «الملفات» فيه كل ملف وعلامته، والملف يفتح صفحته (على الحاسوب في اللوحة، وعلى الهاتف والشاشة الضيقة صفحة جديدة). الشريحة تحتفظ بباب واحد «إعدادات ‹الاسم›» إلى الصفحة نفسها. الهاتف بهذا الشكل اليوم، فلا يتغيّر MUT-1625 تقريبًا. المالكون: نقرتان من الإعدادات، ونقرتان من قائمة الشريحة.']},
+ C:{en:['C · Scope switch inside Settings','One Settings page with a “Me | ‹profile ▾›” control on top; the list below shows your groups or the chosen profile’s sections. The avatar opens it on Me, the chip’s door opens it on the current profile. Learns from Wave. Cost: a second switcher (MUT-1530 just removed one from the phone), one more tap for a profile you are not in, and long Arabic names squeeze the control at 375 px.'],
+    ar:['ج · مفتاح نطاق داخل الإعدادات','صفحة إعدادات واحدة في أعلاها «أنا | ‹الملف ▾›»، والقائمة تحتها مجموعاتك أو أقسام الملف المختار. الصورة الرمزية تفتحها على «أنا»، وباب الشريحة يفتحها على الملف الحالي. التكلفة: مبدّل ثانٍ (أزاله MUT-1530 للتو من الهاتف)، ونقرة زائدة لملف لست فيه، والأسماء العربية الطويلة تضيق بها الشاشة ٣٧٥.']}
+};
+var COUNT={
+ A:{d:'Owners: chip → Profile settings → Owners = 3 from any page, 2 from the chip sheet. Language: 2.',p:'Owners: chip → Profile settings → Owners = 3 from Capture. Settings has no profiles. Language: 2.'},
+ B:{d:'Owners: avatar → Nal → Owners = 3 from any page, 2 from Settings; or chip → “Nal settings” → Owners = 2 from the sheet. Language: 2.',p:'Owners: avatar → Nal card → Owners = 3 from Capture (2 from Settings); or chip → “Nal settings” → Owners. Language: 2.'},
+ C:{d:'Owners: avatar → scope “Nal” → Owners = 3 from any page; another profile +1 (scope menu). Language: 2.',p:'Owners: avatar → scope → Owners = 3 from Capture; another profile +1. Language: 2.'}
+};
+function seg(name,vals,cur){return '<span class="seg" role="group" aria-label="'+name+'">'+vals.map(function(v){return '<button class="press" data-act="ctl" data-k="'+name+'" data-v="'+v[0]+'" aria-pressed="'+(cur===v[0])+'">'+v[1]+'</button>';}).join('')+'</span>';}
+function deskHTML(){
+  var h=S.d.screen==='home'?deskHome():S.d.screen==='pset'?deskProfilePage():deskSettings();
+  if(S.d.sheet)h+=deskSheet();
+  return h;
+}
+function phoneHTML(){var h=phoneScreen();if(S.p.sheet)h+=phoneSheet();return h;}
+function render(){
+  document.documentElement.setAttribute('data-theme',S.theme);
+  var dir=isRtl()?'rtl':'ltr';
+  var app=document.getElementById('app');
+  var th=THESES[S.alt][S.lang==='en'?'en':'ar'];
+  app.innerHTML=
+   '<div class="bar" dir="ltr"><h1>You area · MUT-1625 + MUT-1298</h1>'+
+   '<span><span class="lbl">Alternative</span>'+seg('alt',[['A','A · Two doors'],['B','B · One You area'],['C','C · Scope switch']],S.alt)+'</span>'+
+   '<span><span class="lbl">Language</span>'+seg('lang',[['ar','عربي'],['en','EN'],['he','עברית']],S.lang)+'</span>'+
+   '<span><span class="lbl">Theme</span>'+seg('theme',[['light','Light'],['dark','Dark']],S.theme)+'</span>'+
+   '<span><span class="lbl">Portal width</span>'+seg('narrow',[['0','Desktop'],['1','375 px']],S.narrow?'1':'0')+'</span>'+
+   '<span><span class="lbl">Person</span>'+seg('who',[['owner','Basel · owner'],['coowner','Samer · co-owner'],['accountant','Lina · accountant']],S.who)+'</span>'+
+   '<span><span class="lbl">Owner invites</span>'+seg('invites',[['0','Off (prod)'],['1','On']],S.invites?'1':'0')+'</span>'+
+   '<span><span class="lbl">Network</span>'+seg('offline',[['0','Online'],['1','Offline']],S.offline?'1':'0')+'</span>'+
+   '<span><span class="lbl">Start</span>'+seg('start',[['home','Any page'],['settings','Settings'],['owners','Nal › Owners']],'')+'</span></div>'+
+   '<div class="thesis" dir="'+(S.lang==='en'?'ltr':'rtl')+'"><b>'+th[0]+'</b>'+(S.alt==='B'?'<span class="tag">'+(S.lang==='en'?'Recommended':'المقترح')+'</span>':'')+'<p>'+th[1]+'</p></div>'+
+   '<div class="stage">'+
+    '<div class="col"><h2>Portal · '+(S.narrow?'375 px':'desktop (list + pane)')+'</h2><div class="desk'+(S.narrow?' narrow':'')+'"><div class="fr '+dir+'" dir="'+dir+'" lang="'+S.lang+'">'+deskHTML()+'</div></div><div class="counter">'+COUNT[S.alt].d+' · clicks so far: <b>'+S.taps.d+'</b></div></div>'+
+    '<div class="col"><h2>Phone · Flutter · iPhone 16 (393 × 852)</h2><div class="phone"><div class="fr '+dir+'" dir="'+dir+'" lang="'+S.lang+'">'+phoneHTML()+'</div></div><div class="counter">'+COUNT[S.alt].p+' · taps so far: <b>'+S.taps.p+'</b></div></div>'+
+   '</div>'+
+   '<div class="ipad" dir="ltr"><h2>iPad (MUT-1350 split), per alternative</h2><div class="mini">'+
+     '<div><b>A</b>List: person groups only. Profile pages open full width from the chip, with their own section list + detail.</div>'+
+     '<div><b>B (recommended)</b>List: person groups + Profiles part. A profile opens in the detail column; its section pushes inside the detail column, back = the profile.</div>'+
+     '<div><b>C</b>List: scope control on top; list content swaps by scope; detail shows the group or section.</div>'+
+   '</div></div>'+
+   '<p class="note" dir="ltr">Try it: on <b>Any page</b>, press the dashed avatar (Settings) or the dashed profile chip (its sheet ends with the door to the profile settings page). In B open «نال للبرمجيات» in the Profiles part, then «المالكون»; switch <b>Owner invites</b> Off/On, and <b>Person</b> to Samer (co-owner: Leave, no Invite) or Lina (accountant: her own profiles; Unclaimed-account alerts in Notifications). With invites Off, «راسلنا» opens Help › Ask with the category set. <b>Offline</b> keeps lists readable and makes actions inert with a tag. «من محاسبك» is a person row (Basel has 2 messages). The chip is hidden on Settings routes (A keeps it on its profile page, where switching re-targets the page). Icons are from our custom set; Employees shows a labelled placeholder (no fitting icon; Owners uses people). Copy is a draft until approved (ux.md §7).</p>';
+}
+function fade(){
+  var nodes=document.querySelectorAll('.fr');
+  for(var i=0;i<nodes.length;i++)nodes[i].classList.add('fading');
+  setTimeout(render,110);
+}
+function resetFlows(){
+  S.d.screen='home';S.d.sel={k:'group',g:'security'};S.d.pane=false;S.d.sheet=false;S.d.scope='me';S.d.scopeMenu=false;S.d.inviting=false;S.d.ask=false;
+  S.p.stack=['capture'];S.p.sheet=false;S.p.scope='me';S.p.scopeMenu=false;S.p.inviting=false;S.p.ask=false;
+  var ps=profs();S.d.cur=S.p.cur=(ps[1]||ps[0]).id;S.taps={d:0,p:0};
+}
+function startAt(v){
+  resetFlows();
+  if(v==='settings'){S.d.screen='settings';S.p.stack=['capture','settings'];}
+  if(v==='owners'){
+    var p=null,ps=profs();for(var i=0;i<ps.length;i++)if(sectionsOf(ps[i]).indexOf('owners')>=0){p=ps[i];break;}
+    if(!p)return;
+    S.d.cur=S.p.cur=p.id;
+    if(S.alt==='A'){S.d.screen='pset';S.d.sel={k:'section',p:p.id,s:'owners'};S.d.pane=true;S.p.stack=['capture','profile:'+p.id,'section:'+p.id+':owners'];}
+    else if(S.alt==='C'){S.d.screen='settings';S.d.scope=p.id;S.d.sel={k:'section',p:p.id,s:'owners'};S.d.pane=true;S.p.stack=['capture','settings','section:'+p.id+':owners'];S.p.scope=p.id;}
+    else {S.d.screen='settings';S.d.sel={k:'section',p:p.id,s:'owners'};S.d.pane=true;S.p.stack=['capture','settings','profile:'+p.id,'section:'+p.id+':owners'];}
+  }
+}
+function push(scr){S.p.stack.push(scr);}
+
+document.addEventListener('click',function(e){
+  var b=e.target.closest?e.target.closest('[data-act]'):null;
+  if(!b)return;
+  if(b.disabled)return;
+  var act=b.getAttribute('data-act'),f=b.getAttribute('data-f'),v=b.getAttribute('data-v'),pid=b.getAttribute('data-p');
+  if(act==='noop')return;
+  if(act==='ctl'){
+    var k=b.getAttribute('data-k');
+    if(k==='alt'){S.alt=v;resetFlows();persist();}
+    else if(k==='lang'){S.lang=v;persist();}
+    else if(k==='theme'){S.theme=v;}
+    else if(k==='narrow'){S.narrow=v==='1';S.d.pane=false;}
+    else if(k==='who'){S.who=v;resetFlows();}
+    else if(k==='invites'){S.invites=v==='1';S.d.inviting=S.p.inviting=false;}
+    else if(k==='offline'){S.offline=v==='1';}
+    else if(k==='start'){startAt(v);}
+    render();return;
+  }
+  if(f)S.taps[f]++;
+  var st=S[f];
+  if(act==='setlang'){if(S.lang===v)return;S.lang=v;persist();fade();return;}
+  if(act==='chip'){st.sheet=true;render();return;}
+  if(act==='closeSheet'){st.sheet=false;render();return;}
+  if(act==='switch'){st.cur=v;st.sheet=false;if(f==='d'&&S.d.screen==='pset'&&S.d.sel.k==='section'){S.d.sel.p=v;if(sectionsOf(prof(v)).indexOf(S.d.sel.s)<0)S.d.sel={k:'section',p:v,s:'details'};}render();return;}
+  if(act==='door'){
+    st.sheet=false;var cur=curOf(f);
+    if(f==='d'){
+      if(S.alt==='A'){S.d.screen='pset';S.d.sel={k:'section',p:cur.id,s:'details'};S.d.pane=false;}
+      else if(S.alt==='C'){S.d.screen='settings';S.d.scope=cur.id;S.d.sel={k:'profile',p:cur.id};S.d.pane=false;}
+      else {S.d.screen='settings';S.d.sel={k:'profile',p:cur.id};S.d.pane=S.narrow;}
+    } else {
+      if(S.alt==='C'){S.p.scope=cur.id;push('settings');}
+      else push('profile:'+cur.id);
+    }
+    render();return;
+  }
+  if(act==='openSettings'){
+    if(f==='d'){S.d.screen='settings';S.d.scope='me';S.d.sel={k:'group',g:'security'};S.d.pane=false;}
+    else{S.p.scope='me';push('settings');}
+    st.sheet=false;render();return;
+  }
+  if(act==='home'){if(f==='d'){S.d.screen='home';}else{S.p.stack=['capture'];}st.ask=false;render();return;}
+  if(act==='pop'){if(S.p.stack.length>1)S.p.stack.pop();S.p.ask=false;S.p.inviting=false;render();return;}
+  if(act==='paneBack'){S.d.pane=false;S.d.ask=false;render();return;}
+  if(act==='group'){
+    st.ask=false;
+    if(f==='d'){S.d.sel={k:'group',g:v};S.d.pane=S.narrow;}else push('group:'+v);
+    render();return;
+  }
+  if(act==='openProfile'){
+    st.inviting=false;
+    if(f==='d'){S.d.sel={k:'profile',p:pid};S.d.pane=S.narrow;}
+    else{var top=S.p.stack[S.p.stack.length-1];if(top.indexOf('section:'+pid)===0)S.p.stack.pop();else push('profile:'+pid);}
+    render();return;
+  }
+  if(act==='openSection'){
+    st.inviting=false;
+    if(f==='d'){S.d.sel={k:'section',p:pid,s:v};S.d.pane=S.narrow;}
+    else push('section:'+pid+':'+v);
+    render();return;
+  }
+  if(act==='scope'){
+    if(v==='me'){st.scope='me';st.scopeMenu=false;if(f==='d'){S.d.sel={k:'group',g:'security'};}}
+    else if(st.scope===v){st.scopeMenu=!st.scopeMenu;}
+    else{st.scope=v;st.scopeMenu=false;if(f==='d')S.d.sel={k:'profile',p:v};}
+    render();return;
+  }
+  if(act==='scopePick'){st.scope=v;st.scopeMenu=false;if(f==='d')S.d.sel={k:'profile',p:v};render();return;}
+  if(act==='invite'){st.inviting=true;render();return;}
+  if(act==='inviteSend'){st.inviting=false;render();return;}
+  if(act==='ask'){
+    st.ask=true;
+    if(f==='d'){S.d.sel={k:'group',g:'help'};S.d.pane=S.narrow;if(S.d.screen==='pset')S.d.screen='settings';S.d.scope='me';}
+    else push('group:help');
+    render();return;
+  }
+});
+document.addEventListener('keydown',function(e){
+  var r=e.target.closest&&e.target.closest('.endo');
+  if(r&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+    var bs=[].slice.call(r.querySelectorAll('button')),i=bs.indexOf(e.target);if(i<0)return;
+    var rtl=getComputedStyle(r).direction==='rtl',step=(e.key==='ArrowRight')!==rtl?1:-1;
+    var nb=bs[(i+step+bs.length)%bs.length];e.preventDefault();nb.click();
+  }
+  if(e.key==='Escape'&&(S.d.sheet||S.p.sheet)){S.d.sheet=S.p.sheet=false;render();}
+});
+resetFlows();
+render();
+})();
+</script>
+</body>
+</html>
