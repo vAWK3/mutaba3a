@@ -3119,3 +3119,7 @@ Shell overlay drawers (`?guide=`, `?ask=`, `?thread=`) are opened through a smal
 
 ## A save failure the person can't fix goes in place, not in a toast, when there is someone to ask (MUT-1384)
 `support/saveFailure.ts`: `capture(error)` takes offline, 5xx and unknown failures (only while the support desk is on) and returns true, so the caller skips its toast; `SaveFailedBanner` shows «لم يُحفظ.» with Ask for help carrying `ApiError.requestId`. Field, conflict, lapse and role errors keep the form's own mapping.
+
+## A step kept across a reload: `keptStep(key, isValue, stillLive)` (MUT-1627)
+A step a person may leave mid-way (to read a code) and that a reload would lose is kept with `session/keptStep.ts`: one value per sessionStorage key, ten minutes from the last time the page was left (`useKeepWhileAway(store, value)` re-keeps on hidden/pagehide), the stored shape checked by `isValue`, and `stillLive` dropping what the server's own window has closed. The page reads it once in a `useState` initializer, keeps it in an effect keyed by its serialized value (drop when null), and drops it on every way out. Keep only what resumes the step, never what the person typed. The phone's counterpart is `CodeStepStore` (Keychain), touched from the app's background handler.
+

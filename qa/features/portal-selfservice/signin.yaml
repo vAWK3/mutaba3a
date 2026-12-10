@@ -28,3 +28,19 @@ features:
       - The mail carries the code in its subject and body, in the page's language
       - The right code lands you on Home; a wrong one says how many tries are left
       - An address with no account sees the same screen and its outbox stays empty
+  - id: email-code-resume
+    title: Leaving the page to read the emailed code (the tab reloads) comes back on the code step for ten minutes, with no second mail
+    tier: secondary
+    tickets: [MUT-1627]
+    paths:
+      - src/hosted/pages/auth/signInResume.ts
+      - src/hosted/session/keptStep.ts
+      - src/hosted/pages/auth/SignInPage.tsx
+    steps:
+      - On sign-in type your email and press Email me a sign-in code
+      - The browser reloads the page while you read the mail
+      - Type the mail's code and press Sign in
+    expect:
+      - After the reload the page is on "Check your email" for the same address, the code field empty
+      - No second code is mailed (the outbox holds one)
+      - The code signs you in

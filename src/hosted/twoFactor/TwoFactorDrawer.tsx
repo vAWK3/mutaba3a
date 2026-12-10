@@ -14,6 +14,8 @@ import { SentenceWithEmail } from '../pages/auth/CheckEmailNotice';
 import { CODE_LENGTH, codeDigits } from '../pages/auth/signInCode';
 import { ME_KEY, useMe } from '../session/me';
 import { dropEnrolment, keepEnrolment, keptEnrolment } from './enrolmentResume';
+import { keptConfirm, keptConfirmFor, type ConfirmAction, type KeptConfirm } from './confirmResume';
+import { useKeepWhileAway } from '../session/keptStep';
 import { TwoFactorFields } from './TwoFactorFields';
 import { answerOf, EMPTY_TWO_FACTOR_INPUT, twoFactorFailure, type TwoFactorFailure, type TwoFactorInput, type TwoFactorMethod } from './twoFactor';
 
@@ -30,7 +32,7 @@ import { answerOf, EMPTY_TWO_FACTOR_INPUT, twoFactorFailure, type TwoFactorFailu
 export const TWO_FACTOR_KEY = ['two-factor'] as const;
 
 type Enrolment = Schemas['TwoFactorEnrolment'];
-type Action = 'renew' | 'switch' | 'off';
+type Action = ConfirmAction;
 type Pane =
   | { kind: 'overview' }
   | { kind: 'prove'; enrolment: Enrolment }
@@ -51,10 +53,12 @@ export function TwoFactorDrawer({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const userId = useMe().user.id;
   const state = useQuery({ queryKey: TWO_FACTOR_KEY, queryFn: ({ signal }) => api.twoFactorState(signal) });
-  // A setup step left for the authenticator app (or a reload meanwhile) picks up where it was, for three minutes.
+  // A setup step or a change left to read a code (or a reload meanwhile) picks up where it was, for ten minutes (MUT-1627).
   const [pane, setPane] = useState<Pane>(() => {
     const kept = keptEnrolment(userId);
-    return kept ? { kind: 'prove', enrolment: kept } : { kind: 'overview' };
+    if (kept) return { kind: 'prove', enrolment: kept };
+    const change = keptConfirmFor(userId);
+    return change ? { kind: 'confirm', action: change.action } : { kind: 'overview' };
   });
   const [banner, setBanner] = useState<Banner | null>(null);
 
@@ -75,6 +79,7 @@ export function TwoFactorDrawer({ onClose }: { onClose: () => void }) {
   function go(next: Pane, withBanner: Banner | null = null) {
     if (next.kind === 'prove') keepEnrolment(userId, next.enrolment);
     else dropEnrolment();
+    if (next.kind !== 'confirm') keptConfirm.drop();
     setBanner(withBanner);
     setPane(next);
   }
@@ -100,7 +105,10 @@ export function TwoFactorDrawer({ onClose }: { onClose: () => void }) {
         banner={banner}
         setBanner={setBanner}
         onBack={() => go({ kind: 'overview' })}
-        onClose={onClose}
+        onClose={() => {
+          keptConfirm.drop();
+          onClose();
+        }}
         onRenewed={(codes) => {
           changed();
           go({ kind: 'codes', codes, after: 'renewed' });
@@ -108,6 +116,7 @@ export function TwoFactorDrawer({ onClose }: { onClose: () => void }) {
         onSwitching={(enrolment) => go({ kind: 'prove', enrolment })}
         onOff={() => {
           changed();
+          keptConfirm.drop();
           onClose();
         }}
       />
@@ -487,8 +496,22 @@ function ConfirmPane({ action, method, banner, setBanner, onBack, onClose, onRen
   const t = useT();
   const ids = useId();
   const showToast = useToast();
-  const ownPassword = useMe().user.ownPassword !== false;
-  const challenge = useQuery({ queryKey: [...TWO_FACTOR_KEY, 'challenge', action], queryFn: () => api.twoFactorChallenge(), staleTime: Infinity, gcTime: 0, retry: false, refetchOnWindowFocus: false });
+  const { user } = useMe();
+  const ownPassword = user.ownPassword !== false;
+  // MUT-1627: a change resumed after the page was left answers the challenge it already has (no second mailed code).
+  const [resumed] = useState(() => {
+    const kept = keptConfirmFor(user.id);
+    return kept?.action === action ? kept.challenge : undefined;
+  });
+  const challenge = useQuery({ queryKey: [...TWO_FACTOR_KEY, 'challenge', action], queryFn: () => api.twoFactorChallenge(), initialData: resumed, staleTime: Infinity, gcTime: 0, retry: false, refetchOnWindowFocus: false });
+  const kept: KeptConfirm | null = challenge.data ? { userId: user.id, action, challenge: challenge.data } : null;
+  const keptToken = challenge.data?.challengeToken;
+  useEffect(() => {
+    if (kept) keptConfirm.keep(kept);
+    // Kept again only when the challenge changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keptToken]);
+  useKeepWhileAway(keptConfirm, kept);
   const [password, setPassword] = useState('');
   const [input, setInput] = useState<TwoFactorInput>(EMPTY_TWO_FACTOR_INPUT);
   const [missing, setMissing] = useState(false);
