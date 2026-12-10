@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Client books desk: identifiers table, client drawer, Full details, number ranges, portal (MUT-1412, flag CLIENT_IDENTITY)
+**Why:** an accountant sees every number they work by and edits registration details in one place (epic MUT-1400).
+- Desk table (with `client_identity`): No., Type, ID / Company no. (ID as ••••1234), Withholding file, dashes for what is missing, a «Changed by client» dot on a value the client changed, sort by No. or Client. The existing desk columns stay. Matched values still show under the name while searching.
+- `ClientDrawer` (`?client=<profileId>`): names, number, type, track, ID / company, withholding, VAT file, phone, email, each with Copy (the label turns to Copied; the full ID is an audited read), the changed label, one button Full details. Opening it calls `…/seen`.
+- `ClientDetailsPage` (`/client-books/$profileId/details`): the owner's `TaxIdentityForm` reused for the accountant's PUT (If-Match, inline reasons, conflict reload), ID behind Show, client number with the proposed next one ("Use 204"; a taken number names the client), "Only you" notes saved on blur.
+- `ClientNumbers`: the first-run row (six default ranges, Edit, Keep) and the ranges drawer (`?ranges=1`, header button Client numbers). The server does not say whether ranges were saved, so Keep is also remembered per browser.
+- Telemetry (contract 2.72.0): `client_drawer_opened`, `client_details_opened`, `client_number_set {source}`, `tax_identity_edited {by}`, `value_copied {field}`. No approve, confirm, chip, stamp or toast anywhere.
+- Not here: the ranges under You › Account (the desk header button opens them), an Arabic and Hebrew copy pass (drafts), Flutter copy of events.json (MUT-1438).
+
 ## 2026-12-10 — Issue a document before or after the income, both orders proven, and Card on the income forms (MUT-1414, epic MUT-1401, contract 2.70.0)
 **Why:** accountants issue a document regardless of money, or record income first and issue later; neither may count twice. The server already supported both (ADR-260 d4, d9), so this proves it and adds Card to the income forms.
 - `incomeForm.ts`: `PAYMENT_METHODS` = Cash · Card · Cheque · Bank transfer; `incomeMethodsFor(chequesOn)` leaves Cheque out until the `cheques` feature is on (MUT-1443 turns it on with its fields). `data/incomeMethods.ts` (`useIncomeMethods`) feeds `IncomeCaptureDrawer` and `SettleFields` (Record payment, Settle client).

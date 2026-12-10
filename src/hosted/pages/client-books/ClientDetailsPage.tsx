@@ -47,7 +47,7 @@ function Loaded({ profileId, identity, client, clients }: { profileId: string; i
   const update = useUpdateClientIdentity(profileId);
   const reveal = useRevealClientId(profileId);
   const seen = useMarkClientIdentitySeen(profileId);
-  const changed = useRef<ReadonlySet<string>>(new Set(identity.changedByClient));
+  const [changed] = useState<ReadonlySet<string>>(() => new Set(identity.changedByClient));
   const told = useRef(false);
   useEffect(() => {
     if (told.current) return;
@@ -96,7 +96,7 @@ function Loaded({ profileId, identity, client, clients }: { profileId: string; i
               key={`${identity.version}:${reloads}`}
               formId={FORM_ID}
               identity={identity}
-              changed={changed.current}
+              changed={changed}
               changedLabelKey="hosted.desk.identity.changedByClient"
               reveal={() => reveal.mutateAsync()}
               problem={problem}
@@ -115,7 +115,7 @@ function Loaded({ profileId, identity, client, clients }: { profileId: string; i
           </>
         ) : (
           <>
-            <ReadView identity={identity} changed={changed.current} reveal={() => reveal.mutateAsync()} online={online} />
+            <ReadView identity={identity} changed={changed} reveal={() => reveal.mutateAsync()} online={online} />
             <div className="hp-business-actions">
               <Button type="button" variant="secondary" onClick={() => setEditing(true)} data-testid="client-details-edit">
                 {t('hosted.client.business.edit')}
@@ -136,8 +136,12 @@ function ReadView({ identity, changed, reveal, online }: { identity: ClientTaxId
     <div className="hp-client-fact" key={field}>
       <dt>{label}</dt>
       <dd>
-        {value ? (
-          <bdi dir={ltr ? 'ltr' : 'auto'} className="hp-number">
+        {value && ltr ? (
+          <bdi dir="ltr" className="hp-number">
+            {value}
+          </bdi>
+        ) : value ? (
+          <bdi dir="auto" className="hp-number">
             {value}
           </bdi>
         ) : (
@@ -209,8 +213,8 @@ function NumberAndNotes({ client, clients }: { client: AccountantClientWithStats
     const trimmed = number.trim();
     if (trimmed === (client.clientNumber != null ? String(client.clientNumber) : '')) return;
     if (trimmed === '') return saveNumber(null, 'typed');
-    if (!/^\d{1,6}$/.test(trimmed) || Number(trimmed) < 1) return setProblem(t('hosted.desk.identity.numberInvalid'));
-    saveNumber(Number(trimmed), 'typed');
+    if (!/^\d{1,6}$/.test(trimmed) || parseClientNumber(trimmed) < 1) return setProblem(t('hosted.desk.identity.numberInvalid'));
+    saveNumber(parseClientNumber(trimmed), 'typed');
   };
   const saveNotes = () => {
     if (notes === savedNotes) return;
@@ -256,6 +260,10 @@ function NumberAndNotes({ client, clients }: { client: AccountantClientWithStats
     </section>
   );
 }
+
+/** A client number is a count, not an amount. */
+// eslint-disable-next-line no-restricted-syntax
+const parseClientNumber = (digits: string): number => Number.parseInt(digits, 10);
 
 function numberProblem(error: unknown, clients: readonly AccountantClientWithStats[], t: (key: string, vars?: Record<string, string>) => string): string {
   if (error instanceof ApiError && error.status === 409 && apiErrorReason(error) === 'CLIENT_NUMBER_TAKEN') {

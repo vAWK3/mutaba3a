@@ -71,6 +71,10 @@ export function NumberRangesDrawer({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** A range bound is a count, not an amount; anything but digits is NaN and refused below. */
+// eslint-disable-next-line no-restricted-syntax
+const parseBound = (value: string): number => (/^\d{1,6}$/.test(value.trim()) ? Number.parseInt(value, 10) : Number.NaN);
+
 type Draft = Record<(typeof RANGE_ORDER)[number], { start: string; end: string }>;
 
 function RangesForm({ numbering, onClose }: { numbering: ClientNumbering; onClose: () => void }) {
@@ -85,8 +89,8 @@ function RangesForm({ numbering, onClose }: { numbering: ClientNumbering; onClos
     event.preventDefault();
     const ranges = {} as Record<string, { start: number; end: number }>;
     for (const key of RANGE_ORDER) {
-      const start = Number(draft[key].start);
-      const end = Number(draft[key].end);
+      const start = parseBound(draft[key].start);
+      const end = parseBound(draft[key].end);
       if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end > 999_999) return setProblem(t('hosted.desk.identity.ranges.invalid'));
       ranges[key] = { start, end };
     }

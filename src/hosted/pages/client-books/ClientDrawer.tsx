@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useT } from '../../../lib/i18n/core';
 import type { AccountantClientWithStats, ClientTaxIdentity } from '../../api/client';
@@ -59,8 +59,12 @@ function Fact({ label, value, field, changed, read, copyDisabled, ltr = true }: 
     <div className="hp-client-fact">
       <dt>{label}</dt>
       <dd>
-        {value ? (
-          <bdi dir={ltr ? 'ltr' : 'auto'} className="hp-number">
+        {value && ltr ? (
+          <bdi dir="ltr" className="hp-number">
+            {value}
+          </bdi>
+        ) : value ? (
+          <bdi dir="auto" className="hp-number">
             {value}
           </bdi>
         ) : (
@@ -83,7 +87,7 @@ function Loaded({ client, identity }: { client: AccountantClientWithStats; ident
   const seen = useMarkClientIdentitySeen(client.profileId);
   const reveal = useRevealClientId(client.profileId);
   // What was marked when the drawer opened stays on screen until it closes; the server clears it for the next read.
-  const changed = useRef<ReadonlySet<string>>(new Set(identity.changedByClient));
+  const [changed] = useState<ReadonlySet<string>>(() => new Set(identity.changedByClient));
   const told = useRef(false);
   useEffect(() => {
     if (told.current) return;
@@ -96,7 +100,7 @@ function Loaded({ client, identity }: { client: AccountantClientWithStats; ident
   const email = client.ownerEmail ?? null;
   const type = identity.businessType ? t(`hosted.taxIdentity.types.${identity.businessType}`) : null;
   const track = identity.incomeTaxTrack ? t(`hosted.taxIdentity.track.${identity.incomeTaxTrack}`) : null;
-    const has = (field: string) => changed.current.has(field);
+    const has = (field: string) => changed.has(field);
 
   return (
     <dl className="hp-client-facts" data-testid="client-drawer">
