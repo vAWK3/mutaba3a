@@ -1,3 +1,4 @@
+import type { IssuedDocType } from '../issuing/types.js';
 import type { UserLocale } from '../repositories/ports.js';
 import type { RegistrationField } from '../tax-identity/business-type.js';
 import type { SupportPriorityLevel } from '../support/clock.js';
@@ -92,6 +93,8 @@ export const TEMPLATE_IDS = [
   'support-nudge',
   // MUT-1246 (ADR-478): Monday's support numbers to the operators.
   'support-weekly',
+  // MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF.
+  'issued-document',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -446,6 +449,12 @@ export interface TemplateVars {
    * by email (the mute token, accountant-messages/mute-token.ts). Reply-To is the accountant's own address.
    */
   'accountant-message': { accountantName: string; lines: string[]; link: string; offLink: string };
+  /**
+   * MUT-1435 (epic MUT-1400, ADR-159 §5 override log): to a customer, an issued document as a link to its PDF (no attachment). It
+   * names the business, the document's type and its display number (an identifier, never an amount or a date) and how long
+   * the link works. The mail is in the document's language; Reply-To is the issuer's own address. No amount in the subject or the body.
+   */
+  'issued-document': { businessName: string; docType: IssuedDocType; documentNumber: string; link: string; validDays: number };
   /**
    * MUT-1410 (epic MUT-1400, ADR-474 d5): to every owner of a business profile when their accountant saves a change to its
    * business details: who, which profile, and the names of the fields changed (never a value: no ID, company or file
