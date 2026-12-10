@@ -541,7 +541,7 @@ export interface AppDependencies {
    */
   businessDetails?: boolean;
   /**
-   * MUT-1443 (CHEQUES, ADR-490): cheques received and paid with. Absent = off: `/v1/cheques*` and `/v1/cheque-bundles`
+   * MUT-1443 (CHEQUES, ADR-492): cheques received and paid with. Absent = off: `/v1/cheques*` and `/v1/cheque-bundles`
    * answer 404 before authentication, the `cheque` field is refused (422 FEATURE_OFF), /v1/me never names `cheques`.
    */
   cheques?: boolean;
@@ -747,7 +747,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.351.0-mut1486';
+export const API_VERSION = '1.352.0-mut1443';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -896,7 +896,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: CLIENT_RECORD_ENDPOINTS, on: Boolean(deps.clientIdentity), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1410: the accountant's door to a client's tax identity.
     { endpoints: CLIENT_TAX_IDENTITY_ENDPOINTS, on: Boolean(deps.clientIdentity), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
-    // MUT-1443 (ADR-490): cheques.
+    // MUT-1443 (ADR-492): cheques.
     { endpoints: CHEQUE_ENDPOINTS, on: deps.cheques ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1060: the books check.
     { endpoints: BOOKS_CHECK_ENDPOINTS, on: Boolean(deps.booksCheck), refusal: () => new ApiError('NOT_FOUND', 'Not found') },

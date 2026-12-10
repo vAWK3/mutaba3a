@@ -3,7 +3,7 @@ import { InsufficientCapacity, StateConflict, UniqueViolation } from '../memory.
 import { CHEQUE_BOUNCED, type CreatePaymentInput, type LedgerStore, type NewCheque } from '../ports.js';
 
 /**
- * MUT-1443 storage contract (epic MUT-1401, ADR-490): a cheque is written with its payment in one write, one per
+ * MUT-1443 storage contract (epic MUT-1401, ADR-492): a cheque is written with its payment in one write, one per
  * payment; the list is by maturity with a keyset cursor and the to-clear filter; a bounce reverses the payment, reopens
  * what it paid and raises an Owed for the rest, all or nothing; its undo restores them; a bundle is one write. Run
  * against the memory store and Postgres, so both write and refuse alike.

@@ -407,7 +407,7 @@ import { DOC_TYPE_RANK, type DealerType } from '../issuing/types.js';
  * 31 (MUT-1472, ADR-482): a new `paymentAccounts` map; `exps` and `pays` gained an optional `paymentAccountId`.
  * 32 (MUT-1606, ADR-488): `paymentAccounts` gained `bankName`, `branchCode`, `accountNumber`, `holderName`, `iban` and
  *    `onDocuments`. (`orgs` gained an optional `customersPayByTransfer`, written only once answered.)
- * 33 (MUT-1443, ADR-490): a new `cheques` map; `recs` gained an optional `bouncedChequeId`.
+ * 33 (MUT-1443, ADR-492): a new `cheques` map; `recs` gained an optional `bouncedChequeId`.
  */
 export const CURRENT_STORE_SNAPSHOT_VERSION = 33;
 
@@ -553,7 +553,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly expCats = new Map<string, ExpenseCategoryRecord>();
   /** MUT-1472 (ADR-482): payment accounts. */
   private readonly paymentAccountMap = new Map<string, PaymentAccountRecord>();
-  /** MUT-1443 (ADR-490): cheques, on their payments. */
+  /** MUT-1443 (ADR-492): cheques, on their payments. */
   private readonly chequeMap = new Map<string, ChequeRecord>();
   private readonly expReceipts = new Map<string, ExpenseReceiptRecord>();
   private readonly convs = new Map<string, ConversionRecord>();
@@ -6134,7 +6134,7 @@ export class MemoryLedgerStore implements LedgerStore {
     return c && c.organizationId === organizationId ? c : null;
   }
 
-  /** MUT-1443 (ADR-490): cheques. No await between a write's checks and its writes (the stand-in for Postgres's transaction). */
+  /** MUT-1443 (ADR-492): cheques. No await between a write's checks and its writes (the stand-in for Postgres's transaction). */
   readonly cheques: ChequeRepository = {
     attach: async (organizationId, owner, cheque, createdByUserId, at) => {
       const ownerId = 'paymentId' in owner ? owner.paymentId : 'billPaymentId' in owner ? owner.billPaymentId : owner.expenseId;

@@ -32,7 +32,7 @@ export interface CreateLocalAppOptions {
    * device). Absent = off, as the server's BUSINESS_DETAILS; MUT-1578 turns it on with the portal's flag.
    */
   businessDetails?: boolean;
-  /** MUT-1443 (ADR-490): cheques signed out (no reader; typed details only). Absent = off, as the server's CHEQUES. */
+  /** MUT-1443 (ADR-492): cheques signed out (no reader; typed details only). Absent = off, as the server's CHEQUES. */
   cheques?: boolean;
 }
 

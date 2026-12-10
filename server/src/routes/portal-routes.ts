@@ -99,7 +99,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => vendorRoutes(deps.store),
   // MUT-1472 (ADR-482): the profile's cards and bank accounts, and a vendor's last payment.
   (deps) => paymentAccountRoutes(deps.store),
-  // MUT-1443 (ADR-490): cheques; CHEQUES off answers 404 (the dark-launch table on the server, the route's own check signed out).
+  // MUT-1443 (ADR-492): cheques; CHEQUES off answers 404 (the dark-launch table on the server, the route's own check signed out).
   (deps) => chequeRoutes(deps.store),
   (deps) => incomeRoutes(deps.store),
   (deps) => expenseGroupRoutes(deps.store),

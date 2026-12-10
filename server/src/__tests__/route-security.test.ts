@@ -86,7 +86,7 @@ const EXPENSE_OPERATIONS = [
   'PATCH /v1/payment-accounts/{paymentAccountId}',
   'DELETE /v1/payment-accounts/{paymentAccountId}',
   'GET /v1/vendors/{vendorId}/last-payment',
-  // MUT-1443 (ADR-490): cheques received and paid with.
+  // MUT-1443 (ADR-492): cheques received and paid with.
   'GET /v1/cheques',
   'GET /v1/cheques/{chequeId}',
   'POST /v1/cheques',

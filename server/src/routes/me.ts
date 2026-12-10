@@ -206,7 +206,7 @@ export async function buildMe(
   documentSendOn = false,
   /** MUT-1489 (REVIEW_INBOX): `review_inbox` in features, so the clients read To review's list and count. */
   reviewInboxOn = false,
-  /** MUT-1443 (CHEQUES, ADR-490): `cheques` in features. */
+  /** MUT-1443 (CHEQUES, ADR-492): `cheques` in features. */
   chequesOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
@@ -305,7 +305,7 @@ export async function buildMe(
   if (documentSendOn && !features.includes('document_send')) features.push('document_send');
   // MUT-1489: To review, one list and one count over every intake source.
   if (reviewInboxOn && !features.includes('review_inbox')) features.push('review_inbox');
-  // MUT-1443 (ADR-490): cheques received and paid with, for everyone at once.
+  // MUT-1443 (ADR-492): cheques received and paid with, for everyone at once.
   if (chequesOn && !features.includes('cheques')) features.push('cheques');
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];

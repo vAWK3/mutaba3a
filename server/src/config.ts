@@ -455,7 +455,7 @@ const envSchema = z.object({
    */
   BUSINESS_DETAILS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-1443 (epic MUT-1401, ADR-490): cheques received and paid with (`/v1/cheques*`, `/v1/cheque-bundles`, the `cheque`
+   * MUT-1443 (epic MUT-1401, ADR-492): cheques received and paid with (`/v1/cheques*`, `/v1/cheque-bundles`, the `cheque`
    * field on money writes and the issue request's payment line, `cheques` in /v1/me features). Off (the default): the
    * routes answer 404 before authentication and the `cheque` field is refused (422 FEATURE_OFF).
    */

@@ -1,5 +1,5 @@
 {
-  "version": "2.72.0",
+  "version": "2.73.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1389,13 +1389,13 @@
     },
     "cheque_recorded": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1443 (ADR-490): one or more cheques saved with their money (one event per save; a bundle is one). Never a number, bank, branch, account, name or amount.",
+      "description": "MUT-1443 (ADR-492): one or more cheques saved with their money (one event per save; a bundle is one). Never a number, bank, branch, account, name or amount.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
         "source": { "type": "enum", "values": ["scan", "manual"], "description": "Read from a photo (MUT-1478) or typed." },
         "count": { "type": "integer", "description": "How many cheques this save recorded: 1, or a bundle's size." },
         "post_dated": { "type": "boolean", "description": "Whether any of them is dated after the day it was handed over." },
-        "surface": { "type": "enum", "values": ["income", "owed", "bundle", "bill_payment", "expense", "issue", "cheques"], "description": "Where it was recorded." }
+        "place": { "type": "enum", "values": ["income", "owed", "bundle", "bill_payment", "expense", "issue", "cheques"], "description": "Where it was recorded (the shared `surface` says which app)." }
       }
     },
     "cheque_read": {
@@ -1419,7 +1419,7 @@
       "description": "MUT-1443: the To clear list was opened.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
-        "surface": { "type": "enum", "values": ["in", "out", "home", "client"], "description": "Where it was opened from." }
+        "from": { "type": "enum", "values": ["in", "out", "home", "client"], "description": "Where it was opened from." }
       }
     }
   }

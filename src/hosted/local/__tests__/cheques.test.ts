@@ -6,7 +6,7 @@ import { addCheques, LOCAL_FORMAT_VERSION, migrate } from '../migrations/index.j
 import { decodeRecordsFile, encodeRecordsFile } from '../recordsFile.js';
 
 /**
- * MUT-1443 (epic MUT-1401, ADR-490) signed out. The cheque routes run in the browser over the memory store (typed
+ * MUT-1443 (epic MUT-1401, ADR-492) signed out. The cheque routes run in the browser over the memory store (typed
  * details only: no reader signed out); a bounce reopens the Owed. The snapshot moves to format 33 (a new `cheques`
  * map); an older snapshot gains it empty; the records file carries the cheques and their states (AC 11).
  */

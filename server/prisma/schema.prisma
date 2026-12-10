@@ -261,7 +261,7 @@ model Organization {
   expenseCategories     ExpenseCategory[]
   /// MUT-1472 (ADR-482): the profile's cards and bank accounts.
   paymentAccounts       PaymentAccount[]
-  /// MUT-1443 (ADR-490): cheques received and paid with.
+  /// MUT-1443 (ADR-492): cheques received and paid with.
   cheques               Cheque[]
   vendors               Vendor[]
   vendorNames           VendorName[]
@@ -1480,7 +1480,7 @@ model Receivable {
   notForInvoice      Boolean             @default(false)
   /// MUT-478: CHG-YYYY-NNNN, gap-free per organization and year of postingDate (receivable_counters).
   number             String
-  /// MUT-1443 (ADR-490): the bounced cheque this Owed was raised for (a Received with nothing to reopen). No FK, like customerId.
+  /// MUT-1443 (ADR-492): the bounced cheque this Owed was raised for (a Received with nothing to reopen). No FK, like customerId.
   bouncedChequeId    String?             @db.Uuid
   version            Int                 @default(1)
   createdAt          DateTime            @default(now())
@@ -1577,7 +1577,7 @@ model Payment {
   paymentAccount     PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
 
   allocations PaymentAllocation[]
-  /// MUT-1443 (ADR-490): its cheque's details, when the method is CHEQUE and they were given.
+  /// MUT-1443 (ADR-492): its cheque's details, when the method is CHEQUE and they were given.
   cheque      Cheque?
 
   @@unique([organizationId, number])
@@ -1894,7 +1894,7 @@ model Expense {
   billAllocations BillAllocation[]
   /// MUT-267: keep/leave-out marks on this expense, one per group at most.
   groupOverrides  ExpenseGroupOverride[]
-  /// MUT-1443 (ADR-490): the cheque a direct expense was paid with (paidWith CHEQUE).
+  /// MUT-1443 (ADR-492): the cheque a direct expense was paid with (paidWith CHEQUE).
   cheque          Cheque?
 
   /// The ledger and the summary: newest first by date within an organization.
@@ -2249,7 +2249,7 @@ model BillPayment {
 
   allocations    BillAllocation[]
   postedExpenses Expense[]
-  /// MUT-1443 (ADR-490): the cheque it was paid with.
+  /// MUT-1443 (ADR-492): the cheque it was paid with.
   cheque         Cheque?
 
   @@unique([organizationId, number])
@@ -4994,13 +4994,13 @@ model PaymentAccount {
   @@map("payment_accounts")
 }
 
-/// MUT-1443 (epic MUT-1401, ADR-490): which way a cheque went: one handed to the business, or one it paid with.
+/// MUT-1443 (epic MUT-1401, ADR-492): which way a cheque went: one handed to the business, or one it paid with.
 enum ChequeDirection {
   RECEIVED
   ISSUED
 }
 
-/// MUT-1443 (ADR-490): RECEIVED goes IN_HAND → DEPOSITED → CLEARED | BOUNCED; ISSUED goes ISSUED → CLEARED | RETURNED.
+/// MUT-1443 (ADR-492): RECEIVED goes IN_HAND → DEPOSITED → CLEARED | BOUNCED; ISSUED goes ISSUED → CLEARED | RETURNED.
 enum ChequeState {
   IN_HAND
   DEPOSITED
@@ -5010,7 +5010,7 @@ enum ChequeState {
   RETURNED
 }
 
-/// MUT-1443 (epic MUT-1401, ADR-490): a cheque's details on its payment, 1:1. Exactly one of paymentId (RECEIVED),
+/// MUT-1443 (epic MUT-1401, ADR-492): a cheque's details on its payment, 1:1. Exactly one of paymentId (RECEIVED),
 /// billPaymentId or expenseId (ISSUED) is set (raw-SQL CHECK). Its amount and currency are its payment's. The account
 /// number is kept whole (the receipt and the uniform file's field 1309 need it) and is customer data: never in a log,
 /// an audit row or analytics. "To clear" is derived from the state, never stored.

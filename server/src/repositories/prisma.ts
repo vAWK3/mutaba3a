@@ -5304,7 +5304,7 @@ export class PrismaLedgerStore implements LedgerStore {
    * MUT-1472 (ADR-482): payment accounts. The partial unique indexes (raw SQL, migration mut1472) keep one live
    * (kind, bankCode, tail) and one live default per kind; a new default clears the old one in the same transaction.
    */
-  // ---- MUT-1443 (epic MUT-1401, ADR-490): cheques ------------------------------------------------------------
+  // ---- MUT-1443 (epic MUT-1401, ADR-492): cheques ------------------------------------------------------------
   // Every money-moving write is one transaction that locks the cheque row first, then its payment, then the rows the
   // payment's reversal touches in the order `reverse` takes them (receivables in id order; the organization for bills).
 

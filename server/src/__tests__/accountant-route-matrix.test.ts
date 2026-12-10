@@ -74,7 +74,7 @@ const ALLOWED_GETS = [
   // MUT-1472 (ADR-482): the client's cards and bank accounts (tails, to reconcile).
   'GET /v1/payment-accounts',
   'GET /v1/payment-accounts/{paymentAccountId}',
-  // MUT-1443 (ADR-490): the client's cheques (to clear, bounced); never a write.
+  // MUT-1443 (ADR-492): the client's cheques (to clear, bounced); never a write.
   'GET /v1/cheques',
   'GET /v1/cheques/{chequeId}',
   'GET /v1/issuing/settings',

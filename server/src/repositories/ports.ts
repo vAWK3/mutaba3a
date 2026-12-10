@@ -1404,7 +1404,7 @@ export interface ReceivableRecord {
   number: string;
   version: number;
   createdAt: Date;
-  /** MUT-1443 (ADR-490): the bounced cheque this Owed was raised for; absent or null on every other receivable. */
+  /** MUT-1443 (ADR-492): the bounced cheque this Owed was raised for; absent or null on every other receivable. */
   bouncedChequeId?: string | null;
 }
 
@@ -1918,7 +1918,7 @@ export interface CreatePaymentInput {
   statementConfirmId?: string | null;
   /** MUT-1472: the bank account it went into (rules.ts: income names a BANK account); absent or null = none. */
   paymentAccountId?: string | null;
-  /** MUT-1443 (ADR-490): method CHEQUE only: its cheque, written in the same transaction (direction RECEIVED). */
+  /** MUT-1443 (ADR-492): method CHEQUE only: its cheque, written in the same transaction (direction RECEIVED). */
   cheque?: NewCheque | null;
 }
 
@@ -1946,7 +1946,7 @@ export interface CaptureReceivedInput {
   statementConfirmId?: string | null;
   /** MUT-1472: the bank account it went into (rules.ts: income names a BANK account); absent or null = none. */
   paymentAccountId?: string | null;
-  /** MUT-1443 (ADR-490): method CHEQUE only: its cheque, written in the same transaction. */
+  /** MUT-1443 (ADR-492): method CHEQUE only: its cheque, written in the same transaction. */
   cheque?: NewCheque | null;
 }
 
@@ -2042,7 +2042,7 @@ export interface PaymentRepository {
    */
   create(input: CreatePaymentInput, at: Date): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] }>;
   /**
-   * MUT-1443 (ADR-490): a bundle of cheques: several payments, each with its allocations and its cheque, in one
+   * MUT-1443 (ADR-492): a bundle of cheques: several payments, each with its allocations and its cheque, in one
    * transaction, in the order given (each stamped 1 ms after the one before). All or nothing, with `create`'s throws.
    */
   createMany(inputs: readonly CreatePaymentInput[], at: Date): Promise<Array<{ payment: PaymentRecord; allocations: AllocationRecord[] }>>;
@@ -3846,7 +3846,7 @@ export interface LedgerStore {
   expenseCategories: ExpenseCategoryRepository;
   /** MUT-1472 (ADR-482): the profile's cards and bank accounts, by their last 4 digits. Domain `expenses`. */
   paymentAccounts: PaymentAccountRepository;
-  /** MUT-1443 (ADR-490): cheques received and paid with, on their payments. Domain `payments`. */
+  /** MUT-1443 (ADR-492): cheques received and paid with, on their payments. Domain `payments`. */
   cheques: ChequeRepository;
   expenseReceipts: ExpenseReceiptRepository;
   /** MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.cloud by verified senders. */
@@ -6146,7 +6146,7 @@ export interface ExpenseCategoryRepository {
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpenseCategoryPatch, at: Date): Promise<UpdateResult<ExpenseCategoryRecord>>;
 }
 
-// ---- MUT-1443 (epic MUT-1401, ADR-490): cheques ----------------------------------------------------------
+// ---- MUT-1443 (epic MUT-1401, ADR-492): cheques ----------------------------------------------------------
 
 /** Which way a cheque went: handed to the business (income), or one it paid with (a bill payment or a direct expense). */
 export type ChequeDirection = 'RECEIVED' | 'ISSUED';
@@ -7425,7 +7425,7 @@ export interface IssuedPaymentDetails {
   reference: string | null;
   receivedOn: IsoDate;
   /**
-   * MUT-1443 (ADR-490, §5(ב)): a cheque's details as the document prints them and the uniform file writes them
+   * MUT-1443 (ADR-492, §5(ב)): a cheque's details as the document prints them and the uniform file writes them
    * (1307–1311). Present only on a CHEQUE payment line; absent on every document issued before.
    */
   cheque?: IssuedCheque;
@@ -8485,7 +8485,7 @@ export interface RecordBillPaymentInput {
   clientRequestKey: string | null;
   /** MUT-1472: the card or bank account it was paid from (checked by the route); absent or null = none. */
   paymentAccountId?: string | null;
-  /** MUT-1443 (ADR-490): method CHEQUE only: the cheque it was paid with, written in the same transaction (direction ISSUED). */
+  /** MUT-1443 (ADR-492): method CHEQUE only: the cheque it was paid with, written in the same transaction (direction ISSUED). */
   cheque?: NewCheque | null;
 }
 

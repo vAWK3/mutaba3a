@@ -89,7 +89,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
   const app = new OpenAPIHono<AppEnv>();
 
   /**
-   * MUT-1443 (ADR-490): the cheque an expense paid directly with (paidWith CHEQUE, else 422 CHEQUE_METHOD_MISMATCH),
+   * MUT-1443 (ADR-492): the cheque an expense paid directly with (paidWith CHEQUE, else 422 CHEQUE_METHOD_MISMATCH),
    * recorded after the row is written: `cheque` on the answer only when the request carried one. A bill payment's
    * posted expense takes none (its payment carries it); a second one is 409 CHEQUE_EXISTS (PATCH /v1/cheques/{id}).
    */

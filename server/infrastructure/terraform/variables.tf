@@ -744,7 +744,7 @@ variable "business_details" {
 }
 
 variable "cheques" {
-  description = "MUT-1443 (epic MUT-1401, ADR-490): sets CHEQUES=true: cheques received and paid with (/v1/cheques*, /v1/cheque-bundles, the cheque field on money writes and on the issue request's payment line, D120 fields 1307-1311, `cheques` in /v1/me features). Needs the mut1443 migration. false (default) = the routes answer 404 and the cheque field is refused. Turn on after QA with the portal and phone tickets (MUT-1415, MUT-1480)."
+  description = "MUT-1443 (epic MUT-1401, ADR-492): sets CHEQUES=true: cheques received and paid with (/v1/cheques*, /v1/cheque-bundles, the cheque field on money writes and on the issue request's payment line, D120 fields 1307-1311, `cheques` in /v1/me features). Needs the mut1443 migration. false (default) = the routes answer 404 and the cheque field is refused. Turn on after QA with the portal and phone tickets (MUT-1415, MUT-1480)."
   type        = bool
   default     = false
 }

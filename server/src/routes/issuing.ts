@@ -426,7 +426,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         : body.payment
           ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: pastMoneyDate(body.payment.receivedOn, todayFor(organization, now), 'payment.receivedOn') }
           : null;
-      // MUT-1443 (ADR-490): a cheque line prints its cheque; from a Received, the one recorded with it.
+      // MUT-1443 (ADR-492): a cheque line prints its cheque; from a Received, the one recorded with it.
       const cheque = await issuedChequeOf(c, store, organization.id, line, { fromPaymentId: fromPayment?.id ?? null, typed: body.payment?.cheque });
       assertIssuablePaymentMethod(line?.method, cheque);
       const payment = line ? { ...line, ...(cheque ? { cheque } : {}) } : null;

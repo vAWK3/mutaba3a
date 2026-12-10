@@ -366,7 +366,7 @@ export function addTransferDetails(snapshot: StoredSnapshot): StoredSnapshot {
 }
 
 /**
- * MUT-1443 (ADR-490), 32 → 33: cheques, none on a device yet: an empty `cheques` map. An Owed may name the cheque it
+ * MUT-1443 (ADR-492), 32 → 33: cheques, none on a device yet: an empty `cheques` map. An Owed may name the cheque it
  * was raised for with an optional `bouncedChequeId`, absent on older records (reads none).
  */
 export function addCheques(snapshot: StoredSnapshot): StoredSnapshot {

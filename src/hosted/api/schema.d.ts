@@ -20160,6 +20160,551 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cheques": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cheques received and paid with, by maturity date
+         * @description toClear=true: RECEIVED in hand or deposited, ISSUED not yet cleared or returned (derived, never stored). Since 1.352.0-mut1443; 404 while CHEQUES is off.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page size, 1–200. */
+                    limit?: number;
+                    /** @description Opaque `nextCursor` from the previous page. */
+                    cursor?: string;
+                    direction?: components["schemas"]["ChequeDirection"];
+                    /** @description true: only RECEIVED in hand or deposited and ISSUED not yet cleared or returned. */
+                    toClear?: "true" | "false";
+                    /** @description Dated on or before this day. */
+                    maturityBefore?: string;
+                    /** @description The RECEIVED cheques of this client. */
+                    customerId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChequePage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add cheque details to a CHEQUE payment saved without them
+         * @description Exactly one of paymentId (income, RECEIVED), billPaymentId or expenseId (paid with, ISSUED) (422 CHEQUE_OWNER_REQUIRED). The money must be POSTED (404) and paid by CHEQUE (422 CHEQUE_METHOD_MISMATCH); a second cheque on it is 409 CHEQUE_EXISTS. Its amount and currency are the money's. Since 1.352.0-mut1443; 404 while CHEQUES is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AttachChequeRequest"];
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Cheque"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cheques/{chequeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One cheque
+         * @description Since 1.352.0-mut1443; 404 while CHEQUES is off.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    chequeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The cheque */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Cheque"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct a cheque’s details
+         * @description The fields only, never its amount or state. While it is in hand, deposited or issued (409 CHEQUE_STATE once cleared, bounced or returned). Validation as on recording (422 CHEQUE_NUMBER_INVALID, BANK_CODE_INVALID, BRANCH_INVALID, ACCOUNT_INVALID, MATURITY_INVALID). If-Match. Since 1.352.0-mut1443; 404 while CHEQUES is off.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    chequeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateChequeRequest"];
+                };
+            };
+            responses: {
+                /** @description Changed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Cheque"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/cheques/{chequeId}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deposit, clear, bounce or return a cheque, or undo a bounce or return the same day
+         * @description RECEIVED: deposit (IN_HAND → DEPOSITED), clear (→ CLEARED), bounce (→ BOUNCED: the payment is reversed with reversalReasonCode CHEQUE_BOUNCED, the Owed entries it paid reopen, and what it had not paid becomes a new Owed of its client, `owedId`; the issued receipt stays), undo-bounce (the same day: the payment and its allocations back, that Owed removed; 409 OWED_ALREADY_PAID once anything paid it). ISSUED: clear (→ CLEARED), return (→ RETURNED: a bill payment is reversed and its bills reopen; a direct expense becomes a bill due on `?dueDate=`, default the return day, ADR-481), undo-return (a bill payment’s, the same day). Deposit and clear move no money. 409 CHEQUE_STATE when the state does not allow the action; 409 VERSION_MISMATCH on a stale If-Match; 409 PAYMENT_NOT_POSTED or PAYMENT_HAS_REFUND when the payment moved otherwise. Since 1.352.0-mut1443; 404 while CHEQUES is off.
+         */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description Return of a direct expense only: the new bill’s due date (default the return day). */
+                    dueDate?: string;
+                };
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    chequeId: string;
+                    action: "deposit" | "clear" | "bounce" | "undo-bounce" | "return" | "undo-return";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Changed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChequeChangeResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cheque-bundles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Several cheques from one client at once: one payment each, in one write
+         * @description Each cheque is its own CHEQUE payment of the client (own maturity, own bounce), sharing one bundleId, all written in one transaction (all or nothing). receivableIds names the client's Owed entries they pay (each one a person recorded, origin ADJUSTMENT, in this currency; 404 otherwise): the cheques fill them oldest first, in the order sent; what is left stays unallocated. The Idempotency-Key covers the whole bundle; a retry after a 5xx answers with the bundle recorded before. 422 as on each cheque (cheques[i].…). One receipt for the bundle is MUT-1481. Since 1.352.0-mut1443; 404 while CHEQUES is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChequeBundleRequest"];
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChequeBundleResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/income": {
         parameters: {
             query?: never;
@@ -54039,6 +54584,15 @@ export interface components {
             };
             schedulesReminders: boolean;
             reminderDefaults: components["schemas"]["ReminderDefaults"];
+            /** @description MUT-1443 AC 7: while CHEQUES is on; null otherwise. Since 1.352.0-mut1443. */
+            cheques?: {
+                /** @description Received cheques still in hand, by the day they can be deposited (one already due counts today), the next 60 days. Counts only. The phone plans one "Deposit the cheque" reminder per day under the caps (kind `cheques`). */
+                toDeposit: {
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    on: string;
+                    count: number;
+                }[];
+            } | null;
         };
         PeriodStatusPeriod: {
             /** @example 2026-B5 */
@@ -54212,6 +54766,8 @@ export interface components {
                 owed: boolean;
                 /** @description MUT-1193: the logging-streak reminder (personal books only, on the phone). Off by default (opt-in, MUT-608). Additive since 1.297.0-mut1193. */
                 streak: boolean;
+                /** @description MUT-1443: "Deposit the cheque" on a received cheque's date (period-status `cheques.toDeposit`). On by default. Additive since 1.352.0-mut1443. */
+                cheques: boolean;
             };
             /** @enum {string} */
             bestTime: "learn" | "morning" | "afternoon" | "evening";
@@ -54233,6 +54789,7 @@ export interface components {
                 quietDays?: boolean;
                 owed?: boolean;
                 streak?: boolean;
+                cheques?: boolean;
             };
             /** @enum {string} */
             bestTime?: "learn" | "morning" | "afternoon" | "evening";
@@ -55649,6 +56206,55 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+            cheque?: {
+                /** Format: uuid */
+                id: string;
+                direction: components["schemas"]["ChequeDirection"];
+                /**
+                 * Format: uuid
+                 * @description RECEIVED: the income payment.
+                 */
+                paymentId: string | null;
+                /**
+                 * Format: uuid
+                 * @description ISSUED: the bill payment it paid.
+                 */
+                billPaymentId: string | null;
+                /**
+                 * Format: uuid
+                 * @description ISSUED: the expense it paid directly.
+                 */
+                expenseId: string | null;
+                number: string;
+                bankCode: string;
+                branch: string;
+                account: string;
+                /** @description Its payment’s amount, always. */
+                amount: string;
+                currency: components["schemas"]["Currency"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                maturityOn: string;
+                /** @description Dated after the day of its payment. */
+                postDated: boolean;
+                drawerName: string | null;
+                payeeName: string | null;
+                state: components["schemas"]["ChequeState"];
+                /** @description The day of the last state change (a bounce or return may be undone that day only). */
+                stateOn: string;
+                /** @description RECEIVED in hand or deposited; ISSUED not yet cleared or returned. */
+                toClear: boolean;
+                /** Format: uuid */
+                bundleId: string | null;
+                /** Format: uuid */
+                imageFileId: string | null;
+                /** Format: uuid */
+                readId: string | null;
+                /** @description Send it back in If-Match on every write. */
+                version: number;
+                /** Format: date-time */
+                createdAt: string;
+            } | null;
         };
         /** @description MUT-302: net, VAT and gross (= amount) at the frozen rate; null = no VAT recorded, never a guessed split. Since 1.92.0-mut302. */
         ExpenseVat: {
@@ -55671,6 +56277,10 @@ export interface components {
          * @enum {string}
          */
         PaymentAccountKind: "CARD" | "BANK";
+        /** @enum {string} */
+        ChequeDirection: "RECEIVED" | "ISSUED";
+        /** @enum {string} */
+        ChequeState: "IN_HAND" | "DEPOSITED" | "CLEARED" | "BOUNCED" | "ISSUED" | "RETURNED";
         FileAsExpenseRequest: {
             /** Format: uuid */
             categoryId?: string;
@@ -55720,6 +56330,55 @@ export interface components {
              * @description MUT-1472: `received` only, the bank account the money went into; null for `owed` or none named. Optional: a replay stored before 1.337.0 has none. Since 1.337.0-mut1472.
              */
             paymentAccountId?: string | null;
+            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+            cheque?: {
+                /** Format: uuid */
+                id: string;
+                direction: components["schemas"]["ChequeDirection"];
+                /**
+                 * Format: uuid
+                 * @description RECEIVED: the income payment.
+                 */
+                paymentId: string | null;
+                /**
+                 * Format: uuid
+                 * @description ISSUED: the bill payment it paid.
+                 */
+                billPaymentId: string | null;
+                /**
+                 * Format: uuid
+                 * @description ISSUED: the expense it paid directly.
+                 */
+                expenseId: string | null;
+                number: string;
+                bankCode: string;
+                branch: string;
+                account: string;
+                /** @description Its payment’s amount, always. */
+                amount: string;
+                currency: components["schemas"]["Currency"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                maturityOn: string;
+                /** @description Dated after the day of its payment. */
+                postDated: boolean;
+                drawerName: string | null;
+                payeeName: string | null;
+                state: components["schemas"]["ChequeState"];
+                /** @description The day of the last state change (a bounce or return may be undone that day only). */
+                stateOn: string;
+                /** @description RECEIVED in hand or deposited; ISSUED not yet cleared or returned. */
+                toClear: boolean;
+                /** Format: uuid */
+                bundleId: string | null;
+                /** Format: uuid */
+                imageFileId: string | null;
+                /** Format: uuid */
+                readId: string | null;
+                /** @description Send it back in If-Match on every write. */
+                version: number;
+                /** Format: date-time */
+                createdAt: string;
+            } | null;
         };
         /** @enum {string} */
         IncomeKind: "received" | "owed";
@@ -56536,6 +57195,55 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+            cheque?: {
+                /** Format: uuid */
+                id: string;
+                direction: components["schemas"]["ChequeDirection"];
+                /**
+                 * Format: uuid
+                 * @description RECEIVED: the income payment.
+                 */
+                paymentId: string | null;
+                /**
+                 * Format: uuid
+                 * @description ISSUED: the bill payment it paid.
+                 */
+                billPaymentId: string | null;
+                /**
+                 * Format: uuid
+                 * @description ISSUED: the expense it paid directly.
+                 */
+                expenseId: string | null;
+                number: string;
+                bankCode: string;
+                branch: string;
+                account: string;
+                /** @description Its payment’s amount, always. */
+                amount: string;
+                currency: components["schemas"]["Currency"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                maturityOn: string;
+                /** @description Dated after the day of its payment. */
+                postDated: boolean;
+                drawerName: string | null;
+                payeeName: string | null;
+                state: components["schemas"]["ChequeState"];
+                /** @description The day of the last state change (a bounce or return may be undone that day only). */
+                stateOn: string;
+                /** @description RECEIVED in hand or deposited; ISSUED not yet cleared or returned. */
+                toClear: boolean;
+                /** Format: uuid */
+                bundleId: string | null;
+                /** Format: uuid */
+                imageFileId: string | null;
+                /** Format: uuid */
+                readId: string | null;
+                /** @description Send it back in If-Match on every write. */
+                version: number;
+                /** Format: date-time */
+                createdAt: string;
+            } | null;
         };
         /** @enum {string} */
         PaymentOrigin: "integration" | "capture" | "issued_document";
@@ -56572,6 +57280,46 @@ export interface components {
              * @description MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476.
              */
             paymentAccountId?: string | null;
+            cheque?: components["schemas"]["ChequeInput"];
+        };
+        /** @description MUT-1443: method CHEQUE only: its details, saved with the payment in one write. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+        ChequeInput: {
+            /**
+             * @description The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.
+             * @example 000123
+             */
+            number: string;
+            /**
+             * @description The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+             * @example 12
+             */
+            bankCode: string;
+            /**
+             * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+             * @example 600
+             */
+            branch: string;
+            /**
+             * @description The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+             * @example 123456
+             */
+            account: string;
+            /** @description The date written on the cheque: not more than six months before the payment’s date nor three years after it (422 MATURITY_INVALID). After the payment’s date it is post-dated. */
+            maturityOn: string;
+            /** @description Who signed it (a received cheque: the client or someone else). */
+            drawerName?: string | null;
+            /** @description The written “pay to” (a cheque you paid with: the supplier). */
+            payeeName?: string | null;
+            /**
+             * Format: uuid
+             * @description The photo: an attachment of this profile (POST /v1/attachments).
+             */
+            imageFileId?: string | null;
+            /**
+             * Format: uuid
+             * @description The reading that filled the fields (MUT-1478), for accuracy counts.
+             */
+            readId?: string | null;
         };
         AllocationPreviewResponse: {
             /** Format: uuid */
@@ -56676,6 +57424,7 @@ export interface components {
              * @description MUT-1472: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472.
              */
             paymentAccountId?: string | null;
+            cheque?: components["schemas"]["ChequeInput"];
         };
         PaymentPage: {
             items: components["schemas"]["Payment"][];
@@ -57469,6 +58218,7 @@ export interface components {
              * @description MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH, CHEQUE and no answer take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472.
              */
             paymentAccountId?: string | null;
+            cheque?: components["schemas"]["ChequeInput"];
         };
         UpdateExpenseRequest: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD. Not more than ten years (3660 days) before the organization's today nor ten years (3660 days) after it: 422 DATE_INVALID with details.bound past or future. Checked only when it differs from the stored date. */
@@ -57509,6 +58259,7 @@ export interface components {
              * @description MUT-1472: absent keeps it (a paidWith change with no account moves to the new kind's default, or none); null clears it; an id must fit paidWith (422 ACCOUNT_KIND_MISMATCH). Since 1.337.0-mut1472.
              */
             paymentAccountId?: string | null;
+            cheque?: components["schemas"]["ChequeInput"];
         };
         ExpenseMovePreview: {
             changes: components["schemas"]["ExpenseMoveChange"][];
@@ -57764,6 +58515,218 @@ export interface components {
             tail: string;
             label: string | null;
         } | null;
+        ChequePage: {
+            items: components["schemas"]["Cheque"][];
+            nextCursor: string | null;
+        };
+        /** @description MUT-1443 (ADR-492): one cheque on its payment. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+        Cheque: {
+            /** Format: uuid */
+            id: string;
+            direction: components["schemas"]["ChequeDirection"];
+            /**
+             * Format: uuid
+             * @description RECEIVED: the income payment.
+             */
+            paymentId: string | null;
+            /**
+             * Format: uuid
+             * @description ISSUED: the bill payment it paid.
+             */
+            billPaymentId: string | null;
+            /**
+             * Format: uuid
+             * @description ISSUED: the expense it paid directly.
+             */
+            expenseId: string | null;
+            number: string;
+            bankCode: string;
+            branch: string;
+            account: string;
+            /** @description Its payment’s amount, always. */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            maturityOn: string;
+            /** @description Dated after the day of its payment. */
+            postDated: boolean;
+            drawerName: string | null;
+            payeeName: string | null;
+            state: components["schemas"]["ChequeState"];
+            /** @description The day of the last state change (a bounce or return may be undone that day only). */
+            stateOn: string;
+            /** @description RECEIVED in hand or deposited; ISSUED not yet cleared or returned. */
+            toClear: boolean;
+            /** Format: uuid */
+            bundleId: string | null;
+            /** Format: uuid */
+            imageFileId: string | null;
+            /** Format: uuid */
+            readId: string | null;
+            /** @description Send it back in If-Match on every write. */
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description Exactly one of paymentId, billPaymentId or expenseId (422 CHEQUE_OWNER_REQUIRED). */
+        AttachChequeRequest: {
+            /**
+             * @description The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.
+             * @example 000123
+             */
+            number: string;
+            /**
+             * @description The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+             * @example 12
+             */
+            bankCode: string;
+            /**
+             * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+             * @example 600
+             */
+            branch: string;
+            /**
+             * @description The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+             * @example 123456
+             */
+            account: string;
+            /** @description The date written on the cheque: not more than six months before the payment’s date nor three years after it (422 MATURITY_INVALID). After the payment’s date it is post-dated. */
+            maturityOn: string;
+            /** @description Who signed it (a received cheque: the client or someone else). */
+            drawerName?: string | null;
+            /** @description The written “pay to” (a cheque you paid with: the supplier). */
+            payeeName?: string | null;
+            /**
+             * Format: uuid
+             * @description The photo: an attachment of this profile (POST /v1/attachments).
+             */
+            imageFileId?: string | null;
+            /**
+             * Format: uuid
+             * @description The reading that filled the fields (MUT-1478), for accuracy counts.
+             */
+            readId?: string | null;
+            /**
+             * Format: uuid
+             * @description A POSTED income payment of this profile whose method is CHEQUE.
+             */
+            paymentId?: string;
+            /**
+             * Format: uuid
+             * @description A POSTED bill payment whose method is CHEQUE.
+             */
+            billPaymentId?: string;
+            /**
+             * Format: uuid
+             * @description An expense paid directly with paidWith CHEQUE.
+             */
+            expenseId?: string;
+        };
+        UpdateChequeRequest: {
+            /**
+             * @description The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.
+             * @example 000123
+             */
+            number?: string;
+            /**
+             * @description The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+             * @example 12
+             */
+            bankCode?: string;
+            /**
+             * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+             * @example 600
+             */
+            branch?: string;
+            /**
+             * @description The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+             * @example 123456
+             */
+            account?: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            maturityOn?: string;
+            drawerName?: string | null;
+            payeeName?: string | null;
+            /** Format: uuid */
+            imageFileId?: string | null;
+        };
+        ChequeChangeResponse: {
+            cheque: components["schemas"]["Cheque"];
+            /**
+             * @description Its payment after the change (RECEIVED or a bill payment); null for a direct expense.
+             * @enum {string|null}
+             */
+            paymentStatus: "POSTED" | "REVERSED" | null;
+            /** @description Bounce: the Owed entries the payment had paid, open again. */
+            reopenedReceivableIds: string[];
+            /**
+             * Format: uuid
+             * @description Bounce: the Owed raised for what the payment had not paid (needs a client); null otherwise.
+             */
+            owedId: string | null;
+            /**
+             * Format: uuid
+             * @description Return of a direct expense: the bill it became (ADR-481); null otherwise.
+             */
+            billId: string | null;
+        };
+        ChequeBundleResponse: {
+            /** Format: uuid */
+            bundleId: string;
+            payments: components["schemas"]["Payment"][];
+            cheques: components["schemas"]["Cheque"][];
+        };
+        ChequeBundleRequest: {
+            /** Format: uuid */
+            customerId: string;
+            currency: components["schemas"]["Currency"];
+            /** @description The day they were handed over (default today; not later than today). */
+            receivedOn?: string;
+            /** @description The client’s Owed entries (recorded by a person) the cheques pay, oldest first by date; what they leave over stays unallocated. Absent: none. */
+            receivableIds?: string[];
+            /** @description Each cheque becomes its own payment (own date, own bounce), in the order sent. */
+            cheques: {
+                /**
+                 * @description The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.
+                 * @example 000123
+                 */
+                number: string;
+                /**
+                 * @description The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+                 * @example 12
+                 */
+                bankCode: string;
+                /**
+                 * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+                 * @example 600
+                 */
+                branch: string;
+                /**
+                 * @description The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+                 * @example 123456
+                 */
+                account: string;
+                /** @description The date written on the cheque: not more than six months before the payment’s date nor three years after it (422 MATURITY_INVALID). After the payment’s date it is post-dated. */
+                maturityOn: string;
+                /** @description Who signed it (a received cheque: the client or someone else). */
+                drawerName?: string | null;
+                /** @description The written “pay to” (a cheque you paid with: the supplier). */
+                payeeName?: string | null;
+                /**
+                 * Format: uuid
+                 * @description The photo: an attachment of this profile (POST /v1/attachments).
+                 */
+                imageFileId?: string | null;
+                /**
+                 * Format: uuid
+                 * @description The reading that filled the fields (MUT-1478), for accuracy counts.
+                 */
+                readId?: string | null;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+            }[];
+            captureSource?: components["schemas"]["CaptureSource"];
+        };
         IncomeCaptureResponse: components["schemas"]["IncomeResponse"] & {
             receivedCount?: number;
         };
@@ -57794,6 +58757,7 @@ export interface components {
              * @description When the phone saved it (ISO 8601). Kept as when it was logged, clamped to [now − 48 h, now]; absent means now.
              */
             capturedAt?: string;
+            cheque?: components["schemas"]["ChequeInput"];
         };
         /** @description MUT-223: the date; MUT-1472: the bank account (occurredOn optional since 1.337.0-mut1472). */
         UpdateIncomeRequest: {
@@ -58236,12 +59200,37 @@ export interface components {
              * @description A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted).
              */
             appliesToDocumentId?: string;
-            /** @description An invoice-receipt or a receipt: how the money came in. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED until a cheque carries its number, bank, branch and maturity date (MUT-1443). */
+            /** @description An invoice-receipt or a receipt: how the money came in. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. */
             payment?: {
                 method: components["schemas"]["PaymentMethod"];
                 reference?: string | null;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 receivedOn: string;
+                /** @description MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.352.0-mut1443. */
+                cheque?: {
+                    /**
+                     * @description The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.
+                     * @example 000123
+                     */
+                    number: string;
+                    /**
+                     * @description The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+                     * @example 12
+                     */
+                    bankCode: string;
+                    /**
+                     * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+                     * @example 600
+                     */
+                    branch: string;
+                    /**
+                     * @description The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+                     * @example 123456
+                     */
+                    account: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    maturityOn: string;
+                };
             };
             /** @description A discount on the whole document, in the document's terms (VAT included or not) */
             discount?: string;
@@ -58427,6 +59416,15 @@ export interface components {
                 reference: string | null;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 receivedOn: string;
+                /** @description MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.352.0-mut1443. */
+                cheque?: {
+                    number: string;
+                    bankCode: string;
+                    branch: string;
+                    account: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    maturityOn: string;
+                };
             } | null;
             allocationNumber: string | null;
             /**
@@ -58752,6 +59750,7 @@ export interface components {
             paidAt?: string;
             method?: components["schemas"]["PaymentMethod"];
             captureSource?: components["schemas"]["CaptureSource"];
+            cheque?: components["schemas"]["ChequeInput"];
             /** @description Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue. */
             issue?: boolean;
         };
@@ -58790,6 +59789,7 @@ export interface components {
             paymentAccountId?: string | null;
             /** @description Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue. */
             issue?: boolean;
+            cheque?: components["schemas"]["ChequeInput"];
         };
         ApplyPaymentResponse: {
             payment: components["schemas"]["Payment"];
@@ -60787,6 +61787,55 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+            cheque?: {
+                /** Format: uuid */
+                id: string;
+                direction: components["schemas"]["ChequeDirection"];
+                /**
+                 * Format: uuid
+                 * @description RECEIVED: the income payment.
+                 */
+                paymentId: string | null;
+                /**
+                 * Format: uuid
+                 * @description ISSUED: the bill payment it paid.
+                 */
+                billPaymentId: string | null;
+                /**
+                 * Format: uuid
+                 * @description ISSUED: the expense it paid directly.
+                 */
+                expenseId: string | null;
+                number: string;
+                bankCode: string;
+                branch: string;
+                account: string;
+                /** @description Its payment’s amount, always. */
+                amount: string;
+                currency: components["schemas"]["Currency"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                maturityOn: string;
+                /** @description Dated after the day of its payment. */
+                postDated: boolean;
+                drawerName: string | null;
+                payeeName: string | null;
+                state: components["schemas"]["ChequeState"];
+                /** @description The day of the last state change (a bounce or return may be undone that day only). */
+                stateOn: string;
+                /** @description RECEIVED in hand or deposited; ISSUED not yet cleared or returned. */
+                toClear: boolean;
+                /** Format: uuid */
+                bundleId: string | null;
+                /** Format: uuid */
+                imageFileId: string | null;
+                /** Format: uuid */
+                readId: string | null;
+                /** @description Send it back in If-Match on every write. */
+                version: number;
+                /** Format: date-time */
+                createdAt: string;
+            } | null;
         };
         BillAllocation: {
             /** Format: uuid */
@@ -60836,6 +61885,7 @@ export interface components {
              * @description MUT-1472: the card (CARD) or bank account (BANK) it was paid from. Absent takes the kind's default; null names none; CASH and CHEQUE take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472.
              */
             paymentAccountId?: string | null;
+            cheque?: components["schemas"]["ChequeInput"];
         };
         ReverseBillPaymentRequest: {
             reason: string;
@@ -61107,6 +62157,7 @@ export interface components {
              * @description MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH, CHEQUE and no answer take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472.
              */
             paymentAccountId?: string | null;
+            cheque?: components["schemas"]["ChequeInput"];
             suggested?: components["schemas"]["ReceiptSuggestion"] & unknown;
             /** @description MUT-1219: the other documents of this receipt's payment, as an OPEN books-check R2 finding names them with no expense to file onto (`actionArgs.expenseId` null): every one of them, filed onto the new expense in the same transaction, and the finding APPLIED (its Undo unfiles them; the approve stays). 422 VALIDATION_FAILED (reason NOT_IN_PAIR) for receipts no such finding names together with this one; 409 BOOKS_CHECK_STALE when they changed since the check; 403 PLAN_REQUIRED without the full books check. Since 1.310.0-mut1219. */
             fileWith?: string[];
@@ -64103,6 +65154,55 @@ export interface components {
              * @description MUT-1472: `received` only, the bank account the money went into; null for `owed` or none named. Optional: a replay stored before 1.337.0 has none. Since 1.337.0-mut1472.
              */
             paymentAccountId?: string | null;
+            /** @description MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.352.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+            cheque?: {
+                /** Format: uuid */
+                id: string;
+                direction: components["schemas"]["ChequeDirection"];
+                /**
+                 * Format: uuid
+                 * @description RECEIVED: the income payment.
+                 */
+                paymentId: string | null;
+                /**
+                 * Format: uuid
+                 * @description ISSUED: the bill payment it paid.
+                 */
+                billPaymentId: string | null;
+                /**
+                 * Format: uuid
+                 * @description ISSUED: the expense it paid directly.
+                 */
+                expenseId: string | null;
+                number: string;
+                bankCode: string;
+                branch: string;
+                account: string;
+                /** @description Its payment’s amount, always. */
+                amount: string;
+                currency: components["schemas"]["Currency"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                maturityOn: string;
+                /** @description Dated after the day of its payment. */
+                postDated: boolean;
+                drawerName: string | null;
+                payeeName: string | null;
+                state: components["schemas"]["ChequeState"];
+                /** @description The day of the last state change (a bounce or return may be undone that day only). */
+                stateOn: string;
+                /** @description RECEIVED in hand or deposited; ISSUED not yet cleared or returned. */
+                toClear: boolean;
+                /** Format: uuid */
+                bundleId: string | null;
+                /** Format: uuid */
+                imageFileId: string | null;
+                /** Format: uuid */
+                readId: string | null;
+                /** @description Send it back in If-Match on every write. */
+                version: number;
+                /** Format: date-time */
+                createdAt: string;
+            } | null;
             /** @description An opaque key for this entry on this link only (not an id). The receipts route takes it. */
             key: string;
             /** @description The client’s name; null when none. */

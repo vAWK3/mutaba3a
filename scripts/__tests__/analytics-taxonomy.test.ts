@@ -170,6 +170,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.71.0': 'dd3b31013272e7fe447917d52de5126f495cdc75ab48df174589d565e47f3d20',
   // MUT-1412 (epic MUT-1400): client_drawer_opened, client_details_opened, client_number_set (source), tax_identity_edited (by), value_copied (field).
   '2.72.0': '07bf8b4f01a268b844db89e421e7b731dae95d3cc656059b4af6dd03dc2d5bbb',
+  // MUT-1443 (epic MUT-1401): cheque_recorded (place), cheque_read, cheque_state_changed, cheques_to_clear_opened (from).
+  '2.73.0': '54e178839d2d24cd6dd81a40fceef9e18aab597653a2d1a9aaf00256e8a39d2b',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -396,6 +398,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       tax_identity_answered: ['portal'],
       tax_identity_later: ['portal'],
       bill_receipt_asked: ['portal', 'ios', 'android'],
+      // MUT-1443 (contract 2.73.0): cheques received and paid with.
+      cheque_recorded: ['portal', 'ios', 'android'],
+      cheque_read: ['portal', 'ios', 'android'],
+      cheque_state_changed: ['portal', 'ios', 'android'],
+      cheques_to_clear_opened: ['portal', 'ios', 'android'],
       bill_receipt_added: ['portal', 'ios', 'android'],
       bill_receipt_later: ['portal', 'ios', 'android'],
       empty_guide_shown: ['portal'],

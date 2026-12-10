@@ -154,7 +154,7 @@ export type AppEnv = {
      * profiles take and return the transfer details and the transfer answer. Off, those fields are refused (422 FEATURE_OFF) and absent.
      */
     businessDetails: boolean;
-    /** MUT-1443 (app-shell.ts, from CHEQUES, ADR-490): cheques; off, `/v1/cheques*` answers 404 and the `cheque` field is refused. */
+    /** MUT-1443 (app-shell.ts, from CHEQUES, ADR-492): cheques; off, `/v1/cheques*` answers 404 and the `cheque` field is refused. */
     cheques: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;

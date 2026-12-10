@@ -488,7 +488,7 @@ export const STORE_ACCESS: StoreAccess = {
     findByTail: { read: 'expenses' },
     update: { write: 'expenses' },
   },
-  // MUT-1443 (ADR-490): cheques ride on their money: income's are the person's capture writes, a paid-with cheque's
+  // MUT-1443 (ADR-492): cheques ride on their money: income's are the person's capture writes, a paid-with cheque's
   // return is a bills write; every read is the payments domain (an accountant reads, never writes).
   cheques: {
     attach: { write: 'capture' },

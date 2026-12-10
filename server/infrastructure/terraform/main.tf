@@ -1118,7 +1118,7 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
-        # MUT-1443 (ADR-490): cheques; off = their routes answer 404 and the cheque field is refused.
+        # MUT-1443 (ADR-492): cheques; off = their routes answer 404 and the cheque field is refused.
         dynamic "env" {
           for_each = var.cheques ? { CHEQUES = "true" } : {}
           content {
