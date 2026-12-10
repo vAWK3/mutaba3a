@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Fragment, useEffect } from 'react';
 import { Link, Navigate } from '@tanstack/react-router';
 import { BellIcon, PrivacyIcon } from '../../../components/icons/generated';
 import { useT } from '../../../lib/i18n/core';
@@ -6,6 +6,7 @@ import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import type { HostedProfile } from '../../api/client';
 import { trackSettingsOpened } from '../../analytics/settingsAnalytics';
 import { LanguageControl } from '../../components/Brand';
+import { YouAccountantMessagesRow } from '../../components/YouAccountantMessagesRow';
 import { RowButton, RowGroup, RowNavLink } from '../../components/YouRows';
 import { useGetStarted } from '../../data/getStartedQueries';
 import { billingRowOf } from '../../data/trialPrompt';
@@ -75,7 +76,11 @@ export function SettingsPage({ group, profile, search }: { group: SettingsGroup 
         <RowGroup>
           {local && <SignInRow />}
           {groups.map((g) => (
-            <GroupLink key={g} group={g} profileId={profileId} profile={profile} kept={kept} current={shown === g} />
+            <Fragment key={g}>
+              <GroupLink group={g} profileId={profileId} profile={profile} kept={kept} current={shown === g} />
+              {/* MUT-1658 (ux R1, D8): what the person's accountants sent, after Notifications */}
+              {g === 'notifications' && !local && <YouAccountantMessagesRow />}
+            </Fragment>
           ))}
           <RowNavLink label={t('hosted.settings.help')} to={settingsPath(profileId, 'help')} search={kept} current={shown === 'help'} {...(helpDot ? { dot: { phase: helpDot, label: t('hosted.shell.attention') } } : {})} />
         </RowGroup>

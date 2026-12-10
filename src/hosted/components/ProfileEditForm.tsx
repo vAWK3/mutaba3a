@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
@@ -18,8 +17,6 @@ import { billingGateOf } from '../data/trialPrompt';
 import { ReadOnlyFields } from './Drawer';
 import { LockIcon } from '../../components/icons/generated';
 import { FirmRequestSection } from './FirmRequestSection';
-import { ProfileOwnersSection } from './ProfileOwnersSection';
-import { SharingEntryRow } from './SharingEntryRow';
 import { ProfileBanner } from './ProfileBanner';
 import { ProfileTypeCards } from './ProfileTypeCards';
 import { mapProfileError, type ProfileBanner as Banner } from './profileApiErrors';
@@ -36,7 +33,7 @@ import { editProfileSchema, type EditProfileValues } from './profileFormSchema';
  *
  * A type change asks first (plan §2.5): Save fetches the server's preview, the
  * form gives way to an inline confirm with the count, and only then is the one
- * PATCH sent. The buttons render into the drawer's footer through `footerSlot`.
+ * PATCH sent. The buttons sit under the form.
  */
 
 const FORM_ID = 'hosted-profile-edit-form';
@@ -45,14 +42,9 @@ type Step = { kind: 'form' } | { kind: 'checking' } | { kind: 'confirm'; to: Pro
 
 export interface ProfileEditFormProps {
   profile: HostedProfile;
-  footerSlot: HTMLElement | null;
   onSaved: (result: UpdateProfileResponse) => void;
-  /** Leave for the list, optionally with a banner to show there (403, 404). */
+  /** Start again from what the server has, optionally with a banner (403, 404). */
   onLeave: (banner: Banner | null) => void;
-  /** MUT-373: the person left this profile (its Owners section); the drawer takes it from here (DR4). */
-  onLeftProfile: (profile: HostedProfile) => void;
-  /** MUT-373: a leave or removal is in flight, so the drawer must not close (DR5). */
-  onOwnersBusy: (busy: boolean) => void;
 }
 
 const valuesOf = (profile: HostedProfile): EditProfileValues => ({
@@ -64,7 +56,7 @@ const valuesOf = (profile: HostedProfile): EditProfileValues => ({
 
 const typeLabel = (type: ProfileType) => (type === 'BUSINESS' ? 'hosted.profiles.kind.business' : 'hosted.profiles.kind.personal');
 
-export function ProfileEditForm({ profile, footerSlot, onSaved, onLeave, onLeftProfile, onOwnersBusy }: ProfileEditFormProps) {
+export function ProfileEditForm({ profile, onSaved, onLeave }: ProfileEditFormProps) {
   const t = useT();
   const tp = useTp();
   const queryClient = useQueryClient();
@@ -74,7 +66,6 @@ export function ProfileEditForm({ profile, footerSlot, onSaved, onLeave, onLeftP
   const [step, setStep] = useState<Step>({ kind: 'form' });
   const [banner, setBanner] = useState<Banner | null>(null);
   const [conflict, setConflict] = useState(false);
-  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const me = useMe();
   const live = me.profiles.find((p) => p.id === profile.id) ?? opened;
   // MUT-361: a profile the lapse gate holds can't be renamed or changed (the server refuses the PATCH, D4).
@@ -161,7 +152,7 @@ export function ProfileEditForm({ profile, footerSlot, onSaved, onLeave, onLeftP
     return message ? <p className="form-error">{t(message)}</p> : null;
   };
 
-  const footer = leaveConfirmOpen || readOnly ? null : step.kind === 'confirm' ? (
+  const footer = readOnly ? null : step.kind === 'confirm' ? (
       <>
         <Button type="button" variant="secondary" onClick={backFromConfirm}>
           {t('hosted.profiles.confirm.back')}
@@ -183,10 +174,6 @@ export function ProfileEditForm({ profile, footerSlot, onSaved, onLeave, onLeftP
 
   return (
     <>
-      {footerSlot && createPortal(footer, footerSlot)}
-      <button type="button" className="hp-link-button hp-pane-back" onClick={() => onLeave(null)}>
-        {t('hosted.profiles.back')}
-      </button>
       {banner && (
         <ProfileBanner banner={banner}>
           {conflict && (
@@ -284,14 +271,9 @@ export function ProfileEditForm({ profile, footerSlot, onSaved, onLeave, onLeftP
         </form>
         </ReadOnlyFields>
       )}
-      {/* MUT-373 (DR1): form, then Owners, then firm features; both outside the form and gone while a type change confirms. */}
-      {step.kind !== 'confirm' && (
-        <ProfileOwnersSection profileId={profile.id} onLeft={onLeftProfile} onBusyChange={onOwnersBusy} onLeaveConfirmChange={setLeaveConfirmOpen} />
-      )}
-      {/* MUT-561: this profile's Sharing page (accountants, links), after who owns it */}
-      {step.kind !== 'confirm' && !leaveConfirmOpen && <SharingEntryRow profile={profile} place="manage" />}
+      {footer && <div className="hp-page-actions">{footer}</div>}
       {/* MUT-300: outside the form, so asking for firm features never submits or dirties it */}
-      {step.kind !== 'confirm' && !leaveConfirmOpen && !readOnly && <FirmRequestSection profileId={profile.id} />}
+      {step.kind !== 'confirm' && !readOnly && <FirmRequestSection profileId={profile.id} />}
     </>
   );
 }

@@ -194,13 +194,14 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.85.0': '6518c3e304ee66ca0c91f346f8b249852b194c6e3bfe6693714955586f903555',
   // MUT-1622 (epic MUT-1400): customer_saved, send_after_issue_opened, send_after_issue_closed gain the phone (ios, android). 2.85.0 is MUT-1554's.
   '2.86.0': '63928492ff2a3d5775b2cec56f92dbd63e6ad5b2cb8b0fef6bf9bbcb4c1872bc',
-
   // MUT-1651: needs_receipt_month_waived, needs_receipt_unwaived and no_receipt_bucket_opened (document-first money pages).
   '2.87.0': '01be4030b1d55628e6c8f4749ddee798bd6f73e5b99f83d3804ebe3cc17a988e',
   // MUT-1642
   '2.88.0': '501b3a319aeda6bb2e6a0049b180553ac4b71167ad70df9678cd278c1e437440',
   // MUT-1635 (epic MUT-1585): documents_list_filtered, document_preview_opened, documents_bulk_sent, documents_zip_downloaded, documents_zip_refused.
   '2.89.0': '0f84c2bca0ea2d1c58f6d5f39f4428d3466353aca07b286eaa6536d1d4f403be',
+  // MUT-1657 (epic MUT-1404): profile_settings_opened (section, entry) and more_item_opened (item), portal, ios, android.
+  '2.90.0': '96469234e0fef275d82cd7a2f989b2dd3a0d32c633e1952a462e0dc938c87008',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -584,6 +585,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       help_topic_gap: ['portal', 'ios', 'android'],
       settings_opened: ['portal', 'ios', 'android'],
       setting_info_opened: ['portal', 'ios', 'android'],
+      profile_settings_opened: ['portal', 'ios', 'android'],
+      more_item_opened: ['portal', 'ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],
       receipt_email_address_copied: ['portal', 'ios', 'android'],
       receipt_email_sender_added: ['portal', 'ios', 'android'],

@@ -38,6 +38,8 @@ export interface AskDrawerProps {
   feature?: HelpFeature;
   errorRequestId?: string;
   category?: SupportCategory;
+  /** MUT-1657: the question starts with this subject written, its topic Something else. */
+  subject?: 'owners';
   signedOut?: boolean;
   onClose: () => void;
   /** The guide door's › : back to the guide it came from. */
@@ -68,7 +70,7 @@ function failureOf(error: unknown): Failure {
   return { kind: 'send' };
 }
 
-export function AskDrawer({ door, guideId, feature, errorRequestId, category: chosen, signedOut = false, onClose, onBack }: AskDrawerProps) {
+export function AskDrawer({ door, guideId, feature, errorRequestId, category: chosen, subject, signedOut = false, onClose, onBack }: AskDrawerProps) {
   const t = useT();
   const { language } = useLanguage();
   const me = useMeOrNull();
@@ -76,8 +78,8 @@ export function AskDrawer({ door, guideId, feature, errorRequestId, category: ch
   const queryClient = useQueryClient();
   const from = useAskedFrom();
   const [draft] = useState(readDraft);
-  const [category, setCategory] = useState<SupportCategory | null>(chosen ?? draft?.category ?? null);
-  const [body, setBody] = useState(draft?.body ?? '');
+  const [category, setCategory] = useState<SupportCategory | null>(chosen ?? (subject ? 'other' : null) ?? draft?.category ?? null);
+  const [body, setBody] = useState(() => (subject ? t(`hosted.profilePage.askSubject.${subject}`) : (draft?.body ?? '')));
   const [email, setEmail] = useState('');
   const [attached, setAttached] = useState(true);
   const [details, setDetails] = useState(false);

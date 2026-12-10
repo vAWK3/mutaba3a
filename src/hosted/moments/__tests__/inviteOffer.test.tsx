@@ -121,7 +121,7 @@ describe('the three answers (AC2)', () => {
     const notice = await screen.findByRole('region', { name: TITLE });
     await user.click(within(notice).getByRole('button', { name: 'Invite' }));
     await waitFor(() => expect(events(api.calls).at(-1)).toMatchObject({ momentId: 'ask.invite_accountant', kind: 'answered', answer: 'accept', profileId: ORG_A }));
-    await waitFor(() => expect(router.state.location.href).toContain(`/p/${ORG_A}/you/sharing?invite=true`));
+    await waitFor(() => expect(router.state.location.href).toContain(`/p/${ORG_A}/profiles/${ORG_A}/accountant?invite=true`));
   });
 
   it('Not now answers later and the notice goes', async () => {

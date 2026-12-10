@@ -8,7 +8,6 @@ tier: secondary
 paths:
   - src/hosted/pages/invoicing/**
   - src/hosted/data/issuingQueries.ts
-  - src/hosted/components/InvoicingEntryRow.tsx
   - src/hosted/components/IssueDocumentDrawer.tsx
   - src/hosted/data/issuedQueries.ts
   - src/hosted/pages/views/IssuedDocuments.tsx
@@ -52,7 +51,7 @@ features:
       - Open the profile chip's sheet on a server where issuing is off for the person
       - Open the invoicing page's address directly
     expect:
-      - There is no Invoicing row, and the page's address sends the person back to the profile chip's sheet
+      - There is no Invoicing row, and the old /you/invoicing address lands on the profile's page, which has no Invoicing row
   - id: issue-invoice
     title: Issue a tax invoice, then a receipt for part of it and a credit note, each final and numbered (MUT-570)
     tier: core
@@ -483,7 +482,6 @@ features:
     paths:
       - src/hosted/pages/invoicing/IssuesElsewhereSection.tsx
       - src/hosted/pages/invoicing/InvoicingSetupPage.tsx
-      - src/hosted/components/InvoicingEntryRow.tsx
       - src/hosted/data/issuingQueries.ts
       - src/hosted/pages/home/HomeTodo.tsx
       - src/hosted/pages/views/issuedTabs.ts

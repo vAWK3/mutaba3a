@@ -9,7 +9,7 @@ import { BootUnreachable, CheckingSession, LocalUnavailable, ReloadToContinue } 
 import { TermsUpdateDialog, TermsUpdatePage } from '../pages/auth/TermsUpdatePage';
 import { AccountClosingPage } from '../pages/auth/AccountClosingPage';
 import { HostedShell } from '../shell/HostedShell';
-import { isYouPath } from '../shell/youRoutes';
+import { isProfilePagePath, isYouPath } from '../shell/youRoutes';
 import { useProfileDrawers } from '../shell/ProfileDrawers';
 import { MeProvider, ProfileProvider, meQuery, useMe } from './me';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
@@ -183,7 +183,7 @@ function NoProfiles() {
 export function ProfileLayout({ profileId }: { profileId: string }) {
   const me = useMe();
   // A boolean select: ProfileLayout re-renders when the person enters or leaves the You page, not on every search change
-  const onYouPage = useLocation({ select: (location) => isYouPath(location.pathname) });
+  const onYouPage = useLocation({ select: (location) => isYouPath(location.pathname) || isProfilePagePath(location.pathname) });
   const { profiles } = me;
   const profile = profiles.find((candidate) => candidate.id === profileId);
   // MUT-305 (DR2): a firm submitter opens on Expenses, and a page their role doesn't have sends them there. A boolean
@@ -209,7 +209,7 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
   // MUT-361: a LOCKED profile is one full page (Subscribe, Download my records); a read-only or failing one keeps its
   // pages under a banner that says why.
   // MUT-425 (eng E1, D7): the You page stays reachable on a locked profile, under its banner: Billing, Sign out and
-  // the other profiles are exactly what a locked person needs.
+  // the other profiles are exactly what a locked person needs. MUT-1657: so does a profile's own settings page (it was a drawer over any page).
   const locked = billingGateOf(me, profile) === 'locked' && !onYouPage;
   // MUT-1389: a submitter sent to Expenses from the old You › Profiles address keeps the chip's sheet open
   if (roleBlocked) return <Navigate to={roleLandingPath(profile)} search={sheetOpen ? { profiles: 1 } : undefined} replace />;

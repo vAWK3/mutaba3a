@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
+import { openReportsRow } from '../../support/you';
 import { FIRM, MODE_KEY, NEW_PROFILE, OFFICE_A, OFFICE_B, malafatFirm, office } from '../../support/portal';
 import { FakeApi, todayInJerusalem, verdictBody, type FakeApiSeed, type StubVerdictLine } from '../../support/portalApi';
 
@@ -35,7 +36,7 @@ const rows = (page: Page, name?: string) => ledger(page, name).getByRole('link')
 
 async function openGlance(page: Page, api: FakeApi, language: 'en' | 'ar' = 'en') {
   await api.open(page, `/p/${OFFICE_A}/payments`, language);
-  await page.getByRole('link', { name: language === 'ar' ? 'التقارير' : 'Reports', exact: true }).click();
+  await (await openReportsRow(page, language)).click();
   await expect(page).toHaveURL(/\/reports\?back=/);
 }
 
@@ -44,7 +45,8 @@ test('A business and a personal profile read as two rows, then kept and owed', {
 
   await step('Press the Reports icon on a business + personal account', async () => {
     await openGlance(page, api);
-    await expect(page.locator('.hp-reports')).toHaveAttribute('aria-current', 'page');
+    await expect(await openReportsRow(page)).toHaveAttribute('aria-current', 'page');
+    await page.keyboard.press('Escape');
   });
 
   await step('Two rows, net for the business and spent for the personal profile, then kept and owed', async () => {
@@ -119,16 +121,16 @@ test('Signed out on this device, the Glance runs on the records kept in the brow
   // A device that has used the portal signed out says so; a first visit would get the welcome (MUT-513) instead.
   await page.context().addInitScript(([key, value]) => localStorage.setItem(key, value), [MODE_KEY, 'local'] as const);
 
-  await step('Signed out, record income, then press the Reports icon', async () => {
+  await step('Signed out, record income, then press Reports in the More menu', async () => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Reports', exact: true }).click();
+    await (await openReportsRow(page)).click();
     await page.getByRole('link', { name: '+ Add income' }).click();
     const drawer = page.getByRole('dialog', { name: 'New income' });
     await drawer.getByRole('radio', { name: 'Received' }).click();
     await drawer.getByLabel('Amount').fill('250.00');
     await drawer.getByRole('button', { name: 'Save income' }).click();
     await expect(drawer).toBeHidden();
-    await page.getByRole('link', { name: 'Reports', exact: true }).click();
+    await (await openReportsRow(page)).click();
   });
 
   await step('The Glance shows what was kept from the browser’s records, and nothing reached the server', async () => {

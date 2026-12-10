@@ -74,11 +74,11 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/operator/OperatorSupportSettings.tsx': { ltr: 2, rtl: 2, auto: 1 }, // MUT-1385: holiday dates (B); a saved reply's English, Arabic and Hebrew text in its own direction; its title in any script (D)
   'src/hosted/pages/operator/OperatorYouPage.tsx': { auto: 1 }, // MUT-1385: the name on support replies, in any script (D)
   'src/hosted/support/YourQuestions.tsx': { auto: 1 }, // MUT-1384: a question's preview (D)
+  'src/hosted/pages/profile/ProfilePage.tsx': { auto: 4, ltr: 1 }, // MUT-1657: the profile's name (D) in the heading, eyebrow, back link and facts; its currency code
   'src/hosted/shell/ProfileSheet.tsx': { auto: 2 }, // MUT-425: each profile's name (D); MUT-1130: an invited firm's name (moved from You › Profiles by MUT-1389)
   'src/hosted/shell/ProfileChip.tsx': { auto: 1 }, // MUT-1389: the open profile's name (D)
   'src/hosted/pages/settings/YouHelp.tsx': { auto: 1 }, // MUT-1389: a guide's title, in the page's or the guide's own script (D)
   'src/hosted/components/ReceiptEmailDrawer.tsx': { ltr: 2 }, // MUT-1075: the receipts address and the added email (always left to right)
-  'src/hosted/components/ProfilesManageDrawer.tsx': { ltr: 1, auto: 1 }, // currency code; the profile name (D)
   'src/hosted/components/MoveToProfileDrawer.tsx': { auto: 1 }, // MUT-503/589: each profile's name in the Move drawer (D)
   'src/hosted/components/MoveExpenseDrawer.tsx': { auto: 2 }, // MUT-589: the expense's title or vendor, and a change's value (D)
   'src/hosted/components/ProfileEditForm.tsx': { ltr: 2, auto: 1 }, // IANA timezone and the bill terms' day count (digits); the name input (D)
@@ -120,7 +120,6 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/ManualAllocationPanel.tsx': { ltr: 2 }, // MUT-711: the invoice facts to copy (number, date, amount, VAT id) and the 9-digit number field (B)
   'src/hosted/pages/operator/SignupHistory.tsx': { ltr: 1 }, // MUT-737: the sign-up's email address
   'src/hosted/components/ProfileOwnersSection.tsx': { ltr: 5, auto: 1 }, // MUT-373, MUT-1099: owners' and invited partners' emails and the support address; their name (D)
-  'src/hosted/components/SharingEntryRow.tsx': { auto: 1 }, // MUT-561: the open profile's name under "Share with your accountant" (D)
   'src/hosted/pages/sharing/AccountantsColumn.tsx': { ltr: 2, auto: 1 }, // MUT-561: an accountant's email, or the email as the label; their name (D)
   'src/hosted/pages/sharing/InviteAccountantDrawer.tsx': { ltr: 1 }, // MUT-561: the accountant's email field
   'src/hosted/pages/sharing/NewShareLinkDrawer.tsx': { ltr: 2 }, // MUT-561: the PIN field and the link's URL

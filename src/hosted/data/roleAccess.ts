@@ -1,6 +1,6 @@
 import type { HostedProfile } from '../api/client';
 import { DESTINATIONS } from '../shell/destinations';
-import { isYouPath, sectionOf } from '../shell/youRoutes';
+import { isProfilePagePath, isYouPath, sectionOf } from '../shell/youRoutes';
 
 /**
  * MUT-305 (ADR-099 decision 2; firm-books plan DR2, approved 2026-10-19): what the portal shows a firm role. The server
@@ -35,7 +35,7 @@ export function mayManageMembers(profile: RoleProfile): boolean {
 
 /** The pages a submitter may open: their Expenses (and its Receipts), and the You page. Not Groups (firm-wide totals). */
 export function mayOpenPath(profile: RoleProfile, pathname: string): boolean {
-  if (!isSubmitter(profile) || isYouPath(pathname)) return true;
+  if (!isSubmitter(profile) || isYouPath(pathname) || isProfilePagePath(pathname)) return true;
   if (sectionOf(pathname) !== 'expenses') return false;
   return pathname.split('/')[4] !== 'groups';
 }

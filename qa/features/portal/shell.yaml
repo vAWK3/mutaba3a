@@ -40,9 +40,9 @@ features:
       - Every profile call carried X-Mutaba3a-Profile for that profile
       - A screenshot of the shell is attached in English and in Arabic, for spacing review
   - id: special-menu
-    title: The ✦ Special corner beside Reports opens a menu, not a page, with Currency exchange and Groups; Escape closes it back onto the corner, and Currency exchange opens its page (MUT-1430)
+    title: The ✦ More corner opens a menu, not a page, with Reports, Currency exchange and Groups; Escape closes it back onto the corner, and Currency exchange opens its page (MUT-1430, MUT-1661)
     tier: secondary
-    tickets: [MUT-1430]
+    tickets: [MUT-1430, MUT-1661]
     paths:
       - src/hosted/shell/SpecialCorner.tsx
       - src/hosted/shell/specialItems.ts
@@ -54,9 +54,26 @@ features:
       - Press ✦ again and choose Currency exchange
     expect:
       - The corner is a menu button; the URL gains ?special=1 and no /special page exists
-      - The menu lists Currency exchange and Groups, each with a name and one line
+      - The menu lists Reports first (a name only), then Currency exchange and Groups, each with a name and one line
       - Escape closes the menu and focus is back on the corner
       - Currency exchange opens at /conversions, titled Currency exchange, with no pill item lit
+  - id: reports-in-more
+    title: Reports is the first row of the ✦ More menu; its row is lit on the Glance and a second press returns (MUT-1661)
+    tier: secondary
+    tickets: [MUT-1661]
+    paths:
+      - src/hosted/shell/SpecialCorner.tsx
+      - src/hosted/shell/specialItems.ts
+      - src/hosted/shell/HostedShell.tsx
+    steps:
+      - Open a profile's Expenses and press the ✦ corner
+      - Press Reports
+      - Open the ✦ menu again
+    expect:
+      - There is no Reports icon in the top corner; the ✦ corner is first
+      - Reports is the first row of the menu
+      - It opens the Glance with the page it was pressed on, and its row is lit there
+      - Pressing the lit row returns to that page
   - id: switch-profile
     title: The profile chip's sheet lists each profile with its mark, switching keeps the section (MUT-1389), and a profile not on the account says so
     tier: secondary
@@ -218,7 +235,7 @@ features:
       - Press the island
       - Press it again
       - Press it, then Received in the pill
-      - Open Reports from its corner icon, then switch profile from the profile chip's sheet
+      - Open Reports from the ✦ More menu, then switch profile from the profile chip's sheet
     expect:
       - The island is the avatar labelled You, not current; the profile's name is the chip's
       - You › Account opens with from=clients and back= in the URL, the island is aria-current and the chip is gone
@@ -293,7 +310,7 @@ features:
       - On a 375px phone, open the chip
     expect:
       - The chip shows Nour Studio, aria-haspopup dialog, aria-expanded false
-      - The sheet opens in one tap; each profile carries one mark (a firm you are a member of says Member), and This profile, New profile and Manage profiles show
+      - The sheet opens in one tap; each profile carries one mark (a firm you are a member of says Member), and the open profile's settings and New profile show
       - The down arrow moves to the next profile and Tab stays in the sheet
       - Escape closes the sheet and focus is on the chip
       - Spent stays Spent on Nour Accounting
@@ -308,7 +325,7 @@ features:
       - src/hosted/shell/ProfileSheet.tsx
     steps:
       - Open /p/<id>/you/profiles
-      - Open ?newProfile and ?manageProfiles
+      - Open ?newProfile and ?manageProfiles (the second opens the chip's sheet)
     expect:
       - The address becomes /p/<id>?profiles=1 and the sheet is open
       - New profile and Profiles open as drawers

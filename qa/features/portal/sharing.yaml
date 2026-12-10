@@ -2,7 +2,7 @@ app: portal
 area: sharing
 title: Sharing a profile with your accountant (the owner's Sharing page)
 tier: secondary
-# MUT-561 (epic MUT-558, layout B): one profile's Sharing page, /p/:id/you/sharing: the Accountants column and the
+# MUT-561 (epic MUT-558, layout B): one profile's Sharing page, the Accountant section of the profile's settings page (/p/:id/profiles/:id/accountant; /you/sharing redirects to it): the Accountants column and the
 # invite drawer on MUT-559's routes, the Links column, the New link drawer and its done pane on MUT-560's. The live
 # journey (invite → accept → stop) is MUT-562's portal-selfservice feature.
 paths:
@@ -10,7 +10,6 @@ paths:
   - src/hosted/data/sharingQueries.ts
   - src/hosted/components/AccessScopeList.tsx
   - src/hosted/components/Scene.tsx
-  - src/hosted/components/SharingEntryRow.tsx
   - src/components/illustrations/**
 features:
   - id: entry
@@ -22,16 +21,18 @@ features:
       - src/hosted/components/ProfileEditForm.tsx
     steps:
       - Open the profile chip's sheet as the owner of Studio
-      - Go back to Profiles, open Manage profiles and edit Studio
+      - Go back, open Manage profiles, choose Studio and its Accountant row
+      - Open the old /you/sharing address
       - Open the profile chip's sheet on a firm profile you're only a member of
       - Open the profile chip's sheet as an owner without the accountant_access feature (MUT-577)
       - Open the profile chip's sheet on a server with accountant access off
     expect:
-      - The owner sees "Share with your accountant" under the profiles, with Studio's name, and it opens /p/<id>/you/sharing
-      - Studio's edit pane has a Sharing row that opens the same page and closes the drawer
-      - A member of a firm profile sees no such row, and the page's URL sends them back to the profile chip's sheet
-      - Without the person's accountant_access feature (MUT-577) there is no row and the page's URL sends them back
-      - With accountant access off there is no row and the page's URL sends the owner back too
+      - The owner sees "Share with your accountant" under the profiles, with Studio's name, and it opens Studio's page on its Accountant section
+      - Studio's page has an Accountant row that opens the same section, with no dialog open
+      - The old /you/sharing address lands on the same section
+      - A member of a firm profile sees no such row, and the old address sends them to the profile's page, which has no Accountant row
+      - Without the person's accountant_access feature (MUT-577) there is no row and the old address sends them to the profile's page, which has no Accountant row
+      - With accountant access off there is no row and the old address sends the owner to the profile's page, which has no Accountant row
   - id: accountants-list
     title: The Accountants column shows each accountant's state, when they last looked, and one action
     tier: secondary
@@ -39,7 +40,7 @@ features:
     steps:
       - Open Sharing on Studio, which has an active, a pending and an expired accountant
     expect:
-      - The title reads Sharing Studio
+      - The page is headed Studio, with Accountant selected
       - Sami Khoury is Active, "Since … · viewed 2 days ago", with Stop
       - maya@ledger.co is Pending, "Sent … · ends …", with Cancel
       - h.audit@firm.com is Expired, with Invite again

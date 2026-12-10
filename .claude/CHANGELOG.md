@@ -3,6 +3,33 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Bookkeepers and accountants keep Business details on the profile page (MUT-1657 fix, Basel's decision)
+- `profilePageRows`: the Business details section shows for any role except a firm submitter on a business profile with `client_identity` on (`businessDetailsOpen`), as the drawer was reachable before; Invoicing stays owner-only. The two TransferGroup role tests are back; `profileSections.test.ts` and `ProfilePageDetails.test.tsx` cover a bookkeeper and an accountant.
+
+## 2026-12-10 — Reports moves from the chrome corner into the ✦ More menu (MUT-1661, You area Y4, epic MUT-1404; Basel's pick A, inbox mut-1298-1210210534)
+**Why:** one rule on both surfaces: Reports lives in More.
+- `specialItems`: `reports` is the first row for every role (a firm submitter's menu is Reports only); it has a name and no sub-line, address `/reports` with `back` (the Glance). Its row is lit on `/reports` and on a profile's own Reports; pressed on the Glance it returns to the page it came from (MUT-448). `SpecialCorner` emits `more_item_opened {item}` (contract 2.90.0, no change); HostedShell loses the `hp-reports` corner link and its CSS, the ✦ corner is first and Client books steps to slot 2.
+- No new strings: the row reuses `hosted.reports.title`.
+- Tests: `specialItems`, `SpecialCorner`, `HostedShell`, `destinations`, `Reports`, `firmRoles` suites; `reportsRow(user)` in the harness. QA: `portal.shell.reports-in-more`, `special-menu` updated, reports-glance and shell specs open Reports from More (written, not recorded).
+
+## 2026-12-10 — The chip's sheet gets a door and a gear; Manage profiles and «This profile» leave it (MUT-1658, You area Y2, epic MUT-1404, amends ADR-499)
+**Why:** a profile's settings are one page (MUT-1657), so the sheet only needs to switch and to point at it.
+- `ProfileSheet`: profile rows, then «<open profile> settings» (the door) and «+ New profile». Every other profile row has a quiet gear (`.hp-profile-gear`, its own 44 px target, label «<name> settings») to `/p/<work>/profiles/<that>?entry=gear|chip`; the work profile never changes. The sheet fades out 150 ms (none under Reduce motion) and focus lands on the page heading. `profile_settings_opened {entry}` already carries `chip` and `gear` (contract 2.90.0); no contract change here.
+- Gone: `ProfilesManageDrawer`, the sheet's «This profile» section and its entry rows (`BusinessDetailsEntryRow`, `SharingEntryRow`, `ScheduleEntryRow`, `InvoicingEntryRow`, `EmployeesEntryRow`), `openManage/showEdit/showList`, the drawer mode of `ProfileEditForm`. `?manageProfiles=true` opens the sheet (`?profiles=1`).
+- The profile page's Details keeps what the drawer's edit pane did: a refusal (403, 404) restarts the form with its banner; a type change that leaves expenses uncategorised keeps its lasting note with Open Expenses. The Invoicing row says «In another system» while the profile issues elsewhere (it was the sheet row's job).
+- Settings: «From your accountant» is a row after Notifications while there is at least one message, with the unread count.
+- Tests: `ProfileSheet.test.tsx` (door, gear, no gear on the open row, `?manageProfiles`), new `ProfilePageDetails.test.tsx` (the old drawer's MG3-MG7 and TC1-TC7 moved here, un-skipped), updated views, LapseGate, SharingPage, IssuesElsewhere, AccountantMessages, local-mode, ProfileOwnersSection suites.
+- QA: `portal.profile.chip-door-current-profile`, `chip-gear-other-profile-no-switch`, `settings-person-only`; shell, you, sharing, profiles, invoicing and client-messages specs follow the new sheet (written, not recorded).
+
+## 2026-12-10 — One settings page per profile, behind its chip (MUT-1657, You area Y1, epic MUT-1404, ADR-499, contract 2.90.0)
+**Why:** You is only the person (ADR-494); a profile's settings were spread over three You pages and four drawers. One page per profile, named for it, holds them all.
+- Route `/p/<work>/profiles/<id>[/<section>]` (`ProfilePage.tsx`, rows from `profileSections.ts`): Details, Business details, Owners (third), Accountant, Invoicing, Employees, Categories, the firm link, Members, by role and switch. Wide: list and pane; under 760 px the list is the page and a section opens with a back link naming the profile. No chip on the page; a profile that is no longer yours reads so with a way back.
+- Redirects: `/you/sharing` → `accountant`, `/you/invoicing`, `/you/employees` (search kept); `?editProfile`, `?schedule`, `?businessDetails` → `details`, `accountant`, `business`. `?manageProfiles` stays for MUT-1658.
+- Owners with invites off: «لإضافة شريك، راسلنا» opens Ask with the subject written (`askSubject=owners`, category Something else); the mailto and `partnerMail.ts` are gone.
+- Reused in place: `ProfileEditForm place="page"`, `BusinessDetailsPane`, `ScheduleBody`, `SharingPage`/`EmployeesPage`/`InvoicingSetupPage` `embedded`.
+- Analytics 2.90.0: `profile_settings_opened` (section, entry) and `more_item_opened` (item; emitted by MUT-1660/1661).
+- Server: the accountant-accepted mail links the Accountant section.
+- QA: `qa/features/portal/profile.yaml` (7), `qa/specs/portal/profile.spec.ts` (written, not recorded). Tests: `profileSections.test.ts`, updated suites for the moved addresses.
 ## 2026-12-10 — Documents list: a document opens beside the list (MUT-1593, epic MUT-1585)
 **Why:** open a document, act on it and come back to the same filters, search, sort and month.
 - A row (click or Enter on its link) opens the issued document in a 760 px panel (`Drawer size="document"`) with the URL's `doc` key; Back, the close button and Esc close it, and focus returns to the row. The panel is the same `IssuedDocumentPage` as the deep link (`embedded`: no back link, one column). Previous / Next buttons and the arrow keys move through the loaded rows with no new history entry; a pasted `doc` link opens straight onto the list. Middle-click and a new tab still go to the deep-link page, whose back link now returns to the list's last URL (sessionStorage, try/catch) instead of a fixed `view=documents`.

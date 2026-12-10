@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
-import { ORG_B, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
+import { findProfilePage, ORG_B, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import type { HostedProfile } from '../../api/client';
 
@@ -48,7 +48,7 @@ describe('Firm request in the edit pane (MUT-300)', () => {
         return ok({ firmRequest: { requestedAt: REQUESTED_AT } }, 202);
       },
     });
-    const dialog = await screen.findByRole('dialog', { name: 'Khatib Law' });
+    const dialog = await findProfilePage();
     const section = within(dialog).getByRole('region', { name: 'Use this profile for a firm' });
     await user.click(within(section).getByRole('button', { name: 'Request firm features' }));
     await waitFor(() => expect(requests(api.calls)).toHaveLength(1));
@@ -59,7 +59,7 @@ describe('Firm request in the edit pane (MUT-300)', () => {
 
   it('shows Requested straight away when /v1/me already has the request', async () => {
     portal(`/p/${STUDIO}?editProfile=${STUDIO}`, [{ ...studio, firmRequestedAt: '2026-10-19T09:00:00.000Z' }, builtIn]);
-    const dialog = await screen.findByRole('dialog', { name: 'Khatib Law' });
+    const dialog = await findProfilePage();
     expect(within(dialog).getByText(/^Requested on /)).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Request firm features' })).toBeNull();
   });
@@ -68,7 +68,7 @@ describe('Firm request in the edit pane (MUT-300)', () => {
     const { user } = portal(`/p/${STUDIO}?editProfile=${STUDIO}`, [studio, builtIn], {
       [`POST /v1/profiles/${STUDIO}/firm-request`]: () => fail(500, 'INTERNAL'),
     });
-    const dialog = await screen.findByRole('dialog', { name: 'Khatib Law' });
+    const dialog = await findProfilePage();
     await user.click(within(dialog).getByRole('button', { name: 'Request firm features' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent("Your request didn't go through. Try again.");
     expect(within(dialog).getByRole('button', { name: 'Request firm features' })).toBeInTheDocument();
@@ -76,19 +76,19 @@ describe('Firm request in the edit pane (MUT-300)', () => {
 
   it('never shows the request on a Personal profile, the built-in one, or once firm features are on', async () => {
     const { unmount } = portal(`/p/${HOME}?editProfile=${HOME}`, [home, builtIn]);
-    await screen.findByRole('dialog', { name: 'Home' });
+    await findProfilePage();
     expect(screen.queryByText('Use this profile for a firm')).toBeNull();
     unmount();
     vi.unstubAllGlobals();
 
     const second = portal(`/p/${ORG_B}?editProfile=${ORG_B}`, [builtIn]);
-    await screen.findByRole('dialog', { name: 'Personal' });
+    await findProfilePage();
     expect(screen.queryByText('Use this profile for a firm')).toBeNull();
     second.unmount();
     vi.unstubAllGlobals();
 
     portal(`/p/${STUDIO}?editProfile=${STUDIO}`, [{ ...studio, firm: true, role: 'OWNER' }, builtIn]);
-    await screen.findByRole('dialog', { name: 'Khatib Law' });
+    await findProfilePage();
     expect(screen.queryByText('Use this profile for a firm')).toBeNull();
   });
 

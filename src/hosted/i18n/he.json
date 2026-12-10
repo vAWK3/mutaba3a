@@ -13,6 +13,34 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "profilePage": {
+      "sections": {
+        "details": "פרטים",
+        "business": "פרטי העסק",
+        "owners": "בעלים",
+        "accountant": "רואה החשבון",
+        "invoicing": "הפקת מסמכים",
+        "employees": "עובדים",
+        "categories": "קטגוריות",
+        "members": "חברים",
+        "firm": "משרד"
+      },
+      "ownersCount": {
+        "one": "רק את/ה",
+        "two": "שני בעלים",
+        "other": "{count} בעלים"
+      },
+      "back": "חזרה",
+      "managedByFirm": "מנוהל על ידי המשרד",
+      "gone": "הפרופיל הזה כבר לא שלך",
+      "offline": "לא מחובר",
+      "editCategories": "עריכת קטגוריות",
+      "settingsOf": "הגדרות {name}",
+      "ownersAsk": "להוספת שותף, כתבו לנו",
+      "askSubject": {
+        "owners": "הוספת בעלים: "
+      }
+    },
     "documentFirst": {
       "withoutReceipt": "ללא קבלה",
       "withoutDocument": "ללא מסמך",
@@ -310,15 +338,14 @@
       "switcher": {
         "sourceMalafat": "ההכנסות נרשמות ב-Malafat",
         "sourceExpensesOnly": "הוצאות בלבד",
-        "newProfile": "+ פרופיל חדש",
-        "manage": "ניהול פרופילים"
+        "newProfile": "+ פרופיל חדש"
       },
       "language": "שפה",
       "chip": {
         "label": "פרופיל: {name}",
         "sheet": "פרופילים",
         "allProfiles": "כל הפרופילים",
-        "thisProfile": "הפרופיל הזה",
+        "settingsOf": "הגדרות {name}",
         "mark": {
           "yours": "שלך",
           "coOwned": "משותף",
@@ -1106,10 +1133,6 @@
         "title": "בעלים",
         "you": "אני",
         "creator": "יוצר הפרופיל",
-        "addPartnerLead": "להוספת שותף,",
-        "addPartnerLink": "כתבו לנו",
-        "mailSubject": "הוספת שותף ל-{profile}",
-        "mailBody": "נא להוסיף את השותף שלי ל-{profile}.\n\nשם:\nדוא״ל:",
         "remove": "הסרה",
         "removeAria": "הסרת {name}",
         "leave": "עזיבה",

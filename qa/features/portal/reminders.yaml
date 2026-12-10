@@ -10,7 +10,6 @@ paths:
   - src/hosted/pages/home/periodCardRules.ts
   - src/hosted/components/RhythmForm.tsx
   - src/hosted/components/ScheduleDrawer.tsx
-  - src/hosted/components/ScheduleEntryRow.tsx
   - src/hosted/components/PhoneRemindersGroup.tsx
   - src/hosted/data/periodStatusQueries.ts
 features:

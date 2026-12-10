@@ -360,19 +360,7 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 }
 /* Desktop: Reports top start, the pill top centre, the island top end. The bar only groups them on a phone. */
 .hp-chrome-bar { display: contents; }
-.hp-reports {
-  position: absolute;
-  top: var(--hp-chrome-gap);
-  inset-inline-start: var(--hp-chrome-gap);
-  width: var(--hp-chrome-object);
-  height: var(--hp-chrome-object);
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-}
-.hp-reports:hover { color: var(--text); }
-/* MUT-1430: the ✦ Special corner beside Reports, in butter; the Client books corner steps one slot over when both show */
+/* MUT-1430, MUT-1661: the ✦ More corner, first in the chrome (Reports is its first row), in butter; the Client books corner steps one slot over when both show */
 .hp-special {
   position: absolute;
   top: var(--hp-chrome-gap);
@@ -413,7 +401,6 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-special-row-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-pill); background: var(--warning-subtle); color: var(--warning); }
 .hp-special-row .hp-you-row-text small { color: var(--muted); font-size: var(--text-label); }
 .hp-client-books-corner.hp-corner-slot-2 { inset-inline-start: calc(var(--hp-chrome-gap) + 2 * (var(--hp-chrome-object) + var(--space-2))); }
-.hp-reports[aria-current='page'] { background: var(--text); color: var(--bg); }
 .hp-pill {
   position: absolute;
   top: var(--hp-chrome-gap);
@@ -488,7 +475,7 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-profile-chip-dot { flex: none; width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--border-strong); }
 .hp-profile-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hp-profile-chip-caret { flex: none; font-size: var(--text-micro); opacity: 0.7; }
-.hp-reports:focus-visible, .hp-pill a:focus-visible, .hp-island:focus-visible, .hp-profile-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-pill a:focus-visible, .hp-island:focus-visible, .hp-profile-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* The chip's sheet: a popover under the chip on a desktop (the chip's position comes inline from ProfileSheet), a bottom
    sheet on a phone. Rises from the chip and returns to it: the same spring as the popovers. Under the drawers (200), over the chrome. */
 .hp-sheet-layer { position: fixed; inset: 0; z-index: 19; }
@@ -854,7 +841,6 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
   }
   .hp-page { padding: var(--hp-chrome-top) var(--hp-gutter) var(--hp-chrome-bottom); }
   .hp-fade-bottom { display: block; bottom: 0; height: var(--hp-chrome-bottom); background: linear-gradient(to top, var(--bg), transparent); }
-  .hp-reports { inset-inline-start: auto; inset-inline-end: var(--hp-chrome-gap); }
   .hp-special { inset-inline-start: auto; inset-inline-end: calc(var(--hp-chrome-gap) + var(--hp-chrome-object) + var(--space-2)); }
   .hp-special.hp-corner-first { inset-inline-end: var(--hp-chrome-gap); }
   .hp-chrome-bar {
@@ -1547,7 +1533,6 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-owner-action { flex: none; min-height: 44px; padding-inline: var(--space-2); justify-self: start; }
 .hp-owner-confirm { margin-block: var(--space-2); }
 .hp-owner-add { margin: 0; }
-.hp-owner-address { color: var(--muted); user-select: all; }
 
 .hp-type-card-off { cursor: default; color: var(--muted); }
 /* MUT-373: the shared cue truncates with its full text in title (DR12); the cap hint sits under the count (DR2); the lost-access banner (DR3). */
@@ -3495,3 +3480,25 @@ div.hp-msg-row-main { cursor: default; }
 }
 .hp-you-row[aria-current="page"] { background: var(--accent-subtle); color: var(--on-accent-subtle); }
 .hp-settings-person { display: flex; align-items: center; gap: var(--space-3); }
+/* MUT-1657: one profile's settings page (the Settings grid): its header names the profile; the eyebrow names it over a section on a phone. */
+.hp-profile-page-back { align-self: flex-start; display: inline-flex; align-items: center; min-block-size: 44px; }
+.hp-profile-page-head { display: flex; align-items: center; gap: var(--space-3); }
+.hp-profile-page-head .hp-you-name { font-size: var(--text-title); font-weight: var(--weight-semibold); margin: 0; overflow-wrap: anywhere; }
+.hp-profile-page-offline { color: var(--text-secondary); margin-inline-start: var(--space-2); }
+.hp-profile-page-eyebrow { display: none; margin: 0; color: var(--text-secondary); font-size: var(--text-label); }
+.hp-page-actions { display: flex; justify-content: flex-end; gap: var(--space-3); margin-block: var(--space-4); }
+.hp-page-actions--start { justify-content: flex-start; }
+@media (max-width: 759px) {
+  .hp-profile-page[data-view="group"] .hp-profile-page-eyebrow { display: block; }
+  .hp-profile-page[data-view="group"] .hp-settings-pane-title { display: block; }
+}
+
+/* MUT-1658: a profile row in the chip's sheet with its quiet gear (the gear is its own 44 px target); the sheet fades out as the page opens. */
+.hp-profile-row-gear { display: flex; align-items: center; }
+.hp-profile-row-gear + .hp-profile-row-gear, .hp-you-row + .hp-profile-row-gear, .hp-profile-row-gear + .hp-you-row { border-top: 1px solid var(--divider); }
+.hp-profile-row-gear > .hp-you-row { flex: 1; min-width: 0; border-top: 0; }
+.hp-profile-gear { flex: none; inline-size: 44px; block-size: 44px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; color: var(--ink2, var(--muted)); cursor: pointer; }
+.hp-profile-gear:hover { color: var(--text); }
+.hp-profile-gear:active { background: var(--surface-2); }
+.hp-profile-gear:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-sheet[data-leaving='true'] { opacity: 0; transition: opacity 150ms linear; pointer-events: none; }

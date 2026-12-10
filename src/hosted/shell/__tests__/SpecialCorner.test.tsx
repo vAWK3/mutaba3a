@@ -5,7 +5,7 @@ import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import type { Me } from '../../session/me';
 
 /**
- * MUT-1430 (ADR-486): the ✦ Special corner. A button beside Reports that opens a menu (never a page): rows with an icon,
+ * MUT-1430 (ADR-486): the ✦ Special corner. A button that opens a menu (Reports is its first row, MUT-1661) (never a page): rows with an icon,
  * a name and one line. `?special=1` holds it open so Back closes it; Escape and a tap outside close it with focus back on
  * the corner; the arrow keys walk the rows.
  */
@@ -33,7 +33,7 @@ function portal(path: string, body: Me = me([profile()])) {
 const corner = () => screen.findByRole('button', { name: 'Special features' });
 
 describe('the ✦ Special corner', () => {
-  it('is a menu button that opens a menu of Currency exchange and Groups, each with a name and one line, in one tap', async () => {
+  it('is a menu button that opens a menu of Reports, Currency exchange and Groups, each with a name (and one line, except Reports), in one tap', async () => {
     const { user, router } = portal(`/p/${ORG_A}/expenses`);
     const button = await corner();
     expect(button).toHaveAttribute('aria-haspopup', 'menu');
@@ -44,10 +44,23 @@ describe('the ✦ Special corner', () => {
     expect(locationOf(router)).toContain('special=1');
     const rows = within(menu).getAllByRole('menuitem');
     expect(rows.map((row) => row.textContent)).toEqual([
+      'Reports',
       "Currency exchangeLog a currency trade at the bank's rate",
       "GroupsKeep a trip's or a project's spending together",
     ]);
     expect(rows[0]).toHaveFocus();
+  });
+
+  it('opens Reports (the Glance) from its row with the page it was pressed on, lit there, and a second press returns (MUT-1661)', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/expenses`);
+    await user.click(await corner());
+    await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Reports' }));
+    await waitFor(() => expect(locationOf(router)).toBe(`/reports?back=${encodeURIComponent(`/p/${ORG_A}/expenses`)}`));
+    await user.click(await corner());
+    const row = within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Reports' });
+    expect(row).toHaveAttribute('aria-current', 'page');
+    await user.click(row);
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses`));
   });
 
   it('has no /special page: it opens as a key on the page it is on', async () => {
@@ -88,13 +101,15 @@ describe('the ✦ Special corner', () => {
   it('walks the rows with the arrow keys, wrapping', async () => {
     const { user } = portal(`/p/${ORG_A}/expenses`);
     await user.click(await corner());
-    const [exchange, groups] = within(await screen.findByRole('menu')).getAllByRole('menuitem');
-    expect(exchange).toHaveFocus();
-    await user.keyboard('{ArrowDown}');
+    const [reports, exchange, groups] = within(await screen.findByRole('menu')).getAllByRole('menuitem');
+    expect(reports).toHaveFocus();
+    await user.keyboard('{ArrowDown}{ArrowDown}');
     expect(groups).toHaveFocus();
     await user.keyboard('{ArrowDown}');
+    expect(reports).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
     expect(exchange).toHaveFocus();
-    await user.keyboard('{ArrowUp}');
+    await user.keyboard('{ArrowUp}{ArrowUp}');
     expect(groups).toHaveFocus();
   });
 
@@ -103,9 +118,9 @@ describe('the ✦ Special corner', () => {
     expect(await screen.findByRole('menu', { name: 'Special features' })).toBeInTheDocument();
   });
 
-  it('is absent for a firm submitter, whose portal is Expenses only', async () => {
-    portal(`/p/${ORG_A}/expenses`, me([profile({ role: 'SUBMITTER', firm: true, owned: false })]));
-    await screen.findByRole('navigation', { name: 'Sections' });
-    expect(screen.queryByRole('button', { name: 'Special features' })).not.toBeInTheDocument();
+  it('holds only Reports for a firm submitter, whose portal is Expenses only', async () => {
+    const { user } = portal(`/p/${ORG_A}/expenses`, me([profile({ role: 'SUBMITTER', firm: true, owned: false })]));
+    await user.click(await corner());
+    expect(within(await screen.findByRole('menu')).getAllByRole('menuitem').map((row) => row.textContent)).toEqual(['Reports']);
   });
 });

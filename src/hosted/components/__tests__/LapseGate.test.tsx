@@ -142,7 +142,7 @@ describe('locked (MUT-361)', () => {
     const { user, router } = portal(`/p/${ORG_B}`, { billing: ent('LOCKED', 'TRIAL'), standing: 'open', others: [firm] });
     await screen.findByRole('heading', { name: 'Subscribe or download your records' });
     await user.click(screen.getByRole('button', { name: /^Profile:/ }));
-    await user.click(await screen.findByRole('button', { name: /Haddad & Partners/ }));
+    await user.click((await screen.findAllByRole('button', { name: /Haddad & Partners/ })).find((row) => row.hasAttribute('data-profile-row'))!);
     await waitFor(() => expect(locationOf(router)).toMatch(new RegExp(`^/p/${ORG_A}/?$`)));
   });
 

@@ -2960,6 +2960,9 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 - **SendDocumentDrawer** (MUT-1411, `src/hosted/components/SendDocumentDrawer.tsx`): send an issued document to a customer's email with the consent box and `saveToCustomer`; the iPhone and Android sheet is MUT-1439. Props: profile, document, customerEmail, online, onClose, onSent.
 
+### Profile settings page (MUT-1657)
+`pages/profile/ProfilePage.tsx` (one page per profile; Gone state), `pages/profile/profileSections.ts` (`profilePageRows`, `sectionIdsOf`, `markRepeatsName`, `parseProfilePageSearch`); `shell/youRoutes.ts` `PROFILE_SECTIONS`, `profilePagePath`, `isProfilePagePath`; `analytics/profileSettingsAnalytics.ts` (`trackProfileSettingsOpened`, `trackMoreItemOpened`). Reuse props: `ProfileEditForm place`, `BusinessDetailsPane`, `ScheduleBody`, `embedded` on `SharingPage`/`EmployeesPage`/`InvoicingSetupPage`; `useSupportDrawers().openAsk({ subject: 'owners' })`.
+
 ### Bucket row and drawer (MUT-1652, MUT-1650 option A)
 - **BucketRow** (`src/hosted/components/documentFirst/BucketRow.tsx`): the last row of a document-first list. Dashed empty thumbnail (receipt or tax invoice icon), name, count, totals stacked per currency (never summed), mirrored ›. Props: kind, label, countText, currencies, onOpen. The caller hides it when empty and opens the drawer through a URL key.
 - **BucketDrawer** / **BucketItem** (`BucketDrawer.tsx`): currency switch only with more than one currency, big total and count, `CategoryBars` with % (null for income), then the rows with their own text buttons. Reuses `Drawer`, `SegmentedTabs`, `CategoryBars`, `ShowMore`; no new chart.
@@ -2967,3 +2970,5 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ## IssuedDocumentChips and IssuedDocumentsTable (MUT-1594, epic MUT-1585)
 - `src/hosted/components/IssuedDocumentChips.tsx`: the state chips with counts and the Not sent toggle. `src/hosted/pages/views/IssuedDocumentsTable.tsx`: the list (chips, rows, states, Show more) for Income > Documents and a client's Documents tab; its filters come from `DocumentsListSearch` (URL) through `data/issuedListQuery.ts`. Later tickets add search, sort, month, the panel and selection here.
+### Chip sheet door and gear (MUT-1658)
+`shell/ProfileSheet.tsx` lists the profiles, a `.hp-profile-gear` button (`SettingsIcon`, label «<name> settings») on each other profile and, last, the open profile's settings row and New profile. Removed: `ProfilesManageDrawer`, `BusinessDetailsEntryRow`, `SharingEntryRow`, `ScheduleEntryRow`, `InvoicingEntryRow`, `EmployeesEntryRow`, and the drawer mode of `ProfileEditForm` (it is the page's Details form only). `YouAccountantMessagesRow` is now a row of Settings.

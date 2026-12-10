@@ -10,30 +10,46 @@ import { youRow, openProfileSheet } from '../../support/you';
  * stale If-Match is refused as the server refuses it.
  */
 
-async function openManage(page: import('@playwright/test').Page) {
+/** MUT-1658: the sheet's settings row of the open profile (the door), then its Business details section. */
+async function openBusinessDetails(page: import('@playwright/test').Page) {
   await openProfileSheet(page);
-  await youRow(page, 'Manage profiles').click();
-  await expect(page.getByRole('dialog', { name: 'Profiles' })).toBeVisible();
-  await expect(page).toHaveURL(/manageProfiles=true/);
+  await page.getByRole('dialog', { name: 'Profiles' }).locator('.hp-you-row--action').first().click();
+  await page.getByTestId('profile-page').getByRole('link', { name: /^Business details/ }).click();
 }
+
+/** MUT-1658: Manage profiles is gone; a profile's settings open from its gear (or, for the open profile, the sheet's own settings row). */
+async function openProfileSettings(page: import('@playwright/test').Page, name: string) {
+  await openProfileSheet(page);
+  await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: `${name} settings` }).click();
+  await expect(page.getByTestId('profile-page')).toBeVisible();
+}
+
+/**
+ * MUT-1657: a profile's settings are one page, `/p/:open/profiles/:id[/:section]`; the section sits in the pane beside the
+ * list of sections (no dialog, no profile chip). `settings` is that pane, `ownersPath` the Owners section's address.
+ */
+const settings = (page: import('@playwright/test').Page) => page.locator('section.hp-settings-pane');
+const ownersPath = (open: string, id: string) => `/p/${open}/profiles/${id}/owners`;
+const ownersOf = (page: import('@playwright/test').Page) => settings(page).getByRole('region', { name: 'Owners' });
+const backFromPage = (page: import('@playwright/test').Page) => page.getByTestId('profile-page').getByRole('link', { name: /Back/ });
 
 test('Edit a profile’s name and currency; a change made elsewhere first asks for Reload', { tag: '@portal.profiles.edit' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(OFFICE_B, 'Nour Accounting'), malafatFirm()] });
-  const pane = page.getByRole('dialog', { name: 'Nour Studio' });
+  const pane = settings(page);
 
-  await step('Open Manage profiles from the profile chip’s sheet', async () => {
+  await step('Open the profile chip’s sheet: no Manage profiles, a gear on each other profile', async () => {
     await api.open(page, `/p/${OFFICE_A}/clients`);
-    await openManage(page);
+    await openProfileSheet(page);
     const list = page.getByRole('dialog', { name: 'Profiles' });
-    await expect(list).toContainText("You've used 2 of 6 profiles");
-    await expect(list.getByRole('button', { name: /Nour Studio/ })).toContainText('Open now');
-    await expect(list.getByRole('button', { name: /Nour Accounting/ })).toContainText('Business');
-    await expect(list.getByText('Managed in Malafat. Change it there.')).toBeVisible();
+    await expect(list.getByRole('button', { name: 'Manage profiles' })).toHaveCount(0);
+    await expect(list.getByRole('button', { name: 'Nour Studio settings' })).toBeVisible();
+    await expect(list.getByRole('button', { name: 'Nour Accounting settings' })).toBeVisible();
   });
 
-  await step('Choose Nour Studio: name, currency, the time zone as a fact, and Save waits for a change', async () => {
-    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /Nour Studio/ }).click();
-    await expect(page).toHaveURL(new RegExp(`editProfile=${OFFICE_A}`));
+  await step('Press Nour Studio’s settings: name, currency, the time zone as a fact, and Save waits for a change', async () => {
+    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: 'Nour Studio settings' }).click();
+    await expect(page).toHaveURL(new RegExp(`/profiles/${OFFICE_A}/details$`));
+    await expect(page.getByTestId('profile-page').getByRole('heading', { level: 1, name: 'Nour Studio' })).toBeVisible();
     await expect(pane.getByLabel('Name')).toHaveValue('Nour Studio');
     await expect(pane.getByLabel('Currency')).toHaveValue('ILS');
     await expect(pane).toContainText('Asia/Jerusalem');
@@ -64,23 +80,24 @@ test('Edit a profile’s name and currency; a change made elsewhere first asks f
     expect(patch?.body).toEqual({ name: 'Nour Design Studio', defaultCurrency: 'USD' });
   });
 
-  await step('Back on the list: saved, under its new name and currency, and the island says so too', async () => {
-    const list = page.getByRole('dialog', { name: 'Profiles' });
+  await step('Saved: the page stays on Details under its new name and currency, and Back shows the chip with the new name', async () => {
     await expect(page.getByTestId('toast-live')).toHaveText(/Profile saved/);
-    await expect(list.getByRole('button', { name: /Nour Design Studio/ })).toContainText('USD');
+    await expect(pane.getByLabel('Name')).toHaveValue('Nour Design Studio');
+    await expect(pane.getByLabel('Currency')).toHaveValue('USD');
+    await expect(page.getByTestId('profile-page').getByRole('heading', { level: 1, name: 'Nour Design Studio' })).toBeVisible();
+    await backFromPage(page).click();
     await expect(page.locator('#hp-profile-chip')).toContainText('Nour Design Studio');
   });
 });
 
-test('Change a profile’s type: the cards say what each seeds, the confirm counts what loses its category, and the note leads to Expenses', { tag: '@portal.profiles.type-change' }, async ({ page, step }) => {
+test('Change a profile’s type: the cards say what each seeds and the confirm counts what loses its category', { tag: '@portal.profiles.type-change' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(OFFICE_B, 'Nour Accounting')], uncategorizedOnTypeChange: 3 });
-  const pane = page.getByRole('dialog', { name: 'Nour Accounting' });
+  const pane = settings(page);
   const cards = pane.getByRole('radiogroup', { name: 'Profile type' });
 
-  await step('Open Nour Accounting in Manage profiles', async () => {
+  await step('Open Nour Accounting’s settings from its gear', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
-    await openManage(page);
-    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /Nour Accounting/ }).click();
+    await openProfileSettings(page, 'Nour Accounting');
     await expect(cards.getByRole('radio', { name: /Business/ })).toBeChecked();
     await expect(cards).toContainText('Groceries, rent, car, health…');
     await expect(cards).toContainText('Office rent, software, travel, taxes…');
@@ -105,17 +122,10 @@ test('Change a profile’s type: the cards say what each seeds, the confirm coun
     expect(api.last('PATCH', /^\/v1\/profiles\//)?.body).toEqual({ type: 'PERSONAL' });
   });
 
-  await step('The list notes the change and how many expenses lost a category', async () => {
-    const list = page.getByRole('dialog', { name: 'Profiles' });
-    await expect(list.getByRole('note')).toContainText('Now Personal. 3 expenses are uncategorized.');
-    await expect(list.getByRole('button', { name: /Nour Accounting/ })).toContainText('Personal');
-  });
-
-  await step('Open Expenses from the note', async () => {
-    await page.getByRole('link', { name: 'Open Expenses' }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/expenses$`));
-    await expect(page.getByRole('heading', { level: 1, name: 'Expenses' })).toBeVisible();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+  await step('Saved: the page says so and shows Personal checked', async () => {
+    await expect(page.getByTestId('toast-live')).toHaveText(/Profile saved/);
+    await expect(cards.getByRole('radio', { name: /Personal/ })).toBeChecked();
+    await expect(page.getByTestId('profile-page')).toContainText('Personal');
   });
 });
 
@@ -196,39 +206,37 @@ test('A Malafat-fed profile cannot be edited here, and at the cap New profile sa
     await expect(page).not.toHaveURL(/newProfile/);
   });
 
-  await step('Manage profiles: the Malafat firm is locked, with the reason', async () => {
-    await openManage(page);
+  await step('The chip’s sheet: New profile is inert at the cap and says why', async () => {
+    await openProfileSheet(page);
     const list = page.getByRole('dialog', { name: 'Profiles' });
-    await expect(list.getByRole('button', { name: /Haddad & Partners/ })).toHaveCount(0);
-    await expect(list.getByRole('listitem').filter({ hasText: 'Haddad & Partners' })).toContainText('Managed in Malafat. Change it there.');
     await expect(list.getByRole('button', { name: '+ New profile' })).toHaveAttribute('aria-disabled', 'true');
   });
 
-  await step('A link to edit the firm shows the list instead', async () => {
+  await step('A link to edit the firm opens its page as facts, with no form', async () => {
     await page.goto(`/p/${owned[0].id}?editProfile=${FIRM}`);
-    await expect(page.getByRole('dialog', { name: 'Profiles' })).toBeVisible();
-    await expect(page.getByRole('dialog', { name: 'Haddad & Partners' })).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/profiles/${FIRM}/details$`));
+    await expect(settings(page)).toContainText('Managed by the firm');
+    await expect(settings(page).getByLabel('Name')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });
 
 test('The owner of a Business profile asks for firm features; it reads Requested, and a Personal profile never offers it', { tag: '@portal.profiles.firm-request' }, async ({ page, step }) => {
   const home = { ...office(OFFICE_B, 'Home'), type: 'PERSONAL' as const };
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Khatib Law'), home, malafatFirm()] });
-  const list = page.getByRole('dialog', { name: 'Profiles' });
-  const pane = page.getByRole('dialog', { name: 'Khatib Law' });
+  const pane = settings(page);
   const section = pane.getByRole('region', { name: 'Use this profile for a firm' });
 
-  await step('Open Manage profiles and choose the Personal profile: no firm request', async () => {
+  await step('Open the Personal profile’s settings: no firm request', async () => {
     await api.open(page, `/p/${OFFICE_A}/clients`);
-    await openManage(page);
-    await list.getByRole('button', { name: /^Home/ }).click();
-    await expect(page.getByRole('dialog', { name: 'Home' }).getByLabel('Name')).toHaveValue('Home');
+    await openProfileSettings(page, 'Home');
+    await expect(settings(page).getByLabel('Name')).toHaveValue('Home');
     await expect(page.getByText('Use this profile for a firm')).toHaveCount(0);
   });
 
-  await step('Go back and choose the Business profile: it offers firm features', async () => {
-    await page.getByRole('button', { name: 'All profiles' }).click();
-    await list.getByRole('button', { name: /^Khatib Law/ }).click();
+  await step('Go back and open the Business profile’s settings: it offers firm features', async () => {
+    await backFromPage(page).click();
+    await openProfileSettings(page, 'Khatib Law');
     await expect(section).toContainText('Tools for running an office');
     await expect(section.getByRole('button', { name: 'Request firm features' })).toBeVisible();
   });
@@ -266,8 +274,8 @@ const sharedWithLina: StubProfile = {
 
 test('A co-owner sees the shared profile named for their partner, owns it fully, and its Owners section lists both', { tag: '@portal.profiles.co-owner-write' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [sharedByBasel, personal], clients: 1 });
-  const pane = page.getByRole('dialog', { name: 'Sader & Haddad' });
-  const owners = pane.getByRole('region', { name: 'Owners' });
+  const pane = settings(page);
+  const owners = ownersOf(page);
 
   await step('Open the profile chip’s sheet: the shared profile names Basel, beside your own personal profile and nothing of his', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
@@ -280,14 +288,16 @@ test('A co-owner sees the shared profile named for their partner, owns it fully,
     await page.goto(`/p/${OFFICE_A}/payments`);
   });
 
-  await step('Open Manage profiles: the list explains the count, and the shared profile reads the same', async () => {
-    await openManage(page);
-    const list = page.getByRole('dialog', { name: 'Profiles' });
-    await expect(list.getByRole('button', { name: /^Sader & Haddad/ })).toContainText('Business · Shared with Basel Sader');
-    await list.getByRole('button', { name: /^Sader & Haddad/ }).click();
+  await step('Open the shared profile’s settings from the sheet: the sheet marks it Co-owned', async () => {
+    await openProfileSheet(page);
+    await expect(page.getByRole('dialog', { name: 'Profiles' }).locator('[data-profile-row]', { hasText: 'Sader & Haddad' })).toContainText('Co-owned');
+    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: 'Sader & Haddad settings' }).click();
   });
 
   await step('Its Owners section lists Basel as creator and you; there is no Remove, Leave is at its foot', async () => {
+    await expect(pane.getByRole('radio', { name: /Personal/ })).toBeDisabled();
+    await page.getByTestId('profile-page').getByRole('link', { name: /^Owners/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/profiles/${OFFICE_A}/owners$`));
     const rows = owners.getByRole('listitem');
     await expect(rows.nth(0)).toContainText('Basel Sader');
     await expect(rows.nth(0)).toContainText('Main owner');
@@ -295,12 +305,11 @@ test('A co-owner sees the shared profile named for their partner, owns it fully,
     await expect(rows.nth(1)).toContainText('You');
     await expect(owners.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
     await expect(owners.getByRole('button', { name: 'Leave Sader & Haddad' })).toBeVisible();
-    await expect(pane.getByRole('radio', { name: /Personal/ })).toBeDisabled();
   });
 
-  await step('Close the drawer and add a received income on the shared profile', async () => {
-    await page.getByRole('button', { name: 'Close' }).click();
-    // MUT-425: Manage profiles opened over the You page; Payments is where income is added
+  await step('Go back and add a received income on the shared profile', async () => {
+    await backFromPage(page).click();
+    // Payments is where income is added
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
     await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Received' }).click();
     await page.locator('[data-income-add]').click();
@@ -315,11 +324,10 @@ test('A co-owner sees the shared profile named for their partner, owns it fully,
 
 test('The creator removes a co-owner after an in-place confirm; the row goes and a toast says so', { tag: '@portal.profiles.co-owner-remove' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [sharedWithLina, personal] });
-  const pane = page.getByRole('dialog', { name: 'Sader & Haddad' });
-  const owners = pane.getByRole('region', { name: 'Owners' });
+  const owners = ownersOf(page);
 
-  await step('Open the shared profile in Manage profiles: the creator gets Remove, never Leave', async () => {
-    await api.open(page, `/p/${OFFICE_B}/clients?editProfile=${OFFICE_A}`);
+  await step('Open the shared profile’s Owners: the creator gets Remove, never Leave', async () => {
+    await api.open(page, ownersPath(OFFICE_B, OFFICE_A));
     await expect(owners.getByRole('listitem')).toHaveCount(2);
     await expect(owners.getByRole('button', { name: /^Leave/ })).toHaveCount(0);
   });
@@ -342,15 +350,14 @@ test('The creator removes a co-owner after an in-place confirm; the row goes and
 
 test('A co-owner leaves the open shared profile and lands on their personal profile with a toast', { tag: '@portal.profiles.co-owner-leave' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [sharedByBasel, personal] });
-  const pane = page.getByRole('dialog', { name: 'Sader & Haddad' });
-  const owners = pane.getByRole('region', { name: 'Owners' });
+  const owners = ownersOf(page);
 
-  await step('On the shared profile, open it in Manage profiles', async () => {
-    await api.open(page, `/p/${OFFICE_A}/clients?editProfile=${OFFICE_A}`);
+  await step('On the shared profile, open its Owners', async () => {
+    await api.open(page, ownersPath(OFFICE_A, OFFICE_A));
     await expect(owners).toBeVisible();
   });
 
-  await step('Leave opens a confirm that says what stays, and Save steps aside', async () => {
+  await step('Leave opens a confirm that says what stays, and there is no Save', async () => {
     await owners.getByRole('button', { name: 'Leave Sader & Haddad' }).click();
     const confirm = owners.getByRole('group', { name: 'Leave Sader & Haddad?' });
     await expect(confirm).toContainText("You'll lose access to Sader & Haddad. What you recorded stays.");
@@ -358,7 +365,7 @@ test('A co-owner leaves the open shared profile and lands on their personal prof
     await confirm.getByRole('button', { name: 'Leave Sader & Haddad' }).click();
   });
 
-  await step('The portal lands on the personal profile, the drawer is closed, and a toast says so', async () => {
+  await step('The portal lands on the personal profile, the profile page is gone, and a toast says so', async () => {
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}`));
     await expect(page.getByTestId('toast-live')).toHaveText('You left Sader & Haddad');
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -434,14 +441,15 @@ test('A co-owner adds a client, records a payment and an expense, and renames th
     expect(asShared('POST', /^\/v1\/expenses$/)).toBe(OFFICE_A);
   });
 
-  await step('Rename the shared profile in Manage profiles; the island shows the new name', async () => {
+  await step('Rename the shared profile on its page; going back shows the new name on the chip', async () => {
     await page.goto(`/p/${OFFICE_A}/expenses?editProfile=${OFFICE_A}`);
-    const pane = page.getByRole('dialog', { name: 'Sader & Haddad' });
+    const pane = settings(page);
     await pane.getByLabel('Name').fill('S&H Studio');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByTestId('toast-live')).toHaveText('Profile saved');
     const patch = api.last('PATCH', new RegExp(`^/v1/profiles/${OFFICE_A}$`));
     expect(patch?.body).toEqual({ name: 'S&H Studio' });
+    await backFromPage(page).click();
     await expect(page.locator('.hp-profile-chip-name')).toHaveText('S&H Studio');
   });
 });
@@ -455,12 +463,12 @@ const sharedStudio: StubProfile = { ...office(OFFICE_A, 'Sader Studio'), owners:
 
 test('The main owner invites a partner in Owners; the pending row and the seats line follow', { tag: '@portal.profiles.co-owner-invite' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [{ ...sharedWithLina, ownerInvites: [] }, personal] });
-  const owners = page.getByRole('dialog', { name: 'Sader & Haddad' }).getByRole('region', { name: 'Owners' });
+  const owners = ownersOf(page);
 
   await step('Open the shared profile: your row reads Main owner, and Invite a partner is offered', async () => {
-    await api.open(page, `/p/${OFFICE_B}/clients?editProfile=${OFFICE_A}`);
+    await api.open(page, ownersPath(OFFICE_B, OFFICE_A));
     await expect(owners.getByRole('listitem').nth(0)).toContainText('Main owner');
-    await expect(owners.getByRole('link', { name: 'write to us' })).toHaveCount(0);
+    await expect(owners.getByRole('button', { name: 'To add a partner, message us' })).toHaveCount(0);
   });
 
   await step('Invite a partner: type the address and send', async () => {
@@ -492,23 +500,23 @@ test('Solo offers no partner invitation; Business invites two partners and not a
   const solo: StubProfile = { ...office(OFFICE_A, 'Solo Studio'), ownerInvites: [], ownerLimit: 1 };
   const business: StubProfile = { ...office(OFFICE_B, 'Business Office'), ownerInvites: [], ownerLimit: 3 };
   const api = new FakeApi({ profiles: [solo, business] });
-  const owners = (name: string) => page.getByRole('dialog', { name }).getByRole('region', { name: 'Owners' });
+  const owners = () => ownersOf(page);
 
-  await step('Open the Solo profile in Manage profiles: no Invite a partner, one seat of one', async () => {
-    await api.open(page, `/p/${OFFICE_B}/clients?editProfile=${OFFICE_A}`);
-    const section = owners('Solo Studio');
+  await step('Open the Solo profile’s Owners: no Invite a partner, one seat of one', async () => {
+    await api.open(page, ownersPath(OFFICE_B, OFFICE_A));
+    const section = owners();
     await expect(section.getByText('1 of 1 owners')).toBeVisible();
     await expect(section.getByText('Only you own this profile.')).toBeVisible();
     await expect(section.getByRole('button', { name: 'Invite a partner' })).toHaveCount(0);
   });
 
   await step('Open the Business profile: Invite a partner is offered', async () => {
-    await page.goto(`/p/${OFFICE_B}/clients?editProfile=${OFFICE_B}`);
-    await expect(owners('Business Office').getByRole('button', { name: 'Invite a partner' })).toBeVisible();
+    await page.goto(ownersPath(OFFICE_B, OFFICE_B));
+    await expect(owners().getByRole('button', { name: 'Invite a partner' })).toBeVisible();
   });
 
   await step('Invite the first partner, reem@studio.ps', async () => {
-    const section = owners('Business Office');
+    const section = owners();
     await section.getByRole('button', { name: 'Invite a partner' }).click();
     await section.getByLabel("Partner's email").fill('reem@studio.ps');
     await section.getByRole('button', { name: 'Send invitation' }).click();
@@ -517,7 +525,7 @@ test('Solo offers no partner invitation; Business invites two partners and not a
   });
 
   await step('Invite the second partner, omar@studio.ps', async () => {
-    const section = owners('Business Office');
+    const section = owners();
     await section.getByRole('button', { name: 'Invite a partner' }).click();
     await section.getByLabel("Partner's email").fill('omar@studio.ps');
     await section.getByRole('button', { name: 'Send invitation' }).click();
@@ -525,7 +533,7 @@ test('Solo offers no partner invitation; Business invites two partners and not a
   });
 
   await step('A third partner is not offered: "3 of 3 owners" replaces Invite a partner', async () => {
-    const section = owners('Business Office');
+    const section = owners();
     await expect(section.getByText('3 of 3 owners')).toBeVisible();
     await expect(section.getByRole('button', { name: 'Invite a partner' })).toHaveCount(0);
     expect(api.calls('POST', new RegExp(`^/v1/profiles/${OFFICE_B}/owner-invites$`))).toHaveLength(2);
@@ -535,10 +543,10 @@ test('Solo offers no partner invitation; Business invites two partners and not a
 test('The main owner cancels a pending invitation and dismisses a declined one', { tag: '@portal.profiles.co-owner-invite-cancel' }, async ({ page, step }) => {
   const declined = { ...PENDING, id: 'f2222222-2222-4222-8222-222222222222', email: 'omar@studio.ps', state: 'declined' as const };
   const api = new FakeApi({ profiles: [{ ...sharedWithLina, ownerInvites: [PENDING, declined] }, personal] });
-  const owners = page.getByRole('dialog', { name: 'Sader & Haddad' }).getByRole('region', { name: 'Owners' });
+  const owners = ownersOf(page);
 
   await step('Open the shared profile: a pending row and a muted declined row', async () => {
-    await api.open(page, `/p/${OFFICE_B}/clients?editProfile=${OFFICE_A}`);
+    await api.open(page, ownersPath(OFFICE_B, OFFICE_A));
     await expect(owners.getByRole('listitem').filter({ hasText: 'omar@studio.ps' })).toContainText('Declined');
   });
 
@@ -626,10 +634,10 @@ test('An invitation past its 14 days has ended', { tag: '@portal.profiles.co-own
 
 test('The main owner asks the co-owner to take over; the receiver takes over from the card', { tag: '@portal.profiles.co-owner-handover' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [{ ...sharedWithLina, ownerInvites: [] }, personal] });
-  const owners = page.getByRole('dialog', { name: 'Sader & Haddad' }).getByRole('region', { name: 'Owners' });
+  const owners = ownersOf(page);
 
   await step('Hand over names Lina directly and states the two facts', async () => {
-    await api.open(page, `/p/${OFFICE_B}/clients?editProfile=${OFFICE_A}`);
+    await api.open(page, ownersPath(OFFICE_B, OFFICE_A));
     await owners.getByRole('button', { name: 'Hand over' }).click();
     const confirm = owners.getByRole('group', { name: 'Hand over Sader & Haddad to Lina Saleh?' });
     await expect(confirm).toContainText('Lina Saleh becomes the main owner. Billing moves to Lina Saleh.');
@@ -649,7 +657,7 @@ test('The main owner asks the co-owner to take over; the receiver takes over fro
       profiles: [{ ...sharedByBasel, ownerInvites: [{ ...PENDING, id: HANDOVER_ID, kind: 'HANDOVER', email: NOUR.email, targetUserId: QA_USER_ID }] }, personal],
       handoverOffers: [{ inviteId: HANDOVER_ID, profileId: OFFICE_A, profileName: 'Sader & Haddad', fromName: 'Basel Sader', fromEmail: 'basel@sader.ps', expiresAt: PENDING.expiresAt }],
     });
-    await receiver.open(page, `/p/${OFFICE_B}/clients?editProfile=${OFFICE_A}`);
+    await receiver.open(page, ownersPath(OFFICE_B, OFFICE_A));
     const card = owners.getByRole('group', { name: 'Basel Sader asks you to take over Sader & Haddad' });
     await expect(card).toContainText('Billing moves to you.');
     await card.getByRole('button', { name: 'Take over' }).click();
@@ -664,9 +672,9 @@ test('The owner sets Bills due after 45 days and a new bill defaults to it', { t
   const books = { ...office(OFFICE_A, 'Nour Studio'), bills: true };
   const api = new FakeApi({ profiles: [books] });
 
-  await step('Open a business profile’s edit pane and set Bills due after (days) to 45', async () => {
+  await step('Open a business profile’s Details and set Bills due after (days) to 45', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses?view=bills&editProfile=${OFFICE_A}`);
-    const pane = page.getByRole('dialog', { name: 'Nour Studio' });
+    const pane = settings(page);
     await pane.getByLabel('Bills due after (days)').fill('45');
     await pane.getByRole('button', { name: 'Save' }).click();
     await expect.poll(() => api.calls('PATCH', `/v1/profiles/${OFFICE_A}`).length).toBe(1);
@@ -717,9 +725,8 @@ test('A new business profile asks its business type; Create waits for a choice; 
     expect(api.last('POST', /^\/v1\/profiles$/)?.body).toMatchObject({ name: 'Safa Garage', type: 'BUSINESS', taxIdentity: { businessType: 'COMPANY' } });
   });
   await step('Open Business details of the new profile', async () => {
-    await openProfileSheet(page);
-    await youRow(page, 'Business details').click();
-    await expect(page.getByRole('dialog', { name: 'Business details' }).getByRole('radio', { name: 'Company' })).toBeChecked();
+    await openBusinessDetails(page);
+    await expect(settings(page).getByRole('radio', { name: 'Company' })).toBeChecked();
   });
 });
 
@@ -758,20 +765,18 @@ test('Later creates the business profile with no answer, and Business details sh
   await step('The profile is created with no answer and Later follows', async () => {
     expect(api.last('POST', /^\/v1\/profiles$/)?.body).not.toHaveProperty('taxIdentity');
     await expect.poll(() => api.calls('POST', /\/tax-identity\/later$/).length).toBe(1);
-    await openProfileSheet(page);
-    await youRow(page, 'Business details').click();
-    await expect(page.getByRole('dialog', { name: 'Business details' }).getByRole('radio', { checked: true })).toHaveCount(0);
+    await openBusinessDetails(page);
+    await expect(settings(page).getByRole('radio', { checked: true })).toHaveCount(0);
   });
 });
 
 test('The owner adds the company number and withholding file; the ID number is masked until Show, and a wrong one is refused', { tag: '@portal.profiles.business-details-ids' }, async ({ page, step }) => {
   const api = identityApi({ [SAFA]: { legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', idNumber: '123456782', version: 3 } }, [office(SAFA, 'Safa Garage')]);
-  const details = page.getByRole('dialog', { name: 'Business details' });
+  const details = settings(page);
 
   await step('Open the profile chip’s sheet and choose Business details', async () => {
     await api.open(page, `/p/${SAFA}`);
-    await openProfileSheet(page);
-    await youRow(page, 'Business details').click();
+    await openBusinessDetails(page);
     await expect(details.getByLabel('Legal name')).toHaveValue('Safa Garage Ltd');
     await expect(details.getByText('•••••6782')).toBeVisible();
     await expect(details.getByRole('button', { name: 'Save' })).toBeDisabled();
@@ -795,12 +800,11 @@ test('The owner adds the company number and withholding file; the ID number is m
 
 test('The owner sets the line of business in Business details and finds it again', { tag: '@portal.profiles.business-details-activity' }, async ({ page, step }) => {
   const api = identityApi({ [SAFA]: { legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', version: 3 } }, [office(SAFA, 'Safa Garage')]);
-  const details = page.getByRole('dialog', { name: 'Business details' });
+  const details = settings(page);
 
   await step('Open the profile chip’s sheet and choose Business details', async () => {
     await api.open(page, `/p/${SAFA}`);
-    await openProfileSheet(page);
-    await youRow(page, 'Business details').click();
+    await openBusinessDetails(page);
     await expect(details.getByLabel('Line of business')).toHaveValue('SERVICES');
     await expect(details.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
@@ -811,27 +815,25 @@ test('The owner sets the line of business in Business details and finds it again
     expect(api.last('PUT', `/v1/profiles/${SAFA}/tax-identity`)?.body).toEqual({ activity: 'LIBERAL_PROFESSION' });
     expect(api.last('PUT', `/v1/profiles/${SAFA}/tax-identity`)?.headers['if-match']).toBe('3');
   });
-  await step('Close Business details and open it again', async () => {
-    await details.getByRole('button', { name: 'Close' }).click();
-    await openProfileSheet(page);
-    await youRow(page, 'Business details').click();
+  await step('Go back and open Business details again', async () => {
+    await backFromPage(page).click();
+    await openBusinessDetails(page);
     await expect(details.getByLabel('Line of business')).toHaveValue('LIBERAL_PROFESSION');
   });
 });
 
 test('A field the accountant changed is labelled until the owner opens Business details', { tag: '@portal.profiles.business-details-changed-by-accountant' }, async ({ page, step }) => {
   const api = identityApi({ [SAFA]: { legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', withholdingFileNumber: '912345678', changedByAccountant: ['withholdingFileNumber'], version: 2 } }, [office(SAFA, 'Safa Garage')]);
-  const details = page.getByRole('dialog', { name: 'Business details' });
+  const details = settings(page);
 
   await step('Open Business details after the accountant changed the withholding file', async () => {
     await api.open(page, `/p/${SAFA}?businessDetails=${SAFA}`);
     await expect(details.getByText('Changed by your accountant')).toHaveCount(1);
     await expect.poll(() => api.calls('POST', `/v1/profiles/${SAFA}/tax-identity/seen`).length).toBe(1);
   });
-  await step('Close it and open it again', async () => {
-    await details.getByRole('button', { name: 'Close' }).click();
-    await openProfileSheet(page);
-    await youRow(page, 'Business details').click();
+  await step('Go back and open it again', async () => {
+    await backFromPage(page).click();
+    await openBusinessDetails(page);
     await expect(details.getByLabel('Withholding file')).toHaveValue('912345678');
     await expect(details.getByText('Changed by your accountant')).toHaveCount(0);
   });
@@ -866,9 +868,8 @@ const transferApi = (extra: ConstructorParameters<typeof FakeApi>[0] = {}, profi
   new FakeApi({ profiles: [{ ...office(SAFA, 'Safa Garage'), ...profile }], identity: { [SAFA]: { legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', version: 1 } }, businessDetails: true, ...extra });
 async function openTransfer(page: import('@playwright/test').Page, api: FakeApi) {
   await api.open(page, `/p/${SAFA}`);
-  await openProfileSheet(page);
-  await youRow(page, 'Business details').click();
-  return page.getByRole('dialog', { name: 'Business details' }).getByRole('region', { name: 'Bank transfer' });
+  await openBusinessDetails(page);
+  return settings(page).getByRole('region', { name: 'Bank transfer' });
 }
 
 test('Moving the print mark to another account asks its number, says what the old one keeps, and re-orders the rows', { tag: '@portal.profiles.business-details-transfer-edit' }, async ({ page, step }) => {

@@ -27,7 +27,8 @@ import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type Paper
  * the letterhead steps go; the uniform file stays once business details exist. Without issuing but with the invoice
  * inbox, the page is that switch alone; with neither, back to Profiles.
  */
-export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedProfile; /** MUT-722: the step to open on. */ initialStep?: SetupStep }) {
+/** MUT-1657: `embedded` is the Invoicing section of the profile's settings page (it names the profile and leads back itself). */
+export function InvoicingSetupPage({ profile, initialStep, embedded = false }: { profile: HostedProfile; /** MUT-722: the step to open on. */ initialStep?: SetupStep; embedded?: boolean }) {
   const t = useT();
   const setup = useIssuingSetup(profile.id);
   const issuer = useIssuer(profile.id);
@@ -43,13 +44,17 @@ export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedPr
 
   return (
     <div className="hp-setup">
-      <Link className="hp-link hp-sharing-back" {...profileSheetPath(profile.id)}>
-        <span className="hp-sharing-back-arrow" aria-hidden="true">
-          ‹
-        </span>{' '}
-        {t('hosted.sharing.back')}
-      </Link>
-      <h1 className="hp-sharing-title">{t('hosted.invoicing.title', { profile: isolate(profile.name) })}</h1>
+      {!embedded && (
+        <>
+          <Link className="hp-link hp-sharing-back" {...profileSheetPath(profile.id)}>
+            <span className="hp-sharing-back-arrow" aria-hidden="true">
+              ‹
+            </span>{' '}
+            {t('hosted.sharing.back')}
+          </Link>
+          <h1 className="hp-sharing-title">{t('hosted.invoicing.title', { profile: isolate(profile.name) })}</h1>
+        </>
+      )}
       {profile.type === 'BUSINESS' && (!noIssuing || inbox === 'on') && <IssuesElsewhereSection profile={profile} />}
       {noIssuing ? (
         inbox === 'checking' && <Skeleton />

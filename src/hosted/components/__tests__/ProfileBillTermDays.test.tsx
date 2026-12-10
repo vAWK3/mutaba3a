@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
-import { emptyProfileRoutes, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
+import { waitFor, within } from '@testing-library/react';
+import { findProfilePage, emptyProfileRoutes, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import type { HostedProfile } from '../../api/client';
 import { changedFields } from '../../data/profileRules';
@@ -60,7 +60,7 @@ describe('the due days (MUT-1420)', () => {
     const { user, api } = portal(`/p/${STUDIO}?editProfile=${STUDIO}`, {
       [`PATCH /v1/profiles/${STUDIO}`]: () => ok({ profile: { ...studio, billTermDays: 45, version: 2 }, typeChange: null }),
     });
-    const dialog = await screen.findByRole('dialog', { name: 'Khatib Law' });
+    const dialog = await findProfilePage();
     const field = within(dialog).getByLabelText('Bills due after (days)');
     expect(field).toHaveValue('30');
     await user.clear(field);
@@ -73,7 +73,7 @@ describe('the due days (MUT-1420)', () => {
 
   it('says the range at the field and sends nothing for 400', async () => {
     const { user, api } = portal(`/p/${STUDIO}?editProfile=${STUDIO}`);
-    const dialog = await screen.findByRole('dialog', { name: 'Khatib Law' });
+    const dialog = await findProfilePage();
     const field = within(dialog).getByLabelText('Bills due after (days)');
     await user.clear(field);
     await user.type(field, '400');

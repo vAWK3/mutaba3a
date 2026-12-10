@@ -6164,6 +6164,11 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Routes: `routes-issuing-states.test.ts` (filters, counts, Asia/Jerusalem midnight, sending off, the log, accountant redaction, 429 `retryAt`, replay and missing consent, the SEND-writer source scan); existing `routes-issuing-send`/`-sms`/`-pdf` unchanged; `route-security.test.ts` lists the two routes.
 - QA: no screen; recorded by MUT-1594, MUT-1595, MUT-1598.
 
+## Profile settings page (MUT-1657)
+- Pure: `src/hosted/pages/profile/__tests__/profileSections.test.ts` (role matrix: business owner, Personal, bookkeeper, submitter, Malafat firm, switches off, signed out, lapsed).
+- Updated for the moved addresses: Sharing, Employees, Invoicing, ProfileEditForm, ProfileOwnersSection, Business details suites; `analytics-taxonomy` pins 2.90.0; `destinations.routes` lists `profiles`; server `routes-accountant-accepted-mail`.
+- QA: `portal.profile.*` (7) written, not recorded.
+
 ## Document-first money pages, server (MUT-1651, ADR-497)
 - `server/src/repositories/__tests__/store-contract-document-first.ts` (run by `store-memory-document-first.test.ts` and `store-prisma-document-first.test.ts`): Needs receipt has no start date and skips personal profiles, the month waive marks one month's rows and bumps versions, unwaive clears only marked live rows of the profile, the bucket sums per currency with the category order and range filter.
 - `server/src/__tests__/routes-document-first.test.ts` (waive-month, unwaive, bucket, validation, PROFILE_MISMATCH, submitter and accountant 403, desk aggregates), `routes-income-without-document.test.ts` (income bucket, paging, attach clears, To attach), `routes-documents-due.test.ts` (T22 and MUT-1314 now ATTACH), `routes-bills-business.test.ts` and `routes-bank-statement-confirm.test.ts` (no start date).
@@ -6198,3 +6203,13 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Documents panel (MUT-1593)
 - `IssuedDocumentsList.test.tsx`: opens in a panel with `doc` in the URL, Next moves, Back closes with the filters kept, a pasted `doc` link, the deep-link page's back link returns to the last list URL.
+## Chip door and gear (MUT-1658)
+- `ProfileSheet.test.tsx`: order (profiles, open profile settings, New), no This profile or Manage profiles, door and gear open the page with `entry` and heading focus, no gear on the open row, `?manageProfiles` opens the sheet.
+- `ProfilePageDetails.test.tsx`: the former drawer's edit and type-change suites on the page (MG3-MG7, TC1-TC7), the synced firm, a profile that is not the person's.
+- `AccountantMessages.test.tsx`: the row after Notifications in Settings.
+- Not run: the 15 skipped ProfilesManageDrawer tests are gone with it; recorded QA for `portal.profile.chip-*` and `settings-person-only` waits for QA.
+
+## Reports in More (MUT-1661)
+- `specialItems.test.ts` (Reports first for every role, submitter = Reports only), `SpecialCorner.test.tsx` (row order, Reports opens the Glance with `back`, lit there, second press returns, arrow keys), `HostedShell.test.tsx` and `destinations.test.tsx` (reading order without a Reports corner, lit row), `firmRoles.test.tsx`, `Reports.test.tsx`.
+- Not run: recorded QA of `portal.shell.reports-in-more`.
+

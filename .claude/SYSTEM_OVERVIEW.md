@@ -807,3 +807,7 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 ## MUT-1410 — The accountant edits a client's tax identity (2026-12-08, ADR-474 amendment, epic MUT-1400), dark behind `CLIENT_IDENTITY`
 - `GET/PUT /v1/clients/{profileId}/tax-identity`, `…/id-number` (audited), `POST …/seen`: the owner's write with `by: ACCOUNTANT`, plus `changedByClient` per accountant. No approve step.
 - Each accountant save that changed something mails every owner once (`tax-identity-changed`, field names only, accountant-notices); in the app the owner sees «غيّره المحاسب» on those fields until they open Business details. Screens: MUT-1412 (portal), MUT-1438 (phone), MUT-1409/1437 (owner).
+
+## MUT-1657 — One settings page per profile (2026-12-10, ADR-499, epic MUT-1404)
+- `/p/<work>/profiles/<id>[/<section>]`: Details, Business details, Owners, Accountant (was You › Sharing, with the books schedule), Invoicing, Employees, Categories, the firm link, Members, by role and switch. Opening another profile's page does not switch the open profile; the page has no chip.
+- `/you/sharing|invoicing|employees` and the `?editProfile`/`?schedule`/`?businessDetails` drawers redirect into it. Adding a partner with owner invites off opens Ask with the subject written.

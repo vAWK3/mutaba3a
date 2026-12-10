@@ -6,8 +6,8 @@ import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 
 /**
  * MUT-1389 (Model 2 "two handles"): the profile chip and its sheet. The chip is a button that names the open profile and
- * opens a dialog; the sheet lists every profile with exactly one mark, «This profile», New and Manage profiles. Switching
- * keeps the section (switchTarget has its own unit tests); the old You › Profiles rows are all here (AC6).
+ * opens a dialog; the sheet lists every profile with exactly one mark and a gear on each other profile, then the open
+ * profile's settings and New profile (MUT-1658). Switching keeps the section (switchTarget has its own unit tests).
  */
 
 const ORG_C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -29,6 +29,12 @@ function portal(path: string, account: Me = me([yours, personal, shared, member]
 
 const chip = () => screen.findByRole('button', { name: /^Profile:/ });
 const sheet = () => screen.findByRole('dialog', { name: 'Profiles' });
+/** A profile's switch row (not its gear). */
+const profileRow = (dialog: HTMLElement, name: string) => {
+  const row = [...dialog.querySelectorAll<HTMLElement>('[data-profile-row]')].find((node) => node.textContent?.includes(name));
+  if (!row) throw new Error(`no row for ${name}`);
+  return row;
+};
 
 describe('the profile chip', () => {
   it('names the open profile, is a dialog button, and opens the sheet in one tap with ?profiles=1', async () => {
@@ -83,12 +89,12 @@ describe('the sheet', () => {
     const dialog = await sheet();
     const marks: Record<string, string> = { 'Nour Studio': 'Yours', Home: 'Personal', 'Sader & Haddad': 'Co-owned', 'Haddad & Partners': 'Member' };
     for (const [name, mark] of Object.entries(marks)) {
-      const row = within(dialog).getByRole('button', { name: new RegExp(name.replace('&', '&')) });
+      const row = profileRow(dialog, name);
       expect(row).toHaveTextContent(mark);
       expect(row.querySelectorAll('.hp-profile-mark')).toHaveLength(1);
     }
-    expect(within(dialog).getByRole('button', { name: /Nour Studio/ })).toHaveAttribute('aria-current', 'true');
-    expect(within(dialog).getByRole('button', { name: /Home/ })).not.toHaveAttribute('aria-current');
+    expect(profileRow(dialog, 'Nour Studio')).toHaveAttribute('aria-current', 'true');
+    expect(profileRow(dialog, 'Home')).not.toHaveAttribute('aria-current');
   });
 
   it('shows a firm invitation as an Invited row that reopens the invitation', async () => {
@@ -108,7 +114,7 @@ describe('the sheet', () => {
   ])('switching from %s keeps the section, falls back to the list, or to home (AC3)', async (from, to) => {
     const { user, router } = portal(`/p/${ORG_A}/${from}`);
     await user.click(await chip());
-    await user.click(within(await sheet()).getByRole('button', { name: /Sader & Haddad/ }));
+    await user.click(profileRow(await sheet(), 'Sader & Haddad'));
     await waitFor(() => expect(locationOf(router)).toBe(to));
     expect(screen.queryByRole('dialog', { name: 'Profiles' })).not.toBeInTheDocument();
   });
@@ -117,16 +123,16 @@ describe('the sheet', () => {
     const { user } = portal(`/p/${ORG_A}/expenses`);
     await user.click(await chip());
     const dialog = await sheet();
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: /Nour Studio/ })).toHaveFocus());
+    await waitFor(() => expect(profileRow(dialog, 'Nour Studio')).toHaveFocus());
     await user.keyboard('{ArrowDown}');
-    expect(within(dialog).getByRole('button', { name: /Home/ })).toHaveFocus();
+    expect(profileRow(dialog, 'Home')).toHaveFocus();
     await user.keyboard('{ArrowUp}{ArrowUp}');
-    expect(within(dialog).getByRole('button', { name: /Haddad & Partners/ })).toHaveFocus();
+    expect(profileRow(dialog, 'Haddad & Partners')).toHaveFocus();
     for (let i = 0; i < 40; i += 1) await user.tab();
     expect(dialog.contains(document.activeElement)).toBe(true);
   });
 
-  it('opens New profile and Manage profiles by URL, closing the sheet', async () => {
+  it('opens New profile by URL, closing the sheet', async () => {
     const { user, router } = portal(`/p/${ORG_A}/expenses`);
     await user.click(await chip());
     await user.click(within(await sheet()).getByRole('button', { name: /New profile/ }));
@@ -145,13 +151,43 @@ describe('the sheet', () => {
     expect(locationOf(router)).not.toContain('newProfile');
   });
 
-  it('holds This profile: Categories for the open profile, and the rows the You page used to hold', async () => {
+  it('holds, after the profiles, the open profile’s settings and New profile; no This profile section and no Manage profiles (AC1)', async () => {
+    const { user } = portal(`/p/${ORG_A}/expenses`);
+    await user.click(await chip());
+    const dialog = await sheet();
+    const labels = [...dialog.querySelectorAll('.hp-you-box')].flatMap((box) => [...box.querySelectorAll(':scope > .hp-you-row')].map((row) => row.textContent));
+    expect(labels.slice(-2)).toEqual(['Nour Studio settings', '+ New profile']);
+    expect(within(dialog).queryByText('This profile')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Manage profiles' })).not.toBeInTheDocument();
+  });
+
+  it('the door opens the open profile’s settings page; the sheet fades, focus lands on the page heading (AC1, AC3)', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/expenses`);
+    await user.click(await chip());
+    await user.click(within(await sheet()).getByRole('button', { name: 'Nour Studio settings' }));
+    await waitFor(() => expect(locationOf(router)).toContain(`/p/${ORG_A}/profiles/${ORG_A}`), { timeout: 2000 });
+    expect(locationOf(router)).toContain('entry=chip');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nour Studio' })).toHaveFocus();
+    expect(screen.queryByRole('dialog', { name: 'Profiles' })).not.toBeInTheDocument();
+  });
+
+  it('a gear on each other profile opens that profile’s page without switching the open one; the open row has none (AC2)', async () => {
     const { user, router } = portal(`/p/${ORG_A}/expenses`);
     await user.click(await chip());
     const dialog = await sheet();
-    expect(within(dialog).getByText('This profile')).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Categories' }));
-    await waitFor(() => expect(locationOf(router)).toContain('categories='));
+    expect(within(dialog).queryByRole('button', { name: 'Nour Studio settings' })).toBeInTheDocument();
+    expect(profileRow(dialog, 'Nour Studio').parentElement).not.toHaveClass('hp-profile-row-gear');
+    await user.click(within(dialog).getByRole('button', { name: 'Sader & Haddad settings' }));
+    await waitFor(() => expect(locationOf(router)).toContain(`/p/${ORG_A}/profiles/${ORG_C}`), { timeout: 2000 });
+    expect(locationOf(router)).toContain('entry=gear');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sader & Haddad' })).toHaveFocus();
+  });
+
+  it('`?manageProfiles=true` opens the sheet (AC4)', async () => {
+    const { router } = portal(`/p/${ORG_A}/expenses?manageProfiles=true`);
+    expect(await sheet()).toBeInTheDocument();
+    expect(locationOf(router)).toContain('profiles=1');
+    expect(locationOf(router)).not.toContain('manageProfiles');
   });
 
   it('opens from /p/<id>?profiles=1 directly', async () => {
@@ -164,19 +200,5 @@ describe('the sheet', () => {
     const { router } = portal(`/p/${ORG_A}?profiles=1`, me([submitter]));
     expect(await sheet()).toBeInTheDocument();
     expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses?profiles=1`);
-  });
-
-  it('holds a Firm row in This profile for a firm owner and bookkeeper, and none for anyone else (MUT-1430)', async () => {
-    const firm = (role: 'OWNER' | 'BOOKKEEPER') => me([profile({ id: ORG_A, name: 'Firm', owned: role === 'OWNER', role, firm: true })]);
-    const { user, router } = portal(`/p/${ORG_A}/expenses`, firm('OWNER'));
-    await user.click(await chip());
-    await user.click(within(await sheet()).getByRole('link', { name: /^Firm/ }));
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/firm`));
-  });
-
-  it('shows no Firm row on a profile without roles', async () => {
-    const { user } = portal(`/p/${ORG_A}/expenses`);
-    await user.click(await chip());
-    expect(within(await sheet()).queryByRole('link', { name: /^Firm/ })).not.toBeInTheDocument();
   });
 });

@@ -13,6 +13,37 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+    "profilePage": {
+      "sections": {
+        "details": "التفاصيل",
+        "business": "تفاصيل المصلحة",
+        "owners": "المالكون",
+        "accountant": "المحاسب",
+        "invoicing": "الفوترة",
+        "employees": "الموظفون",
+        "categories": "التصنيفات",
+        "members": "الأعضاء",
+        "firm": "المكتب"
+      },
+      "ownersCount": {
+        "zero": "{count} مالك",
+        "one": "أنت فقط",
+        "two": "مالكان",
+        "few": "{count} مالكين",
+        "many": "{count} مالكاً",
+        "other": "{count} مالك"
+      },
+      "back": "رجوع",
+      "managedByFirm": "يديره المكتب",
+      "gone": "لم يعد هذا الملف لك",
+      "offline": "غير متصل",
+      "editCategories": "تعديل التصنيفات",
+      "settingsOf": "إعدادات {name}",
+      "ownersAsk": "لإضافة شريك، راسلنا",
+      "askSubject": {
+        "owners": "إضافة مالك: "
+      }
+    },
     "documentFirst": {
       "withoutReceipt": "بلا إيصال",
       "withoutDocument": "بلا مستند",
@@ -322,15 +353,14 @@
       "switcher": {
         "sourceMalafat": "الإيرادات تُسجَّل في Malafat",
         "sourceExpensesOnly": "المصروفات فقط",
-        "newProfile": "+ ملف جديد",
-        "manage": "إدارة الملفات"
+        "newProfile": "+ ملف جديد"
       },
       "language": "اللغة",
       "chip": {
         "label": "الملف: {name}",
         "sheet": "الملفات",
         "allProfiles": "كل الملفات",
-        "thisProfile": "هذا الملف",
+        "settingsOf": "إعدادات {name}",
         "mark": {
           "yours": "لك",
           "coOwned": "مشترك",
@@ -1145,10 +1175,6 @@
         "title": "المالكون",
         "you": "أنت",
         "creator": "المالك الرئيسي",
-        "addPartnerLead": "لإضافة شريك،",
-        "addPartnerLink": "راسلنا",
-        "mailSubject": "إضافة شريك إلى {profile}",
-        "mailBody": "أرجو إضافة شريكي إلى {profile}.\n\nالاسم:\nالبريد الإلكتروني:",
         "remove": "إزالة",
         "removeAria": "إزالة {name}",
         "leave": "مغادرة",

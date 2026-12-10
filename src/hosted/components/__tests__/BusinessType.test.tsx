@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler, type StubRequest } from '../../__tests__/harness';
+import { findProfilePage, ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler, type StubRequest } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import type { HostedProfile, TaxIdentity } from '../../api/client';
 
@@ -121,11 +121,11 @@ describe('New profile asks the business type (AC 1)', () => {
 
 describe('Business details (AC 2)', () => {
   const open = (routes: Record<string, Handler> = {}) =>
-    portal(`/p/${SHOP}?businessDetails=${SHOP}`, { [`GET /v1/profiles/${SHOP}/tax-identity`]: () => ok(identity({ changedByAccountant: ['withholdingFileNumber'] })), [`POST /v1/profiles/${SHOP}/tax-identity/seen`]: () => new Response(null, { status: 204 }), ...routes }, [shop]);
+    portal(`/p/${SHOP}/profiles/${SHOP}/business`, { [`GET /v1/profiles/${SHOP}/tax-identity`]: () => ok(identity({ changedByAccountant: ['withholdingFileNumber'] })), [`POST /v1/profiles/${SHOP}/tax-identity/seen`]: () => new Response(null, { status: 204 }), ...routes }, [shop]);
 
   it('shows the fields, the ID masked, and the accountant’s change on its field; opening tells the server it was seen', async () => {
     const { api } = open();
-    const dialog = await screen.findByRole('dialog', { name: 'Business details' });
+    const dialog = await findProfilePage();
     expect(await within(dialog).findByDisplayValue('Safa Garage Ltd')).toBeInTheDocument();
     expect(within(dialog).getByText('•••••1234')).toBeInTheDocument();
     expect(within(dialog).getByDisplayValue('912345678')).toBeInTheDocument();
@@ -138,7 +138,7 @@ describe('Business details (AC 2)', () => {
       [`GET /v1/profiles/${SHOP}/tax-identity/id-number`]: () => ok({ idNumber: '123456782' }),
       [`PUT /v1/profiles/${SHOP}/tax-identity`]: () => ok(identity({ tradeName: 'Safa', version: 4 })),
     });
-    const dialog = await screen.findByRole('dialog', { name: 'Business details' });
+    const dialog = await findProfilePage();
     await within(dialog).findByDisplayValue('Safa Garage Ltd');
     const save = within(dialog).getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
@@ -158,7 +158,7 @@ describe('Business details (AC 2)', () => {
       [`GET /v1/profiles/${SHOP}/tax-identity`]: () => ok(identity({ changedByAccountant: ['activity'], activity: 'SERVICES' })),
       [`PUT /v1/profiles/${SHOP}/tax-identity`]: () => ok(identity({ activity: 'LIBERAL_PROFESSION', version: 4 })),
     });
-    const dialog = await screen.findByRole('dialog', { name: 'Business details' });
+    const dialog = await findProfilePage();
     await within(dialog).findByDisplayValue('Safa Garage Ltd');
     const select = within(dialog).getByLabelText('Line of business');
     expect(select).toHaveValue('SERVICES');
@@ -173,7 +173,7 @@ describe('Business details (AC 2)', () => {
 
   it('refuses a wrong ID number inline, as the person types, and sends nothing', async () => {
     const { user, api } = open({ [`GET /v1/profiles/${SHOP}/tax-identity/id-number`]: () => ok({ idNumber: '123456782' }) });
-    const dialog = await screen.findByRole('dialog', { name: 'Business details' });
+    const dialog = await findProfilePage();
     await within(dialog).findByDisplayValue('Safa Garage Ltd');
     await user.click(within(dialog).getByRole('button', { name: 'Show' }));
     const field = await within(dialog).findByDisplayValue('123456782');
@@ -189,7 +189,7 @@ describe('Business details (AC 2)', () => {
     const { user, api } = open({
       [`PUT /v1/profiles/${SHOP}/tax-identity`]: () => fail(409, 'CONFLICT', { reason: 'VERSION_MISMATCH', currentVersion: 5 }),
     });
-    const dialog = await screen.findByRole('dialog', { name: 'Business details' });
+    const dialog = await findProfilePage();
     await user.type(await within(dialog).findByLabelText('Trade name'), 'Safa');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await within(dialog).findByText('Changed elsewhere.')).toBeInTheDocument();
