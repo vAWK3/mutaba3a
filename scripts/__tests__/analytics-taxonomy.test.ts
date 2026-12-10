@@ -158,6 +158,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.65.0': '9b179ef6dcbe0cc32d9a39acbe4e5e04029c4f373b8603aa7a1ebb94e0f44157',
   // MUT-1578 (epic MUT-1404, plan mut-1580-1578): issues_elsewhere_info_opened, business_details_answered, payment_account_print_mark_moved (portal, ios, android).
   '2.66.0': '47835150a1020ef9e3dcaabee6fbfea29101a4b9acf5fcdd47092993e135b8fc',
+  // MUT-1486: expense_view_opened.filter gains vat_period (the Date preset).
+  '2.67.0': 'a4671bbae099e963d4456820352fcdc1509e149b8a49842ec86633963d803b56',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

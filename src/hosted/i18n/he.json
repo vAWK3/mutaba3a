@@ -7175,6 +7175,13 @@
     },
     "listFilters": {
       "supplier": "ספק",
+      "period": "תקופה",
+      "presets": {
+        "thisMonth": "החודש",
+        "lastMonth": "החודש שעבר",
+        "thisYear": "השנה",
+        "vatPeriod": "תקופת מע״מ"
+      },
       "from": "מתאריך",
       "to": "עד תאריך",
       "clear": "ניקוי",

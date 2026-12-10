@@ -1,5 +1,5 @@
 {
-  "version": "2.66.0",
+  "version": "2.67.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -281,7 +281,7 @@
       "description": "MUT-1418 (epic MUT-1404, contract 2.49.0): a person landed on one of Expenses' views. Once per view shown. Never an amount, a vendor or a receipt.",
       "properties": {
         "view": { "type": "enum", "values": ["review", "bills", "receipts", "needs"], "description": "The view Expenses opened on." },
-        "filter": { "type": "enum", "values": ["supplier", "date"], "description": "MUT-1423: set when the person narrowed Bills or Needs receipt by Supplier or Date; the event then reports that use of the filter, not a new view." }
+        "filter": { "type": "enum", "values": ["supplier", "date", "vat_period"], "description": "MUT-1423: set when the person narrowed Bills or Needs receipt by Supplier or Date; the event then reports that use of the filter, not a new view. MUT-1486: vat_period when the Date preset was the profile's VAT period." }
       }
     },
     "expense_paid_answered": {

@@ -182,10 +182,11 @@ export function useDeleteStatement(profileId: string) {
 }
 
 /** MUT-794: the expenses a statement made that still lack a receipt, by statement month, and the income that lacks an invoice (MUT-1402: every page; the counts are the server's totals). */
-export function useNeedsReceipt(profileId: string, enabled = true) {
+export function useNeedsReceipt(profileId: string, enabled = true, filter: { vendorId?: string; from?: string; to?: string } = {}) {
   return useQuery({
-    queryKey: needsReceiptKey(profileId),
-    queryFn: () => fetchAllNeedsReceipt((cursor) => api.needsReceipt(profileId, cursor)),
+    // MUT-1486: the server narrows by supplier and date, so a narrowed read is its own entry (every write still invalidates the prefix).
+    queryKey: [...needsReceiptKey(profileId), filter],
+    queryFn: () => fetchAllNeedsReceipt((cursor) => api.needsReceipt(profileId, cursor, filter)),
     enabled,
     staleTime: LIST_STALE_MS,
     retry: (failures, error) => !isOffError(error) && failures < 2,
