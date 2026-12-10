@@ -33,7 +33,7 @@ import { prismaSecurity } from './prisma-security.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { randomUUID } from 'node:crypto';
 import { KeyedQueue, Semaphore } from './keyed-queue.js';
-import { Prisma, PrismaClient, type DigitalDocumentConsent as PrismaDigitalDocumentConsent } from '@prisma/client';
+import { Prisma, PrismaClient, type DigitalDocumentConsent as PrismaDigitalDocumentConsent, type IssuedDocumentDelivery as PrismaIssuedDocumentDelivery } from '@prisma/client';
 import type { KeyScope } from '../auth/scopes.js';
 import { parseScopes } from '../auth/scopes.js';
 import { categoryNameKey } from '../expenses/names.js';
@@ -94,6 +94,8 @@ import type {
   IssuedDocumentRecord,
   DigitalConsentRecord,
   DigitalConsentInput,
+  DeliveryRowState,
+  IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
   CancelPaymentRequestResult,
   IssuingRepository,
@@ -2280,7 +2282,7 @@ export class PrismaLedgerStore implements LedgerStore {
         let requestKey = send.requestKey;
         if (requestKey) {
           const again = await tx.issuedDocumentCopy.findFirst({ where: { documentId, requestKey }, select: { copyIndex: true, producedByUserId: true, producedAt: true, consentId: true } });
-          if (again && again.producedByUserId === send.producedByUserId && at.getTime() - again.producedAt.getTime() <= COPY_REPLAY_MS) return { kind: 'recorded' as const, copyIndex: again.copyIndex, consentId: again.consentId ?? '' };
+          if (again && again.producedByUserId === send.producedByUserId && at.getTime() - again.producedAt.getTime() <= COPY_REPLAY_MS) return { kind: 'recorded' as const, copyIndex: again.copyIndex, consentId: again.consentId ?? '', replayed: true };
           if (again) requestKey = null;
         }
         let covering = await latestConsentIn(tx, organizationId, send.contactKind, send.recipient);
@@ -2289,8 +2291,26 @@ export class PrismaLedgerStore implements LedgerStore {
         if (!covering) return { kind: 'consent_required' as const };
         const copyIndex = await tx.issuedDocumentCopy.count({ where: { documentId } });
         await tx.issuedDocumentCopy.create({ data: { documentId, copyIndex, organizationId, producedAt: at, producedByUserId: send.producedByUserId, channel: 'SEND', requestKey, recipient: send.recipient, consentId: covering.id } });
-        return { kind: 'recorded' as const, copyIndex, consentId: covering.id };
+        return { kind: 'recorded' as const, copyIndex, consentId: covering.id, replayed: false };
       }),
+    deliveryOf: async (organizationId, documentId, copyIndex) => {
+      const row = await this.prisma.issuedDocumentDelivery.findFirst({ where: { documentId, copyIndex, organizationId } });
+      return row ? toDelivery(row) : null;
+    },
+    saveDelivery: async (organizationId, documentId, copyIndex, patch, at) =>
+      toDelivery(
+        await this.prisma.issuedDocumentDelivery.upsert({
+          where: { documentId_copyIndex: { documentId, copyIndex } },
+          create: { documentId, copyIndex, organizationId, state: patch.state, providerMessageId: patch.providerMessageId ?? null, updatedAt: at },
+          update: { state: patch.state, ...(patch.providerMessageId !== undefined ? { providerMessageId: patch.providerMessageId } : {}), ...(patch.retry ? { attempts: { increment: 1 } } : {}), updatedAt: at },
+        }),
+      ),
+    applyDeliveryEvent: async (providerMessageId, state, at) => {
+      const found = await this.prisma.issuedDocumentDelivery.count({ where: { providerMessageId } });
+      if (found === 0) return false;
+      await this.prisma.issuedDocumentDelivery.updateMany({ where: { providerMessageId, ...(state === 'DELIVERED' ? { state: { in: ['PENDING', 'SENT'] } } : {}) }, data: { state, updatedAt: at } });
+      return true;
+    },
     recordConsent: (organizationId, input, at) => recordConsentIn(this.prisma, organizationId, input, at),
     latestConsent: (organizationId, contactKind, contact) => latestConsentIn(this.prisma, organizationId, contactKind, contact),
     consentHistory: async (organizationId, filter) =>
@@ -2298,8 +2318,10 @@ export class PrismaLedgerStore implements LedgerStore {
     copiesOf: async (organizationId, documentIds) => {
       const out = new Map<string, DeliveryCopy[]>();
       if (documentIds.length === 0) return out;
-      const rows = await this.prisma.issuedDocumentCopy.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true, channel: true, producedAt: true, recipient: true }, orderBy: { producedAt: 'asc' } });
-      for (const r of rows) out.set(r.documentId, [...(out.get(r.documentId) ?? []), { channel: r.channel, producedAt: r.producedAt, recipient: r.recipient }]);
+      const rows = await this.prisma.issuedDocumentCopy.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true, copyIndex: true, channel: true, producedAt: true, recipient: true }, orderBy: { producedAt: 'asc' } });
+      const deliveries = await this.prisma.issuedDocumentDelivery.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true, copyIndex: true, state: true } });
+      const stateOf = new Map(deliveries.map((d) => [`${d.documentId}:${d.copyIndex}`, d.state]));
+      for (const r of rows) out.set(r.documentId, [...(out.get(r.documentId) ?? []), { channel: r.channel, producedAt: r.producedAt, recipient: r.recipient, deliveryState: stateOf.get(`${r.documentId}:${r.copyIndex}`) ?? null }]);
       return out;
     },
     attachExternal: async (input, file) => {
@@ -8704,6 +8726,10 @@ class IssueRefused extends Error {
 
 type IssuedRow = Prisma.IssuedDocumentGetPayload<object>;
 type IssuedLineRow = Prisma.IssuedDocumentLineGetPayload<object>;
+
+function toDelivery(row: PrismaIssuedDocumentDelivery): IssuedDeliveryRecord {
+  return { ...row, state: row.state as DeliveryRowState };
+}
 
 type ConsentDb = Pick<Prisma.TransactionClient, 'digitalDocumentConsent'>;
 

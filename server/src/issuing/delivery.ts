@@ -10,27 +10,40 @@ export interface DeliveryCopy {
   producedAt: Date;
   /** Set on a SEND copy (MUT-1435): the address it went to. */
   recipient?: string | null;
-  /** Set on a SEND copy (MUT-1184/MUT-1435): PENDING | DELIVERED | FAILED. */
+  /** Set on a SEND copy (MUT-1435): PENDING | SENT | DELIVERED | BOUNCED | FAILED. Null = no delivery row (a partner app's own send). */
   deliveryState?: string | null;
 }
+
+/** MUT-1435: what the mail provider told us about the latest SEND copy; null when nothing was sent by MTB3A. */
+export type EmailState = 'SENT' | 'DELIVERED' | 'BOUNCED' | 'FAILED';
 
 export interface Delivery {
   state: DeliveryState;
   at: Date | null;
   channel: 'EMAIL' | 'SHARE' | null;
   to: string | null;
+  /** MUT-1435: SENT = the provider accepted it, DELIVERED / BOUNCED from its webhook, FAILED = never handed over. Of the latest SEND copy. */
+  emailState: EmailState | null;
 }
 
-const NOT_SENT: Delivery = { state: 'NOT_SENT', at: null, channel: null, to: null };
+const NOT_SENT: Delivery = { state: 'NOT_SENT', at: null, channel: null, to: null, emailState: null };
+const NOT_COUNTED = new Set(['FAILED', 'BOUNCED']);
+
+function emailStateOf(copy: DeliveryCopy | undefined): EmailState | null {
+  if (!copy) return null;
+  const s = copy.deliveryState;
+  return s === 'DELIVERED' || s === 'BOUNCED' || s === 'FAILED' ? s : 'SENT';
+}
 
 function latest(copies: readonly DeliveryCopy[]): DeliveryCopy | undefined {
   return copies.reduce<DeliveryCopy | undefined>((best, c) => (!best || c.producedAt.getTime() >= best.producedAt.getTime() ? c : best), undefined);
 }
 
 export function deliveryOf(copies: readonly DeliveryCopy[]): Delivery {
-  const sent = latest(copies.filter((c) => c.channel === 'SEND' && c.deliveryState !== 'FAILED'));
-  if (sent) return { state: 'SENT', at: sent.producedAt, channel: 'EMAIL', to: sent.recipient ?? null };
+  const emailState = emailStateOf(latest(copies.filter((c) => c.channel === 'SEND')));
+  const sent = latest(copies.filter((c) => c.channel === 'SEND' && !NOT_COUNTED.has(c.deliveryState ?? '')));
+  if (sent) return { state: 'SENT', at: sent.producedAt, channel: 'EMAIL', to: sent.recipient ?? null, emailState };
   const shared = latest(copies.filter((c) => c.channel === 'SHARE' || c.channel === 'EMAIL'));
-  if (shared) return { state: 'SHARED', at: shared.producedAt, channel: 'SHARE', to: null };
-  return NOT_SENT;
+  if (shared) return { state: 'SHARED', at: shared.producedAt, channel: 'SHARE', to: null, emailState };
+  return { ...NOT_SENT, emailState };
 }

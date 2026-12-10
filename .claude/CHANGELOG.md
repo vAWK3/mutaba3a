@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Send an issued document to a customer by email, server (MUT-1435, flag DOCUMENT_SEND)
+**Why:** a business owner sends an issued document to the customer in one call, recorded on the document and covered by the customer's digital-document consent (MUT-1184).
+- `POST /v1/issued-documents/{id}/send` `{ channel: EMAIL, to, consent?, saveToCustomer? }` (Idempotency-Key, owners and bookkeepers who may issue, 60 an hour per profile): records the SEND copy, mails `issued-document` (the document's language, reply-to the issuer, subject = type + number + business, no amount, a 30-day signed link, no attachment). No consent: 409 `DIGITAL_CONSENT_REQUIRED`, nothing recorded or sent. Mail failure: copy kept as FAILED, 502 `SEND_FAILED`, the same key resends (and never sends twice once it went out). Metered `DOCUMENT_SENT_EMAIL`, no cap.
+- `GET /v1/document-links/{profile}/{document}/{copy}/{expires}/{signature}`: public, the HMAC signature (session pepper) is the credential; serves the sent copy's PDF; forged or expired is 404.
+- Delivery truth: new mutable table `issued_document_deliveries` (the copy row is INSERT-only, so the plan's `deliveryState` column became its own table). Resend's webhook (`email.delivered`, `email.bounced`, `email.complained`, matched by message id) moves SENT to DELIVERED or BOUNCED; a bounce wins. `delivery.emailState` is new on every issued document read; a bounced or failed send is not counted as SENT.
+- Flag `DOCUMENT_SEND` (Terraform `document_send`, default false): off = the send route answers 404 and `/v1/me` does not name `document_send`. Links already mailed keep working.
+- Migration `20261209220000_mut1435_issued_document_deliveries` (additive). API 1.348.0-mut1435. Arabic and Hebrew mail copy are drafts for the copy pass.
+
 ## 2026-12-09 — The business's details in the portal: the (i), the transfer question, Bank transfer in Business details (MUT-1578)
 **Why:** invoices need the business's receiving account (ADR-488), asked once at setup; and the issues-elsewhere switch was not understood. Plan `mut-1580-1578`; copy approved by Basel as drafted (ux.md §5).
 - The switch reads «أُصدر فواتيري من برنامج آخر» with an (i) (`InfoToggleHint`, `ElsewhereSwitchRow`): sign-up, New profile, Invoices settings. Unflagged. Event `issues_elsewhere_info_opened {source}`.

@@ -68,6 +68,7 @@ import type {
   IssuedDocumentCounterRecord,
   IssuedDocumentRecord,
   DigitalConsentRecord,
+  IssuedDeliveryRecord,
   IssuedDocumentCancellationRecord,
   CancelPaymentRequestResult,
   IssuerDetailsRecord,
@@ -616,6 +617,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly cancellationCounters = new Map<string, number>();
   private readonly issuedCopies = new Map<string, { copyIndex: number; producedByUserId: string; channel: string; producedAt: Date; requestKey: string | null; recipient?: string | null; consentId?: string | null }[]>();
   private readonly consentMap = new Map<string, DigitalConsentRecord>();
+  private readonly deliveryMap = new Map<string, IssuedDeliveryRecord>();
   /** MUT-644: the retention log (no profile foreign key, as in Postgres). */
   private readonly issuingRetentionLog: IssuingRetentionEventRecord[] = [];
   /** MUT-434: the OAuth server's rows, outside the snapshot too (local mode has no agents). Codes and tokens by digest. */
@@ -2338,14 +2340,31 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!d || d.organizationId !== organizationId) return null;
       const copies = this.issuedCopies.get(documentId) ?? [];
       const again = send.requestKey ? copies.find((c) => c.requestKey === send.requestKey) : undefined;
-      if (again && again.producedByUserId === send.producedByUserId && at.getTime() - again.producedAt.getTime() <= COPY_REPLAY_MS) return { kind: 'recorded', copyIndex: again.copyIndex, consentId: again.consentId ?? '' };
+      if (again && again.producedByUserId === send.producedByUserId && at.getTime() - again.producedAt.getTime() <= COPY_REPLAY_MS) return { kind: 'recorded', copyIndex: again.copyIndex, consentId: again.consentId ?? '', replayed: true };
       let covering = this.latestConsentOf(organizationId, send.contactKind, send.recipient);
       if (covering?.state !== 'GIVEN') covering = null;
       if (!covering && send.consent) covering = (await this.issuing.recordConsent(organizationId, send.consent, at)).record;
       if (!covering) return { kind: 'consent_required' };
       copies.push({ copyIndex: copies.length, producedByUserId: send.producedByUserId, channel: 'SEND', producedAt: at, requestKey: again ? null : send.requestKey, recipient: send.recipient, consentId: covering.id });
       this.issuedCopies.set(documentId, copies);
-      return { kind: 'recorded', copyIndex: copies.length - 1, consentId: covering.id };
+      return { kind: 'recorded', copyIndex: copies.length - 1, consentId: covering.id, replayed: false };
+    },
+    deliveryOf: async (organizationId, documentId, copyIndex) => {
+      const row = this.deliveryMap.get(`${documentId}:${copyIndex}`);
+      return row && row.organizationId === organizationId ? { ...row } : null;
+    },
+    saveDelivery: async (organizationId, documentId, copyIndex, patch, at) => {
+      const key = `${documentId}:${copyIndex}`;
+      const before = this.deliveryMap.get(key);
+      const row: IssuedDeliveryRecord = { documentId, copyIndex, organizationId, state: patch.state, providerMessageId: patch.providerMessageId !== undefined ? patch.providerMessageId : (before?.providerMessageId ?? null), attempts: before ? before.attempts + (patch.retry ? 1 : 0) : 1, updatedAt: at };
+      this.deliveryMap.set(key, row);
+      return { ...row };
+    },
+    applyDeliveryEvent: async (providerMessageId, state, at) => {
+      const row = [...this.deliveryMap.values()].find((r) => r.providerMessageId === providerMessageId);
+      if (!row) return false;
+      if (state === 'BOUNCED' || row.state === 'PENDING' || row.state === 'SENT') this.deliveryMap.set(`${row.documentId}:${row.copyIndex}`, { ...row, state, updatedAt: at });
+      return true;
     },
     recordConsent: async (organizationId, input, at) => {
       const replay = [...this.consentMap.values()].find((c) => c.organizationId === organizationId && c.requestKey === input.requestKey);
@@ -2367,7 +2386,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const out = new Map<string, DeliveryCopy[]>();
       for (const id of documentIds) {
         const d = this.issuedDocMap.get(id);
-        if (d && d.organizationId === organizationId) out.set(id, (this.issuedCopies.get(id) ?? []).map((c) => ({ channel: c.channel, producedAt: c.producedAt, recipient: c.recipient ?? null })));
+        if (d && d.organizationId === organizationId) out.set(id, (this.issuedCopies.get(id) ?? []).map((c) => ({ channel: c.channel, producedAt: c.producedAt, recipient: c.recipient ?? null, deliveryState: this.deliveryMap.get(`${id}:${c.copyIndex}`)?.state ?? null })));
       }
       return out;
     },
@@ -7492,6 +7511,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private dropRetainedDocument(doc: IssuedDocumentRecord): number {
     let rows = 1 + doc.lines.length + (this.issuedCopies.get(doc.id)?.length ?? 0);
     this.issuedCopies.delete(doc.id);
+    for (const [key, row] of this.deliveryMap) if (row.documentId === doc.id) { this.deliveryMap.delete(key); rows++; }
     if (this.issuedOriginals.delete(doc.id)) rows++;
     if (this.issuedCancellations.delete(doc.id)) rows++;
     this.issuedDocMap.delete(doc.id);
