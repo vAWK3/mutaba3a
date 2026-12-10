@@ -4,6 +4,15 @@
 > **Rule**: Update this file after completing any change.
 
 
+## 2026-12-10 — Letterhead data: accent, signature and stamp images, sign-by-hand line (MUT-1633, epic MUT-1611, API 1.361.0-mut1633, ADR-495)
+**Why:** issued documents need colour and a signature area to look finished (epic MUT-1611, direction B). This is the data layer only; printing it waits for `DOCUMENT_LOOK_V2` (MUT-1614).
+- `ACCENTS` (blue, graphite, green, violet, wine, copper; hex + solid tint), `STYLE_DEFAULT_ACCENT` (Professional blue, Modern green, Minimal graphite), `accentOf` (a document from before: BLACK → graphite, BLUE → blue) and `issueAccent` in `server/src/issuing/types.ts`.
+- Migration `20261210200000_mut1633_letterhead_sign` (additive): `issuer_details.accent/signLine/signerName`, `issuing_setup.signatureId/stampId`, table `issuer_sign_images` (kind signature | stamp, append-only, retained 7 years like `issuer_logos`).
+- `PUT /v1/issuer/defaults` takes `accent`, `signLine`, `signerName` (each unchanged when omitted, so older phone builds keep them); `GET /v1/issuer` returns them; `GET /v1/issuing/setup` gains `hasSignature`, `hasStamp`.
+- `GET/PUT/DELETE /v1/issuer/signature` and `/v1/issuer/stamp`, the logo's checks (256 KB, PNG/JPEG by bytes, trial print), optional If-Match on the business details' version (409). An id reads only as its own kind.
+- Each issued document freezes `accent` (resolved), `signLine`, `signatureId`, `signerName` (with a signature only) and `stampId` in its issuer JSON.
+- Files: `server/prisma/*`, `server/src/issuing/types.ts`, `server/src/routes/issuing.ts`, `server/src/schemas.ts`, `server/src/serializers.ts`, `server/src/repositories/{ports,memory,prisma,prisma-purge-tables}.ts`, `server/src/auth/store-guard.ts`, OpenAPI, `src/hosted/api/schema.d.ts`, tests (`routes-issuing-letterhead`, `issuing/__tests__/accents`, the store contract).
+
 ## 2026-12-10 — The feed sheet's openings in the contract (MUT-1554, contract 2.84.0)
 **Why:** MUT-1554 opens What you logged as a sheet from the phone's Capture bar: by a swipe up, from the Saved chip after a save, and by the bar's VoiceOver action.
 - `entries_sheet_opened.from` gains `swipe`, `chip` and `a11y_action`. Version 2.84.0, sha pinned. No server, portal or API change.

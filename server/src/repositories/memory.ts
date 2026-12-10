@@ -97,6 +97,7 @@ import type {
   RefundRecord,
   RefundRepository,
   IssuerLogoRecord,
+  IssuerSignImageRecord,
   ExternalInvoiceRecord,
   IssuedOriginalPdfRecord,
   IssuingSetupRecord,
@@ -372,7 +373,7 @@ import type { DeliveryCopy } from '../issuing/delivery.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
-import { DOC_TYPE_RANK, type DealerType } from '../issuing/types.js';
+import { DOC_TYPE_RANK, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/types.js';
 
 /**
  * Bumped whenever a field below changes shape; the portal's local-mode migrations (Phase B) key off it.
@@ -607,6 +608,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-646 */
   private readonly issuingSetupMap = new Map<string, IssuingSetupRecord>();
   private readonly issuerLogoMap = new Map<string, IssuerLogoRecord>();
+  private readonly issuerSignImageMap = new Map<string, IssuerSignImageRecord>();
   /** MUT-647 */
   private readonly externalInvoiceMap = new Map<string, ExternalInvoiceRecord>();
   private readonly issuedOriginals = new Map<string, IssuedOriginalPdfRecord>();
@@ -2176,7 +2178,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private setupRow(organizationId: string): IssuingSetupRecord {
     let r = this.issuingSetupMap.get(organizationId);
     if (!r) {
-      r = { organizationId, logoId: null, numberingAnsweredAt: null, introSeenAt: null, defaultsSavedAt: null };
+      r = { organizationId, logoId: null, signatureId: null, stampId: null, numberingAnsweredAt: null, introSeenAt: null, defaultsSavedAt: null };
       this.issuingSetupMap.set(organizationId, r);
     }
     return r;
@@ -2239,6 +2241,20 @@ export class MemoryLedgerStore implements LedgerStore {
     getLogo: async (organizationId, logoId) => {
       const r = this.issuerLogoMap.get(logoId);
       return r && r.organizationId === organizationId ? { ...r } : null;
+    },
+    addSignImage: async (organizationId, kind, image, at) => {
+      const record: IssuerSignImageRecord = { id: randomUUID(), organizationId, kind, ...image, bytes: new Uint8Array(image.bytes), createdAt: at };
+      this.issuerSignImageMap.set(record.id, record);
+      this.setupRow(organizationId)[SIGN_IMAGE_SLOT[kind]] = record.id;
+      return { ...record };
+    },
+    clearSignImage: async (organizationId, kind) => {
+      const r = this.issuingSetupMap.get(organizationId);
+      if (r) r[SIGN_IMAGE_SLOT[kind]] = null;
+    },
+    getSignImage: async (organizationId, kind, id) => {
+      const r = this.issuerSignImageMap.get(id);
+      return r && r.organizationId === organizationId && r.kind === kind ? { ...r } : null;
     },
     getTaxConnection: async (organizationId) => {
       const r = this.taxConnectionMap.get(organizationId);
@@ -7687,7 +7703,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly issuingRetention: IssuingRetentionRepository = {
     listClosed: async (filter, limit) => {
       const ids = new Set<string>();
-      for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations, this.consentMap] as Array<Map<string, { organizationId: string }>>) {
+      for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuerSignImageMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations, this.consentMap] as Array<Map<string, { organizationId: string }>>) {
         for (const row of map.values()) if (!this.orgs.has(row.organizationId)) ids.add(row.organizationId);
       }
       for (const id of this.cancellationCounters.keys()) if (!this.orgs.has(id)) ids.add(id);
@@ -7741,7 +7757,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const mine = (row: { organizationId: string }) => row.organizationId === organizationId;
     return (
       this.cancellationCounters.has(organizationId) ||
-      [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations, this.consentMap].some((map) => [...(map as Map<string, { organizationId: string }>).values()].some(mine))
+      [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuerSignImageMap, this.issuedDocMap, this.issuedOriginals, this.issuedCancellations, this.consentMap].some((map) => [...(map as Map<string, { organizationId: string }>).values()].some(mine))
     );
   }
 
@@ -7774,7 +7790,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** The profile's own rows: business details, counters, logos, the cancellation counter. */
   private dropRetainedProfileRows(organizationId: string): number {
     let rows = 0;
-    for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.consentMap] as Array<Map<string, { organizationId: string }>>) {
+    for (const map of [this.issuerMap, this.issuedCounterMap, this.issuerLogoMap, this.issuerSignImageMap, this.consentMap] as Array<Map<string, { organizationId: string }>>) {
       for (const [key, row] of map) if (row.organizationId === organizationId) { map.delete(key); rows++; }
     }
     if (this.cancellationCounters.delete(organizationId)) rows++;

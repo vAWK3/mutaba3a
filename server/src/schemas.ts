@@ -16,7 +16,7 @@ import { normalizeEmail } from './auth/users.js';
 import { isPlainAddress } from './email/ports.js';
 import { DOCUMENTS_PREFERENCES } from './issuing/documents-due.js';
 import { ERROR_CODES } from './errors.js';
-import { DOCUMENT_STYLES, INK_COLOURS } from './issuing/types.js';
+import { ACCENT_KEYS, DOCUMENT_STYLES, INK_COLOURS, SIGNER_NAME_MAX_LENGTH } from './issuing/types.js';
 import { CONTINGENCY_OUTCOMES, MAX_COMMISSION_RATE_BASIS_POINTS, MIN_COMMISSION_RATE_BASIS_POINTS, UPFRONT_TREATMENTS } from './agreements/contingency.js';
 import { DAYS_IN_FUTURE_LIMIT, DAYS_IN_PAST_LIMIT } from './agreements/compose.js';
 import { GROUP_NAME_MAX, MAX_GROUP_SPAN_DAYS } from './expenses/groups.js';
@@ -7226,6 +7226,9 @@ export const IssuerDetailsSchema = z
     offerAfterSave: z.boolean().openapi({ description: 'MUT-648: offer to issue a document after saving income' }),
     defaultDocumentsPreference: DocumentsPreferenceSchema.openapi({ description: 'MUT-660: the documents a client with no preference of its own is due' }),
     offerSendAfterIssue: z.boolean().openapi({ description: 'MUT-1621: after issuing, clients open the Send drawer (off by default; honoured by clients only while DOCUMENT_SEND is on)' }),
+    accent: z.enum(ACCENT_KEYS).nullable().openapi({ description: 'MUT-1633: the accent preset new documents print in; null = the style’s default (blue while ink is BLUE). Additive since 1.361.0-mut1633.' }),
+    signLine: z.boolean().openapi({ description: 'MUT-1633: new documents end with a line to sign by hand. Additive since 1.361.0-mut1633.' }),
+    signerName: z.string().nullable().openapi({ description: 'MUT-1633: printed under the signature image. Additive since 1.361.0-mut1633.' }),
     version: z.number().int(),
   })
   .openapi('IssuerDetails');
@@ -7377,6 +7380,9 @@ export const IssuerDefaultsRequestSchema = z
     offerAfterSave: z.boolean().optional().openapi({ description: 'MUT-648: after saving an Owed or a Received, offer to issue its document (unchanged when omitted)' }),
     defaultDocumentsPreference: DocumentsPreferenceSchema.optional().openapi({ description: 'MUT-660: the documents a client with no preference is due (unchanged when omitted)' }),
     offerSendAfterIssue: z.boolean().optional().openapi({ description: 'MUT-1621: after issuing, clients offer the Send drawer (unchanged when omitted)' }),
+    accent: z.enum(ACCENT_KEYS).nullable().optional().openapi({ description: 'MUT-1633: an accent preset, or null for the style’s default (unchanged when omitted)' }),
+    signLine: z.boolean().optional().openapi({ description: 'MUT-1633: end new documents with a line to sign by hand (unchanged when omitted)' }),
+    signerName: z.string().trim().max(SIGNER_NAME_MAX_LENGTH).nullable().optional().openapi({ description: 'MUT-1633: printed under the signature image; empty or null clears it (unchanged when omitted)' }),
   })
   .openapi('IssuerDefaultsRequest');
 
@@ -7444,6 +7450,8 @@ export const IssuingSetupSchema = z
     missing: z.array(z.enum(['DETAILS', 'NUMBERING'])).openapi({ description: 'What blocks issuing (empty when canIssue)' }),
     introSeen: z.boolean(),
     hasLogo: z.boolean(),
+    hasSignature: z.boolean().openapi({ description: 'MUT-1633: a signature image is set. Additive since 1.361.0-mut1633.' }),
+    hasStamp: z.boolean().openapi({ description: 'MUT-1633: a stamp image is set. Additive since 1.361.0-mut1633.' }),
     country: z.string().nullable().openapi({ description: 'MUT-740: the issuer details’ country; null before they are saved' }),
     countryLocked: z.boolean().openapi({ description: 'MUT-740: a document has been issued, so the country can no longer change (409 COUNTRY_LOCKED). Additive since 1.147.0-mut740.' }),
     liveJurisdictions: z.array(z.string()).openapi({ description: 'MUT-740: the countries whose invoicing rules are live on this server; clients offer issuing only for these. Additive since 1.147.0-mut740.' }),

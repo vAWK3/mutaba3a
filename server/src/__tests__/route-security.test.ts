@@ -175,6 +175,13 @@ const ISSUING_OPERATIONS = [
   'PUT /v1/issuer/logo',
   'GET /v1/issuer/logo',
   'DELETE /v1/issuer/logo',
+  // MUT-1633: the signature and stamp images, like the logo.
+  'PUT /v1/issuer/signature',
+  'GET /v1/issuer/signature',
+  'DELETE /v1/issuer/signature',
+  'PUT /v1/issuer/stamp',
+  'GET /v1/issuer/stamp',
+  'DELETE /v1/issuer/stamp',
   'PUT /v1/issuing/numbering',
   'GET /v1/issuing/setup',
   'GET /v1/issuing/rules',
