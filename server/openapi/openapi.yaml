@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.353.0-mut1621
+  version: 1.354.0-mut1421
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -13030,6 +13030,16 @@ components:
             - upload
             - email
           description: "MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075."
+        documentKind:
+          $ref: "#/components/schemas/ReceiptDocumentKind"
+        documentKindSource:
+          type: string
+          nullable: true
+          enum:
+            - READER
+            - PERSON
+            - null
+          description: "MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read."
         reading:
           $ref: "#/components/schemas/ReceiptReading"
       required:
@@ -13051,6 +13061,8 @@ components:
         - completedAt
         - uploadBatchId
         - source
+        - documentKind
+        - documentKindSource
         - reading
     ReceiptSuggestion:
       type: object
@@ -13404,6 +13416,36 @@ components:
             - value
             - source
             - confidence
+        documentKind:
+          type: object
+          properties:
+            value:
+              type: string
+              enum:
+                - RECEIPT
+                - BILL
+                - TAX_INVOICE
+                - TAX_INVOICE_RECEIPT
+                - CARD_SLIP
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+                - fingerprint
+                - rules
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+          description: "MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing."
       required:
         - readerVersion
     ApprovedReceiptFields:
@@ -13433,6 +13475,18 @@ components:
         - vendor
         - categoryId
       description: What approval wrote into the expense, in minor units like the suggestion
+    ReceiptDocumentKind:
+      type: string
+      nullable: true
+      enum:
+        - RECEIPT
+        - BILL
+        - TAX_INVOICE
+        - TAX_INVOICE_RECEIPT
+        - CARD_SLIP
+        - OTHER
+        - null
+      description: "MUT-1421: what kind of document it is, from its title (the reader) or as a person set it; null = not read (no chip). Since 1.352.0-mut1421."
     ReceiptReading:
       type: string
       nullable: true
@@ -17386,6 +17440,10 @@ components:
             - kind
             - id
           description: The existing review the client opens for the row.
+        documentKind:
+          allOf:
+            - $ref: "#/components/schemas/ReceiptDocumentKind"
+            - description: "MUT-1421: what the reader or the person said a receipt is (null = not read: no kind chip). Correct it with PATCH /v1/receipts/{id}."
         version:
           type: integer
           minimum: 0
@@ -17405,6 +17463,7 @@ components:
         - expiresOn
         - arrivedAt
         - opens
+        - documentKind
         - version
     ReviewKind:
       type: string
@@ -22519,6 +22578,14 @@ components:
                 - image/png
                 - image/webp
               description: The stored type; `image/webp` for `variant=thumbnail` (since 1.321.0-mut1332).
+    SetReceiptDocumentKindRequest:
+      type: object
+      properties:
+        documentKind:
+          $ref: "#/components/schemas/ReceiptDocumentKind"
+      required:
+        - documentKind
+      additionalProperties: false
     ApproveReceiptResponse:
       type: object
       properties:
@@ -55165,6 +55232,84 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: No attachments bucket is configured for this deployment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Receipts
+      summary: Say what kind of document a To-review receipt is (optimistic, If-Match)
+      description: "MUT-1421: `documentKind` as the person says it; `documentKindSource` becomes PERSON and a later read never overwrites it. To-review receipts only: 409 CONFLICT RECEIPT_ALREADY_FILED once filed. A change that keeps the direction (receipt, bill, tax invoice) is this field edit; one that flips it is POST /v1/review/{id}/route."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: receiptId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetReceiptDocumentKindRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpenseReceipt"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:

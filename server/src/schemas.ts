@@ -5733,6 +5733,7 @@ export const ReceiptSuggestionSchema = z
     time: suggestedField(OccurredTimeSchema).optional(),
     /** MUT-1059: the receipt's or invoice's own number as printed (not the allocation or registration number). Since 1.247.0-mut1059. */
     documentNumber: suggestedField(z.string().min(1).max(40)).optional(),
+    documentKind: suggestedField(z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP'])).optional().openapi({ description: 'MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing.' }),
   })
   .openapi('ReceiptSuggestion');
 
@@ -5745,6 +5746,11 @@ export const ReceiptReadingSchema = z.enum(['pending', 'done', 'failed']).openap
 
 /** MUT-441: how the image was taken; `scanned` = the phone's Scan (cropped, straightened, cleaned). */
 export const ReceiptCaptureSchema = z.enum(['scanned', 'photo']).openapi('ReceiptCapture');
+
+/** MUT-1421: the kinds a scan can be (OTHER is a person's "none of these"; the reader never sets it). */
+export const ReceiptDocumentKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'OTHER']).openapi('ReceiptDocumentKind');
+
+export const SetReceiptDocumentKindRequestSchema = z.object({ documentKind: ReceiptDocumentKindSchema }).strict().openapi('SetReceiptDocumentKindRequest');
 
 export const ExpenseReceiptSchema = z
   .object({
@@ -5768,6 +5774,8 @@ export const ExpenseReceiptSchema = z
     completedAt: z.string().datetime().nullable(),
     uploadBatchId: uuid.nullable().openapi({ description: 'MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092.' }),
     source: z.enum(['upload', 'email']).openapi({ description: 'MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075.' }),
+    documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what kind of document it is, from its title (the reader) or as a person set it; null = not read (no chip). Since 1.352.0-mut1421.' }),
+    documentKindSource: z.enum(['READER', 'PERSON']).nullable().openapi({ description: 'MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read.' }),
     reading: ReceiptReadingSchema.nullable().openapi({
       description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).",
     }),
@@ -6598,6 +6606,7 @@ export const ReviewItemSchema = z
     expiresOn: IsoDateSchema.nullable().openapi({ description: 'A statement read\'s last day; null for the rest.' }),
     arrivedAt: z.string().datetime(),
     opens: z.object({ kind: z.enum(['RECEIPT', 'INVOICE_COPY', 'STATEMENT', 'INBOX_ENTRY']), id: uuid }).openapi({ description: 'The existing review the client opens for the row.' }),
+    documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what the reader or the person said a receipt is (null = not read: no kind chip). Correct it with PATCH /v1/receipts/{id}.' }),
     version: z.number().int().positive().openapi({ description: 'The record\'s version, the If-Match of route and confirm.' }),
   })
   .openapi('ReviewItem');

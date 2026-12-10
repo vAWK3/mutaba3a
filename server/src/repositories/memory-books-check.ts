@@ -311,7 +311,7 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     if (es.size > 0) for (const r of this.sources.receipts()) if (r.expenseId && es.has(r.expenseId) && r.status === 'READY' && r.deletedAt === null) ready.set(r.expenseId, (ready.get(r.expenseId) ?? 0) + 1);
     const receipts = rs.size === 0 ? [] : [...this.sources.receipts()]
       .filter((r) => r.organizationId === organizationId && rs.has(r.id) && r.deletedAt === null)
-      .map(({ id, filename, mimeType, status, scanStatus, filingStatus, expenseId, suggested, approved }) => structuredClone({ id, filename, mimeType, status, ...(scanStatus ? { scanStatus } : {}), filingStatus, expenseId, suggested, approved }));
+      .map(({ id, filename, mimeType, status, scanStatus, filingStatus, expenseId, suggested, approved, documentKind }) => structuredClone({ id, filename, mimeType, status, documentKind: documentKind ?? null, ...(scanStatus ? { scanStatus } : {}), filingStatus, expenseId, suggested, approved }));
     const expenses = es.size === 0 ? [] : [...this.sources.expenses()]
       .filter((e) => e.organizationId === organizationId && es.has(e.id) && e.deletedAt === null)
       .map((e) => ({ id: e.id, vendor: e.vendor, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, occurredTime: e.occurredTime ?? null, categoryId: e.categoryId, billId: e.billId ?? null, billPaymentId: e.billPaymentId ?? null, readyReceipts: ready.get(e.id) ?? 0 }))

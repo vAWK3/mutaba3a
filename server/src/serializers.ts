@@ -763,6 +763,8 @@ export function serializeExpenseReceipt(r: ExpenseReceiptRecord) {
     uploadBatchId: r.uploadBatchId ?? null,
     source: r.source === 'EMAIL' ? ('email' as const) : ('upload' as const),
     reading: readingOf(r.readStatus, r.aiReadStatus),
+    documentKind: r.documentKind ?? null,
+    documentKindSource: r.documentKindSource ?? null,
   };
 }
 

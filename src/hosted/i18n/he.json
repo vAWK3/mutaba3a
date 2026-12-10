@@ -1459,6 +1459,15 @@
       }
     },
     "receipts": {
+      "kind": {
+          "label": "סוג",
+          "RECEIPT": "קבלה",
+          "BILL": "חשבון עסקה",
+          "TAX_INVOICE": "חשבונית מס",
+          "TAX_INVOICE_RECEIPT": "חשבונית מס קבלה",
+          "CARD_SLIP": "שובר אשראי",
+          "OTHER": "אחר"
+        },
       "listLabel": "קבלות",
       "upload": "העלאת קבלה",
       "uploading": "מתבצעת העלאה…",
