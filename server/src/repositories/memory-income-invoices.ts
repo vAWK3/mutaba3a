@@ -64,6 +64,8 @@ const REPOSITORY_METHODS = [
   'existingContentHashes',
   'sameNumber',
   'closeAsDuplicate',
+  // MUT-1489: To review counts by direction.
+  'directionCounts',
 ] as const satisfies ReadonlyArray<keyof IncomeInvoiceRepository>;
 
 /** MUT-507: the usage key of an item's scan, so a retried complete never counts twice. */
