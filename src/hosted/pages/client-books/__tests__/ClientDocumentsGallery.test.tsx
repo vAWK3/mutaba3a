@@ -37,7 +37,7 @@ function gallery(routes: Record<string, Handler> = {}, query = '?layout=gallery&
     'GET /v1/summaries/activity': () => ok({ from: '2026-12-01', to: '2026-12-31', bucket: 'month', asOf: '2026-12-06', dataSince: null, earlierData: false, buckets: [], currencies: [] }),
     'GET /v1/expense-categories': () => ok({ items: [] }),
     'GET /v1/receipts': (req) =>
-      req.url.includes('invoice=none')
+      req.url.search.includes('invoice=none')
         ? ok({ items: [receipt(R3, 'undated.png', { invoiceOn: null, receivedOn: '2026-12-03', filingStatus: 'TO_REVIEW' })], nextCursor: null, matchingCount: 1 })
         : ok({ items: [receipt(R1, 'one.png'), receipt(R2, 'two.pdf', { mimeType: 'application/pdf', invoiceOn: '2026-11-20', receivedOn: '2026-11-20' })], nextCursor: null, matchingCount: 2 }),
     'GET /v1/issued-documents': () => ok({ items: [issued], nextCursor: null }),
@@ -100,7 +100,7 @@ describe('the client documents gallery', () => {
 
   it('shows a file the browser cannot draw as its name with Download only', async () => {
     const { user } = gallery({
-      'GET /v1/receipts': (req) => (req.url.includes('invoice=none') ? ok({ items: [], nextCursor: null, matchingCount: 0 }) : ok({ items: [receipt(R1, 'scan.heic', { mimeType: 'image/heic' })], nextCursor: null, matchingCount: 1 })),
+      'GET /v1/receipts': (req) => (req.url.search.includes('invoice=none') ? ok({ items: [], nextCursor: null, matchingCount: 0 }) : ok({ items: [receipt(R1, 'scan.heic', { mimeType: 'image/heic' })], nextCursor: null, matchingCount: 1 })),
     }, '?layout=gallery&preset=quarter&kind=expense');
     const grid = await screen.findByRole('list', { name: 'Documents' });
     await user.click(await within(grid).findByRole('link'));

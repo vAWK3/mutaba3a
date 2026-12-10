@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
+import { useTp } from '../../../lib/i18n/plural';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { ReceiptCard } from '../../components/ReceiptCard';
 import { Skeleton, Unreachable } from '../../components/QueryView';
@@ -31,6 +32,7 @@ export interface ClientDocumentsGalleryProps {
 
 export function ClientDocumentsGallery({ profileId, period, kind, openKey, onKind, onOpen, onGone }: ClientDocumentsGalleryProps) {
   const { t } = useLanguage();
+  const tp = useTp();
   const side = sideOf(kind);
   const [target, setTarget] = useState(DOCUMENTS_PAGE);
   const docs = useClientDocuments(profileId, period, kind, target);
@@ -78,8 +80,8 @@ export function ClientDocumentsGallery({ profileId, period, kind, openKey, onKin
   const total = side === 'all' ? docs.counts.income + docs.counts.expenses : side === 'income' ? docs.counts.income : docs.counts.expenses;
   const countLine =
     side === 'all'
-      ? t('hosted.clientBooks.gallery.countAll', { count: total, income: docs.counts.income, expenses: docs.counts.expenses })
-      : t('hosted.clientBooks.gallery.count', { count: total });
+      ? tp('hosted.clientBooks.gallery.countAll', total, { income: docs.counts.income, expenses: docs.counts.expenses })
+      : tp('hosted.clientBooks.gallery.count', total);
   const openDoc = openIndex >= 0 ? docs.all[openIndex] : undefined;
 
   return (
