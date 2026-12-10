@@ -276,7 +276,7 @@ export function supportRoutes(options: SupportRouteOptions): OpenAPIHono<AppEnv>
       summary: 'Pick a time for the call the team offered, and confirm my number (MUT-1245)',
       description:
         'For a callback offer: `slotAt` must be one of its times, still ahead (409 CONFLICT, details.reason call_not_offered, slot_not_offered or slot_passed otherwise). The pick is the booking; the team is told at once (the time only, never the number). ' +
-        '`phone` with its country code (422 otherwise). Someone else’s thread or call answers 404. 404 while the support desk is off. Additive since 1.364.0-mut1245.',
+        '`phone` with its country code (422 otherwise). Someone else’s thread or call answers 404. 404 while the support desk is off. Additive since 1.365.0-mut1245.',
       security: PERSON,
       middleware: [on] as const,
       request: { params: PersonSupportCallParamSchema, body: jsonBody(PersonSupportCallPickRequestSchema) },

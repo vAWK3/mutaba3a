@@ -47508,6 +47508,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/support/threads/{id}/calls/{callId}/pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pick a time for the call the team offered, and confirm my number (MUT-1245)
+         * @description For a callback offer: `slotAt` must be one of its times, still ahead (409 CONFLICT, details.reason call_not_offered, slot_not_offered or slot_passed otherwise). The pick is the booking; the team is told at once (the time only, never the number). `phone` with its country code (422 otherwise). Someone else’s thread or call answers 404. 404 while the support desk is off. Additive since 1.365.0-mut1245.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    callId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PersonSupportCallPickRequest"];
+                };
+            };
+            responses: {
+                /** @description The thread */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PersonSupportThread"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/support/public": {
         parameters: {
             query?: never;
@@ -48687,6 +48769,276 @@ export interface paths {
                 };
                 /** @description SUPPORT_DRAFT_UNAVAILABLE */
                 502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/threads/{id}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer the person a call: online, a callback, or an on-site quote (MUT-1245)
+         * @description online: a Google appointment, Calendar or Meet link (422 for any other); callback: 1-3 distinct future times; both are a staff reply in the person’s language that names the link or the times, so every client and the reply mail show it. onsite: a quote (minor units and currency) and a line, kept as a staff note; the person never sees it. Online and callback count against the requester’s plan’s calls this quarter (support settings `callAllowance`): past it, 409 CALL_NOT_IN_PLAN with details { plan, allowance, used, reply } (a plain reply in the person’s language), unless `exception: true` (audited support.call.exception). Audited support.call.offer. No step-up (D3). Additive since 1.365.0-mut1245.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorSupportCallOfferRequest"];
+                };
+            };
+            responses: {
+                /** @description The thread */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorSupportThread"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CALL_NOT_IN_PLAN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/calls/{callId}/booked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the time the person booked an online call (MUT-1245)
+         * @description Online calls only (409 CONFLICT otherwise, and once the call is closed); again to correct it. `slotAt` ahead (422). The sweep reminds the owner 30 minutes before. Audited support.call.booked. Additive since 1.365.0-mut1245.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    callId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorSupportCallBookedRequest"];
+                };
+            };
+            responses: {
+                /** @description The thread */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorSupportThread"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/calls/{callId}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record how a call ended: held, no show or cancelled (MUT-1245)
+         * @description Closes the call and adds a staff note on the thread (the outcome and the line). 409 CONFLICT when it is already closed. A cancelled call no longer counts against the plan. Audited support.call.outcome. Additive since 1.365.0-mut1245.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    callId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorSupportCallOutcomeRequest"];
+                };
+            };
+            responses: {
+                /** @description The thread */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorSupportThread"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -65774,12 +66126,32 @@ export interface components {
                 body: string;
                 /** Format: date-time */
                 createdAt: string;
+                call?: components["schemas"]["PersonSupportCall"];
             }[];
+            /** @description MUT-1245: the calls offered on the thread, oldest first. Additive since 1.365.0-mut1245. */
+            calls: components["schemas"]["PersonSupportCall"][];
         };
         /** @enum {string} */
         SupportCategory: "signin" | "money" | "tax_authority" | "security" | "how_to" | "billing" | "idea" | "other";
         /** @enum {string} */
         SupportStatus: "open" | "waiting_on_person" | "closed";
+        /** @description MUT-1245: the call this staff reply offers; the body already says it in words. Additive since 1.365.0-mut1245. */
+        PersonSupportCall: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            messageId: string | null;
+            /** @enum {string} */
+            kind: "online" | "callback";
+            status: components["schemas"]["SupportCallStatus"];
+            link: string | null;
+            slots: string[];
+            /** Format: date-time */
+            slotAt: string | null;
+            phone: string | null;
+        };
+        /** @enum {string} */
+        SupportCallStatus: "offered" | "booked" | "held" | "no_show" | "cancelled";
         CreateSupportThreadRequest: {
             category: components["schemas"]["SupportCategory"];
             /** @description Plain text; rendered as text everywhere, never as HTML. */
@@ -65823,6 +66195,12 @@ export interface components {
             /** @description Plain text; rendered as text everywhere, never as HTML. */
             body: string;
         };
+        PersonSupportCallPickRequest: {
+            /** Format: date-time */
+            slotAt: string;
+            /** @description With its country code (E.164 after spaces and dashes are dropped); 422 otherwise. */
+            phone: string;
+        };
         PublicSupportResponse: {
             /** @enum {boolean} */
             received: true;
@@ -65847,6 +66225,8 @@ export interface components {
             nudgedDueSoon: number;
             nudgedLate: number;
             purged: number;
+            /** @description MUT-1245: booked calls reminded (30 minutes ahead) this run. Additive since 1.365.0-mut1245. */
+            callReminders: number;
         };
         SupportWeeklySummary: {
             from: string;
@@ -65960,8 +66340,43 @@ export interface components {
                 draftUsed: boolean;
                 /** Format: date-time */
                 createdAt: string;
+                call?: components["schemas"]["OperatorSupportCall"];
             }[];
+            /** @description MUT-1245: the calls offered on the thread, oldest first. Additive since 1.365.0-mut1245. */
+            calls: components["schemas"]["OperatorSupportCall"][];
+            /** @description MUT-1245: the requester’s calls this calendar quarter (Asia/Jerusalem) against their plan’s (support settings); `allowance` null = by exception only. */
+            callAllowance: {
+                plan: string;
+                allowance: number | null;
+                used: number;
+            };
+            /** @description MUT-1245: the next Tuesday and Thursday times inside the desk’s hours, for a callback offer. */
+            callSlotSuggestions: string[];
         };
+        /** @description MUT-1245: the call this message offers (a reply; an on-site quote: a note). */
+        OperatorSupportCall: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            messageId: string | null;
+            kind: components["schemas"]["SupportCallKind"];
+            status: components["schemas"]["SupportCallStatus"];
+            link: string | null;
+            slots: string[];
+            /** Format: date-time */
+            slotAt: string | null;
+            /** Format: date-time */
+            pickedAt: string | null;
+            phone: string | null;
+            quoteMinor: number | null;
+            quoteCurrency: string | null;
+            outcomeNote: string | null;
+            exception: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        SupportCallKind: "online" | "callback" | "onsite";
         OperatorSupportMessageRequest: {
             /** @enum {string} */
             kind: "reply" | "note";
@@ -66026,6 +66441,13 @@ export interface components {
             /** @description Screenshots on a thread are kept this many months (default 12). */
             screenshotRetentionMonths: number;
             hourlyCostMinor: number;
+            /** @description MUT-1245 (ADR-498): calls (online, callback) a calendar quarter per plan; null = by exception only. Defaults starter 0, solo null, business 1, firm 4. Never a plan limit. Additive since 1.365.0-mut1245. */
+            callAllowance: {
+                starter: number | null;
+                solo: number | null;
+                business: number | null;
+                firm: number | null;
+            };
             /** Format: date-time */
             updatedAt: string | null;
         };
@@ -66046,6 +66468,13 @@ export interface components {
             /** @description Screenshots on a thread are kept this many months (default 12). */
             screenshotRetentionMonths: number;
             hourlyCostMinor: number;
+            /** @description MUT-1245: absent = unchanged. */
+            callAllowance?: {
+                starter: number | null;
+                solo: number | null;
+                business: number | null;
+                firm: number | null;
+            };
         };
         SupportName: {
             supportName: string | null;
@@ -66065,6 +66494,37 @@ export interface components {
             refused: "money_amount" | "tax_advice" | "refund" | "account_change" | "legal" | "no_source" | null;
             /** @enum {string} */
             locale: "ar" | "en" | "he";
+        };
+        OperatorSupportCallOfferRequest: {
+            /** @enum {string} */
+            kind: "callback";
+            /** @description 1 to 3 distinct future times (in the next 60 days). */
+            slots: string[];
+            /** @description Offer past the plan’s calls a quarter (audited support.call.exception); never counted. */
+            exception?: boolean;
+        } | {
+            /** @enum {string} */
+            kind: "online";
+            /** @description https://calendar.app.google/…, https://calendar.google.com/… or https://meet.google.com/… only (422 otherwise). */
+            link: string;
+            exception?: boolean;
+        } | {
+            /** @enum {string} */
+            kind: "onsite";
+            /** @description The quote in minor units (agorot, cents). */
+            quoteMinor: number;
+            /** @enum {string} */
+            quoteCurrency: "ILS" | "USD" | "EUR" | "JOD";
+            note?: string | null;
+        };
+        OperatorSupportCallBookedRequest: {
+            /** Format: date-time */
+            slotAt: string;
+        };
+        OperatorSupportCallOutcomeRequest: {
+            /** @enum {string} */
+            outcome: "held" | "no_show" | "cancelled";
+            note?: string | null;
         };
         SupportMetrics: {
             from: string;

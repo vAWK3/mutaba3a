@@ -166,3 +166,53 @@ features:
       - The draft is in the reply box, not sent, with its guide listed
       - The reply goes out with draftUsed and reaches the person
       - A refusal says why and leaves the box empty
+  # MUT-1245 (S6, ADR-498): calls from a thread. The specs are owed until the epic's QA round (the sprint of 2026-12-10 builds first).
+  - id: call-offer
+    title: An operator offers a callback from a thread, the person picks a time and confirms a number, and the booked call shows on both sides
+    tier: secondary
+    tickets: [MUT-1245]
+    manual: true
+    paths:
+      - src/hosted/support/CallOffer.tsx
+      - src/hosted/support/ThreadDrawer.tsx
+      - src/hosted/support/supportApi.ts
+      - src/hosted/pages/operator/OperatorSupportCalls.tsx
+      - src/hosted/operator/callTimes.ts
+      - server/src/support/calls.ts
+      - server/src/support/call-copy.ts
+      - server/src/support/views.ts
+      - server/src/routes/support.ts
+      - server/src/routes/operator-support.ts
+      - server/src/email/templates/support-copy.ts
+    steps:
+      - A person on Business asks for help and the operator opens the thread
+      - Under Calls, keep the suggested times and press Offer
+      - The person opens the thread, picks a time, types a number with its country code and presses Confirm
+      - The operator opens the thread again
+      - Close the call as Held with a line
+    expect:
+      - The offer is a team reply that names the times, and the reply mail carries the same lines
+      - The person's pick replaces the form with one line, Call and the time
+      - The operator is alerted at once with the time and never the number; the thread shows the call as Booked with the number
+      - Held adds a staff note on the thread and the call no longer takes an outcome
+  - id: call-allowance
+    title: A call past the plan's allowance is refused with a plain reply, an exception offers it anyway, and the allowance is editable
+    tier: secondary
+    tickets: [MUT-1245]
+    manual: true
+    paths:
+      - src/hosted/pages/operator/OperatorSupportCalls.tsx
+      - src/hosted/pages/operator/OperatorSupportSettings.tsx
+      - server/src/support/calls.ts
+      - server/src/support/settings.ts
+    steps:
+      - Open a thread of a Business account that already used its call this quarter
+      - Press Offer under Calls
+      - Press Send plain reply
+      - Tick Exception and press Offer
+      - Open Desk settings and change Solo to 2 calls a quarter, then Save
+    expect:
+      - The offer is refused with Not in this plan and nothing is offered
+      - Send plain reply puts the team's reply on the thread in the person's language
+      - With Exception the callback is offered and the audit log names the exception
+      - Desk settings keeps the new number and the allowance line on a Solo thread reads 2 a quarter

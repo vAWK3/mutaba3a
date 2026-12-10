@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Support desk: calls from a thread, by plan (MUT-1245, epic MUT-1238, API 1.365.0-mut1245, contract 2.89.0, ADR-498)
+**Why:** some problems are solved faster by talking; the offer stays a human one so cost stays bounded. Basel picked Google appointment links for online calls and the times inside the staff reply.
+- Server: table `support_calls` (migration `20261210210000_mut1245_support_calls`), `support_settings.callAllowance` (calls a quarter per plan, null = by exception); call service (`server/src/support/calls.ts`: offer, pick, booked, outcome), the offer's words in ar/en/he (`call-copy.ts`), routes `POST /v1/operator/support/threads/{id}/calls`, `/calls/{callId}/booked`, `/calls/{callId}/outcome` and `POST /v1/support/threads/{id}/calls/{callId}/pick`, `409 CALL_NOT_IN_PLAN` with a plain reply, the sweep's 30-minute reminder, `support-call-booked` and `support-call-reminder` mail and push (no number, no text), audit `support.call.*`.
+- Console: Calls panel on the thread (offer callback, online or on-site quote, Exception, booked time, outcome) and the plans' calls a quarter in Desk settings.
+- Portal: the staff bubble carries the times to pick and a number to confirm (a callback) or Book a time (online); a booked call is one line.
+- Analytics: `support_call_picked`, `support_call_link_opened` (portal, ios, android). Server-side events are log lines.
+- Tests: `support-calls.test.ts` (21), `support.call.portal.test.tsx`, the console's call tests, `callsNotPromised.test.ts` (no call wording on landing or plan copy), route-security lists, taxonomy pin 2.89.0. QA features `portal-selfservice.support.call-offer` and `.call-allowance` (manual; specs owed to the QA round). ar and he strings are drafts for the copy pass.
 ## 2026-12-10 — Pilot: ₪5,000+ tax invoices take a typed allocation number, with one line that automatic numbers are coming (MUT-1642, epic MUT-566, API 1.363.0-mut1642, contract 2.87.0)
 **Why:** every pilot tester issues tax invoices before MTB3A's Tax Authority registration (MUT-567) and SHAAM production (MUT-638).
 - Server: the preview's `allocation.automaticAvailable` (false while the server has no Tax Authority connection). Route test pins the boundary: ₪4,999.99 no step, ₪5,000.00 asks for the number.

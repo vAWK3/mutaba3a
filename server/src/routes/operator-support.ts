@@ -510,7 +510,7 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
       description:
         'online: a Google appointment, Calendar or Meet link (422 for any other); callback: 1-3 distinct future times; both are a staff reply in the person’s language that names the link or the times, so every client and the reply mail show it. ' +
         'onsite: a quote (minor units and currency) and a line, kept as a staff note; the person never sees it. ' +
-        'Online and callback count against the requester’s plan’s calls this quarter (support settings `callAllowance`): past it, 409 CALL_NOT_IN_PLAN with details { plan, allowance, used, reply } (a plain reply in the person’s language), unless `exception: true` (audited support.call.exception). Audited support.call.offer. No step-up (D3). Additive since 1.364.0-mut1245.',
+        'Online and callback count against the requester’s plan’s calls this quarter (support settings `callAllowance`): past it, 409 CALL_NOT_IN_PLAN with details { plan, allowance, used, reply } (a plain reply in the person’s language), unless `exception: true` (audited support.call.exception). Audited support.call.offer. No step-up (D3). Additive since 1.365.0-mut1245.',
       security: SESSION,
       request: { params: SupportThreadIdParamSchema, body: jsonBody(OperatorSupportCallOfferRequestSchema) },
       responses: { 201: { description: 'The thread', content: { 'application/json': { schema: OperatorSupportThreadSchema } } }, ...WRITE_ERRORS, 409: errorResponse('CALL_NOT_IN_PLAN') },
@@ -546,7 +546,7 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
       path: '/v1/operator/support/calls/{callId}/booked',
       tags: ['Operator'],
       summary: 'Record the time the person booked an online call (MUT-1245)',
-      description: 'Online calls only (409 CONFLICT otherwise, and once the call is closed); again to correct it. `slotAt` ahead (422). The sweep reminds the owner 30 minutes before. Audited support.call.booked. Additive since 1.364.0-mut1245.',
+      description: 'Online calls only (409 CONFLICT otherwise, and once the call is closed); again to correct it. `slotAt` ahead (422). The sweep reminds the owner 30 minutes before. Audited support.call.booked. Additive since 1.365.0-mut1245.',
       security: SESSION,
       request: { params: SupportCallIdParamSchema, body: jsonBody(OperatorSupportCallBookedRequestSchema) },
       responses: { 200: { description: 'The thread', content: { 'application/json': { schema: OperatorSupportThreadSchema } } }, ...WRITE_ERRORS, 409: errorResponse('CONFLICT') },
@@ -565,7 +565,7 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
       path: '/v1/operator/support/calls/{callId}/outcome',
       tags: ['Operator'],
       summary: 'Record how a call ended: held, no show or cancelled (MUT-1245)',
-      description: 'Closes the call and adds a staff note on the thread (the outcome and the line). 409 CONFLICT when it is already closed. A cancelled call no longer counts against the plan. Audited support.call.outcome. Additive since 1.364.0-mut1245.',
+      description: 'Closes the call and adds a staff note on the thread (the outcome and the line). 409 CONFLICT when it is already closed. A cancelled call no longer counts against the plan. Audited support.call.outcome. Additive since 1.365.0-mut1245.',
       security: SESSION,
       request: { params: SupportCallIdParamSchema, body: jsonBody(OperatorSupportCallOutcomeRequestSchema) },
       responses: { 200: { description: 'The thread', content: { 'application/json': { schema: OperatorSupportThreadSchema } } }, ...WRITE_ERRORS, 409: errorResponse('CONFLICT') },

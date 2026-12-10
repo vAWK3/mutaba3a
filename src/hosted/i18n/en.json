@@ -3397,6 +3397,39 @@
         "note": "Note",
         "write": "Write",
         "reply": "Reply",
+        "call": {
+          "title": "Calls",
+          "kindLabel": "Type",
+          "kind": {
+            "callback": "Callback",
+            "online": "Online call",
+            "onsite": "On-site quote"
+          },
+          "status": {
+            "offered": "Offered",
+            "booked": "Booked",
+            "held": "Held",
+            "no_show": "No show",
+            "cancelled": "Cancelled"
+          },
+          "slot": "Time {n}",
+          "link": "Booking link",
+          "quote": "Quote",
+          "currency": "Currency",
+          "note": "Note",
+          "exception": "Exception",
+          "exceptionTag": "Exception",
+          "offer": "Offer",
+          "addQuote": "Add quote",
+          "refused": "Not in this plan.",
+          "sendRefusal": "Send plain reply",
+          "bookedFor": "Booked for",
+          "recordBooked": "Save",
+          "outcome": "Outcome",
+          "recordOutcome": "Save",
+          "allowance": "{plan} · {allowance} a quarter · used {used}",
+          "allowanceNone": "{plan} · by exception · used {used}"
+        },
         "savedReplies": "Saved replies",
         "message": "Message",
         "send": "Send",
@@ -3448,6 +3481,8 @@
             "full_name": "Full name"
           },
           "cost": "Hourly cost (₪)",
+          "calls": "Calls a quarter",
+          "callsException": "Exception only",
           "save": "Save",
           "saved": "Saved"
         },
@@ -7176,6 +7211,18 @@
         "reply": "Reply",
         "askAgain": "Ask again",
         "you": "You"
+      },
+      "call": {
+        "line": "Call · {when}",
+        "book": "Book a time",
+        "pick": "Pick a time",
+        "phone": "Phone number",
+        "confirm": "Confirm",
+        "err": {
+          "phone": "Enter the number with its country code",
+          "slot": "That time is no longer available",
+          "send": "Couldn’t send. Try again."
+        }
       },
       "system": {
         "attachmentDropped": "Attachments aren't kept."

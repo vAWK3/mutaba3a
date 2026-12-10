@@ -199,6 +199,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.87.0': '01be4030b1d55628e6c8f4749ddee798bd6f73e5b99f83d3804ebe3cc17a988e',
   // MUT-1642
   '2.88.0': '501b3a319aeda6bb2e6a0049b180553ac4b71167ad70df9678cd278c1e437440',
+  // MUT-1245 (epic MUT-1238): support_call_picked (kind) and support_call_link_opened (portal and phone).
+  '2.89.0': '8848ed77a8d2ebfab2304a696e83e1b3c5fd89909386470e833cd299226ea8ab',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -571,6 +573,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       support_ask_opened: ['portal', 'ios', 'android'],
       support_message_sent: ['portal', 'ios', 'android'],
       support_reply_seen: ['portal', 'ios', 'android'],
+      support_call_picked: ['portal', 'ios', 'android'],
+      support_call_link_opened: ['portal', 'ios', 'android'],
       help_opened: ['portal', 'ios', 'android'],
       help_topic_opened: ['portal', 'ios', 'android'],
       help_search_used: ['portal'],

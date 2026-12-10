@@ -9550,3 +9550,18 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 9. **Contract.** API 1.363.0-mut1651, additive: three routes, two desk fields, `DueItem.action`. The read endpoints are additive and need no flag; the since-date change takes effect with the release (check the release notes: every business profile's Needs receipt grows to its old direct expenses).
 
 **Consequences:** `NeedsReceiptRule` and the `rule` argument of `needsReceipt` / `needsReceiptCounts` are gone. `loadSnapshot`'s store needs `expenses.needsReceiptIds`. R4 keeps its `billPosted` exclusion (D13) on top of the shared query.
+
+## ADR-498: Calls from a support thread: a staff reply with the times or a Google link, entitlements are support-desk data, never plan limits (MUT-1245, epic MUT-1238), 2026-12-10
+
+**Status:** Accepted (Basel, 2026-12-08: the booking tool is a Google Calendar appointment-page link staff send; 2026-12-10: the times go inside the staff reply). Behind `support_desk`.
+
+**Decision:**
+1. **The offer is a reply.** Online call: a staff reply with a link (`https://calendar.app.google/…`, `https://calendar.google.com/…` or `https://meet.google.com/…` only; anything else 422). Callback: a staff reply naming 1 to 3 future times (within 60 days; the console suggests the next Tuesday and Thursday windows from the desk's hours). On-site: a staff note with an amount and currency in minor units (ADR-004), never seen by the person and never booked by them. The message-kind enum does not change, so the phone app (MUT-1241) and the reply mail show the offer as text.
+2. **One table, `support_calls`** (kind, status `offered|booked|held|no_show|cancelled`, link, slots, slotAt, pickedAt, phone, quote, outcome note, exception, remindedAt), cascading with its thread. The phone number lives only here and is never mailed, pushed, logged or sent as an event.
+3. **Pick = booking (callback).** The person picks one offered time and confirms an E.164 number (prefilled from their account); 409 when no longer offered, the time is not in the offer or has passed. An online call is booked on Google's page; staff then record the booked time.
+4. **Entitlements are data in `support_settings.callAllowance`** (calls per calendar quarter, Asia/Jerusalem, per plan; null = by exception): starter 0, solo null, business 1, firm 4. Editable in Desk settings. Not plan limits: those feed the person-facing plan notices and plan pages, and calls are never promised there (a test greps the landing and plan copy). Past the allowance: 409 `CALL_NOT_IN_PLAN` with a plain reply in the person's language; staff can tick Exception (audited `support.call.exception`). A cancelled call stops counting.
+5. **Reminders.** The pick alerts the owner (or every operator) by mail and push at once; the existing sweep reminds them 30 minutes before a booked time, once (`remindedAt`). Neither carries the number or any text.
+6. **Events.** Server-side `support_call_offered / picked / outcome` are log lines (the taxonomy forbids a server emitter); the person's pick and the Book a time press are portal and phone events `support_call_picked {kind}` and `support_call_link_opened` (contract 2.89.0).
+7. **Contract.** API 1.365.0-mut1245, additive: three operator routes, one person route, `calls[]` on both thread views, `call` on a message, `callAllowance` and `callSlotSuggestions` on the operator thread, `callAllowance` in settings.
+
+**Consequences:** the calendar is not integrated: no sync, no cancellation from Google. Quotas follow the desk's data, so the numbers can be set from the contact log without a release.

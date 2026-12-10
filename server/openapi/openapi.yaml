@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.364.0-mut1642
+  version: 1.365.0-mut1245
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1226,6 +1226,7 @@ components:
                 - AI_AGREEMENT_REQUIRED
                 - PRODUCT_NEWS_SENT
                 - SUPPORT_OUTCOME_REQUIRED
+                - CALL_NOT_IN_PLAN
                 - NO_ADDRESS
                 - SETUP_LINK_UNUSABLE
                 - GONE_USE_PROJECTS
@@ -30155,6 +30156,8 @@ components:
               createdAt:
                 type: string
                 format: date-time
+              call:
+                $ref: "#/components/schemas/PersonSupportCall"
             required:
               - id
               - from
@@ -30162,6 +30165,11 @@ components:
               - fromTeam
               - body
               - createdAt
+        calls:
+          type: array
+          items:
+            $ref: "#/components/schemas/PersonSupportCall"
+          description: "MUT-1245: the calls offered on the thread, oldest first. Additive since 1.365.0-mut1245."
       required:
         - id
         - category
@@ -30172,6 +30180,7 @@ components:
         - unread
         - createdAt
         - messages
+        - calls
     SupportCategory:
       type: string
       enum:
@@ -30189,6 +30198,56 @@ components:
         - open
         - waiting_on_person
         - closed
+    PersonSupportCall:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          nullable: true
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - online
+            - callback
+        status:
+          $ref: "#/components/schemas/SupportCallStatus"
+        link:
+          type: string
+          nullable: true
+        slots:
+          type: array
+          items:
+            type: string
+            format: date-time
+        slotAt:
+          type: string
+          nullable: true
+          format: date-time
+        phone:
+          type: string
+          nullable: true
+      required:
+        - id
+        - messageId
+        - kind
+        - status
+        - link
+        - slots
+        - slotAt
+        - phone
+      description: "MUT-1245: the call this staff reply offers; the body already says it in words. Additive since 1.365.0-mut1245."
+    SupportCallStatus:
+      type: string
+      enum:
+        - offered
+        - booked
+        - held
+        - no_show
+        - cancelled
     CreateSupportThreadRequest:
       type: object
       properties:
@@ -30277,6 +30336,20 @@ components:
           description: Plain text; rendered as text everywhere, never as HTML.
       required:
         - body
+    PersonSupportCallPickRequest:
+      type: object
+      properties:
+        slotAt:
+          type: string
+          format: date-time
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: With its country code (E.164 after spaces and dashes are dropped); 422 otherwise.
+      required:
+        - slotAt
+        - phone
     PublicSupportResponse:
       type: object
       properties:
@@ -30334,10 +30407,14 @@ components:
           type: integer
         purged:
           type: integer
+        callReminders:
+          type: integer
+          description: "MUT-1245: booked calls reminded (30 minutes ahead) this run. Additive since 1.365.0-mut1245."
       required:
         - nudgedDueSoon
         - nudgedLate
         - purged
+        - callReminders
     SupportWeeklySummary:
       type: object
       properties:
@@ -30617,6 +30694,8 @@ components:
               createdAt:
                 type: string
                 format: date-time
+              call:
+                $ref: "#/components/schemas/OperatorSupportCall"
             required:
               - id
               - authorKind
@@ -30625,6 +30704,32 @@ components:
               - body
               - draftUsed
               - createdAt
+        calls:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorSupportCall"
+          description: "MUT-1245: the calls offered on the thread, oldest first. Additive since 1.365.0-mut1245."
+        callAllowance:
+          type: object
+          properties:
+            plan:
+              type: string
+            allowance:
+              type: integer
+              nullable: true
+            used:
+              type: integer
+          required:
+            - plan
+            - allowance
+            - used
+          description: "MUT-1245: the requester’s calls this calendar quarter (Asia/Jerusalem) against their plan’s (support settings); `allowance` null = by exception only."
+        callSlotSuggestions:
+          type: array
+          items:
+            type: string
+            format: date-time
+          description: "MUT-1245: the next Tuesday and Thursday times inside the desk’s hours, for a callback offer."
       required:
         - id
         - category
@@ -30646,6 +30751,78 @@ components:
         - context
         - account
         - messages
+        - calls
+        - callAllowance
+        - callSlotSuggestions
+    OperatorSupportCall:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          nullable: true
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/SupportCallKind"
+        status:
+          $ref: "#/components/schemas/SupportCallStatus"
+        link:
+          type: string
+          nullable: true
+        slots:
+          type: array
+          items:
+            type: string
+            format: date-time
+        slotAt:
+          type: string
+          nullable: true
+          format: date-time
+        pickedAt:
+          type: string
+          nullable: true
+          format: date-time
+        phone:
+          type: string
+          nullable: true
+        quoteMinor:
+          type: integer
+          nullable: true
+        quoteCurrency:
+          type: string
+          nullable: true
+        outcomeNote:
+          type: string
+          nullable: true
+        exception:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - messageId
+        - kind
+        - status
+        - link
+        - slots
+        - slotAt
+        - pickedAt
+        - phone
+        - quoteMinor
+        - quoteCurrency
+        - outcomeNote
+        - exception
+        - createdAt
+      description: "MUT-1245: the call this message offers (a reply; an on-site quote: a note)."
+    SupportCallKind:
+      type: string
+      enum:
+        - online
+        - callback
+        - onsite
     OperatorSupportMessageRequest:
       type: object
       properties:
@@ -30803,6 +30980,35 @@ components:
           type: integer
           minimum: 0
           maximum: 10000000
+        callAllowance:
+          type: object
+          properties:
+            starter:
+              type: integer
+              nullable: true
+              minimum: 0
+              maximum: 100
+            solo:
+              type: integer
+              nullable: true
+              minimum: 0
+              maximum: 100
+            business:
+              type: integer
+              nullable: true
+              minimum: 0
+              maximum: 100
+            firm:
+              type: integer
+              nullable: true
+              minimum: 0
+              maximum: 100
+          required:
+            - starter
+            - solo
+            - business
+            - firm
+          description: "MUT-1245 (ADR-498): calls (online, callback) a calendar quarter per plan; null = by exception only. Defaults starter 0, solo null, business 1, firm 4. Never a plan limit. Additive since 1.365.0-mut1245."
         updatedAt:
           type: string
           nullable: true
@@ -30817,6 +31023,7 @@ components:
         - retentionMonths
         - screenshotRetentionMonths
         - hourlyCostMinor
+        - callAllowance
         - updatedAt
     SupportSettingsRequest:
       type: object
@@ -30867,6 +31074,35 @@ components:
           type: integer
           minimum: 0
           maximum: 10000000
+        callAllowance:
+          type: object
+          properties:
+            starter:
+              type: integer
+              nullable: true
+              minimum: 0
+              maximum: 100
+            solo:
+              type: integer
+              nullable: true
+              minimum: 0
+              maximum: 100
+            business:
+              type: integer
+              nullable: true
+              minimum: 0
+              maximum: 100
+            firm:
+              type: integer
+              nullable: true
+              minimum: 0
+              maximum: 100
+          required:
+            - starter
+            - solo
+            - business
+            - firm
+          description: "MUT-1245: absent = unchanged."
       required:
         - timezone
         - workingDays
@@ -30939,6 +31175,93 @@ components:
         - sources
         - refused
         - locale
+    OperatorSupportCallOfferRequest:
+      oneOf:
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - callback
+            slots:
+              type: array
+              items:
+                type: string
+                format: date-time
+              minItems: 1
+              maxItems: 3
+              description: 1 to 3 distinct future times (in the next 60 days).
+            exception:
+              type: boolean
+              description: Offer past the plan’s calls a quarter (audited support.call.exception); never counted.
+          required:
+            - kind
+            - slots
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - online
+            link:
+              type: string
+              minLength: 1
+              maxLength: 500
+              description: https://calendar.app.google/…, https://calendar.google.com/… or https://meet.google.com/… only (422 otherwise).
+            exception:
+              type: boolean
+          required:
+            - kind
+            - link
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - onsite
+            quoteMinor:
+              type: integer
+              minimum: 0
+              maximum: 100000000
+              description: The quote in minor units (agorot, cents).
+            quoteCurrency:
+              type: string
+              enum:
+                - ILS
+                - USD
+                - EUR
+                - JOD
+            note:
+              type: string
+              nullable: true
+              maxLength: 500
+          required:
+            - kind
+            - quoteMinor
+            - quoteCurrency
+    OperatorSupportCallBookedRequest:
+      type: object
+      properties:
+        slotAt:
+          type: string
+          format: date-time
+      required:
+        - slotAt
+    OperatorSupportCallOutcomeRequest:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum:
+            - held
+            - no_show
+            - cancelled
+        note:
+          type: string
+          nullable: true
+          maxLength: 500
+      required:
+        - outcome
     SupportMetrics:
       type: object
       properties:
@@ -65217,6 +65540,65 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/support/threads/{id}/calls/{callId}/pick:
+    post:
+      tags:
+        - Support
+      summary: Pick a time for the call the team offered, and confirm my number (MUT-1245)
+      description: "For a callback offer: `slotAt` must be one of its times, still ahead (409 CONFLICT, details.reason call_not_offered, slot_not_offered or slot_passed otherwise). The pick is the booking; the team is told at once (the time only, never the number). `phone` with its country code (422 otherwise). Someone else’s thread or call answers 404. 404 while the support desk is off. Additive since 1.365.0-mut1245."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: callId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PersonSupportCallPickRequest"
+      responses:
+        "200":
+          description: The thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonSupportThread"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/support/public:
     post:
       tags:
@@ -65951,6 +66333,180 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "502":
           description: SUPPORT_DRAFT_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/threads/{id}/calls:
+    post:
+      tags:
+        - Operator
+      summary: "Offer the person a call: online, a callback, or an on-site quote (MUT-1245)"
+      description: "online: a Google appointment, Calendar or Meet link (422 for any other); callback: 1-3 distinct future times; both are a staff reply in the person’s language that names the link or the times, so every client and the reply mail show it. onsite: a quote (minor units and currency) and a line, kept as a staff note; the person never sees it. Online and callback count against the requester’s plan’s calls this quarter (support settings `callAllowance`): past it, 409 CALL_NOT_IN_PLAN with details { plan, allowance, used, reply } (a plain reply in the person’s language), unless `exception: true` (audited support.call.exception). Audited support.call.offer. No step-up (D3). Additive since 1.365.0-mut1245."
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSupportCallOfferRequest"
+      responses:
+        "201":
+          description: The thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSupportThread"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CALL_NOT_IN_PLAN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/calls/{callId}/booked:
+    post:
+      tags:
+        - Operator
+      summary: Record the time the person booked an online call (MUT-1245)
+      description: Online calls only (409 CONFLICT otherwise, and once the call is closed); again to correct it. `slotAt` ahead (422). The sweep reminds the owner 30 minutes before. Audited support.call.booked. Additive since 1.365.0-mut1245.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: callId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSupportCallBookedRequest"
+      responses:
+        "200":
+          description: The thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSupportThread"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/calls/{callId}/outcome:
+    post:
+      tags:
+        - Operator
+      summary: "Record how a call ended: held, no show or cancelled (MUT-1245)"
+      description: Closes the call and adds a staff note on the thread (the outcome and the line). 409 CONFLICT when it is already closed. A cancelled call no longer counts against the plan. Audited support.call.outcome. Additive since 1.365.0-mut1245.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: callId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSupportCallOutcomeRequest"
+      responses:
+        "200":
+          description: The thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSupportThread"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
           content:
             application/json:
               schema:

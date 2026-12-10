@@ -3475,6 +3475,39 @@
         "note": "הערה",
         "write": "כתיבה",
         "reply": "תשובה",
+        "call": {
+          "title": "שיחות",
+          "kindLabel": "סוג",
+          "kind": {
+            "callback": "חזרה טלפונית",
+            "online": "שיחה מקוונת",
+            "onsite": "הצעת מחיר לביקור"
+          },
+          "status": {
+            "offered": "הוצעה",
+            "booked": "נקבעה",
+            "held": "התקיימה",
+            "no_show": "לא הגיע",
+            "cancelled": "בוטלה"
+          },
+          "slot": "מועד {n}",
+          "link": "קישור לקביעה",
+          "quote": "הצעת מחיר",
+          "currency": "מטבע",
+          "note": "הערה",
+          "exception": "חריגה",
+          "exceptionTag": "חריגה",
+          "offer": "הצעה",
+          "addQuote": "הוספת הצעה",
+          "refused": "לא כלול במסלול.",
+          "sendRefusal": "שליחת תשובה",
+          "bookedFor": "נקבעה ל",
+          "recordBooked": "שמירה",
+          "outcome": "תוצאה",
+          "recordOutcome": "שמירה",
+          "allowance": "{plan} · {allowance} ברבעון · נוצלו {used}",
+          "allowanceNone": "{plan} · בחריגה בלבד · נוצלו {used}"
+        },
         "savedReplies": "תשובות שמורות",
         "message": "ההודעה",
         "send": "שליחה",
@@ -3526,6 +3559,8 @@
             "full_name": "שם מלא"
           },
           "cost": "עלות לשעה (₪)",
+          "calls": "שיחות ברבעון",
+          "callsException": "בחריגה בלבד",
           "save": "שמירה",
           "saved": "נשמר"
         },
@@ -7315,6 +7350,18 @@
         "reply": "תשובה",
         "askAgain": "לשאול שוב",
         "you": "את/ה"
+      },
+      "call": {
+        "line": "שיחה · {when}",
+        "book": "קבעו מועד",
+        "pick": "בחרו מועד",
+        "phone": "מספר טלפון",
+        "confirm": "אישור",
+        "err": {
+          "phone": "הזינו את המספר עם קידומת מדינה",
+          "slot": "המועד הזה כבר אינו זמין",
+          "send": "השליחה נכשלה. נסו שוב."
+        }
       },
       "system": {
         "attachmentDropped": "קבצים מצורפים לא נשמרים."
