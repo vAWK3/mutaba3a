@@ -3697,10 +3697,12 @@
         },
         "count": {
           "one": "מסמך אחד",
+          "two": "שני מסמכים",
           "other": "{count} מסמכים"
         },
         "countAll": {
           "one": "מסמך אחד · {income} הכנסות · {expenses} הוצאות",
+          "two": "שני מסמכים · {income} הכנסות · {expenses} הוצאות",
           "other": "{count} מסמכים · {income} הכנסות · {expenses} הוצאות"
         },
         "empty": "אין מסמכים בתקופה הזו.",
