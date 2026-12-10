@@ -6183,3 +6183,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `src/hosted/pages/__tests__/ExpensesList.test.tsx` (business lists with `receipt=with` and the row comes last; personal plain; the drawer from the URL with currency tabs and %, Needs a receipt unwaives; empty hides). `Statements.test.tsx` (No receipt for this month + Undo; none read only). `DocumentsDue.test.tsx` (To attach: Attach invoice, ways on the list and the empty state; the No document chip and Needs a document). `incomeViews.test.ts` (To attach chip).
 - `server/src/__tests__/routes-document-first.test.ts` D1: `GET /v1/expenses?receipt=with` (only receipted rows; 422 on another value).
 - Not covered: the Without document drawer's Attach invoice and Needs a document in a page test (the routes have their own server tests); the 500-id chunking of a big month's Undo.
+
+## Bulk send (MUT-1636 part 1)
+- `routes-issuing-states.test.ts`: dry run (toSend, each skip reason, alreadySent, nothing written); send, skip, replay with the same key, send again with a new one; the hourly allowance cutting a batch (dry run `rateLimited`, `RATE_LIMITED` skips, `retryAt`); filter over 50 is 422 TOO_MANY, more than 50 ids refused, key required unless dry, flag off is 404.

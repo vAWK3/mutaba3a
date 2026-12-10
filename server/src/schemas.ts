@@ -7787,6 +7787,47 @@ export const SentIssuedDocumentSchema = z
     linkExpiresAt: z.string().datetime(),
   })
   .openapi('SentIssuedDocument');
+/** MUT-1636: the list's filter, as a bulk send or a zip takes it in place of ids (the request MUT-1640 will take too). */
+export const IssuedSelectionFilterSchema = z
+  .object({
+    state: z.enum(ISSUED_STATE_FILTERS).optional(),
+    notSent: z.boolean().optional(),
+    q: z.string().trim().min(1).max(100).optional(),
+    from: IsoDateSchema.optional(),
+    to: IsoDateSchema.optional(),
+    docType: IssuedDocTypeSchema.optional(),
+    customerId: uuid.optional(),
+    currency: CurrencySchema.optional(),
+  })
+  .strict()
+  .openapi('IssuedSelectionFilter');
+export const SEND_BATCH_MAX_DOCUMENTS = 50;
+export const SendBatchRequestSchema = z
+  .object({
+    ids: z.array(uuid).min(1).max(SEND_BATCH_MAX_DOCUMENTS).optional(),
+    filter: IssuedSelectionFilterSchema.optional(),
+    dryRun: z.boolean().optional().openapi({ description: 'Sends and writes nothing; answers what a send would do.' }),
+  })
+  .refine((b) => (b.ids ? 1 : 0) + (b.filter ? 1 : 0) === 1, { message: 'Give ids or a filter, not both' })
+  .openapi('SendBatchRequest', { description: 'MUT-1636 (flag DOCUMENT_SEND): up to 50 documents by id, or by the list\'s filter (more than 50 matches is 422 TOO_MANY). Each goes by email to the customer\'s address on record.' });
+const BatchSkipReasonSchema = z.enum(['NO_EMAIL', 'NO_CONSENT', 'CANCELLED', 'NOT_FOUND', 'RATE_LIMITED', 'FAILED']);
+const BatchSkipSchema = z.object({ id: uuid, reason: BatchSkipReasonSchema });
+export const SendBatchDryRunSchema = z
+  .object({
+    toSend: z.number().int(),
+    skipped: z.array(BatchSkipSchema),
+    alreadySent: z.array(z.object({ id: uuid, docType: IssuedDocTypeSchema, number: z.number().int(), to: z.string(), at: z.string().datetime() })).openapi({ description: 'Of the documents that would go out: those sent before, with the latest send\'s address and time.' }),
+    capped: z.boolean().openapi({ description: 'A filter matched more than 50; only the first 50 are counted.' }),
+    rateLimited: z.object({ now: z.number().int(), retryAt: z.string().datetime() }).nullable().openapi({ description: 'How many can go now, and when the rest can, when the hourly allowance (60) will not cover them all.' }),
+  })
+  .openapi('SendBatchDryRun');
+export const SendBatchResultSchema = z
+  .object({
+    sent: z.array(z.object({ id: uuid, copyIndex: z.number().int(), channel: z.literal('EMAIL'), to: z.string() })),
+    skipped: z.array(BatchSkipSchema),
+    retryAt: z.string().datetime().nullable().optional().openapi({ description: 'When the documents skipped as RATE_LIMITED can go.' }),
+  })
+  .openapi('SendBatchResult');
 export const IssuingGapsSchema = z
   .object({ types: z.array(z.object({ docType: IssuedDocTypeSchema, start: z.number().int(), last: z.number().int(), missing: z.array(z.number().int()) })) })
   .openapi('IssuingGaps');

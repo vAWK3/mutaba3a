@@ -5,7 +5,7 @@ import type { SmsTransport } from '../sms/ports.js';
 import { giftDetail, nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { resetsOn, usageMonthOf } from '../usage/month.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
-import type { Context } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createHash } from 'node:crypto';
 import { parseAmount, todayFor, validationError } from '../agreements/compose.js';
@@ -25,6 +25,7 @@ import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
 import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { deriveStates } from '../issuing/derive-states.js';
+import { classifyBatch, inPool, SEND_BATCH_CONCURRENCY, SEND_BATCH_MAX, type BatchSkip } from '../issuing/send-batch.js';
 import { recordSendCopy, sendConsentKey, sendIssuedDocument, type SendActionContext } from '../issuing/send-action.js';
 import { checkDocumentLink, documentLinkPath } from '../issuing/send.js';
 import type { Mailer } from '../email/ports.js';
@@ -46,6 +47,9 @@ import {
   ErrorEnvelopeSchema,
   IssueDocumentRequestSchema,
   IssuedCopyRequestSchema,
+  SendBatchDryRunSchema,
+  SendBatchRequestSchema,
+  SendBatchResultSchema,
   SendIssuedDocumentRequestSchema,
   SentIssuedDocumentSchema,
   IssuedDocTypeParamSchema,
@@ -1607,6 +1611,94 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           if (err instanceof ApiError && err.code === 'RATE_LIMITED') c.header('Retry-After', String((err.details as { retryAfterSeconds: number }).retryAfterSeconds));
           throw err;
         }
+      },
+    );
+
+    // MUT-1636: send many documents, each through the one send action. A dry run writes nothing and needs no key.
+    const sendBatchKey = idempotent(store, 'issued_document.send_batch');
+    const unlessDryRun: MiddlewareHandler<AppEnv> = async (c, next) => {
+      const raw = (await c.req.raw.clone().json().catch(() => null)) as { dryRun?: unknown } | null;
+      return raw?.dryRun === true ? next() : sendBatchKey(c, next);
+    };
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: '/v1/issued-documents/send-batch',
+        tags: ['Issuing'],
+        summary: 'Send up to 50 issued documents by email, one email each',
+        description:
+          'MUT-1636 (flag DOCUMENT_SEND). `ids` (1 to 50) or `filter` (the list\'s: state, notSent, q, from, to; more than 50 matches is 422 TOO_MANY {count, max}). Each document goes through the one send action to the customer\'s email on record, never an address from the request, and bulk never records consent. Skipped, never an error: NO_EMAIL, NO_CONSENT, CANCELLED, NOT_FOUND, RATE_LIMITED (the 60 an hour ran out: it sends what fits; `retryAt`) and FAILED. Documents sent before are sent again. `dryRun: true` sends and writes nothing, needs no Idempotency-Key and answers `{toSend, skipped, alreadySent, capped, rateLimited}`. Otherwise the Idempotency-Key is required, and a replay sends nothing new (each document\'s own key derives from it). Owners and bookkeepers who may issue; accountants get 403. Since 1.365.0-mut1636.',
+        security: PERSON_OR_MALAFAT,
+        middleware: [requireScope('issuing:write'), unlessDryRun] as const,
+        request: { headers: IdempotencyHeaderSchema.partial(), body: jsonBody(SendBatchRequestSchema) },
+        responses: {
+          200: json('The result, or the dry run\'s plan', z.union([SendBatchResultSchema, SendBatchDryRunSchema])),
+          ...notFoundResponse,
+          ...validationResponse,
+          503: { description: 'MAILER_NOT_CONFIGURED, or the signing outage as on the copy route', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+          ...errorResponses,
+        },
+      }),
+      async (c) => {
+        const organization = await issuingProfile(c, 'issue');
+        if (!send?.enabled) throw new ApiError('NOT_FOUND', 'Not found');
+        const { user } = sessionAuth(c);
+        const body = c.req.valid('json');
+        const now = c.get('now')();
+        const today = todayFor(organization, now);
+        let ids: string[];
+        let capped = false;
+        if (body.ids) {
+          ids = [...new Set(body.ids)];
+        } else {
+          const f = body.filter!;
+          const status = f.state || f.notSent ? { today, ...(f.state ? { state: f.state } : {}), ...(f.notSent ? { notSent: true } : {}) } : null;
+          const filter: IssuedDocumentFilter = { ...listFilterOf({ ...f, notSent: undefined } as z.infer<typeof IssuedDocumentCountsQuerySchema>), ...(status ? { status } : {}), sort: 'date_desc' };
+          const page = await store.issuing.list(organization.id, filter, { limit: SEND_BATCH_MAX + 1, cursor: null });
+          capped = page.items.length > SEND_BATCH_MAX;
+          if (capped && body.dryRun !== true) {
+            const counts = await store.issuing.counts(organization.id, listFilterOf(f as z.infer<typeof IssuedDocumentCountsQuerySchema>), { today, notSent: f.notSent === true, withNotSent: true });
+            throw new ApiError('TOO_MANY', 'Too many documents for one send', { count: counts[f.state ?? 'all'], max: SEND_BATCH_MAX });
+          }
+          ids = page.items.slice(0, SEND_BATCH_MAX).map((d) => d.id);
+        }
+        const requested = await Promise.all(ids.map(async (id) => ({ id, doc: await store.issuing.getById(organization.id, id) })));
+        const plan = await classifyBatch(store, organization, requested, today);
+        if (body.dryRun === true) {
+          const room = await send.limiter.peek?.(`document-send:${organization.id}`, now);
+          const rateLimited = room && room.remaining < plan.sendable.length ? { now: room.remaining, retryAt: new Date(now.getTime() + room.retryAfterSeconds * 1000).toISOString() } : null;
+          return c.json({ toSend: plan.sendable.length, skipped: plan.skipped, alreadySent: plan.alreadySent, capped, rateLimited }, 200);
+        }
+        if (!send.linkOrigin) throw new ApiError('MAILER_NOT_CONFIGURED', 'Sending documents is not configured on this server');
+        if (plan.sendable.length > 0) signer();
+        const key = c.req.valid('header')['idempotency-key']!;
+        const keyOf = (id: string) => `batch:${createHash('sha256').update(key).digest('hex').slice(0, 24)}:${id}`;
+        const ctx = sendContext(c, organization, send);
+        const sent: Array<{ id: string; copyIndex: number; channel: 'EMAIL'; to: string }> = [];
+        const skipped: BatchSkip[] = [...plan.skipped];
+        let retryAt: string | null = null;
+        await inPool(plan.sendable, SEND_BATCH_CONCURRENCY, async ({ doc, to }) => {
+          if (retryAt) {
+            skipped.push({ id: doc.id, reason: 'RATE_LIMITED' });
+            return;
+          }
+          try {
+            const result = await sendIssuedDocument(ctx, { organization, userId: user.id, doc, body: { channel: 'EMAIL', to }, idempotencyKey: keyOf(doc.id), now });
+            sent.push({ id: doc.id, copyIndex: result.copyIndex, channel: 'EMAIL', to: result.to });
+          } catch (err) {
+            const code = err instanceof ApiError ? err.code : null;
+            if (code === 'RATE_LIMITED') {
+              retryAt = (err as ApiError & { details: { retryAt: string } }).details.retryAt;
+              skipped.push({ id: doc.id, reason: 'RATE_LIMITED' });
+            } else if (code === 'DIGITAL_CONSENT_REQUIRED') skipped.push({ id: doc.id, reason: 'NO_CONSENT' });
+            else if (code === 'NOT_FOUND') skipped.push({ id: doc.id, reason: 'NOT_FOUND' });
+            else skipped.push({ id: doc.id, reason: 'FAILED' });
+          }
+        });
+        sent.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+        skipped.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+        if (sent.length > 0) await audit(c, 'issued_document.batch_sent', 'issued_document', sent[0]!.id, { count: sent.length, skipped: skipped.length });
+        return c.json({ sent, skipped, retryAt }, 200);
       },
     );
 

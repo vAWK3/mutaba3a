@@ -17,6 +17,8 @@ export interface RateLimitDecision {
 
 export interface RateLimiter {
   check(key: string, now: Date): Promise<RateLimitDecision>;
+  /** MUT-1636: the room left in the window, without using any (a dry run's "how many can go now"). */
+  peek?(key: string, now: Date): Promise<RateLimitDecision>;
 }
 
 export class SlidingWindowRateLimiter implements RateLimiter {
@@ -45,6 +47,13 @@ export class SlidingWindowRateLimiter implements RateLimiter {
     stamps.push(t);
     this.windows.set(key, stamps);
     return { allowed: true, limit: this.limit, remaining: this.limit - stamps.length, retryAfterSeconds: 0 };
+  }
+
+  async peek(key: string, now: Date): Promise<RateLimitDecision> {
+    const t = now.getTime();
+    const stamps = (this.windows.get(key) ?? []).filter((s) => s > t - this.windowMs);
+    const remaining = Math.max(0, this.limit - stamps.length);
+    return { allowed: remaining > 0, limit: this.limit, remaining, retryAfterSeconds: stamps.length ? Math.max(1, Math.ceil((stamps[0]! + this.windowMs - t) / 1000)) : 0 };
   }
 
   /** Drops windows with no recent activity; call periodically from the server loop. */
