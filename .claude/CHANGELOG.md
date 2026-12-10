@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Records export reads one consistent snapshot (MUT-908, epic MUT-1372)
+**Why:** the export paged through the data across separate reads, so a write between pages could give a file that mixes two moments.
+- Store: `RecordsExportRepository.snapshot()` (ports). Prisma opens a read-only REPEATABLE READ transaction pinned with `SELECT 1`, 10-minute timeout, at most 2 open per instance (others wait); memory returns itself. `profileExportPages` reads every page from it and closes it in `finally`. `store-guard` lists `snapshot` as sessionOnly. No API contract change.
+- Tests: `store-prisma-records-export-snapshot.test.ts` (test:db: a write between pages is not seen; the slot is released), plus the parity, records-file and routes-records-export tests.
 ## 2026-12-10 — A bad timezone is refused at organization creation; reconcile isolates failures per organization (MUT-813, TD-091, epic MUT-1372)
 **Why:** `CreateOrganizationRequest.timezone` was any non-empty string, and one organization with an invalid zone made `reconcileAll` throw, stopping installments and retainer charges for every organization after it.
 - `schemas.ts`: the request's timezone takes the same `isValidTimezone` refine as the other timezone fields (422). `scripts/reconcile.ts`: each organization runs in its own try/catch; a failure becomes a line with `error`, the rest still run, and the CLI logs it and exits 1.

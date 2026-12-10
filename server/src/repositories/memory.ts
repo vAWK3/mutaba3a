@@ -7669,6 +7669,8 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   readonly recordsExport: RecordsExportRepository = {
+    // MUT-908: one process, one writer per profile (local mode); the live maps are the snapshot.
+    snapshot: async () => ({ pages: this.recordsExport, close: async () => {} }),
     profilePage: async (organizationId, field, afterKey, limit) => {
       const map = this.exportMaps()[field] as Map<string, unknown>;
       const owned = field === 'counters'

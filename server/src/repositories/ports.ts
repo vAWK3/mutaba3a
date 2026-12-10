@@ -7211,6 +7211,17 @@ export interface RecordsExportRepository {
   inboxPage(userId: string, afterKey: string | null, limit: number): Promise<ExportPage<InboxEntryRecord>>;
   /** A READY, undeleted receipt of this profile, with its scan state (MUT-56: only a CLEAN one leaves): the only files the export hands out bytes for. */
   findExportableReceipt(organizationId: string, id: string): Promise<{ storageKey: string; mimeType: string; sizeBytes: number; objectGeneration?: string | null; scanStatus?: ScanStatus } | null>;
+  /**
+   * MUT-908: the pages of one export, read from one consistent snapshot (Postgres: a read-only REPEATABLE READ
+   * transaction held until `close`), so a payment recorded mid-export never lands without its allocations. One pooled
+   * connection per open snapshot; `close` must run when the export ends, however it ends.
+   */
+  snapshot(): Promise<RecordsExportSnapshot>;
+}
+
+export interface RecordsExportSnapshot {
+  pages: Pick<RecordsExportRepository, 'profilePage' | 'inboxPage'>;
+  close(): Promise<void>;
 }
 
 // ---- MUT-66: the unsorted inbox ---------------------------------------------
