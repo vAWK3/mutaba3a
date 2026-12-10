@@ -13,8 +13,8 @@ const USAGE = [
   '  archive --organization-id <uuid> --reference <support ticket> --out <file.zip> [--lang ar|en]',
   '          the former owner\'s archive: signed originals, signed copies of the rest, the uniform file; logged with --reference',
   '  erase   --organization-id <uuid> --reference <support ticket>',
-  '          an erasure request: deletes everything kept, only after the archive (which says to keep it 7 years) was exported',
-  '  sweep   [--dry-run]   delete each document whose 7 years from its own date have passed (the hourly purge does the same)',
+  '          an erasure request: deletes everything kept, only after the archive (which says to keep it 7 full tax years) was exported',
+  '  sweep   [--dry-run]   delete each document whose 7 full tax years after its year have passed (the hourly purge does the same)',
   '--org is short for --organization-id.',
   'MUTABA3A_ADMIN_TOKEN is read from the environment.',
 ].join('\n');

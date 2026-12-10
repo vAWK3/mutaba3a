@@ -22,7 +22,7 @@ async function closedIssuer(h: AccountantHarness) {
     expect(res.status, await res.clone().text()).toBe(201);
     return read(res);
   };
-  const invoice = await issue({ docType: 'TAX_INVOICE', documentDate: '2026-11-02', customerId: customer.id, lines: [line('Design')] });
+  const invoice = await issue({ docType: 'TAX_INVOICE', documentDate: '2025-11-02', customerId: customer.id, lines: [line('Design')] });
   const receipt = await issue({ docType: 'RECEIPT', documentDate: '2026-11-04', payment: { method: 'CASH', receivedOn: '2026-11-04' }, lines: [line('Payment')] });
   // The invoice went out (its signed original is kept); the receipt was never produced.
   const produced = await h.app.request(`/v1/issued-documents/${invoice.id}/pdf`, json({ channel: 'DOWNLOAD' }, { ...on, ...idem() }));
@@ -45,7 +45,7 @@ describe('closed profiles’ issued documents (MUT-644)', () => {
     const { profileId } = await closedIssuer(h);
     expect((await h.app.request('/admin/v1/issuing/retained')).status).toBe(401);
     const byName = await read(await h.app.request('/admin/v1/issuing/retained?query=kept%20studio', { headers: ADMIN }));
-    expect(byName.data).toEqual([{ organizationId: profileId, legalName: 'Kept Studio Ltd.', vatId: '516161619', documents: 2, cancellations: 0, oldestDocumentDate: '2026-11-02', newestDocumentDate: '2026-11-04', nextSweepOn: '2033-11-03', retainedUntil: '2033-11-05' }]);
+    expect(byName.data).toEqual([{ organizationId: profileId, legalName: 'Kept Studio Ltd.', vatId: '516161619', documents: 2, cancellations: 0, oldestDocumentDate: '2025-11-02', newestDocumentDate: '2026-11-04', nextSweepOn: '2033-01-01', retainedUntil: '2034-01-01' }]);
     const byVat = await read(await h.app.request('/admin/v1/issuing/retained?query=5161', { headers: ADMIN }));
     expect(byVat.data.map((p: { organizationId: string }) => p.organizationId)).toEqual([profileId]);
   });
@@ -59,20 +59,20 @@ describe('closed profiles’ issued documents (MUT-644)', () => {
     expect(res.headers.get('x-archive-documents')).toBe('2');
     const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
     const names = Object.keys(files).sort();
-    expect(names).toEqual(['README.txt', `copies/400-${receipt.number}.pdf`, `originals/305-${invoice.number}.pdf`, 'uniform-file/OPENFRMT-516161619-2026-11-02_2026-11-04.zip']);
+    expect(names).toEqual(['README.txt', `copies/400-${receipt.number}.pdf`, `originals/305-${invoice.number}.pdf`, 'uniform-file/OPENFRMT-516161619-2025-11-02_2026-11-04.zip']);
     expect(files[`originals/305-${invoice.number}.pdf`]).toEqual(sent);
     expect(strFromU8(files[`copies/400-${receipt.number}.pdf`]!.slice(0, 5))).toBe('%PDF-');
-    const uniform = unzipSync(files['uniform-file/OPENFRMT-516161619-2026-11-02_2026-11-04.zip']!);
+    const uniform = unzipSync(files['uniform-file/OPENFRMT-516161619-2025-11-02_2026-11-04.zip']!);
     expect(Object.keys(uniform).some((k) => k.endsWith('/INI.TXT'))).toBe(true);
     const readme = strFromU8(files['README.txt']!);
-    expect(readme).toContain('the first from 2033-11-03, the last from 2033-11-05');
+    expect(readme).toContain('the first from 2033-01-01, the last from 2034-01-01');
     // D7: the 7-year keep notice, in English, Arabic and Hebrew; its version is logged with the export.
-    expect(readme).toContain('KEEP THIS ARCHIVE FOR 7 YEARS');
-    expect(readme).toContain('احتفظ بهذا الأرشيف 7 سنوات');
-    expect(readme).toContain('שמרו את הארכיון הזה 7 שנים');
+    expect(readme).toContain('KEEP THIS ARCHIVE FOR 7 FULL TAX YEARS');
+    expect(readme).toContain('احتفظ بهذا الأرشيف 7 سنوات ضريبية كاملة');
+    expect(readme).toContain('שמרו את הארכיון הזה 7 שנות מס מלאות');
 
     const events = await h.store.issuingRetention.events(profileId);
-    expect(events).toMatchObject([{ action: 'ARCHIVE_EXPORTED', metadata: { reference: 'SUP-1042', documents: 2, originals: 1, copies: 1, noticeVersion: 1 } }]);
+    expect(events).toMatchObject([{ action: 'ARCHIVE_EXPORTED', metadata: { reference: 'SUP-1042', documents: 2, originals: 1, copies: 1, noticeVersion: 2 } }]);
   });
 
   it('refuses a live profile (its owners download their own), an unknown id and a missing reference', async () => {
@@ -88,24 +88,24 @@ describe('closed profiles’ issued documents (MUT-644)', () => {
     expect((await h.app.request(`/admin/v1/issuing/retained/${live}/archive`, json({ reference: 'x' }))).status).toBe(401);
   });
 
-  it('the sweep: each document goes 7 years after its own date; the operator can dry-run it', async () => {
+  it('the sweep: each document goes after 7 full tax years; the operator can dry-run it', async () => {
     const h = accountantHarness();
     const { profileId, invoice, receipt } = await closedIssuer(h);
     const sweep = async (dryRun: boolean) => read(await h.app.request('/admin/v1/issuing/retention/sweep', json({ dryRun }, ADMIN)));
-    h.setNow(new Date('2033-11-02T23:00:00Z'));
+    h.setNow(new Date('2032-12-31T23:00:00Z'));
     expect(await sweep(false)).toMatchObject({ due: 0, swept: 0, documentsDeleted: 0 });
-    h.setNow(new Date('2033-11-03T00:00:00Z'));
+    h.setNow(new Date('2033-01-01T00:00:00Z'));
     const dry = await sweep(true);
-    expect(dry).toMatchObject({ dryRun: true, due: 1, swept: 1, documentsDeleted: 0, rows: [{ organizationId: profileId, outcome: 'would-sweep', documents: 2, deleted: null, nextSweepOn: '2033-11-03', retainedUntil: '2033-11-05' }] });
+    expect(dry).toMatchObject({ dryRun: true, due: 1, swept: 1, documentsDeleted: 0, rows: [{ organizationId: profileId, outcome: 'would-sweep', documents: 2, deleted: null, nextSweepOn: '2033-01-01', retainedUntil: '2034-01-01' }] });
     expect(await h.store.issuing.getById(profileId, invoice.id)).not.toBeNull();
     // The invoice's day: it goes alone.
     expect(await sweep(false)).toMatchObject({ dryRun: false, swept: 1, documentsDeleted: 1, failed: 0, rows: [{ outcome: 'swept', deleted: 1, remaining: 1 }] });
     expect(await h.store.issuing.getById(profileId, invoice.id)).toBeNull();
     expect(await h.store.issuing.getById(profileId, receipt.id)).not.toBeNull();
     const listed = await read(await h.app.request('/admin/v1/issuing/retained?query=kept%20studio', { headers: ADMIN }));
-    expect(listed.data).toMatchObject([{ documents: 1, oldestDocumentDate: '2026-11-04', nextSweepOn: '2033-11-05' }]);
+    expect(listed.data).toMatchObject([{ documents: 1, oldestDocumentDate: '2026-11-04', nextSweepOn: '2034-01-01' }]);
     // The receipt's day: it goes, and the business details with it.
-    h.setNow(new Date('2033-11-05T00:00:00Z'));
+    h.setNow(new Date('2034-01-01T00:00:00Z'));
     expect(await sweep(false)).toMatchObject({ swept: 1, documentsDeleted: 1, rows: [{ deleted: 1, remaining: 0 }] });
     expect(await h.store.issuing.getById(profileId, receipt.id)).toBeNull();
     expect(await h.store.issuing.getIssuer(profileId)).toBeNull();

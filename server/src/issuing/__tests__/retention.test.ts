@@ -12,18 +12,18 @@ import {
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const addDays = (iso: string, n: number) => new Date(day(iso).getTime() + n * 86_400_000).toISOString().slice(0, 10);
 
-describe('MUT-644 retention (ADR-277 D1, as amended 2026-11-25)', () => {
-  it('keeps each document 7 years from its own date: due the day after its 7th anniversary', () => {
+describe('MUT-1450 retention (7 full tax years after the end of the year issued)', () => {
+  it('keeps each document through 31 December of its year + 7: due from 1 January of year + 8', () => {
     expect(ISSUING_RETENTION_YEARS).toBe(7);
-    expect(retainedUntil('2026-11-22')).toBe('2033-11-23');
+    // The ticket's pair: early and late in 2026 are both kept until 2033-12-31.
+    expect(retainedUntil('2026-01-05')).toBe('2034-01-01');
     expect(retainedUntil('2026-12-31')).toBe('2034-01-01');
-    expect(retainedUntil('2026-01-01')).toBe('2033-01-02');
-    // 29 February: the anniversary is 28 February in a common year (as Postgres adds years), so due 1 March.
-    expect(retainedUntil('2028-02-29')).toBe('2035-03-01');
+    expect(retainedUntil('2026-01-01')).toBe('2034-01-01');
+    expect(retainedUntil('2026-11-22')).toBe('2034-01-01');
+    expect(retainedUntil('2028-02-29')).toBe('2036-01-01');
   });
 
   it('a document is due when its date is before the cutoff, exactly when today (UTC) has reached its retainedUntil', () => {
-    // Every day over 9 years, leap days included: the cutoff and retainedUntil never disagree.
     for (let i = 0; i < 9 * 366; i++) {
       const date = addDays('2027-01-01', i);
       const ends = retainedUntil(date);
@@ -33,13 +33,13 @@ describe('MUT-644 retention (ADR-277 D1, as amended 2026-11-25)', () => {
   });
 
   it('the cutoff reads the UTC day, so it is never early in Israel', () => {
-    // 22:30 UTC on 22 Nov 2033 is already 23 Nov in Israel; the UTC day is still the 22nd, so a document of
-    // 22 Nov 2026 is still kept; it goes at 00:00 UTC (02:00 in Israel), never before its day there.
-    expect(sweepCutoff(new Date('2033-11-22T22:30:00Z'))).toBe('2026-11-22');
-    expect('2026-11-22' < sweepCutoff(new Date('2033-11-22T22:30:00Z'))).toBe(false);
-    expect('2026-11-22' < sweepCutoff(new Date('2033-11-23T00:00:00Z'))).toBe(true);
-    // 29 February today (UTC): seven years back has no 29 February, so the cutoff rolls to 1 March.
-    expect(sweepCutoff(new Date('2036-02-29T12:00:00Z'))).toBe('2029-03-01');
+    // 22:30 UTC on 31 Dec 2033 is already 1 Jan 2034 in Israel; the UTC day is still 2033, so 2026 documents are kept.
+    expect(sweepCutoff(new Date('2033-12-31T22:30:00Z'))).toBe('2026-01-01');
+    expect('2026-12-31' < sweepCutoff(new Date('2033-12-31T22:30:00Z'))).toBe(false);
+    expect('2026-01-05' < sweepCutoff(new Date('2033-12-31T23:59:59Z'))).toBe(false);
+    expect('2026-01-05' < sweepCutoff(new Date('2034-01-01T00:00:00Z'))).toBe(true);
+    expect('2026-12-31' < sweepCutoff(new Date('2034-01-01T00:00:00Z'))).toBe(true);
+    expect(sweepCutoff(new Date('2036-02-29T12:00:00Z'))).toBe('2029-01-01');
   });
 
   it('dates a cancellation in Israel, and a cancelled document counts from the later of the two', () => {
