@@ -20,16 +20,16 @@ export interface ChequeField<T> {
 }
 
 export interface ChequeFields {
-  number?: ChequeField<string>;
-  bankCode?: ChequeField<string>;
-  branch?: ChequeField<string>;
-  account?: ChequeField<string>;
+  number?: ChequeField<string> | undefined;
+  bankCode?: ChequeField<string> | undefined;
+  branch?: ChequeField<string> | undefined;
+  account?: ChequeField<string> | undefined;
   /** Minor units of `currency`, a decimal string. */
-  amountMinor?: ChequeField<string>;
-  currency?: ChequeField<string>;
-  date?: ChequeField<string>;
-  payeeName?: ChequeField<string>;
-  drawerName?: ChequeField<string>;
+  amountMinor?: ChequeField<string> | undefined;
+  currency?: ChequeField<string> | undefined;
+  date?: ChequeField<string> | undefined;
+  payeeName?: ChequeField<string> | undefined;
+  drawerName?: ChequeField<string> | undefined;
 }
 
 export type ChequeFieldName = keyof ChequeFields;

@@ -259,6 +259,8 @@ export const ERROR_CODES = {
   SIGNING_UNAVAILABLE: 503,
   /** MUT-1244: the AI model failed to write a support draft (timeout, quota, outage); nothing was written to the thread. */
   SUPPORT_DRAFT_UNAVAILABLE: 502,
+  /** MUT-1478: the cheque reader (the OCR service) timed out or did not answer; nothing was kept and the fields can be typed. */
+  CHEQUE_READ_UNAVAILABLE: 504,
   /** MUT-293: the calling phone build is below the configured floor for its platform; details carry { platform, minimumBuild }. */
   APP_UPDATE_REQUIRED: 426,
   /** MUT-551 (release gate RF-2): MAINTENANCE_MODE is on; every phone request (X-App-Platform) answers this until it's off. */
