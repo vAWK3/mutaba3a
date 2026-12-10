@@ -453,6 +453,12 @@ const envSchema = z.object({
    */
   BUSINESS_DETAILS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1443 (epic MUT-1401, ADR-490): cheques received and paid with (`/v1/cheques*`, `/v1/cheque-bundles`, the `cheque`
+   * field on money writes and the issue request's payment line, `cheques` in /v1/me features). Off (the default): the
+   * routes answer 404 before authentication and the `cheque` field is refused (422 FEATURE_OFF).
+   */
+  CHEQUES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1244 (ADR-471): AI drafts of support replies for staff (POST /v1/operator/support/threads/{id}/draft). Off (the
    * default) = 404. On, it calls Claude through the receipt reader's provider settings (RECEIPT_AI_PROVIDER with
    * RECEIPT_AI_ANTHROPIC_API_KEY, or VERTEX_PROJECT), independent of RECEIPT_AI itself.

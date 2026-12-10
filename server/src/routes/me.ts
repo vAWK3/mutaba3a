@@ -70,7 +70,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('reviewInbox'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('reviewInbox'), c.get('cheques'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -204,6 +204,8 @@ export async function buildMe(
   businessDetailsOn = false,
   /** MUT-1489 (REVIEW_INBOX): `review_inbox` in features, so the clients read To review's list and count. */
   reviewInboxOn = false,
+  /** MUT-1443 (CHEQUES, ADR-490): `cheques` in features. */
+  chequesOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -300,6 +302,8 @@ export async function buildMe(
   if (businessDetailsOn && !features.includes('business_details')) features.push('business_details');
   // MUT-1489: To review, one list and one count over every intake source.
   if (reviewInboxOn && !features.includes('review_inbox')) features.push('review_inbox');
+  // MUT-1443 (ADR-490): cheques received and paid with, for everyone at once.
+  if (chequesOn && !features.includes('cheques')) features.push('cheques');
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;

@@ -5002,8 +5002,10 @@ model Cheque {
   account         String          @db.VarChar(20)
   amountMinor     BigInt
   currency        String          @db.VarChar(3)
-  /// The date written on the cheque; post-dated when after the day it was handed over.
+  /// The date written on the cheque; post-dated when after `handedOn`.
   maturityOn      String          @db.VarChar(10)
+  /// The day it was handed over or paid with: its payment's date.
+  handedOn        String          @db.VarChar(10)
   drawerName      String?         @db.VarChar(80)
   payeeName       String?         @db.VarChar(80)
   state           ChequeState

@@ -18,6 +18,7 @@ CREATE TABLE "cheques" (
     "amountMinor" BIGINT NOT NULL,
     "currency" VARCHAR(3) NOT NULL,
     "maturityOn" VARCHAR(10) NOT NULL,
+    "handedOn" VARCHAR(10) NOT NULL,
     "drawerName" VARCHAR(80),
     "payeeName" VARCHAR(80),
     "state" "ChequeState" NOT NULL,

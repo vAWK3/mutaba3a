@@ -27,6 +27,7 @@ import { projectRoutes } from './projects.js';
 import { receivableRoutes } from './receivables.js';
 import { summaryRoutes } from './summaries.js';
 import { paymentAccountRoutes } from './payment-accounts.js';
+import { chequeRoutes } from './cheques.js';
 import { vendorRoutes } from './vendors.js';
 
 /**
@@ -96,6 +97,8 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => vendorRoutes(deps.store),
   // MUT-1472 (ADR-482): the profile's cards and bank accounts, and a vendor's last payment.
   (deps) => paymentAccountRoutes(deps.store),
+  // MUT-1443 (ADR-490): cheques; CHEQUES off answers 404 (the dark-launch table on the server, the route's own check signed out).
+  (deps) => chequeRoutes(deps.store),
   (deps) => incomeRoutes(deps.store),
   (deps) => expenseGroupRoutes(deps.store),
   (deps) => conversionRoutes(deps.store),

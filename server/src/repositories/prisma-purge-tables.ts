@@ -6,6 +6,8 @@
 
 /** Profile tables, children before parents: everything in a deleted profile goes, in this order (then the profile). */
 export const PURGE_PROFILE_TABLES = [
+  // MUT-1443: a cheque names its payment, bill payment or expense (RESTRICT), so it goes before all of them.
+  'cheques',
   'agreement_supplements',
   'retainer_charges',
   'retainer_versions',
@@ -311,6 +313,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'profile_tax_identities.answeredByUserId',
   // MUT-1472: who added a card or bank account; a plain id.
   'payment_accounts.createdByUserId',
+  // MUT-1443: who recorded a cheque; a plain id.
+  'cheques.createdByUserId',
   // MUT-1321: who sent a period's uniform files; a plain id, no foreign key.
   'uniform_file_transmissions.createdByUserId',
 ] as const;

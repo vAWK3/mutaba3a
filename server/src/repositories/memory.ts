@@ -406,8 +406,9 @@ import { DOC_TYPE_RANK, type DealerType } from '../issuing/types.js';
  * 31 (MUT-1472, ADR-482): a new `paymentAccounts` map; `exps` and `pays` gained an optional `paymentAccountId`.
  * 32 (MUT-1606, ADR-488): `paymentAccounts` gained `bankName`, `branchCode`, `accountNumber`, `holderName`, `iban` and
  *    `onDocuments`. (`orgs` gained an optional `customersPayByTransfer`, written only once answered.)
+ * 33 (MUT-1443, ADR-490): a new `cheques` map; `recs` gained an optional `bouncedChequeId`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 32;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 33;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -452,6 +453,8 @@ export interface LocalSnapshotMaps {
   refunds: Map<string, RefundRecord>;
   /** MUT-1472 (format 31): the profile's cards and bank accounts, by their last 4 digits. */
   paymentAccounts: Map<string, PaymentAccountRecord>;
+  /** MUT-1443 (format 33): cheques received and paid with, on their payments. */
+  cheques: Map<string, ChequeRecord>;
 }
 
 export interface LocalSnapshot {
@@ -5173,6 +5176,17 @@ export class MemoryLedgerStore implements LedgerStore {
       this.assertCapacity(input.organizationId, input.allocations);
       return this.insertPayment(input, at);
     },
+    createMany: async (inputs, at) => {
+      // All-or-nothing: every payment's references, and the receivables' capacity for all of them together, first.
+      const total = new Map<string, bigint>();
+      for (const input of inputs) {
+        this.assertPaymentRefs(input);
+        for (const a of input.allocations) total.set(a.receivableId, (total.get(a.receivableId) ?? 0n) + a.amountMinor);
+      }
+      const organizationId = inputs[0]?.organizationId;
+      if (organizationId) this.assertCapacity(organizationId, [...total].map(([receivableId, amountMinor]) => ({ receivableId, amountMinor })));
+      return inputs.map((input, i) => this.insertPayment(input, new Date(at.getTime() + i)));
+    },
     getById: async (organizationId, id) => {
       const p = this.pays.get(id);
       return p && p.organizationId === organizationId ? { ...p } : null;
@@ -6135,6 +6149,7 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((c) => !filter.toClear || toClearStates(c.direction).includes(c.state))
         .filter((c) => !filter.maturityBefore || c.maturityOn <= filter.maturityBefore)
         .filter((c) => !filter.customerId || (c.paymentId !== null && this.pays.get(c.paymentId)?.customerId === filter.customerId))
+        .filter((c) => !filter.bundleId || c.bundleId === filter.bundleId)
         .filter((c) => !page.cursor || c.maturityOn > page.cursor.maturityOn || (c.maturityOn === page.cursor.maturityOn && c.id > page.cursor.id))
         .sort((a, b) => (a.maturityOn !== b.maturityOn ? (a.maturityOn < b.maturityOn ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
         .slice(0, page.limit + 1);
@@ -7764,7 +7779,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const maps: Array<Map<string, { organizationId: string }>> = [
       this.keys, this.ints, this.idem, this.custs, this.projs, this.refs, this.rates, this.agrs, this.insts, this.charges, this.recs, this.supps,
       this.versions, this.files, this.pays, this.allocs, this.credits, this.props, this.members, this.exps, this.expCats, this.expReceipts,
-      this.convs, this.expGroups, this.groupMarks, this.vendorMap, this.vendorNames, this.refundMap, this.paymentAccountMap,
+      this.convs, this.expGroups, this.groupMarks, this.vendorMap, this.vendorNames, this.refundMap, this.paymentAccountMap, this.chequeMap,
       // MUT-308: a firm's bills, their payments and allocations.
       this.billMap, this.billPaymentMap, this.billAllocMap,
     ];
@@ -7814,6 +7829,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const c of this.convs.values()) if (c.createdByUserId === userId) c.createdByUserId = null;
     for (const g of this.expGroups.values()) if (g.createdByUserId === userId) g.createdByUserId = null;
     for (const a of this.paymentAccountMap.values()) if (a.createdByUserId === userId) a.createdByUserId = null;
+    for (const c of this.chequeMap.values()) if (c.createdByUserId === userId) c.createdByUserId = null;
     for (const p of this.pays.values()) if (p.createdByUserId === userId) p.createdByUserId = null;
     for (const r of this.recs.values()) if (r.createdByUserId === userId) r.createdByUserId = null;
     for (const o of this.orgs.values()) if (o.firmRequestedByUserId === userId) o.firmRequestedByUserId = null;
@@ -8427,7 +8443,7 @@ export class MemoryLedgerStore implements LedgerStore {
       custs: m.custs, projs: m.projs, refs: m.refs, rates: m.rates, agrs: m.agrs, insts: m.insts, charges: m.charges, recs: m.recs, supps: m.supps, versions: m.versions,
       pays: m.pays, allocs: liveAllocations(m.allocs), credits: m.credits, counters: m.counters, props: m.props, exps: m.exps, expCats: m.expCats, expReceipts: m.expReceipts,
       convs: m.convs, expGroups: m.expGroups, groupMarks: m.groupMarks, vendors: m.vendors, vendorNames: m.vendorNames, refunds: m.refunds,
-      paymentAccounts: m.paymentAccounts,
+      paymentAccounts: m.paymentAccounts, cheques: m.cheques,
     };
   }
 
@@ -8686,6 +8702,7 @@ export class MemoryLedgerStore implements LedgerStore {
         vendorNames: this.vendorNames,
         refunds: this.refundMap,
         paymentAccounts: this.paymentAccountMap,
+        cheques: this.chequeMap,
       },
     };
   }
@@ -8733,6 +8750,8 @@ export class MemoryLedgerStore implements LedgerStore {
     replaceMap(this.refundMap, maps.refunds);
     // An older snapshot (format < 31) has none; the local-mode migration adds the empty map.
     replaceMap(this.paymentAccountMap, maps.paymentAccounts ?? new Map());
+    // An older snapshot (format < 33) has none; the local-mode migration adds the empty map.
+    replaceMap(this.chequeMap, maps.cheques ?? new Map());
   }
 }
 

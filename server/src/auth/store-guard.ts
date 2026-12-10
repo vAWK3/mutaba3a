@@ -401,6 +401,8 @@ export const STORE_ACCESS: StoreAccess = {
   },
   payments: {
     create: { write: 'payments' },
+    // MUT-1443: a bundle of cheques, the same write as one settle.
+    createMany: { write: 'payments' },
     getById: 'read',
     list: 'read',
     listAllocations: 'read',
@@ -485,6 +487,23 @@ export const STORE_ACCESS: StoreAccess = {
     defaultFor: { read: 'expenses' },
     findByTail: { read: 'expenses' },
     update: { write: 'expenses' },
+  },
+  // MUT-1443 (ADR-490): cheques ride on their money: income's are the person's capture writes, a paid-with cheque's
+  // return is a bills write; every read is the payments domain (an accountant reads, never writes).
+  cheques: {
+    attach: { write: 'capture' },
+    getById: { read: 'payments' },
+    list: { read: 'payments' },
+    forPayments: { read: 'payments' },
+    forBillPayments: { read: 'payments' },
+    forExpenses: { read: 'payments' },
+    update: { write: 'capture' },
+    setState: { write: 'capture' },
+    bounce: { write: 'capture' },
+    undoBounce: { write: 'capture' },
+    markReturned: { write: 'bills' },
+    undoReturn: { write: 'bills' },
+    toDepositByDay: { read: 'payments' },
   },
   // MUT-254: vendors are expense data — session-only; Malafat's API key never reads or writes them (MUT-298 D1).
   vendors: {

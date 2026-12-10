@@ -32,6 +32,8 @@ export interface CreateLocalAppOptions {
    * device). Absent = off, as the server's BUSINESS_DETAILS; MUT-1578 turns it on with the portal's flag.
    */
   businessDetails?: boolean;
+  /** MUT-1443 (ADR-490): cheques signed out (no reader; typed details only). Absent = off, as the server's CHEQUES. */
+  cheques?: boolean;
 }
 
 /**
@@ -84,8 +86,8 @@ export function consoleLogger(): Logger {
  * `ATTACHMENTS_NOT_CONFIGURED` / 503 `FX_RATES_UNAVAILABLE`).
  */
 export function createLocalApp(options: CreateLocalAppOptions): LocalApp {
-  const { store, now, attachments = null, fxRates = null, rateLimitPerMinute = LOCAL_RATE_LIMIT_PER_MINUTE, businessDetails = false } = options;
-  const { app } = createApiShell({ now, logger: consoleLogger(), businessDetails });
+  const { store, now, attachments = null, fxRates = null, rateLimitPerMinute = LOCAL_RATE_LIMIT_PER_MINUTE, businessDetails = false, cheques = false } = options;
+  const { app } = createApiShell({ now, logger: consoleLogger(), businessDetails, cheques });
 
   const scopedStore = requestScopedStore(store);
   const rateLimiter = rateLimitPerMinute === Infinity ? UNLIMITED : new SlidingWindowRateLimiter(rateLimitPerMinute);

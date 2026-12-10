@@ -365,6 +365,14 @@ export function addTransferDetails(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, paymentAccounts: new Map([...accounts].map(([id, a]) => [id, { ...a, bankName: null, branchCode: null, accountNumber: null, holderName: null, iban: null, onDocuments: false }])) } };
 }
 
+/**
+ * MUT-1443 (ADR-490), 32 → 33: cheques, none on a device yet: an empty `cheques` map. An Owed may name the cheque it
+ * was raised for with an optional `bouncedChequeId`, absent on older records (reads none).
+ */
+export function addCheques(snapshot: StoredSnapshot): StoredSnapshot {
+  return { ...snapshot, maps: { ...snapshot.maps, cheques: new Map() } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -431,6 +439,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 29, to: 30, migrate: addProjectFields },
   { from: 30, to: 31, migrate: addPaymentAccounts },
   { from: 31, to: 32, migrate: addTransferDetails },
+  { from: 32, to: 33, migrate: addCheques },
 ];
 
 /**

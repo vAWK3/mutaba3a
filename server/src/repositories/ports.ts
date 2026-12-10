@@ -2041,6 +2041,11 @@ export interface PaymentRepository {
    * Throws InsufficientCapacity when a receivable can no longer absorb its allocation (a race the preview token did not catch).
    */
   create(input: CreatePaymentInput, at: Date): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] }>;
+  /**
+   * MUT-1443 (ADR-490): a bundle of cheques: several payments, each with its allocations and its cheque, in one
+   * transaction, in the order given (each stamped 1 ms after the one before). All or nothing, with `create`'s throws.
+   */
+  createMany(inputs: readonly CreatePaymentInput[], at: Date): Promise<Array<{ payment: PaymentRecord; allocations: AllocationRecord[] }>>;
   getById(organizationId: string, id: string): Promise<PaymentRecord | null>;
   list(organizationId: string, filter: PaymentFilter, page: PageRequest): Promise<Page<PaymentRecord>>;
   listAllocations(organizationId: string, paymentId: string): Promise<AllocationRecord[]>;
@@ -6157,6 +6162,8 @@ export interface ChequeDetails {
 
 /** What a money write carries to record its cheque with it; direction, amount, currency and maker come from the payment. */
 export interface NewCheque extends ChequeDetails {
+  /** Its payment's date: the day it was handed over or paid with (post-dated when `maturityOn` is after it). */
+  handedOn: IsoDate;
   /** The organization's day it was recorded (the first `stateOn`). */
   recordedOn: IsoDate;
   bundleId: string | null;
@@ -6170,6 +6177,8 @@ export interface ChequeRecord extends ChequeDetails {
   paymentId: string | null;
   billPaymentId: string | null;
   expenseId: string | null;
+  /** Its payment's date (post-dated when `maturityOn` is after it). */
+  handedOn: IsoDate;
   /** Its payment's amount and currency, always (written with it, never edited apart from it). */
   amountMinor: bigint;
   currency: string;
@@ -6193,6 +6202,8 @@ export interface ChequeFilter {
   /** maturityOn on or before. */
   maturityBefore?: IsoDate;
   customerId?: string;
+  /** The cheques handed over together (POST /v1/cheque-bundles). */
+  bundleId?: string;
 }
 
 /** Keyset order of the list: maturity first, then id. */
@@ -7097,6 +7108,8 @@ export interface ProfileExportRecords {
   refunds: RefundRecord;
   /** MUT-1472 (format 31): the profile's cards and bank accounts, archived ones too, so the file's `paymentAccountId` links resolve. */
   paymentAccounts: PaymentAccountRecord;
+  /** MUT-1443 (format 33): cheques with their states, so a restored ledger keeps what is to clear and what bounced. */
+  cheques: ChequeRecord;
 }
 
 export type ProfileExportField = keyof ProfileExportRecords;
