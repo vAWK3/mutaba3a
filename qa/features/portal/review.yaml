@@ -57,3 +57,14 @@ features:
       - Open /owed/invoices
     expect:
       - The address becomes /review?view=income and Income has no Invoices chip
+  - id: from-claude
+    title: What Claude logged is reviewed in the To review drawer, never on a page of its own (MUT-1648, folds MUT-1392)
+    tier: secondary
+    tickets: [MUT-1648, MUT-1392]
+    steps:
+      - Open To review with an expense Claude logged
+      - Open it
+      - Press File here
+    expect:
+      - The row and the drawer say «From Claude»; the address stays on To review
+      - File here files it as an expense and it leaves the list

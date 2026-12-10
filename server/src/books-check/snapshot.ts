@@ -4,7 +4,7 @@ import { SUPPORTED_CURRENCIES, type Currency } from '../money.js';
 import type { BooksCheckSnapshotRows, ExpenseReceiptRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { isBusinessProfile } from '../personal-profile.js';
 import { taxIdentityStateOf } from '../tax-identity/service.js';
-import { monthsBack } from './rules/r4-no-receipt.js';
+import { monthsBack, R4_FULL_MONTHS } from './rules/r4-no-receipt.js';
 import type { SnapBill, SnapExpense, SnapReceipt, Snapshot } from './types.js';
 
 /**
@@ -93,7 +93,7 @@ export function widenBounds(bounds: ReturnType<typeof boundsFor>, receipts: Read
 }
 
 /** The pure snapshot from the rows (no FX yet): exported so the fixtures and the real-data check build it the same way. */
-export function snapshotFromRows(organization: Organization, rows: BooksCheckSnapshotRows, today: IsoDate, dismissals: ReadonlyArray<{ subjectKey: string; dataFingerprint: string }>, taxIdentityOpen = false, paidWithSince: IsoDate | null = null): Snapshot {
+export function snapshotFromRows(organization: Organization, rows: BooksCheckSnapshotRows, today: IsoDate, dismissals: ReadonlyArray<{ subjectKey: string; dataFingerprint: string }>, taxIdentityOpen = false, paidWithSince: IsoDate | null = null, needsReceiptIds: ReadonlySet<string> = new Set()): Snapshot {
   const receipts = rows.receipts.map(snapReceipt);
   const receiptIdsByExpense = new Map<string, string[]>();
   for (const r of receipts) if (r.expenseId) receiptIdsByExpense.set(r.expenseId, [...(receiptIdsByExpense.get(r.expenseId) ?? []), r.id]);
@@ -131,6 +131,7 @@ export function snapshotFromRows(organization: Organization, rows: BooksCheckSna
     vendors: rows.vendors,
     bills,
     paidWithSince,
+    needsReceiptIds,
     fxRates: new Map(),
     dismissals: new Map(dismissals.map((d) => [d.subjectKey, d.dataFingerprint])),
   };
@@ -165,13 +166,15 @@ export interface LoadedSnapshot {
 }
 
 /** Reads the profile, then fetches its FX pairs (when `fx` is given) before the engine runs. */
-export async function loadSnapshot(store: Pick<LedgerStore, 'booksCheck'>, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null): Promise<LoadedSnapshot> {
+export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null): Promise<LoadedSnapshot> {
   const today = todayIn(organization.timezone, now);
   const bounds = boundsFor(today, now);
   const [first, dismissals] = await Promise.all([store.booksCheck.snapshot(organization.id, bounds), store.booksCheck.dismissals(organization.id)]);
   const wider = widenBounds(bounds, first.receipts.map(snapReceipt));
   const rows = wider === bounds ? first : await store.booksCheck.snapshot(organization.id, wider);
-  const snapshot = snapshotFromRows(organization, rows, today, dismissals, await taxIdentityOpenOf(taxIdentities, organization), paidWithSince);
+  // MUT-1651 (D2): R4's rows are Needs receipt's own query, over the R4 window (this month and the three before).
+  const needsReceiptIds = isBusinessProfile(organization) ? new Set(await store.expenses.needsReceiptIds(organization.id, { from: monthsBack(today, R4_FULL_MONTHS), to: today })) : new Set<string>();
+  const snapshot = snapshotFromRows(organization, rows, today, dismissals, await taxIdentityOpenOf(taxIdentities, organization), paidWithSince, needsReceiptIds);
   const pairs = fxPairsNeeded(snapshot);
   if (!fx || pairs.length === 0) return { snapshot, fxSkipped: fx ? 0 : pairs.length };
   const { rates, missing } = await prefetchRates(fx, pairs);

@@ -903,12 +903,6 @@ variable "solo_trial_offer_since" {
   default     = ""
 }
 
-variable "needs_receipt_since" {
-  description = "MUT-1448 (ADR-480): Needs receipt lists direct expenses (not a statement's, not a bill payment's) entered at or after this RFC 3339 instant (NEEDS_RECEIPT_SINCE). Set once at the release that ships MUT-1448. Empty (default) = no direct expense is listed."
-  type        = string
-  default     = ""
-}
-
 variable "invoicing_for_all" {
   description = "MUT-736 (ADR-282): sets INVOICING_FOR_ALL=true, so every business profile issues invoices with no operator grant and /v1/me names `invoicing` for everyone (shipped phone builds open issuing with no update). false (default) = the operator's per-person `invoicing` grant decides (the kill switch). Starter's Tax Authority rule does not depend on it."
   type        = bool

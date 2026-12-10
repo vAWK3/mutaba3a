@@ -27,7 +27,7 @@ import { ownsProfile, profileTypeOf } from '../personal-profile.js';
 import { idempotent } from '../idempotency.js';
 import { formatMoney, type Currency } from '../money.js';
 import { ifMatch } from '../if-match.js';
-import type { ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
+import type { AuditEventInput, ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import { accountSummaries, resolveAccountOnChange, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import {
   AttachmentDownloadSchema,
@@ -327,12 +327,15 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         patch.currency !== undefined && patch.currency !== existing.currency
           ? { currency: { from: existing.currency, to: patch.currency }, amount: { from: money(existing.amountMinor, existing.currency), to: money(patch.amountMinor!, patch.currency) } }
           : {};
-      const result = await withCategoryForeignKey(() => store.expenses.update(organization.id, existing.id, c.get('expectedVersion'), patch, now));
+      // MUT-881 (ADR-096): the row that keeps a currency move's old amount commits with the edit, or neither does.
+      const auditFor = (record: ExpenseRecord): AuditEventInput[] => [
+        { organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'expense.updated', entityType: 'expense', entityId: record.id, metadata: { fields: Object.keys(body), version: record.version, ...currencyMove, ...(patch.approval ? { resubmitted: true } : {}) }, requestId: c.get('requestId') },
+      ];
+      const result = await withCategoryForeignKey(() => store.expenses.update(organization.id, existing.id, c.get('expectedVersion'), patch, now, undefined, { auditFor }));
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such expense');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       const learning = learnedFromPatch(existing, result.record, body);
       if (body.vendor !== undefined || body.categoryId !== undefined || learning.currency || learning.vat) await touchExpenseVendor(store, result.record, now, learning);
-      await audit(c, 'expense.updated', 'expense', result.record.id, { fields: Object.keys(body), version: result.record.version, ...currencyMove, ...(patch.approval ? { resubmitted: true } : {}) });
       return c.json({ ...serializeExpense(result.record, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, result.record, chequeBody)) }, 200);
     },
   );

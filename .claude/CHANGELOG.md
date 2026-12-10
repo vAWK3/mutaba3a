@@ -3,15 +3,36 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-10 — One settings page per profile, behind its chip (MUT-1657, You area Y1, epic MUT-1404, ADR-498, contract 2.87.0)
+## 2026-12-10 — One settings page per profile, behind its chip (MUT-1657, You area Y1, epic MUT-1404, ADR-498, contract 2.88.0)
 **Why:** You is only the person (ADR-494); a profile's settings were spread over three You pages and four drawers. One page per profile, named for it, holds them all.
 - Route `/p/<work>/profiles/<id>[/<section>]` (`ProfilePage.tsx`, rows from `profileSections.ts`): Details, Business details, Owners (third), Accountant, Invoicing, Employees, Categories, the firm link, Members, by role and switch. Wide: list and pane; under 760 px the list is the page and a section opens with a back link naming the profile. No chip on the page; a profile that is no longer yours reads so with a way back.
 - Redirects: `/you/sharing` → `accountant`, `/you/invoicing`, `/you/employees` (search kept); `?editProfile`, `?schedule`, `?businessDetails` → `details`, `accountant`, `business`. `?manageProfiles` stays for MUT-1658.
 - Owners with invites off: «لإضافة شريك، راسلنا» opens Ask with the subject written (`askSubject=owners`, category Something else); the mailto and `partnerMail.ts` are gone.
 - Reused in place: `ProfileEditForm place="page"`, `BusinessDetailsPane`, `ScheduleBody`, `SharingPage`/`EmployeesPage`/`InvoicingSetupPage` `embedded`.
-- Analytics 2.87.0: `profile_settings_opened` (section, entry) and `more_item_opened` (item; emitted by MUT-1660/1661).
+- Analytics 2.88.0: `profile_settings_opened` (section, entry) and `more_item_opened` (item; emitted by MUT-1660/1661).
 - Server: the accountant-accepted mail links the Accountant section.
 - QA: `qa/features/portal/profile.yaml` (7), `qa/specs/portal/profile.spec.ts` (written, not recorded). Tests: `profileSections.test.ts`, updated suites for the moved addresses.
+## 2026-12-10 — Audit rows commit with their money writes; stale conversion edit is 409 (MUT-881, MUT-456, MUT-294, epic MUT-1372)
+**Why:** an audit appended after the write commits could fail and leave a reversal, credit or currency move with no record (and a 5xx for a write that landed); undo read "who reversed it" from whichever row came first; a stale conversion edit answered a field error instead of 409.
+- Store: `payments.reverse` and `receivables.credit` take `{ auditFor }` and write its rows in the write's own transaction (Prisma `writeAudit(tx)`; memory builds the rows before any write). `reverse` returns `allocationsUndone`, counted inside the transaction. `expenses.update` and `conversions.update` take the same option (written only when the update applied); `conversions.update` now runs in one transaction.
+- Routes: reverse, credits, `PATCH /v1/expenses/{id}` (ADR-096's `expense.updated` with the currency move) and `PATCH /v1/conversions/{id}` pass `auditFor` instead of appending afterwards. Undo's "who reversed it" reads every `payment.reversed` row (order-independent). Conversions PATCH compares the version before parsing (ADR-096 #3).
+- Tests: store contracts (memory + Prisma) for reverse/credit/conversion update with a throwing `auditFor` (nothing written) and the in-transaction count; route tests for the stale conversion 409 and one `conversion.updated` per edit.
+- Not in this branch: the other routes' post-write audits (payment record, allocate, correct, income edit, inbox, expenses' other writes) — follow-up ticket.
+## 2026-12-10 — One To review: what Claude logs has no review of its own (MUT-1648, epic MUT-1402)
+**Why:** Basel 2026-12-10: Claude's lines and every other untyped source land in the one To review; MUT-1392's separate «من Claude» batch page folds in.
+- Nothing to remove: MUT-1392 (and its server MUT-1391) were never built, so no `/from-claude` route, link, phone screen or `claude_review_opened` event exists. Claude-logged items (MCP captures, `captureSource: 'mcp'`) already reach To review as `source: CLAUDE` unsorted entries (MUT-1630) that open in the drawer and file there with File here. No old links exist, so no redirect.
+- QA: `portal.review.from-claude` in `qa/features/portal/review.yaml`, spec in `qa/specs/portal/review.spec.ts` over `reviewApi.ts` (`claude: true`, the inbox file routes); written, not yet run. MUT-1392's planned QA features were never catalogued, so none to retire.
+## 2026-12-10 — Support by hand: shared mailbox, one-working-day rule, saved replies, contact log (MUT-1239, epic MUT-1238)
+**Why:** S0 of the support desk: until (and beside) the desk, mail to info@, WhatsApp and calls need the same promise, owner and log as desk threads. No code.
+- `docs/operations/support-mailbox.md`: the shared mailbox and its P1/P2/P3/owner categories (the desk's D6 split), the one-working-day rule on the desk's clock (Mon-Fri 09:00-17:00 Asia/Jerusalem; P1 4 working hours), the sweeps (Basel Mon/Wed/Fri, the assistant Tue/Thu pending), the contact log's columns (the desk's categories and outcomes), and §6 what only Basel can do.
+- `docs/operations/support-saved-replies.md`: cancellation, failed card, pilot price, password reset in en/ar/he, using the portal's own labels (Arabic through arabic-copy-pass; ar and he are drafts until approved). `support-contact-log-template.csv`.
+- `docs/commercial/pilot-offer.md` §4 and `pilot-runbook.md` §6 say one working day. The terms and privacy policy still say 2 working days: Basel's call (a terms change is a re-accept). `before-release.md`: the checklist item.
+## 2026-12-10 — Accountants with a grant read a client's VAT period (MUT-1646, epic MUT-1402)
+**Why:** `GET /v1/expenses/vat-period` (MUT-1486) is tagged `expenses:read`, so the derived accountant allowlist held it, but its store call `vatPeriods.viewsOf` is `sessionOnly`, so an accountant met 403 ACCOUNTANT_READ_ONLY and the VAT period preset was missing on a client's Bills and Needs receipt.
+- `server/src/auth/store-guard.ts`: `vatPeriods.viewsOf` joins `ACCOUNTANT_EXTRA_READS` (the route reads it for the one shared profile). Every other vatPeriods method stays refused under the accountant guard. No API contract change.
+- Tests: `accountant-route-matrix.test.ts` (the route now 200 for an accountant with a grant, 404 on a profile without one), `accountant-store-guard.test.ts` (only `viewsOf` passes).
+- QA: `portal.statements.needs-vat-period` in `qa/features/portal/statements.yaml`, spec in `qa/specs/portal/statements.spec.ts` over `statementsApi.ts` (`shared`, `vatPeriod`), written, not yet run.
+
 ## 2026-12-10 — Portal To review, part 2: wide review drawer, Home dot, Invoices redirect, motion (MUT-1630, epic MUT-1402)
 **Why:** MUT-1491's first cut listed and confirmed in place; what was left of MUT-1444's layout A (refined) is the drawer that walks the list, the Home signal, and retiring Income › Invoices. All behind `review_inbox`.
 - `ReviewDrawer.tsx` (URL key `?item=<id>`; `review` is the shell's own key): wide (1040) beside the original for a receipt, narrow for the rest; ‹ "i of n" › and J/K walk the list in the page's order, Enter confirms a clean item and the drawer moves to the next (the previous at the end); a route strip answers Kind (receipts), Income or Expense, and Profile through `POST /v1/review/{id}/route`, and the drawer follows the item to its new record. Pure walk in `data/reviewRows.ts` (`walkTo`, `placeInWalk`, `afterConfirm`). Statements keep their own page; invoice copies open the invoice review as before.
@@ -43,6 +64,15 @@
 - Each issued document freezes `accent` (resolved), `signLine`, `signatureId`, `signerName` (with a signature only) and `stampId` in its issuer JSON.
 - Files: `server/prisma/*`, `server/src/issuing/types.ts`, `server/src/routes/issuing.ts`, `server/src/schemas.ts`, `server/src/serializers.ts`, `server/src/repositories/{ports,memory,prisma,prisma-purge-tables}.ts`, `server/src/auth/store-guard.ts`, OpenAPI, `src/hosted/api/schema.d.ts`, tests (`routes-issuing-letterhead`, `issuing/__tests__/accents`, the store contract).
 
+## 2026-12-10 — Document-first money pages, server (MUT-1651, epic MUT-1650, API 1.363.0-mut1651, contract 2.87.0, ADR-497)
+**Why:** Basel's planning session (MUT-1650, D1-D12): every business expense without a receipt is either in Needs receipt or marked No receipt, and the marked ones are summed by currency and category; income mirrors it.
+- Needs receipt lists every business expense with no proof receipt, whenever entered (no start date); a personal profile lists nothing. `NEEDS_RECEIPT_SINCE` is removed end to end (config, `AppDependencies`, `.env.example`, Terraform `needs_receipt_since`): statements and bill payments never read it.
+- `POST /v1/expenses/needs-receipt/waive-month` (one transaction, ids back, one audit entry) and `POST /v1/expenses/needs-receipt/unwaive` (at most 500); `GET /v1/expenses/without-receipt` (per currency total, count, category shares, paged rows); `GET /v1/income/without-document` (same shape, no categories); `DueItem.action` ISSUE or ATTACH (a profile that issues elsewhere gets a To attach list); the accountant desk's client row gains `withoutReceipt` and `needsReceiptCount`.
+- Books check R4 reads the ids of the Needs receipt query (`expenses.needsReceiptIds`) in its 3-month window: no second rule body. Bill-payment expenses now get an R4 finding while Needs receipt lists them.
+- ADR-258: the bucket's rows are refused to accountants (`ACCOUNTANT_REFUSED_READS`, `ACCOUNTANT_EXCLUDED_ROUTES`); the desk gets aggregates only.
+- Events (contract 2.86.0): `needs_receipt_month_waived`, `needs_receipt_unwaived`, `no_receipt_bucket_opened`. The Flutter copy of `events.json` is not part of this change.
+- Files: `server/src/repositories/{ports,prisma,memory}.ts`, `server/src/expenses/without-receipt.ts`, `server/src/routes/{needs-receipt,income-without-document,without-bucket,documents-due}.ts`, `server/src/issuing/issuer-pack.ts`, `server/src/accountants/grants.ts`, `server/src/auth/{store-guard,writability}.ts`, `server/src/books-check/*`, `server/src/{app,config,index,schemas}.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts` (generated), `docs/analytics/events.json`.
+- Tests: `store-contract-document-first.ts` (memory and Postgres), `routes-document-first.test.ts`, `routes-income-without-document.test.ts`, engine and store-guard tests, taxonomy pin. QA: none (server only; the portal and phone tickets carry the flows).
 ## 2026-12-10 — The feed sheet's openings in the contract (MUT-1554, contract 2.84.0)
 **Why:** MUT-1554 opens What you logged as a sheet from the phone's Capture bar: by a swipe up, from the Saved chip after a save, and by the bar's VoiceOver action.
 - `entries_sheet_opened.from` gains `swipe`, `chip` and `a11y_action`. Version 2.84.0, sha pinned. No server, portal or API change.

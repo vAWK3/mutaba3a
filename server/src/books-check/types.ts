@@ -175,6 +175,8 @@ export interface Snapshot {
   vendors: SnapVendor[];
   /** MUT-1422: the profile's live bills (business profiles only; empty elsewhere). */
   bills: SnapBill[];
+  /** MUT-1651 (ADR-497, D2): the ids Needs receipt lists in the R4 window (`expenses.needsReceiptIds`); R4 reads nothing else. Empty on a personal profile. */
+  needsReceiptIds: ReadonlySet<string>;
   /** MUT-1422 (BOOKS_CHECK_PAID_WITH_SINCE): R10 looks at expenses entered on or after this day; null = R10 is off. */
   paidWithSince: IsoDate | null;
   /** Units of `to` per 1 `from` on a day, keyed `date|from|to` (fx-history.ts `fxPairKey`), fetched before the run. */

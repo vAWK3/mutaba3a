@@ -143,6 +143,42 @@ export function describeLedgerStoreM4Contract(name: string, makeStore: () => Pro
       expect(await store.payments.reverse(a.id, '00000000-0000-4000-8000-000000000000', 'x', at(14))).toBeNull();
     });
 
+    // MUT-456: the reversal and its audit row commit together, and the undone count is the reversal's own.
+    it('reverse writes its audit rows in the same transaction, counted inside it; a failing audit leaves nothing written', async () => {
+      const store = await makeStore();
+      const a = await org(store, 'A');
+      const { c, receivables } = await seed(store, a.id, [60000n, 40000n]);
+      const { payment: paid } = await store.payments.create(payment(a.id, c.id, 100000n, receivables.map((r) => ({ receivableId: r.id, amountMinor: r.grossMinor }))), at(10));
+      const row = (allocationsUndone: number) => [{ organizationId: a.id, actorType: 'API_KEY' as const, actorId: null, action: 'payment.reversed', entityType: 'payment', entityId: paid.id, metadata: { allocationsUndone }, requestId: 'req-r' }];
+      await expect(store.payments.reverse(a.id, paid.id, 'dup', at(11), { auditFor: () => { throw new Error('audit down'); } })).rejects.toThrow('audit down');
+      expect(await store.payments.getById(a.id, paid.id)).toMatchObject({ status: 'POSTED', allocatedMinor: 100000n });
+      expect((await store.receivables.getById(a.id, receivables[0]!.id))!.status).toBe('SETTLED');
+      const reversed = await store.payments.reverse(a.id, paid.id, 'dup', at(12), { auditFor: ({ allocationsUndone }) => row(allocationsUndone) });
+      expect(reversed).toMatchObject({ changed: true, allocationsUndone: 2 });
+      const rows = (await store.audit.list(a.id, { entityType: 'payment', entityId: paid.id, action: 'payment.reversed' }, { limit: 10, cursor: null })).items;
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.metadata).toEqual({ allocationsUndone: 2 });
+      // an unchanged replay writes no second row
+      expect(await store.payments.reverse(a.id, paid.id, 'dup', at(13), { auditFor: ({ allocationsUndone }) => row(allocationsUndone) })).toMatchObject({ changed: false, allocationsUndone: 0 });
+      expect((await store.audit.list(a.id, { entityType: 'payment', entityId: paid.id, action: 'payment.reversed' }, { limit: 10, cursor: null })).items).toHaveLength(1);
+    });
+
+    it('credit writes its audit rows in the same transaction; a failing audit leaves nothing written (MUT-456)', async () => {
+      const store = await makeStore();
+      const a = await org(store, 'A');
+      const { receivables } = await seed(store, a.id, [50000n]);
+      const r = receivables[0]!;
+      const input = { amountMinor: 50000n, netMinor: 50000n, vatMinor: 0n, reason: 'waived', effectiveDate: '2026-10-08', requestId: null };
+      await expect(store.receivables.credit(a.id, r.id, input, at(10), { auditFor: () => { throw new Error('audit down'); } })).rejects.toThrow('audit down');
+      expect(await store.receivables.getById(a.id, r.id)).toMatchObject({ creditedMinor: 0n, status: 'OPEN' });
+      expect(await store.receivables.listCredits(a.id, r.id)).toHaveLength(0);
+      const credited = await store.receivables.credit(a.id, r.id, input, at(11), {
+        auditFor: (res) => [{ organizationId: a.id, actorType: 'API_KEY', actorId: null, action: 'receivable.credited', entityType: 'receivable', entityId: r.id, metadata: { creditId: res.credit.id, settled: res.receivable.status === 'SETTLED' }, requestId: null }],
+      });
+      const rows = (await store.audit.list(a.id, { entityType: 'receivable', entityId: r.id, action: 'receivable.credited' }, { limit: 10, cursor: null })).items;
+      expect(rows.map((x) => x.metadata)).toEqual([{ creditId: credited!.credit.id, settled: true }]);
+    });
+
     it('lists the allocations of many payments in one read, oldest first, never another organization’s (MUT-175)', async () => {
       const store = await makeStore();
       const a = await org(store, 'A');

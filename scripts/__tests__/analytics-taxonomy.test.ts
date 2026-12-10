@@ -194,8 +194,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.85.0': '6518c3e304ee66ca0c91f346f8b249852b194c6e3bfe6693714955586f903555',
   // MUT-1622 (epic MUT-1400): customer_saved, send_after_issue_opened, send_after_issue_closed gain the phone (ios, android). 2.85.0 is MUT-1554's.
   '2.86.0': '63928492ff2a3d5775b2cec56f92dbd63e6ad5b2cb8b0fef6bf9bbcb4c1872bc',
+  // MUT-1651: needs_receipt_month_waived, needs_receipt_unwaived and no_receipt_bucket_opened (document-first money pages).
+  '2.87.0': '01be4030b1d55628e6c8f4749ddee798bd6f73e5b99f83d3804ebe3cc17a988e',
   // MUT-1657 (epic MUT-1404): profile_settings_opened (section, entry) and more_item_opened (item), portal, ios, android.
-  '2.87.0': '423028d53c9d94470cfd778d039382adc0bd4af349aae41e04adcbcde687140e',
+  '2.88.0': '0475b80b413c2c0c9ed2c769149eb75af820b9782b46a3bba377c31ac0f209a4',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -412,6 +414,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       review_undo: ['portal', 'ios', 'android'],
       // MUT-1421: a person corrected a To-review receipt's document kind.
       receipt_kind_corrected: ['portal'],
+      needs_receipt_month_waived: ['portal', 'ios', 'android'],
+      needs_receipt_unwaived: ['portal', 'ios', 'android'],
+      no_receipt_bucket_opened: ['portal', 'ios', 'android'],
       issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
       business_details_answered: ['portal', 'ios', 'android'],
       payment_account_print_mark_moved: ['portal', 'ios', 'android'],
@@ -676,6 +681,15 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('plan_change_undone')).toEqual({});
     expect(shape('onboarding_plan_shown')).toEqual({});
     expect(shape('onboarding_plan_chosen')).toEqual({ choice: ['solo', 'starter'] });
+  });
+
+  it('2.86.0: the document-first events carry a count bucket, a source or a direction, never an amount or a vendor (MUT-1651)', () => {
+    const shape = (event: string) =>
+      Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
+    expect(shape('needs_receipt_month_waived')).toEqual({ count_bucket: ['one', 'two_to_five', 'six_to_twenty', 'over_twenty'] });
+    expect(shape('needs_receipt_unwaived')).toEqual({ source: ['undo', 'bucket'] });
+    expect(shape('no_receipt_bucket_opened')).toEqual({ direction: ['expense', 'income'] });
+    for (const event of ['needs_receipt_month_waived', 'needs_receipt_unwaived', 'no_receipt_bucket_opened']) expect(contract.events?.[event]?.emitters).toEqual(['portal', 'ios', 'android']);
   });
 
   it('is pinned under its version, so a content change needs a version bump (R2)', () => {

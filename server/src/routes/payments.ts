@@ -564,13 +564,17 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         const targets = await store.receivables.getByIds(organization.id, allocations.map((a) => a.receivableId));
         if (targets.some((r) => r.origin !== 'ADJUSTMENT')) throw new ApiError('NOT_FOUND', 'No such payment');
       }
-      const result = await store.payments.reverse(organization.id, payment.id, c.req.valid('json').reason, now).catch((err: unknown) => {
+      const reason = c.req.valid('json').reason;
+      // MUT-456: the audit row is written in the reversal's own transaction, with the allocations it actually undid.
+      const auditFor = ({ allocationsUndone }: { allocationsUndone: number }) => [
+        { organizationId: actor.organizationId, actorType: actor.actorType, actorId: actor.actorId, action: 'payment.reversed', entityType: 'payment', entityId: payment.id, metadata: { number: payment.number, reason, allocationsUndone, amount: formatMoney({ minor: payment.amountMinor, currency: payment.currency as Currency }) }, requestId: actor.requestId },
+      ];
+      const result = await store.payments.reverse(organization.id, payment.id, reason, now, { auditFor }).catch((err: unknown) => {
         if (err instanceof LockConflict) throw new ApiError('CONFLICT', 'A receivable was being changed at the same moment; nothing was reversed, send the request again', { reason: 'VERSION_MISMATCH' });
         if (err instanceof StateConflict && err.reason === 'PAYMENT_HAS_REFUND') throw paymentHasRefund();
         throw err;
       });
       if (!result) throw new ApiError('NOT_FOUND', 'No such payment');
-      if (result.changed) await audit(actor, 'payment.reversed', 'payment', payment.id, { number: payment.number, reason: c.req.valid('json').reason, allocationsUndone: allocations.length, amount: formatMoney({ minor: payment.amountMinor, currency: payment.currency as Currency }) });
       return c.json(await viewOf(organization.id, result.payment, today), 200);
     },
   );
