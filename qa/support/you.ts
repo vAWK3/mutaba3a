@@ -40,6 +40,8 @@ export async function openYou(page: Page, part: YouPart = 'account'): Promise<vo
   // Already on Settings, a second press would leave the page (MUT-426 D7), so only the group's row is pressed
   if ((await island.getAttribute('aria-current')) !== 'page') await island.click();
   const list = page.locator('nav.hp-settings-list');
+  // Below 760 px an open group is its own page and hides the list: back to the list address first.
+  if ((await island.getAttribute('aria-current')) === 'page' && !(await list.isVisible())) await page.goto(page.url().replace(/\/settings\/.*$/, '/settings'));
   await expect(list).toBeVisible();
   const group = PART_GROUP[part];
   if (group) {
