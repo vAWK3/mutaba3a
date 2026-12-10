@@ -1570,7 +1570,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         path: '/d/{token}',
         tags: ['Issuing'],
         summary: 'A short link in a document text: redirects to the document link',
-        description: 'MUT-1436. Public. 302 to the signed `/v1/document-links/...` path while the link is live; an unknown, forged or expired token is 404. Additive since 1.356.0-mut1436.',
+        description: 'MUT-1436. Public. 302 to the signed `/v1/document-links/...` path while the link is live; an unknown, forged or expired token is 404. Additive since 1.357.0-mut1436.',
         security: [],
         request: { params: z.object({ token: z.string().min(20).max(120) }) },
         responses: { 302: { description: 'To the document link' }, ...notFoundResponse },

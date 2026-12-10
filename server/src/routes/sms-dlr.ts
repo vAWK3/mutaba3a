@@ -48,7 +48,7 @@ export function smsDlrRoutes(options: SmsDlrRouteOptions): OpenAPIHono<AppEnv> {
       summary: 'SMS provider webhook: a document text was delivered or failed',
       description:
         'MUT-1436. Called by the SMS provider only. The raw body is verified against `x-sms-signature` (hex HMAC-SHA256 under the endpoint secret); anything else is 401 and nothing is stored. ' +
-        '`{ id, status }`: `delivered` marks the document copy DELIVERED; `failed`, `undelivered`, `rejected` and `expired` mark it BOUNCED; every other status is acknowledged and ignored. Additive since 1.356.0-mut1436.',
+        '`{ id, status }`: `delivered` marks the document copy DELIVERED; `failed`, `undelivered`, `rejected` and `expired` mark it BOUNCED; every other status is acknowledged and ignored. Additive since 1.357.0-mut1436.',
       security: [],
       responses: {
         200: { description: 'Applied, or acknowledged and ignored', content: { 'application/json': { schema: SmsDlrResponseSchema } } },

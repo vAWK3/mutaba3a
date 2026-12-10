@@ -23481,7 +23481,7 @@ export interface paths {
         };
         /**
          * A short link in a document text: redirects to the document link
-         * @description MUT-1436. Public. 302 to the signed `/v1/document-links/...` path while the link is live; an unknown, forged or expired token is 404. Additive since 1.356.0-mut1436.
+         * @description MUT-1436. Public. 302 to the signed `/v1/document-links/...` path while the link is live; an unknown, forged or expired token is 404. Additive since 1.357.0-mut1436.
          */
         get: {
             parameters: {
@@ -48034,7 +48034,7 @@ export interface paths {
         put?: never;
         /**
          * SMS provider webhook: a document text was delivered or failed
-         * @description MUT-1436. Called by the SMS provider only. The raw body is verified against `x-sms-signature` (hex HMAC-SHA256 under the endpoint secret); anything else is 401 and nothing is stored. `{ id, status }`: `delivered` marks the document copy DELIVERED; `failed`, `undelivered`, `rejected` and `expired` mark it BOUNCED; every other status is acknowledged and ignored. Additive since 1.356.0-mut1436.
+         * @description MUT-1436. Called by the SMS provider only. The raw body is verified against `x-sms-signature` (hex HMAC-SHA256 under the endpoint secret); anything else is 401 and nothing is stored. `{ id, status }`: `delivered` marks the document copy DELIVERED; `failed`, `undelivered`, `rejected` and `expired` mark it BOUNCED; every other status is acknowledged and ignored. Additive since 1.357.0-mut1436.
          */
         post: {
             parameters: {
@@ -56121,6 +56121,10 @@ export interface components {
             R6: number;
             R7: number;
             R9: number;
+            R10: number;
+            R11: number;
+            R12: number;
+            R13: number;
         };
         BooksCheckLatest: {
             /** @enum {string} */
@@ -56168,12 +56172,12 @@ export interface components {
             status: "OPEN" | "APPLIED" | "DISMISSED" | "STALE" | "UNDONE";
         };
         /**
-         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409)
+         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422)
          * @enum {string}
          */
-        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R9";
+        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R9" | "R10" | "R11" | "R12" | "R13";
         /** @enum {string} */
-        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS";
+        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE";
         /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143). */
         BooksCheckCandidate: {
             /** Format: uuid */
@@ -58963,7 +58967,7 @@ export interface components {
         };
         PlanLimitDetails: {
             /**
-             * @description MUT-1436: `documentSms` (monthly; documents sent by SMS) additive since 1.356.0-mut1436. MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.
+             * @description MUT-1436: `documentSms` (monthly; documents sent by SMS) additive since 1.357.0-mut1436. MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.
              * @enum {string}
              */
             limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority" | "members" | "accountantMessages" | "documentSms" | "employees";
@@ -59736,7 +59740,7 @@ export interface components {
             emailReceiptsPerMonth?: number;
             /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
             accountantMessagesPerMonth?: number;
-            /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436. */
+            /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436. */
             documentSmsPerMonth?: number;
             /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
             members?: number;
@@ -59815,7 +59819,7 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
-                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436. */
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436. */
                     documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
@@ -62875,7 +62879,7 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
-                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436. */
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436. */
                     documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
@@ -62893,7 +62897,7 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
-                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436. */
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436. */
                     documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
@@ -62911,7 +62915,7 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
-                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436. */
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436. */
                     documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
@@ -62929,7 +62933,7 @@ export interface components {
                     emailReceiptsPerMonth?: number;
                     /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
-                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.356.0-mut1436. */
+                    /** @description MUT-1436: issued documents sent by SMS a month, a hard cap (0 = not on the plan). Additive since 1.357.0-mut1436. */
                     documentSmsPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;

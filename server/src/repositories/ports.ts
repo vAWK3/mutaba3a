@@ -8792,6 +8792,19 @@ export interface BooksCheckSnapshotRows {
   conversions: ConversionRecord[];
   /** The profile's vendors, each with its names' keys. */
   vendors: Array<{ id: string; registrationKey: string | null; lastCategoryId: string | null; nameKeys: string[] }>;
+  /** MUT-1422: the live bills R11 and R12 read: every OPEN one, and every SETTLED one a posted payment paid on or after `expensesFrom`. */
+  bills: BooksCheckBillRow[];
+}
+
+/** MUT-1422: one bill for the books check, with the last day a posted payment paid it. */
+export interface BooksCheckBillRow {
+  id: string;
+  vendor: string;
+  currency: string;
+  grossMinor: bigint;
+  dueDate: IsoDate;
+  status: BillStatus;
+  lastPaidOn: IsoDate | null;
 }
 
 export interface BooksCheckSnapshotBounds {

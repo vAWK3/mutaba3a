@@ -1021,6 +1021,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1422: R10's start day; unset = the rule is off.
+        dynamic "env" {
+          for_each = var.books_check && var.books_check_paid_with_since != null ? { BOOKS_CHECK_PAID_WITH_SINCE = var.books_check_paid_with_since } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1406 (ADR-474): a business profile's tax identity; off = its routes answer 404 and /v1/me says nothing of it.
         dynamic "env" {
           for_each = var.client_identity ? { CLIENT_IDENTITY = "true" } : {}
