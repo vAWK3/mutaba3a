@@ -510,6 +510,8 @@ const envSchema = z.object({
    * which is BOOKS_CHECK with this on; so the feature can run for the testers while the website says nothing about it.
    * Turned on only when the books check is open to everyone. Only "true" turns it on.
    */
+  /** MUT-1422 (epic MUT-1402): R10 ("How was it paid?" left open) looks at expenses entered on or after this day (YYYY-MM-DD), set to the release that shipped MUT-1420 so old rows don't flood the report. Unset = R10 is off. */
+  BOOKS_CHECK_PAID_WITH_SINCE: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   BOOKS_CHECK_PUBLIC: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-992 (epic MUT-989, ADR-395): payroll (employees, their documents). Off: every payroll route answers 404. */
   PAYROLL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),

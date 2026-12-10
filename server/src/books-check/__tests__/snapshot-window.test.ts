@@ -29,7 +29,7 @@ describe('MUT-1060 the expense window (real-data check: a backlog of old invoice
         dismissals: async () => [],
         snapshot: async (_org: string, b: { expensesFrom: string }) => {
           seen.push(b.expensesFrom);
-          return { receipts: [receipt], expenses: b.expensesFrom <= '2025-05-02' ? [oldExpense] : [], conversions: [], vendors: [] };
+          return { receipts: [receipt], expenses: b.expensesFrom <= '2025-05-02' ? [oldExpense] : [], conversions: [], vendors: [], bills: [] };
         },
       },
     };
