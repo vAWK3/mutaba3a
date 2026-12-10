@@ -194,6 +194,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.85.0': '6518c3e304ee66ca0c91f346f8b249852b194c6e3bfe6693714955586f903555',
   // MUT-1622 (epic MUT-1400): customer_saved, send_after_issue_opened, send_after_issue_closed gain the phone (ios, android). 2.85.0 is MUT-1554's.
   '2.86.0': '63928492ff2a3d5775b2cec56f92dbd63e6ad5b2cb8b0fef6bf9bbcb4c1872bc',
+  // MUT-1657 (epic MUT-1404): profile_settings_opened (section, entry) and more_item_opened (item), portal, ios, android.
+  '2.87.0': '423028d53c9d94470cfd778d039382adc0bd4af349aae41e04adcbcde687140e',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
