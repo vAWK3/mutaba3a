@@ -189,7 +189,9 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const cursor = await ledgerPageStart(q, decodeExpenseCursor, (id) => store.expenses.getById(organization.id, id), 'No such expense');
       const page = await store.expenses.list(organization.id, filter, { limit: q.limit, cursor });
       const context = await contextWithAccounts(organization);
-      return c.json({ items: page.items.map((e) => serializeExpense(e, context)), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
+      // MUT-1664: the receipt each row shows, one query for the page.
+      const firstReceipts = await store.expenseReceipts.firstReadyByExpenseIds(organization.id, page.items.map((e) => e.id));
+      return c.json({ items: page.items.map((e) => ({ ...serializeExpense(e, context), firstReceipt: firstReceipts.get(e.id) ?? null })), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
     },
   );
 

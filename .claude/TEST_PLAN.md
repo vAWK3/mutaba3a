@@ -6216,3 +6216,7 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Documents bulk send and zip (MUT-1595)
 - `IssuedBulkSend.test.tsx`: the confirmation (skip line, already-sent line, "Send 2, skip 1"), the dry run without a key and the real send with one, the result and Show them with the reason per row, Download only without `document_send`, the zip ticket by ids and by the filter, over 200 turns Download off; the helpers (reason counts, retryable, analytics props, buckets).
+## Expense row thumbnails and Bill chip (MUT-1664)
+- `store-contract-expenses.ts` (memory and Prisma): `firstReadyByExpenseIds` picks proof of payment over unread over bill, drops deleted receipts, is scoped to the profile, empty input.
+- `routes-document-first.test.ts`: list rows carry `firstReceipt`, null without a receipt. `BillChip.test.tsx`: label in ar/en/he, nothing for other kinds.
+- Not run: recorded QA; Prisma contract run against Postgres (CI `test:db`).

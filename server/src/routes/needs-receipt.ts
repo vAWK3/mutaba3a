@@ -7,7 +7,7 @@ import { ApiError } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { formatMoney, type Currency } from '../money.js';
 import type { LedgerStore, NeedsReceiptCursor, NeedsReceiptItem } from '../repositories/ports.js';
-import { ExpenseSchema } from '../schemas.js';
+import { ExpenseRowSchema, ExpenseSchema } from '../schemas.js';
 import { expenseContextOf, serializeExpense } from '../serializers.js';
 import { todayFor } from '../agreements/compose.js';
 import { currentPeriod } from '../reminders/periods.js';
@@ -65,7 +65,7 @@ const NeedsInvoiceItemSchema = z
 
 const NeedsReceiptResponseSchema = z
   .object({
-    groups: z.array(z.object({ statementMonth: z.string().openapi({ description: 'YYYY-MM: the statement\'s month for a statement\'s expense, else (since 1.330.0-mut1448) the month of the expense\'s date.' }), items: z.array(ExpenseSchema) })).openapi({
+    groups: z.array(z.object({ statementMonth: z.string().openapi({ description: 'YYYY-MM: the statement\'s month for a statement\'s expense, else (since 1.330.0-mut1448) the month of the expense\'s date.' }), items: z.array(ExpenseRowSchema) })).openapi({
       description: 'Newest month first; within one, newest date first. A month may continue on the next page.',
     }),
     needsInvoice: z.array(NeedsInvoiceItemSchema).nullable().openapi({
@@ -102,8 +102,8 @@ function decodeCursor(raw: string): NeedsReceiptCursor {
 }
 
 /** Consecutive items of one month become one group (the list is ordered by month). */
-function grouped(items: readonly NeedsReceiptItem[], serialize: (item: NeedsReceiptItem) => z.infer<typeof ExpenseSchema>) {
-  const groups: Array<{ statementMonth: string; items: Array<z.infer<typeof ExpenseSchema>> }> = [];
+function grouped(items: readonly NeedsReceiptItem[], serialize: (item: NeedsReceiptItem) => z.infer<typeof ExpenseRowSchema>) {
+  const groups: Array<{ statementMonth: string; items: Array<z.infer<typeof ExpenseRowSchema>> }> = [];
   for (const item of items) {
     const last = groups.at(-1);
     if (last && last.statementMonth === item.statementMonth) last.items.push(serialize(item));
@@ -195,10 +195,12 @@ export function needsReceiptRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const receiptCounts = await store.expenses.needsReceiptCounts(organization.id);
       const incomeCounts = listsInvoices ? await store.payments.statementIncomeWithoutInvoiceCounts(organization.id) : [];
       const byCurrency = tallyCounts([...receiptCounts, ...incomeCounts]);
+      // MUT-1664: the receipt each row shows (a bill-only expense shows its bill), one query for the page.
+      const firstReceipts = await store.expenseReceipts.firstReadyByExpenseIds(organization.id, page.items.map((i) => i.expense.id));
       return c.json(
         {
           counts: { receipts: sum(receiptCounts), invoices: sum(incomeCounts), byCurrency: byCurrency.map((x) => ({ currency: x.currency as Currency, count: x.count })) },
-          groups: grouped(page.items, (item) => serializeExpense(item.expense, context)),
+          groups: grouped(page.items, (item) => ({ ...serializeExpense(item.expense, context), firstReceipt: firstReceipts.get(item.expense.id) ?? null })),
           needsInvoice: income
             ? income.map(({ payment: p, statementMonth }) => ({
                 id: p.id,

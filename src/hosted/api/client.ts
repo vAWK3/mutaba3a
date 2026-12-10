@@ -256,6 +256,9 @@ export type PayablesSummary = Schemas['PayablesSummary'];
 export type PayablesBlock = PayablesSummary['currencies'][number];
 export type Expense = Schemas['Expense'];
 export type ExpenseDetail = Schemas['ExpenseDetail'];
+/** MUT-1664: an expense as a list row, with the receipt it shows. */
+export type ExpenseListItem = Schemas['ExpenseRow'];
+export type ExpenseFirstReceipt = NonNullable<Schemas['ExpenseFirstReceipt']>;
 export type ExpenseCategory = Schemas['ExpenseCategory'];
 export type CreateExpenseCategoryRequest = Schemas['CreateExpenseCategoryRequest'];
 export type UpdateExpenseCategoryRequest = Schemas['UpdateExpenseCategoryRequest'];

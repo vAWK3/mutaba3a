@@ -537,6 +537,8 @@ export const STORE_ACCESS: StoreAccess = {
     countReadyByExpenseIds: { read: 'expenses' },
     // MUT-314: a period's receipts, for the report's file names and the receipts zip.
     listReadyByExpenseIds: { read: 'expenses' },
+    // MUT-1664: the receipt each list row shows.
+    firstReadyByExpenseIds: { read: 'expenses' },
     // MUT-255: the receipts library.
     list: { read: 'expenses' },
     countByFilingStatus: { read: 'expenses' },

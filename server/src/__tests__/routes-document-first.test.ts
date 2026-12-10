@@ -47,6 +47,17 @@ describe('D1: the Expenses list with only documented expenses (MUT-1652)', () =>
     expect((await ids('')).sort()).toEqual([bare, documented].sort());
     expect((await get('/v1/expenses?receipt=without')).status).toBe(422);
   });
+
+  it('MUT-1664: each row carries firstReceipt {id, kind}, null without a receipt', async () => {
+    const { h, owner, profileId, add, get } = await setup();
+    const bare = await add({ title: 'Bare' });
+    const documented = await receiptedExpenseOn(h, owner, profileId, 'Documented');
+    const items = (await read(await get('/v1/expenses'))).items as Loose[];
+    expect(items.find((e) => e.id === bare)!.firstReceipt).toBeNull();
+    const shown = items.find((e) => e.id === documented)!.firstReceipt as { id: string; kind: string | null };
+    expect(shown.id).toEqual(expect.any(String));
+    expect(shown.kind).toBeNull();
+  });
 });
 
 describe('D6: No receipt for a whole month, with one undo', () => {

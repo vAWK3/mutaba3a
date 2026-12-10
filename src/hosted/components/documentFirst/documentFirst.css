@@ -40,3 +40,7 @@
 
 .hp-client-book-without { display: flex; flex-direction: column; gap: var(--space-2); margin-block-start: var(--space-4); }
 .hp-client-book-without-currency { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* MUT-1664: the thumbnail a document-first list row shows, beside its title. */
+.hp-expense-thumb { display: inline-flex; align-items: center; justify-content: center; inline-size: 28px; block-size: 36px; flex: none; margin-inline-end: var(--space-2); vertical-align: middle; border-radius: var(--radius-xs); overflow: hidden; background: var(--surface-2); color: var(--muted); }
+.hp-expense-thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; }

@@ -19,7 +19,8 @@ import { useCustomerDirectory } from '../../data/queries';
 import { useOnline } from '../../data/useOnline';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
-import type { Expense, NeedsInvoiceItem } from '../../api/client';
+import type { Expense, ExpenseListItem, NeedsInvoiceItem } from '../../api/client';
+import { BillChip } from '../../components/documentFirst/ExpenseDocumentMark';
 import { useProfile, useWriteGate } from '../../session/me';
 import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader } from '../views/shared';
@@ -182,7 +183,7 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
   );
 }
 
-function NeedsRow({ expense, category, canAct, busy, onAttach, onWaive }: { expense: Expense; category: string | undefined; canAct: boolean; busy: boolean; onAttach: (file: File) => void; onWaive: () => void }) {
+function NeedsRow({ expense, category, canAct, busy, onAttach, onWaive }: { expense: ExpenseListItem; category: string | undefined; canAct: boolean; busy: boolean; onAttach: (file: File) => void; onWaive: () => void }) {
   const { t, language } = useLanguage();
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -191,6 +192,7 @@ function NeedsRow({ expense, category, canAct, busy, onAttach, onWaive }: { expe
         <bdi dir="auto" className="hp-stmt-title">
           {expense.title ?? expense.vendor ?? '—'}
         </bdi>
+        <BillChip receipt={expense.firstReceipt} />
         <span className="hp-stmt-sub">{formatDay(expense.occurredOn, language)}</span>
         {category && <span className="hp-stmt-sub">{category}</span>}
         <DecimalAmount value={`-${expense.amount.replace(/^-/, '')}`} currency={expense.currency} />

@@ -6689,6 +6689,23 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
  */
 export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'OTHER'] as const;
 export type ReceiptDocumentKind = (typeof RECEIPT_DOCUMENT_KINDS)[number];
+
+/** MUT-1664: which receipt a list row shows: 0 proof of payment, 1 anything else, 2 a bill. */
+export function receiptShownRank(kind: ReceiptDocumentKind | null | undefined): number {
+  if (kind === 'RECEIPT' || kind === 'TAX_INVOICE_RECEIPT' || kind === 'CARD_SLIP') return 0;
+  return kind === 'BILL' ? 2 : 1;
+}
+
+/** MUT-1664: the receipt a row shows, from READY receipts already ordered oldest first. */
+export function pickFirstReceipts(rows: readonly { id: string; expenseId: string; documentKind?: ReceiptDocumentKind | null }[]): Map<string, { id: string; kind: ReceiptDocumentKind | null }> {
+  const picked = new Map<string, { id: string; kind: ReceiptDocumentKind | null; rank: number }>();
+  for (const r of rows) {
+    const rank = receiptShownRank(r.documentKind);
+    const cur = picked.get(r.expenseId);
+    if (!cur || rank < cur.rank) picked.set(r.expenseId, { id: r.id, kind: r.documentKind ?? null, rank });
+  }
+  return new Map([...picked].map(([k, v]) => [k, { id: v.id, kind: v.kind }]));
+}
 export type ReceiptDocumentKindSource = 'READER' | 'PERSON';
 
 /** MUT-1332 (ADR-462): how a receipt's thumbnail ended. Closed in code (a VARCHAR column). */
@@ -6963,6 +6980,12 @@ export interface ExpenseReceiptRepository {
    * oldest upload first (createdAt, then id). Metadata only: the bytes are the storage's.
    */
   listReadyByExpenseIds(organizationId: string, expenseIds: readonly string[]): Promise<PeriodReceiptRecord[]>;
+  /**
+   * MUT-1664: the READY, live receipt each expense shows in the list, in one query: proof of payment first (RECEIPT,
+   * TAX_INVOICE_RECEIPT, CARD_SLIP), then any other kind (or unread), a BILL last; within a rank the oldest upload.
+   * Expenses with none are absent. `kind` is null for a receipt not read.
+   */
+  firstReadyByExpenseIds(organizationId: string, expenseIds: readonly string[]): Promise<Map<string, { id: string; kind: ReceiptDocumentKind | null }>>;
   /**
    * MUT-255: READY, live receipts of the profile's library, newest upload first, or by invoice date (MUT-1335). The
    * first page (no cursor) also says how many match. The cursor must come from the same `sort`.
