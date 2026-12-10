@@ -28,6 +28,8 @@ const DESTINATION_OF_SEGMENT: Record<string, Destination> = {
   expenses: 'expenses',
   // MUT-1062: Books check is a tab after Receipts, so Expenses stays lit
   check: 'expenses',
+  // MUT-1491: To review is a tab beside Books check, so Expenses stays lit
+  review: 'expenses',
   clients: 'customers',
 };
 

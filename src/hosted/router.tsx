@@ -22,7 +22,7 @@ import { useLocalStop } from './session/localStop';
 import { ReloadToContinue } from './pages/auth/BootScreens';
 import { CrashCard } from './components/QueryView';
 import { reportBoundaryError } from './observability/errorReporting';
-import { legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay } from './data/filters';
+import { legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay } from './data/filters';
 import { IncomePage } from './pages/income/IncomePage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
 import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
@@ -38,6 +38,7 @@ import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { BooksCheckPage, ClientBooksCheckPage } from './pages/check/BooksCheckPage';
+import { ReviewPage } from './pages/review/ReviewPage';
 import { StatementPage } from './pages/statements/StatementPage';
 import { StatementsPage } from './pages/statements/StatementsPage';
 import { ApprovalQueuePage } from './pages/views/ApprovalQueue';
@@ -66,6 +67,7 @@ import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
 import { AccountantMessagesPage } from './pages/you/AccountantMessagesPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
+import { ClientDetailsPage } from './pages/client-books/ClientDetailsPage';
 import { DeskPill } from './pages/client-books/DeskPill';
 import { parseClientBookSearch, type ClientBookSearch } from './pages/client-books/clientBooksRules';
 import { parseConsentSearch } from './pages/connect/consentSearch';
@@ -436,6 +438,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: BooksCheckPage,
   });
 
+  /** MUT-1491 (epic MUT-1402): To review, one list for everything that arrives untyped; the page sends the person Home where the server has no `review_inbox`. */
+  const reviewRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/review',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseReviewPage(raw) }),
+    component: function Review() {
+      return <ReviewPage search={omitShellOverlay(reviewRoute.useSearch())} setSearch={useReplaceSearch()} />;
+    },
+  });
+
   const receiptRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
@@ -644,6 +657,21 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       return (
         <Desk>
           <ClientBookPage key={profileId} profileId={profileId} search={search} setSearch={setSearch} />
+        </Desk>
+      );
+    },
+  });
+
+  /** MUT-1412 (epic MUT-1400): Full details, the one place an accountant edits a client's registration details, number and notes. */
+  const clientDetailsRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/client-books/$profileId/details',
+    component: function ClientDetails() {
+      const { profileId } = clientDetailsRoute.useParams();
+      return (
+        <Desk>
+          <ClientDetailsPage key={profileId} profileId={profileId} />
         </Desk>
       );
     },
@@ -949,6 +977,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       clientBooksRoute,
       clientBookRoute,
       clientBooksCheckRoute,
+      clientDetailsRoute,
       messagesRoute,
       messageRoute,
       supportLinkRoute,
@@ -985,6 +1014,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         groupRoute,
         receiptsRoute,
         booksCheckRoute,
+        reviewRoute,
         receiptRoute,
         billsRoute,
         statementsRoute,

@@ -168,6 +168,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.70.0': '0598505ff8a905b1e349a81f44568ffee9638d09d6415a4f23381a808cca2f77',
   // MUT-1486: expense_view_opened.filter gains vat_period (the Date preset).
   '2.71.0': 'dd3b31013272e7fe447917d52de5126f495cdc75ab48df174589d565e47f3d20',
+  // MUT-1412 (epic MUT-1400): client_drawer_opened, client_details_opened, client_number_set (source), tax_identity_edited (by), value_copied (field).
+  '2.72.0': '07bf8b4f01a268b844db89e421e7b731dae95d3cc656059b4af6dd03dc2d5bbb',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -365,6 +367,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       issued_document_action: ['portal', 'ios', 'android'],
       // MUT-1411 (contract 2.67.0): an issued document sent to a customer.
       document_sent: ['portal', 'ios', 'android'],
+      // MUT-1412 (contract 2.71.0): the accountant's client drawer and Full details.
+      client_drawer_opened: ['portal', 'ios', 'android'],
+      client_details_opened: ['portal', 'ios', 'android'],
+      client_number_set: ['portal', 'ios', 'android'],
+      tax_identity_edited: ['portal', 'ios', 'android'],
+      value_copied: ['portal', 'ios', 'android'],
       // MUT-1489 (contract 2.65.0): To review.
       review_opened: ['portal', 'ios', 'android'],
       review_item_opened: ['portal', 'ios', 'android'],

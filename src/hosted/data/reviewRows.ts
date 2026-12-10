@@ -1,0 +1,61 @@
+import type { ReviewItem } from '../api/client';
+
+/**
+ * MUT-1491 (epic MUT-1402): the To review row model, pure. A row says where it came from, what was read, the one thing it
+ * still lacks (the first `missing` code, or that it is being read or could not be) and the one thing to do about it.
+ */
+
+export type ReviewChip = 'reading' | 'failed' | 'DIRECTION' | 'PROFILE' | 'AMOUNT' | 'DATE' | 'NUMBER' | 'PARTY' | 'PAID_HOW';
+
+/** What the row's one button does: confirm as it is, answer the direction in place, file an unsorted entry here, or open the review. */
+export type ReviewAction = 'confirm' | 'direction' | 'file' | 'open' | 'wait';
+
+export function chipOf(item: ReviewItem): ReviewChip | null {
+  if (item.readState === 'READING') return 'reading';
+  if (item.readState === 'FAILED' && item.missing.length === 0) return 'failed';
+  return item.missing[0] ?? null;
+}
+
+/** Statements and batches are one row that opens its own review; everything else with nothing missing confirms in the list. */
+export function actionOf(item: ReviewItem): ReviewAction {
+  if (item.readState === 'READING') return 'wait';
+  if (item.missing.includes('DIRECTION')) return 'direction';
+  if (item.opens.kind === 'INBOX_ENTRY') return 'file';
+  if (item.missing.length === 0 && (item.opens.kind === 'RECEIPT' || item.opens.kind === 'INVOICE_COPY')) return 'confirm';
+  return 'open';
+}
+
+/** Bulk confirm takes the rows that confirm as they are. */
+export const isConfirmable = (item: ReviewItem): boolean => actionOf(item) === 'confirm';
+
+/** Where the row's own review lives (the existing pages; an unsorted entry has none: it files in the list). */
+export function reviewPathOf(profileId: string, item: ReviewItem): { to: string; search?: Record<string, string> } | null {
+  const base = `/p/${profileId}`;
+  switch (item.opens.kind) {
+    case 'RECEIPT':
+      return { to: `${base}/expenses/receipts/${item.opens.id}` };
+    case 'INVOICE_COPY':
+      return { to: `${base}/owed/invoices`, search: { invoice: item.opens.id } };
+    case 'STATEMENT':
+      return { to: `${base}/expenses/statements/${item.opens.id}` };
+    case 'INBOX_ENTRY':
+      return null;
+  }
+}
+
+export interface ReviewGroups {
+  /** "Income or expense?" first: the rows that cannot be filed until that is answered. */
+  question: ReviewItem[];
+  rest: ReviewItem[];
+}
+
+/** The list's order: the direction question first, then the rest; each keeps the server's newest-first order. */
+export function groupReview(items: readonly ReviewItem[]): ReviewGroups {
+  return { question: items.filter((i) => actionOf(i) === 'direction'), rest: items.filter((i) => actionOf(i) !== 'direction') };
+}
+
+export const REVIEW_VIEWS = ['all', 'income', 'expenses'] as const;
+export type ReviewView = (typeof REVIEW_VIEWS)[number];
+
+/** The server's `direction` filter for a view; `all` sends none. */
+export const directionOfView = (view: ReviewView): 'IN' | 'OUT' | undefined => (view === 'income' ? 'IN' : view === 'expenses' ? 'OUT' : undefined);

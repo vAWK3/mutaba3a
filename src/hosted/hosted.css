@@ -3323,6 +3323,18 @@ div.hp-msg-row-main { cursor: default; }
 .hp-type-prompt { display: block; }
 .hp-type-prompt-name { margin: 0 0 var(--space-2); font-weight: var(--weight-medium); }
 .hp-type-prompt-actions { display: flex; align-items: center; gap: var(--space-3); margin-block-start: var(--space-3); }
+.hp-changed-dot { display: inline-block; width: 8px; height: 8px; margin-inline-start: var(--space-2); border-radius: 50%; background: var(--warning); vertical-align: middle; }
+.hp-sort-header { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
+.hp-client-facts { display: grid; gap: var(--space-3); margin: 0; }
+.hp-client-fact { display: grid; grid-template-columns: minmax(8rem, 12rem) 1fr; gap: var(--space-2); align-items: baseline; }
+.hp-client-fact dt { color: var(--text-secondary); font-size: var(--text-label); }
+.hp-client-fact dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-client-record, .hp-client-registration { display: grid; gap: var(--space-4); margin-block-end: var(--space-4); }
+.hp-client-number { display: flex; align-items: center; gap: var(--space-2); }
+.hp-client-numbers-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-block-end: var(--space-3); }
+.hp-client-ranges { display: grid; gap: var(--space-3); }
+.hp-client-range { display: grid; grid-template-columns: 1fr 6rem 6rem; gap: var(--space-2); align-items: center; }
+@media (max-width: 480px) { .hp-client-fact { grid-template-columns: 1fr; } }
 .hp-changed-mark { display: inline-block; margin-block-start: var(--space-1); font-size: var(--text-label); color: var(--warning); }
 .hp-id-mask { display: flex; align-items: center; gap: var(--space-2); }
 
