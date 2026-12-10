@@ -227,6 +227,7 @@ const ISSUING_OPERATIONS = [
   'POST /v1/issued-documents/{documentId}/pdf',
   // MUT-1435: send to a customer by email.
   'POST /v1/issued-documents/send-batch',
+  'POST /v1/issued-documents/zip-ticket',
   'POST /v1/issued-documents/{documentId}/send',
   'POST /v1/issued-documents/preview/pdf',
   // MUT-662: cancelling a payment request (owner only).

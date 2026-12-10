@@ -37,6 +37,10 @@ import {
   planSelection,
   SELECTION_MAX_FILES,
   SELECTION_TYPE,
+  ISSUED_SELECTION_TYPE,
+  issuedSelectionLines,
+  issuedSelectionZip,
+  mintTicket,
   recheckAccess,
   refusalFragment,
   resolveAsOf,
@@ -50,7 +54,8 @@ import {
 } from '../period-pack/index.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { IssuedDocumentRecord, LedgerStore, Organization } from '../repositories/ports.js';
-import { ErrorEnvelopeSchema, PeriodDownloadStreamRequestSchema, PeriodDownloadTicketQuerySchema, PeriodDownloadTicketSchema } from '../schemas.js';
+import { resolveIssuedFilter, type IssuedSelectionFilter } from '../issuing/selection.js';
+import { ErrorEnvelopeSchema, IssuedZipTicketRequestSchema, IssuedZipTicketSchema, PeriodDownloadStreamRequestSchema, PeriodDownloadTicketQuerySchema, PeriodDownloadTicketSchema } from '../schemas.js';
 import { issuingProfileOf, renderIssuedWithLogo, type IssuedPdf } from './issuing.js';
 import { PERSON_OR_MALAFAT } from './security.js';
 
@@ -72,8 +77,12 @@ export const PERIOD_DOWNLOAD_STREAM_ENDPOINT = 'POST /v1/period-downloads/stream
 export const PERIOD_DOWNLOAD_LINK_MINT_ENDPOINT = 'POST /v1/share-links/download-ticket';
 /** MUT-1336: the receipts library's selection mint (routes/receipts.ts); its stream is this file's. */
 export const RECEIPTS_ZIP_MINT_ENDPOINT = 'POST /v1/receipts/zip-ticket';
+/** MUT-1636: the issued documents' selection mint (this file's); its stream is this file's too. */
+export const ISSUED_ZIP_MINT_ENDPOINT = 'POST /v1/issued-documents/zip-ticket';
+/** The most documents one selection zip holds directly; bigger ones go through MUT-1640's runner. */
+export const ISSUED_ZIP_MAX_FILES = 200;
 /** Every endpoint the feature adds: PERIOD_DOWNLOADS off answers 404 for each, before authentication. */
-export const PERIOD_DOWNLOAD_ENDPOINTS: ReadonlySet<string> = new Set([PERIOD_DOWNLOAD_MINT_ENDPOINT, PERIOD_DOWNLOAD_STREAM_ENDPOINT, PERIOD_DOWNLOAD_LINK_MINT_ENDPOINT, RECEIPTS_ZIP_MINT_ENDPOINT]);
+export const PERIOD_DOWNLOAD_ENDPOINTS: ReadonlySet<string> = new Set([PERIOD_DOWNLOAD_MINT_ENDPOINT, PERIOD_DOWNLOAD_STREAM_ENDPOINT, PERIOD_DOWNLOAD_LINK_MINT_ENDPOINT, RECEIPTS_ZIP_MINT_ENDPOINT, ISSUED_ZIP_MINT_ENDPOINT]);
 
 /** What the mint routes (this file's and the share link's) and the stream share. */
 export interface PeriodDownloadServices {
@@ -107,6 +116,8 @@ export interface PeriodDownloadRouteOptions {
 /** A ticket for a period (not a selection). */
 type PeriodClaims = TicketClaims & { type: DownloadType };
 
+const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
+const stripUndefined = (o: object): object => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
 export function rateLimited(c: Context<AppEnv>, retryAfterSeconds: number, message: string): ApiError {
@@ -164,6 +175,58 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
         issuedReadable: await issuedReadable(c),
       });
       return c.json(minted, 200);
+    },
+  );
+
+  // MUT-1636: a zip of chosen issued documents, or of every document matching the list's filter.
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/issued-documents/zip-ticket',
+      tags: ['Issuing'],
+      summary: 'Start a zip of chosen issued documents, or of every document matching the list\'s filter',
+      description:
+        'MUT-1636. `{ ids }` (1 to 200, no repeats) or `{ filter }` (the list\'s: state, notSent, q, from, to): a 120-second ticket for POST /v1/period-downloads/stream, which streams `<Documents> <date>.zip` with each document as "<type> <number>.pdf" in `locale`: the signed original as kept, else a freshly signed copy. It writes nothing: no copy is counted and no original is created. Over 200 is 422 TOO_MANY {count, max: 200}; an id the profile does not have is 404. Owners, members and accountants with a read grant; never a link. Since 1.367.0-mut1636.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:read')] as const,
+      request: { body: jsonBody(IssuedZipTicketRequestSchema) },
+      responses: { 200: { description: 'The ticket', content: { 'application/json': { schema: IssuedZipTicketSchema } } }, 404: errorResponse('No such document, or none readable here'), 422: errorResponse('TOO_MANY or validation'), 429: errorResponse('RATE_LIMITED') },
+    }),
+    async (c) => {
+      const auth = sessionAuth(c);
+      const body = c.req.valid('json');
+      const now = c.get('now')();
+      if (!(await issuedReadable(c))) throw new ApiError('NOT_FOUND', 'Not found');
+      await checkMintBudget(c, services.mintLimiter, `user:${auth.user.id}`);
+      const count = await (async () => {
+        if (body.ids) {
+          const found = await Promise.all(body.ids.map((id) => store.issuing.getById(auth.organization.id, id)));
+          if (found.some((d) => !d)) throw new ApiError('NOT_FOUND', 'No such document');
+          return found.length;
+        }
+        const resolved = await resolveIssuedFilter(store, auth.organization, body.filter!, todayIn(auth.organization.timezone, now), ISSUED_ZIP_MAX_FILES);
+        if (resolved.capped) throw new ApiError('TOO_MANY', 'Too many documents for one zip', { count: resolved.count, max: ISSUED_ZIP_MAX_FILES });
+        return resolved.documents.length;
+      })();
+      if (count === 0) throw new ApiError('VALIDATION_FAILED', 'No documents match', { reason: 'NOTHING_TO_DOWNLOAD' });
+      const { ticket, expiresAt } = mintTicket(
+        settings.pepper,
+        {
+          type: ISSUED_SELECTION_TYPE,
+          kind: auth.access === 'accountant' ? 'accountant' : 'member',
+          org: auth.organization.id,
+          sub: auth.user.id,
+          from: null,
+          to: todayIn(auth.organization.timezone, now),
+          asOf: now.toISOString(),
+          lang: body.locale ?? auth.user.locale,
+          sid: auth.session?.id ?? null,
+          gid: auth.via?.grantId ?? null,
+          ...(body.ids ? { ids: [...body.ids] } : { issuedFilter: stripUndefined(body.filter!) as never }),
+        },
+        now,
+      );
+      return c.json({ ticket, expiresAt: expiresAt.toISOString(), count }, 200);
     },
   );
 
@@ -284,10 +347,11 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     const { organization, shareLinkId, uploadsOnlyBy, noExpenses } = await recheckAccess(claims, { store: baseStore, pepper: settings.pepper, accountantAccess: options.accountantAccess, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), viewerToken: body.viewerToken ?? null, now });
     // MUT-1336: a selection is a person's, never a link's, and a role with no access to the profile's expenses has none.
     if (claims.type === SELECTION_TYPE && (claims.kind === 'link' || noExpenses)) throw downloadUnavailable();
-    if (claims.type !== 'report' && !options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
+    if (claims.type !== 'report' && claims.type !== ISSUED_SELECTION_TYPE && !options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
     const release = services.slots.tryAcquire();
     if (!release) throw rateLimited(c, PERIOD_DOWNLOAD_POLICY.busyRetryAfterSeconds, 'Too many downloads on this server right now; retry shortly');
     try {
+      if (claims.type === ISSUED_SELECTION_TYPE) return await respondIssuedSelection(c, claims, organization, release);
       if (claims.type === SELECTION_TYPE) return await respondSelection(c, claims, organization, uploadsOnlyBy, release);
       return await respond(c, claims as PeriodClaims, organization, shareLinkId, release);
     } catch (error) {
@@ -342,6 +406,50 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     const body = pullStream(zip, {
       onError: (error) => logger.error({ err: error, requestId }, 'receipts selection failed mid-stream'),
       onCancel: () => logger.info({ requestId }, 'receipts selection cancelled'),
+      onSettled: release,
+    });
+    c.header('Content-Type', ZIP_MIME);
+    return c.body(body, 200);
+  }
+
+  /**
+   * MUT-1636: a selection of issued documents. Read again under the caller's own access (a person's, never a link's or a
+   * delegated grant's, on a profile that still issues), then streamed: the kept signed original, else a signed copy, and
+   * nothing written (the store guard). A document deleted since the mint is simply not there.
+   */
+  async function respondIssuedSelection(c: Context<AppEnv>, claims: TicketClaims, organization: Organization, release: () => void): Promise<Response> {
+    if (claims.kind === 'link' || claims.gid || !(await invoicingOn(baseStore, organization, c.get('invoicingForAll'))) || (await profileWriterOf(baseStore, organization.id)) === 'MALAFAT') throw downloadUnavailable();
+    if (!hasScope(sessionAuth(c).scopes, 'issuing:read') && !(await issuedReadable(c))) throw downloadUnavailable();
+    const now = c.get('now')();
+    const documents = await (async () => {
+      if (claims.ids) return (await Promise.all(claims.ids.map((id) => store.issuing.getById(organization.id, id)))).filter((d): d is IssuedDocumentRecord => d !== null);
+      const resolved = await resolveIssuedFilter(store, organization, (claims.issuedFilter ?? {}) as IssuedSelectionFilter, todayIn(organization.timezone, now), ISSUED_ZIP_MAX_FILES);
+      if (resolved.capped) throw downloadUnavailable();
+      return resolved.documents;
+    })();
+    if (documents.length === 0) throw downloadUnavailable();
+    const lines = issuedSelectionLines(documents, claims.lang);
+    const requestId = c.get('requestId');
+    await baseStore.audit.append({
+      organizationId: organization.id,
+      actorType: 'USER',
+      actorId: claims.sub,
+      action: 'period.downloaded',
+      entityType: 'organization',
+      entityId: organization.id,
+      metadata: { type: claims.type, kind: claims.kind, mode: claims.ids ? 'ids' : 'filter', issuedFiles: lines.length },
+      requestId,
+    });
+    const word = { ar: 'مستندات', he: 'מסמכים', en: 'Documents' }[claims.lang];
+    c.header('Content-Disposition', contentDisposition(`${word} ${todayIn(organization.timezone, now)}.zip`));
+    c.header('X-Content-Type-Options', 'nosniff');
+    const zip = issuedSelectionZip(lines, {
+      issuedPdf: issuedFiles(c, organization, lines),
+      onMissing: (missing) => logger.error({ requestId, organizationId: organization.id, missing }, 'documents selection: documents could not be produced'),
+    });
+    const body = pullStream(zip, {
+      onError: (error) => logger.error({ err: error, requestId }, 'documents selection failed mid-stream'),
+      onCancel: () => logger.info({ requestId }, 'documents selection cancelled'),
       onSettled: release,
     });
     c.header('Content-Type', ZIP_MIME);

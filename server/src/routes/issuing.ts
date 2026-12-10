@@ -25,6 +25,7 @@ import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
 import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { deriveStates } from '../issuing/derive-states.js';
+import { resolveIssuedFilter } from '../issuing/selection.js';
 import { classifyBatch, inPool, SEND_BATCH_CONCURRENCY, SEND_BATCH_MAX, type BatchSkip } from '../issuing/send-batch.js';
 import { recordSendCopy, sendConsentKey, sendIssuedDocument, type SendActionContext } from '../issuing/send-action.js';
 import { checkDocumentLink, documentLinkPath } from '../issuing/send.js';
@@ -1651,16 +1652,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         if (body.ids) {
           ids = [...new Set(body.ids)];
         } else {
-          const f = body.filter!;
-          const status = f.state || f.notSent ? { today, ...(f.state ? { state: f.state } : {}), ...(f.notSent ? { notSent: true } : {}) } : null;
-          const filter: IssuedDocumentFilter = { ...listFilterOf({ ...f, notSent: undefined } as z.infer<typeof IssuedDocumentCountsQuerySchema>), ...(status ? { status } : {}), sort: 'date_desc' };
-          const page = await store.issuing.list(organization.id, filter, { limit: SEND_BATCH_MAX + 1, cursor: null });
-          capped = page.items.length > SEND_BATCH_MAX;
-          if (capped && body.dryRun !== true) {
-            const counts = await store.issuing.counts(organization.id, listFilterOf(f as z.infer<typeof IssuedDocumentCountsQuerySchema>), { today, notSent: f.notSent === true, withNotSent: true });
-            throw new ApiError('TOO_MANY', 'Too many documents for one send', { count: counts[f.state ?? 'all'], max: SEND_BATCH_MAX });
-          }
-          ids = page.items.slice(0, SEND_BATCH_MAX).map((d) => d.id);
+          const resolved = await resolveIssuedFilter(store, organization, body.filter!, today, SEND_BATCH_MAX);
+          capped = resolved.capped;
+          if (capped && body.dryRun !== true) throw new ApiError('TOO_MANY', 'Too many documents for one send', { count: resolved.count, max: SEND_BATCH_MAX });
+          ids = resolved.documents.map((d) => d.id);
         }
         const requested = await Promise.all(ids.map(async (id) => ({ id, doc: await store.issuing.getById(organization.id, id) })));
         const plan = await classifyBatch(store, organization, requested, today);
