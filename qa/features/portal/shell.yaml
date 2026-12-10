@@ -30,7 +30,7 @@ features:
       - Sign in and open the portal at /
       - Open Owed from the pill, read the overview, then switch it to USD
       - Visit Home and each destination in the pill
-      - Open You › App, choose عربي, then go to Currency exchange through the ✦ menu
+      - Open Settings, choose العربية in Language, go back, then go to Currency exchange through the ✦ menu
     expect:
       - / lands on the first profile's home, with Home lit first in the pill
       - Income opens at /owed with the ILS strip (Owed 4,500.00, Overdue 1,200.00, Proposed 800.00) and an As of line

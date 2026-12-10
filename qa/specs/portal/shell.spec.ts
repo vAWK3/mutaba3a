@@ -107,10 +107,11 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     }
   });
 
-  await step('Choose عربي on You › App, then go back to Conversions: the shell turns right to left, in the portal’s Arabic', async () => {
+  await step('Choose العربية in Settings' Language row, then go to Conversions: the shell turns right to left, in the portal’s Arabic', async () => {
     await openYou(page, 'app');
-    await page.getByRole('main').getByRole('button', { name: 'عربي' }).click();
+    await page.locator('.hp-langctl').getByRole('radio', { name: 'العربية' }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.goBack();
     const nav = page.getByRole('navigation', { name: AR.sections, exact: true });
     await expect(nav.getByRole('link', { name: AR_HOSTED.destinations.customers, exact: true })).toBeVisible();
     await page.getByRole('button', { name: AR_HOSTED.special.label }).click();
