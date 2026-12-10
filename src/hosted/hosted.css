@@ -2236,6 +2236,15 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issued { display: grid; gap: var(--space-4); }
 .hp-issued-head { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; }
 .hp-issued-head h2 { margin: 0; font-size: var(--text-headline); }
+/* MUT-1594 (epic MUT-1585): the documents list's state chips, counts and the Not sent toggle. */
+.hp-doc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
+.hp-doc-chip { display: inline-flex; align-items: center; gap: var(--space-1-5); min-height: 44px; padding-inline: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.hp-doc-chip[aria-pressed='true'] { background: var(--accent-2-subtle); border-color: var(--accent-2); }
+.hp-doc-chip:disabled { opacity: 0.5; cursor: default; }
+.hp-doc-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-doc-chip-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.hp-doc-chips-divider { inline-size: 1px; block-size: 24px; background: var(--divider); margin-inline: var(--space-1); }
+.hp-issued-row-delivery { color: var(--muted); }
 .hp-issued-table { width: 100%; border-collapse: collapse; font-size: var(--text-label); }
 .hp-issued-table th, .hp-issued-table td { padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--divider); text-align: start; }
 .hp-issued-table .hp-num { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }

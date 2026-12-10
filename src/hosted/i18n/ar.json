@@ -4633,6 +4633,108 @@
       }
     },
     "issue": {
+      "list": {
+        "chip": {
+          "all": "الكل",
+          "unpaid": "لم يُدفع",
+          "overdue": "تأخّر الدفع",
+          "paid": "دُفع بالكامل",
+          "cancelled": "أُلغي",
+          "notSent": "لم يُرسَل",
+          "group": "تصفية المستندات"
+        },
+        "search": "بحث",
+        "searchLabel": "البحث في المستندات",
+        "sort": {
+          "label": "الترتيب",
+          "date_desc": "الأحدث أولاً",
+          "date_asc": "الأقدم أولاً",
+          "amount_desc": "الأعلى مبلغاً",
+          "amount_asc": "الأقل مبلغاً"
+        },
+        "month": {
+          "label": "الشهر",
+          "all": "كل الأشهر"
+        },
+        "delivery": {
+          "SENT": "أُرسل",
+          "SHARED": "تمّت المشاركة",
+          "NOT_SENT": "لم يُرسَل",
+          "BOUNCED": "ارتدّ"
+        },
+        "col": {
+          "delivery": "الإرسال"
+        },
+        "empty": {
+          "title": "لا مستندات بعد",
+          "action": "إصدار مستند"
+        },
+        "noMatch": {
+          "title": "لا مستندات مطابقة",
+          "action": "مسح الفلاتر"
+        },
+        "error": "تعذّر تحميل المستندات.",
+        "retry": "إعادة المحاولة",
+        "showMore": "عرض المزيد",
+        "panel": {
+          "close": "إغلاق",
+          "prev": "المستند السابق",
+          "next": "المستند التالي"
+        },
+        "sel": {
+          "row": "تحديد {name}",
+          "all": "تحديد كل المستندات",
+          "count": "{n} محدّد",
+          "selectAll": "تحديد الكل · {n}",
+          "allDone": "الكل محدّد · {n}",
+          "clear": "إلغاء التحديد"
+        },
+        "send": "إرسال {n}",
+        "download": "تنزيل",
+        "preparing": "جارٍ التحضير…",
+        "zipCap": "200 مستند على الأكثر في الملف",
+        "zipFailed": "تعذّر تحضير الملف.",
+        "zipTooLarge": "أكثر من 500 ميغابايت. حدّد أقل.",
+        "bulk": {
+          "title": "إرسال المستندات · {n}",
+          "confirmSkip": "إرسال {x} وتخطّي {y}",
+          "confirm": "إرسال {x}",
+          "cancel": "إلغاء",
+          "skipLine": "المتخطّاة · {y}: {reasons}",
+          "sentOne": "سبق إرسال {document} إلى {address} في {date}. إعادة الإرسال؟",
+          "sentMany": "سبق إرسال {n} منها. إعادة الإرسال؟",
+          "sentLine": "{document} · {address} · {date}",
+          "more": "و{m} غيرها",
+          "sending": "يُرسَل {i} من {n}",
+          "sent": "أُرسل {n}",
+          "skipped": "المتخطّاة · {n}",
+          "failed": "لم يُرسَل {n}",
+          "show": "عرضها",
+          "done": "تمّ",
+          "cap": "حدّ الإرسال 50 · يبقى {n} في التحديد",
+          "rate": "{n} يُرسَل الآن · الباقي بعد {time}",
+          "tryAgain": "إعادة المحاولة",
+          "error": "لم يُرسَل. أعد المحاولة.",
+          "reason": {
+            "NO_EMAIL": "بلا بريد إلكتروني · {n}",
+            "NO_CONSENT": "بلا موافقة · {n}",
+            "CANCELLED": "ملغاة · {n}",
+            "NOT_FOUND": "غير موجودة · {n}",
+            "RATE_LIMITED": "لاحقاً · {n}",
+            "FAILED": "تعذّر · {n}"
+          },
+          "rowReason": {
+            "NO_EMAIL": "بلا بريد إلكتروني",
+            "NO_CONSENT": "بلا موافقة",
+            "CANCELLED": "ملغى",
+            "NOT_FOUND": "غير موجود",
+            "RATE_LIMITED": "لاحقاً",
+            "FAILED": "لم يُرسَل"
+          }
+        },
+        "chipSkipped": "المتخطّاة · {n}",
+        "chipSkippedClear": "إلغاء"
+      },
       "title": "إصدار مستند",
       "open": "إصدار مستند",
       "forThisClient": "إصدار مستند لهذا الزبون",

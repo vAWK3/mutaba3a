@@ -5,7 +5,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { Skeleton } from '../../components/QueryView';
 import { ADD_BUTTON_ATTR, IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer } from '../../components/IssueDocumentDrawer';
-import { splitIncomeDrawer, type DocumentFilters, type IncomePageSearch, type IncomeView, type PaymentFilters, type ReceivableFilters } from '../../data/filters';
+import { splitIncomeDrawer, type DocumentFilters, type DocumentsListSearch, type IncomePageSearch, type IncomeView, type PaymentFilters, type ReceivableFilters } from '../../data/filters';
 import { incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
 import { useCanIssue } from '../../data/issuingAccess';
 import { useIncomeViewOpened } from '../../analytics/incomeViewOpened';
@@ -101,7 +101,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
         <DocumentsDuePage profile={profile} />
       ) : facts.issuing ? (
         <>
-          <IssuedDocumentsPage profile={profile} />
+          <IssuedDocumentsPage profile={profile} search={filters as DocumentsListSearch} setSearch={(next) => go({ ...(filters.withoutDocument ? { withoutDocument: true as const } : {}), ...next } as IncomePageSearch)} />
           {/* MUT-1652 (D9): Documents' last row, income marked not for invoice with no document; hidden when empty. */}
           <WithoutDocument
             profile={profile}

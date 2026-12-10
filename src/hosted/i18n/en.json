@@ -4366,6 +4366,108 @@
       }
     },
     "issue": {
+      "list": {
+        "chip": {
+          "all": "All",
+          "unpaid": "Unpaid",
+          "overdue": "Overdue",
+          "paid": "Paid",
+          "cancelled": "Cancelled",
+          "notSent": "Not sent",
+          "group": "Filter documents"
+        },
+        "search": "Search",
+        "searchLabel": "Search documents",
+        "sort": {
+          "label": "Sort",
+          "date_desc": "Newest first",
+          "date_asc": "Oldest first",
+          "amount_desc": "Highest amount",
+          "amount_asc": "Lowest amount"
+        },
+        "month": {
+          "label": "Month",
+          "all": "All months"
+        },
+        "delivery": {
+          "SENT": "Sent",
+          "SHARED": "Shared",
+          "NOT_SENT": "Not sent",
+          "BOUNCED": "Bounced"
+        },
+        "col": {
+          "delivery": "Delivery"
+        },
+        "empty": {
+          "title": "No documents yet",
+          "action": "Issue a document"
+        },
+        "noMatch": {
+          "title": "No documents match",
+          "action": "Clear filters"
+        },
+        "error": "Couldn't load documents.",
+        "retry": "Try again",
+        "showMore": "Show more",
+        "panel": {
+          "close": "Close",
+          "prev": "Previous document",
+          "next": "Next document"
+        },
+        "sel": {
+          "row": "Select {name}",
+          "all": "Select all documents",
+          "count": "{n} selected",
+          "selectAll": "Select all {n}",
+          "allDone": "All {n} selected",
+          "clear": "Clear"
+        },
+        "send": "Send {n}",
+        "download": "Download",
+        "preparing": "Preparing…",
+        "zipCap": "Up to 200 per zip",
+        "zipFailed": "Couldn't prepare the zip.",
+        "zipTooLarge": "Over 500 MB. Select fewer.",
+        "bulk": {
+          "title": "Send {n} documents",
+          "confirmSkip": "Send {x}, skip {y}",
+          "confirm": "Send {x}",
+          "cancel": "Cancel",
+          "skipLine": "{y} skipped: {reasons}",
+          "sentOne": "{document} already sent to {address} on {date}, send again?",
+          "sentMany": "{n} of them already sent, send again?",
+          "sentLine": "{document} · {address} · {date}",
+          "more": "and {m} more",
+          "sending": "Sending {i} of {n}",
+          "sent": "{n} sent",
+          "skipped": "{n} skipped",
+          "failed": "{n} not sent",
+          "show": "Show them",
+          "done": "Done",
+          "cap": "Up to 50 per send · {n} stay selected",
+          "rate": "{n} can go now · the rest after {time}",
+          "tryAgain": "Try again",
+          "error": "Not sent. Try again.",
+          "reason": {
+            "NO_EMAIL": "{n} no email",
+            "NO_CONSENT": "{n} no consent",
+            "CANCELLED": "{n} cancelled",
+            "NOT_FOUND": "{n} not found",
+            "RATE_LIMITED": "{n} later",
+            "FAILED": "{n} failed"
+          },
+          "rowReason": {
+            "NO_EMAIL": "No email",
+            "NO_CONSENT": "No consent",
+            "CANCELLED": "Cancelled",
+            "NOT_FOUND": "Not found",
+            "RATE_LIMITED": "Later",
+            "FAILED": "Not sent"
+          }
+        },
+        "chipSkipped": "Skipped · {n}",
+        "chipSkippedClear": "Clear"
+      },
       "title": "Issue a document",
       "open": "Issue a document",
       "forThisClient": "Issue a document for this client",
