@@ -934,7 +934,7 @@ test('credit notes on one document never add up to more than it; the refusal say
   });
 });
 
-test('a number requested by hand is entered before issuing; the invoice number is a preview, never held (MUT-711)', { tag: '@portal.invoicing.manual-allocation' }, async ({ page, step }) => {
+test('a number requested by hand is entered before issuing; the invoice number is a preview, never held; ₪5,000 is the boundary (MUT-711, MUT-1642)', { tag: '@portal.invoicing.manual-allocation' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, invoicing: 'ready', manualAllocation: true });
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
   const panel = drawer.getByTestId('issue-allocation');
@@ -956,6 +956,19 @@ test('a number requested by hand is entered before issuing; the invoice number i
     await expect(panel.getByTestId('issue-allocation-link')).toHaveAttribute('href', /gov\.il/);
     await expect(panel.getByRole('button', { name: 'change the amount' })).toBeVisible();
     await expect(page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])'))).toBeDisabled();
+  });
+
+  await step('MUT-1642 The boundary is ₪5,000 before VAT: 4,999 has no allocation step; 5,000 asks for the number and says automatic numbers are coming, with no connect guide', async () => {
+    const price = drawer.getByRole('textbox', { name: 'Price', exact: true });
+    await price.fill('4999');
+    await expect(panel).toHaveCount(0);
+    await price.fill('5000');
+    await expect(panel.getByTestId('issue-allocation-net')).toContainText('5,000.00');
+    await expect(panel.getByTestId('issue-allocation-automatic-soon')).toContainText('Allocation numbers will come automatically soon');
+    await expect(panel.getByRole('button', { name: 'How to connect' })).toHaveCount(0);
+    await expect(panel.getByTestId('issue-allocation-link')).toBeVisible();
+    await price.fill('6000');
+    await expect(panel.getByTestId('issue-allocation-net')).toContainText('6,000.00');
   });
 
   await step('AC2 A malformed number keeps Issue disabled; nine digits (with dashes) enable it', async () => {
@@ -993,8 +1006,15 @@ test('a number requested by hand is entered before issuing; the invoice number i
     await ar.getByLabel('الوصف').fill('Annual retainer');
     await ar.getByRole('textbox', { name: 'السعر', exact: true }).fill('6000');
     await expect(ar.getByTestId('issue-allocation').getByRole('heading', { name: 'تحتاج هذه الفاتورة إلى رقم تخصيص' })).toBeVisible();
+    await expect(ar.getByTestId('issue-allocation-automatic-soon')).toContainText('ستصلك أرقام التخصيص تلقائيًا قريبًا');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expectNoHorizontalOverflow(page);
+  });
+
+  await step('MUT-1642 The setup\'s Tax Authority step offers no Connect while the server has no connection', async () => {
+    await api.open(page, `${setupPath}?taxAuthority=`);
+    await expect(page.getByTestId('tax-authority-soon')).toBeVisible();
+    await expect(page.getByTestId('tax-authority-connect')).toHaveCount(0);
   });
 });
 

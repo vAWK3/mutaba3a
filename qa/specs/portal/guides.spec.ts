@@ -81,7 +81,8 @@ test('The Tax Authority guide opens from Connect, reads in Arabic then English, 
 });
 
 test('The guide opens over the issue drawer from the allocation panel, and closing it returns to the invoice as it was', { tag: '@portal.guides.guide-over-issue-drawer' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, invoicing: 'ready', manualAllocation: true });
+  // MUT-1642: the guide is offered only where a connection exists on the server (here: on, this profile not connected).
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, invoicing: 'ready', taxAuthority: { plan: 'solo' } });
   const issue = page.getByRole('dialog', { name: 'Issue a document' });
   const panel = issue.getByTestId('issue-allocation');
 

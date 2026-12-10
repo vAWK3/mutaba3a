@@ -6166,7 +6166,7 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Profile settings page (MUT-1657)
 - Pure: `src/hosted/pages/profile/__tests__/profileSections.test.ts` (role matrix: business owner, Personal, bookkeeper, submitter, Malafat firm, switches off, signed out, lapsed).
-- Updated for the moved addresses: Sharing, Employees, Invoicing, ProfileEditForm, ProfileOwnersSection, Business details suites; `analytics-taxonomy` pins 2.88.0; `destinations.routes` lists `profiles`; server `routes-accountant-accepted-mail`.
+- Updated for the moved addresses: Sharing, Employees, Invoicing, ProfileEditForm, ProfileOwnersSection, Business details suites; `analytics-taxonomy` pins 2.89.0; `destinations.routes` lists `profiles`; server `routes-accountant-accepted-mail`.
 - QA: `portal.profile.*` (7) written, not recorded.
 
 ## Document-first money pages, server (MUT-1651, ADR-497)

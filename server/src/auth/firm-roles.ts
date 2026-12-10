@@ -160,6 +160,9 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'bankStatementReads.recordRowKeys',
   // MUT-1135: Confirm writes the firm's books from the whole account; "No receipt" is part of the statement's follow-up.
   'expenses.setReceiptWaived',
+  /** MUT-1651: the month's "No receipt" and its undo, refused like the single mark. */
+  'expenses.waiveNeedsReceiptMonth',
+  'expenses.unwaiveReceipts',
   'bankStatementReads.confirm',
   'bankStatementReads.undoConfirm',
   'bankStatementReads.fileRemoved',

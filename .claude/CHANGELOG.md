@@ -3,15 +3,21 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-10 — One settings page per profile, behind its chip (MUT-1657, You area Y1, epic MUT-1404, ADR-498, contract 2.88.0)
+## 2026-12-10 — One settings page per profile, behind its chip (MUT-1657, You area Y1, epic MUT-1404, ADR-498, contract 2.89.0)
 **Why:** You is only the person (ADR-494); a profile's settings were spread over three You pages and four drawers. One page per profile, named for it, holds them all.
 - Route `/p/<work>/profiles/<id>[/<section>]` (`ProfilePage.tsx`, rows from `profileSections.ts`): Details, Business details, Owners (third), Accountant, Invoicing, Employees, Categories, the firm link, Members, by role and switch. Wide: list and pane; under 760 px the list is the page and a section opens with a back link naming the profile. No chip on the page; a profile that is no longer yours reads so with a way back.
 - Redirects: `/you/sharing` → `accountant`, `/you/invoicing`, `/you/employees` (search kept); `?editProfile`, `?schedule`, `?businessDetails` → `details`, `accountant`, `business`. `?manageProfiles` stays for MUT-1658.
 - Owners with invites off: «لإضافة شريك، راسلنا» opens Ask with the subject written (`askSubject=owners`, category Something else); the mailto and `partnerMail.ts` are gone.
 - Reused in place: `ProfileEditForm place="page"`, `BusinessDetailsPane`, `ScheduleBody`, `SharingPage`/`EmployeesPage`/`InvoicingSetupPage` `embedded`.
-- Analytics 2.88.0: `profile_settings_opened` (section, entry) and `more_item_opened` (item; emitted by MUT-1660/1661).
+- Analytics 2.89.0: `profile_settings_opened` (section, entry) and `more_item_opened` (item; emitted by MUT-1660/1661).
 - Server: the accountant-accepted mail links the Accountant section.
 - QA: `qa/features/portal/profile.yaml` (7), `qa/specs/portal/profile.spec.ts` (written, not recorded). Tests: `profileSections.test.ts`, updated suites for the moved addresses.
+## 2026-12-10 — Pilot: ₪5,000+ tax invoices take a typed allocation number, with one line that automatic numbers are coming (MUT-1642, epic MUT-566, API 1.363.0-mut1642, contract 2.87.0)
+**Why:** every pilot tester issues tax invoices before MTB3A's Tax Authority registration (MUT-567) and SHAAM production (MUT-638).
+- Server: the preview's `allocation.automaticAvailable` (false while the server has no Tax Authority connection). Route test pins the boundary: ₪4,999.99 no step, ₪5,000.00 asks for the number.
+- Portal: `ManualAllocationPanel` shows `hosted.issue.allocation.automaticSoon` and hides How to connect when `automaticAvailable` is false; the setup's Tax Authority step shows the same line on a 404 `TAX_AUTHORITY_OFF`, with no Connect.
+- Analytics: `allocation_manual_entered`, `allocation_step_abandoned` (portal, ios, android; `doc_type`, `opened_link`).
+- QA: `portal.invoicing.manual-allocation` gains the boundary, the line and the setup step; `portal.guides.guide-over-issue-drawer` now runs with the connection on.
 ## 2026-12-10 — Audit rows commit with their money writes; stale conversion edit is 409 (MUT-881, MUT-456, MUT-294, epic MUT-1372)
 **Why:** an audit appended after the write commits could fail and leave a reversal, credit or currency move with no record (and a 5xx for a write that landed); undo read "who reversed it" from whichever row came first; a stale conversion edit answered a field error instead of 409.
 - Store: `payments.reverse` and `receivables.credit` take `{ auditFor }` and write its rows in the write's own transaction (Prisma `writeAudit(tx)`; memory builds the rows before any write). `reverse` returns `allocationsUndone`, counted inside the transaction. `expenses.update` and `conversions.update` take the same option (written only when the update applied); `conversions.update` now runs in one transaction.

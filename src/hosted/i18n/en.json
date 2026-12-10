@@ -4501,7 +4501,8 @@
         "hint": "Request it for invoice number {number}.",
         "invalid": "An allocation number is 9 digits.",
         "orChange": "Or",
-        "changeAmount": "change the amount"
+        "changeAmount": "change the amount",
+        "automaticSoon": "Allocation numbers will come automatically soon: we are completing our licence with the Tax Authority."
       },
       "ask": {
         "title": "How do you issue documents to {client}?",

@@ -2,7 +2,7 @@ import type { ProfileSection } from '../shell/youRoutes';
 import { trackPortal } from './portalAnalytics';
 
 /**
- * MUT-1657 (contract 2.88.0): a profile's settings page opened on a section, and how it was reached. Never the profile's
+ * MUT-1657 (contract 2.89.0): a profile's settings page opened on a section, and how it was reached. Never the profile's
  * name or id. Leaves through `trackPortal`, so it reaches PostHog only for an opted-in person.
  */
 export type ProfileSettingsEntry = 'chip' | 'gear' | 'deeplink';

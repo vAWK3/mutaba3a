@@ -504,6 +504,9 @@ const CONNECT_STEPS: readonly { key: 'connect' | 'signIn' | 'back'; scene: Scene
   { key: 'back', scene: 'guide-tax-4' },
 ];
 
+/** MUT-1642: the 404 a server without a Tax Authority connection answers (reason TAX_AUTHORITY_OFF). */
+const isTaxAuthorityOff = (error: unknown) => error instanceof ApiError && apiErrorReason(error) === 'TAX_AUTHORITY_OFF';
+
 export function TaxAuthorityStep({ profileId, onDone }: { profileId: string; onDone: () => void }) {
   const t = useT();
   const { language } = useLanguage();
@@ -542,7 +545,14 @@ export function TaxAuthorityStep({ profileId, onDone }: { profileId: string; onD
   if (plan && !plan.allowed) return <NotOnPlan state={state} nextPlan={plan.nextPlan} returned={returned} busy={busy} onDisconnect={() => void disconnect()} onDone={onDone} />;
   return (
     <div className="hp-setup-form" data-testid="tax-authority-step">
-      {status.error ? null : ending ? (
+      {status.error ? (
+        // MUT-1642: this server has no Tax Authority connection yet (the pilot): nothing to connect, numbers are typed by hand.
+        isTaxAuthorityOff(status.error) ? (
+          <p role="status" data-testid="tax-authority-soon">
+            {t('hosted.issue.allocation.automaticSoon')}
+          </p>
+        ) : null
+      ) : ending ? (
         <p role="status" data-testid="tax-authority-ending">
           {t('hosted.invoicing.taxAuthority.endingSoon', { until })}
         </p>

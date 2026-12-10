@@ -467,6 +467,14 @@ describe('the Tax Authority step opens its guide (MUT-679)', () => {
     expect(screen.queryByRole('button', { name: 'How to connect' })).toBeNull();
   });
 
+  it('MUT-1642: on a server with no Tax Authority connection (the pilot) it offers no Connect and says automatic numbers are coming', async () => {
+    api.taxStatus.mockRejectedValue(new ApiError(404, 'NOT_FOUND' as never, 'off', { reason: 'TAX_AUTHORITY_OFF' }));
+    wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />);
+    expect(await screen.findByTestId('tax-authority-soon')).toHaveTextContent('Allocation numbers will come automatically soon');
+    expect(screen.queryByTestId('tax-authority-connect')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'How to connect' })).toBeNull();
+  });
+
   it('is named in Arabic', async () => {
     api.taxStatus.mockResolvedValue({ ...NONE, plan: ALLOWED });
     wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />, 'ar');
