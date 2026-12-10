@@ -1204,6 +1204,9 @@ model Customer {
   address             String?
   /// MUT-660: which documents this client is due; null follows the profile default (IssuerDetails.defaultDocumentsPreference).
   documentsPreference DocumentsPreference?
+  /// MUT-1621: a person or a business; a business may carry a contact name (printed "Attn" on issued documents).
+  kind                CustomerKind         @default(PERSON)
+  contactName         String?              @db.VarChar(120)
   status              EntityStatus         @default(ACTIVE)
   archivedAt          DateTime?
   /// Optimistic concurrency: PATCH sends If-Match: <version>.
@@ -3155,6 +3158,12 @@ enum IssuedDocType {
   PAYMENT_REQUEST
 }
 
+/// MUT-1621: whether a customer is a person or a business.
+enum CustomerKind {
+  PERSON
+  BUSINESS
+}
+
 /// MUT-660 (ADR-270): which documents a client is due.
 enum DocumentsPreference {
   TAX_INVOICE_FIRST
@@ -3298,6 +3307,8 @@ model IssuerDetails {
   offerAfterSave             Boolean             @default(true)
   /// MUT-660: the documents a client with no preference is due.
   defaultDocumentsPreference DocumentsPreference @default(ON_PAYMENT)
+  /// MUT-1621: after issuing, clients offer the Send drawer (off by default; exposed only with DOCUMENT_SEND).
+  offerSendAfterIssue        Boolean             @default(false)
   version                    Int                 @default(1)
   createdAt                  DateTime            @default(now())
   updatedAt                  DateTime            @updatedAt

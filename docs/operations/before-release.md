@@ -32,6 +32,10 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
+- [ ] **MUT-1621 (API 1.353.0-mut1621, ADR-492): migration `20261210120000_mut1621_customer_kind`.** Additive (a `CustomerKind`
+      enum, `customers.kind` default PERSON, `customers.contactName`, `issuer_details.offerSendAfterIssue` default false) and
+      a backfill UPDATE: customers whose tax number starts 51, 52 or 58 become BUSINESS. Nothing to run by hand; merging it
+      restarts the main dev server. No flag: the setting is exposed only with `DOCUMENT_SEND`.
 - [ ] **MUT-1456 (API 1.329.0-mut1456, ADR-475), partial and dark: migration `20261208120000_mut1456_project_fields`.**
       Additive only (project dates and notes, an empty map table, a list index); nothing to run. Keep `PROJECTS_V2`
       (Terraform `projects_v2`, default false) off: the data migration it needs (nullable customer, groups → projects)
@@ -171,7 +175,7 @@ Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has
   1. ✅ (2026-12-07) **Release with the migration** `20261206210000_mut1297_invoice_copies` (additive: tables `invoice_copy_addresses` and `invoice_copy_emails`, columns `income_invoices.copyEmailId`, `readNumber`, `discardReason` and their indexes). Merging it restarts the main dev server. `INVOICE_COPIES` defaults to false: the settings routes answer 404 and every copies address is refused.
   2. ✅ (Basel) **Redeploy the Worker `mtb3a-inbound`** (the same `wrangler deploy` command as the MUT-1080 Cloudflare steps). The new Worker sends on only `receipts@` and `inv-` + 12 characters, refuses anything else at SMTP (550 5.1.1) without calling the API, and turns the API's 410 into the same refusal.
   3. ✅ (Basel, 2026-12-10: catch-all → Worker `mtb3a-inbound`, Active) **Cloudflare › mtb3a.cloud › Email Routing › Catch-all address:** action **Send to a Worker** › `mtb3a-inbound` (it replaces MUT-1080's Drop). The `receipts@` rule stays as it is.
-  4. ⬜ **Check:** a mail to `nobody@mtb3a.cloud` bounces with 550; a receipt forwarded to `receipts@` still files (if receipts by email is on); `info@mtb3a.com` still reaches Microsoft 365.
+  4. ⬜ (2026-12-10: `nobody@mtb3a.cloud` is rejected by mtb3a.cloud ✅; `receipts@` and `info@` still to check) **Check:** a mail to `nobody@mtb3a.cloud` bounces with 550; a receipt forwarded to `receipts@` still files (if receipts by email is on); `info@mtb3a.com` still reaches Microsoft 365.
   5. ✅ (2026-12-07, Basel) **`invoice_copies = true`** in `production.tfvars` (needs `invoice_inbox_enabled`), plan and apply. The plan must change only `google_cloud_run_v2_service.api`: env `INVOICE_COPIES=true`, plus the `INBOUND_HMAC_SECRET` mount if `email_receipts` is still off.
   6. **Check it works:** as a person with the inbox, open Income › Invoices (the copies row appears), copy the address, email a PDF invoice to it from a mailbox whose domain authenticates (DKIM or SPF): within a minute it is To review with the email icon, and the drawer's Recent emails says To review. Cloud Logging `jsonPayload.event="invoice_copy_received"` shows the outcome.
 - **MUT-507 (API 1.305.0-mut507, ADR-448, epic MUT-1294): the invoice inbox, dark.** Hosted only; nothing writes until `INVOICE_INBOX` is on.

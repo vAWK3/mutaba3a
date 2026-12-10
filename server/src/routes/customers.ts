@@ -54,6 +54,12 @@ function validTaxId(raw: string): string {
   if (!taxId) throw new ApiError('VALIDATION_FAILED', 'Not a valid VAT, company or ID number (9 digits with the check digit)', { field: 'taxId', reason: 'TAX_ID_INVALID' });
   return taxId;
 }
+
+/** MUT-1621: a contact name belongs to a business only (422 FIELD_NOT_FOR_KIND). */
+function customerKindFields(kind: 'PERSON' | 'BUSINESS', contactName: string | null | undefined): { kind: 'PERSON' | 'BUSINESS'; contactName: string | null } {
+  if (contactName && kind === 'PERSON') throw new ApiError('VALIDATION_FAILED', 'A contact name belongs to a business', { field: 'contactName', reason: 'FIELD_NOT_FOR_KIND' });
+  return { kind, contactName: contactName ?? null };
+}
 export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
@@ -97,7 +103,7 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       let customer: CustomerRecord;
       try {
         customer = await store.customers.create(
-          { organizationId: organization.id, name: body.name, email: body.email ?? null, phone: body.phone ?? null, notes: body.notes ?? null, vatTreatment: body.vatTreatment ?? null, taxId: body.taxId?.trim() ? validTaxId(body.taxId) : null, address: body.address?.trim() || null },
+          { organizationId: organization.id, name: body.name, email: body.email ?? null, phone: body.phone ?? null, notes: body.notes ?? null, vatTreatment: body.vatTreatment ?? null, taxId: body.taxId?.trim() ? validTaxId(body.taxId) : null, address: body.address?.trim() || null, ...customerKindFields(body.kind ?? 'PERSON', body.contactName) },
           now,
           reference,
         );
@@ -191,6 +197,18 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (body.vatTreatment !== undefined) patch.vatTreatment = body.vatTreatment;
       if (body.taxId !== undefined) patch.taxId = body.taxId?.trim() ? validTaxId(body.taxId) : null;
       if (body.address !== undefined) patch.address = body.address?.trim() || null;
+      // MUT-1621: the kind and the contact name; the result must be valid (a contact name only on a business), and a
+      // switch to PERSON clears it. A missing customer falls through to the update's 404.
+      if (body.kind !== undefined || body.contactName !== undefined) {
+        const current = await store.customers.getById(organization.id, c.req.valid('param').customerId);
+        if (current) {
+          const kind = body.kind ?? current.kind;
+          const contactName = body.contactName !== undefined ? body.contactName : kind === 'PERSON' ? null : current.contactName;
+          const fields = customerKindFields(kind, contactName);
+          if (body.kind !== undefined) patch.kind = fields.kind;
+          if (body.contactName !== undefined || (body.kind === 'PERSON' && current.contactName)) patch.contactName = fields.contactName;
+        }
+      }
       // MUT-660: a person sets it, on an invoicing profile only (an API key or Malafat gets 404, as the issuing routes do).
       if (body.documentsPreference !== undefined) {
         await issuingProfileOf(store, c, 'read');

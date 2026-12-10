@@ -52701,6 +52701,7 @@ export interface components {
             issuesInvoicesElsewhere: boolean;
             billTermDays: number;
             customersPayByTransfer?: boolean | null;
+            offerSendAfterIssue?: boolean;
             taxIdentityState?: components["schemas"]["TaxIdentityState"];
             billing?: {
                 /** @enum {string} */
@@ -56006,6 +56007,10 @@ export interface components {
             R6: number;
             R7: number;
             R9: number;
+            R10: number;
+            R11: number;
+            R12: number;
+            R13: number;
         };
         BooksCheckLatest: {
             /** @enum {string} */
@@ -56053,12 +56058,12 @@ export interface components {
             status: "OPEN" | "APPLIED" | "DISMISSED" | "STALE" | "UNDONE";
         };
         /**
-         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409)
+         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422)
          * @enum {string}
          */
-        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R9";
+        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R9" | "R10" | "R11" | "R12" | "R13";
         /** @enum {string} */
-        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS";
+        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS" | "ANSWER_PAID_WITH" | "PAY_BILL" | "ADD_BILL_RECEIPT" | "ADD_CHEQUE_IMAGE";
         /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143). */
         BooksCheckCandidate: {
             /** Format: uuid */
@@ -56205,6 +56210,8 @@ export interface components {
             taxId: string | null;
             address: string | null;
             documentsPreference: components["schemas"]["DocumentsPreference"];
+            kind: components["schemas"]["CustomerKind"];
+            contactName: string | null;
             status: components["schemas"]["EntityStatus"];
             /** Format: date-time */
             archivedAt: string | null;
@@ -56221,6 +56228,8 @@ export interface components {
          */
         DocumentsPreference: "TAX_INVOICE_FIRST" | "PAYMENT_REQUEST_FIRST" | "ON_PAYMENT" | "NO_DOCUMENT" | null;
         /** @enum {string} */
+        CustomerKind: "PERSON" | "BUSINESS";
+        /** @enum {string} */
         EntityStatus: "ACTIVE" | "ARCHIVED";
         ExternalReference: {
             provider: components["schemas"]["Provider"];
@@ -56235,6 +56244,8 @@ export interface components {
             vatTreatment?: components["schemas"]["VatTreatment"];
             taxId?: string;
             address?: string;
+            kind?: components["schemas"]["CustomerKind"];
+            contactName?: string;
             externalReference?: components["schemas"]["ExternalReference"];
         };
         CustomerPage: {
@@ -56251,6 +56262,8 @@ export interface components {
             taxId?: string | null;
             address?: string | null;
             documentsPreference?: components["schemas"]["DocumentsPreference"];
+            kind?: components["schemas"]["CustomerKind"];
+            contactName?: string | null;
         };
         CustomerBalances: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -58069,6 +58082,8 @@ export interface components {
             /** @description MUT-648: offer to issue a document after saving income */
             offerAfterSave: boolean;
             defaultDocumentsPreference: components["schemas"]["DocumentsPreference"] & unknown;
+            /** @description MUT-1621: after issuing, clients open the Send drawer (off by default; honoured by clients only while DOCUMENT_SEND is on) */
+            offerSendAfterIssue: boolean;
             version: number;
         };
         /**
@@ -58114,6 +58129,8 @@ export interface components {
             /** @description MUT-648: after saving an Owed or a Received, offer to issue its document (unchanged when omitted) */
             offerAfterSave?: boolean;
             defaultDocumentsPreference?: components["schemas"]["DocumentsPreference"] & unknown;
+            /** @description MUT-1621: after issuing, clients offer the Send drawer (unchanged when omitted) */
+            offerSendAfterIssue?: boolean;
         };
         /** @enum {string} */
         DocumentLanguage: "ar" | "he" | "en";

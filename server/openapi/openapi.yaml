@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.353.0-mut1421
+  version: 1.355.0-mut1422
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -699,6 +699,8 @@ components:
         customersPayByTransfer:
           type: boolean
           nullable: true
+        offerSendAfterIssue:
+          type: boolean
         taxIdentityState:
           $ref: "#/components/schemas/TaxIdentityState"
         billing:
@@ -9381,6 +9383,14 @@ components:
           type: integer
         R9:
           type: integer
+        R10:
+          type: integer
+        R11:
+          type: integer
+        R12:
+          type: integer
+        R13:
+          type: integer
       required:
         - R1
         - R2
@@ -9390,6 +9400,10 @@ components:
         - R6
         - R7
         - R9
+        - R10
+        - R11
+        - R12
+        - R13
     BooksCheckLatest:
       type: object
       properties:
@@ -9509,7 +9523,11 @@ components:
         - R6
         - R7
         - R9
-      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409)
+        - R10
+        - R11
+        - R12
+        - R13
+      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422)
     BooksCheckAction:
       type: string
       enum:
@@ -9522,6 +9540,10 @@ components:
         - SET_FIELD
         - OPEN_EXPENSE
         - OPEN_BUSINESS_DETAILS
+        - ANSWER_PAID_WITH
+        - PAY_BILL
+        - ADD_BILL_RECEIPT
+        - ADD_CHEQUE_IMAGE
     BooksCheckCandidate:
       type: object
       properties:
@@ -9872,6 +9894,11 @@ components:
           nullable: true
         documentsPreference:
           $ref: "#/components/schemas/DocumentsPreference"
+        kind:
+          $ref: "#/components/schemas/CustomerKind"
+        contactName:
+          type: string
+          nullable: true
         status:
           $ref: "#/components/schemas/EntityStatus"
         archivedAt:
@@ -9899,6 +9926,8 @@ components:
         - taxId
         - address
         - documentsPreference
+        - kind
+        - contactName
         - status
         - archivedAt
         - externalReference
@@ -9915,6 +9944,11 @@ components:
         - NO_DOCUMENT
         - null
       description: "TAX_INVOICE_FIRST: a tax invoice when owed, then a receipt per payment. PAYMENT_REQUEST_FIRST: a payment request when owed, then an invoice-receipt per payment. ON_PAYMENT: an invoice-receipt per payment. NO_DOCUMENT: nothing is due (the income still counts, as Not for invoice)."
+    CustomerKind:
+      type: string
+      enum:
+        - PERSON
+        - BUSINESS
     EntityStatus:
       type: string
       enum:
@@ -9959,6 +9993,12 @@ components:
         address:
           type: string
           maxLength: 300
+        kind:
+          $ref: "#/components/schemas/CustomerKind"
+        contactName:
+          type: string
+          minLength: 1
+          maxLength: 120
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
       required:
@@ -10011,6 +10051,13 @@ components:
           maxLength: 300
         documentsPreference:
           $ref: "#/components/schemas/DocumentsPreference"
+        kind:
+          $ref: "#/components/schemas/CustomerKind"
+        contactName:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 120
       additionalProperties: false
     CustomerBalances:
       type: object
@@ -14707,6 +14754,9 @@ components:
           allOf:
             - $ref: "#/components/schemas/DocumentsPreference"
             - description: "MUT-660: the documents a client with no preference of its own is due"
+        offerSendAfterIssue:
+          type: boolean
+          description: "MUT-1621: after issuing, clients open the Send drawer (off by default; honoured by clients only while DOCUMENT_SEND is on)"
         version:
           type: integer
       required:
@@ -14728,6 +14778,7 @@ components:
         - footerNote
         - offerAfterSave
         - defaultDocumentsPreference
+        - offerSendAfterIssue
         - version
     DealerType:
       type: string
@@ -14825,6 +14876,9 @@ components:
           allOf:
             - $ref: "#/components/schemas/DocumentsPreference"
             - description: "MUT-660: the documents a client with no preference is due (unchanged when omitted)"
+        offerSendAfterIssue:
+          type: boolean
+          description: "MUT-1621: after issuing, clients offer the Send drawer (unchanged when omitted)"
       required:
         - documentStyle
         - ink

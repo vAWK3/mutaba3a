@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Business customers: kind, contact name, Attn on documents, offer to email after issuing (server, MUT-1621, epic MUT-1400, API 1.353.0, contract 2.75.0, ADR-492)
+**Why:** the server half of MUT-1582: a customer is a person or a business, a business has a contact name that prints on its documents, and a profile can ask clients to open Send right after issuing.
+- Migration `20261210120000_mut1621_customer_kind` (additive): `customers.kind` (PERSON default, backfilled BUSINESS for company numbers 51/52/58), `customers.contactName`, `issuer_details.offerSendAfterIssue` (false).
+- `POST/PATCH /v1/customers` and every customer read carry `kind` and `contactName` (422 `FIELD_NOT_FOR_KIND` for a contact on a person; switching to PERSON clears it). Records export and local mode (snapshot format 33) carry both.
+- PDFs print «لعناية» / «לידי» / "Attn" and the contact under the customer name (document snapshot `contactName`); no line without a contact.
+- `PUT /v1/issuer/defaults` saves `offerSendAfterIssue`; `GET /v1/issuer` reads it; `GET /v1/me` profiles show it only with DOCUMENT_SEND (new `issuing.offerSendOrganizationIds`, one read for all profiles).
+- Analytics: `client_created` gains `kind` (portal and phone send it with MUT-1582 / MUT-1439).
+- Files: `server/prisma/schema.prisma`, `server/src/routes/{customers,issuing,me}.ts`, `server/src/issuing/pdf/*`, `server/src/repositories/*`, `server/src/schemas.ts`, `src/hosted/local/migrations/index.ts`, tests `routes-customer-kind.test.ts`, `paymentAccounts.test.ts` (L7).
+
 ## 2026-12-10 — The "?" Help drawer on every page and record drawer (MUT-1243, epic MUT-1404, contract 2.73.0, API 1.352.0)
 **Why:** help for the feature a person is on, from the existing guide content (help pattern MUT-1445, option A).
 - `src/content/guides/features.ts` (`HELP_FEATURES`), guide JSON gains `features` and `source.reviewedAt` (gov.il sources require it; tax-authority.json carries 2026-12-08, Basel's sign-off date, to confirm), `topics.ts` (`topicsFor`, `searchGuides`, Arabic/Hebrew-folding search), `loadAllGuides`. 16 guides tagged.
@@ -29,8 +38,8 @@
 - Classifier `receipts/extract/document-kind.ts` (pure): title words in Hebrew, Arabic and English in the first 8 rows, longest first, a tie says nothing, a card slip is a masked number beside an approval word; saved on the suggestion as `documentKind`, mirrored to the column when a read finishes (`receipts/document-kind-field.ts`; a PERSON value is never overwritten). The AI fallback's tool takes the same enum. `books-check/subjects.ts documentKindOf` reads the stored kind first, then the older filename words.
 - `PATCH /v1/receipts/{id}` `{documentKind}` (If-Match) sets it as the person's; `POST /v1/review/{id}/route {kind: RECEIPT|BILL|TAX_INVOICE}` on a receipt is that field edit (no move); the To review row's `kind` is BILL, TAX_INVOICE or RECEIPT; a BILL never confirms in bulk (opens its review) and its document never clears Needs receipt.
 - `server/scripts/bench-document-kind.ts <samples.json>`: per-kind precision/recall (the MUT-1007 and accountant samples stay out of the repo; the run is pending their path). Records export leaves the two columns on the server, like the reading state.
-- Portal: a kind chip (a native menu of the six kinds; `pages/review/DocumentKindChip.tsx`) on a To review receipt row that has a kind; a pick calls `PATCH /v1/receipts/{id}` and sends `receipt_kind_corrected {from, to}` (contract 2.74.0). `ReviewItem.documentKind` carries it. Not yet: the chip on the expense receipt pane (ReceiptReview), the Bill proposal in the review (Bills createBill with the receipt), the `portal.review.document-kind` QA feature and its fixtures.
-- API 1.352.0-mut1421. Tests: `document-kind.test.ts` (table), `routes-review-actions.test.ts`, `routes-bills-business.test.ts`.
+- Portal: a kind chip (a native menu of the six kinds; `pages/review/DocumentKindChip.tsx`) on a To review receipt row that has a kind; a pick calls `PATCH /v1/receipts/{id}` and sends `receipt_kind_corrected {from, to}` (contract 2.75.0). `ReviewItem.documentKind` carries it. Not yet: the chip on the expense receipt pane (ReceiptReview), the Bill proposal in the review (Bills createBill with the receipt), the `portal.review.document-kind` QA feature and its fixtures.
+- API 1.354.0-mut1421. Tests: `document-kind.test.ts` (table), `routes-review-actions.test.ts`, `routes-bills-business.test.ts`.
 
 ## 2026-12-10 — Issue a document before or after the income, both orders proven, and Card on the income forms (MUT-1414, epic MUT-1401, contract 2.70.0)
 **Why:** accountants issue a document regardless of money, or record income first and issue later; neither may count twice. The server already supported both (ADR-260 d4, d9), so this proves it and adds Card to the income forms.

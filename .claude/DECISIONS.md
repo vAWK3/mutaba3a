@@ -9401,3 +9401,15 @@ Planner design 2026-12-08 (`.claude/designs/mut-1401/activity.md` A1-A5), Basel'
 8. **Analytics:** `tax_identity_answered` gains `field` (business_type | activity), contract 2.67.0.
 
 **Alternatives rejected:** asking it at setup (breaks "nothing to set up"); folding it into the business type (a lawyer can be a licensed dealer or a company); deriving it from the issuer's documents (a services business issues the same ones).
+
+## ADR-492: A customer is a Person or a Business; a business carries a contact name printed "Attn"; sending after issuing is an offer, off by default (MUT-1621, epic MUT-1400), 2026-12-10
+Basel's calls of 2026-12-09 on MUT-1582 (take the recommended option on each: print the contact, backfill the kind, setting worded "Offer to email after issuing").
+
+**Decision:**
+1. **`Customer.kind`** `PERSON` (default) | `BUSINESS`, NOT NULL, and `Customer.contactName` VARCHAR(120) NULL (migration `20261210120000_mut1621_customer_kind`, additive). Backfill: BUSINESS where the tax number is a company number (9 digits starting 51, 52 or 58), else PERSON. The owner can switch either way.
+2. **API:** `kind` and `contactName` on create, PATCH (If-Match) and every customer read. A contact name belongs to a business only: 422 `FIELD_NOT_FOR_KIND` on a person; switching to PERSON clears it. `name` stays the printed name (the business name for a business); the tax number is validated as before.
+3. **Printing:** the issued document's customer snapshot gains `contactName`; the PDF prints «لعناية: …» / "Attn: …" / «לידי: …» under the customer's name when set. The uniform file is unchanged.
+4. **`IssuerDetails.offerSendAfterIssue`** BOOLEAN NOT NULL default false, saved by `PUT /v1/issuer/defaults` (unchanged when omitted) and read on `GET /v1/issuer`; on `GET /v1/me` profiles only while `DOCUMENT_SEND` is on. It only makes clients open the Send drawer after issuing; nothing is sent without a click.
+5. **Local mode:** snapshot format 33 (customers gain `kind` and `contactName`; a device's customers are people).
+6. **Analytics:** `client_created` gains `kind` (person | business), contract 2.74.0.
+
