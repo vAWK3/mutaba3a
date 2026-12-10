@@ -89,11 +89,20 @@ describe('moving the print mark, strict (MUT-1578 AC 5)', () => {
 });
 
 describe('roles (MUT-1578 AC 7)', () => {
-  // MUT-1657: Business details is a section of the owner's profile page only (detailsOpenable); a bookkeeper or an
-  // accountant meets the printed account where the documents show it, and `profileSections.test.ts` pins who gets the section.
-  it('a profile the person does not own has no Business details section: its address falls back to Details', async () => {
+  it('a bookkeeper reads the printed account in full and has no Edit, Print or Add', async () => {
     portal({ accounts: [PRINTED, LEUMI], role: 'BOOKKEEPER', owned: false });
-    expect(await screen.findByRole('heading', { level: 2, name: 'Details' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Bank transfer' })).toBeNull();
+    const rows = await group();
+    expect(await rows.findByText('532 · 284417')).toBeInTheDocument();
+    expect(rows.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(rows.queryByRole('button', { name: 'Print on invoices' })).toBeNull();
+    expect(rows.queryByRole('button', { name: '+ Add account' })).toBeNull();
+  });
+
+  it('an accountant’s summary shows bank and last 4 on every row, never branch or number', async () => {
+    const summary = bank({ id: 'p', onDocuments: true, tail: '4417' });
+    portal({ accounts: [summary, LEUMI], role: null, owned: false });
+    const rows = await group();
+    expect((await rows.findAllByText('••4417', { exact: false })).length).toBe(2);
+    expect(rows.queryByText(/284417/)).toBeNull();
   });
 });

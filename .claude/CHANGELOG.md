@@ -3,6 +3,9 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Bookkeepers and accountants keep Business details on the profile page (MUT-1657 fix, Basel's decision)
+- `profilePageRows`: the Business details section shows for any role except a firm submitter on a business profile with `client_identity` on (`businessDetailsOpen`), as the drawer was reachable before; Invoicing stays owner-only. The two TransferGroup role tests are back; `profileSections.test.ts` and `ProfilePageDetails.test.tsx` cover a bookkeeper and an accountant.
+
 ## 2026-12-10 — Reports moves from the chrome corner into the ✦ More menu (MUT-1661, You area Y4, epic MUT-1404; Basel's pick A, inbox mut-1298-1210210534)
 **Why:** one rule on both surfaces: Reports lives in More.
 - `specialItems`: `reports` is the first row for every role (a firm submitter's menu is Reports only); it has a name and no sub-line, address `/reports` with `back` (the Glance). Its row is lit on `/reports` and on a profile's own Reports; pressed on the Glance it returns to the page it came from (MUT-448). `SpecialCorner` emits `more_item_opened {item}` (contract 2.90.0, no change); HostedShell loses the `hp-reports` corner link and its CSS, the ✦ corner is first and Client books steps to slot 2.

@@ -27,8 +27,12 @@ describe('profilePageRows (MUT-1657, ux §1.2)', () => {
     expect(rows(profile({ type: 'PERSONAL', isPersonalDefault: true }))).toEqual(['details', 'categories']);
   });
 
-  it('a firm member (bookkeeper) gets Details and Firm', () => {
-    expect(rows(profile({ owned: false, role: 'BOOKKEEPER' }))).toEqual(['details', 'firm']);
+  it('a firm member (bookkeeper) gets Details, Business details (Basel 2026-12-10) and Firm', () => {
+    expect(rows(profile({ owned: false, role: 'BOOKKEEPER' }))).toEqual(['details', 'business', 'firm']);
+  });
+
+  it('an accountant with a grant on a business profile reaches Business details, and nothing owner-only', () => {
+    expect(rows(profile({ owned: false, role: null }))).toEqual(['details', 'business']);
   });
 
   it('a firm submitter gets Details only', () => {
@@ -55,7 +59,7 @@ describe('profilePageRows (MUT-1657, ux §1.2)', () => {
   });
 
   it('sectionIdsOf drops the Firm row', () => {
-    expect(sectionIdsOf(profilePageRows(me(), profile({ owned: false, role: 'OWNER' }), open))).toEqual(['details']);
+    expect(sectionIdsOf(profilePageRows(me(), profile({ owned: false, role: 'OWNER' }), open))).toEqual(['details', 'business']);
   });
 });
 

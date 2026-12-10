@@ -190,3 +190,15 @@ describe('Details of other profiles (MUT-594, MUT-1657)', () => {
   });
 });
 
+
+describe('Business details for a bookkeeper (Basel 2026-12-10)', () => {
+  it('a bookkeeper of a business profile reaches Business details from its page', async () => {
+    const SHOP = 'd5555555-5555-4555-8555-555555555555';
+    const shop = { ...profile({ id: SHOP, name: 'Safa Garage', writerOfRecord: null, owned: false, type: 'BUSINESS', version: 1, role: 'BOOKKEEPER' }), taxIdentityState: 'ANSWERED' };
+    const account = me([shop]);
+    account.user.features = ['client_identity', 'business_details'];
+    portal(`/p/${SHOP}/profiles/${SHOP}`, { 'GET /v1/me': () => ok(account), [`GET /v1/profiles/${SHOP}/tax-identity`]: () => fail(404, 'NOT_FOUND') });
+    const page = await findProfilePage();
+    expect(within(page).getByRole('link', { name: /^Business details/ })).toBeInTheDocument();
+  });
+});

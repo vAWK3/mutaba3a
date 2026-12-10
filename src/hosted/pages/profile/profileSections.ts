@@ -1,7 +1,7 @@
 import type { HostedProfile, Me } from '../../api/client';
 import { ownersSectionVisible } from '../../data/profileRules';
 import { isSubmitter, maySeeFirmPage, maySeeMembers } from '../../data/roleAccess';
-import { detailsOpenable } from '../../data/taxIdentityRules';
+import { businessDetailsOpen } from '../../data/taxIdentityRules';
 import { parseSetupStepSearch } from '../../components/setupHint';
 import { backOf, type ProfileSection } from '../../shell/youRoutes';
 import { employeesOpen, parseEmployeesSearch } from '../employees/employeeRules';
@@ -31,7 +31,8 @@ export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSe
   const section = (id: ProfileSection, shown: boolean) => shown && rows.push({ kind: 'section', id });
   const personal = isPersonal(profile);
   const owner = profile.owned === true;
-  section('business', !gates.local && !personal && detailsOpenable(me, profile));
+  // Basel 2026-12-10: bookkeepers and accountants keep Business details as they had it (the owner-only rule was only the entry row's)
+  section('business', !gates.local && !personal && !isSubmitter(profile) && businessDetailsOpen(me, profile));
   section('owners', !gates.local && !personal && ownersSectionVisible(profile));
   section('accountant', !personal && sharingOpen(me, profile, gates.local));
   section('invoicing', !gates.local && !personal && owner && gates.invoicing);
