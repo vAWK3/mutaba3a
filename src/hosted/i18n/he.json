@@ -463,7 +463,15 @@
         "name": "שם",
         "email": "דוא״ל",
         "phone": "טלפון",
-        "noEmail": "אין דוא״ל עדיין"
+        "noEmail": "אין דוא״ל עדיין",
+        "kind": "סוג",
+        "person": "אדם",
+        "business": "עסק",
+        "businessName": "שם העסק",
+        "contactName": "איש קשר",
+        "contact": "איש קשר: {name}",
+        "idOrVat": "ת.ז. או מספר עוסק",
+        "nameRequired": "הזינו שם."
       },
       "documents": {
         "label": "מסמכים",
@@ -4360,6 +4368,7 @@
         "bankDetails": "פרטי בנק",
         "footerNote": "הערה לתחתית המסמך",
         "offerAfterSave": "הצעה להפקת מסמך לאחר שמירת הכנסה",
+        "offerSendAfterIssue": "להציע שליחה במייל אחרי הפקה",
         "documentsPreference": "מסמכים ללקוחות ללא העדפה"
       },
       "numbering": {
@@ -4632,7 +4641,16 @@
         "failed": "לא נשלח. נסו שוב.",
         "limited": "נשלחו יותר מדי. נסו שוב מאוחר יותר.",
         "consentNeeded": "סמנו שהוא הסכים לקבל מסמכים במייל.",
-        "invalid": "הזינו כתובת מייל תקינה."
+        "invalid": "הזינו כתובת מייל תקינה.",
+        "add": "הוספת מייל",
+        "saveToCustomer": "לשמור ללקוח",
+        "consentFor": "{email} הסכים/ה לקבל מסמכים במייל",
+        "goN": "שליחה ל-{n}",
+        "notSent": "לא נשלח",
+        "retry": "לנסות שוב",
+        "remove": "הסרת {email}",
+        "sentMore": "נשלח · {email} +{n}",
+        "max": "עד {n} כתובות."
       }
     },
     "home": {

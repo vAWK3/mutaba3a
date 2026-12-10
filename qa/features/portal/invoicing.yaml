@@ -794,3 +794,108 @@ features:
     expect:
       - No payment terms field
       - No bank details field
+  - id: customer-business-form
+    title: "Add a Business customer with a company number, contact name and email; its card shows the business name and the contact (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/CustomerForm.tsx
+      - src/hosted/components/AddClientDrawer.tsx
+      - src/hosted/components/ClientBusinessDetails.tsx
+      - src/hosted/analytics/customerSaved.ts
+    steps:
+      - "Open Add a client, choose Business, type a company number the registry knows, a contact name and an email, and Add"
+      - "Open the client's page"
+    expect:
+      - "The registry fills the empty name and address; Switching Person and Business keeps what was typed"
+      - "The page head reads Contact: and the name; the Details card shows the business name and the contact"
+  - id: customer-number-invalid
+    title: "A number with a wrong check digit reads as not valid and Save stays off (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/CustomerForm.tsx
+    steps:
+      - "Open a client's Details, Edit, and type a 9-digit number with a wrong check digit"
+    expect:
+      - "The field says the number is not valid and Save is disabled"
+  - id: send-after-issue-off
+    title: "With Offer to email after issuing off, issuing leaves the issued page with its main Send and no drawer (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/pages/views/IssuedDocuments.tsx
+    steps:
+      - "With document_send on and the setting off, issue a tax invoice for a customer with an email"
+    expect:
+      - "The issued page shows the issued moment and the main button Send; no drawer opens"
+  - id: send-after-issue-email
+    title: "With the setting on, issuing opens the Send drawer by itself; Send tints the status line Sent (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/pages/views/IssuedDocuments.tsx
+      - src/hosted/components/SendDocumentDrawer.tsx
+      - src/hosted/pages/invoicing/InvoicingSteps.tsx
+    steps:
+      - "Turn Offer to email after issuing on under Invoicing, then issue a tax invoice for a customer with an email and a consent on record"
+      - "Click Send"
+    expect:
+      - "The Send drawer opens by itself with the customer's email as a chip; Send closes it and the status line reads Sent with the address and the time"
+  - id: send-after-issue-extra
+    title: "Extra addresses join as chips; one Send makes one request per address (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/SendDocumentDrawer.tsx
+    steps:
+      - "In the auto-opened drawer type an invalid address, then a valid second one, and click Send to 2"
+    expect:
+      - "The invalid one stays in the field with a message and makes no chip; both addresses are sent to; a failed one keeps the drawer, shows Not sent, and Try again resends only it"
+  - id: send-after-issue-no-email
+    title: "A customer with no email: type it, keep Save to customer ticked, and it is saved on the customer (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/SendDocumentDrawer.tsx
+    steps:
+      - "Issue for a customer without an email with the setting on; type an address and tick its consent; Send"
+      - "Open the customer's page"
+    expect:
+      - "The address is sent to and the Details card shows it"
+  - id: send-after-issue-consent
+    title: "An address with no consent on record carries its own tick and Send waits for it (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/SendDocumentDrawer.tsx
+    steps:
+      - "In the auto-opened drawer add an address that has not agreed to digital documents"
+    expect:
+      - "Its tick reads that it agreed to get documents by email; Send is disabled until it is ticked or the address is removed"
+  - id: send-after-issue-close
+    title: "Closing the auto-opened drawer sends nothing, keeps the main Send, and a reload does not reopen it (MUT-1582)"
+    tier: secondary
+    tickets: [MUT-1582]
+    # Behind DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/pages/views/IssuedDocuments.tsx
+    steps:
+      - "With the setting on, issue a document, close the drawer, then reload the page"
+    expect:
+      - "No request is sent; the main button is Send; the drawer does not open again"

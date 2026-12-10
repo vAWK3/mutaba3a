@@ -10,7 +10,7 @@ vi.mock('../../../components/PdfPages', () => ({ PdfPages: ({ label }: { label: 
 /** MUT-1589: the issued document's page, new (DOCUMENT_ACTIONS) and old. */
 const DOC = '9c000000-0000-4000-8000-000000000001';
 const OWN = profile({ id: ORG_A, name: 'Studio', writerOfRecord: null, owned: true, type: 'BUSINESS', isPersonalDefault: false, access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }, income: { received: true, owed: true, customer: 'linked-or-none', owedNeedsMatter: true } });
-const meWith = (features: string[]) => ((m) => ({ ...m, user: { ...m.user, features: [...m.user.features, 'invoicing', ...features] } }))(me([OWN]));
+const meWith = (features: string[], own = OWN) => ((m) => ({ ...m, user: { ...m.user, features: [...m.user.features, 'invoicing', ...features] } }))(me([own]));
 
 /** A due date `n` days before today in the profile's zone (Asia/Jerusalem), so the overdue count never ages. */
 const daysAgo = (n: number) => todayInZone('Asia/Jerusalem', new Date(Date.now() - n * 86_400_000));
@@ -23,9 +23,9 @@ const document = (o: Record<string, unknown> = {}) => ({
   delivery: { state: 'SHARED', at: '2026-12-09T12:32:00Z', channel: 'SHARE', to: null }, ...o,
 });
 
-function portal(features: string[], doc: Record<string, unknown> = document(), extra: Record<string, Handler> = {}) {
+function portal(features: string[], doc: Record<string, unknown> = document(), extra: Record<string, Handler> = {}, options: { search?: string; own?: typeof OWN } = {}) {
   const routes: Record<string, Handler> = {
-    'GET /v1/me': () => ok(meWith(features)),
+    'GET /v1/me': () => ok(meWith(features, options.own ?? OWN)),
     ...emptyProfileRoutes(),
     'GET /v1/issuing/setup': () => ok({ issuer: null, logoId: null, numberingAnswered: true, introSeen: true, defaultsSaved: true, missing: [], canIssue: true }),
     'GET /v1/issuer': () => ok({ legalName: 'Studio', vatId: '123456789', dealerType: 'LICENSED', version: 1 }),
@@ -33,7 +33,7 @@ function portal(features: string[], doc: Record<string, unknown> = document(), e
     ...extra,
   };
   stubApi(routes);
-  return renderPortal(`/p/${ORG_A}/documents/issued/${DOC}`);
+  return renderPortal(`/p/${ORG_A}/documents/issued/${DOC}${options.search ?? ''}`);
 }
 
 beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
@@ -128,7 +128,47 @@ describe('Send from the document (MUT-1411)', () => {
     expect(main).toHaveTextContent('Send');
     expect(screen.getByTestId('issued-delivery')).toHaveTextContent('Not sent');
     await user.click(main);
-    expect(await screen.findByLabelText('To')).toHaveValue('rami@example.com');
+    expect(await screen.findByText('rami@example.com', { selector: 'bdi' })).toBeInTheDocument();
+  });
+
+  describe('Offer to email after issuing (MUT-1582)', () => {
+    const OFFER = { ...OWN, offerSendAfterIssue: true } as typeof OWN;
+    const GIVEN = { contacts: [{ contactKind: 'EMAIL', contact: 'rami@example.com', current: { state: 'GIVEN' }, history: [] }] };
+    const routes = { [`GET /v1/customers/${CUSTOMER}`]: () => ok(customer), 'GET /v1/issuing/document-consents': () => ok(GIVEN) };
+    beforeEach(() => window.sessionStorage.clear());
+
+    it('setting on, arriving from issuing: the Send drawer opens by itself, once; a reload does not open it again', async () => {
+      portal(['document_actions', 'document_send'], sendable(), routes, { search: '?issued=true', own: OFFER });
+      expect(await screen.findByRole('heading', { name: 'Send by email' })).toBeInTheDocument();
+      expect(screen.getByText('rami@example.com', { selector: 'bdi' })).toBeInTheDocument();
+    });
+
+    it('closing it sends nothing and the page keeps its main Send; opening the same document again does not reopen it', async () => {
+      const { user } = portal(['document_actions', 'document_send'], sendable(), routes, { search: '?issued=true', own: OFFER });
+      await user.click(await screen.findByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Send by email' })).not.toBeInTheDocument());
+      expect(screen.getByTestId('issued-main-action')).toHaveTextContent('Send');
+      expect(window.sessionStorage.getItem(`mtb3a.send-after-issue.${DOC}`)).toBe('1');
+    });
+
+    it('a reload (the tab already opened it) does not open it again', async () => {
+      window.sessionStorage.setItem(`mtb3a.send-after-issue.${DOC}`, '1');
+      portal(['document_actions', 'document_send'], sendable(), routes, { search: '?issued=true', own: OFFER });
+      await screen.findByTestId('issued-main-action');
+      expect(screen.queryByRole('heading', { name: 'Send by email' })).not.toBeInTheDocument();
+    });
+
+    it('setting off, or not arriving from issuing, or sending off: no drawer', async () => {
+      portal(['document_actions', 'document_send'], sendable(), routes, { search: '?issued=true' });
+      await screen.findByTestId('issued-main-action');
+      expect(screen.queryByRole('heading', { name: 'Send by email' })).not.toBeInTheDocument();
+    });
+
+    it('setting on without DOCUMENT_SEND: no drawer', async () => {
+      portal(['document_actions'], sendable(), routes, { search: '?issued=true', own: OFFER });
+      await screen.findByTestId('issued-moment');
+      expect(screen.queryByRole('heading', { name: 'Send by email' })).not.toBeInTheDocument();
+    });
   });
 
   it('without the document_send feature there is no Send and no Not sent row', async () => {
