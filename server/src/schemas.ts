@@ -7828,6 +7828,18 @@ export const SendBatchResultSchema = z
     retryAt: z.string().datetime().nullable().optional().openapi({ description: 'When the documents skipped as RATE_LIMITED can go.' }),
   })
   .openapi('SendBatchResult');
+export const IssuedZipTicketRequestSchema = z
+  .object({
+    ids: z.array(uuid).min(1).max(200).optional(),
+    filter: IssuedSelectionFilterSchema.optional(),
+    locale: z.enum(['ar', 'he', 'en']).optional().openapi({ description: 'The language of the file names; the caller\'s own when absent.' }),
+  })
+  .refine((b) => (b.ids ? 1 : 0) + (b.filter ? 1 : 0) === 1, { message: 'Give ids or a filter, not both' })
+  .refine((b) => !b.ids || new Set(b.ids).size === b.ids.length, { message: 'ids must not repeat' })
+  .openapi('IssuedZipTicketRequest', { description: 'MUT-1636: up to 200 documents by id, or by the list\'s filter (more than 200 matches is 422 TOO_MANY {count, max: 200}; bigger zips go through MUT-1640).' });
+export const IssuedZipTicketSchema = z
+  .object({ ticket: z.string(), expiresAt: z.string().datetime(), count: z.number().int().openapi({ description: 'Documents the zip will hold.' }) })
+  .openapi('IssuedZipTicket');
 export const IssuingGapsSchema = z
   .object({ types: z.array(z.object({ docType: IssuedDocTypeSchema, start: z.number().int(), last: z.number().int(), missing: z.array(z.number().int()) })) })
   .openapi('IssuingGaps');

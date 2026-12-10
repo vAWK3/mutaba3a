@@ -146,6 +146,22 @@ export async function collectIssued(store: LedgerStore, organizationId: string, 
   });
 }
 
+/**
+ * MUT-1636: the files of an issued-documents selection zip, in the given order: "{type in the language} {number}.pdf"
+ * at the zip's top, unique (a repeat takes " (2)"), no folder and no index.
+ */
+export function issuedSelectionLines(documents: readonly IssuedDocumentRecord[], lang: Lang): IssuedLine[] {
+  const taken = new Set<string>();
+  return documents.map((document) => {
+    const title = DOC_TYPE_TITLES[lang][document.docType];
+    const base = `${title} ${documentNumberLabel(document.docType, document.number)}`;
+    let name = base;
+    for (let n = 2; taken.has(name); n += 1) name = `${base} (${n})`;
+    taken.add(name);
+    return { document, ref: base, path: `${name}.pdf`, client: typeof document.customer.name === 'string' ? document.customer.name : null };
+  });
+}
+
 /** The entries feed's bounds for a range. */
 export function boundsOf(range: PeriodRange): PeriodBounds {
   return { ...(range.from !== null && { occurredFrom: range.from }), occurredBefore: addDays(range.to, 1) };

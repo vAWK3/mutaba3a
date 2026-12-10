@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.368.0-mut1636
+  version: 1.369.0-mut1636
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -19071,6 +19071,41 @@ components:
         - expiresAt
         - filename
         - estimate
+    IssuedZipTicket:
+      type: object
+      properties:
+        ticket:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        count:
+          type: integer
+          description: Documents the zip will hold.
+      required:
+        - ticket
+        - expiresAt
+        - count
+    IssuedZipTicketRequest:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 200
+        filter:
+          $ref: "#/components/schemas/IssuedSelectionFilter"
+        locale:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+          description: The language of the file names; the caller's own when absent.
+      description: "MUT-1636: up to 200 documents by id, or by the list's filter (more than 200 matches is 422 TOO_MANY {count, max: 200}; bigger zips go through MUT-1640)."
     PeriodDownloadStreamRequest:
       type: object
       properties:
@@ -53468,6 +53503,47 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: details.reason PERIOD_RANGE, AS_OF or PERIOD_TOO_LARGE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/zip-ticket:
+    post:
+      tags:
+        - Issuing
+      summary: Start a zip of chosen issued documents, or of every document matching the list's filter
+      description: "MUT-1636. `{ ids }` (1 to 200, no repeats) or `{ filter }` (the list's: state, notSent, q, from, to): a 120-second ticket for POST /v1/period-downloads/stream, which streams `<Documents> <date>.zip` with each document as \"<type> <number>.pdf\" in `locale`: the signed original as kept, else a freshly signed copy. It writes nothing: no copy is counted and no original is created. Over 200 is 422 TOO_MANY {count, max: 200}; an id the profile does not have is 404. Owners, members and accountants with a read grant; never a link. Since 1.367.0-mut1636."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssuedZipTicketRequest"
+      responses:
+        "200":
+          description: The ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedZipTicket"
+        "404":
+          description: No such document, or none readable here
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: TOO_MANY or validation
           content:
             application/json:
               schema:

@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Zip of chosen issued documents (MUT-1636 part 2, epic MUT-1585, API 1.369.0-mut1636)
+**Why:** the documents list's Download (MUT-1595) and the phone's Share (MUT-1637) need one file of the selection.
+- `POST /v1/issued-documents/zip-ticket` (`issuing:read`; accountants with a read grant allowed, never a link): `{ids}` (1 to 200, no repeats) or `{filter}` (state, notSent, q, from, to, ...) plus `locale`. More than 200 matches is 422 `TOO_MANY {count, max: 200}` (bigger zips wait for MUT-1640's runner, which takes the same `{filter}`); an id the profile does not have is 404; nothing matching is 422 `NOTHING_TO_DOWNLOAD`. A 120 s ticket for `POST /v1/period-downloads/stream` (new selection type `issued-selection`).
+- The stream re-checks the minter, then writes each document as "{type} {number}.pdf" (the language's type name, a repeat takes " (2)") at the top, no folder and no index: the kept signed original, else a freshly signed copy. It writes nothing (the period-download store guard): no copy is counted, no original made. File names `Documents {date}.zip` / `مستندات` / `מסמכים`.
+- Not done: the size cap (`TOO_LARGE`) at the mint, since an issued PDF's size is not known before it is rendered; the 200-file cap bounds the zip. A document that cannot be produced (a signing outage) is left out and logged once.
+- `server/src/issuing/selection.ts` resolves a `{filter}` for both the zip and the bulk send. Files: `server/src/period-pack/{ticket,rows,receipts-zip,index}.ts`, `server/src/routes/period-downloads.ts`, `server/src/schemas.ts`, `server/src/auth/writability.ts`. Tests: `routes-issued-zip.test.ts` (original vs copy, nothing written, language names, ids and filter, refusals, over-200).
 ## 2026-12-10 — The phone app's User-Agent names its platform, so a second phone is a "new device" (MUT-1168, MUT-1151, epic MUT-1372)
 **Why:** the app sent Dart's default agent, which names no OS, so every phone of a person was one device and a sign-in on a second phone raised no `new_device` alert.
 - Server: `security/device.ts` already reads `MTB3A/<version> (iOS|Android <os version>)` as the MTB3A family on that OS (versions stay out of the digest); comment and tests (`device.test.ts`) now pin it: Android after iPhone is a new device ("MTB3A · Android"), an app update on the same phone is not. No server behaviour change, no API change.

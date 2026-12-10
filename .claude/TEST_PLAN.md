@@ -6186,3 +6186,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Bulk send (MUT-1636 part 1)
 - `routes-issuing-states.test.ts`: dry run (toSend, each skip reason, alreadySent, nothing written); send, skip, replay with the same key, send again with a new one; the hourly allowance cutting a batch (dry run `rateLimited`, `RATE_LIMITED` skips, `retryAt`); filter over 50 is 422 TOO_MANY, more than 50 ids refused, key required unless dry, flag off is 404.
+
+## Issued documents zip (MUT-1636 part 2)
+- `routes-issued-zip.test.ts`: kept original byte for byte, else a signed copy (העתק) and nothing written; names "{type} {number}.pdf" in the chosen language, by ids and by filter; unknown id 404, nothing matching 422, over 200 ids 422, filter over 200 is 422 TOO_MANY with the count.
