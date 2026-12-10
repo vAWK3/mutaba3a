@@ -33,6 +33,8 @@ import { prismaSupport } from './prisma-support.js';
 import { prismaSecurity } from './prisma-security.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { randomUUID } from 'node:crypto';
+import { initialState, toClearStates } from '../cheques/states.js';
+import { owedVatFields } from '../income/compose.js';
 import { KeyedQueue, Semaphore } from './keyed-queue.js';
 import { Prisma, PrismaClient, type DigitalDocumentConsent as PrismaDigitalDocumentConsent, type IssuedDocumentDelivery as PrismaIssuedDocumentDelivery } from '@prisma/client';
 import type { KeyScope } from '../auth/scopes.js';
@@ -289,6 +291,13 @@ import type {
   PaymentAccountRecord,
   CreatePaymentAccountInput,
   PaymentAccountRepository,
+  BounceResult,
+  ChequeDirection,
+  ChequeRecord,
+  ChequeRepository,
+  NewCheque,
+  ReturnResult,
+  UndoBounceResult,
   ExpenseCursor,
   ExpenseFilter,
   ExpenseGroupFilter,
@@ -343,7 +352,7 @@ import type {
   PilotEndNoticeStage,
   ScanRepository,
 } from './ports.js';
-import { CAPTURE_UNDO_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment } from '../bills/allocate.js';
@@ -4552,6 +4561,15 @@ export class PrismaLedgerStore implements LedgerStore {
 
   readonly payments: PaymentRepository = {
     create: (input, at) => this.paymentWrite(() => this.prisma.$transaction((tx) => createPaymentTx(tx, input, at))),
+    // MUT-1443: one transaction; each payment takes the year counter then its receivables, as `create` does.
+    createMany: (inputs, at) =>
+      this.paymentWrite(() =>
+        this.prisma.$transaction(async (tx) => {
+          const out: Array<{ payment: PaymentRecord; allocations: AllocationRecord[] }> = [];
+          for (const [i, input] of inputs.entries()) out.push(await createPaymentTx(tx, input, new Date(at.getTime() + i)));
+          return out;
+        }, RECEIPT_TX_OPTIONS),
+      ),
     getById: (organizationId, id) => this.prisma.payment.findFirst({ where: { id, organizationId } }),
     list: async (organizationId, filter: PaymentFilter, page) => {
       const rows = await this.prisma.payment.findMany({
@@ -5105,6 +5123,8 @@ export class PrismaLedgerStore implements LedgerStore {
               paymentAccountId: input.paymentAccountId ?? null,
             },
           });
+          // MUT-1443: the cheque it was paid with, in the same transaction.
+          if (input.cheque) await insertChequeTx(tx, { organizationId, direction: 'ISSUED', owner: { billPaymentId: payment.id }, amountMinor: payment.amountMinor, currency: payment.currency, createdByUserId: payment.createdByUserId }, input.cheque, at);
           const byId = new Map(candidates.map((b) => [b.id, b]));
           const allocations: BillAllocationRecord[] = [];
           for (const [i, planned] of plan.allocations.entries()) {
@@ -5294,6 +5314,174 @@ export class PrismaLedgerStore implements LedgerStore {
    * MUT-1472 (ADR-482): payment accounts. The partial unique indexes (raw SQL, migration mut1472) keep one live
    * (kind, bankCode, tail) and one live default per kind; a new default clears the old one in the same transaction.
    */
+  // ---- MUT-1443 (epic MUT-1401, ADR-493): cheques ------------------------------------------------------------
+  // Every money-moving write is one transaction that locks the cheque row first, then its payment, then the rows the
+  // payment's reversal touches in the order `reverse` takes them (receivables in id order; the organization for bills).
+
+  readonly cheques: ChequeRepository = {
+    attach: (organizationId, owner, cheque, createdByUserId, at) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const ownerWhere = 'paymentId' in owner ? { paymentId: owner.paymentId } : 'billPaymentId' in owner ? { billPaymentId: owner.billPaymentId } : { expenseId: owner.expenseId };
+          const existing = await tx.cheque.findFirst({ where: { organizationId, ...ownerWhere } });
+          if (existing) return { kind: 'exists' as const, record: existing };
+          if ('paymentId' in owner) {
+            const p = await tx.payment.findFirst({ where: { id: owner.paymentId, organizationId, status: 'POSTED' } });
+            if (!p) return { kind: 'not_found' as const };
+            if (p.method !== 'CHEQUE') return { kind: 'not_cheque' as const };
+            return { kind: 'created' as const, record: await insertChequeTx(tx, { organizationId, direction: 'RECEIVED', owner, amountMinor: p.amountMinor, currency: p.currency, createdByUserId }, cheque, at) };
+          }
+          if ('billPaymentId' in owner) {
+            const p = await tx.billPayment.findFirst({ where: { id: owner.billPaymentId, organizationId, status: 'POSTED' } });
+            if (!p) return { kind: 'not_found' as const };
+            if (p.method !== 'CHEQUE') return { kind: 'not_cheque' as const };
+            return { kind: 'created' as const, record: await insertChequeTx(tx, { organizationId, direction: 'ISSUED', owner, amountMinor: p.amountMinor, currency: p.currency, createdByUserId }, cheque, at) };
+          }
+          // A bill payment's posted expense carries its payment's cheque, not one of its own.
+          const e = await tx.expense.findFirst({ where: { id: owner.expenseId, organizationId, deletedAt: null, billPaymentId: null } });
+          if (!e) return { kind: 'not_found' as const };
+          if (e.paidWith !== 'CHEQUE') return { kind: 'not_cheque' as const };
+          return { kind: 'created' as const, record: await insertChequeTx(tx, { organizationId, direction: 'ISSUED', owner, amountMinor: e.amountMinor, currency: e.currency, createdByUserId }, cheque, at) };
+        }),
+      ),
+    getById: (organizationId, id) => this.prisma.cheque.findFirst({ where: { id, organizationId } }),
+    list: async (organizationId, filter, page) => {
+      const and: Prisma.ChequeWhereInput[] = [];
+      if (filter.direction) and.push({ direction: filter.direction });
+      if (filter.toClear) and.push({ OR: [{ direction: 'RECEIVED', state: { in: [...toClearStates('RECEIVED')] } }, { direction: 'ISSUED', state: { in: [...toClearStates('ISSUED')] } }] });
+      if (filter.maturityBefore) and.push({ maturityOn: { lte: filter.maturityBefore } });
+      if (filter.customerId) and.push({ payment: { customerId: filter.customerId } });
+      if (filter.bundleId) and.push({ bundleId: filter.bundleId });
+      if (page.cursor) and.push({ OR: [{ maturityOn: { gt: page.cursor.maturityOn } }, { maturityOn: page.cursor.maturityOn, id: { gt: page.cursor.id } }] });
+      const rows = await this.prisma.cheque.findMany({ where: { organizationId, AND: and }, orderBy: [{ maturityOn: 'asc' }, { id: 'asc' }], take: page.limit + 1 });
+      const items = rows.slice(0, page.limit);
+      const last = items[items.length - 1];
+      return { items, nextCursor: rows.length > page.limit && last ? { maturityOn: last.maturityOn, id: last.id } : null };
+    },
+    forPayments: async (organizationId, ids) => chequesByOwner(await this.prisma.cheque.findMany({ where: { organizationId, paymentId: { in: [...ids] } } }), 'paymentId'),
+    forBillPayments: async (organizationId, ids) => chequesByOwner(await this.prisma.cheque.findMany({ where: { organizationId, billPaymentId: { in: [...ids] } } }), 'billPaymentId'),
+    forExpenses: async (organizationId, ids) => chequesByOwner(await this.prisma.cheque.findMany({ where: { organizationId, expenseId: { in: [...ids] } } }), 'expenseId'),
+    update: async (organizationId, id, expectedVersion, patch, at) => {
+      const { count } = await translate(() => this.prisma.cheque.updateMany({ where: { id, organizationId, version: expectedVersion }, data: { ...patch, version: { increment: 1 }, updatedAt: at } }));
+      const record = await this.prisma.cheque.findFirst({ where: { id, organizationId } });
+      if (!record) return { kind: 'not_found' };
+      return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
+    },
+    setState: async (organizationId, id, expectedVersion, from, to, stateOn, at) => {
+      const { count } = await this.prisma.cheque.updateMany({ where: { id, organizationId, version: expectedVersion, state: { in: [...from] } }, data: { state: to, previousState: null, stateOn, version: { increment: 1 }, updatedAt: at } });
+      const record = await this.prisma.cheque.findFirst({ where: { id, organizationId } });
+      if (!record) return { kind: 'not_found' };
+      return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
+    },
+    bounce: (organizationId, id, expectedVersion, stateOn, at, owed) =>
+      this.prisma
+        .$transaction(async (tx): Promise<BounceResult> => {
+          const c = await lockChequeTx(tx, organizationId, id);
+          if (!c || c.direction !== 'RECEIVED' || !c.paymentId) return { kind: 'not_found' };
+          if (c.version !== expectedVersion || (c.state !== 'IN_HAND' && c.state !== 'DEPOSITED')) return { kind: 'stale', record: c };
+          const before = await tx.payment.findUniqueOrThrow({ where: { id: c.paymentId } });
+          const unpaid = before.amountMinor - before.allocatedMinor;
+          if (!(await markReversedTx(tx, before.id, null, CHEQUE_BOUNCED_REASON, CHEQUE_BOUNCED, at))) throw new StateConflict('payment', 'PAYMENT_NOT_POSTED');
+          await assertNoRefundTx(tx, before.id);
+          const allocations = await tx.paymentAllocation.findMany({ where: { paymentId: before.id, releasedAt: null } });
+          await lockReceivablesInIdOrder(tx, allocations.map((a) => a.receivableId));
+          await releaseAllocationsTx(tx, allocations);
+          let raised: ReceivableRecord | null = null;
+          if (owed && unpaid > 0n) {
+            const created = await createAdjustmentTx(tx, { organizationId, customerId: owed.customerId, projectId: owed.projectId, currency: before.currency, ...owedVatFields(unpaid), title: null, dueDate: owed.dueDate, postingDate: owed.postingDate, postedAt: owed.postedAt, createdByUserId: owed.createdByUserId, requestId: owed.requestId }, at);
+            raised = await tx.receivable.update({ where: { id: created.id }, data: { bouncedChequeId: c.id } });
+          }
+          const record = await tx.cheque.update({ where: { id: c.id }, data: { previousState: c.state, state: 'BOUNCED', stateOn, version: { increment: 1 }, updatedAt: at } });
+          return { kind: 'bounced', record, payment: await tx.payment.findUniqueOrThrow({ where: { id: before.id } }), reopenedIds: [...new Set(allocations.map((a) => a.receivableId))], owed: raised };
+        }, RECEIPT_TX_OPTIONS)
+        .catch((err: unknown) => {
+          throw asLockConflict(err);
+        }),
+    undoBounce: (organizationId, id, expectedVersion, stateOn, at) =>
+      this.prisma
+        .$transaction(async (tx): Promise<UndoBounceResult> => {
+          const c = await lockChequeTx(tx, organizationId, id);
+          if (!c || c.direction !== 'RECEIVED' || !c.paymentId) return { kind: 'not_found' };
+          if (c.version !== expectedVersion || c.state !== 'BOUNCED' || c.stateOn !== stateOn) return { kind: 'stale', record: c };
+          const [p] = await tx.$queryRaw<Array<{ status: string; reversalReasonCode: string | null }>>`SELECT "status", "reversalReasonCode" FROM "payments" WHERE "id" = ${c.paymentId}::uuid FOR UPDATE`;
+          if (!p || p.status !== 'REVERSED' || p.reversalReasonCode !== CHEQUE_BOUNCED) throw new StateConflict('payment', 'PAYMENT_NOT_POSTED');
+          const back = await tx.paymentAllocation.findMany({ where: { paymentId: c.paymentId, releasedAt: null } });
+          const raised = await tx.receivable.findFirst({ where: { organizationId, bouncedChequeId: c.id, deletedAt: null }, select: { id: true } });
+          await lockReceivablesInIdOrder(tx, [...back.map((a) => a.receivableId), ...(raised ? [raised.id] : [])]);
+          if (raised) {
+            const { count } = await tx.receivable.updateMany({ where: { id: raised.id, paidMinor: 0n, creditedMinor: 0n }, data: { deletedAt: at, version: { increment: 1 } } });
+            if (count !== 1) throw new StateConflict('cheque', 'OWED_ALREADY_PAID');
+          }
+          const need = new Map<string, bigint>();
+          for (const a of back) need.set(a.receivableId, (need.get(a.receivableId) ?? 0n) + a.amountMinor);
+          for (const [receivableId, amount] of need) {
+            const r = await tx.receivable.findUniqueOrThrow({ where: { id: receivableId } });
+            if (r.deletedAt || r.grossMinor - r.paidMinor - r.creditedMinor < amount) throw new InsufficientCapacity(receivableId);
+            await settleReceivable(tx, receivableId, { paidMinor: { increment: amount } });
+          }
+          const allocated = back.reduce((sum, a) => sum + a.amountMinor, 0n);
+          const payment = await tx.payment.update({ where: { id: c.paymentId }, data: { status: 'POSTED', reversedAt: null, reversalReason: null, reversalReasonCode: null, allocatedMinor: allocated, version: { increment: 1 }, updatedAt: at } });
+          const record = await tx.cheque.update({ where: { id: c.id }, data: { state: c.previousState ?? 'DEPOSITED', previousState: null, stateOn, version: { increment: 1 }, updatedAt: at } });
+          return { kind: 'restored', record, payment, removedOwedId: raised?.id ?? null };
+        }, RECEIPT_TX_OPTIONS)
+        .catch((err: unknown) => {
+          throw asLockConflict(err);
+        }),
+    markReturned: (organizationId, id, expectedVersion, stateOn, at, reason) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx): Promise<ReturnResult> => {
+          // The organization first, as every bill payment write takes it.
+          await lockOrganization(tx, organizationId);
+          const c = await lockChequeTx(tx, organizationId, id);
+          if (!c || c.direction !== 'ISSUED') return { kind: 'not_found' };
+          if (c.version !== expectedVersion || c.state !== 'ISSUED') return { kind: 'stale', record: c };
+          if (c.billPaymentId) {
+            const found = billPaymentViewOf(await tx.billPayment.findFirst({ where: { id: c.billPaymentId, organizationId }, include: BILL_PAYMENT_WITH_ALLOCATIONS }))!;
+            if (found.payment.status !== 'POSTED') throw new StateConflict('bill_payment', 'PAYMENT_NOT_POSTED');
+            await assertOpenUnderOrgLock(tx, organizationId, [found.payment.paidOn]);
+            await tx.billPayment.update({ where: { id: found.payment.id }, data: { status: 'REVERSED', reversedAt: at, reversalReason: reason, allocatedMinor: 0n, version: { increment: 1 }, updatedAt: at } });
+            for (const a of found.allocations) {
+              await tx.bill.update({ where: { id: a.billId }, data: { paidMinor: { decrement: a.amountMinor }, status: 'OPEN', version: { increment: 1 }, updatedAt: at } });
+              if (a.expenseId) await tx.expense.updateMany({ where: { id: a.expenseId, organizationId, deletedAt: null }, data: { deletedAt: at, version: { increment: 1 }, updatedAt: at } });
+            }
+          }
+          const record = await tx.cheque.update({ where: { id: c.id }, data: { previousState: c.state, state: 'RETURNED', stateOn, version: { increment: 1 }, updatedAt: at } });
+          return { kind: 'returned', record };
+        }, RECEIPT_TX_OPTIONS),
+      ),
+    undoReturn: (organizationId, id, expectedVersion, stateOn, at) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx): Promise<ReturnResult> => {
+          await lockOrganization(tx, organizationId);
+          const c = await lockChequeTx(tx, organizationId, id);
+          if (!c || c.direction !== 'ISSUED' || !c.billPaymentId) return { kind: 'not_found' };
+          if (c.version !== expectedVersion || c.state !== 'RETURNED' || c.stateOn !== stateOn) return { kind: 'stale', record: c };
+          const found = billPaymentViewOf(await tx.billPayment.findFirst({ where: { id: c.billPaymentId, organizationId }, include: BILL_PAYMENT_WITH_ALLOCATIONS }))!;
+          if (found.payment.status !== 'REVERSED') throw new StateConflict('bill_payment', 'PAYMENT_NOT_POSTED');
+          await assertOpenUnderOrgLock(tx, organizationId, [found.payment.paidOn]);
+          for (const a of found.allocations) {
+            const bill = await tx.bill.findUniqueOrThrow({ where: { id: a.billId } });
+            if (bill.deletedAt || bill.grossMinor - bill.paidMinor < a.amountMinor) throw new InsufficientCapacity(a.billId);
+            const paid = bill.paidMinor + a.amountMinor;
+            await tx.bill.update({ where: { id: a.billId }, data: { paidMinor: paid, status: paid === bill.grossMinor ? 'SETTLED' : 'OPEN', version: { increment: 1 }, updatedAt: at } });
+            if (a.expenseId) await tx.expense.updateMany({ where: { id: a.expenseId, organizationId, deletedAt: { not: null } }, data: { deletedAt: null, version: { increment: 1 }, updatedAt: at } });
+          }
+          await tx.billPayment.update({ where: { id: found.payment.id }, data: { status: 'POSTED', reversedAt: null, reversalReason: null, allocatedMinor: found.payment.amountMinor, version: { increment: 1 }, updatedAt: at } });
+          const record = await tx.cheque.update({ where: { id: c.id }, data: { state: c.previousState ?? 'ISSUED', previousState: null, stateOn, version: { increment: 1 }, updatedAt: at } });
+          return { kind: 'returned', record };
+        }, RECEIPT_TX_OPTIONS),
+      ),
+    toDepositByDay: async (organizationId, today, through) => {
+      const rows = await this.prisma.cheque.groupBy({ by: ['maturityOn'], where: { organizationId, direction: 'RECEIVED', state: 'IN_HAND', maturityOn: { lte: through } }, _count: { _all: true } });
+      const byDay = new Map<string, number>();
+      for (const r of rows) {
+        const on = r.maturityOn < today ? today : r.maturityOn;
+        byDay.set(on, (byDay.get(on) ?? 0) + r._count._all);
+      }
+      return [...byDay.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([on, count]) => ({ on, count }));
+    },
+  };
+
   readonly paymentAccounts: PaymentAccountRepository = {
     create: (input, at) => translate(() => this.prisma.$transaction((tx) => createPaymentAccountIn(tx, input, at))),
     getById: async (organizationId, id) => mapNullable(await this.prisma.paymentAccount.findFirst({ where: { id, organizationId } }), toPaymentAccount),
@@ -8129,8 +8317,10 @@ async function nextPaymentNumberTx(tx: Tx, organizationId: string, receivedOn: s
 
 /** Inserts a numbered payment and its allocations (capacity checked under row locks). */
 async function insertPaymentTx(tx: Tx, input: CreatePaymentInput, number: string, at: Date, allowDocumentOwned = false): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] }> {
-  const { allocations: requested, ...rest } = input;
+  const { allocations: requested, cheque, ...rest } = input;
   const payment = await tx.payment.create({ data: { ...rest, number, allocatedMinor: 0n, status: 'POSTED', createdAt: at, updatedAt: at } });
+  // MUT-1443: its cheque, in the same transaction.
+  if (cheque) await insertChequeTx(tx, { organizationId: payment.organizationId, direction: 'RECEIVED', owner: { paymentId: payment.id }, amountMinor: payment.amountMinor, currency: payment.currency, createdByUserId: payment.createdByUserId }, cheque, at);
   const allocations = await applyAllocations(tx, payment, requested, at, allowDocumentOwned);
   const fresh = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } });
   return { payment: fresh, allocations };
@@ -9180,7 +9370,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       notes: input.notes,
       // Review fix 5: a receipt keeps the invoice it pays.
       originalId: input.originalId ?? input.appliesToDocumentId,
-      paymentDetails: input.payment ? { ...input.payment } : Prisma.DbNull,
+      paymentDetails: input.payment ? ({ ...input.payment } as unknown as Prisma.InputJsonObject) : Prisma.DbNull,
       allocationNumber,
       allocationSource,
       receivableId,
@@ -9795,4 +9985,36 @@ async function inboxCustomerTx(tx: Tx, organizationId: string, customer: InboxAp
   const created = await createCustomerTx(tx, { organizationId, name: customer.name, email: null, phone: null, notes: null }, at);
   await tx.walkInCustomer.create({ data: { organizationId, customerId: created.id, createdAt: at } });
   return { customerId: created.id, created: true };
+}
+
+/** MUT-1443: one cheque on one payment, inside the caller's transaction (the unique owner columns refuse a second). */
+async function insertChequeTx(
+  tx: Tx,
+  base: { organizationId: string; direction: ChequeDirection; owner: { paymentId?: string; billPaymentId?: string; expenseId?: string }; amountMinor: bigint; currency: string; createdByUserId: string | null },
+  cheque: NewCheque,
+  at: Date,
+): Promise<ChequeRecord> {
+  const { recordedOn, bundleId, ...details } = cheque;
+  return tx.cheque.create({
+    data: {
+      organizationId: base.organizationId, direction: base.direction, paymentId: base.owner.paymentId ?? null, billPaymentId: base.owner.billPaymentId ?? null, expenseId: base.owner.expenseId ?? null,
+      ...details, amountMinor: base.amountMinor, currency: base.currency, state: initialState(base.direction), previousState: null, stateOn: recordedOn, bundleId,
+      createdByUserId: base.createdByUserId, version: 1, createdAt: at, updatedAt: at,
+    },
+  });
+}
+
+/** MUT-1443: the cheque row, locked for the rest of the transaction; null when it isn't this profile's. */
+async function lockChequeTx(tx: Tx, organizationId: string, id: string): Promise<ChequeRecord | null> {
+  const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "cheques" WHERE "id" = ${id}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+  return locked.length === 0 ? null : tx.cheque.findUniqueOrThrow({ where: { id } });
+}
+
+function chequesByOwner(rows: readonly ChequeRecord[], key: 'paymentId' | 'billPaymentId' | 'expenseId'): Map<string, ChequeRecord> {
+  const out = new Map<string, ChequeRecord>();
+  for (const c of rows) {
+    const owner = c[key];
+    if (owner) out.set(owner, c);
+  }
+  return out;
 }

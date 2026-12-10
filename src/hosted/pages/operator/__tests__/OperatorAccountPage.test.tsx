@@ -254,7 +254,7 @@ describe('the account page (design 5A, 4A)', () => {
   it('the operator’s own account says once why Access is missing, and shows no Access rows (E10, MUT-527)', async () => {
     const { api } = portal({ view: account({ id: OPERATOR_ID, operator: true }), path: `/operator/accounts/${OPERATOR_ID}` });
     const note = await screen.findByText(/This is your account\. Sign-in and security are in You › Account\./);
-    expect(within(note.closest('.hp-banner') as HTMLElement).getByRole('link', { name: 'Open You › Account' })).toHaveAttribute('href', '/you/account');
+    expect(within(note.closest('.hp-banner') as HTMLElement).getByRole('link', { name: 'Open You › Account' })).toHaveAttribute('href', '/settings/security');
     expect(screen.getAllByText(/This is your account/)).toHaveLength(1);
     expect(screen.queryByRole('region', { name: 'Access' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Disable account/ })).toBeNull();

@@ -104,7 +104,7 @@ features:
     tier: core
     paths:
       - src/hosted/components/ConnectedAppsDrawer.tsx
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/settings/SettingsPanes.tsx
       - src/hosted/shell/AccountDrawers.tsx
       - server/src/routes/connected-apps.ts
     steps:

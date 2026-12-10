@@ -86,6 +86,8 @@ async function seed(store: LedgerStore) {
   // MUT-1484: an expense paid by that card, and a payment into the bank account.
   await store.expenses.create({ organizationId: org, occurredOn: '2026-10-06', amountMinor: 900n, currency: 'ILS', title: 'Coffee', vendor: null, vendorId: null, categoryId: category.id, customerId: null, projectId: null, notes: null, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null, createdByUserId: user.id, paidWith: 'CARD', paymentAccountId: card.id }, AT);
   await store.payments.create({ organizationId: org, customerId: customer.id, projectId: null, currency: 'ILS', amountMinor: 700n, receivedOn: '2026-10-07', method: 'BANK', reference: 'TR-77', receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: user.id, origin: 'CAPTURE', captureSource: null, paymentAccountId: bank.id, allocations: [] }, LATER);
+  // MUT-1443: a Received paid by cheque, with its cheque.
+  await store.payments.create({ organizationId: org, customerId: customer.id, projectId: null, currency: 'ILS', amountMinor: 1_500n, receivedOn: '2026-10-08', method: 'CHEQUE', reference: null, receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: user.id, origin: 'CAPTURE', captureSource: null, allocations: [], cheque: { number: '123', bankCode: '12', branch: '600', account: '987654', maturityOn: '2026-11-08', drawerName: 'Ramallah Bakery', payeeName: null, imageFileId: null, readId: null, handedOn: '2026-10-08', recordedOn: '2026-10-08', bundleId: null } }, LATER);
   for (const note of ['Parking', 'Coffee', 'Fuel']) await store.inboxEntries.create({ userId: user.id, kind: 'EXPENSE', amountMinor: 1_200n, currency: 'ILS', occurredOn: '2026-10-04', note, captureSource: null }, AT);
   return { org, userId: user.id };
 }
@@ -101,7 +103,8 @@ async function readAll(read: (after: string | null) => Promise<{ entries: Array<
   return entries;
 }
 
-const NONE_WHEN_NULL = new Set(['paidWith', 'paymentAccountId']);
+// MUT-1443: likewise an Owed's bounced cheque.
+const NONE_WHEN_NULL = new Set(['paidWith', 'paymentAccountId', 'bouncedChequeId']);
 
 /** Keys sorted (the stores build rows in different orders), bigints marked, ids masked. */
 const masked = (value: unknown) =>

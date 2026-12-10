@@ -156,15 +156,17 @@ describe('home: the Get started card (MUT-676)', () => {
   });
 });
 
-describe('You › Get started (MUT-676)', () => {
-  const YOU = `/p/${ORG_A}/you/get-started`;
+const linkTexts = (list: HTMLElement) => within(list).getAllByRole('link').map((link) => link.textContent?.replace('›', ''));
 
-  it('is a fifth part and lists every step with its state', async () => {
+describe('Settings › Get started (MUT-676, MUT-1577)', () => {
+  const YOU = `/p/${ORG_A}/settings/get-started`;
+
+  it('is a row on the Settings list and lists every step with its state', async () => {
     portal({ [STATE]: () => ok(state(FOUR)) }, YOU);
-    const tabs = within(await screen.findByRole('navigation', { name: 'You' }));
-    await waitFor(() => expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Account', 'Notifications', 'App', 'Help', 'Get started']));
+    const list = await screen.findByRole('navigation', { name: 'Settings' });
+    await waitFor(() => expect(linkTexts(list)).toContain('Get started'));
     const rows = within(screen.getByRole('main')).getAllByRole('button');
-    expect(words(rows)).toEqual(['Invoicing details Done', 'Connect the Tax Authority', 'Scan your first receipt Done', 'Connect Claude']);
+    expect(words(rows)).toEqual(expect.arrayContaining(['Invoicing details Done', 'Connect the Tax Authority', 'Scan your first receipt Done', 'Connect Claude']));
   });
 
   it('still lists everything after the card was hidden', async () => {
@@ -177,29 +179,29 @@ describe('You › Get started (MUT-676)', () => {
     const { router, user } = portal({ [STATE]: () => ok(state(FOUR)) }, YOU);
     await user.click(await screen.findByRole('button', { name: 'Connect the Tax Authority' }));
     expect(await screen.findByRole('dialog', { name: 'Connect to the Tax Authority' })).toBeInTheDocument();
-    expect(locationOf(router)).toContain('/you/get-started');
+    expect(locationOf(router)).toContain('/settings/get-started');
     expect(locationOf(router)).toContain('guide=tax-authority');
   });
 
-  it('is not offered with no steps, and arriving by address goes to Account', async () => {
+  it('is not offered with no steps, and arriving by address goes to the Settings list', async () => {
     const { router } = portal({ [STATE]: () => ok(state([])) }, YOU);
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account`));
-    const tabs = within(await screen.findByRole('navigation', { name: 'You' }));
-    expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Account', 'Notifications', 'App', 'Help']);
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/settings`));
+    const list = await screen.findByRole('navigation', { name: 'Settings' });
+    expect(linkTexts(list)).not.toContain('Get started');
   });
 
-  it('reads in Arabic, right to left, with the Arabic tab and step names', async () => {
+  it('reads in Arabic, right to left, with the Arabic row and step names', async () => {
     localStorage.clear();
     portal({ 'GET /v1/me': () => ok(me([OWN], 'ar')), [STATE]: () => ok(state(FOUR)) }, YOU);
-    const tabs = within(await screen.findByRole('navigation', { name: 'أنت' }));
-    await waitFor(() => expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toContain('ابدأ'));
-    expect(words(within(screen.getByRole('main')).getAllByRole('button'))).toEqual(['تفاصيل الفوترة تم', 'ربط سلطة الضرائب', 'امسح أول إيصال تم', 'ربط Claude']);
+    const list = await screen.findByRole('navigation', { name: 'الإعدادات' });
+    await waitFor(() => expect(linkTexts(list)).toContain('ابدأ'));
+    expect(words(within(screen.getByRole('main')).getAllByRole('button'))).toEqual(expect.arrayContaining(['تفاصيل الفوترة تم', 'ربط سلطة الضرائب', 'امسح أول إيصال تم', 'ربط Claude']));
     expect(document.documentElement.dir).toBe('rtl');
   });
 
-  it('the other parts show no Get started tab until the state says there are steps', async () => {
-    portal({}, `/p/${ORG_A}/you/app`);
-    const tabs = within(await screen.findByRole('navigation', { name: 'You' }));
-    expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Account', 'Notifications', 'App', 'Help']);
+  it('the list shows no Get started row until the state says there are steps', async () => {
+    portal({}, `/p/${ORG_A}/settings`);
+    const list = await screen.findByRole('navigation', { name: 'Settings' });
+    expect(linkTexts(list)).not.toContain('Get started');
   });
 });

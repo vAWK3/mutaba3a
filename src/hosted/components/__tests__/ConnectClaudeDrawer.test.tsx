@@ -39,28 +39,28 @@ const calls = (all: StubRequest[], method: string, path: string) => all.filter((
 
 describe('Connect Claude (MUT-434)', () => {
   it('is a You › Account row only with agent_access, and opens as a drawer', async () => {
-    const { user, router } = portal(`/p/${ORG_A}/you/account`);
+    const { user, router } = portal(`/p/${ORG_A}/settings/security`);
     await user.click(await screen.findByRole('button', { name: /^Connect Claude/ }));
     expect(await screen.findByRole('dialog', { name: 'Connect Claude' })).toBeInTheDocument();
-    expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account?connectClaude=true`);
+    expect(locationOf(router)).toBe(`/p/${ORG_A}/settings/security?connectClaude=true`);
   });
 
   it('has no row without agent_access, and the drawer only says it is off', async () => {
-    const { api } = portal(`/p/${ORG_A}/you/account?connectClaude=true`, { flag: false });
+    const { api } = portal(`/p/${ORG_A}/settings/security?connectClaude=true`, { flag: false });
     expect(await screen.findByText(/isn’t turned on for your account/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Connect Claude/ })).toBeNull();
     expect(calls(api.calls, 'GET', '/v1/oauth/grants')).toHaveLength(0);
   });
 
   it('while the server has OAuth off (503 OAUTH_NOT_CONFIGURED), says it isn’t switched on yet instead of an error', async () => {
-    portal(`/p/${ORG_A}/you/account?connectClaude=true`, { routes: { 'GET /v1/oauth/grants': () => fail(503, 'OAUTH_NOT_CONFIGURED') } });
+    portal(`/p/${ORG_A}/settings/security?connectClaude=true`, { routes: { 'GET /v1/oauth/grants': () => fail(503, 'OAUTH_NOT_CONFIGURED') } });
     const dialog = await screen.findByRole('dialog', { name: 'Connect Claude' });
     expect(await within(dialog).findByText(/Connecting Claude isn’t available yet/, {}, { timeout: 10_000 })).toBeInTheDocument();
     expect(within(dialog).queryByLabelText('MCP address')).toBeNull();
   });
 
   it('shows the MCP address to copy and both how-tos', async () => {
-    const { user } = portal(`/p/${ORG_A}/you/account?connectClaude=true`);
+    const { user } = portal(`/p/${ORG_A}/settings/security?connectClaude=true`);
     const field = await screen.findByLabelText('MCP address');
     expect(field).toHaveValue(MCP_URL);
     expect(field).toHaveAttribute('dir', 'ltr');
@@ -72,7 +72,7 @@ describe('Connect Claude (MUT-434)', () => {
   });
 
   it('lists connected apps with their trust, dates and scope', async () => {
-    portal(`/p/${ORG_A}/you/account?connectClaude=true`);
+    portal(`/p/${ORG_A}/settings/security?connectClaude=true`);
     const list = (await screen.findByRole('button', { name: 'Disconnect Claude' })).closest('ul')!;
     const rows = within(list).getAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual([
@@ -82,7 +82,7 @@ describe('Connect Claude (MUT-434)', () => {
   });
 
   it('disconnects after an in-row confirm, and Cancel returns to the button', async () => {
-    const { user, api } = portal(`/p/${ORG_A}/you/account?connectClaude=true`);
+    const { user, api } = portal(`/p/${ORG_A}/settings/security?connectClaude=true`);
     await user.click(await screen.findByRole('button', { name: 'Disconnect Claude' }));
     const confirm = screen.getByRole('group');
     expect(confirm).toHaveTextContent('Disconnect Claude? It loses access right away.');
@@ -98,14 +98,14 @@ describe('Connect Claude (MUT-434)', () => {
   });
 
   it('says so when disconnecting fails, and keeps the row', async () => {
-    const { user } = portal(`/p/${ORG_A}/you/account?connectClaude=true`, { routes: { [`DELETE /v1/oauth/grants/${CLAUDE.id}`]: () => fail(500, 'INTERNAL') } });
+    const { user } = portal(`/p/${ORG_A}/settings/security?connectClaude=true`, { routes: { [`DELETE /v1/oauth/grants/${CLAUDE.id}`]: () => fail(500, 'INTERNAL') } });
     await user.click(await screen.findByRole('button', { name: 'Disconnect Claude' }));
     await user.click(within(screen.getByRole('group')).getByRole('button', { name: 'Disconnect' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t disconnect');
   });
 
   it('has an empty state', async () => {
-    portal(`/p/${ORG_A}/you/account?connectClaude=true`, { items: [] });
+    portal(`/p/${ORG_A}/settings/security?connectClaude=true`, { items: [] });
     expect(await screen.findByText('No apps connected yet.')).toBeInTheDocument();
   });
 });

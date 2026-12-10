@@ -31,6 +31,7 @@ import { checkDocumentLink, documentLinkPath, documentLinkUrl, DOCUMENT_LINK_TTL
 import { isPlainAddress, type Mailer } from '../email/ports.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { assertIssuablePaymentMethod } from '../issuing/payment-method.js';
+import { issuedChequeOf } from '../cheques/service.js';
 import { formatMoney, type Currency } from '../money.js';
 import { creditCap } from '../issuing/credit-split.js';
 import { registerDocumentsDueRoutes } from './documents-due.js';
@@ -427,12 +428,15 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // I1-a: a document for a captured Received prints how that money came in.
       const fromPayment = body.fromEntry?.kind === 'received' ? await store.payments.getById(organization.id, body.fromEntry.id) : null;
       if (body.fromEntry?.kind === 'received' && !fromPayment) throw new ApiError('NOT_FOUND', 'No such entry', { field: 'fromEntry' });
-      const payment = fromPayment
+      const line = fromPayment
         ? { method: fromPayment.method, reference: fromPayment.reference, receivedOn: fromPayment.receivedOn }
         : body.payment
           ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: pastMoneyDate(body.payment.receivedOn, todayFor(organization, now), 'payment.receivedOn') }
           : null;
-      assertIssuablePaymentMethod(payment?.method);
+      // MUT-1443 (ADR-493): a cheque line prints its cheque; from a Received, the one recorded with it.
+      const cheque = await issuedChequeOf(c, store, organization.id, line, { fromPaymentId: fromPayment?.id ?? null, typed: body.payment?.cheque });
+      assertIssuablePaymentMethod(line?.method, cheque);
+      const payment = line ? { ...line, ...(cheque ? { cheque } : {}) } : null;
       const input: IssueDocumentInput = {
         organizationId: organization.id,
         docType: body.docType,
@@ -1291,7 +1295,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const organization = await issuingProfile(c, 'read');
         const issuer = await mustIssuer(organization.id);
         const body = c.req.valid('json');
-        assertIssuablePaymentMethod(body.payment?.method);
+        const previewCheque = body.payment ? await issuedChequeOf(c, store, organization.id, { method: body.payment.method, receivedOn: body.payment.receivedOn }, { fromPaymentId: null, typed: body.payment.cheque }) : undefined;
+        assertIssuablePaymentMethod(body.payment?.method, previewCheque);
         const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
         const original = await creditedInvoice(organization.id, body);
         const { documentDate, composed } = composeFrom(body, issuer, todayFor(organization, c.get('now')()), original);
@@ -1320,7 +1325,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           ink: issuer.ink,
           notes: body.notes ?? null,
           originalId: body.originalId ?? body.appliesToDocumentId ?? null,
-          paymentDetails: body.payment ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: body.payment.receivedOn } : null,
+          paymentDetails: body.payment ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: body.payment.receivedOn, ...(previewCheque ? { cheque: previewCheque } : {}) } : null,
           allocationNumber: null,
           allocationSource: null,
           receivableId: null,

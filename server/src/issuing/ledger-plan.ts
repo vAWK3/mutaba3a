@@ -1,5 +1,5 @@
 import type { IsoDate } from '../dates.js';
-import type { CreditInput, IssueDocumentInput, IssueResult, PaymentMethod, ReceivableRecord } from '../repositories/ports.js';
+import type { CreditInput, IssueDocumentInput, IssueResult, NewCheque, PaymentMethod, ReceivableRecord } from '../repositories/ports.js';
 import { creditCap } from './credit-split.js';
 import { splitsByEntry } from './documents-due.js';
 import type { VatTreatment } from '../vat.js';
@@ -41,6 +41,8 @@ export interface PlannedPayment {
   reference: string | null;
   /** 'own': pays this document's Owed (320); 'applies': pays the 305 or payment request it names; null: unallocated. */
   allocate: 'own' | 'applies' | null;
+  /** MUT-1443: a cheque line's cheque, recorded with the payment the document posts. */
+  cheque?: NewCheque;
 }
 
 export interface LedgerPlan {
@@ -82,6 +84,7 @@ export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPla
       method: input.payment.method,
       reference: input.payment.reference,
       allocate,
+      ...(input.payment.cheque ? { cheque: { ...input.payment.cheque, drawerName: null, payeeName: null, imageFileId: null, readId: null, handedOn: input.payment.receivedOn, recordedOn: input.documentDate, bundleId: null } } : {}),
     };
   };
   switch (input.docType) {

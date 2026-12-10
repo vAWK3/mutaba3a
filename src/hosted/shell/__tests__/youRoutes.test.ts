@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { islandTarget, isYouPath, parseYouSearch, profileSheetPath, sectionOf, youPath } from '../youRoutes';
+import { islandTarget, isYouPath, legacyYouPath, parseYouSearch, profileSheetPath, sectionOf, youPath } from '../youRoutes';
 
 const P = '11111111-1111-4111-8111-111111111111';
 
@@ -22,14 +22,16 @@ describe('youRoutes', () => {
     expect(sectionOf(path)).toBe(section);
   });
 
-  it('builds each part with and without a profile', () => {
-    expect(youPath(P, 'help')).toBe(`/p/${P}/you/help`);
-    expect(youPath(null, 'help')).toBe('/you/help');
-    expect(youPath(P, 'account')).toBe(`/p/${P}/you/account`);
-    expect(youPath(null, 'app')).toBe('/you/app');
-    // MUT-676: Get started is a part of its own, with and without a profile
-    expect(youPath(P, 'get-started')).toBe(`/p/${P}/you/get-started`);
-    expect(youPath(null, 'get-started')).toBe('/you/get-started');
+  it('builds each part with and without a profile: the Settings group (MUT-1577), and the legacy You path for the redirects', () => {
+    expect(youPath(P, 'help')).toBe(`/p/${P}/settings/help`);
+    expect(youPath(null, 'help')).toBe('/settings/help');
+    expect(youPath(P, 'account')).toBe(`/p/${P}/settings/security`);
+    expect(youPath(null, 'app')).toBe('/settings');
+    expect(youPath(P, 'get-started')).toBe(`/p/${P}/settings/get-started`);
+    expect(legacyYouPath(P, 'get-started')).toBe(`/p/${P}/you/get-started`);
+    expect(legacyYouPath(null, 'account')).toBe('/you/account');
+    expect(isYouPath(`/p/${P}/settings/plan`)).toBe(true);
+    expect(isYouPath('/settings')).toBe(true);
     expect(isYouPath(`/p/${P}/you/get-started`)).toBe(true);
   });
 

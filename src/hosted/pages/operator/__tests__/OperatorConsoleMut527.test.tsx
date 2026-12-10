@@ -199,7 +199,7 @@ describe('Your settings (the You tab)', () => {
     const confirmation = within(screen.getByRole('region', { name: 'Confirmation' }));
     expect(confirmation.getByText(/^Confirmed with your passkey until /)).toBeInTheDocument();
     await user.click(passkeys.getByRole('link', { name: /Manage passkeys/ }));
-    await waitFor(() => expect(locationOf(router)).toBe('/you/account?passkeys=true'));
+    await waitFor(() => expect(locationOf(router)).toBe('/settings/security?passkeys=true'));
   });
 
   it('says changes will ask for your passkey when the session isn’t confirmed', async () => {
@@ -249,7 +249,7 @@ describe('no passkey: one note on every operator page', () => {
     it(`${path} says operator changes need a passkey, with the way to add one`, async () => {
       portal({ path, own: mine({ passkeyCount: 0, passkeyLastUsedAt: null }) });
       const note = await screen.findByText(/Operator changes need a passkey\. Add one in You › Account › Passkeys, then come back\./);
-      expect(within(note.closest('.hp-banner') as HTMLElement).getByRole('link', { name: 'Add a passkey' })).toHaveAttribute('href', '/you/account?passkeys=true');
+      expect(within(note.closest('.hp-banner') as HTMLElement).getByRole('link', { name: 'Add a passkey' })).toHaveAttribute('href', '/settings/security?passkeys=true');
       expect(screen.getAllByText(/Operator changes need a passkey/)).toHaveLength(1);
     });
   }

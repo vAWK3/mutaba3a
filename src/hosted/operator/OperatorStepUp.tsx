@@ -109,7 +109,7 @@ export function StepUpFailureBanner({ failure, error }: { failure: RunFailure; e
         {failure === 'noPasskey' && (
           <>
             {t('hosted.operator.stepUp.noPasskey')}{' '}
-            <Link to="/you/account" search={{ passkeys: true }}>
+            <Link to="/settings/security" search={{ passkeys: true }}>
               {t('hosted.operator.stepUp.addPasskey')}
             </Link>
           </>

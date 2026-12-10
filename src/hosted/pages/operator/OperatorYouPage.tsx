@@ -52,7 +52,7 @@ function YouSettings({ account, stepUpUntil }: { account: OperatorAccount; stepU
           label={account.passkeyCount > 0 ? tp('hosted.operator.you.passkeyCount', account.passkeyCount) : t('hosted.operator.you.noPasskeys')}
           sub={account.passkeyCount > 0 ? passkeyUse : undefined}
         />
-        <RowNavLink label={t('hosted.operator.you.managePasskeys')} to="/you/account" search={{ passkeys: true }} />
+        <RowNavLink label={t('hosted.operator.you.managePasskeys')} to="/settings/security" search={{ passkeys: true }} />
       </RowGroup>
       <RowGroup label={t('hosted.operator.you.confirmation')}>
         <div data-step-up={confirmed ? 'confirmed' : 'not-confirmed'}>

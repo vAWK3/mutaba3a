@@ -15,7 +15,7 @@ import { useTurnstile } from '../components/turnstile/useTurnstile';
 import { CLOCK_24H } from '../format/dates';
 import { lastReportedEventId } from '../observability/errorReporting';
 import { useMeOrNull } from '../session/me';
-import { parseYouSearch, sectionPath, youPath } from '../shell/youRoutes';
+import { isYouPath, parseYouSearch, sectionPath, youPath } from '../shell/youRoutes';
 import { SUPPORT_BODY_MAX, SUPPORT_CATEGORIES, type SupportCategory, type SupportDoor } from './categories';
 import { buildContextPack, type SupportContextPack } from './contextPack';
 import { clearDraft, readDraft, saveDraft } from './draft';
@@ -55,7 +55,8 @@ function useAskedFrom(): { pathname: string; profileId: string | null } {
   const pathname = useLocation({ select: (location) => location.pathname });
   const you = useSearch({ strict: false, select: (search) => parseYouSearch(search as Record<string, unknown>) });
   const profileId = PROFILE_PATH.exec(pathname)?.[1] ?? null;
-  const onYou = /(^|\/)you(\/|$)/.test(pathname);
+  // MUT-1577: Settings is where the You page was
+  const onYou = isYouPath(pathname);
   if (!onYou || !profileId) return { pathname, profileId };
   return { pathname: you.back ?? sectionPath(profileId, you.from), profileId };
 }

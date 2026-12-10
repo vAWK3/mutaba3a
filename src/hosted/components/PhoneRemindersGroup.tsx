@@ -8,6 +8,8 @@ import { useDailyCheckin } from '../data/dailyCheckinQueries';
 import { useReminderPrefs, useUpdateReminderPrefs, type ReminderPrefs } from '../data/periodStatusQueries';
 import { useOnline } from '../data/useOnline';
 import { useIsLocalMode } from '../session/mode';
+import { InfoToggleHint } from './InfoToggleHint';
+import { trackSettingInfoOpened } from '../analytics/settingsAnalytics';
 import { RowGroup, RowSwitch } from './YouRows';
 
 const KINDS = ['period', 'receipts', 'bankTexts', 'quietDays', 'owed'] as const;
@@ -51,6 +53,7 @@ function TipsLevelRow({ prefs }: { prefs: ReminderPrefs }) {
     );
   return (
     <>
+      <InfoToggleHint line={t('hosted.settings.info.tips')} label={t('hosted.settings.info.a11y')} onOpen={() => trackSettingInfoOpened('tips')}>
       <div className="hp-you-row hp-you-row--static hp-tips-level">
         <span className="hp-you-row-text">
           <span className="hp-you-row-label" id={labelId}>
@@ -64,6 +67,7 @@ function TipsLevelRow({ prefs }: { prefs: ReminderPrefs }) {
           options={TIPS_LEVELS.map((level) => ({ value: level, label: t(`hosted.reminders.settings.tipsLevel.${level}`), disabled: !online || update.isPending }))}
         />
       </div>
+      </InfoToggleHint>
       {!online && <p className="hp-you-row hp-you-row--note">{t('hosted.reminders.settings.offline')}</p>}
       {update.isError && (
         <p role="status" className="hp-you-row-note">
@@ -91,9 +95,17 @@ export function PhoneRemindersGroup() {
   const phones = checkin.data?.phones;
   return (
     <RowGroup label={t('hosted.reminders.settings.phoneGroup')}>
-      {KINDS.map((kind) => (
-        <RowSwitch key={kind} label={t(`hosted.reminders.settings.kind.${KIND_LABEL[kind]}`)} on={data.kinds[kind]} busy={update.isPending} onToggle={() => update.mutate({ kinds: { [kind]: !data.kinds[kind] } })} />
-      ))}
+      {KINDS.map((kind) => {
+        const row = <RowSwitch key={kind} label={t(`hosted.reminders.settings.kind.${KIND_LABEL[kind]}`)} on={data.kinds[kind]} busy={update.isPending} onToggle={() => update.mutate({ kinds: { [kind]: !data.kinds[kind] } })} />;
+        // MUT-1577: Quiet days carries the one-line (i) (MUT-1578 pattern).
+        return kind === 'quietDays' ? (
+          <InfoToggleHint key={kind} line={t('hosted.settings.info.quietDays')} label={t('hosted.settings.info.a11y')} onOpen={() => trackSettingInfoOpened('quiet_days')}>
+            {row}
+          </InfoToggleHint>
+        ) : (
+          row
+        );
+      })}
       <TipsLevelRow prefs={data} />
       {phones !== undefined && <p className="hp-you-row hp-you-row--note">{phones === 0 ? t('hosted.reminders.settings.noPhone') : tp('hosted.reminders.settings.phones', phones)}</p>}
       {update.isError && (

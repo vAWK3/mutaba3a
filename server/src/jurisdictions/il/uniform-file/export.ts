@@ -394,7 +394,12 @@ function writeDocument(out: Writer, doc: UniformFileDocument, input: UniformFile
   if (payment) {
     out.add(
       'D120',
-      { 1300: 'D120', 1302: vat, 1303: type, 1304: number, 1305: 1, 1306: PAYMENT_CODES[payment.method], 1311: isoDate(payment.receivedOn), 1312: doc.grossMinor, 1322: date },
+      {
+        1300: 'D120', 1302: vat, 1303: type, 1304: number, 1305: 1, 1306: PAYMENT_CODES[payment.method],
+        // MUT-1443 (ADR-493): a cheque's bank, branch, account and number, and its own date (1311) instead of the payment's.
+        ...(payment.cheque ? { 1307: payment.cheque.bankCode, 1308: payment.cheque.branch, 1309: payment.cheque.account, 1310: payment.cheque.number } : {}),
+        1311: isoDate(payment.cheque?.maturityOn ?? payment.receivedOn), 1312: doc.grossMinor, 1322: date,
+      },
       1301,
     );
   }
