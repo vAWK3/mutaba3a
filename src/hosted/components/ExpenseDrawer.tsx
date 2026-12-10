@@ -345,6 +345,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
 
   return (
     <Drawer
+      help="expense-drawer"
       title={mode === 'edit' ? t('hosted.expenses.drawer.editTitle') : t('hosted.expenses.drawer.newTitle')}
       onClose={close}
       closeLabel={t('common.close')}

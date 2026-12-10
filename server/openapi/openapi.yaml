@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.352.0-mut1421
+  version: 1.353.0-mut1421
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -28749,7 +28749,7 @@ components:
           nullable: true
           additionalProperties:
             nullable: true
-          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
+          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
         profileId:
           type: string
           format: uuid
@@ -28860,7 +28860,7 @@ components:
           nullable: true
           additionalProperties:
             nullable: true
-          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
+          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
         turnstileToken:
           type: string
           minLength: 1

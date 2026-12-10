@@ -72,7 +72,7 @@ export function GlancePage({ search, setSearch, shell }: GlancePageProps) {
 
   const outside = useMemo(() => outsideProfiles(me.profiles, verdict ?? null, me), [me, verdict]);
 
-  const header = <PageHeader title={t(`${K}.title`)} />;
+  const header = <PageHeader help="reports" title={t(`${K}.title`)} />;
   const lapsed = query.error instanceof ApiError && query.error.code === 'SUBSCRIPTION_LAPSED';
   if (locked || lapsed || (verdict && verdictAllLocked(verdict))) {
     const profile = shell ?? me.profiles[0];

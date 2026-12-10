@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { omitShellOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
 import { BillingDrawer } from '../components/BillingDrawer';
 import { ChangePasswordDrawer } from '../components/ChangePasswordDrawer';
@@ -16,6 +16,8 @@ import { PhoneDrawer } from '../components/PhoneDrawer';
 import { ReceiptEmailDrawer } from '../components/ReceiptEmailDrawer';
 import { PilotWelcomeDrawer } from '../components/PilotWelcomeDrawer';
 import { GuideDrawer } from '../components/GuideDrawer';
+import type { HelpFeature } from '../../content/guides/features';
+import { HelpDrawer } from '../help/HelpDrawer';
 import { SupportDrawers } from '../support/SupportDrawers';
 import { useSignedOutSupport } from '../support/useSignedOutSupport';
 
@@ -65,6 +67,10 @@ export function useAccountDrawers() {
     openPilotWelcome: () => go({ pilotWelcome: true }, true),
     /** MUT-674: a guide in its drawer (`?guide=<id>`), on any page. Its own history entry, so Back closes it and the page is as it was. */
     openGuide: (id: string) => go({ guide: id }, false),
+    /** MUT-1243: Help for a feature (`?help=<feature>`), from the "?" in a page or drawer head; over the page, so closing it returns to the page as it was. */
+    openHelp: (feature: HelpFeature) => go({ help: feature }, false),
+    /** MUT-1243: a guide from Help's list: both keys, so the guide's back (and Esc, and Done) return to Help. */
+    openGuideFromHelp: (id: string, feature: HelpFeature) => go({ help: feature, guide: id }, false),
     /** MUT-415: the review after a password change, in Change password's place (Back doesn't reopen the form). */
     reviewPasskeys: () => go({ passkeys: true, review: 'password' }, true),
     close: () => go({}, true),
@@ -74,12 +80,15 @@ export function useAccountDrawers() {
 /** Each drawer only in the mode it belongs to: a password is an account's; Your data is this device's signed out (MUT-286) and the account's signed in (MUT-325); billing is the account's (MUT-362). */
 export function AccountDrawers() {
   const drawers = useAccountDrawers();
+  const router = useRouter();
   const local = useIsLocalMode();
   const signedOutAsk = useSignedOutSupport(local && !!drawers.state.ask); // asked only when an Ask is open: this device otherwise never touches the server
   // MUT-1384: Ask for help and a support thread, over any page (signed in, where the server has support on).
   if (drawers.state.ask || drawers.state.thread) return <SupportDrawers state={drawers.state} signedOutAsk={signedOutAsk} />;
   // MUT-674: a guide is static content, so it opens signed out too. Keyed by id: Back between two guides starts the second afresh.
-  if (drawers.state.guide) return <GuideDrawer key={drawers.state.guide} id={drawers.state.guide} onClose={drawers.close} />;
+  // MUT-1243: a guide opened from Help goes back to Help (its history entry), not to the page.
+  if (drawers.state.guide) return <GuideDrawer key={drawers.state.guide} id={drawers.state.guide} onClose={drawers.state.help ? () => router.history.back() : drawers.close} />;
+  if (drawers.state.help) return <HelpDrawer key={drawers.state.help} feature={drawers.state.help} onClose={drawers.close} />;
   if (drawers.state.changePassword && !local) return <ChangePasswordDrawer onClose={drawers.close} onReviewPasskeys={drawers.reviewPasskeys} />;
   if (drawers.state.yourData) return local ? <YourDataDrawer onClose={drawers.close} /> : <HostedYourDataDrawer onClose={drawers.close} />;
   // MUT-333: an account's, never this device's; Download my records opens Your data in its place.

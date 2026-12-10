@@ -5,6 +5,11 @@
     "phone",
     "web"
   ],
+  "features": [
+    "income",
+    "documents",
+    "issue-document"
+  ],
   "title": {
     "ar": "إصدار أول فاتورة",
     "en": "Issue your first invoice",

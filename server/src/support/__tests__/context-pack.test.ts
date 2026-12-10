@@ -11,6 +11,11 @@ describe('contextPackOf (MUT-1240 D5)', () => {
     expect(pack).toEqual({ platform: 'ios', appVersion: '0.7.1', route: '/p/x/expenses', screen: 'expenses', lastErrorId: 'e1', lastRequestIds: ['r1'], guideId: 'scan', plan: 'solo', locale: 'ar' });
   });
 
+  it('keeps the feature Help was opened from, cut to 200 characters (MUT-1243)', () => {
+    expect(contextPackOf({ feature: 'expenses' }, SERVER)).toMatchObject({ feature: 'expenses' });
+    expect((contextPackOf({ feature: 'x'.repeat(500) }, SERVER) as { feature: string }).feature).toHaveLength(200);
+  });
+
   it('plan and locale come from the server, never the client', () => {
     expect(contextPackOf({ plan: 'firm', locale: 'en' }, SERVER)).toEqual({ plan: 'solo', locale: 'ar' });
     expect(contextPackOf({ plan: 'firm' }, { plan: null, locale: null })).toEqual({});

@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseGuide, type Guide } from '../src/content/guides/guideSchema';
 
 /** Bumped when the bundle's shape (not its guides) changes, so the phone can refuse a bundle it cannot read. */
-export const PHONE_GUIDES_FORMAT = 1;
+export const PHONE_GUIDES_FORMAT = 2;
 
 export const GUIDES_DIR = fileURLToPath(new URL('../src/content/guides', import.meta.url));
 

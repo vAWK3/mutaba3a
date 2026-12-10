@@ -7043,7 +7043,8 @@
           "version": "App version",
           "error": "Error",
           "guide": "Guide",
-          "language": "Language"
+          "language": "Language",
+          "feature": "Feature"
         }
       },
       "received": {
@@ -7321,6 +7322,33 @@
     "pdfPages": {
       "failed": "The PDF didn't load.",
       "retry": "Retry"
+    },
+    "help": {
+      "title": "Help",
+      "open": "Help",
+      "search": "Search guides",
+      "ask": "Ask for help",
+      "feature": {
+        "home": "Home",
+        "income": "Income",
+        "expenses": "Expenses",
+        "customers": "Customers",
+        "customer": "Customer",
+        "reports": "Reports",
+        "owed": "Owed",
+        "documents": "Documents",
+        "bills": "Bills",
+        "needs-receipt": "Needs receipt",
+        "statements": "Statements",
+        "client-books": "Client books",
+        "projects": "Projects",
+        "income-drawer": "Income",
+        "expense-drawer": "Expense",
+        "customer-drawer": "Customer",
+        "issue-document": "Issue a document",
+        "bill-payment": "Bill",
+        "settings": "Settings"
+      }
     }
   }
 }
