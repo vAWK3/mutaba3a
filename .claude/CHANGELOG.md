@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — The passkey sign-in button's challenge is fetched before the tap (MUT-810, TD-268, epic MUT-1372)
+**Why:** on iOS Safari a slow challenge answer (Cloud Run cold start) between the tap and `credentials.get` could lapse the gesture, and the NotAllowedError read as a cancel with nothing shown.
+- `passkeys/usePasskeySignIn.ts`: the hook fetches the button's challenge when it mounts (and again after each ceremony) and the tap takes it while it is under 4 minutes old (single use, the server keeps 5), else fetches. The operator step-up already did this (`prefetchStepUpOptions`, opened confirms), unchanged. One extra `POST /v1/passkey-challenges` per sign-in page visit where passkeys work.
+- Test in `SignInPasskey.test.tsx`. Still open: the real-iPhone check after deploy (needs a device).
 ## 2026-12-10 — Bulk send: many documents through the one send action (MUT-1636 part 1, epic MUT-1585, API 1.366.0-mut1636)
 **Why:** the documents list's "Send {n}" (MUT-1595, MUT-1637) needs one request, a dry run for its confirmation dialog, and no second send path.
 - `POST /v1/issued-documents/send-batch` (flag DOCUMENT_SEND, `issuing:write`; accountants 403): `ids` (1 to 50) or the list's `filter` (over 50 matches is 422 `TOO_MANY {count, max}`). Each document goes through `sendIssuedDocument` to the customer's email on record (never from the request); bulk never records consent. Skipped, not errors: NO_EMAIL, NO_CONSENT, CANCELLED, NOT_FOUND, RATE_LIMITED (sends what fits, `retryAt`), FAILED. Sent-before documents are sent again. At most 4 run at once. Audit `issued_document.batch_sent {count, skipped}`; each send writes its own `issued_document.sent`.
