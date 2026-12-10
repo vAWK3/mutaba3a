@@ -29,6 +29,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '1.6.0': '708dc7f86fdf21fbc2ca35b33491bee5e639945fe3518fc1ceb735d266fc70eb',
   // Release integration 2026-12-08: 1.6.0 above (MUT-1209) and MUT-1409's ask.business_type (client detector business_type_missing, portal), both built as 1.6.0, combined. The phone's copy must be re-synced.
   '1.7.0': '9cffa010eaa2e7777641baebdef3c3dac1aeec8f03eb215c44d7e174fdb7917b',
+  // MUT-1437: ask.business_type also shows on the phone (surfaces phone, portal). The phone's copy must be re-synced.
+  '1.8.0': '321e7bb0ce03ee8fc4934947e1403ee6ec56880f15292d4e510730198dd26ec7',
 };
 
 /** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */
