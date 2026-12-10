@@ -18362,6 +18362,8 @@ export interface paths {
                     groupMembership?: "member" | "excluded";
                     /** @description MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307. */
                     approval?: components["schemas"]["ExpenseApproval"] & unknown;
+                    /** @description MUT-1652 (MUT-1650 D1): `with` lists only expenses with a READY, live receipt or bill document on them: the document-first Expenses list of a business profile. Absent = every expense. Since 1.364.0-mut1652. */
+                    receipt?: "with";
                 };
                 header?: never;
                 path?: never;
@@ -23992,7 +23994,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Issued documents, newest first */
+        /** Issued documents: search, status, month and sort (newest first by default) */
         get: {
             parameters: {
                 query?: {
@@ -24009,6 +24011,10 @@ export interface paths {
                     state?: "unpaid" | "overdue" | "paid" | "cancelled";
                     /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641. */
                     notSent?: "true" | "false";
+                    /** @description MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635. */
+                    q?: string;
+                    /** @description MUT-1635: date_desc (default: document date, issue time, id), date_asc, amount_desc, amount_asc (by currency, then gross; amounts are never compared across currencies, ADR-004). A cursor continues the sort that minted it. Since 1.363.0-mut1635. */
+                    sort?: "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
                     limit?: number;
                     cursor?: string;
                 };
@@ -24191,6 +24197,8 @@ export interface paths {
                     to?: string;
                     /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641. */
                     notSent?: "true" | "false";
+                    /** @description MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635. */
+                    q?: string;
                 };
                 header?: never;
                 path?: never;
@@ -49181,7 +49189,7 @@ export interface paths {
         };
         /**
          * Closed profiles whose issued documents are still kept
-         * @description MUT-644 (ADR-277): profiles deleted with their account whose issued documents and business details are still kept: each document 7 years from its own date (since 1.139.0), the business details until the last document goes. Oldest document first; `query` matches the business name (any part) or the start of a VAT number.
+         * @description MUT-644 (ADR-277): profiles deleted with their account whose issued documents and business details are still kept: each document 7 full tax years after the end of its year (since 1.139.0; per tax year since MUT-1450), the business details until the last document goes. Oldest document first; `query` matches the business name (any part) or the start of a VAT number.
          */
         get: {
             parameters: {
@@ -66178,7 +66186,7 @@ export interface components {
             storagePending: number;
             /** @description The time budget or the per-run cap ran out; the next run continues */
             incomplete: boolean;
-            /** @description Since 1.138.0 (MUT-644). Closed profiles some of whose issued documents this run deleted, each 7 years after its own date (since 1.139.0); 0 in a dry run */
+            /** @description Since 1.138.0 (MUT-644). Closed profiles some of whose issued documents this run deleted, each after 7 full tax years from the end of its year (since 1.139.0; per tax year since MUT-1450); 0 in a dry run */
             issuingProfilesSwept: number;
         };
         AccountPurgeRun: {
@@ -66223,7 +66231,7 @@ export interface components {
             oldestDocumentDate: string | null;
             /** @description The latest such date */
             newestDocumentDate: string | null;
-            /** @description Since 1.140.0. The first day the sweep may delete the oldest document (each document is kept 7 years from its own date); null when the profile issued nothing */
+            /** @description Since 1.140.0. The first day the sweep may delete the oldest document (each document is kept 7 full tax years after the end of its year); null when the profile issued nothing */
             nextSweepOn: string | null;
             /** @description The first day the sweep may delete the last document, and with it the business details, logos and numbering; null when the profile issued nothing (deleted on the next run) */
             retainedUntil: string | null;

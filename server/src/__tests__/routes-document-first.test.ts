@@ -37,6 +37,18 @@ describe('D3, D5: Needs receipt without a start date, business profiles only', (
   });
 });
 
+describe('D1: the Expenses list with only documented expenses (MUT-1652)', () => {
+  it('receipt=with lists only expenses with a receipt; without it, every expense', async () => {
+    const { h, owner, profileId, add, get } = await setup();
+    const bare = await add({ title: 'Bare' });
+    const documented = await receiptedExpenseOn(h, owner, profileId, 'Documented');
+    const ids = async (query: string) => ((await read(await get(`/v1/expenses${query}`))).items as Loose[]).map((e) => e.id as string);
+    expect(await ids('?receipt=with')).toEqual([documented]);
+    expect((await ids('')).sort()).toEqual([bare, documented].sort());
+    expect((await get('/v1/expenses?receipt=without')).status).toBe(422);
+  });
+});
+
 describe('D6: No receipt for a whole month, with one undo', () => {
   it('marks every listed row of the month, answers their ids, writes one audit entry, and the undo puts them back', async () => {
     const { h, profileId, add, post, needs } = await setup();

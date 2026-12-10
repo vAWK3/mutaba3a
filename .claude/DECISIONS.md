@@ -9528,7 +9528,7 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 
 **Consequences:** two runtimes of one rule held together by a test. Overdue needs no job. At 5,000 documents a profile the counts and a filtered page run well under 300 ms (asserted in `test:db`); MUT-1638 (materialise the view) stays the fallback if list p95 passes 300 ms.
 
-## ADR-498: You is only the person; a profile's settings live on one page behind its chip (MUT-1657, epic MUT-1404; amends ADR-494 and the You pages of MUT-425/MUT-1389), 2026-12-10
+## ADR-499: You is only the person; a profile's settings live on one page behind its chip (MUT-1657, epic MUT-1404; amends ADR-494 and the You pages of MUT-425/MUT-1389), 2026-12-10
 
 **Context:** after ADR-494 Settings held only the person, yet a profile's Sharing, Invoicing and Employees were still You pages, and its details, schedule and business details were drawers over any page.
 
@@ -9564,4 +9564,13 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 8. **Events (contract 2.87.0, minor).** `needs_receipt_month_waived {count_bucket}`, `needs_receipt_unwaived {source: undo|bucket}`, `no_receipt_bucket_opened {direction: expense|income}`; emitters portal, ios, android; no amounts, vendors or months. The server sends none (ADR-024); the portal and phone do. The Flutter copy of `events.json` is a separate change.
 9. **Contract.** API 1.363.0-mut1651, additive: three routes, two desk fields, `DueItem.action`. The read endpoints are additive and need no flag; the since-date change takes effect with the release (check the release notes: every business profile's Needs receipt grows to its old direct expenses).
 
+10. **Portal (MUT-1652, 2026-12-10, addendum).** The document-first Expenses list needs the server to filter: `GET /v1/expenses?receipt=with` maps to the existing `ExpenseFilter.withReceipt` (a READY, live receipt of any kind, a bill's own document included), additive, API 1.364.0-mut1652. The portal sends it only on a business profile (D5). On an issue-elsewhere profile the portal shows the To issue view as To attach. Option A (quiet row) is the layout: `BucketRow` + `BucketDrawer` (DESIGN.md "Bucket rows").
+
 **Consequences:** `NeedsReceiptRule` and the `rule` argument of `needsReceipt` / `needsReceiptCounts` are gone. `loadSnapshot`'s store needs `expenses.needsReceiptIds`. R4 keeps its `billPosted` exclusion (D13) on top of the shared query.
+
+## ADR-498: Issued documents are kept for 7 full tax years after the end of the year they were issued (MUT-1450, epic MUT-566; overrides ADR-277 D1 as amended 2026-11-25 and the issuing-retention rule "7 years from each document's date"), 2026-12-10
+
+- **Why:** the bookkeeping directives count from the end of the tax year (MUT-1417 note section 2, D9), so a document issued early in a year was erased too soon. Basel, 2026-12-08: keep every issued document for 7 full tax years after the end of its year; a 2026 document is kept through 2033-12-31. The legal advisor confirms (note section 6).
+- **Rule:** `retainedUntil(date)` is 1 January of year + 8 (the first day it may be deleted); `sweepCutoff(now)` is 1 January of the UTC year minus 7. A cancelled payment request still counts from the later of its date and its cancellation's Israel date. Profile rows (issuer details, logos, counters, consents) go with the last document. No migration: dates are computed.
+- **Unchanged:** the sweep, the operator's archive, and erasure only after an archive carrying the keep notice was handed over (ADR-277 D7). The notice's wording changed in substance, so `ARCHIVE_KEEP_NOTICE_VERSION` is 2 and an archive exported under version 1 (7 years from the date) no longer counts as handed over; the operator exports again.
+- **Wording:** privacy policy (retention and deleting sections) and the portal's keepsIssued line follow; the published Terms 2026-12-07 still say "7 years from each document's date", a new Terms version is Basel's call (inbox).

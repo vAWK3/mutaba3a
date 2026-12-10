@@ -38,7 +38,7 @@ import { consentInputOf, contactOf, registerDocumentConsentRoutes } from './docu
 import { rulesFor } from '../issuing/rules.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
-import { decodeCursor, encodeCursor } from '../pagination.js';
+import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
 import { canIssueOn, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
 import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import {
@@ -1192,7 +1192,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       method: 'get',
       path: '/v1/issued-documents',
       tags: ['Issuing'],
-      summary: 'Issued documents, newest first',
+      summary: 'Issued documents: search, status, month and sort (newest first by default)',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { query: ListIssuedDocumentsQuerySchema },
@@ -1204,9 +1204,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const notSent = q.notSent === 'true' && c.get('documentSend');
       const status = q.state || notSent ? { today: todayFor(organization, c.get('now')()), ...(q.state ? { state: q.state } : {}), ...(notSent ? { notSent } : {}) } : null;
       const filter = { ...listFilterOf(q), ...(status ? { status } : {}) };
-      const page = await store.issuing.list(organization.id, filter, { limit: q.limit, cursor: q.cursor ? decodeCursor(q.cursor) : null });
+      const page = await store.issuing.list(organization.id, { ...filter, sort: q.sort }, { limit: q.limit, cursor: q.cursor ? decodeSortedCursor(q.cursor, q.sort) : null });
       const items = await withState(c, organization, page.items, q.customerId);
-      return c.json({ items, nextCursor: page.nextCursor ? encodeCursor(page.nextCursor) : null }, 200);
+      return c.json({ items, nextCursor: page.nextCursor ? encodeSortedCursor(q.sort, page.nextCursor) : null }, 200);
     },
   );
 
@@ -1321,7 +1321,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
 
   /** The list's filters other than status (MUT-664). */
   function listFilterOf(q: z.infer<typeof IssuedDocumentCountsQuerySchema>): IssuedDocumentFilter {
-    return { ...(q.docType ? { docType: q.docType } : {}), ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.currency ? { currency: q.currency } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };
+    return { ...(q.q ? { q: q.q } : {}), ...(q.docType ? { docType: q.docType } : {}), ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.currency ? { currency: q.currency } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };
   }
 
   /**

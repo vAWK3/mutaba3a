@@ -176,6 +176,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         ...(q.linked === 'none' ? { unlinked: true } : {}),
         // MUT-307: the To approve queue (PENDING), or one state; absent = every state.
         ...(q.approval ? { approval: q.approval } : {}),
+        // MUT-1652 (D1): the document-first list, only expenses with a receipt or bill on them.
+        ...(q.receipt === 'with' ? { withReceipt: true } : {}),
       };
       // MUT-267: a group's members (or its left-out expenses inside its window); 404 for a group this profile does not have.
       if (q.groupMembership && !q.groupId) throw validationError('GROUP_ID_REQUIRED', '`groupMembership` needs `groupId`', { field: 'groupMembership' });

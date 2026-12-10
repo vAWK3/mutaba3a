@@ -22,6 +22,7 @@ import { useMe } from '../../session/me';
 import { useBooksCheckAccess } from '../../data/booksCheckQueries';
 import { ClientDocumentsGallery } from './ClientDocumentsGallery';
 import { ClientInvoices } from './ClientInvoices';
+import { ClientWithoutReceipt } from './ClientWithoutReceipt';
 import { ClientPayables } from './ClientPayables';
 import { ClientReceiptPane } from './ClientReceiptPane';
 import {
@@ -203,6 +204,8 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
             )}
           </section>
           <ClientPayables profileId={profileId} />
+          {/* MUT-1652 (D10): Without receipt totals and category %, plus the Needs receipt count; no rows. */}
+          <ClientWithoutReceipt client={client} categoryNames={categories.data} />
           {/* AW3/SL3 + Basel 13244: the downloads follow the period only (both sheets whatever the type filter) */}
           <PeriodDownloads
             key={`${period.from}…${period.to}`}

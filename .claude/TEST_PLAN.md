@@ -6166,7 +6166,7 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Profile settings page (MUT-1657)
 - Pure: `src/hosted/pages/profile/__tests__/profileSections.test.ts` (role matrix: business owner, Personal, bookkeeper, submitter, Malafat firm, switches off, signed out, lapsed).
-- Updated for the moved addresses: Sharing, Employees, Invoicing, ProfileEditForm, ProfileOwnersSection, Business details suites; `analytics-taxonomy` pins 2.89.0; `destinations.routes` lists `profiles`; server `routes-accountant-accepted-mail`.
+- Updated for the moved addresses: Sharing, Employees, Invoicing, ProfileEditForm, ProfileOwnersSection, Business details suites; `analytics-taxonomy` pins 2.90.0; `destinations.routes` lists `profiles`; server `routes-accountant-accepted-mail`.
 - QA: `portal.profile.*` (7) written, not recorded.
 
 ## Document-first money pages, server (MUT-1651, ADR-497)
@@ -6174,3 +6174,17 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `server/src/__tests__/routes-document-first.test.ts` (waive-month, unwaive, bucket, validation, PROFILE_MISMATCH, submitter and accountant 403, desk aggregates), `routes-income-without-document.test.ts` (income bucket, paging, attach clears, To attach), `routes-documents-due.test.ts` (T22 and MUT-1314 now ATTACH), `routes-bills-business.test.ts` and `routes-bank-statement-confirm.test.ts` (no start date).
 - `server/src/auth/__tests__/accountant-store-guard.test.ts` (no row without a receipt reaches an accountant), `accountant-route-matrix.test.ts`, `server/src/books-check/__tests__/engine.test.ts` (R4 reads `needsReceiptIds`), `scripts/__tests__/analytics-taxonomy.test.ts` (2.86.0 events, sha pin).
 - Not covered: a closed-month waive (it takes the single mark's guard: none), Postgres `FOR UPDATE` contention.
+
+## Issued-document retention by tax year (MUT-1450, ADR-498)
+- `server/src/issuing/__tests__/retention.test.ts`: retainedUntil and sweepCutoff agree on every day for 9 years; 2026-01-05 and 2026-12-31 both due 2034-01-01; UTC cutoff never early in Israel.
+- `server/src/accounts/__tests__/issuing-retention-sweep.test.ts`: both documents of one year survive the account purge and the sweep through 2033-12-31, then go on 2034-01-01. `store-contract-issuing-retention.ts`, `routes-issuing-retention.test.ts`: the cancelled-request path and the version-2 archive notice.
+## Documents list: search, sort, month (MUT-1635)
+- `server/src/issuing/__tests__/list-filter.test.ts`: amount parsing (separators, Arabic-Indic digits, refusals), name / number / amount matching, both sorts, cursor round trip.
+- `store-contract-issued-states.ts` (memory and Prisma): search by name, number (stored and PR-0007), gross and outstanding amount, with state filters; counts equal the list for each chip with a search; every sort paged at limits 3, 7 and 50 equals the pure ordering.
+- `routes-issuing-states.test.ts`: `q` (Arabic-Indic digits, validation 422), each sort paged, another sort's cursor refused, month with search and counts.
+## Document-first money pages, portal (MUT-1652, epic MUT-1650)
+- `src/hosted/data/__tests__/documentFirst.test.ts`: business vs personal (D5), the bucket's count and hidden-when-empty (D7), the drawer's currency pick and named category rows from the server's shares (D8), `?withoutReceipt=1` / `?withoutDocument=1` parsing.
+- `src/hosted/components/__tests__/BucketRow.test.tsx` (one total per currency, never a sum; dashed thumbnail and chevron; ar). `src/hosted/pages/client-books/__tests__/ClientWithoutReceipt.test.tsx` (desk totals, %, Needs receipt count, no rows; hidden when empty).
+- `src/hosted/pages/__tests__/ExpensesList.test.tsx` (business lists with `receipt=with` and the row comes last; personal plain; the drawer from the URL with currency tabs and %, Needs a receipt unwaives; empty hides). `Statements.test.tsx` (No receipt for this month + Undo; none read only). `DocumentsDue.test.tsx` (To attach: Attach invoice, ways on the list and the empty state; the No document chip and Needs a document). `incomeViews.test.ts` (To attach chip).
+- `server/src/__tests__/routes-document-first.test.ts` D1: `GET /v1/expenses?receipt=with` (only receipted rows; 422 on another value).
+- Not covered: the Without document drawer's Attach invoice and Needs a document in a page test (the routes have their own server tests); the 500-id chunking of a big month's Undo.

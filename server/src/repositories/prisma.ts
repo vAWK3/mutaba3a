@@ -368,7 +368,8 @@ import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledger
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import { documentEventsOf } from '../issuing/document-events.js';
-import type { IssuedDocumentCounts, StatusFilter } from '../issuing/document-states.js';
+import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
+import type { IssuedDocumentCounts } from '../issuing/document-states.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
@@ -2317,26 +2318,7 @@ export class PrismaLedgerStore implements LedgerStore {
         select: { id: true, docType: true, number: true },
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
       }),
-    list: async (organizationId, filter, page) => {
-      if (filter.status) return this.issuedByStatus(organizationId, filter, filter.status, page);
-      const rows = await this.prisma.issuedDocument.findMany({
-        where: {
-          organizationId,
-          ...(filter.docType ? { docType: filter.docType } : {}),
-          ...(filter.customerId ? { customerId: filter.customerId } : {}),
-          ...(filter.currency ? { currency: filter.currency } : {}),
-          ...(filter.from || filter.to ? { documentDate: { ...(filter.from ? { gte: filter.from } : {}), ...(filter.to ? { lte: filter.to } : {}) } } : {}),
-          ...(page.cursor ? { OR: [{ issuedAt: { lt: page.cursor.createdAt } }, { issuedAt: page.cursor.createdAt, id: { lt: page.cursor.id } }] } : {}),
-        },
-        orderBy: [{ issuedAt: 'desc' }, { id: 'desc' }],
-        take: page.limit + 1,
-      });
-      const kept = rows.slice(0, page.limit);
-      const lines = await this.prisma.issuedDocumentLine.findMany({ where: { documentId: { in: kept.map((r) => r.id) } }, orderBy: [{ documentId: 'asc' }, { index: 'asc' }] });
-      const items = kept.map((row) => issuedRecord(row, lines.filter((l) => l.documentId === row.id)));
-      const last = kept[kept.length - 1];
-      return { items, nextCursor: rows.length > page.limit && last ? { createdAt: last.issuedAt, id: last.id } : null };
-    },
+    list: (organizationId, filter, page) => this.issuedList(organizationId, filter, page),
     recordCopy: (organizationId, documentId, copy, at) =>
       this.prisma.$transaction(async (tx) => {
         // A row lock, not an UPDATE: the immutability trigger never fires, and concurrent copies queue here.
@@ -2596,7 +2578,7 @@ export class PrismaLedgerStore implements LedgerStore {
           (COUNT(*) FILTER (WHERE s."settlement" = 'PAID'))::int AS "paid",
           (COUNT(*) FILTER (WHERE s."settlement" = 'CANCELLED'))::int AS "cancelled",
           (COUNT(*) FILTER (WHERE s."deliveryState" = 'NOT_SENT'))::int AS "notSent"
-        FROM "issued_document_states" s
+        FROM "issued_document_states" s JOIN "issued_documents" d ON d."id" = s."documentId"
         WHERE ${issuedStatesWhere(organizationId, filter)} ${notSent}`;
       return { ...row!, notSent: options.withNotSent ? row!.notSent : null };
     },
@@ -2645,25 +2627,38 @@ export class PrismaLedgerStore implements LedgerStore {
   };
 
   /**
-   * MUT-1641 (M3): a page of the list narrowed by status, on the `issued_document_states` view (the pure definition,
-   * mirrored in SQL), newest first on (issuedAt, id); then the documents and their lines, as the plain list reads them.
+   * MUT-1641 (M3), MUT-1635: a page of the list on the `issued_document_states` view (the pure definition, mirrored in
+   * SQL), narrowed by status and search, in the chosen sort; then the documents and their lines, as the plain list reads
+   * them. Date sorts run on (documentDate, issuedAt, id) (index issued_documents_org_date_idx), amount sorts on
+   * (currency, gross, id).
    */
-  private async issuedByStatus(organizationId: string, filter: IssuedDocumentFilter, status: StatusFilter & { today: string }, page: PageRequest): Promise<Page<IssuedDocumentRecord>> {
+  private async issuedList(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>> {
+    const status = filter.status;
+    const sort = filter.sort ?? DEFAULT_ISSUED_SORT;
     const unpaid = Prisma.sql`s."settlement" IN ('OPEN', 'PARTLY_PAID')`;
-    const state = {
-      unpaid,
-      overdue: Prisma.sql`${unpaid} AND s."dueDate" < ${status.today}`,
-      paid: Prisma.sql`s."settlement" = 'PAID'`,
-      cancelled: Prisma.sql`s."settlement" = 'CANCELLED'`,
-    };
+    const state = status?.state
+      ? {
+          unpaid,
+          overdue: Prisma.sql`${unpaid} AND s."dueDate" < ${status.today}`,
+          paid: Prisma.sql`s."settlement" = 'PAID'`,
+          cancelled: Prisma.sql`s."settlement" = 'CANCELLED'`,
+        }[status.state]
+      : null;
     const cursor = page.cursor;
-    const ids = await this.prisma.$queryRaw<Array<{ documentId: string; issuedAt: Date }>>`
-      SELECT s."documentId", s."issuedAt" FROM "issued_document_states" s
+    const desc = sort.endsWith('_desc');
+    const order = desc ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+    const keyset = cursor ? issuedCursorWhere(sort, cursor) : Prisma.empty;
+    const orderBy = isAmountSort(sort)
+      ? Prisma.sql`s."currency" ASC, d."grossMinor" ${order}, s."documentId" ${order}`
+      : Prisma.sql`s."documentDate" ${order}, s."issuedAt" ${order}, s."documentId" ${order}`;
+    const ids = await this.prisma.$queryRaw<Array<{ documentId: string; issuedAt: Date; documentDate: string; currency: string; grossMinor: bigint }>>`
+      SELECT s."documentId", s."issuedAt", s."documentDate", s."currency", d."grossMinor"
+      FROM "issued_document_states" s JOIN "issued_documents" d ON d."id" = s."documentId"
       WHERE ${issuedStatesWhere(organizationId, filter)}
-        ${status.state ? Prisma.sql`AND ${state[status.state]}` : Prisma.empty}
-        ${status.notSent ? Prisma.sql`AND s."deliveryState" = 'NOT_SENT'` : Prisma.empty}
-        ${cursor ? Prisma.sql`AND (s."issuedAt", s."documentId") < (${cursor.createdAt}, ${cursor.id}::uuid)` : Prisma.empty}
-      ORDER BY s."issuedAt" DESC, s."documentId" DESC
+        ${state ? Prisma.sql`AND ${state}` : Prisma.empty}
+        ${status?.notSent ? Prisma.sql`AND s."deliveryState" = 'NOT_SENT'` : Prisma.empty}
+        ${keyset}
+      ORDER BY ${orderBy}
       LIMIT ${page.limit + 1}`;
     const kept = ids.slice(0, page.limit);
     const [rows, lines] = await Promise.all([
@@ -2673,7 +2668,8 @@ export class PrismaLedgerStore implements LedgerStore {
     const byId = new Map(rows.map((r) => [r.id, r]));
     const items = kept.map((k) => issuedRecord(byId.get(k.documentId)!, lines.filter((l) => l.documentId === k.documentId)));
     const last = kept[kept.length - 1];
-    return { items, nextCursor: ids.length > page.limit && last ? { createdAt: last.issuedAt, id: last.documentId } : null };
+    const next = last ? { createdAt: last.issuedAt, id: last.documentId, key: cursorKeyOf(sort, { documentDate: last.documentDate, issuedAt: last.issuedAt, id: last.documentId, currency: last.currency, grossMinor: BigInt(last.grossMinor) }) } : null;
+    return { items, nextCursor: ids.length > page.limit ? next : null };
   }
 
   /**
@@ -9202,7 +9198,39 @@ function issuedStatesWhere(organizationId: string, filter: Omit<IssuedDocumentFi
     ${filter.customerId ? Prisma.sql`AND s."customerId" = ${filter.customerId}::uuid` : Prisma.empty}
     ${filter.currency ? Prisma.sql`AND s."currency" = ${filter.currency}` : Prisma.empty}
     ${filter.from ? Prisma.sql`AND s."documentDate" >= ${filter.from}` : Prisma.empty}
-    ${filter.to ? Prisma.sql`AND s."documentDate" <= ${filter.to}` : Prisma.empty}`;
+    ${filter.to ? Prisma.sql`AND s."documentDate" <= ${filter.to}` : Prisma.empty}
+    ${issuedSearchWhere(filter.q)}`;
+}
+
+/**
+ * MUT-1635: the search on the view (`s`) joined to its document (`d`): the customer's name from the snapshot
+ * (case-insensitive contains, `%` and `_` literal), the number as stored or as shown (PR-0007), or an amount equal to
+ * the gross or the outstanding. The same rules as `matchesSearch`.
+ */
+function issuedSearchWhere(q: string | undefined): Prisma.Sql {
+  const search = parseSearch(q);
+  if (!search) return Prisma.empty;
+  const amounts = search.amountsMinor.map((a) => Prisma.sql`${a}::bigint`);
+  return Prisma.sql`AND (
+    d."customer"->>'name' ILIKE ${`%${escapeLike(search.text)}%`} ESCAPE '\\'
+    OR d."number"::text = ${search.numberTerm}
+    OR (d."docType" = 'PAYMENT_REQUEST' AND 'PR-' || lpad(d."number"::text, 4, '0') = ${search.numberTerm})
+    ${amounts.length ? Prisma.sql`OR d."grossMinor" IN (${Prisma.join(amounts)}) OR s."outstandingMinor" IN (${Prisma.join(amounts)})` : Prisma.empty}
+  )`;
+}
+
+/** MUT-1635: the rows after a cursor in the sort's order (the keyset of `compareIssued`). */
+function issuedCursorWhere(sort: IssuedSort, cursor: PageCursor): Prisma.Sql {
+  const row = cursorRow(sort, cursor)!;
+  const desc = sort.endsWith('_desc');
+  if (isAmountSort(sort)) {
+    return desc
+      ? Prisma.sql`AND (s."currency" > ${row.currency} OR (s."currency" = ${row.currency} AND (d."grossMinor", s."documentId") < (${row.grossMinor}::bigint, ${row.id}::uuid)))`
+      : Prisma.sql`AND (s."currency" > ${row.currency} OR (s."currency" = ${row.currency} AND (d."grossMinor", s."documentId") > (${row.grossMinor}::bigint, ${row.id}::uuid)))`;
+  }
+  return desc
+    ? Prisma.sql`AND (s."documentDate", s."issuedAt", s."documentId") < (${row.documentDate}, ${row.issuedAt}, ${row.id}::uuid)`
+    : Prisma.sql`AND (s."documentDate", s."issuedAt", s."documentId") > (${row.documentDate}, ${row.issuedAt}, ${row.id}::uuid)`;
 }
 
 async function findIssuedByKey(db: Tx | PrismaClient, organizationId: string, requestKey: string): Promise<IssuedDocumentRecord | null> {

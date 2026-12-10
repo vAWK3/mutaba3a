@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.364.0-mut1642
+  version: 1.366.0-mut1652
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -31200,7 +31200,7 @@ components:
           description: The time budget or the per-run cap ran out; the next run continues
         issuingProfilesSwept:
           type: integer
-          description: Since 1.138.0 (MUT-644). Closed profiles some of whose issued documents this run deleted, each 7 years after its own date (since 1.139.0); 0 in a dry run
+          description: Since 1.138.0 (MUT-644). Closed profiles some of whose issued documents this run deleted, each after 7 full tax years from the end of its year (since 1.139.0; per tax year since MUT-1450); 0 in a dry run
       required:
         - dryRun
         - closing
@@ -31337,7 +31337,7 @@ components:
           type: string
           nullable: true
           pattern: ^\d{4}-\d{2}-\d{2}$
-          description: Since 1.140.0. The first day the sweep may delete the oldest document (each document is kept 7 years from its own date); null when the profile issued nothing
+          description: Since 1.140.0. The first day the sweep may delete the oldest document (each document is kept 7 full tax years after the end of its year); null when the profile issued nothing
         retainedUntil:
           type: string
           nullable: true
@@ -45865,6 +45865,15 @@ paths:
           description: "MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307."
           name: approval
           in: query
+        - schema:
+            type: string
+            enum:
+              - with
+            description: "MUT-1652 (MUT-1650 D1): `with` lists only expenses with a READY, live receipt or bill document on them: the document-first Expenses list of a business profile. Absent = every expense. Since 1.364.0-mut1652."
+          required: false
+          description: "MUT-1652 (MUT-1650 D1): `with` lists only expenses with a READY, live receipt or bill document on them: the document-first Expenses list of a business profile. Absent = every expense. Since 1.364.0-mut1652."
+          name: receipt
+          in: query
       responses:
         "200":
           description: A page
@@ -49913,7 +49922,7 @@ paths:
     get:
       tags:
         - Issuing
-      summary: Issued documents, newest first
+      summary: "Issued documents: search, status, month and sort (newest first by default)"
       security:
         - session: []
         - deviceSession: []
@@ -49976,6 +49985,28 @@ paths:
           required: false
           description: "MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641."
           name: notSent
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: "MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635."
+          required: false
+          description: "MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635."
+          name: q
+          in: query
+        - schema:
+            type: string
+            enum:
+              - date_desc
+              - date_asc
+              - amount_desc
+              - amount_asc
+            default: date_desc
+            description: "MUT-1635: date_desc (default: document date, issue time, id), date_asc, amount_desc, amount_asc (by currency, then gross; amounts are never compared across currencies, ADR-004). A cursor continues the sort that minted it. Since 1.363.0-mut1635."
+          required: false
+          description: "MUT-1635: date_desc (default: document date, issue time, id), date_asc, amount_desc, amount_asc (by currency, then gross; amounts are never compared across currencies, ADR-004). A cursor continues the sort that minted it. Since 1.363.0-mut1635."
+          name: sort
           in: query
         - schema:
             type: integer
@@ -50083,6 +50114,15 @@ paths:
           required: false
           description: "MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641."
           name: notSent
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: "MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635."
+          required: false
+          description: "MUT-1635: search. Matches the customer's name (case-insensitive, any script), the document number (7, or PR-0007 as shown) or an amount equal to the gross or the outstanding in any currency (typed with or without separators, Western or Arabic-Indic digits). Combines with every other filter. Since 1.363.0-mut1635."
+          name: q
           in: query
       responses:
         "200":
@@ -66222,7 +66262,7 @@ paths:
       tags:
         - Admin
       summary: Closed profiles whose issued documents are still kept
-      description: "MUT-644 (ADR-277): profiles deleted with their account whose issued documents and business details are still kept: each document 7 years from its own date (since 1.139.0), the business details until the last document goes. Oldest document first; `query` matches the business name (any part) or the start of a VAT number."
+      description: "MUT-644 (ADR-277): profiles deleted with their account whose issued documents and business details are still kept: each document 7 full tax years after the end of its year (since 1.139.0; per tax year since MUT-1450), the business details until the last document goes. Oldest document first; `query` matches the business name (any part) or the start of a VAT number."
       security:
         - adminToken: []
       parameters:

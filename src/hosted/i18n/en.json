@@ -40,6 +40,47 @@
         "owners": "Add an owner: "
       }
     },
+    "documentFirst": {
+      "withoutReceipt": "Without receipt",
+      "withoutDocument": "Without document",
+      "expensesCount": {
+        "one": "{count} expense",
+        "other": "{count} expenses"
+      },
+      "paymentsCount": {
+        "one": "{count} payment",
+        "other": "{count} payments"
+      },
+      "currency": "Currency",
+      "byCategory": "By category",
+      "expenses": "Expenses",
+      "payments": "Payments",
+      "noCategory": "No category",
+      "attachReceipt": "Attach receipt",
+      "needsReceipt": "Needs a receipt",
+      "attachInvoice": "Attach invoice",
+      "needsDocument": "Needs a document",
+      "noDocument": "No document",
+      "monthNoReceipt": "No receipt for this month",
+      "monthMarked": {
+        "one": "{count} marked No receipt",
+        "other": "{count} marked No receipt"
+      },
+      "undo": "Undo",
+      "backInNeeds": "Back in Needs receipt",
+      "failed": "Couldn't save. Try again.",
+      "showMore": "Show more",
+      "ways": {
+        "label": "Ways to attach",
+        "scan": "Scan",
+        "photo": "Photo",
+        "file": "File or PDF",
+        "email": "Forward by email"
+      },
+      "emptyAttach": "Nothing attached yet",
+      "nothingToAttach": "Nothing to attach",
+      "deskNeeds": "Needs receipt · {count}"
+    },
     "settings": {
       "title": "Settings",
       "language": "Language",
@@ -183,7 +224,7 @@
       "staysHeading": "Kept",
       "passesOn": "{profile} passes to {people}, with everything in it.",
       "leaves": "{profile} keeps the records you added, without your name. Only your access ends.",
-      "keepsIssued": "Invoices and receipts you issued are kept for 7 years, as tax law requires.",
+      "keepsIssued": "Invoices and receipts you issued are kept for 7 full tax years after the year you issued them, as tax law requires.",
       "downloadLead": "Want a copy first? Download your records before you close.",
       "download": "Download my records",
       "grace": "For 30 days you can sign in and keep your account. After that it can't be recovered.",
@@ -6833,6 +6874,7 @@
         "invoicesCount": "Invoices · {count}",
         "received": "Received",
         "toIssue": "To issue",
+        "toAttach": "To attach",
         "documents": "Documents"
       },
       "view": {

@@ -179,6 +179,11 @@ export type IssuingStyles = Schemas['IssuingStyles'];
 // MUT-660: documents due.
 export type DocumentsDue = Schemas['DocumentsDue'];
 export type DueItem = Schemas['DueItem'];
+/** MUT-1652: the Without receipt / Without document buckets (MUT-1651, ADR-497). */
+export type WithoutBucketCurrency = Schemas['WithoutBucketCurrency'];
+export type WithoutReceiptBucket = Schemas['WithoutReceiptBucket'];
+export type WithoutDocumentBucket = Schemas['WithoutDocumentBucket'];
+export type WithoutDocumentItem = Schemas['WithoutDocumentItem'];
 export type DueKind = Schemas['DueKind'];
 export type DueReason = Schemas['DueReason'];
 export type DueEntryRef = Schemas['DueEntryRef'];
@@ -1542,6 +1547,14 @@ export const api = {
   expenseVatPeriod: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/expenses/vat-period'>>('GET', '/v1/expenses/vat-period', { profileId, signal }),
   setReceiptWaived: (profileId: string, expenseId: string, waived: boolean) =>
     request<Schemas['ReceiptWaivedResponse']>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/receipt-waived`, { profileId, body: { waived } }),
+  // MUT-1652 (ADR-497): the document-first pages. A month of Needs receipt marked in one call and its undo; the two buckets.
+  waiveNeedsReceiptMonth: (profileId: string, month: string) =>
+    request<Schemas['WaiveNeedsReceiptMonthResponse']>('POST', '/v1/expenses/needs-receipt/waive-month', { profileId, body: { month } }),
+  unwaiveReceipts: (profileId: string, ids: string[]) => request<Schemas['UnwaiveReceiptsResponse']>('POST', '/v1/expenses/needs-receipt/unwaive', { profileId, body: { ids } }),
+  withoutReceipt: (profileId: string, query: Query<'/v1/expenses/without-receipt'> = {}, signal?: AbortSignal) =>
+    request<WithoutReceiptBucket>('GET', '/v1/expenses/without-receipt', { profileId, query, signal }),
+  withoutDocument: (profileId: string, query: Query<'/v1/income/without-document'> = {}, signal?: AbortSignal) =>
+    request<WithoutDocumentBucket>('GET', '/v1/income/without-document', { profileId, query, signal }),
 
   // Bills (MUT-309, ADR-360): firm profiles only, session only. Writes carry the attempt's Idempotency-Key or If-Match.
   bills: (profileId: string, query: Query<'/v1/bills'> = {}, signal?: AbortSignal) =>

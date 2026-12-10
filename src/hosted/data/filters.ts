@@ -144,9 +144,16 @@ export interface ExpenseDrawerSearch {
   expense?: string;
   newExpense?: true;
   moveExpense?: string;
+  /** MUT-1652 (MUT-1650 D8): `?withoutReceipt=1` opens the Without receipt drawer over the list. */
+  withoutReceipt?: true;
 }
 export const parseExpenseDrawer = (raw: Raw): ExpenseDrawerSearch =>
-  compact({ expense: id(raw.expense), newExpense: raw.newExpense === '1' || raw.newExpense === true ? true : undefined, moveExpense: id(raw.moveExpense) });
+  compact({
+    expense: id(raw.expense),
+    newExpense: raw.newExpense === '1' || raw.newExpense === true ? true : undefined,
+    moveExpense: id(raw.moveExpense),
+    withoutReceipt: raw.withoutReceipt === '1' || raw.withoutReceipt === true ? true : undefined,
+  });
 
 /** The /expenses route's full search: the list's own filters plus the drawer's open/edit state. */
 export type ExpensesPageSearch = ExpenseFilters & ExpenseDrawerSearch;
@@ -401,11 +408,14 @@ export type IncomeView = (typeof INCOME_VIEWS)[number];
 export const DEFAULT_INCOME_VIEW: IncomeView = 'owed';
 
 export type IncomePageSearch = IncomeDrawerSearch & { view?: Exclude<IncomeView, 'owed'> } & Omit<ReceivableFilters, 'status'> &
-  Omit<PaymentFilters, 'status'> & { status?: ReceivableStatusFilter | PaymentStatusFilter };
+  Omit<PaymentFilters, 'status'> & { status?: ReceivableStatusFilter | PaymentStatusFilter } & {
+    /** MUT-1652 (MUT-1650 D9): `?withoutDocument=1` opens the Without document drawer over Documents. */
+    withoutDocument?: true;
+  };
 export const parseIncomeView = (raw: Raw): IncomeView => oneOf(raw.view, INCOME_VIEWS) ?? DEFAULT_INCOME_VIEW;
 export function parseIncomePage(raw: Raw): IncomePageSearch {
   const view = parseIncomeView(raw);
-  const own = view === 'owed' ? parseReceivables(raw) : view === 'received' ? parsePayments(raw) : {};
+  const own = view === 'owed' ? parseReceivables(raw) : view === 'received' ? parsePayments(raw) : view === 'documents' ? { withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
   return compact({ view: view === DEFAULT_INCOME_VIEW ? undefined : view, ...own, ...parseIncomeDrawer(raw) }) as IncomePageSearch;
 }
 

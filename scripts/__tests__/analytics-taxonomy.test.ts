@@ -198,8 +198,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.87.0': '01be4030b1d55628e6c8f4749ddee798bd6f73e5b99f83d3804ebe3cc17a988e',
   // MUT-1642
   '2.88.0': '501b3a319aeda6bb2e6a0049b180553ac4b71167ad70df9678cd278c1e437440',
+  // MUT-1635 (epic MUT-1585): documents_list_filtered, document_preview_opened, documents_bulk_sent, documents_zip_downloaded, documents_zip_refused.
+  '2.89.0': '0f84c2bca0ea2d1c58f6d5f39f4428d3466353aca07b286eaa6536d1d4f403be',
   // MUT-1657 (epic MUT-1404): profile_settings_opened (section, entry) and more_item_opened (item), portal, ios, android.
-  '2.89.0': '7cacb358eb36242a39ee29c9fe397f9f1e43841ddebe2ac5c943ac1030a5bc61',
+  '2.90.0': '96469234e0fef275d82cd7a2f989b2dd3a0d32c633e1952a462e0dc938c87008',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -421,6 +423,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       no_receipt_bucket_opened: ['portal', 'ios', 'android'],
       allocation_manual_entered: ['portal', 'ios', 'android'],
       allocation_step_abandoned: ['portal', 'ios', 'android'],
+      documents_list_filtered: ['portal', 'ios', 'android'],
+      document_preview_opened: ['portal', 'ios', 'android'],
+      documents_bulk_sent: ['portal', 'ios', 'android'],
+      documents_zip_downloaded: ['portal', 'ios', 'android'],
+      documents_zip_refused: ['portal', 'ios', 'android'],
       issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
       business_details_answered: ['portal', 'ios', 'android'],
       payment_account_print_mark_moved: ['portal', 'ios', 'android'],

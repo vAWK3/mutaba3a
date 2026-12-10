@@ -170,6 +170,34 @@ describe('Spent › Needs receipt (MUT-794)', () => {
     await waitFor(() => expect(waived).toEqual([{ waived: true }, { waived: false }]));
   });
 
+  it('MUT-1652 (D6): No receipt for this month marks the month in one call, and Undo takes the mark off those ids', async () => {
+    const calls: Array<{ path: string; body: unknown }> = [];
+    const { user } = portal(`${BASE}/needs-receipt`, {
+      routes: {
+        'GET /v1/expenses/needs-receipt': () => ok(needsPage([expense])),
+        'POST /v1/expenses/needs-receipt/waive-month': ({ body }) => {
+          calls.push({ path: 'waive-month', body });
+          return ok({ ids: [E1] });
+        },
+        'POST /v1/expenses/needs-receipt/unwaive': ({ body }) => {
+          calls.push({ path: 'unwaive', body });
+          return ok({ ids: [E1] });
+        },
+      },
+    });
+    await user.click(await screen.findByTestId('needs-month-waive-2026-11'));
+    await waitFor(() => expect(calls).toEqual([{ path: 'waive-month', body: { month: '2026-11' } }]));
+    expect(await screen.findByText('1 marked No receipt')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(calls[1]).toEqual({ path: 'unwaive', body: { ids: [E1] } }));
+  });
+
+  it('MUT-1652: an accountant (read only) gets no month action', async () => {
+    portal(`${BASE}/needs-receipt`, { expenses: 'read', routes: { 'GET /v1/expenses/needs-receipt': () => ok(needsPage([expense])) } });
+    await screen.findAllByTestId('needs-receipt-row');
+    expect(screen.queryByTestId('needs-month-waive-2026-11')).toBeNull();
+  });
+
   it('shows the Home groups: Needs receipt with a count and no amounts, and Statement to review', async () => {
     portal(`/p/${ORG_A}`, {
       routes: { 'GET /v1/expenses/needs-receipt': () => ok(needsPage([expense])) },

@@ -12,6 +12,7 @@ import { useIncomeViewOpened } from '../../analytics/incomeViewOpened';
 import { useProfile, useWriteGate } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
 import { DocumentsList } from '../views/DocumentsList';
+import { WithoutDocument } from '../../components/documentFirst/WithoutDocument';
 import { DocumentsDuePage } from '../views/DocumentsDuePage';
 import { IssuedDocumentsPage } from '../views/IssuedDocuments';
 import { PaymentsList } from '../views/PaymentsList';
@@ -99,7 +100,17 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
       ) : view === 'to-issue' ? (
         <DocumentsDuePage profile={profile} />
       ) : facts.issuing ? (
-        <IssuedDocumentsPage profile={profile} />
+        <>
+          <IssuedDocumentsPage profile={profile} />
+          {/* MUT-1652 (D9): Documents' last row, income marked not for invoice with no document; hidden when empty. */}
+          <WithoutDocument
+            profile={profile}
+            enabled
+            open={filters.withoutDocument === true}
+            onOpen={() => go({ ...filters, withoutDocument: true } as IncomePageSearch)}
+            onClose={() => go({ ...filters, withoutDocument: undefined } as IncomePageSearch)}
+          />
+        </>
       ) : (
         <FilesView />
       )}

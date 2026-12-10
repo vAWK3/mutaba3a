@@ -1,5 +1,5 @@
 {
-  "version": "2.89.0",
+  "version": "2.90.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1305,7 +1305,7 @@
     },
     "profile_settings_opened": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1657 (epic MUT-1404, contract 2.89.0): a profile's settings page opened on one section (the You area: a profile's settings live behind its chip). Once per section opened. Never the profile's name or id. The surface is the shared property.",
+      "description": "MUT-1657 (epic MUT-1404, contract 2.90.0): a profile's settings page opened on one section (the You area: a profile's settings live behind its chip). Once per section opened. Never the profile's name or id. The surface is the shared property.",
       "properties": {
         "section": { "type": "enum", "values": ["details", "business", "owners", "accountant", "invoicing", "employees", "categories", "members"], "description": "Which section is open (Details when the page opens without one)." },
         "entry": { "type": "enum", "values": ["chip", "gear", "deeplink"], "description": "How the page was reached: the chip's labelled row for the current profile, the gear on another profile's row, or an address (an old link, a mail, a section switch inside the page)." }
@@ -1313,7 +1313,7 @@
     },
     "more_item_opened": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1657 (epic MUT-1404, contract 2.89.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id.",
+      "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id.",
       "properties": {
         "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups"], "description": "Which row." }
       }
@@ -1572,6 +1572,173 @@
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt"], "description": "The document type." },
         "opened_link": { "type": "boolean", "description": "true when the person opened the Tax Authority's allocation page from the step." }
+      }
+    },
+    "documents_list_filtered": {
+      "emitters": [
+        "portal",
+        "ios",
+        "android"
+      ],
+      "description": "MUT-1635 (epic MUT-1585, contract 2.89.0): the documents list's chips, search, sort or month changed, sent once the person stops changing them. Which controls are on, never a term, a month or a count.",
+      "properties": {
+        "state": {
+          "type": "enum",
+          "values": [
+            "all",
+            "unpaid",
+            "overdue",
+            "paid",
+            "cancelled"
+          ],
+          "description": "The state chip."
+        },
+        "not_sent": {
+          "type": "boolean",
+          "description": "The Not sent toggle is on."
+        },
+        "search": {
+          "type": "boolean",
+          "description": "A search term is entered."
+        },
+        "sort": {
+          "type": "enum",
+          "values": [
+            "date_desc",
+            "date_asc",
+            "amount_desc",
+            "amount_asc"
+          ],
+          "description": "The sort."
+        },
+        "month": {
+          "type": "boolean",
+          "description": "A month is chosen."
+        },
+        "from": {
+          "type": "enum",
+          "values": [
+            "income",
+            "client"
+          ],
+          "description": "The list: Income > Documents or a client's Documents tab."
+        }
+      }
+    },
+    "document_preview_opened": {
+      "emitters": [
+        "portal",
+        "ios",
+        "android"
+      ],
+      "description": "MUT-1635 (epic MUT-1585, contract 2.89.0): a document was opened from the list (the panel on the portal, the sheet on the phone). Never a number, a client or an amount.",
+      "properties": {
+        "doc_type": {
+          "type": "enum",
+          "values": [
+            "tax_invoice",
+            "tax_invoice_receipt",
+            "receipt",
+            "credit_note",
+            "payment_request"
+          ],
+          "description": "The document type."
+        },
+        "from": {
+          "type": "enum",
+          "values": [
+            "income",
+            "client"
+          ],
+          "description": "The list it was opened from."
+        }
+      }
+    },
+    "documents_bulk_sent": {
+      "emitters": [
+        "portal",
+        "ios",
+        "android"
+      ],
+      "description": "MUT-1635 (epic MUT-1585, contract 2.89.0): a bulk send finished. How many went out, bucketed, and what was left out; never a name, an address, a number or an amount.",
+      "properties": {
+        "sent_bucket": {
+          "type": "enum",
+          "values": [
+            "one",
+            "two_to_five",
+            "six_to_twenty",
+            "over_twenty"
+          ],
+          "description": "How many documents were sent, bucketed."
+        },
+        "skipped_no_contact": {
+          "type": "boolean",
+          "description": "Some were left out for having no contact to send to."
+        },
+        "skipped_no_consent": {
+          "type": "boolean",
+          "description": "Some were left out for having no consent."
+        },
+        "skipped_cancelled": {
+          "type": "boolean",
+          "description": "Some were left out for being cancelled."
+        },
+        "resent": {
+          "type": "boolean",
+          "description": "Some had been sent before and went again."
+        },
+        "failed": {
+          "type": "boolean",
+          "description": "Some did not go out."
+        },
+        "capped": {
+          "type": "boolean",
+          "description": "The selection was over the per-send cap and the rest stayed selected."
+        }
+      }
+    },
+    "documents_zip_downloaded": {
+      "emitters": [
+        "portal",
+        "ios",
+        "android"
+      ],
+      "description": "MUT-1635 (epic MUT-1585, contract 2.89.0): a zip of documents was requested and the server minted it (downloaded on the portal, shared on the phone). Never the documents, their names or the file.",
+      "properties": {
+        "count_bucket": {
+          "type": "enum",
+          "values": [
+            "one",
+            "two_to_five",
+            "six_to_twenty",
+            "over_twenty"
+          ],
+          "description": "How many documents the zip holds, bucketed."
+        },
+        "all_matching": {
+          "type": "boolean",
+          "description": "The person chose Select all (every match, not only the loaded rows)."
+        }
+      }
+    },
+    "documents_zip_refused": {
+      "emitters": [
+        "portal",
+        "ios",
+        "android"
+      ],
+      "description": "MUT-1635 (epic MUT-1585, contract 2.89.0): the documents zip was refused. Never the selection or the server's counts.",
+      "properties": {
+        "reason": {
+          "type": "enum",
+          "values": [
+            "too_many",
+            "too_large",
+            "other"
+          ],
+          "description": "too_many: past the file cap; too_large: past the size cap; other: any other failure."
+        }
       }
     }
   }

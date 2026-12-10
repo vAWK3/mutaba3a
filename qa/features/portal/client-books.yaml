@@ -168,3 +168,15 @@ features:
       - Open the gallery, the owner stops sharing, change the period
     expect:
       - '"No longer shared" shows; no write request was made'
+  - id: without-receipt
+    title: An accountant sees a client's Without receipt totals per currency with category %, and the Needs receipt count; never the rows (MUT-1652, MUT-1650 D10)
+    tier: secondary
+    tickets: [MUT-1652]
+    paths:
+      - src/hosted/pages/client-books/ClientWithoutReceipt.tsx
+    steps:
+      - As an accountant, open a client's book whose owner marked expenses No receipt
+    expect:
+      - The side shows Needs receipt with its count
+      - Without receipt shows each currency's total and its category bars with %
+      - No expense row without a receipt is shown
