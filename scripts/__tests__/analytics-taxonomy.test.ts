@@ -172,6 +172,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.72.0': '07bf8b4f01a268b844db89e421e7b731dae95d3cc656059b4af6dd03dc2d5bbb',
   // MUT-1243 (epic MUT-1404): help_opened, help_topic_opened, help_search_used, help_topic_gap (portal); support_ask_opened and support_message_sent `door` gain page.
   '2.73.0': '4c7278952b0a81a489cfdd3fee8667d38c36bc89f7b2131c8e11e068c02e6631',
+  // MUT-1436 (epic MUT-1400): document_sent.channel gains sms.
+  '2.75.0': '7c1f1c66c5d37e0e0885056d04df458262355b5345aa36bb6749240f2437cf47',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

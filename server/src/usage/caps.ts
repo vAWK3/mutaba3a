@@ -18,12 +18,13 @@ export interface CapRule {
  * row, and `hardCapOf`, the cap a metered write passes to the counter (only the plans that refuse at the cap).
  */
 
-const LIMIT_FIELD: Readonly<Record<UsageMeter, 'documentsPerMonth' | 'scansPerMonth' | 'aiReadsPerMonth' | 'emailReceiptsPerMonth' | 'accountantMessagesPerMonth'>> = {
+const LIMIT_FIELD: Readonly<Record<UsageMeter, 'documentsPerMonth' | 'scansPerMonth' | 'aiReadsPerMonth' | 'emailReceiptsPerMonth' | 'accountantMessagesPerMonth' | 'documentSmsPerMonth'>> = {
   DOCUMENTS: 'documentsPerMonth',
   SCANS: 'scansPerMonth',
   AI_READS: 'aiReadsPerMonth',
   EMAIL_RECEIPTS: 'emailReceiptsPerMonth',
   ACCT_MESSAGES: 'accountantMessagesPerMonth',
+  DOC_SMS: 'documentSmsPerMonth',
 };
 
 function hasLimits(plan: UsagePlan): plan is PlanName | FreePlanName {
@@ -60,6 +61,8 @@ export function hardCapOf(plan: UsagePlan, meter: UsageMeter, rule?: CapRule | n
   if (meter === 'EMAIL_RECEIPTS') return capOf(plan, meter, table);
   // MUT-981 (epic MUT-977): accountant messages are a hard cap on every plan with limits; nothing lifts it.
   if (meter === 'ACCT_MESSAGES') return capOf(plan, meter, table);
+  // MUT-1436: SMS costs per message, so a hard cap on every plan with limits (0 = none included).
+  if (meter === 'DOC_SMS') return capOf(plan, meter, table);
   if (HARD_CAP_PLANS.has(plan)) return capOf(plan, meter, table);
   // MUT-733: Solo and Business with PAID_HARD_CAPS on, except the meter the gift lifts this month.
   if (rule?.paidHardCaps && PAID_HARD_CAP_PLANS.has(plan) && rule.giftMeter !== meter) return capOf(plan, meter, table);
