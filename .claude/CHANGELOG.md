@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Real thumbnails and a Bill chip on expense rows (MUT-1664, server + portal; epic MUT-1650 D16/D17; API 1.371.0-mut1664)
+**Why:** the document-first Expenses list showed no preview of the document that put an expense there, and a bill-only expense looked like a paid one.
+- Server: `GET /v1/expenses` and `GET /v1/expenses/needs-receipt` rows gain an additive `firstReceipt {id, kind} | null` (schemas `ExpenseRow`, `ExpenseFirstReceipt`): the READY receipt the row shows, proof of payment (RECEIPT, TAX_INVOICE_RECEIPT, CARD_SLIP) first, then any other or unread, a BILL last. One extra batched read per page, `expenseReceipts.firstReadyByExpenseIds` (memory and Prisma, `pickFirstReceipts` in ports.ts, guard class read/expenses); no migration, no new route.
+- Portal: `ExpenseDocumentMark.tsx` (`ExpenseThumb` loads the existing receipt thumbnail URL once the row is in view and keeps the receipt mark on a 404; `BillChip` is a neutral Badge with the MUT-1421 `hosted.receipts.kind.BILL` label in ar, en, he). `ExpensesList` shows both; Needs receipt shows the chip. `ExpenseListItem` type, `hosted:types` regenerated. No new strings.
+- Phone part (Flutter) not in this change.
 ## 2026-12-10 — Documents list: select, send in bulk, download as one zip (MUT-1595, epic MUT-1585)
 **Why:** send a week's unpaid invoices, or give an accountant a month, without opening each document.
 - A checkbox per row and a header checkbox (loaded rows; Shift-click ranges; Esc clears), the selection bar (count, Select all {n} from the counts when more match than are loaded, Clear, Download, Send {n}). The filled button follows the filter: Send in Unpaid, Overdue or Not sent, else Download; accountants and profiles without `document_send` get Download only. The selection belongs to one result: another chip, search, month or sort starts it over.

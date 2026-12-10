@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { UniqueViolation } from '../memory.js';
-import type { CreateExpenseInput, LedgerStore, Organization } from '../ports.js';
+import type { CreateExpenseInput, LedgerStore, Organization, ReceiptDocumentKind } from '../ports.js';
 
 /** MUT-42 storage contract: expenses, expense categories and expense receipts on hosted profiles. */
 export function describeLedgerStoreExpensesContract(name: string, makeStore: () => Promise<LedgerStore>): void {
@@ -259,6 +259,35 @@ export function describeLedgerStoreExpensesContract(name: string, makeStore: () 
       await store.expenseCategories.create(w.b.id, { name: 'Mine', color: null }, at(0));
       expect(await store.expenseCategories.seed(w.b.id, preset, at(1))).toBe(false);
       expect((await store.expenseCategories.list(w.b.id, { includeArchived: true })).map((c) => c.name)).toEqual(['Mine']);
+    });
+
+    it('MUT-1664: firstReadyByExpenseIds picks the receipt a row shows: proof of payment, then any other, a bill last; unread counts as other; scoped to the profile', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const billOnly = await store.expenses.create(w.expense(), at(0));
+      const mixed = await store.expenses.create(w.expense(), at(0));
+      const bare = await store.expenses.create(w.expense(), at(0));
+      const base = { organizationId: w.a.id, expenseId: null, filename: 'd.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-10-11', uploadedByUserId: w.user.id, requestId: 'req' };
+      const file = async (expenseId: string, kind: ReceiptDocumentKind | null, n: number) => {
+        const r = await store.expenseReceipts.create(base, at(n));
+        const done = await store.expenseReceipts.complete(w.a.id, r.id, at(n));
+        if (kind) await store.expenseReceipts.setDocumentKind(w.a.id, r.id, done!.version, kind);
+        await store.expenseReceipts.fileOntoExpense({ organizationId: w.a.id, receiptId: r.id, expenseId, maxReceipts: 10 });
+        return r.id;
+      };
+      const bill = await file(billOnly.id, 'BILL', 1);
+      const mixedBill = await file(mixed.id, 'BILL', 2);
+      const unread = await file(mixed.id, null, 3);
+      const slip = await file(mixed.id, 'CARD_SLIP', 4);
+      const picked = await store.expenseReceipts.firstReadyByExpenseIds(w.a.id, [billOnly.id, mixed.id, bare.id]);
+      expect(picked.get(billOnly.id)).toEqual({ id: bill, kind: 'BILL' });
+      expect(picked.get(mixed.id)).toEqual({ id: slip, kind: 'CARD_SLIP' });
+      expect(picked.has(bare.id)).toBe(false);
+      await store.expenseReceipts.softDelete(w.a.id, slip, at(5));
+      expect((await store.expenseReceipts.firstReadyByExpenseIds(w.a.id, [mixed.id])).get(mixed.id)).toEqual({ id: unread, kind: null });
+      expect(mixedBill).not.toBe(unread);
+      expect((await store.expenseReceipts.firstReadyByExpenseIds(w.b.id, [billOnly.id])).size).toBe(0);
+      expect((await store.expenseReceipts.firstReadyByExpenseIds(w.a.id, [])).size).toBe(0);
     });
 
     it('creates receipts pending and FILED, keys and completes them, lists READY ones per expense, soft-deletes one; deleting the expense unlinks READY ones and removes the rest', async () => {

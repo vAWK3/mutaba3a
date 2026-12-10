@@ -5852,7 +5852,13 @@ export const ExpenseReceiptSchema = z
   .openapi('ExpenseReceipt');
 
 export const ExpenseDetailSchema = ExpenseSchema.extend({ receipts: z.array(ExpenseReceiptSchema) }).openapi('ExpenseDetail');
-export const ExpensePageSchema = z.object({ items: z.array(ExpenseSchema), nextCursor: z.string().nullable() }).openapi('ExpensePage');
+export const FirstReceiptSchema = z
+  .object({ id: uuid, kind: ReceiptDocumentKindSchema.nullable() })
+  .openapi('ExpenseFirstReceipt', { description: 'MUT-1664: the READY receipt a list row shows: proof of payment (RECEIPT, TAX_INVOICE_RECEIPT, CARD_SLIP) first, then any other, a BILL last. `kind` is null when not read. Since 1.371.0-mut1664.' });
+
+/** MUT-1664: an expense as a list row: with the receipt it shows (the Expenses list and Needs receipt). */
+export const ExpenseRowSchema = ExpenseSchema.extend({ firstReceipt: FirstReceiptSchema.nullable().openapi({ description: 'MUT-1664: the receipt the row shows, for its thumbnail and kind chip; null when it has no READY receipt. Since 1.371.0-mut1664.' }) }).openapi('ExpenseRow');
+export const ExpensePageSchema = z.object({ items: z.array(ExpenseRowSchema), nextCursor: z.string().nullable() }).openapi('ExpensePage');
 
 /** MUT-254: GET /v1/vendors, the vendor typeahead. */
 export const ListVendorsQuerySchema = z.object({

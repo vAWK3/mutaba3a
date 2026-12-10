@@ -357,7 +357,7 @@ import type {
   PilotEndNoticeStage,
   ScanRepository,
 } from './ports.js';
-import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment } from '../bills/allocate.js';
@@ -6084,6 +6084,15 @@ export class PrismaLedgerStore implements LedgerStore {
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
       return rows.flatMap((r) => (r.expenseId ? [{ ...r, expenseId: r.expenseId }] : []));
+    },
+    firstReadyByExpenseIds: async (organizationId, expenseIds) => {
+      if (expenseIds.length === 0) return new Map();
+      const rows = await this.prisma.expenseReceipt.findMany({
+        where: { organizationId, expenseId: { in: [...expenseIds] }, status: 'READY', deletedAt: null },
+        select: { id: true, expenseId: true, documentKind: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      return pickFirstReceipts(rows.flatMap((r) => (r.expenseId ? [{ id: r.id, expenseId: r.expenseId, documentKind: r.documentKind as ReceiptDocumentKind | null }] : [])));
     },
     countReadyByExpenseIds: async (organizationIds, expenseIds) => {
       if (expenseIds.length === 0) return new Map();

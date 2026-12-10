@@ -9,7 +9,8 @@ import type { EmptyGuideState } from '../../components/emptyGuide/useEmptyGuide'
 import { WaysToLog } from '../../components/WaysToLog';
 import { useWaysToLog } from '../../components/waysRules';
 import { useExpenseViewFacts } from '../expenses/useExpenseViewFacts';
-import type { Currency, Customer, Expense } from '../../api/client';
+import type { Currency, Customer, Expense, ExpenseFirstReceipt, ExpenseListItem } from '../../api/client';
+import { BillChip, ExpenseThumb } from '../../components/documentFirst/ExpenseDocumentMark';
 import { CategoryFilter, ClientFilter, DateFilter, FilterBar } from '../../components/FilterControls';
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { Empty, QueryView } from '../../components/QueryView';
@@ -61,10 +62,12 @@ interface ExpenseRow {
   /** MUT-312: dated in a closed month (a lavender Closed pill). */
   closed: boolean;
   madeIn: Expense['madeIn'];
+  /** MUT-1664: the receipt the row shows (its thumbnail, a Bill chip when it is a bill). */
+  firstReceipt: ExpenseFirstReceipt | null;
 }
 
 function shape(
-  items: Expense[],
+  items: ExpenseListItem[],
   categories: Map<string, { name: string }>,
   customers: Map<string, Customer>,
   language: Language,
@@ -83,6 +86,7 @@ function shape(
     approval: e.approval ?? 'APPROVED',
     closed: closedThrough !== null && e.occurredOn.slice(0, 7) <= closedThrough,
     madeIn: e.madeIn,
+    firstReceipt: e.firstReceipt ?? null,
   }));
 }
 
@@ -142,7 +146,14 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
         header: t('hosted.expenses.columns.title'),
         cell: (r) => (
           <>
+            {r.firstReceipt && <ExpenseThumb profileId={profile.id} receipt={r.firstReceipt} />}
             {r.title}
+            {r.firstReceipt?.kind === 'BILL' && (
+              <>
+                {' '}
+                <BillChip receipt={r.firstReceipt} />
+              </>
+            )}
             {r.allocationNumberMissing && (
               <>
                 {' '}
@@ -183,7 +194,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
       { key: 'client', header: t('hosted.expenses.columns.client'), cell: (r) => r.client },
       { key: 'amount', header: t('hosted.expenses.columns.amount'), numeric: true, cell: (r) => <DecimalAmount value={r.amount} currency={r.currency} /> },
     ],
-    [t],
+    [t, profile.id],
   );
 
   const patch = (change: Partial<ExpensesPageSearch>) => setFilters({ ...filters, ...change });

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.371.0-mut1245
+  version: 1.372.0-mut1664
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9495,7 +9495,7 @@ components:
               items:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Expense"
+                  $ref: "#/components/schemas/ExpenseRow"
             required:
               - statementMonth
               - items
@@ -9546,6 +9546,39 @@ components:
         - needsInvoice
         - nextCursor
         - counts
+    ExpenseRow:
+      allOf:
+        - $ref: "#/components/schemas/Expense"
+        - type: object
+          properties:
+            firstReceipt:
+              $ref: "#/components/schemas/ExpenseFirstReceipt"
+          required:
+            - firstReceipt
+    ExpenseFirstReceipt:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/ReceiptDocumentKind"
+      required:
+        - id
+        - kind
+      description: "MUT-1664: the receipt the row shows, for its thumbnail and kind chip; null when it has no READY receipt. Since 1.371.0-mut1664."
+    ReceiptDocumentKind:
+      type: string
+      nullable: true
+      enum:
+        - RECEIPT
+        - BILL
+        - TAX_INVOICE
+        - TAX_INVOICE_RECEIPT
+        - CARD_SLIP
+        - OTHER
+        - null
     NeedsInvoiceItem:
       type: object
       properties:
@@ -13530,7 +13563,7 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Expense"
+            $ref: "#/components/schemas/ExpenseRow"
         nextCursor:
           type: string
           nullable: true
@@ -13661,7 +13694,9 @@ components:
             - email
           description: "MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075."
         documentKind:
-          $ref: "#/components/schemas/ReceiptDocumentKind"
+          allOf:
+            - $ref: "#/components/schemas/ReceiptDocumentKind"
+            - description: "MUT-1421: what kind of document it is, from its title (the reader) or as a person set it; null = not read (no chip). Since 1.352.0-mut1421."
         documentKindSource:
           type: string
           nullable: true
@@ -14105,18 +14140,6 @@ components:
         - vendor
         - categoryId
       description: What approval wrote into the expense, in minor units like the suggestion
-    ReceiptDocumentKind:
-      type: string
-      nullable: true
-      enum:
-        - RECEIPT
-        - BILL
-        - TAX_INVOICE
-        - TAX_INVOICE_RECEIPT
-        - CARD_SLIP
-        - OTHER
-        - null
-      description: "MUT-1421: what kind of document it is, from its title (the reader) or as a person set it; null = not read (no chip). Since 1.352.0-mut1421."
     ReceiptReading:
       type: string
       nullable: true

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type CreateExpenseCategoryRequest, type CreateExpenseRequest, type UpdateExpenseCategoryRequest, type Expense, type UpdateExpenseRequest } from '../api/client';
+import { api, type CreateExpenseCategoryRequest, type CreateExpenseRequest, type UpdateExpenseCategoryRequest, type Expense, type ExpenseListItem, type UpdateExpenseRequest } from '../api/client';
 import { SCAN_POLL_MS, useCursorList } from './queries';
 import { profileKey } from '../session/me';
 import type { ExpenseFilters } from './filters';
@@ -44,7 +44,7 @@ export function useExpenses(profileId: string, filters: ExpenseFilters, document
   };
   // The anchor starts the first page only (MUT-91); later pages follow its nextCursor.
   const { anchor, ...listFilters } = key;
-  return useCursorList<Expense>(profileKey(profileId, 'expenses', key), (cursor) =>
+  return useCursorList<ExpenseListItem>(profileKey(profileId, 'expenses', key), (cursor) =>
     api.expenses(profileId, { limit: PAGE_LIMIT, ...listFilters, ...(cursor ? { cursor } : { anchor }) }),
   );
 }

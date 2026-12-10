@@ -58236,7 +58236,7 @@ export interface components {
             groups: {
                 /** @description YYYY-MM: the statement's month for a statement's expense, else (since 1.330.0-mut1448) the month of the expense's date. */
                 statementMonth: string;
-                items: components["schemas"]["Expense"][];
+                items: components["schemas"]["ExpenseRow"][];
             }[];
             /** @description Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only; the real total is in `counts`). Null where invoicing is on (its To issue lists them) and on later pages. */
             needsInvoice: components["schemas"]["NeedsInvoiceItem"][] | null;
@@ -58255,6 +58255,17 @@ export interface components {
                 }[];
             };
         };
+        ExpenseRow: components["schemas"]["Expense"] & {
+            firstReceipt: components["schemas"]["ExpenseFirstReceipt"];
+        };
+        /** @description MUT-1664: the receipt the row shows, for its thumbnail and kind chip; null when it has no READY receipt. Since 1.371.0-mut1664. */
+        ExpenseFirstReceipt: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["ReceiptDocumentKind"];
+        } | null;
+        /** @enum {string|null} */
+        ReceiptDocumentKind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "OTHER" | null;
         NeedsInvoiceItem: {
             /** Format: uuid */
             id: string;
@@ -59800,7 +59811,7 @@ export interface components {
             mimeType: components["schemas"]["AttachmentMimeType"];
         };
         ExpensePage: {
-            items: components["schemas"]["Expense"][];
+            items: components["schemas"]["ExpenseRow"][];
             nextCursor: string | null;
         };
         Streak: {
@@ -59868,7 +59879,7 @@ export interface components {
              * @enum {string}
              */
             source: "upload" | "email";
-            documentKind: components["schemas"]["ReceiptDocumentKind"];
+            documentKind: components["schemas"]["ReceiptDocumentKind"] & unknown;
             /**
              * @description MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read.
              * @enum {string|null}
@@ -59984,11 +59995,6 @@ export interface components {
             /** Format: uuid */
             categoryId: string | null;
         } | null;
-        /**
-         * @description MUT-1421: what kind of document it is, from its title (the reader) or as a person set it; null = not read (no chip). Since 1.352.0-mut1421.
-         * @enum {string|null}
-         */
-        ReceiptDocumentKind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "OTHER" | null;
         /**
          * @description MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).
          * @enum {string|null}

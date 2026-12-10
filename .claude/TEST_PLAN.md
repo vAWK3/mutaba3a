@@ -6221,3 +6221,7 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Existing suites updated: `support.test.ts`, `support-mail.test.ts` (sweep summary `callReminders`), `route-security.test.ts` (the four routes), the store contract (settings `callAllowance`), mail template tests.
 - `src/hosted/support/__tests__/support.call.portal.test.tsx` (pick posts time and number, refusals, online button, booked line); `OperatorSupportPage.test.tsx` › calls (allowance line, suggested times, refusal and plain reply, Exception, on-site quote, booked and outcome, settings); `callsNotPromised.test.ts` (AC 5).
 - QA: `portal-selfservice.support.call-offer`, `.call-allowance` (manual, specs owed).
+## Expense row thumbnails and Bill chip (MUT-1664)
+- `store-contract-expenses.ts` (memory and Prisma): `firstReadyByExpenseIds` picks proof of payment over unread over bill, drops deleted receipts, is scoped to the profile, empty input.
+- `routes-document-first.test.ts`: list rows carry `firstReceipt`, null without a receipt. `BillChip.test.tsx`: label in ar/en/he, nothing for other kinds.
+- Not run: recorded QA; Prisma contract run against Postgres (CI `test:db`).
