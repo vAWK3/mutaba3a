@@ -112,4 +112,23 @@ describe('To review', () => {
     portal(`/p/${ORG_A}/expenses`, [reviewItem({ id: `receipt:${REVIEW_ID[1]}`, kind: 'RECEIPT' })], { 'GET /v1/expenses': () => ok({ items: [], nextCursor: null }) });
     expect(await screen.findByRole('link', { name: 'To review · 1' })).toBeInTheDocument();
   });
+
+  it('shows what kind of document a receipt is, and a correction is one pick that saves as the person\'s', async () => {
+    const item = reviewItem({ id: `receipt:${REVIEW_ID[1]}`, kind: 'BILL', documentKind: 'BILL' });
+    const { api } = portal(REVIEW, [item], { [`PATCH /v1/receipts/${REVIEW_ID[1]}`]: () => ok({ id: REVIEW_ID[1], documentKind: 'RECEIPT', documentKindSource: 'PERSON', version: 2 }) });
+    const menu = await screen.findByRole('combobox', { name: 'Kind' });
+    expect(menu).toHaveValue('BILL');
+    fireEvent.change(menu, { target: { value: 'RECEIPT' } });
+    await waitFor(() => expect(api.count(`PATCH /v1/receipts/${REVIEW_ID[1]}`)).toBe(1));
+    const call = api.calls.find((c) => c.method === 'PATCH')!;
+    expect(call.headers.get('if-match')).toBe('1');
+    expect(call.body).toEqual({ documentKind: 'RECEIPT' });
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('receipt_kind_corrected', { from: 'bill', to: 'receipt' }));
+  });
+
+  it('shows no kind chip where the reader said nothing', async () => {
+    portal(REVIEW, [reviewItem({ id: `receipt:${REVIEW_ID[1]}`, documentKind: null })]);
+    await screen.findByText('Receipt Shufersal');
+    expect(screen.queryByRole('combobox', { name: 'Kind' })).not.toBeInTheDocument();
+  });
 });

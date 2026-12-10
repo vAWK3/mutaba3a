@@ -6,7 +6,7 @@ import { MemoryLedgerStore } from '../repositories/memory.js';
 import { provisionUser } from './helpers/provision.js';
 
 /**
- * MUT-1443 (epic MUT-1401, ADR-492): cheques received and paid with. One record per payment, one state machine, bounce
+ * MUT-1443 (epic MUT-1401, ADR-493): cheques received and paid with. One record per payment, one state machine, bounce
  * and return reverse the money, the bundle is one transaction, the flag hides it all, and the account number never
  * reaches a log or an audit row.
  */

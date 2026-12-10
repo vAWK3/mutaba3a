@@ -1,7 +1,7 @@
 import type { ChequeDirection, ChequeState } from '../repositories/ports.js';
 
 /**
- * MUT-1443 (ADR-492): what may happen to a cheque, by direction. A pure table: the routes ask it before any write, the
+ * MUT-1443 (ADR-493): what may happen to a cheque, by direction. A pure table: the routes ask it before any write, the
  * stores re-check the state they read under their lock (and the version pins it), and the tests walk it exhaustively.
  *
  * RECEIVED: IN_HAND → DEPOSITED → CLEARED | BOUNCED (a bounce straight from IN_HAND too: the person may skip Deposit).

@@ -983,6 +983,8 @@ export interface UserIdempotencyRepository {
 // ---- Milestone 2: customers, projects, external references ----------------
 
 export type EntityStatus = 'ACTIVE' | 'ARCHIVED';
+/** MUT-1621: a customer is a person or a business. */
+export type CustomerKind = 'PERSON' | 'BUSINESS';
 export type ExternalEntityType = 'CUSTOMER' | 'PROJECT';
 
 /** How an external system (Malafat) names one of our entities. */
@@ -1019,6 +1021,10 @@ export interface CustomerRecord {
   address: string | null;
   /** MUT-660: which documents this client is due; null follows the profile default. */
   documentsPreference: DocumentsPreference | null;
+  /** MUT-1621: a person or a business. */
+  kind: CustomerKind;
+  /** MUT-1621: a business's contact person, printed "Attn" on issued documents; always null for a person. */
+  contactName: string | null;
   status: EntityStatus;
   archivedAt: Date | null;
   /** Optimistic-concurrency version; starts at 1, +1 per write. */
@@ -1036,6 +1042,8 @@ export interface CreateCustomerInput {
   vatTreatment?: VatTreatment | null;
   taxId?: string | null;
   address?: string | null;
+  kind?: CustomerKind;
+  contactName?: string | null;
 }
 
 /** Absent key = unchanged; null = cleared. */
@@ -1049,6 +1057,8 @@ export interface UpdateCustomerPatch {
   address?: string | null;
   /** MUT-660: set on invoicing profiles only (the route checks). */
   documentsPreference?: DocumentsPreference | null;
+  kind?: CustomerKind;
+  contactName?: string | null;
 }
 
 export interface ProjectRecord {
@@ -1404,7 +1414,7 @@ export interface ReceivableRecord {
   number: string;
   version: number;
   createdAt: Date;
-  /** MUT-1443 (ADR-492): the bounced cheque this Owed was raised for; absent or null on every other receivable. */
+  /** MUT-1443 (ADR-493): the bounced cheque this Owed was raised for; absent or null on every other receivable. */
   bouncedChequeId?: string | null;
 }
 
@@ -1918,7 +1928,7 @@ export interface CreatePaymentInput {
   statementConfirmId?: string | null;
   /** MUT-1472: the bank account it went into (rules.ts: income names a BANK account); absent or null = none. */
   paymentAccountId?: string | null;
-  /** MUT-1443 (ADR-492): method CHEQUE only: its cheque, written in the same transaction (direction RECEIVED). */
+  /** MUT-1443 (ADR-493): method CHEQUE only: its cheque, written in the same transaction (direction RECEIVED). */
   cheque?: NewCheque | null;
 }
 
@@ -1946,7 +1956,7 @@ export interface CaptureReceivedInput {
   statementConfirmId?: string | null;
   /** MUT-1472: the bank account it went into (rules.ts: income names a BANK account); absent or null = none. */
   paymentAccountId?: string | null;
-  /** MUT-1443 (ADR-492): method CHEQUE only: its cheque, written in the same transaction. */
+  /** MUT-1443 (ADR-493): method CHEQUE only: its cheque, written in the same transaction. */
   cheque?: NewCheque | null;
 }
 
@@ -2042,7 +2052,7 @@ export interface PaymentRepository {
    */
   create(input: CreatePaymentInput, at: Date): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] }>;
   /**
-   * MUT-1443 (ADR-492): a bundle of cheques: several payments, each with its allocations and its cheque, in one
+   * MUT-1443 (ADR-493): a bundle of cheques: several payments, each with its allocations and its cheque, in one
    * transaction, in the order given (each stamped 1 ms after the one before). All or nothing, with `create`'s throws.
    */
   createMany(inputs: readonly CreatePaymentInput[], at: Date): Promise<Array<{ payment: PaymentRecord; allocations: AllocationRecord[] }>>;
@@ -3846,7 +3856,7 @@ export interface LedgerStore {
   expenseCategories: ExpenseCategoryRepository;
   /** MUT-1472 (ADR-482): the profile's cards and bank accounts, by their last 4 digits. Domain `expenses`. */
   paymentAccounts: PaymentAccountRepository;
-  /** MUT-1443 (ADR-492): cheques received and paid with, on their payments. Domain `payments`. */
+  /** MUT-1443 (ADR-493): cheques received and paid with, on their payments. Domain `payments`. */
   cheques: ChequeRepository;
   expenseReceipts: ExpenseReceiptRepository;
   /** MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.cloud by verified senders. */
@@ -6146,7 +6156,7 @@ export interface ExpenseCategoryRepository {
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpenseCategoryPatch, at: Date): Promise<UpdateResult<ExpenseCategoryRecord>>;
 }
 
-// ---- MUT-1443 (epic MUT-1401, ADR-492): cheques ----------------------------------------------------------
+// ---- MUT-1443 (epic MUT-1401, ADR-493): cheques ----------------------------------------------------------
 
 /** Which way a cheque went: handed to the business (income), or one it paid with (a bill payment or a direct expense). */
 export type ChequeDirection = 'RECEIVED' | 'ISSUED';
@@ -6465,6 +6475,8 @@ export interface ReceiptSuggestion {
   time?: SuggestedField<string> | undefined;
   /** MUT-1059: the receipt's or invoice's own number as printed. */
   documentNumber?: SuggestedField<string> | undefined;
+  /** MUT-1421: what kind of document it is (a `ReceiptDocumentKind`); only a confident reading is kept, never OTHER. */
+  documentKind?: SuggestedField<Exclude<ReceiptDocumentKind, 'OTHER'>> | undefined;
 }
 
 /** MUT-255: what approval wrote into the expense, kept on the receipt for the edit-rate figure. Money as minor units in a decimal string. */
@@ -6615,7 +6627,20 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
   /** MUT-1332: null = not tried yet; every other value is final. */
   thumbnailStatus?: ReceiptThumbnailStatus | null;
   thumbnailAt?: Date | null;
+  /** MUT-1421: the document's kind as the reader or the person said it; null = not read. Optional, as older fields. */
+  documentKind?: ReceiptDocumentKind | null;
+  /** MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read. */
+  documentKindSource?: ReceiptDocumentKindSource | null;
 }
+
+/**
+ * MUT-1421: the closed set of document kinds a receipt can be (a VARCHAR column, closed in code). BILL is a חשבון עסקה /
+ * proforma: a request to pay, never proof of payment; RECEIPT, TAX_INVOICE_RECEIPT and CARD_SLIP are proof of payment;
+ * a TAX_INVOICE is an expense, not proof of payment on its own.
+ */
+export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'OTHER'] as const;
+export type ReceiptDocumentKind = (typeof RECEIPT_DOCUMENT_KINDS)[number];
+export type ReceiptDocumentKindSource = 'READER' | 'PERSON';
 
 /** MUT-1332 (ADR-462): how a receipt's thumbnail ended. Closed in code (a VARCHAR column). */
 export type ReceiptThumbnailStatus = 'READY' | 'FAILED' | 'UNSUPPORTED' | 'TOO_LARGE';
@@ -6912,6 +6937,11 @@ export interface ExpenseReceiptRepository {
    */
   setSuggested(organizationId: string, id: string, expectedVersion: number, suggested: ReceiptSuggestion): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
   /**
+   * MUT-1421: the person says what kind of document it is: `documentKindSource` becomes PERSON, the version moves. Only while
+   * it is To review and live, at `expectedVersion`; a read never overwrites it afterwards.
+   */
+  setDocumentKind(organizationId: string, id: string, expectedVersion: number, kind: ReceiptDocumentKind): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
+  /**
    * MUT-255 approve, one transaction: lock the receipt; refuse unless it is READY, live and To review; create the
    * expense; then move the receipt to FILED with what was approved (and the request's suggestion, when it carries
    * one, filling only the stored one's absent fields: MUT-441 R7). If that last update matches no row the transaction throws, so no expense is left behind. MUT-307's
@@ -7115,7 +7145,7 @@ export interface ProfileExportRecords {
   refunds: RefundRecord;
   /** MUT-1472 (format 31): the profile's cards and bank accounts, archived ones too, so the file's `paymentAccountId` links resolve. */
   paymentAccounts: PaymentAccountRecord;
-  /** MUT-1443 (format 33): cheques with their states, so a restored ledger keeps what is to clear and what bounced. */
+  /** MUT-1443 (format 34): cheques with their states, so a restored ledger keeps what is to clear and what bounced. */
   cheques: ChequeRecord;
 }
 
@@ -7283,6 +7313,8 @@ export interface IssuerDetailsInput {
   offerAfterSave: boolean;
   /** MUT-660: the documents a client with no preference is due. */
   defaultDocumentsPreference: DocumentsPreference;
+  /** MUT-1621: after issuing, clients offer the Send drawer. */
+  offerSendAfterIssue: boolean;
 }
 
 export interface IssuerDetailsRecord extends IssuerDetailsInput {
@@ -7425,7 +7457,7 @@ export interface IssuedPaymentDetails {
   reference: string | null;
   receivedOn: IsoDate;
   /**
-   * MUT-1443 (ADR-492, §5(ב)): a cheque's details as the document prints them and the uniform file writes them
+   * MUT-1443 (ADR-493, §5(ב)): a cheque's details as the document prints them and the uniform file writes them
    * (1307–1311). Present only on a CHEQUE payment line; absent on every document issued before.
    */
   cheque?: IssuedCheque;
@@ -7717,6 +7749,8 @@ export interface IssuingRepository {
   getSetup(organizationId: string): Promise<IssuingSetupRecord | null>;
   /** MUT-646: the ones among these profiles whose issuer logo is set, one read for all of them (never one per profile). */
   logoOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
+  /** MUT-1621: the ones among these profiles whose details turn "offer to email after issuing" on, one read for all of them. */
+  offerSendOrganizationIds(organizationIds: readonly string[]): Promise<Set<string>>;
   /** MUT-646: stamps a setup step (first time only: a repeat keeps the first stamp). */
   markSetup(organizationId: string, mark: IssuingSetupMark, at: Date): Promise<IssuingSetupRecord>;
   /** MUT-646: a new logo row (never changed later) that becomes the current one. */
@@ -8485,7 +8519,7 @@ export interface RecordBillPaymentInput {
   clientRequestKey: string | null;
   /** MUT-1472: the card or bank account it was paid from (checked by the route); absent or null = none. */
   paymentAccountId?: string | null;
-  /** MUT-1443 (ADR-492): method CHEQUE only: the cheque it was paid with, written in the same transaction (direction ISSUED). */
+  /** MUT-1443 (ADR-493): method CHEQUE only: the cheque it was paid with, written in the same transaction (direction ISSUED). */
   cheque?: NewCheque | null;
 }
 
@@ -9016,7 +9050,7 @@ export interface BooksCheckFixAllRecord {
  * MUT-1219: what the books-check views draw of a receipt a finding names (`books-check/subjects.ts` makes the wire shape).
  * Only these columns are read: no notes, no hashes, no storage key.
  */
-export type BooksCheckReceiptSubjectRow = Pick<ExpenseReceiptRecord, 'id' | 'filename' | 'mimeType' | 'status' | 'scanStatus' | 'filingStatus' | 'expenseId' | 'suggested' | 'approved'>;
+export type BooksCheckReceiptSubjectRow = Pick<ExpenseReceiptRecord, 'id' | 'filename' | 'mimeType' | 'status' | 'scanStatus' | 'filingStatus' | 'expenseId' | 'suggested' | 'approved' | 'documentKind'>;
 
 /** MUT-1219: what the views draw of an expense a finding names; `readyReceipts` = its live READY receipts. */
 export type BooksCheckExpenseSubjectRow = Pick<ExpenseRecord, 'id' | 'vendor' | 'amountMinor' | 'currency' | 'occurredOn' | 'categoryId'> & {

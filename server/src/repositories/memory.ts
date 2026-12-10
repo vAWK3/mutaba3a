@@ -4,6 +4,7 @@ import { RECEIPT_AI_OFF, type ReceiptAiState } from '../receipts/ai/consent.js';
 import { documentCapOf, issueUsageEvents } from '../usage/issue-events.js';
 import { addressColumnsFor } from '../organization-address.js';
 import { usageMonthOf } from '../usage/month.js';
+import { readerKindOf } from '../receipts/document-kind-field.js';
 import { hardCapOf } from '../usage/caps.js';
 import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
@@ -407,9 +408,10 @@ import { DOC_TYPE_RANK, type DealerType } from '../issuing/types.js';
  * 31 (MUT-1472, ADR-482): a new `paymentAccounts` map; `exps` and `pays` gained an optional `paymentAccountId`.
  * 32 (MUT-1606, ADR-488): `paymentAccounts` gained `bankName`, `branchCode`, `accountNumber`, `holderName`, `iban` and
  *    `onDocuments`. (`orgs` gained an optional `customersPayByTransfer`, written only once answered.)
- * 33 (MUT-1443, ADR-492): a new `cheques` map; `recs` gained an optional `bouncedChequeId`.
+ * 33 (MUT-1621): `custs` gained `kind` and `contactName`.
+ * 34 (MUT-1443, ADR-493): a new `cheques` map; `recs` gained an optional `bouncedChequeId`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 33;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 34;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -454,7 +456,7 @@ export interface LocalSnapshotMaps {
   refunds: Map<string, RefundRecord>;
   /** MUT-1472 (format 31): the profile's cards and bank accounts, by their last 4 digits. */
   paymentAccounts: Map<string, PaymentAccountRecord>;
-  /** MUT-1443 (format 33): cheques received and paid with, on their payments. */
+  /** MUT-1443 (format 34): cheques received and paid with, on their payments. */
   cheques: Map<string, ChequeRecord>;
 }
 
@@ -553,7 +555,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly expCats = new Map<string, ExpenseCategoryRecord>();
   /** MUT-1472 (ADR-482): payment accounts. */
   private readonly paymentAccountMap = new Map<string, PaymentAccountRecord>();
-  /** MUT-1443 (ADR-492): cheques, on their payments. */
+  /** MUT-1443 (ADR-493): cheques, on their payments. */
   private readonly chequeMap = new Map<string, ChequeRecord>();
   private readonly expReceipts = new Map<string, ExpenseReceiptRecord>();
   private readonly convs = new Map<string, ConversionRecord>();
@@ -2215,6 +2217,7 @@ export class MemoryLedgerStore implements LedgerStore {
       return r ? { ...r } : null;
     },
     logoOrganizationIds: async (organizationIds) => new Set(organizationIds.filter((id) => !!this.issuingSetupMap.get(id)?.logoId)),
+    offerSendOrganizationIds: async (organizationIds) => new Set(organizationIds.filter((id) => this.issuerMap.get(id)?.offerSendAfterIssue === true)),
     markSetup: async (organizationId, mark, at) => {
       const r = this.setupRow(organizationId);
       r[mark] ??= at;
@@ -4381,7 +4384,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly customers: CustomerRepository = {
     create: async (input: CreateCustomerInput, at, reference?: ExternalReferenceInput) => {
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('customers.organizationId');
-      const record: CustomerRecord = { id: randomUUID(), ...input, vatTreatment: input.vatTreatment ?? null, taxId: input.taxId ?? null, address: input.address ?? null, documentsPreference: null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+      const record: CustomerRecord = { id: randomUUID(), ...input, vatTreatment: input.vatTreatment ?? null, taxId: input.taxId ?? null, address: input.address ?? null, documentsPreference: null, kind: input.kind ?? 'PERSON', contactName: input.contactName ?? null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
       if (reference) {
         // "atomic": the reference is checked before the customer is stored
         await this.externalReferences.link({ organizationId: input.organizationId, entityType: 'CUSTOMER', entityId: record.id, ...reference }, at);
@@ -4418,6 +4421,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.taxId !== undefined) c.taxId = patch.taxId;
       if (patch.address !== undefined) c.address = patch.address;
       if (patch.documentsPreference !== undefined) c.documentsPreference = patch.documentsPreference;
+      if (patch.kind !== undefined) c.kind = patch.kind;
+      if (patch.contactName !== undefined) c.contactName = patch.contactName;
       c.version += 1;
       c.updatedAt = at;
       return { kind: 'updated', record: { ...c } };
@@ -5746,7 +5751,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const before = (a: readonly string[], b: readonly string[]) => (a[0] !== b[0] ? a[0]! < b[0]! : a[1] !== b[1] ? a[1]! < b[1]! : a[2]! < b[2]!);
       const c = page.cursor;
       const rows = [...this.exps.values()]
-        .filter((e) => e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' && expected(e) && !this.hasReadyReceipt(e.id))
+        .filter((e) => e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' && expected(e) && !this.hasProofReceipt(e.id))
         .filter((e) => (!filter?.vendorId || e.vendorId === filter.vendorId) && (!filter?.from || e.occurredOn >= filter.from) && (!filter?.to || e.occurredOn <= filter.to))
         .map((e) => ({ expense: e, statementMonth: monthOf(e) }))
         .filter((x) => !c || before(key(x.statementMonth, x.expense.occurredOn, x.expense.id), key(c.statementMonth, c.occurredOn, c.id)))
@@ -5763,7 +5768,7 @@ export class MemoryLedgerStore implements LedgerStore {
           (e) =>
             e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' &&
             (Boolean(e.statementConfirmId) || Boolean(e.billPaymentId) || (since !== null && e.createdAt.getTime() >= since.getTime())) &&
-            !this.hasReadyReceipt(e.id),
+            !this.hasProofReceipt(e.id),
         ),
       );
     },
@@ -6134,7 +6139,7 @@ export class MemoryLedgerStore implements LedgerStore {
     return c && c.organizationId === organizationId ? c : null;
   }
 
-  /** MUT-1443 (ADR-492): cheques. No await between a write's checks and its writes (the stand-in for Postgres's transaction). */
+  /** MUT-1443 (ADR-493): cheques. No await between a write's checks and its writes (the stand-in for Postgres's transaction). */
   readonly cheques: ChequeRepository = {
     attach: async (organizationId, owner, cheque, createdByUserId, at) => {
       const ownerId = 'paymentId' in owner ? owner.paymentId : 'billPaymentId' in owner ? owner.billPaymentId : owner.expenseId;
@@ -6555,6 +6560,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (outcome.status === 'DONE' && outcome.suggested) {
         if (r.version !== expectedVersion) return { kind: 'stale', record: { ...r } };
         r.suggested = outcome.suggested;
+        applyReaderKind(r);
         r.version += 1;
       }
       if (outcome.status === 'DONE' && outcome.identifiers) r.readIdentifiers = outcome.identifiers;
@@ -6608,6 +6614,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (outcome.status === 'DONE' && outcome.suggested) {
         if (r.version !== expectedVersion) return { kind: 'stale', record: { ...r } };
         r.suggested = outcome.suggested;
+        applyReaderKind(r);
         r.version += 1;
       }
       if (outcome.status === 'DONE' && outcome.recheck) r.aiRecheck = outcome.recheck;
@@ -6725,6 +6732,16 @@ export class MemoryLedgerStore implements LedgerStore {
       if (r.filingStatus === 'FILED') return { kind: 'filed' };
       if (r.version !== expectedVersion) return { kind: 'stale', record: { ...r } };
       r.suggested = fillAbsent(r.suggested, suggested).merged;
+      applyReaderKind(r);
+      r.version += 1;
+      return { kind: 'updated', record: { ...r } };
+    },
+    setDocumentKind: async (organizationId, id, expectedVersion, kind) => {
+      const r = this.expReceipts.get(id);
+      if (!r || r.organizationId !== organizationId || r.deletedAt) return { kind: 'not_found' };
+      if (r.filingStatus === 'FILED') return { kind: 'filed' };
+      if (r.version !== expectedVersion) return { kind: 'stale', record: { ...r } };
+      Object.assign(r, { documentKind: kind, documentKindSource: 'PERSON' });
       r.version += 1;
       return { kind: 'updated', record: { ...r } };
     },
@@ -7001,7 +7018,7 @@ export class MemoryLedgerStore implements LedgerStore {
     }
     let createdCustomerId: string | null = null;
     const newCustomer = (fields: Omit<CreateCustomerInput, 'organizationId'>): string => {
-      const record: CustomerRecord = { id: randomUUID(), organizationId, ...fields, vatTreatment: fields.vatTreatment ?? null, taxId: fields.taxId ?? null, address: fields.address ?? null, documentsPreference: null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+      const record: CustomerRecord = { id: randomUUID(), organizationId, ...fields, vatTreatment: fields.vatTreatment ?? null, taxId: fields.taxId ?? null, address: fields.address ?? null, documentsPreference: null, kind: fields.kind ?? 'PERSON', contactName: fields.contactName ?? null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
       this.custs.set(record.id, record);
       createdCustomerId = record.id;
       return record.id;
@@ -8545,6 +8562,12 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   /** ExpenseFilter `withReceipt` (Prisma: `receipts: { some: READY_RECEIPT }`): a READY receipt on the expense, not deleted. */
+  /** MUT-1421: Needs receipt's own question: a ready receipt that is proof of payment. A BILL (חשבון עסקה) never is. */
+  private hasProofReceipt(expenseId: string): boolean {
+    for (const r of this.expReceipts.values()) if (r.expenseId === expenseId && r.status === READY_RECEIPT.status && r.deletedAt === READY_RECEIPT.deletedAt && r.documentKind !== 'BILL') return true;
+    return false;
+  }
+
   private hasReadyReceipt(expenseId: string): boolean {
     for (const r of this.expReceipts.values()) if (r.expenseId === expenseId && r.status === READY_RECEIPT.status && r.deletedAt === READY_RECEIPT.deletedAt) return true;
     return false;
@@ -8771,7 +8794,7 @@ export class MemoryLedgerStore implements LedgerStore {
     replaceMap(this.refundMap, maps.refunds);
     // An older snapshot (format < 31) has none; the local-mode migration adds the empty map.
     replaceMap(this.paymentAccountMap, maps.paymentAccounts ?? new Map());
-    // An older snapshot (format < 33) has none; the local-mode migration adds the empty map.
+    // An older snapshot (format < 34) has none; the local-mode migration adds the empty map.
     replaceMap(this.chequeMap, maps.cheques ?? new Map());
   }
 }
@@ -9142,4 +9165,10 @@ function thumbnailFields(r: ExpenseReceiptRecord): Partial<ExpenseReceiptRecord>
 /** MUT-56: a copied object (a moved receipt) is scanned again, from the start. Only a row that carries scan state gets it, so a local-mode record keeps its format. */
 function rescanFields(r: ScanState): ScanState {
   return r.scanStatus === undefined && r.objectGeneration === undefined ? {} : { scanStatus: 'PENDING', objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: null, scanEngine: null };
+}
+
+/** MUT-1421: the reader's kind from the (merged) suggestion into the column, unless a person said it. */
+function applyReaderKind(r: ExpenseReceiptRecord): void {
+  const kind = readerKindOf(r.suggested);
+  if (kind && r.documentKindSource !== 'PERSON') Object.assign(r, { documentKind: kind, documentKindSource: 'READER' });
 }

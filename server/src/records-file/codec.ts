@@ -21,7 +21,7 @@ export const SNAPSHOT_FIELDS: readonly (keyof LocalSnapshotMaps)[] = [
   'refunds',
   // MUT-1472 (format 31)
   'paymentAccounts',
-  // MUT-1443 (format 33)
+  // MUT-1443 (format 34)
   'cheques',
 ];
 

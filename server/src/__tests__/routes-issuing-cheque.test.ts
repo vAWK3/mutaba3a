@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ADMIN, issuingHarness, idem, json, person, read } from './helpers/accountants.js';
 
 /**
- * MUT-1443 AC 6 (ADR-492, §5(ב)): a receipt for a cheque prints its number, bank, branch, account and date. With the
+ * MUT-1443 AC 6 (ADR-493, §5(ב)): a receipt for a cheque prints its number, bank, branch, account and date. With the
  * cheque on the payment line CHEQUE is issuable (and the payment it posts records the cheque); issuing from a Received
  * paid by cheque takes the cheque recorded with it; without one it stays CHEQUE_DETAILS_REQUIRED.
  */

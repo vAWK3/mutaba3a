@@ -46,7 +46,7 @@ type Columns<R> = { [K in keyof R]-?: true };
 
 const cols = <R>() => <S extends Columns<R>>(select: S & Record<Exclude<keyof S, keyof R>, never>) => select;
 
-const CUSTOMER = cols<CustomerRecord>()({ id: true, organizationId: true, name: true, email: true, phone: true, notes: true, status: true, vatTreatment: true, taxId: true, address: true, documentsPreference: true, archivedAt: true, version: true, createdAt: true, updatedAt: true });
+const CUSTOMER = cols<CustomerRecord>()({ id: true, organizationId: true, name: true, email: true, phone: true, notes: true, status: true, vatTreatment: true, taxId: true, address: true, documentsPreference: true, kind: true, contactName: true, archivedAt: true, version: true, createdAt: true, updatedAt: true });
 const PROJECT = cols<ProjectRecord>()({ id: true, organizationId: true, customerId: true, name: true, currency: true, status: true, vatTreatment: true, archivedAt: true, startOn: true, endOn: true, notes: true, version: true, createdAt: true, updatedAt: true });
 const EXTERNAL_REFERENCE = cols<ExternalReferenceRecord>()({ id: true, organizationId: true, provider: true, entityType: true, entityId: true, externalId: true, createdAt: true });
 const VAT_RATE = cols<VatRateRecord>()({ id: true, organizationId: true, rateBasisPoints: true, effectiveFrom: true, createdAt: true });
@@ -117,7 +117,8 @@ const EXPENSE_CATEGORY = cols<ExpenseCategoryRecord>()({ id: true, organizationI
 // MUT-56: the scan state stays on the server too.
 // MUT-441: the server's reading state and capture hint stay on the server too; the local records format is unchanged.
 // MUT-1332: the thumbnail is derived from the file, kept on the server only (the file itself exports).
-const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | keyof ScanState | 'billId' | 'thumbnailKey' | 'thumbnailStatus' | 'thumbnailAt'>>()({
+// MUT-1421: the document kind is the server's reading (and a person's correction of it); it stays on the server like the reading state.
+const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | keyof ScanState | 'billId' | 'thumbnailKey' | 'thumbnailStatus' | 'thumbnailAt' | 'documentKind' | 'documentKindSource'>>()({
   id: true, organizationId: true, expenseId: true, filename: true, mimeType: true, sizeBytes: true, status: true, storageKey: true, uploadedByUserId: true,
   requestId: true, createdAt: true, completedAt: true, deletedAt: true,
   // MUT-255: the receipts library — To-review receipts (no expense) export too, with what was read and approved.
@@ -141,7 +142,7 @@ const PAYMENT_ACCOUNT = cols<PaymentAccountRecord>()({
   id: true, organizationId: true, kind: true, label: true, tail: true, bankCode: true, currency: true, isDefault: true, archivedAt: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
   bankName: true, branchCode: true, accountNumber: true, holderName: true, iban: true, onDocuments: true,
 });
-// MUT-1443 (ADR-492): a cheque on its payment, whole (the receipt and the uniform file print its account).
+// MUT-1443 (ADR-493): a cheque on its payment, whole (the receipt and the uniform file print its account).
 const CHEQUE = cols<ChequeRecord>()({
   id: true, organizationId: true, direction: true, paymentId: true, billPaymentId: true, expenseId: true, number: true, bankCode: true, branch: true, account: true,
   amountMinor: true, currency: true, maturityOn: true, handedOn: true, drawerName: true, payeeName: true, state: true, previousState: true, stateOn: true, bundleId: true,

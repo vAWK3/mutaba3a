@@ -64,12 +64,12 @@ describe('MUT-1472 signed out (local mode)', () => {
     expect(refused.status).toBe(422);
   });
 
-  it('L2: the accounts survive the snapshot round trip at format 32 and the records file', async () => {
+  it('L2: the accounts survive the snapshot round trip at the current format and the records file', async () => {
     const { store, call, personal } = await signedOut();
     const card = (await (await call('/v1/payment-accounts', { method: 'POST', body: { kind: 'BANK', tail: '0042', bankCode: '12' } })).json()) as Account;
     const saved = structuredClone(store.snapshot());
     expect(saved.formatVersion).toBe(CURRENT_STORE_SNAPSHOT_VERSION);
-    expect(LOCAL_FORMAT_VERSION).toBe(33);
+    expect(LOCAL_FORMAT_VERSION).toBe(34);
     const restored = new MemoryLedgerStore();
     restored.restore(saved);
     expect(await restored.paymentAccounts.getById(personal, card.id)).toMatchObject({ tail: '0042', bankCode: '12' });
@@ -85,7 +85,7 @@ describe('MUT-1472 signed out (local mode)', () => {
     const v30 = { formatVersion: 30, maps: older as unknown as typeof current.maps };
     expect(addPaymentAccounts(v30).maps.paymentAccounts.size).toBe(0);
     const migrated = migrate(v30);
-    expect(migrated.formatVersion).toBe(33);
+    expect(migrated.formatVersion).toBe(34);
     expect(migrated.maps.paymentAccounts).toBeInstanceOf(Map);
   });
 
@@ -117,7 +117,21 @@ describe('MUT-1472 signed out (local mode)', () => {
     const older = new Map([...current.maps.paymentAccounts].map(([id, a]) => [id, Object.fromEntries(Object.entries(a).filter(([key]) => !added.has(key)))]));
     const v31 = { formatVersion: 31, maps: { ...current.maps, paymentAccounts: older } as unknown as typeof current.maps };
     const migrated = migrate(v31);
-    expect(migrated.formatVersion).toBe(33);
+    expect(migrated.formatVersion).toBe(34);
     expect(migrated.maps.paymentAccounts.get(bank.id)).toMatchObject({ tail: '0042', bankName: null, branchCode: null, accountNumber: null, holderName: null, iban: null, onDocuments: false });
+  });
+
+  it('L7 (MUT-1621): a format 32 snapshot migrates to 33 with every customer a person without a contact; a business round-trips', async () => {
+    const { store, call } = await signedOut();
+    const business = (await (await call('/v1/customers', { method: 'POST', body: { name: 'Acme Ltd', kind: 'BUSINESS', contactName: 'Dana Levi' } })).json()) as { id: string; kind: string; contactName: string | null };
+    expect(business).toMatchObject({ kind: 'BUSINESS', contactName: 'Dana Levi' });
+    const current = store.snapshot();
+    const older = new Map([...current.maps.custs].map(([id, c]) => [id, Object.fromEntries(Object.entries(c).filter(([key]) => key !== 'kind' && key !== 'contactName'))]));
+    const migrated = migrate({ formatVersion: 32, maps: { ...current.maps, custs: older } as unknown as typeof current.maps });
+    expect(migrated.formatVersion).toBe(34);
+    expect(migrated.maps.custs.get(business.id)).toMatchObject({ kind: 'PERSON', contactName: null });
+    const restored = new MemoryLedgerStore();
+    restored.restore(structuredClone(current));
+    expect(await restored.customers.getById(current.maps.custs.get(business.id)!.organizationId, business.id)).toMatchObject({ kind: 'BUSINESS', contactName: 'Dana Levi' });
   });
 });

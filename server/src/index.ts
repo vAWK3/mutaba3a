@@ -385,7 +385,7 @@ const app = createApp({
   reviewInbox: config.REVIEW_INBOX,
   // MUT-1606 (ADR-488): the business's transfer details and answer, dark unless BUSINESS_DETAILS.
   businessDetails: config.BUSINESS_DETAILS,
-  // MUT-1443 (ADR-492): cheques, dark unless CHEQUES.
+  // MUT-1443 (ADR-493): cheques, dark unless CHEQUES.
   cheques: config.CHEQUES,
   // MUT-1244 (ADR-471): AI drafts for staff, dark unless SUPPORT_AI_DRAFTS_ENABLED.
   ...(config.SUPPORT_AI_DRAFTS_ENABLED ? { supportDraftModel: new ClaudeSupportDraftModel(claudeMessagesClientFrom(config), config.SUPPORT_AI_MODEL) } : {}),

@@ -33,7 +33,7 @@ import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResp
 import { PERSON } from './security.js';
 
 /**
- * MUT-1443 (epic MUT-1401, ADR-492): cheques received and paid with.
+ * MUT-1443 (epic MUT-1401, ADR-493): cheques received and paid with.
  *
  *   GET   /v1/cheques                       by maturity date; ?direction= &toClear=true &maturityBefore= &customerId=
  *   GET   /v1/cheques/{id}

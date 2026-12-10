@@ -35048,7 +35048,102 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Say what kind of document a To-review receipt is (optimistic, If-Match)
+         * @description MUT-1421: `documentKind` as the person says it; `documentKindSource` becomes PERSON and a later read never overwrites it. To-review receipts only: 409 CONFLICT RECEIPT_ALREADY_FILED once filed. A change that keeps the direction (receipt, bill, tax invoice) is this field edit; one that flips it is POST /v1/review/{id}/route.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    receiptId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetReceiptDocumentKindRequest"];
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseReceipt"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No attachments bucket is configured for this deployment */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/receipts/{receiptId}/download": {
@@ -53151,6 +53246,7 @@ export interface components {
             issuesInvoicesElsewhere: boolean;
             billTermDays: number;
             customersPayByTransfer?: boolean | null;
+            offerSendAfterIssue?: boolean;
             taxIdentityState?: components["schemas"]["TaxIdentityState"];
             billing?: {
                 /** @enum {string} */
@@ -56769,6 +56865,8 @@ export interface components {
             taxId: string | null;
             address: string | null;
             documentsPreference: components["schemas"]["DocumentsPreference"];
+            kind: components["schemas"]["CustomerKind"];
+            contactName: string | null;
             status: components["schemas"]["EntityStatus"];
             /** Format: date-time */
             archivedAt: string | null;
@@ -56785,6 +56883,8 @@ export interface components {
          */
         DocumentsPreference: "TAX_INVOICE_FIRST" | "PAYMENT_REQUEST_FIRST" | "ON_PAYMENT" | "NO_DOCUMENT" | null;
         /** @enum {string} */
+        CustomerKind: "PERSON" | "BUSINESS";
+        /** @enum {string} */
         EntityStatus: "ACTIVE" | "ARCHIVED";
         ExternalReference: {
             provider: components["schemas"]["Provider"];
@@ -56799,6 +56899,8 @@ export interface components {
             vatTreatment?: components["schemas"]["VatTreatment"];
             taxId?: string;
             address?: string;
+            kind?: components["schemas"]["CustomerKind"];
+            contactName?: string;
             externalReference?: components["schemas"]["ExternalReference"];
         };
         CustomerPage: {
@@ -56815,6 +56917,8 @@ export interface components {
             taxId?: string | null;
             address?: string | null;
             documentsPreference?: components["schemas"]["DocumentsPreference"];
+            kind?: components["schemas"]["CustomerKind"];
+            contactName?: string | null;
         };
         CustomerBalances: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -58063,6 +58167,12 @@ export interface components {
              * @enum {string}
              */
             source: "upload" | "email";
+            documentKind: components["schemas"]["ReceiptDocumentKind"];
+            /**
+             * @description MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read.
+             * @enum {string|null}
+             */
+            documentKindSource: "READER" | "PERSON" | null;
             reading: components["schemas"]["ReceiptReading"];
         };
         ReceiptSuggestion: {
@@ -58154,6 +58264,14 @@ export interface components {
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
                 confidence: number;
             };
+            /** @description MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing. */
+            documentKind?: {
+                /** @enum {string} */
+                value: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP";
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
+                confidence: number;
+            };
         } | null;
         /** @description What approval wrote into the expense, in minor units like the suggestion */
         ApprovedReceiptFields: {
@@ -58165,6 +58283,11 @@ export interface components {
             /** Format: uuid */
             categoryId: string | null;
         } | null;
+        /**
+         * @description MUT-1421: what kind of document it is, from its title (the reader) or as a person set it; null = not read (no chip). Since 1.352.0-mut1421.
+         * @enum {string|null}
+         */
+        ReceiptDocumentKind: "RECEIPT" | "BILL" | "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CARD_SLIP" | "OTHER" | null;
         /**
          * @description MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).
          * @enum {string|null}
@@ -58519,7 +58642,7 @@ export interface components {
             items: components["schemas"]["Cheque"][];
             nextCursor: string | null;
         };
-        /** @description MUT-1443 (ADR-492): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
+        /** @description MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
         Cheque: {
             /** Format: uuid */
             id: string;
@@ -58919,6 +59042,8 @@ export interface components {
             /** @description MUT-648: offer to issue a document after saving income */
             offerAfterSave: boolean;
             defaultDocumentsPreference: components["schemas"]["DocumentsPreference"] & unknown;
+            /** @description MUT-1621: after issuing, clients open the Send drawer (off by default; honoured by clients only while DOCUMENT_SEND is on) */
+            offerSendAfterIssue: boolean;
             version: number;
         };
         /**
@@ -58964,6 +59089,8 @@ export interface components {
             /** @description MUT-648: after saving an Owed or a Received, offer to issue its document (unchanged when omitted) */
             offerAfterSave?: boolean;
             defaultDocumentsPreference?: components["schemas"]["DocumentsPreference"] & unknown;
+            /** @description MUT-1621: after issuing, clients offer the Send drawer (unchanged when omitted) */
+            offerSendAfterIssue?: boolean;
         };
         /** @enum {string} */
         DocumentLanguage: "ar" | "he" | "en";
@@ -60068,6 +60195,7 @@ export interface components {
                 /** Format: uuid */
                 id: string;
             };
+            documentKind: components["schemas"]["ReceiptDocumentKind"] & unknown;
             /** @description The record's version, the If-Match of route and confirm. */
             version: number;
         };
@@ -62100,6 +62228,9 @@ export interface components {
              * @enum {string}
              */
             mimeType?: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
+        };
+        SetReceiptDocumentKindRequest: {
+            documentKind: components["schemas"]["ReceiptDocumentKind"];
         };
         ApproveReceiptResponse: {
             expense: components["schemas"]["Expense"];

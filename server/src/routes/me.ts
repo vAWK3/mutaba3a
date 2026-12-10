@@ -206,7 +206,7 @@ export async function buildMe(
   documentSendOn = false,
   /** MUT-1489 (REVIEW_INBOX): `review_inbox` in features, so the clients read To review's list and count. */
   reviewInboxOn = false,
-  /** MUT-1443 (CHEQUES, ADR-492): `cheques` in features. */
+  /** MUT-1443 (CHEQUES, ADR-493): `cheques` in features. */
   chequesOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
@@ -215,7 +215,7 @@ export async function buildMe(
   // D1): likewise one owners read for every profile the caller owns; the two are independent, so they run together.
   const ownedIds = loaded.filter(({ organization, membership }) => ownsProfile(organization, user.id, membership.role)).map(({ organization }) => organization.id);
   // MUT-646: which profiles have an issuer logo, one read for all of them (hasLogo on each profile).
-  const [billingRead, ownerEntries, logoIds, ownerInviteRows, taxStates] = await Promise.all([
+  const [billingRead, ownerEntries, logoIds, ownerInviteRows, taxStates, offerSendIds] = await Promise.all([
     billingAt ? entitlementsWithFactsFor(store, loaded, billingAt, user.id) : null,
     store.memberships.listOwnersOf(ownedIds),
     store.issuing.logoOrganizationIds(loaded.map(({ organization }) => organization.id)),
@@ -223,6 +223,8 @@ export async function buildMe(
     ownerInvitesOn ? store.ownerInvites.listFor(ownedIds) : null,
     // MUT-1406: one read of the business profiles' tax identity stamps.
     clientIdentityOn ? store.taxIdentities.statesOf(loaded.filter(({ organization }) => isBusinessProfile(organization)).map(({ organization }) => organization.id)) : null,
+    // MUT-1621: one read of the profiles' "offer to email after issuing" settings, only while DOCUMENT_SEND is on.
+    documentSendOn ? store.issuing.offerSendOrganizationIds(loaded.map(({ organization }) => organization.id)) : null,
   ]);
   const invites = ownerInviteRows ? { rows: ownerInviteRows, at: billingAt ?? new Date() } : null;
   const entitlements = billingRead?.entitlements ?? null;
@@ -244,6 +246,7 @@ export async function buildMe(
       billing: entitlement ? serializeEntitlement(entitlement) : null,
       ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
       ...(businessDetailsOn ? { customersPayByTransfer: customersPayByTransferOf(organization) } : {}),
+      ...(offerSendIds ? { offerSendAfterIssue: offerSendIds.has(organization.id) } : {}),
     };
   });
   // MUT-120: the personal membership is created in the same instant as the firm's, so membership order alone ties on a
@@ -305,7 +308,7 @@ export async function buildMe(
   if (documentSendOn && !features.includes('document_send')) features.push('document_send');
   // MUT-1489: To review, one list and one count over every intake source.
   if (reviewInboxOn && !features.includes('review_inbox')) features.push('review_inbox');
-  // MUT-1443 (ADR-492): cheques received and paid with, for everyone at once.
+  // MUT-1443 (ADR-493): cheques received and paid with, for everyone at once.
   if (chequesOn && !features.includes('cheques')) features.push('cheques');
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];

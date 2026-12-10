@@ -9376,7 +9376,7 @@ Basel, 2026-12-07, answering the lawyer notes left in the drafts (the lawyer's a
 9. **Staged hosting stays staged.** The new "Information stored outside Israel" section has a Europe text (live) and an Israel text (`abroadIsrael`) that follow `LIVE_HOSTING_PLACE` like `hostedAccounts` (MUT-1213).
 10. **Everyone accepts again:** `CURRENT_TERMS` moves to 2026-12-07. Release web first (the text must be live before the server asks for it; `check-terms-live` refuses otherwise), then the server.
 
-## ADR-492: One cheque model for cheques received and cheques the business pays with (MUT-1443, epic MUT-1401), 2026-12-10
+## ADR-493: One cheque model for cheques received and cheques the business pays with (MUT-1443, epic MUT-1401), 2026-12-10
 Planner design `.claude/designs/mut-1401/cheques.md` C1–C9 (MUT-1417 D3/D4), Basel's calls of 2026-12-08 (a bounced cheque has no document of its own, only a visible entry; the scan reads everything on it; a post-dated cheque received is Received, marked to clear; a bundle gets one receipt, MUT-1481).
 
 **Decision:**
@@ -9390,7 +9390,7 @@ Planner design `.claude/designs/mut-1401/cheques.md` C1–C9 (MUT-1417 D3/D4), B
 8. **Reminder:** MUT-601's phone engine plans "Deposit the cheque" from `period-status.cheques.toDeposit` (counts by day, next 60 days; overdue on today), reminder kind `cheques` (on by default), under its caps. No server push.
 9. **Access and privacy:** reads are the `payments` domain (accountants read, never write); income-side writes `capture`, returns `bills`. Audit `cheque.recorded`, `cheque.updated`, `cheque.state_changed` carry ids, direction and states only: the account number never reaches a log, an audit row or analytics (test). Purge: `cheques` first, `createdByUserId` anonymised.
 10. **Flag `CHEQUES`** (Terraform `cheques`, default false; `cheques` in /v1/me features): off, the routes answer 404 before authentication (local mode: the route's own check, `createLocalApp({ cheques })`) and a `cheque` field is 422 FEATURE_OFF. Local format 33 (`cheques` map), records file and hosted export carry it.
-11. **Analytics** (contract 2.74.0, clients emit): `cheque_recorded {direction, source, count, post_dated, place}`, `cheque_read {fields_read, fields_edited}`, `cheque_state_changed {direction, to}`, `cheques_to_clear_opened {direction, from}`. (`place`/`from` instead of the plan's `surface`, which is the shared property.)
+11. **Analytics** (contract 2.76.0, clients emit): `cheque_recorded {direction, source, count, post_dated, place}`, `cheque_read {fields_read, fields_edited}`, `cheque_state_changed {direction, to}`, `cheques_to_clear_opened {direction, from}`. (`place`/`from` instead of the plan's `surface`, which is the shared property.)
 
 ## ADR-491: A step that asks for a code is kept for ten minutes after the page or app was last left; sensitive changes too (MUT-1627), 2026-12-10
 Basel, 2026-12-10: code pages disappearing on leaving the app or tab is bad UX; a 10-minute window is enough, and sensitive actions get the same window. Number is provisional: renumber at merge.
@@ -9417,3 +9417,15 @@ Planner design 2026-12-08 (`.claude/designs/mut-1401/activity.md` A1-A5), Basel'
 8. **Analytics:** `tax_identity_answered` gains `field` (business_type | activity), contract 2.67.0.
 
 **Alternatives rejected:** asking it at setup (breaks "nothing to set up"); folding it into the business type (a lawyer can be a licensed dealer or a company); deriving it from the issuer's documents (a services business issues the same ones).
+
+## ADR-492: A customer is a Person or a Business; a business carries a contact name printed "Attn"; sending after issuing is an offer, off by default (MUT-1621, epic MUT-1400), 2026-12-10
+Basel's calls of 2026-12-09 on MUT-1582 (take the recommended option on each: print the contact, backfill the kind, setting worded "Offer to email after issuing").
+
+**Decision:**
+1. **`Customer.kind`** `PERSON` (default) | `BUSINESS`, NOT NULL, and `Customer.contactName` VARCHAR(120) NULL (migration `20261210120000_mut1621_customer_kind`, additive). Backfill: BUSINESS where the tax number is a company number (9 digits starting 51, 52 or 58), else PERSON. The owner can switch either way.
+2. **API:** `kind` and `contactName` on create, PATCH (If-Match) and every customer read. A contact name belongs to a business only: 422 `FIELD_NOT_FOR_KIND` on a person; switching to PERSON clears it. `name` stays the printed name (the business name for a business); the tax number is validated as before.
+3. **Printing:** the issued document's customer snapshot gains `contactName`; the PDF prints «لعناية: …» / "Attn: …" / «לידי: …» under the customer's name when set. The uniform file is unchanged.
+4. **`IssuerDetails.offerSendAfterIssue`** BOOLEAN NOT NULL default false, saved by `PUT /v1/issuer/defaults` (unchanged when omitted) and read on `GET /v1/issuer`; on `GET /v1/me` profiles only while `DOCUMENT_SEND` is on. It only makes clients open the Send drawer after issuing; nothing is sent without a click.
+5. **Local mode:** snapshot format 33 (customers gain `kind` and `contactName`; a device's customers are people).
+6. **Analytics:** `client_created` gains `kind` (person | business), contract 2.74.0.
+

@@ -3,7 +3,7 @@ import type { ChequeDirection, ChequeState } from '../../repositories/ports.js';
 import { CHEQUE_ACTIONS, isEditable, isToClear, nextState, type ChequeAction } from '../states.js';
 import { checkedChequeFields, isPostDated } from '../rules.js';
 
-/** MUT-1443 (ADR-492): every (direction, state, action) answered, so a new state or action can't slip through untested. */
+/** MUT-1443 (ADR-493): every (direction, state, action) answered, so a new state or action can't slip through untested. */
 const STATES: ChequeState[] = ['IN_HAND', 'DEPOSITED', 'CLEARED', 'BOUNCED', 'ISSUED', 'RETURNED'];
 const ALLOWED: Record<ChequeDirection, Partial<Record<ChequeState, Partial<Record<ChequeAction, ChequeState>>>>> = {
   RECEIVED: {

@@ -1,4 +1,4 @@
--- MUT-1443 (epic MUT-1401, ADR-492): one cheque model for cheques received and cheques the business pays with. Additive:
+-- MUT-1443 (epic MUT-1401, ADR-493): one cheque model for cheques received and cheques the business pays with. Additive:
 -- two enums, one table, one nullable column on receivables. A CHEQUE payment with no cheque row stays valid.
 
 CREATE TYPE "ChequeDirection" AS ENUM ('RECEIVED', 'ISSUED');

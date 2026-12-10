@@ -50,7 +50,7 @@ export interface PdfViewModel {
   isDraft: boolean;
   logo: Buffer | null;
   issuer: { name: string; idLine: string | null; address: string | null; contact: string[] };
-  customer: { name: string; idLine: string | null; address: string | null } | null;
+  customer: { name: string; attn: string | null; idLine: string | null; address: string | null } | null;
   /** Date, due date, allocation number, the original it refers to. */
   meta: LabelValue[];
   lines: PdfLine[];
@@ -184,7 +184,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
       address: [str(issuer['address']), str(issuer['city'])].filter(Boolean).join(', ') || null,
       contact: [str(issuer['phone']), str(issuer['email']), str(issuer['website'])].filter((v): v is string => v !== null),
     },
-    customer: customerName ? { name: customerName, idLine: customerTax ? `${l.customerId} ${customerTax}` : null, address: str(customer['address']) } : null,
+    customer: customerName ? { name: customerName, attn: str(customer['contactName']) ? `${l.attn}: ${str(customer['contactName'])}` : null, idLine: customerTax ? `${l.customerId} ${customerTax}` : null, address: str(customer['address']) } : null,
     meta,
     lines: doc.lines.map((line) => ({
       index: String(line.index),

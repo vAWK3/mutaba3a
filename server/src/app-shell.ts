@@ -50,7 +50,7 @@ export interface ApiShellDependencies {
   reviewInbox?: boolean;
   /** MUT-1606 (BUSINESS_DETAILS, ADR-488): the printed account's transfer details and the transfer answer. Absent = off. */
   businessDetails?: boolean;
-  /** MUT-1443 (CHEQUES, ADR-492): cheques; off, the routes answer 404 and the `cheque` field is refused. Absent = off. */
+  /** MUT-1443 (CHEQUES, ADR-493): cheques; off, the routes answer 404 and the `cheque` field is refused. Absent = off. */
   cheques?: boolean;
   /** MUT-565 (ACCOUNTANT_PLAN): the client-books cap. Absent = off, no cap. */
   accountantPlan?: AccountantPlanConfig;

@@ -3,7 +3,7 @@ import { assertIsoDate } from '../agreements/compose.js';
 import { daysBetween, type IsoDate } from '../dates.js';
 
 /**
- * MUT-1443 (epic MUT-1401, ADR-492): a cheque's details, the pure rules. The fields are what the cheque prints (number,
+ * MUT-1443 (epic MUT-1401, ADR-493): a cheque's details, the pure rules. The fields are what the cheque prints (number,
  * bank, branch, account, the date written on it) and who it names (drawer, payee). The account number is kept whole
  * (the receipt and the uniform file's field 1309 print it) and is customer data: no message here ever echoes a value,
  * and nothing logs, audits or sends it to analytics.

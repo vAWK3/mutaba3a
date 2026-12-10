@@ -9,7 +9,7 @@ import { checkedChequeFields, isPostDated, type ChequeFieldsInput } from './rule
 import { isToClear } from './states.js';
 
 /**
- * MUT-1443 (epic MUT-1401, ADR-492): what every route that takes or shows a cheque shares: the flag, the method rule,
+ * MUT-1443 (epic MUT-1401, ADR-493): what every route that takes or shows a cheque shares: the flag, the method rule,
  * the field checks, the photo's profile, the wire shape and the audit row (ids and states only, never a number).
  */
 

@@ -1649,6 +1649,11 @@ export const HostedProfileSchema = z
      */
     customersPayByTransfer: z.boolean().nullable().optional(),
     /**
+     * MUT-1621: the profile's "offer to email after issuing" setting (issuer details). Present only on GET /v1/me while
+     * DOCUMENT_SEND is on; false until set. Owners set it with PUT /v1/issuer/defaults.
+     */
+    offerSendAfterIssue: z.boolean().optional(),
+    /**
      * MUT-1406 (ADR-474): a business profile's tax identity: MISSING (never answered, or nothing chosen), LATER (the owner
      * chose Later), ANSWERED (a business type was given). On GET /v1/me only, while CLIENT_IDENTITY is on; absent on
      * personal profiles and everywhere else. Additive since 1.327.0-mut1406.
@@ -3598,6 +3603,8 @@ export const DocumentsPreferenceSchema = z.enum(DOCUMENTS_PREFERENCES).openapi('
   description: 'TAX_INVOICE_FIRST: a tax invoice when owed, then a receipt per payment. PAYMENT_REQUEST_FIRST: a payment request when owed, then an invoice-receipt per payment. ON_PAYMENT: an invoice-receipt per payment. NO_DOCUMENT: nothing is due (the income still counts, as Not for invoice).',
 });
 
+export const CustomerKindSchema = z.enum(['PERSON', 'BUSINESS']).openapi('CustomerKind');
+
 export const CustomerSchema = z
   .object({
     id: uuid,
@@ -3612,6 +3619,10 @@ export const CustomerSchema = z
     address: z.string().nullable(),
     /** MUT-660: null follows the profile default (issuer details’ defaultDocumentsPreference, else ON_PAYMENT). */
     documentsPreference: DocumentsPreferenceSchema.nullable(),
+    /** MUT-1621: a person or a business (customers before this read PERSON, or BUSINESS when their number is a company number). Additive since the MUT-1621 contract. */
+    kind: CustomerKindSchema,
+    /** MUT-1621: a business's contact person, printed "Attn" on issued documents; null for a person. */
+    contactName: z.string().nullable(),
     status: EntityStatusSchema,
     archivedAt: z.string().datetime().nullable(),
     externalReference: ExternalReferenceSchema.nullable(),
@@ -3632,6 +3643,10 @@ export const CreateCustomerRequestSchema = z
     /** MUT-642: 9 digits with the check digit (shorter numbers are left-padded; dashes and spaces ignored), else 422 TAX_ID_INVALID. */
     taxId: z.string().max(20).optional(),
     address: z.string().trim().max(300).optional(),
+    /** MUT-1621: PERSON when omitted. */
+    kind: CustomerKindSchema.optional(),
+    /** MUT-1621: a business's contact person (1..120); refused with 422 FIELD_NOT_FOR_KIND on a PERSON. */
+    contactName: z.string().trim().min(1).max(120).optional(),
     /** When present and already known, the existing customer is returned (200) instead of a duplicate. */
     externalReference: ExternalReferenceSchema.optional(),
   })
@@ -3648,6 +3663,10 @@ export const UpdateCustomerRequestSchema = z
     address: z.string().trim().max(300).nullable().optional(),
     /** MUT-660: invoicing profiles only, from a person (404 elsewhere); null = the profile default. */
     documentsPreference: DocumentsPreferenceSchema.nullable().optional(),
+    /** MUT-1621: switching to PERSON clears the contact name. */
+    kind: CustomerKindSchema.optional(),
+    /** MUT-1621: null clears; refused with 422 FIELD_NOT_FOR_KIND when the customer is (or becomes) a PERSON. */
+    contactName: z.string().trim().min(1).max(120).nullable().optional(),
   })
   .strict()
   .openapi('UpdateCustomerRequest');
@@ -4952,7 +4971,7 @@ export const VendorIdPathSchema = z.object({ vendorId: uuid.openapi({ param: { n
 /** The field every write that names an account takes. */
 export const paymentAccountIdInput = uuid.nullable().optional();
 
-// ---- MUT-1443 (epic MUT-1401, ADR-492): cheques ---------------------------------------------------------------------
+// ---- MUT-1443 (epic MUT-1401, ADR-493): cheques ---------------------------------------------------------------------
 
 const CHEQUES_SINCE = 'Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF).';
 
@@ -5000,7 +5019,7 @@ export const ChequeSchema = z
     version: z.number().int().positive().openapi({ description: 'Send it back in If-Match on every write.' }),
     createdAt: z.string().datetime(),
   })
-  .openapi('Cheque', { description: `MUT-1443 (ADR-492): one cheque on its payment. ${CHEQUES_SINCE}` });
+  .openapi('Cheque', { description: `MUT-1443 (ADR-493): one cheque on its payment. ${CHEQUES_SINCE}` });
 
 const chequeInput = ChequeInputSchema.optional().openapi({ description: `MUT-1443: method CHEQUE only: its details, saved with the payment in one write. ${CHEQUES_SINCE}` });
 const chequeOutput = ChequeSchema.nullable().optional().openapi({ description: `MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. ${CHEQUES_SINCE}` });
@@ -5774,6 +5793,7 @@ export const ReceiptSuggestionSchema = z
     time: suggestedField(OccurredTimeSchema).optional(),
     /** MUT-1059: the receipt's or invoice's own number as printed (not the allocation or registration number). Since 1.247.0-mut1059. */
     documentNumber: suggestedField(z.string().min(1).max(40)).optional(),
+    documentKind: suggestedField(z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP'])).optional().openapi({ description: 'MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing.' }),
   })
   .openapi('ReceiptSuggestion');
 
@@ -5786,6 +5806,11 @@ export const ReceiptReadingSchema = z.enum(['pending', 'done', 'failed']).openap
 
 /** MUT-441: how the image was taken; `scanned` = the phone's Scan (cropped, straightened, cleaned). */
 export const ReceiptCaptureSchema = z.enum(['scanned', 'photo']).openapi('ReceiptCapture');
+
+/** MUT-1421: the kinds a scan can be (OTHER is a person's "none of these"; the reader never sets it). */
+export const ReceiptDocumentKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'OTHER']).openapi('ReceiptDocumentKind');
+
+export const SetReceiptDocumentKindRequestSchema = z.object({ documentKind: ReceiptDocumentKindSchema }).strict().openapi('SetReceiptDocumentKindRequest');
 
 export const ExpenseReceiptSchema = z
   .object({
@@ -5809,6 +5834,8 @@ export const ExpenseReceiptSchema = z
     completedAt: z.string().datetime().nullable(),
     uploadBatchId: uuid.nullable().openapi({ description: 'MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092.' }),
     source: z.enum(['upload', 'email']).openapi({ description: 'MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075.' }),
+    documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what kind of document it is, from its title (the reader) or as a person set it; null = not read (no chip). Since 1.352.0-mut1421.' }),
+    documentKindSource: z.enum(['READER', 'PERSON']).nullable().openapi({ description: 'MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read.' }),
     reading: ReceiptReadingSchema.nullable().openapi({
       description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).",
     }),
@@ -6641,6 +6668,7 @@ export const ReviewItemSchema = z
     expiresOn: IsoDateSchema.nullable().openapi({ description: 'A statement read\'s last day; null for the rest.' }),
     arrivedAt: z.string().datetime(),
     opens: z.object({ kind: z.enum(['RECEIPT', 'INVOICE_COPY', 'STATEMENT', 'INBOX_ENTRY']), id: uuid }).openapi({ description: 'The existing review the client opens for the row.' }),
+    documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what the reader or the person said a receipt is (null = not read: no kind chip). Correct it with PATCH /v1/receipts/{id}.' }),
     version: z.number().int().positive().openapi({ description: 'The record\'s version, the If-Match of route and confirm.' }),
   })
   .openapi('ReviewItem');
@@ -7194,6 +7222,7 @@ export const IssuerDetailsSchema = z
     footerNote: z.string().nullable(),
     offerAfterSave: z.boolean().openapi({ description: 'MUT-648: offer to issue a document after saving income' }),
     defaultDocumentsPreference: DocumentsPreferenceSchema.openapi({ description: 'MUT-660: the documents a client with no preference of its own is due' }),
+    offerSendAfterIssue: z.boolean().openapi({ description: 'MUT-1621: after issuing, clients open the Send drawer (off by default; honoured by clients only while DOCUMENT_SEND is on)' }),
     version: z.number().int(),
   })
   .openapi('IssuerDetails');
@@ -7342,6 +7371,7 @@ export const IssuerDefaultsRequestSchema = z
     footerNote: z.string().trim().max(300).nullable().optional().openapi({ description: 'Printed at the foot of every document' }),
     offerAfterSave: z.boolean().optional().openapi({ description: 'MUT-648: after saving an Owed or a Received, offer to issue its document (unchanged when omitted)' }),
     defaultDocumentsPreference: DocumentsPreferenceSchema.optional().openapi({ description: 'MUT-660: the documents a client with no preference is due (unchanged when omitted)' }),
+    offerSendAfterIssue: z.boolean().optional().openapi({ description: 'MUT-1621: after issuing, clients offer the Send drawer (unchanged when omitted)' }),
   })
   .openapi('IssuerDefaultsRequest');
 
@@ -9580,7 +9610,7 @@ export const InvoiceCopyEmailSchema = z
 
 export const InvoiceCopyEmailsSchema = z.object({ emails: z.array(InvoiceCopyEmailSchema) }).openapi('InvoiceCopyEmails');
 
-// ---- MUT-1443 (epic MUT-1401, ADR-492): the cheque routes ------------------------------------------------------------
+// ---- MUT-1443 (epic MUT-1401, ADR-493): the cheque routes ------------------------------------------------------------
 
 export const ChequeIdParamSchema = z.object({ chequeId: uuid.openapi({ param: { name: 'chequeId', in: 'path' } }) });
 

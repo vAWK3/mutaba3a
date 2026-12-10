@@ -6,8 +6,8 @@ import { addCheques, LOCAL_FORMAT_VERSION, migrate } from '../migrations/index.j
 import { decodeRecordsFile, encodeRecordsFile } from '../recordsFile.js';
 
 /**
- * MUT-1443 (epic MUT-1401, ADR-492) signed out. The cheque routes run in the browser over the memory store (typed
- * details only: no reader signed out); a bounce reopens the Owed. The snapshot moves to format 33 (a new `cheques`
+ * MUT-1443 (epic MUT-1401, ADR-493) signed out. The cheque routes run in the browser over the memory store (typed
+ * details only: no reader signed out); a bounce reopens the Owed. The snapshot moves to format 34 (a new `cheques`
  * map); an older snapshot gains it empty; the records file carries the cheques and their states (AC 11).
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -63,7 +63,7 @@ describe('MUT-1443 signed out (local mode)', () => {
     await call(`/v1/cheques/${paid.cheque.id}/deposit`, { method: 'POST', headers: { 'If-Match': '1' } });
     const saved = structuredClone(store.snapshot());
     expect(saved.formatVersion).toBe(LOCAL_FORMAT_VERSION);
-    expect(LOCAL_FORMAT_VERSION).toBe(33);
+    expect(LOCAL_FORMAT_VERSION).toBe(34);
     const restored = new MemoryLedgerStore();
     restored.restore(saved);
     expect(await restored.cheques.getById(personal, paid.cheque.id)).toMatchObject({ state: 'DEPOSITED', account: '987654', amountMinor: 4_000n });
@@ -74,15 +74,15 @@ describe('MUT-1443 signed out (local mode)', () => {
     expect((await fromFile.cheques.list(personal, { toClear: true }, { limit: 10, cursor: null })).items.map((c) => c.id)).toEqual([paid.cheque.id]);
   });
 
-  it('L4: a format 32 snapshot migrates to 33 with an empty cheques map', async () => {
+  it('L4: a format 33 snapshot migrates to 34 with an empty cheques map', async () => {
     const { store } = await signedOut();
     const current = store.snapshot();
     const { cheques: _dropped, ...older } = current.maps;
     void _dropped;
-    const v32 = { formatVersion: 32, maps: older as unknown as typeof current.maps };
-    expect(addCheques(v32).maps.cheques.size).toBe(0);
-    const migrated = migrate(v32);
-    expect(migrated.formatVersion).toBe(33);
+    const v33 = { formatVersion: 33, maps: older as unknown as typeof current.maps };
+    expect(addCheques(v33).maps.cheques.size).toBe(0);
+    const migrated = migrate(v33);
+    expect(migrated.formatVersion).toBe(34);
     expect(migrated.maps.cheques).toBeInstanceOf(Map);
   });
 });

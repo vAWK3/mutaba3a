@@ -88,7 +88,7 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
-## Cheques received and paid with (MUT-1443, ADR-492, 2026-12-10)
+## Cheques received and paid with (MUT-1443, ADR-493, 2026-12-10)
 - `server/src/cheques/__tests__/states.test.ts`: every (direction, state, action) of the table; derived to-clear and editable; field rules (digits, widths, dates, post-dated).
 - `server/src/__tests__/routes-cheques.test.ts`: record with income, reasons per field, Add cheque details once, deposit/clear/stale If-Match/CHEQUE_STATE, PATCH, bounce reopens the Owed and undo restores, bounce raises an Owed and undo removes it, same-day only, bundle oldest first and idempotent, all-or-nothing bundle, bill payment return/undo, direct expense return makes a bill, flag off (404, FEATURE_OFF), account number never in logs or audits, deposit counts, period-status feed.
 - `server/src/__tests__/routes-issuing-cheque.test.ts`: CHEQUE_DETAILS_REQUIRED kept without a cheque; with one the document carries it and the posted payment records it; from a Received; reasons; FEATURE_OFF.

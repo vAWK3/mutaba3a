@@ -366,7 +366,18 @@ export function addTransferDetails(snapshot: StoredSnapshot): StoredSnapshot {
 }
 
 /**
- * MUT-1443 (ADR-492), 32 → 33: cheques, none on a device yet: an empty `cheques` map. An Owed may name the cheque it
+}
+
+/**
+ * MUT-1621, 32 → 33: a customer gains a kind and a contact name; a device's customers are people with none.
+ */
+function addCustomerKind(snapshot: StoredSnapshot): StoredSnapshot {
+  const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'kind' | 'contactName'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, custs: new Map([...custs].map(([id, c]) => [id, { ...c, kind: 'PERSON', contactName: null }])) } };
+}
+
+/**
+ * MUT-1443 (ADR-493), 33 → 34: cheques, none on a device yet: an empty `cheques` map. An Owed may name the cheque it
  * was raised for with an optional `bouncedChequeId`, absent on older records (reads none).
  */
 export function addCheques(snapshot: StoredSnapshot): StoredSnapshot {
@@ -439,7 +450,8 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 29, to: 30, migrate: addProjectFields },
   { from: 30, to: 31, migrate: addPaymentAccounts },
   { from: 31, to: 32, migrate: addTransferDetails },
-  { from: 32, to: 33, migrate: addCheques },
+  { from: 32, to: 33, migrate: addCustomerKind },
+  { from: 33, to: 34, migrate: addCheques },
 ];
 
 /**

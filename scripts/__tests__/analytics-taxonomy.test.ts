@@ -172,8 +172,12 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.72.0': '07bf8b4f01a268b844db89e421e7b731dae95d3cc656059b4af6dd03dc2d5bbb',
   // MUT-1243 (epic MUT-1404): help_opened, help_topic_opened, help_search_used, help_topic_gap (portal); support_ask_opened and support_message_sent `door` gain page.
   '2.73.0': '4c7278952b0a81a489cfdd3fee8667d38c36bc89f7b2131c8e11e068c02e6631',
+  // MUT-1621 (epic MUT-1400): client_created gains the optional `kind` (person | business).
+  '2.74.0': '2d19a3b3ebe408f8abee762bb85c7244b2aa32a8d62e7a65bbdb6e76ed092b5a',
+  // MUT-1421: receipt_kind_corrected (portal): from, to.
+  '2.75.0': 'f1c5d74f27aea7e211ccb0e1867336c88b11e77636731dca4eb709d83f77c3b3',
   // MUT-1443 (epic MUT-1401): cheque_recorded (place), cheque_read, cheque_state_changed, cheques_to_clear_opened (from).
-  '2.74.0': 'e1e327cf039f768c3ee374a5de47f339184dda698bf957dfbecd518af3377cd3',
+  '2.76.0': '26f6f2ca5cd7932d47159a2f5b4d00a94601b2c6d06f40a9a8686ddc5fbf074a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -384,6 +388,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       review_item_rerouted: ['portal', 'ios', 'android'],
       review_item_dismissed: ['portal', 'ios', 'android'],
       review_undo: ['portal', 'ios', 'android'],
+      // MUT-1421: a person corrected a To-review receipt's document kind.
+      receipt_kind_corrected: ['portal'],
       issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
       business_details_answered: ['portal', 'ios', 'android'],
       payment_account_print_mark_moved: ['portal', 'ios', 'android'],
@@ -400,7 +406,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       tax_identity_answered: ['portal'],
       tax_identity_later: ['portal'],
       bill_receipt_asked: ['portal', 'ios', 'android'],
-      // MUT-1443 (contract 2.74.0): cheques received and paid with.
+      // MUT-1443 (contract 2.76.0): cheques received and paid with.
       cheque_recorded: ['portal', 'ios', 'android'],
       cheque_read: ['portal', 'ios', 'android'],
       cheque_state_changed: ['portal', 'ios', 'android'],

@@ -30,7 +30,7 @@ export interface PromptPolicy {
   ignoredSpendsShow?: boolean;
 }
 
-// MUT-1443 (ADR-492): `cheques`, the deposit reminder on a received cheque's date (on by default, like the others).
+// MUT-1443 (ADR-493): `cheques`, the deposit reminder on a received cheque's date (on by default, like the others).
 export const REMINDER_KINDS = ['period', 'receipts', 'bankTexts', 'quietDays', 'owed', 'streak', 'cheques'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
