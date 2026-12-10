@@ -44,6 +44,33 @@ export function describeLedgerStoreChequeContract(name: string, makeStore: () =>
 
     const bounceOwed = (p: { userId: string; customerId: string }) => ({ customerId: p.customerId, projectId: null, postingDate: '2026-12-08', dueDate: '2026-12-08', postedAt: at(5), createdByUserId: p.userId, requestId: null });
 
+    it('MUT-1623 G3: a list row names the client and opens the payment', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const { payment: paid } = await store.payments.create(payment(p, { cheque: cheque() }), at(1));
+      const [row] = (await store.cheques.list(p.organizationId, { toClear: true }, { limit: 10, cursor: null })).items;
+      expect(row).toMatchObject({ paymentId: paid.id, counterparty: { kind: 'CUSTOMER', id: p.customerId, name: 'Haddad' }, opens: { kind: 'PAYMENT', id: paid.id } });
+    });
+
+    it('MUT-1623 G7: the same bank, branch and number, across payments', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      await store.payments.create(payment(p, { cheque: cheque() }), at(1));
+      await store.payments.create(payment(p, { cheque: cheque({ number: '000124' }) }), at(2));
+      const same = await store.cheques.list(p.organizationId, { same: { bankCode: '12', branch: '600', number: '000123' } }, { limit: 10, cursor: null });
+      expect(same.items.map((c) => c.number)).toEqual(['000123']);
+      expect((await store.cheques.list(p.organizationId, { same: { bankCode: '12', branch: '601', number: '000123' } }, { limit: 10, cursor: null })).items).toEqual([]);
+    });
+
+    it('MUT-1623 G6: attach on the payment’s version; a stale one writes nothing', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const { payment: bare } = await store.payments.create(payment(p), at(1));
+      expect(await store.cheques.attach(p.organizationId, { paymentId: bare.id }, cheque(), p.userId, at(2), bare.version + 1)).toEqual({ kind: 'stale', currentVersion: bare.version });
+      expect((await store.cheques.forPayments(p.organizationId, [bare.id])).size).toBe(0);
+      expect(await store.cheques.attach(p.organizationId, { paymentId: bare.id }, cheque(), p.userId, at(2), bare.version)).toMatchObject({ kind: 'created' });
+    });
+
     it('writes the cheque with its payment: amount, currency and maker from it; one per payment', async () => {
       const store = await makeStore();
       const p = await profile(store);
