@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import type { Me } from '../../../api/client';
 import { ORG_A, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi } from '../../../__tests__/harness';
 import { legacyYouRedirect, SETTINGS_GROUPS, settingsPath, youPath } from '../../../shell/youRoutes';
 import { SETTINGS_ROWS } from '../settingsRows';
+import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
 /**
  * MUT-1577 (ADR-49x): Settings replaces the You tabs. Through the real portal, /v1 stubbed: the list in ux §14.1's order,
@@ -81,6 +82,30 @@ describe('the language control (AC3)', () => {
     await user.keyboard('{ArrowLeft}');
     await waitFor(() => expect(within(screen.getByRole('radiogroup')).getByRole('radio', { name: 'العربية' })).toHaveAttribute('aria-checked', 'true'));
     expect(document.documentElement.lang === 'ar' || document.documentElement.dir === 'rtl').toBe(true);
+  });
+});
+
+describe('Client numbers (MUT-1631)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+    document.documentElement.dir = 'ltr';
+  });
+  const accountant = (features: string[]) => {
+    const m = me([personal]);
+    return { ...m, user: { ...m.user, roles: { business: false, accountant: true }, features } } as Me;
+  };
+
+  it('is a row in Sign-in & security for an accountant with client identity on, and opens the ranges', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/settings/security`, accountant(['client_identity']));
+    await user.click(await screen.findByRole('link', { name: /Client numbers/ }));
+    await waitFor(() => expect(locationOf(router)).toContain('/client-books?ranges=true'));
+  });
+
+  it('is absent without client identity, and for a person who is not an accountant', async () => {
+    portal(`/p/${ORG_A}/settings/security`, accountant([]));
+    await screen.findByRole('button', { name: 'Change password' });
+    expect(screen.queryByRole('link', { name: /Client numbers/ })).toBeNull();
   });
 });
 

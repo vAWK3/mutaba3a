@@ -388,10 +388,11 @@ function dueLine(pill: Pill, due: string | null, language: Language, t: (key: st
 
 /** How long a search rests before it is counted (one `client_search_used` per settled search). */
 const SEARCH_SETTLE_MS = 800;
-/** The columns the table shows today carry the name, owner, email and phone; any other matched value is shown under the name. */
+/** The values the table's columns show: its cell is lit instead of a hint under the name (MUT-1631). Without the identity columns: the name, owner and email. */
 const ON_COLUMN: ReadonlySet<MatchField> = new Set(['name', 'ownerName', 'email']);
-function hintOf(row: DeskRow, field: MatchField | undefined): string | null {
-  if (!field || ON_COLUMN.has(field) || !row.client) return null;
+const ON_IDENTITY_COLUMN: ReadonlySet<MatchField> = new Set(['name', 'ownerName', 'clientNumber', 'companyNumber', 'idNumber', 'withholdingFile', 'phone']);
+function hintOf(row: DeskRow, field: MatchField | undefined, onColumn: ReadonlySet<MatchField> = ON_COLUMN): string | null {
+  if (!field || onColumn.has(field) || !row.client) return null;
   return matchedValue(row.client, field);
 }
 
@@ -473,7 +474,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, vatBy, vat
                 </Lit>
               </div>
             )}
-            {searched && row.client && <MatchHint value={hintOf(row, matchOf.get(row.key))} />}
+            {searched && row.client && <MatchHint value={hintOf(row, matchOf.get(row.key), identity ? ON_IDENTITY_COLUMN : ON_COLUMN)} />}
             {(row.customer || row.state === 'ended') && (
               <div>
                 <DeskBadge state={row.state} />
@@ -506,7 +507,13 @@ function ClientBooksTable({ identity, onClient, items, query, filter, vatBy, vat
               header: <SortHeader label={t('hosted.desk.identity.cols.no')} active={sort === 'number'} onClick={() => setSort(sort === 'number' ? 'urgency' : 'number')} />,
               cell: (row) => {
                 const n = row.client && row.state !== 'ended' && !needsPlan(row.client) ? row.client.clientNumber : null;
-                return n != null ? <bdi dir="ltr" className="hp-number">{n}</bdi> : <span className="hp-muted">—</span>;
+                return n != null ? (
+                  <Lit on={matchOf.get(row.key) === 'clientNumber'}>
+                    <bdi dir="ltr" className="hp-number">{n}</bdi>
+                  </Lit>
+                ) : (
+                  <span className="hp-muted">—</span>
+                );
               },
             },
             {
@@ -530,7 +537,13 @@ function ClientBooksTable({ identity, onClient, items, query, filter, vatBy, vat
                 const { value, field } = row.client && row.state !== 'ended' && !needsPlan(row.client) ? registrationOf(row.client) : { value: null, field: null };
                 return (
                   <>
-                    {value ? <bdi dir="ltr" className="hp-number">{value}</bdi> : <span className="hp-muted">—</span>}
+                    {value ? (
+                      <Lit on={field !== null && matchOf.get(row.key) === field}>
+                        <bdi dir="ltr" className="hp-number">{value}</bdi>
+                      </Lit>
+                    ) : (
+                      <span className="hp-muted">—</span>
+                    )}
                     {field && changedByClientOf(row.client).has(field) && <ChangedDot label={t('hosted.desk.identity.changedByClient')} />}
                   </>
                 );
@@ -543,7 +556,13 @@ function ClientBooksTable({ identity, onClient, items, query, filter, vatBy, vat
                 const value = row.client && row.state !== 'ended' && !needsPlan(row.client) ? (row.client.identity?.withholdingFileNumber ?? null) : null;
                 return (
                   <>
-                    {value ? <bdi dir="ltr" className="hp-number">{value}</bdi> : <span className="hp-muted">—</span>}
+                    {value ? (
+                      <Lit on={matchOf.get(row.key) === 'withholdingFile'}>
+                        <bdi dir="ltr" className="hp-number">{value}</bdi>
+                      </Lit>
+                    ) : (
+                      <span className="hp-muted">—</span>
+                    )}
                     {changedByClientOf(row.client).has('withholdingFileNumber') && <ChangedDot label={t('hosted.desk.identity.changedByClient')} />}
                   </>
                 );
@@ -553,32 +572,35 @@ function ClientBooksTable({ identity, onClient, items, query, filter, vatBy, vat
         : []),
       {
         key: 'contact',
-        header: t('hosted.desk.cols.contact'),
+        header: t(identity ? 'hosted.desk.identity.cols.phone' : 'hosted.desk.cols.contact'),
         cell: (row) => {
           const client = row.client && row.state !== 'ended' && !needsPlan(row.client) ? row.client : null;
           const email = client?.ownerEmail ?? (row.state === 'ended' ? null : row.email);
           const phone = client?.ownerPhone ?? client?.contactPhone ?? null;
           return (
             <>
-              {email ? (
-                <Lit on={matchOf.get(row.key) === 'email'}>
-                  <bdi dir="ltr">{email}</bdi>
-                </Lit>
-              ) : (
-                <span className="hp-muted">—</span>
-              )}
+              {!identity &&
+                (email ? (
+                  <Lit on={matchOf.get(row.key) === 'email'}>
+                    <bdi dir="ltr">{email}</bdi>
+                  </Lit>
+                ) : (
+                  <span className="hp-muted">—</span>
+                ))}
               {client &&
                 (phone ? (
                   <div>
-                    {client.ownerPhone ? (
-                      <bdi dir="ltr" className="hp-muted">
-                        {phone}
-                      </bdi>
-                    ) : (
-                      <button type="button" className="hp-link-button press hp-muted" onClick={() => onContact(row)} aria-label={t('hosted.desk.contact.aria', { profile: row.name })}>
-                        <bdi dir="ltr">{phone}</bdi>
-                      </button>
-                    )}
+                    <Lit on={matchOf.get(row.key) === 'phone'}>
+                      {client.ownerPhone ? (
+                        <bdi dir="ltr" className="hp-muted">
+                          {phone}
+                        </bdi>
+                      ) : (
+                        <button type="button" className="hp-link-button press hp-muted" onClick={() => onContact(row)} aria-label={t('hosted.desk.contact.aria', { profile: row.name })}>
+                          <bdi dir="ltr">{phone}</bdi>
+                        </button>
+                      )}
+                    </Lit>
                   </div>
                 ) : (
                   <div>
@@ -593,11 +615,15 @@ function ClientBooksTable({ identity, onClient, items, query, filter, vatBy, vat
       },
       ...(vatBy
         ? [
-            {
-              key: 'lastFiled',
-              header: t('hosted.desk.cols.lastFiled'),
-              cell: (row: DeskRow) => (row.client && row.state !== 'ended' && !needsPlan(row.client) ? lastFiledWords(row.client.lastFiled, language, t('hosted.desk.lastFiledNone')) : '—'),
-            } satisfies Column<DeskRow>,
+            ...(identity
+              ? []
+              : [
+                  {
+                    key: 'lastFiled',
+                    header: t('hosted.desk.cols.lastFiled'),
+                    cell: (row: DeskRow) => (row.client && row.state !== 'ended' && !needsPlan(row.client) ? lastFiledWords(row.client.lastFiled, language, t('hosted.desk.lastFiledNone')) : '—'),
+                  } satisfies Column<DeskRow>,
+                ]),
             {
               key: 'vat',
               header: t('hosted.desk.cols.status'),
@@ -630,27 +656,32 @@ function ClientBooksTable({ identity, onClient, items, query, filter, vatBy, vat
             } satisfies Column<DeskRow>,
           ]
         : []),
-      {
-        key: 'invoices',
-        header: t('hosted.desk.cols.invoices'),
-        numeric: true,
-        cell: (row) => (row.client && row.state !== 'ended' && !needsPlan(row.client) ? <CountCell value={row.client.invoicesSince} /> : '—'),
-      },
-      {
-        key: 'receipts',
-        header: t('hosted.desk.cols.receipts'),
-        numeric: true,
-        cell: (row) => {
-          if (!row.client || row.state === 'ended' || needsPlan(row.client)) return '—';
-          const cant = row.client.receiptsCantClaim ?? 0;
-          return (
-            <>
-              <CountCell value={row.client.receiptsSince} />
-              {cant > 0 && <div className="hp-desk-cant">{t('hosted.desk.cantClaim', { count: cant })}</div>}
-            </>
-          );
-        },
-      },
+      // MUT-1631: the identity desk is the plan's smaller table (No., Client, Type, ID / Company no., Withholding file, Phone); the counts stay on the old desk
+      ...(identity
+        ? []
+        : ([
+            {
+              key: 'invoices',
+              header: t('hosted.desk.cols.invoices'),
+              numeric: true,
+              cell: (row) => (row.client && row.state !== 'ended' && !needsPlan(row.client) ? <CountCell value={row.client.invoicesSince} /> : '—'),
+            },
+            {
+              key: 'receipts',
+              header: t('hosted.desk.cols.receipts'),
+              numeric: true,
+              cell: (row) => {
+                if (!row.client || row.state === 'ended' || needsPlan(row.client)) return '—';
+                const cant = row.client.receiptsCantClaim ?? 0;
+                return (
+                  <>
+                    <CountCell value={row.client.receiptsSince} />
+                    {cant > 0 && <div className="hp-desk-cant">{t('hosted.desk.cantClaim', { count: cant })}</div>}
+                  </>
+                );
+              },
+            },
+          ] satisfies Column<DeskRow>[])),
       ...(payslips
         ? [
             {

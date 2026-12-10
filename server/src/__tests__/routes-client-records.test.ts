@@ -174,11 +174,15 @@ describe('the ranges', () => {
     const colleague = await person(h);
     const start = await read(await ranges(h, accountant));
     expect(start.ranges).toEqual(start.defaults);
+    expect(start.saved).toBe(false);
     expect(start.defaults.COMPANY).toEqual({ start: 100, end: 199 });
     expect(start.defaults.NONPROFIT).toEqual({ start: 500, end: 599 });
     expect(start.defaults.OTHER).toEqual({ start: 600, end: 699 });
     const saved = await read(await setRanges(h, accountant, { ranges: { COMPANY: { start: 1000, end: 1999 } } }));
     expect(saved.ranges.COMPANY).toEqual({ start: 1000, end: 1999 });
+    expect(saved.saved).toBe(true);
+    expect((await read(await ranges(h, accountant))).saved).toBe(true);
+    expect((await read(await ranges(h, colleague))).saved).toBe(false);
     expect(saved.ranges.LICENSED).toEqual({ start: 200, end: 299 });
     expect((await read(await ranges(h, accountant))).ranges.COMPANY).toEqual({ start: 1000, end: 1999 });
     expect((await read(await ranges(h, colleague))).ranges.COMPANY).toEqual({ start: 100, end: 199 });

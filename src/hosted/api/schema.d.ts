@@ -65873,6 +65873,8 @@ export interface components {
         };
         ClientNumbering: {
             ranges: components["schemas"]["NumberingRanges"];
+            /** @description MUT-1631: the accountant has saved ranges (Edit or Keep), so the desk no longer offers them. Since 1.360.0-mut1631. */
+            saved: boolean;
             defaults: components["schemas"]["NumberingRanges"] & unknown;
         };
         /** @description The ranges in force: yours, else the default. */

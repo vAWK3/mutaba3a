@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.359.0-mut1451
+  version: 1.360.0-mut1631
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -32818,12 +32818,16 @@ components:
       properties:
         ranges:
           $ref: "#/components/schemas/NumberingRanges"
+        saved:
+          type: boolean
+          description: "MUT-1631: the accountant has saved ranges (Edit or Keep), so the desk no longer offers them. Since 1.360.0-mut1631."
         defaults:
           allOf:
             - $ref: "#/components/schemas/NumberingRanges"
             - description: "What every accountant starts with (the jurisdiction pack’s): companies 100s, licensed dealers 200s, exempt dealers 300s, partnerships 400s, nonprofits 500s, other 600s; 700 and above are free."
       required:
         - ranges
+        - saved
         - defaults
     NumberingRanges:
       type: object

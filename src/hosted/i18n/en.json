@@ -5199,7 +5199,8 @@
           "no": "No.",
           "type": "Type",
           "reg": "ID / Company no.",
-          "wh": "Withholding file"
+          "wh": "Withholding file",
+          "phone": "Phone"
         },
         "details": "Details",
         "openAria": "Open details of {profile}",
