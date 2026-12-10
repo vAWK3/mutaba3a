@@ -498,7 +498,7 @@ test('sign-in, the tab title and You › App name the product MTB3A in English a
   });
 
   await step('Switch to Arabic: متابعة as live text, no logotype, and the tab follows', async () => {
-    await page.getByRole('button', { name: 'عربي' }).click();
+    await page.getByRole('radio', { name: 'العربية' }).click();
     await expect(page.locator('.hp-wordmark .brand-name-ar')).toHaveText('متابعة');
     await expect(page.getByRole('img', { name: 'MTB3A' })).toHaveCount(0);
     await expect(page).toHaveTitle('متابعة');
