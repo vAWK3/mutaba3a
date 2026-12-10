@@ -1,5 +1,5 @@
 {
-  "version": "2.80.0",
+  "version": "2.82.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -321,8 +321,8 @@
       }
     },
     "tax_identity_answered": {
-      "emitters": ["portal"],
-      "description": "MUT-1409 (epic MUT-1400, contract 2.57.0): a business profile's business type was set: at setup, from the Home card, or in Business details. Never a number or a name.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1409 (epic MUT-1400, contract 2.57.0): a business profile's business type was set: at setup, from the Home card, or in Business details. Never a number or a name. MUT-1437 (contract 2.82.0): the phone sends it too (surface ios or android): at setup (New profile), prompt (the one-time prompt) or settings (Business details).",
       "properties": {
         "business_type": { "type": "enum", "values": ["licensed", "exempt", "company", "partnership", "nonprofit"], "description": "The type chosen." },
         "at": { "type": "enum", "values": ["setup", "prompt", "settings"], "description": "setup = the New profile drawer; prompt = the Home card on an existing profile; settings = Business details." },
@@ -330,15 +330,15 @@
       }
     },
     "tax_identity_later": {
-      "emitters": ["portal"],
-      "description": "MUT-1409 (contract 2.57.0): the person put the business type off (Later on the New profile drawer, or on the Home card); the Books check says it is missing.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1409 (contract 2.57.0): the person put the business type off (Later on the New profile drawer, or on the Home card); the Books check says it is missing. MUT-1437 (contract 2.82.0): the phone sends it too.",
       "properties": {
         "at": { "type": "enum", "values": ["setup", "prompt"], "description": "Where Later was tapped." }
       }
     },
     "client_search_used": {
-      "emitters": ["portal"],
-      "description": "MUT-1408 (epic MUT-1400, contract 2.59.0): an accountant's search on the client books desk or in the send flow's Who step found a client; counted once per settled search. Never the query, a name or a number.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1408 (epic MUT-1400, contract 2.59.0): an accountant's search on the client books desk or in the send flow's Who step found a client; counted once per settled search. Never the query, a name or a number. MUT-1438 (contract 2.82.0): the phone sends it too; place is desk.",
       "properties": {
         "matched_field": { "type": "enum", "values": ["name", "owner_name", "legal_name", "trade_name", "client_number", "company_number", "id_number", "withholding_file", "phone", "email", "id_lookup"], "description": "The field of the top result that matched; id_lookup = a full ID number found by the server." },
         "place": { "type": "enum", "values": ["desk", "who"], "description": "The desk's search box or the Who step's Pick list." }
