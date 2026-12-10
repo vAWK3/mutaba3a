@@ -5711,7 +5711,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const e = this.exps.get(id);
       return e && e.organizationId === organizationId && !e.deletedAt && (!options?.withReceipt || this.hasReadyReceipt(e.id)) && ownsRow(e, options) ? { ...e } : null;
     },
-    needsReceipt: async (organizationId, page, rule) => {
+    needsReceipt: async (organizationId, page, rule, filter) => {
       const monthOf = (e: ExpenseRecord) => (e.statementConfirmId ? (this.statementConfirmMap.get(e.statementConfirmId)?.statementMonth ?? '') : e.occurredOn.slice(0, 7));
       const since = rule?.directSince ?? null;
       // MUT-1448 (ADR-480): a statement's, a bill payment's, or a direct expense entered since the switch.
@@ -5721,6 +5721,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const c = page.cursor;
       const rows = [...this.exps.values()]
         .filter((e) => e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' && expected(e) && !this.hasReadyReceipt(e.id))
+        .filter((e) => (!filter?.vendorId || e.vendorId === filter.vendorId) && (!filter?.from || e.occurredOn >= filter.from) && (!filter?.to || e.occurredOn <= filter.to))
         .map((e) => ({ expense: e, statementMonth: monthOf(e) }))
         .filter((x) => !c || before(key(x.statementMonth, x.expense.occurredOn, x.expense.id), key(c.statementMonth, c.occurredOn, c.id)))
         .sort((a, b) => (before(key(a.statementMonth, a.expense.occurredOn, a.expense.id), key(b.statementMonth, b.expense.occurredOn, b.expense.id)) ? 1 : -1))
@@ -8878,6 +8879,7 @@ function matchesBill(b: BillRecord, filter: BillFilter): boolean {
   if (filter.status && b.status !== filter.status) return false;
   if (filter.vendorId && b.vendorId !== filter.vendorId) return false;
   if (filter.currency && b.currency !== filter.currency) return false;
+  if (filter.dueFrom && b.dueDate < filter.dueFrom) return false;
   if (filter.dueOnOrBefore && b.dueDate > filter.dueOnOrBefore) return false;
   if (filter.overdueAsOf && (b.status !== 'OPEN' || b.dueDate >= filter.overdueAsOf)) return false;
   if (filter.issuedFrom && b.issueDate < filter.issuedFrom) return false;

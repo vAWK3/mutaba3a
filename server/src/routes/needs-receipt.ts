@@ -9,6 +9,10 @@ import { formatMoney, type Currency } from '../money.js';
 import type { LedgerStore, NeedsReceiptCursor, NeedsReceiptItem } from '../repositories/ports.js';
 import { ExpenseSchema } from '../schemas.js';
 import { expenseContextOf, serializeExpense } from '../serializers.js';
+import { todayFor } from '../agreements/compose.js';
+import { currentPeriod } from '../reminders/periods.js';
+import { vatPackFor } from '../vat-periods/pack.js';
+import { effectiveKind } from './vat-periods.js';
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, notFoundResponse, validationResponse } from './shared.js';
 
@@ -31,7 +35,16 @@ const MAX_PAGE = 100;
 const NeedsReceiptQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(MAX_PAGE).optional(),
   cursor: z.string().max(512).optional(),
+  vendorId: z.string().uuid().optional().openapi({ description: 'MUT-1486: only this supplier\'s expenses. The counts stay the profile\'s totals.' }),
+  from: z.string().optional().openapi({ description: 'MUT-1486: only expenses dated on or after this day (YYYY-MM-DD, inclusive).' }),
+  to: z.string().optional().openapi({ description: 'MUT-1486: only expenses dated on or before this day (YYYY-MM-DD, inclusive).' }),
 });
+
+const VatPeriodNowSchema = z
+  .object({
+    period: z.object({ periodKey: z.string(), kind: z.enum(['MONTHLY', 'BIMONTHLY', 'YEARLY']), startDate: z.string(), endDate: z.string() }).nullable(),
+  })
+  .openapi('VatPeriodNow');
 
 const NeedsInvoiceItemSchema = z
   .object({
@@ -136,7 +149,14 @@ export function needsReceiptRoutes(store: LedgerStore, options: NeedsReceiptOpti
       const { organization } = sessionAuth(c);
       const q = c.req.valid('query');
       const cursor = q.cursor ? decodeCursor(q.cursor) : null;
-      const page = await store.expenses.needsReceipt(organization.id, { limit: q.limit ?? 50, cursor }, { directSince: options.directSince });
+      for (const key of ['from', 'to'] as const) if (q[key] !== undefined && !isIsoDate(q[key]!)) throw new ApiError('VALIDATION_FAILED', `${key} is not a date (YYYY-MM-DD)`, { field: key });
+      if (q.from && q.to && q.from > q.to) throw new ApiError('VALIDATION_FAILED', 'The range ends before it starts', { reason: 'END_BEFORE_START', field: 'to' });
+      const page = await store.expenses.needsReceipt(
+        organization.id,
+        { limit: q.limit ?? 50, cursor },
+        { directSince: options.directSince },
+        { ...(q.vendorId ? { vendorId: q.vendorId } : {}), ...(q.from ? { from: q.from as IsoDate } : {}), ...(q.to ? { to: q.to as IsoDate } : {}) },
+      );
       const context = expenseContextOf(organization);
       const firstPage = cursor === null;
       // MUT-1296 (Q9): also while the profile issues its invoices in another system: that money needs one from there.
@@ -165,6 +185,29 @@ export function needsReceiptRoutes(store: LedgerStore, options: NeedsReceiptOpti
         },
         200,
       );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/expenses/vat-period',
+      tags: ['Expenses'],
+      summary: 'The VAT period the profile files for now, for the Date filter\'s VAT period preset (MUT-1486)',
+      description:
+        'The period that holds today, by the profile\'s own rhythm: what its accountant or owner chose, else its business type\'s default (Israel: monthly, 2-monthly or yearly). `period` is null while the profile files no VAT (no rhythm, or none). Before the expenses routes, so `vat-period` is never read as an expense id. 403 ROLE_NOT_PERMITTED for a firm\'s submitter.',
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      responses: { 200: { description: 'The period', content: { 'application/json': { schema: VatPeriodNowSchema } } }, ...errorResponses },
+    }),
+    async (c) => {
+      assertRole(c);
+      const { organization } = sessionAuth(c);
+      const view = (await store.vatPeriods.viewsOf([organization.id])).get(organization.id);
+      const pack = vatPackFor(view?.country ?? null);
+      const kind = view ? effectiveKind(view) : 'NONE';
+      const period = kind === 'NONE' ? null : currentPeriod(kind, todayFor(organization, c.get('now')()), pack.vat.periods.latestEnded);
+      return c.json({ period: period ? { periodKey: period.key, kind: period.kind, startDate: period.startDate, endDate: period.endDate } : null }, 200);
     },
   );
 

@@ -1,5 +1,5 @@
 {
-  "version": "2.71.0",
+  "version": "2.72.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -282,7 +282,7 @@
       "description": "MUT-1418 (epic MUT-1404, contract 2.49.0): a person landed on one of Expenses' views. Once per view shown. Never an amount, a vendor or a receipt.",
       "properties": {
         "view": { "type": "enum", "values": ["review", "bills", "receipts", "needs"], "description": "The view Expenses opened on." },
-        "filter": { "type": "enum", "values": ["supplier", "date"], "description": "MUT-1423: set when the person narrowed Bills or Needs receipt by Supplier or Date; the event then reports that use of the filter, not a new view." }
+        "filter": { "type": "enum", "values": ["supplier", "date", "vat_period"], "description": "MUT-1423: set when the person narrowed Bills or Needs receipt by Supplier or Date; the event then reports that use of the filter, not a new view. MUT-1486: vat_period when the Date preset was the profile's VAT period." }
       }
     },
     "expense_paid_answered": {
@@ -1274,29 +1274,29 @@
     },
     "client_drawer_opened": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1412 (epic MUT-1400, contract 2.71.0): an accountant opened a client's drawer on the desk. Once per opening; never a client, a name or a number."
+      "description": "MUT-1412 (epic MUT-1400, contract 2.72.0): an accountant opened a client's drawer on the desk. Once per opening; never a client, a name or a number."
     },
     "client_details_opened": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1412 (contract 2.71.0): an accountant opened a client's Full details."
+      "description": "MUT-1412 (contract 2.72.0): an accountant opened a client's Full details."
     },
     "client_number_set": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1412 (contract 2.71.0): an accountant saved a number for a client. Never the number.",
+      "description": "MUT-1412 (contract 2.72.0): an accountant saved a number for a client. Never the number.",
       "properties": {
         "source": { "type": "enum", "values": ["proposed", "typed"], "description": "Whether they used the proposed next number or typed their own." }
       }
     },
     "tax_identity_edited": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1412 (contract 2.71.0): a client's registration details were saved by their accountant from Full details. Never a field value.",
+      "description": "MUT-1412 (contract 2.72.0): a client's registration details were saved by their accountant from Full details. Never a field value.",
       "properties": {
         "by": { "type": "enum", "values": ["accountant"], "description": "Who edited. The owner's own saves are tax_identity_answered." }
       }
     },
     "value_copied": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1412 (contract 2.71.0): an accountant copied a value from a client's drawer. Which field, never the value.",
+      "description": "MUT-1412 (contract 2.72.0): an accountant copied a value from a client's drawer. Which field, never the value.",
       "properties": {
         "field": { "type": "enum", "values": ["company_number", "id_number", "withholding_file", "vat_file", "phone", "email"], "description": "What was copied." }
       }

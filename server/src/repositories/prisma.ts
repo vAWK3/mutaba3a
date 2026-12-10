@@ -4745,7 +4745,7 @@ export class PrismaLedgerStore implements LedgerStore {
           return createExpenseRow(tx, input, at);
         }),
       ),
-    needsReceipt: async (organizationId, page, rule) => {
+    needsReceipt: async (organizationId, page, rule, filter) => {
       // MUT-1448 (ADR-480): the month is the statement's for a statement's expense, else that of the expense's own date,
       // so the order and the cursor need one computed key: ids and months come from SQL, the rows from Prisma.
       const since = rule?.directSince ?? null;
@@ -4753,6 +4753,8 @@ export class PrismaLedgerStore implements LedgerStore {
       const c = page.cursor;
       const after = c ? Prisma.sql`AND (${month}, e."occurredOn", e."id") < (${c.statementMonth}, ${c.occurredOn}, ${c.id}::uuid)` : Prisma.empty;
       const direct = since ? Prisma.sql`OR e."createdAt" >= ${since}` : Prisma.empty;
+      // MUT-1486: the supplier and the expense's own date, on the (organizationId, occurredOn) and vendor indexes the listing already walks.
+      const narrowed = Prisma.sql`${filter?.vendorId ? Prisma.sql`AND e."vendorId" = ${filter.vendorId}::uuid` : Prisma.empty} ${filter?.from ? Prisma.sql`AND e."occurredOn" >= ${filter.from}` : Prisma.empty} ${filter?.to ? Prisma.sql`AND e."occurredOn" <= ${filter.to}` : Prisma.empty}`;
       const keys = await this.prisma.$queryRaw<Array<{ id: string; month: string }>>`
         SELECT e."id", ${month} AS "month"
         FROM "expenses" e
@@ -4763,6 +4765,7 @@ export class PrismaLedgerStore implements LedgerStore {
           AND e."approval" <> 'REJECTED'
           AND (e."statementConfirmId" IS NOT NULL OR e."billPaymentId" IS NOT NULL ${direct})
           AND NOT EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)
+          ${narrowed}
           ${after}
         ORDER BY 2 DESC, e."occurredOn" DESC, e."id" DESC
         LIMIT ${page.limit + 1}`;
@@ -9294,6 +9297,7 @@ function billWhere(filter: BillFilter): Prisma.BillWhereInput[] {
   if (filter.status) and.push({ status: filter.status });
   if (filter.vendorId) and.push({ vendorId: filter.vendorId });
   if (filter.currency) and.push({ currency: filter.currency });
+  if (filter.dueFrom) and.push({ dueDate: { gte: filter.dueFrom } });
   if (filter.dueOnOrBefore) and.push({ dueDate: { lte: filter.dueOnOrBefore } });
   if (filter.overdueAsOf) and.push({ status: 'OPEN', dueDate: { lt: filter.overdueAsOf } });
   if (filter.issuedFrom) and.push({ issueDate: { gte: filter.issuedFrom } });

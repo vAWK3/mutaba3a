@@ -7085,6 +7085,13 @@
     },
     "listFilters": {
       "supplier": "Supplier",
+      "period": "Period",
+      "presets": {
+        "thisMonth": "This month",
+        "lastMonth": "Last month",
+        "thisYear": "This year",
+        "vatPeriod": "VAT period"
+      },
       "from": "From",
       "to": "To",
       "clear": "Clear",
