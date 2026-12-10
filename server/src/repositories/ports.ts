@@ -31,6 +31,7 @@ import type { PlanName } from '../billing/plans.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { IssuedDocumentCounts, StatusFilter } from '../issuing/document-states.js';
+import type { IssuedSort } from '../issuing/list-filter.js';
 import type { DocumentEvent } from '../issuing/document-events.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
 import type { StatusClass } from '../usage/route-buckets.js';
@@ -1146,6 +1147,8 @@ export interface ProjectEntryCounts {
 export interface PageCursor {
   createdAt: Date;
   id: string;
+  /** MUT-1635: the issued-documents list's sort key (document date, or `currency|gross`); other lists leave it out. */
+  key?: string;
 }
 
 export interface PageRequest {
@@ -7793,6 +7796,10 @@ export interface IssuedDocumentFilter {
    * profile's date (overdue is before it), never the server clock's.
    */
   status?: StatusFilter & { today: IsoDate };
+  /** MUT-1635: search (`parseSearch`): the customer's name, the document number, or an amount (gross or outstanding). */
+  q?: string;
+  /** MUT-1635: the order (`compareIssued`); the cursor must come from the same sort. Default date_desc. */
+  sort?: IssuedSort;
 }
 
 export interface IssuedNumberGap {
