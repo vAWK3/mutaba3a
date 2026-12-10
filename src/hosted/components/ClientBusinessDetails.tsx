@@ -6,7 +6,8 @@ import { trackCustomerSaved } from '../analytics/customerSaved';
 import { useUpdateCustomer } from '../data/customerQueries';
 import { useInvoicingWorthAsking, useIssuer } from '../data/issuingQueries';
 import { useOptionalProfile } from '../session/me';
-import { CustomerForm, customerBodyOf, customerFormOf, type CustomerFormValues } from './CustomerForm';
+import { CustomerForm } from './CustomerForm';
+import { customerBodyOf, customerFormOf, type CustomerFormValues } from './customerFormValues';
 import { DocumentsPreferenceField } from './DocumentsPreferenceField';
 
 /**

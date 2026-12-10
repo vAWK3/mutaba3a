@@ -4,7 +4,8 @@ import { useT } from '../../lib/i18n/core';
 import { useCreateCustomer } from '../data/customerQueries';
 import { trackCustomerSaved } from '../analytics/customerSaved';
 import { profileKey } from '../session/me';
-import { CustomerForm, customerBodyOf, emptyCustomerForm, type CustomerFormValues } from './CustomerForm';
+import { CustomerForm } from './CustomerForm';
+import { customerBodyOf, emptyCustomerForm, type CustomerFormValues } from './customerFormValues';
 import { Drawer } from './Drawer';
 
 /** MUT-788, MUT-1582: "Add a client". Person or Business; a name is enough, the rest is saved with it. */

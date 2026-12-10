@@ -3,52 +3,16 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
-import { ApiError, apiErrorReason, type BusinessLookup, type Customer } from '../api/client';
+import { ApiError, apiErrorReason, type BusinessLookup } from '../api/client';
 import { completeNumber, useBusinessLookup } from '../data/customerQueries';
 import { useIsLocalMode } from '../session/mode';
+import type { CustomerFormValues } from './customerFormValues';
 
 /**
  * MUT-1582 (server MUT-1621): the one customer form, in the Add customer drawer and the customer page's Details card.
  * Person | Business at the top; the labels follow the kind and switching keeps what was typed. A business adds a contact
  * name. A complete 9-digit number asks the registry (MUT-642) and fills an empty address, and an empty or unchanged name.
  */
-export type CustomerKind = Customer['kind'];
-
-export interface CustomerFormValues {
-  kind: CustomerKind;
-  name: string;
-  contactName: string;
-  taxId: string;
-  email: string;
-  phone: string;
-  address: string;
-}
-
-export const emptyCustomerForm = (): CustomerFormValues => ({ kind: 'PERSON', name: '', contactName: '', taxId: '', email: '', phone: '', address: '' });
-
-export const customerFormOf = (c: Customer): CustomerFormValues => ({
-  kind: c.kind ?? 'PERSON',
-  name: c.name,
-  contactName: c.contactName ?? '',
-  taxId: c.taxId ?? '',
-  email: c.email ?? '',
-  phone: c.phone ?? '',
-  address: c.address ?? '',
-});
-
-/** What the form saves: kind, the cleaned fields (empty = cleared), and the contact only on a business. */
-export function customerBodyOf(values: CustomerFormValues, number: string | null) {
-  return {
-    kind: values.kind,
-    name: values.name.trim(),
-    taxId: number ?? (values.taxId.trim() || null),
-    address: values.address.trim() || null,
-    email: values.email.trim() || null,
-    phone: values.phone.trim() || null,
-    contactName: values.kind === 'BUSINESS' ? values.contactName.trim() || null : null,
-  };
-}
-
 export interface CustomerFormProps {
   profileId: string;
   initial: CustomerFormValues;
