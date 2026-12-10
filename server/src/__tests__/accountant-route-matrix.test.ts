@@ -74,6 +74,9 @@ const ALLOWED_GETS = [
   // MUT-1472 (ADR-482): the client's cards and bank accounts (tails, to reconcile).
   'GET /v1/payment-accounts',
   'GET /v1/payment-accounts/{paymentAccountId}',
+  // MUT-1443 (ADR-490): the client's cheques (to clear, bounced); never a write.
+  'GET /v1/cheques',
+  'GET /v1/cheques/{chequeId}',
   'GET /v1/issuing/settings',
   'GET /v1/payments',
   // MUT-314: the period download's mint, tagged expenses/payments/attachments:read (no list edit: D7).
@@ -153,7 +156,7 @@ const call = (op: Operation, query = '') =>
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
   // MUT-507: the invoice inbox is mounted (INVOICE_INBOX, on the OCR reader), so its routes are walked too: never an accountant's.
-  h = issuingHarness({ booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ cheques: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');
@@ -176,7 +179,10 @@ beforeAll(async () => {
   };
   ids.customerId = customer.id;
   ids.projectId = (await seed('/v1/projects', { customerId: customer.id, name: 'Rebrand', currency: 'ILS' })).id;
-  ids.paymentId = (await seed('/v1/income', { kind: 'received', amount: '50.00', currency: 'ILS', occurredOn: '2026-11-01', customerId: customer.id })).id;
+  // MUT-1443: paid by cheque, so the cheque reads have a row.
+  const received = await seed('/v1/income', { kind: 'received', amount: '50.00', currency: 'ILS', occurredOn: '2026-11-01', customerId: customer.id, method: 'CHEQUE', cheque: { number: '1', bankCode: '12', branch: '600', account: '123456', maturityOn: '2026-12-01' } });
+  ids.paymentId = received.id;
+  ids.chequeId = received.cheque.id;
   ids.billId = (await seed('/v1/bills', { vendor: 'Al-Quds Stationery', currency: 'ILS', amount: '117.00', vat: { treatment: 'STANDARD_RATED', rateBasisPoints: 1700 }, issueDate: '2026-11-01', dueDate: '2026-12-01', title: 'Paper' })).id;
   // MUT-1472: a card, and the bill's vendor (its last payment answers from the bill payment's expense).
   ids.paymentAccountId = (await seed('/v1/payment-accounts', { kind: 'CARD', tail: '4417' })).id;

@@ -67,6 +67,8 @@ function harness() {
   const { store, calls } = recording(base);
   const clock = { now: new Date('2026-10-20T09:00:00Z') };
   const app = createApp({
+    // MUT-1443: cheques mounted, so their routes are walked too.
+    cheques: true,
     store,
     logger: pino({ level: 'silent' }),
     rateLimiter: new SlidingWindowRateLimiter(1_000_000),
@@ -193,8 +195,8 @@ describe('every route sits inside the matrix', () => {
     // the customer statement (MUT-478), the period totals (MUT-483), one profile's feed (MUT-575) and the period
     // download's mint (MUT-314), an expense's move preview (MUT-589), and the 5 issuing reads (MUT-568) the PDF view (MUT-640), the business lookup (MUT-642),
     // the invoicing setup and its logo (MUT-646), the styles list (MUT-570), the Tax Authority connection's status (MUT-571),
-    // the invoices issued elsewhere and their files (MUT-647), and every client's balance (MUT-664), and the issuing rules read (MUT-743), and the 5 bills reads (MUT-308: bills, a bill, bill payments, a bill payment, payables), and the books check's 3 (MUT-1060: latest, counts; MUT-1061: a batch's summary), and the VAT summary's two (MUT-313), and the invoice inbox's 4 (MUT-507: list, counts, an item, its file), and the original email behind a receipt (MUT-1143), and the copies address and its recent emails (MUT-1297), and Needs receipt, mounted whatever BANK_STATEMENTS says since MUT-1448, and MUT-1472's payment accounts (list, one) and a vendor's last payment, and To review's two (MUT-1489: list, counts).
-    expect(SESSION_READS.length).toBe(86);
+    // the invoices issued elsewhere and their files (MUT-647), and every client's balance (MUT-664), and the issuing rules read (MUT-743), and the 5 bills reads (MUT-308: bills, a bill, bill payments, a bill payment, payables), and the books check's 3 (MUT-1060: latest, counts; MUT-1061: a batch's summary), and the VAT summary's two (MUT-313), and the invoice inbox's 4 (MUT-507: list, counts, an item, its file), and the original email behind a receipt (MUT-1143), and the copies address and its recent emails (MUT-1297), and Needs receipt, mounted whatever BANK_STATEMENTS says since MUT-1448, and MUT-1472's payment accounts (list, one) and a vendor's last payment, and To review's two (MUT-1489: list, counts), and MUT-1443's cheques (list, one).
+    expect(SESSION_READS.length).toBe(88);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {
