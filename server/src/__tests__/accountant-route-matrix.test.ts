@@ -56,6 +56,9 @@ const ALLOWED_GETS = [
   // MUT-568: issued documents, read under the grant when the owner holds `invoicing`.
   'GET /v1/issued-documents',
   'GET /v1/issued-documents/{documentId}',
+  // MUT-1641 (ADR-496, M6): the chip counts and a document's log; recipients come back null for an accountant.
+  'GET /v1/issued-documents/counts',
+  'GET /v1/issued-documents/{documentId}/events',
   'GET /v1/issued-documents/{documentId}/pdf',
   'GET /v1/issuer',
   // MUT-646: the setup and the logo.
