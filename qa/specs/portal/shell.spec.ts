@@ -107,10 +107,11 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     }
   });
 
-  await step('Choose عربي on You › App, then go back to Conversions: the shell turns right to left, in the portal’s Arabic', async () => {
+  await step('Choose العربية in the Language row of Settings, then go to Conversions: the shell turns right to left, in the portal’s Arabic', async () => {
     await openYou(page, 'app');
-    await page.getByRole('main').getByRole('button', { name: 'عربي' }).click();
+    await page.locator('.hp-langctl').getByRole('radio', { name: 'العربية' }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.goBack();
     const nav = page.getByRole('navigation', { name: AR.sections, exact: true });
     await expect(nav.getByRole('link', { name: AR_HOSTED.destinations.customers, exact: true })).toBeVisible();
     await page.getByRole('button', { name: AR_HOSTED.special.label }).click();
@@ -619,7 +620,7 @@ test('the pill, the You island and Reports float over the page at every width, m
     expect(Math.abs(PHONE.height - GAP - (pill.y + pill.height))).toBeLessThan(island.height);
     expect(island.x, JSON.stringify({ pill, island })).toBeGreaterThan(pill.x + pill.width - NEAR);
     await expect(page.locator('.hp-profile-chip-name')).toHaveText('Nour Studio');
-    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'You');
+    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'Settings');
     expect(await noSidewaysScroll(page)).toBe(true);
     await attachScreenshot(page, 'portal-chrome-phone-en');
   });
@@ -676,7 +677,7 @@ test('the You island is the person only, opens You › Account lit, and a second
   await step('Open a client: the island is the avatar, with no profile name or ring; the profile is the chip’s', async () => {
     await page.setViewportSize(DESKTOP);
     await api.open(page, `/p/${OFFICE_A}/clients/${C1}`);
-    await expect(island).toHaveAttribute('aria-label', 'You');
+    await expect(island).toHaveAttribute('aria-label', 'Settings');
     await expect(island).not.toContainText('Nour Studio');
     await expect(page.locator('#hp-profile-chip')).toContainText('Nour Studio');
     await expect(island).not.toHaveAttribute('aria-current', 'page');
@@ -837,7 +838,7 @@ test('with reduced transparency the pill and the island are solid, with no blur'
   });
 });
 
-test('the keyboard meets Reports, the ✦ corner, the profile chip, Home and the three tabs, then the island, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
+test('the keyboard meets the ✦ corner, the profile chip, Home and the three tabs, then the island, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
   const api = seeded();
   const focused = () =>
     page.evaluate(() => {
@@ -851,17 +852,17 @@ test('the keyboard meets Reports, the ✦ corner, the profile chip, Home and the
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const seen = [];
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 7; i += 1) {
       await page.keyboard.press('Tab');
       const now = await focused();
       expect(now.ring, `${now.name} shows a focus ring`).not.toBe('none');
       seen.push(now);
     }
-    expect(seen.map((item) => item.name)).toEqual(['Reports', 'Special features', 'Profile: Nour Studio', 'Home', 'Income', 'Expenses', 'Customers', 'You']);
-    expect(seen.map((item) => item.current)).toEqual([null, null, null, null, 'page', null, null, null]);
+    expect(seen.map((item) => item.name)).toEqual(['Special features', 'Profile: Nour Studio', 'Home', 'Income', 'Expenses', 'Customers', 'Settings']);
+    expect(seen.map((item) => item.current)).toEqual([null, null, null, 'page', null, null, null]);
   });
 
-  await step('Enter on the island opens You, where the island is aria-current', async () => {
+  await step('Enter on the island opens Settings, where the island is aria-current', async () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('.hp-island')).toHaveAttribute('aria-current', 'page');
   });

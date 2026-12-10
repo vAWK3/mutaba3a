@@ -30,7 +30,7 @@ features:
       - Sign in and open the portal at /
       - Open Owed from the pill, read the overview, then switch it to USD
       - Visit Home and each destination in the pill
-      - Open You › App, choose عربي, then go to Currency exchange through the ✦ menu
+      - Open Settings, choose العربية in Language, go back, then go to Currency exchange through the ✦ menu
     expect:
       - / lands on the first profile's home, with Home lit first in the pill
       - Income opens at /owed with the ILS strip (Owed 4,500.00, Overdue 1,200.00, Proposed 800.00) and an As of line
@@ -276,18 +276,18 @@ features:
       - By default the pill's backdrop is blurred and its background see-through
       - With reduced transparency its backdrop-filter is none and its background opaque
   - id: keyboard
-    title: From the top of a page, Tab reaches Reports, the profile chip, Home, Income, Received, Spent, Clients, then the island, each with a visible focus ring; aria-current marks the lit tab, and the island on You (MUT-426)
+    title: From the top of a page, Tab reaches the ✦ corner, the profile chip, Home, Income, Received, Spent, Clients, then the island, each with a visible focus ring; aria-current marks the lit tab, and the island on Settings (MUT-426)
     tier: secondary
     paths:
       - src/hosted/shell/HostedShell.tsx
       - src/hosted/shell/YouIsland.tsx
       - src/hosted/hosted.css
     steps:
-      - Open Received and press Tab eight times
+      - Open Received and press Tab seven times
       - Press Enter on the island
     expect:
-      - Focus goes Reports, the profile chip, Home, Income, Received, Spent, Clients, You, each with a focus ring; only Paid is aria-current
-      - You opens and the island is aria-current
+      - Focus goes ✦ corner, the profile chip, Home, Income, Received, Spent, Clients, Settings, each with a focus ring; only Paid is aria-current
+      - Settings opens and the island is aria-current
   - id: profile-chip
     title: The profile chip names the open profile and opens its sheet in one tap; the arrow keys walk the profiles, Escape returns focus to the chip, and switching keeps Spent (MUT-1389)
     tier: secondary
