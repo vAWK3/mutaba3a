@@ -803,6 +803,12 @@ variable "books_check" {
   default     = false
 }
 
+variable "books_check_paid_with_since" {
+  description = "MUT-1422 (epic MUT-1402): sets BOOKS_CHECK_PAID_WITH_SINCE: the Books check's R10 (How was it paid? left open) looks at expenses entered on or after this day (YYYY-MM-DD). Set it to the release day that shipped MUT-1420, so older rows never flood the report. null (default) = R10 is off. Needs books_check."
+  type        = string
+  default     = null
+}
+
 variable "books_check_public" {
   description = "MUT-1064: sets BOOKS_CHECK_PUBLIC=true with books_check: GET /v1/self-service says booksCheck: true and the website shows its Books check block. false (default) = the feature can be on for the testers while the website says nothing. Needs books_check."
   type        = bool

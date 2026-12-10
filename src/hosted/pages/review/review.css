@@ -19,3 +19,4 @@
   .hp-review-state, .hp-review-act { grid-column: 2 / -1; justify-content: flex-start; }
 }
 .hp-review-line { display: inline-flex; align-items: center; min-block-size: 2.75rem; margin-block-end: var(--space-2); font-weight: 600; }
+.hp-review-kind { min-block-size: 2.75rem; padding-inline: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-subtle, transparent); color: inherit; font-size: var(--text-label); }

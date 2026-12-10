@@ -112,7 +112,7 @@ describe('re-route (MUT-1490)', () => {
     expect((await read(stale)).error.details).toMatchObject({ reason: 'REVIEW_ITEM_CHANGED', currentVersion: 1 });
     const both = await route(t, owner, profileId, `receipt:${id}`, 1, { direction: 'IN', profileId: randomUUID() });
     expect(both.status).toBe(422);
-    const bill = await route(t, owner, profileId, `receipt:${id}`, 1, { kind: 'BILL' });
+    const bill = await route(t, owner, profileId, `receipt:${id}`, 1, { kind: 'CHEQUE' });
     expect(bill.status).toBe(409);
     expect((await read(bill)).error.details.reason).toBe('KIND_NOT_SUPPORTED');
     const entry = await route(t, owner, profileId, `inbox:${randomUUID()}`, 1, { direction: 'IN' });
@@ -188,5 +188,60 @@ describe('bulk confirm (MUT-1490)', () => {
     expect(out.results[0].details.missing).toEqual(['AMOUNT']);
     expect(out.confirmed).toBe(1);
     expect((await t.h.store.expenseReceipts.getById(profileId, noAmount))!.filingStatus).toBe('TO_REVIEW');
+  });
+});
+
+describe('document kind (MUT-1421)', () => {
+  it('shows a bill and a tax invoice as their own kind; every proof of payment stays a receipt', async () => {
+    const { t, owner, profileId } = await setup();
+    const bill = await receiptOn(t, profileId, owner.userId);
+    const invoice = await receiptOn(t, profileId, owner.userId);
+    const slip = await receiptOn(t, profileId, owner.userId);
+    for (const [id, kind] of [[bill, 'BILL'], [invoice, 'TAX_INVOICE'], [slip, 'CARD_SLIP']] as const) {
+      Object.assign((t.h.store as unknown as { expReceipts: Map<string, object> }).expReceipts.get(id)!, { documentKind: kind, documentKindSource: 'READER' });
+    }
+    const page = await read(await t.h.app.request('/v1/review', { headers: owner.on(profileId) }));
+    const kindOf = (id: string) => page.items.find((i: { id: string }) => i.id === `receipt:${id}`).kind;
+    expect([kindOf(bill), kindOf(invoice), kindOf(slip)]).toEqual(['BILL', 'TAX_INVOICE', 'RECEIPT']);
+    const bills = await read(await t.h.app.request('/v1/review?kind=BILL', { headers: owner.on(profileId) }));
+    expect(bills.items.map((i: { id: string }) => i.id)).toEqual([`receipt:${bill}`]);
+  });
+
+  it('a change that keeps the direction is a field edit on the same receipt, saved as the person\'s, and a read never overwrites it', async () => {
+    const { t, owner, profileId } = await setup();
+    const id = await receiptOn(t, profileId, owner.userId);
+    const res = await route(t, owner, profileId, `receipt:${id}`, 1, { kind: 'BILL' });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const item = await read(res);
+    expect(item).toMatchObject({ id: `receipt:${id}`, kind: 'BILL', version: 2 });
+    expect(await t.h.store.expenseReceipts.getById(profileId, id)).toMatchObject({ documentKind: 'BILL', documentKindSource: 'PERSON' });
+    // A later read says it is a receipt: the person's answer stands.
+    const current = (await t.h.store.expenseReceipts.getById(profileId, id))!;
+    await t.h.store.expenseReceipts.setSuggested(profileId, id, current.version, { readerVersion: 't', documentKind: field('RECEIPT') } as never);
+    expect(await t.h.store.expenseReceipts.getById(profileId, id)).toMatchObject({ documentKind: 'BILL', documentKindSource: 'PERSON' });
+    // Money in cannot be a bill.
+    const inv = await invoiceOn(t, profileId, owner.userId, 'TAX_INVOICE');
+    expect((await route(t, owner, profileId, `invoice:${inv}`, 1, { kind: 'BILL' })).status).toBe(409);
+  });
+
+  it('PATCH /v1/receipts/{id} sets the kind; a stale version is refused; a bill is not confirmed in bulk', async () => {
+    const { t, owner, profileId } = await setup();
+    const id = await receiptOn(t, profileId, owner.userId);
+    const patch = (version: number, kind: string) => t.h.app.request(`/v1/receipts/${id}`, { method: 'PATCH', headers: { ...owner.on(profileId), 'content-type': 'application/json', 'if-match': String(version) }, body: JSON.stringify({ documentKind: kind }) });
+    expect((await patch(7, 'BILL')).status).toBe(409);
+    const ok = await patch(1, 'BILL');
+    expect(ok.status, await ok.clone().text()).toBe(200);
+    expect(await read(ok)).toMatchObject({ documentKind: 'BILL', documentKindSource: 'PERSON', version: 2 });
+    const out = await read(await confirm(t, owner, profileId, [{ id: `receipt:${id}`, version: 2 }]));
+    expect(out.results[0]).toMatchObject({ status: 'refused', reason: 'REVIEW_ITEM_OPENS_ONLY' });
+  });
+
+  it('the reader\'s kind lands on the column when a read finishes, and Needs receipt ignores a bill as proof', async () => {
+    const { t, owner, profileId } = await setup();
+    const id = await receiptOn(t, profileId, owner.userId, null);
+    const pending = (await t.h.store.expenseReceipts.getById(profileId, id))!;
+    expect(pending.documentKind ?? null).toBeNull();
+    await t.h.store.expenseReceipts.setSuggested(profileId, id, pending.version, { readerVersion: 't', documentKind: field('BILL') } as never);
+    expect(await t.h.store.expenseReceipts.getById(profileId, id)).toMatchObject({ documentKind: 'BILL', documentKindSource: 'READER' });
   });
 });

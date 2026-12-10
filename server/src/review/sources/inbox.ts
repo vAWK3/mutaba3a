@@ -30,6 +30,7 @@ export function inboxItem(e: InboxEntryRecord): ReviewItem {
     expiresOn: null,
     arrivedAt: e.createdAt.toISOString(),
     opens: { kind: 'INBOX_ENTRY', id: e.id },
+    documentKind: null,
     version: e.version,
   };
 }

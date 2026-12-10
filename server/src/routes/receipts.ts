@@ -46,6 +46,7 @@ import {
   ReceiptPageSchema,
   ReceiptSuggestionSchema,
   RefileReceiptRequestSchema,
+  SetReceiptDocumentKindRequestSchema,
   SignedUploadSchema,
 } from '../schemas.js';
 import { expectsAllocationNumber } from '../receipts/extract/merge.js';
@@ -427,6 +428,31 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const result = await store.expenseReceipts.setSuggested(organization.id, c.req.valid('param').receiptId, c.get('expectedVersion'), c.req.valid('json'));
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such receipt');
       if (result.kind === 'filed') throw await alreadyFiled(organization.id, c.req.valid('param').receiptId);
+      if (result.kind === 'stale') throw versionMismatch(result.record.version);
+      return c.json(serializeExpenseReceipt(result.record), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/v1/receipts/{receiptId}',
+      tags: ['Receipts'],
+      summary: 'Say what kind of document a To-review receipt is (optimistic, If-Match)',
+      description:
+        "MUT-1421: `documentKind` as the person says it; `documentKindSource` becomes PERSON and a later read never overwrites it. To-review receipts only: 409 CONFLICT RECEIPT_ALREADY_FILED once filed. A change that keeps the direction (receipt, bill, tax invoice) is this field edit; one that flips it is POST /v1/review/{id}/route.",
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('expenses:write'), ifMatch()] as const,
+      request: { params: ReceiptIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(SetReceiptDocumentKindRequestSchema) },
+      responses: { 200: { description: 'Updated', content: { 'application/json': { schema: ExpenseReceiptSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses, ...notConfigured },
+    }),
+    async (c) => {
+      storage();
+      const { organization } = sessionAuth(c);
+      const receiptId = c.req.valid('param').receiptId;
+      const result = await store.expenseReceipts.setDocumentKind(organization.id, receiptId, c.get('expectedVersion'), c.req.valid('json').documentKind);
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such receipt');
+      if (result.kind === 'filed') throw await alreadyFiled(organization.id, receiptId);
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       return c.json(serializeExpenseReceipt(result.record), 200);
     },

@@ -24,6 +24,7 @@ export function reviewItem(over: Partial<ReviewItem> = {}): ReviewItem {
     expiresOn: null,
     arrivedAt: '2026-11-06T09:00:00.000Z',
     opens: { kind: 'RECEIPT', id: REVIEW_ID[1] },
+    documentKind: null,
     version: 1,
     ...over,
   };

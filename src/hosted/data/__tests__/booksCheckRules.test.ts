@@ -140,7 +140,7 @@ describe('what the page is', () => {
   const exactOne = () => finding({ rule: 'R1', action: 'DELETE_COPY' }, 99);
 
   it('counts per kind for a free plan', () => {
-    expect(kindCountsOf({ R1: 2, R2: 1, R3: 3, R4: 4, R5: 5, R6: 1, R7: 6 })).toEqual({ copy: 3, match: 6, unfiled: 3, noreceipt: 4, detail: 6 });
+    expect(kindCountsOf({ R1: 2, R2: 1, R3: 3, R4: 4, R5: 5, R6: 1, R7: 6 })).toEqual({ copy: 3, match: 6, unfiled: 3, noreceipt: 4, billproof: 0, billdue: 0, paywith: 0, cheque: 0, detail: 6 });
   });
 
   it('the banner says nothing for a batch still reading, not checked, or with nothing to say', () => {
@@ -154,5 +154,42 @@ describe('what the page is', () => {
   it('the events’ buckets follow the contract', () => {
     expect([1, 2, 5, 6, 20, 21].map(countBucket)).toEqual(['one', 'two_to_five', 'two_to_five', 'six_to_twenty', 'six_to_twenty', 'over_twenty']);
     expect([0, 7, 8, 30, 31].map(daysBucket)).toEqual(['within_7_days', 'within_7_days', 'within_30_days', 'within_30_days', 'over_30_days']);
+  });
+});
+
+describe('MUT-1422: the expense gaps', () => {
+  const bill = { billId: id(900), vendor: 'Ramallah Print House', amountMinor: '58500', currency: 'ILS', dueOn: '2026-11-20', paidOn: '2026-11-25' };
+
+  it('R10: the expense whose payment was left open opens its drawer, grouped under How was it paid?', () => {
+    const row = rowOf(finding({ rule: 'R10', confidence: 'SUGGESTED', action: 'ANSWER_PAID_WITH', actionArgs: { expenseId: E(1) }, expenseIds: [E(1)] }, 10), subjects);
+    expect(row).toMatchObject({ kind: 'paywith', cause: { key: 'R10' }, action: { type: 'expense', expenseId: E(1), labelKey: 'act.R10' } });
+    expect(row.headline).toMatchObject({ of: 'expense', id: E(1) });
+  });
+
+  it('R11: a bill past due draws from the finding itself and opens Pay bill', () => {
+    const row = rowOf(finding({ rule: 'R11', confidence: 'SUGGESTED', action: 'PAY_BILL', actionArgs: bill }, 11));
+    expect(row).toMatchObject({ kind: 'billdue', cause: { key: 'R11', vars: { date: '2026-11-20' } }, action: { type: 'bill', billId: id(900), pane: 'pay' } });
+    expect(row.headline).toMatchObject({ vendor: 'Ramallah Print House', amountMinor: '58500', currency: 'ILS', date: '2026-11-20' });
+  });
+
+  it('R12: a paid bill with no קבלה shows its payment day and opens the bill', () => {
+    const row = rowOf(finding({ rule: 'R12', confidence: 'SUGGESTED', action: 'ADD_BILL_RECEIPT', actionArgs: bill }, 12));
+    expect(row).toMatchObject({ kind: 'billproof', cause: { key: 'R12', vars: { date: '2026-11-25' } }, action: { type: 'bill', billId: id(900), pane: null } });
+  });
+
+  it('R13 is dark: no button', () => {
+    expect(rowOf(finding({ rule: 'R13', confidence: 'SUGGESTED', action: 'ADD_CHEQUE_IMAGE' }, 13)).action).toEqual({ type: 'none' });
+  });
+
+  it('the new groups come after the receipt groups and before the details, none of them in Fix all', () => {
+    const findings = [
+      finding({ rule: 'R7', confidence: 'SUGGESTED', action: 'OPEN_EXPENSE', actionArgs: { expenseId: E(1) }, expenseIds: [E(1)] }, 1),
+      finding({ rule: 'R10', confidence: 'SUGGESTED', action: 'ANSWER_PAID_WITH', actionArgs: { expenseId: E(1) }, expenseIds: [E(1)] }, 2),
+      finding({ rule: 'R11', confidence: 'SUGGESTED', action: 'PAY_BILL', actionArgs: bill }, 3),
+      finding({ rule: 'R12', confidence: 'SUGGESTED', action: 'ADD_BILL_RECEIPT', actionArgs: bill }, 4),
+      finding({ rule: 'R4', confidence: 'SUGGESTED', action: 'ADD_RECEIPT', actionArgs: { expenseId: E(1) }, expenseIds: [E(1)] }, 5),
+    ];
+    expect(groupsOf(findings, subjects).map((g) => g.kind)).toEqual(['noreceipt', 'billproof', 'billdue', 'paywith', 'detail']);
+    expect(summaryOf(findings)).toEqual({ fixAll: 0, need: 5 });
   });
 });

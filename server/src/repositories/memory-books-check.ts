@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { Finding, RunCounts } from '../books-check/types.js';
 import { registrationKey } from '../vendors/keys.js';
+import type { IsoDate } from '../dates.js';
 import type {
+  BillAllocationRecord,
+  BillPaymentRecord,
+  BillRecord,
   BooksCheckFindingRecord,
   BooksCheckFixAllRecord,
   BooksCheckRepository,
@@ -21,6 +25,10 @@ export interface MemoryBooksCheckSources {
   conversions: () => Iterable<ConversionRecord>;
   vendors: () => Iterable<VendorRecord>;
   vendorNames: () => Iterable<VendorNameRecord>;
+  /** MUT-1422: the bills, their payments and the payments' allocations. */
+  bills: () => Iterable<BillRecord>;
+  billPayments: () => Iterable<BillPaymentRecord>;
+  billAllocations: () => Iterable<BillAllocationRecord>;
 }
 
 const byRuleThenKey = (a: BooksCheckFindingRecord, b: BooksCheckFindingRecord) => a.rule.localeCompare(b.rule) || a.subjectKey.localeCompare(b.subjectKey);
@@ -47,7 +55,16 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     const vendors = [...this.sources.vendors()]
       .filter((v) => v.organizationId === organizationId)
       .map((v) => ({ id: v.id, registrationKey: registrationKey(v.registrationNo), lastCategoryId: v.lastCategoryId, nameKeys: names.filter((n) => n.vendorId === v.id).map((n) => n.nameKey).sort() }));
-    return { receipts, expenses, conversions, vendors };
+    const payments = new Map([...this.sources.billPayments()].filter((p) => p.organizationId === organizationId && p.status === 'POSTED').map((p) => [p.id, p]));
+    const paidOn = new Map<string, string>();
+    for (const a of this.sources.billAllocations()) {
+      const p = payments.get(a.billPaymentId);
+      if (p && (paidOn.get(a.billId) ?? '') < p.paidOn) paidOn.set(a.billId, p.paidOn);
+    }
+    const bills = [...this.sources.bills()]
+      .filter((b) => b.organizationId === organizationId && b.deletedAt === null && (b.status === 'OPEN' || (paidOn.get(b.id) ?? '') >= bounds.expensesFrom))
+      .map((b) => ({ id: b.id, vendor: b.vendor, currency: b.currency, grossMinor: b.grossMinor, dueDate: b.dueDate, status: b.status, lastPaidOn: (paidOn.get(b.id) as IsoDate | undefined) ?? null }));
+    return { receipts, expenses, conversions, vendors, bills };
   };
 
   dismissals: BooksCheckRepository['dismissals'] = async (organizationId) =>
@@ -311,7 +328,7 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     if (es.size > 0) for (const r of this.sources.receipts()) if (r.expenseId && es.has(r.expenseId) && r.status === 'READY' && r.deletedAt === null) ready.set(r.expenseId, (ready.get(r.expenseId) ?? 0) + 1);
     const receipts = rs.size === 0 ? [] : [...this.sources.receipts()]
       .filter((r) => r.organizationId === organizationId && rs.has(r.id) && r.deletedAt === null)
-      .map(({ id, filename, mimeType, status, scanStatus, filingStatus, expenseId, suggested, approved }) => structuredClone({ id, filename, mimeType, status, ...(scanStatus ? { scanStatus } : {}), filingStatus, expenseId, suggested, approved }));
+      .map(({ id, filename, mimeType, status, scanStatus, filingStatus, expenseId, suggested, approved, documentKind }) => structuredClone({ id, filename, mimeType, status, documentKind: documentKind ?? null, ...(scanStatus ? { scanStatus } : {}), filingStatus, expenseId, suggested, approved }));
     const expenses = es.size === 0 ? [] : [...this.sources.expenses()]
       .filter((e) => e.organizationId === organizationId && es.has(e.id) && e.deletedAt === null)
       .map((e) => ({ id: e.id, vendor: e.vendor, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, occurredTime: e.occurredTime ?? null, categoryId: e.categoryId, billId: e.billId ?? null, billPaymentId: e.billPaymentId ?? null, readyReceipts: ready.get(e.id) ?? 0 }))

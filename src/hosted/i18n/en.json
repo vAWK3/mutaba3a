@@ -1345,6 +1345,10 @@
       "exact": "Exact",
       "possible": "Possible",
       "g": {
+        "billproof": "Missing receipt",
+        "billdue": "Bills past due",
+        "paywith": "How was it paid?",
+        "cheque": "Cheques without a photo",
         "copy": "Copies and doubles",
         "match": "Receipts for recorded expenses",
         "unfiled": "Receipt with no expense",
@@ -1352,6 +1356,9 @@
         "detail": "Details to fix"
       },
       "cause": {
+        "R10": "No answer",
+        "R11": "Due {date}",
+        "R12": "Paid {date}, no receipt",
         "R1": "Same file",
         "R2": "Same number · {no}",
         "R5x": "By recorded exchange",
@@ -1368,6 +1375,9 @@
         "R9": "Business type not set"
       },
       "act": {
+        "R10": "Answer",
+        "R11": "Pay",
+        "R12": "Add receipt",
         "R1": "Delete copy",
         "R2": "Record as one expense",
         "R3": "Approve",
@@ -1446,6 +1456,15 @@
       }
     },
     "receipts": {
+      "kind": {
+          "label": "Kind",
+          "RECEIPT": "Receipt",
+          "BILL": "Bill",
+          "TAX_INVOICE": "Tax invoice",
+          "TAX_INVOICE_RECEIPT": "Tax invoice receipt",
+          "CARD_SLIP": "Card slip",
+          "OTHER": "Other"
+        },
       "listLabel": "Receipts",
       "upload": "Upload receipt",
       "uploading": "Uploading…",

@@ -342,6 +342,7 @@ const app = createApp({
   booksCheck: config.BOOKS_CHECK
     ? {
         fx: { url: config.FX_RATES_URL, timeoutMs: config.FX_RATES_TIMEOUT_MS },
+        paidWithSince: config.BOOKS_CHECK_PAID_WITH_SINCE ?? null,
         dispatcher:
           config.READ_QUEUE && config.API_ORIGIN && config.READ_INVOKER_SA && readAudience
             ? new CloudTasksDispatcher({ queue: config.READ_QUEUE, apiOrigin: config.API_ORIGIN, invokerServiceAccount: config.READ_INVOKER_SA, audience: readAudience, jobPath: BOOKS_CHECK_JOB_PATH, idField: 'runId' })

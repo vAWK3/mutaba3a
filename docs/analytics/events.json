@@ -1,5 +1,5 @@
 {
-  "version": "2.74.0",
+  "version": "2.78.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -78,7 +78,10 @@
     },
     "client_created": {
       "emitters": ["ios", "android"],
-      "description": "A client was created on the phone. Clients are created online only, so this fires when the server confirms the create, never on a failed attempt. The portal does not create clients."
+      "description": "A client was created on the phone. Clients are created online only, so this fires when the server confirms the create, never on a failed attempt. The portal does not create clients.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["person", "business"], "description": "MUT-1621 (contract 2.74.0): whether the new client is a person or a business. The phone sends it with MUT-1439." }
+      }
     },
     "income_recorded": {
       "emitters": ["portal", "ios", "android"],
@@ -1121,7 +1124,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: one finding's fix was applied (the server answered 200). Never the receipt, the expense, an amount or a vendor.",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r9"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r9 business type missing." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r9", "r10", "r11", "r12", "r13"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image." },
         "confidence": { "type": "enum", "values": ["exact", "suggested"], "description": "How sure the check was." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
       }
@@ -1141,7 +1144,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: a finding was dismissed (the server answered 200).",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r9"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r9 business type missing." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r9", "r10", "r11", "r12", "r13"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
       }
     },
@@ -1431,6 +1434,14 @@
         "international": { "type": "boolean", "description": "true when the IBAN prints." },
         "due_source": { "type": "enum", "values": ["customer", "profile", "terms", "none"], "description": "Where the suggested due date came from (GET /v1/issuing/due-suggestion source)." },
         "due_changed": { "type": "boolean", "description": "true when the person changed the suggested due date." }
+      }
+    },
+    "receipt_kind_corrected": {
+      "emitters": ["portal"],
+      "description": "MUT-1421 (epic MUT-1402, contract 2.75.0): a person corrected what kind of document a To-review receipt is (the chip's menu). Kinds only; never an amount, a name or file text.",
+      "properties": {
+        "from": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "tax_invoice_receipt", "card_slip", "other"], "description": "The kind the reader (or an earlier answer) said." },
+        "to": { "type": "enum", "values": ["receipt", "bill", "tax_invoice", "tax_invoice_receipt", "card_slip", "other"], "description": "The kind the person chose." }
       }
     }
   }

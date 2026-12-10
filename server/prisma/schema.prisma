@@ -1204,6 +1204,9 @@ model Customer {
   address             String?
   /// MUT-660: which documents this client is due; null follows the profile default (IssuerDetails.defaultDocumentsPreference).
   documentsPreference DocumentsPreference?
+  /// MUT-1621: a person or a business; a business may carry a contact name (printed "Attn" on issued documents).
+  kind                CustomerKind         @default(PERSON)
+  contactName         String?              @db.VarChar(120)
   status              EntityStatus         @default(ACTIVE)
   archivedAt          DateTime?
   /// Optimistic concurrency: PATCH sends If-Match: <version>.
@@ -2100,6 +2103,10 @@ model ExpenseReceipt {
   layoutHash         String?             @db.Char(64)
   /// MUT-1092: one uuid per upload batch (a portal multi-drop, a phone scan batch, a multi-share), sent by the client.
   uploadBatchId      String?             @db.Uuid
+  /// MUT-1421 (epic MUT-1402): what kind of document the scan is (RECEIPT, BILL, TAX_INVOICE, TAX_INVOICE_RECEIPT, CARD_SLIP, OTHER;
+  /// closed in code, CHECKed in the migration); null = not read. `documentKindSource` READER | PERSON: a person's value is never overwritten by a read.
+  documentKind       String?             @db.VarChar(20)
+  documentKindSource String?             @db.VarChar(8)
   /// MUT-1094 (epic MUT-1055, ADR-422): a receipt the books check deleted keeps its file until then, so Undo can bring it
   /// back; the daily prune removes the file after it and clears this. Null on every other row (a person's delete removes
   /// the file at once). The partial index WHERE "purgeAfter" IS NOT NULL is raw SQL in the migration.
@@ -3151,6 +3158,12 @@ enum IssuedDocType {
   PAYMENT_REQUEST
 }
 
+/// MUT-1621: whether a customer is a person or a business.
+enum CustomerKind {
+  PERSON
+  BUSINESS
+}
+
 /// MUT-660 (ADR-270): which documents a client is due.
 enum DocumentsPreference {
   TAX_INVOICE_FIRST
@@ -3294,6 +3307,8 @@ model IssuerDetails {
   offerAfterSave             Boolean             @default(true)
   /// MUT-660: the documents a client with no preference is due.
   defaultDocumentsPreference DocumentsPreference @default(ON_PAYMENT)
+  /// MUT-1621: after issuing, clients offer the Send drawer (off by default; exposed only with DOCUMENT_SEND).
+  offerSendAfterIssue        Boolean             @default(false)
   version                    Int                 @default(1)
   createdAt                  DateTime            @default(now())
   updatedAt                  DateTime            @updatedAt

@@ -513,6 +513,8 @@ export const STORE_ACCESS: StoreAccess = {
     countByFilingStatus: { read: 'expenses' },
     countPendingSince: { read: 'expenses' },
     setSuggested: { write: 'expenses' },
+    // MUT-1421: a person's correction of the document kind.
+    setDocumentKind: { write: 'expenses' },
     fileAsExpense: { write: 'expenses' },
     // MUT-1219: approve with the other documents of its payment (an open R2 finding) filed onto the new expense.
     fileAsExpenseWithPair: { write: 'expenses' },
@@ -596,6 +598,7 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-646: the invoicing setup.
     getSetup: { read: 'issuing' },
     logoOrganizationIds: { read: 'issuing' },
+    offerSendOrganizationIds: { read: 'issuing' },
     markSetup: { write: 'issuing' },
     addLogo: { write: 'issuing' },
     clearLogo: { write: 'issuing' },

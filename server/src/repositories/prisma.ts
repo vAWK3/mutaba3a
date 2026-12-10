@@ -7,6 +7,7 @@ import { addressColumnsFor } from '../organization-address.js';
 import { documentCapOf, issueUsageEvents } from '../usage/issue-events.js';
 import { hardCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
+import { readerKindOf } from '../receipts/document-kind-field.js';
 import { prismaUsage, recordUsageTx, UsageCapReached } from './prisma-usage.js';
 import { insertReferralTx, prismaPartners } from './prisma-partners.js';
 import { prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
@@ -302,6 +303,8 @@ import type {
   ReceiptSource,
   ReceiptCursor,
   ReceiptSort,
+  ReceiptDocumentKind,
+  ReceiptDocumentKindSource,
   ReceiptThumbnailStatus,
   ReceiptSuggestion,
   ExpenseRecord,
@@ -2127,6 +2130,11 @@ export class PrismaLedgerStore implements LedgerStore {
       const rows = await this.prisma.issuingSetup.findMany({ where: { organizationId: { in: [...organizationIds] }, logoId: { not: null } }, select: { organizationId: true } });
       return new Set(rows.map((row) => row.organizationId));
     },
+    offerSendOrganizationIds: async (organizationIds) => {
+      if (organizationIds.length === 0) return new Set();
+      const rows = await this.prisma.issuerDetails.findMany({ where: { organizationId: { in: [...organizationIds] }, offerSendAfterIssue: true }, select: { organizationId: true } });
+      return new Set(rows.map((row) => row.organizationId));
+    },
     markSetup: async (organizationId, mark, at) => {
       await this.prisma.issuingSetup.upsert({ where: { organizationId }, create: { organizationId, [mark]: at, updatedAt: at }, update: {} });
       // First stamp wins: a repeat (or a racing twin) leaves it as it was.
@@ -3890,6 +3898,8 @@ export class PrismaLedgerStore implements LedgerStore {
       if (patch.taxId !== undefined) data.taxId = patch.taxId;
       if (patch.address !== undefined) data.address = patch.address;
       if (patch.documentsPreference !== undefined) data.documentsPreference = patch.documentsPreference;
+      if (patch.kind !== undefined) data.kind = patch.kind;
+      if (patch.contactName !== undefined) data.contactName = patch.contactName;
       const { count } = await this.prisma.customer.updateMany({ where: { id, organizationId, version: expectedVersion }, data });
       const record = await this.prisma.customer.findFirst({ where: { id, organizationId } });
       if (!record) return { kind: 'not_found' };
@@ -4764,7 +4774,7 @@ export class PrismaLedgerStore implements LedgerStore {
           AND e."receiptWaived" = false
           AND e."approval" <> 'REJECTED'
           AND (e."statementConfirmId" IS NOT NULL OR e."billPaymentId" IS NOT NULL ${direct})
-          AND NOT EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL AND r."documentKind" IS DISTINCT FROM 'BILL')
           ${narrowed}
           ${after}
         ORDER BY 2 DESC, e."occurredOn" DESC, e."id" DESC
@@ -4790,7 +4800,7 @@ export class PrismaLedgerStore implements LedgerStore {
             AND e."receiptWaived" = false
             AND e."approval" <> 'REJECTED'
             AND (e."statementConfirmId" IS NOT NULL OR e."billPaymentId" IS NOT NULL ${direct})
-            AND NOT EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)`,
+            AND NOT EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL AND r."documentKind" IS DISTINCT FROM 'BILL')`,
       );
     },
     setReceiptWaived: async (organizationId, id, waived, at) => {
@@ -5559,6 +5569,7 @@ export class PrismaLedgerStore implements LedgerStore {
               data: { ...end('DONE', null), ...identifiers, suggested: outcome.suggested as unknown as Prisma.InputJsonValue, version: { increment: 1 } },
             })
           : await this.prisma.expenseReceipt.updateMany({ where: live, data: { ...end(outcome.status, failReason), ...identifiers } });
+      if (count === 1 && outcome.status === 'DONE' && outcome.suggested) await syncReaderKind(this.prisma, id, outcome.suggested);
       const row = await this.prisma.expenseReceipt.findUnique({ where: { id } });
       if (!row) return { kind: 'not_found' };
       if (count === 1) return { kind: 'saved', record: toExpenseReceipt(row) };
@@ -5635,6 +5646,7 @@ export class PrismaLedgerStore implements LedgerStore {
               data: { ...end('DONE', null), ...recheck, suggested: outcome.suggested as unknown as Prisma.InputJsonValue, version: { increment: 1 } },
             })
           : await this.prisma.expenseReceipt.updateMany({ where: live, data: { ...end(outcome.status, failReason), ...recheck } });
+      if (count === 1 && outcome.status === 'DONE' && outcome.suggested) await syncReaderKind(this.prisma, id, outcome.suggested);
       const row = await this.prisma.expenseReceipt.findUnique({ where: { id } });
       if (!row) return { kind: 'not_found' };
       if (count === 1) return { kind: 'saved', record: toExpenseReceipt(row) };
@@ -5754,6 +5766,20 @@ export class PrismaLedgerStore implements LedgerStore {
         where: { id, organizationId, deletedAt: null, filingStatus: 'TO_REVIEW', version: expectedVersion },
         // Fill-absent over what the guarded version read (MUT-441 R7): a stale version updates nothing.
         data: { suggested: fillAbsent(toExpenseReceipt(existing).suggested, suggested).merged as unknown as Prisma.InputJsonValue, version: { increment: 1 } },
+      });
+      if (count === 1) await syncReaderKind(this.prisma, id, fillAbsent(toExpenseReceipt(existing).suggested, suggested).merged);
+      const record = await this.prisma.expenseReceipt.findFirst({ where: { id, organizationId, deletedAt: null } });
+      if (!record) return { kind: 'not_found' };
+      if (count === 0 && record.filingStatus === 'FILED') return { kind: 'filed' };
+      return count === 1 ? { kind: 'updated', record: toExpenseReceipt(record) } : { kind: 'stale', record: toExpenseReceipt(record) };
+    },
+    setDocumentKind: async (organizationId, id, expectedVersion, kind) => {
+      const existing = await this.prisma.expenseReceipt.findFirst({ where: { id, organizationId, deletedAt: null } });
+      if (!existing) return { kind: 'not_found' };
+      if (existing.filingStatus === 'FILED') return { kind: 'filed' };
+      const { count } = await this.prisma.expenseReceipt.updateMany({
+        where: { id, organizationId, deletedAt: null, filingStatus: 'TO_REVIEW', version: expectedVersion },
+        data: { documentKind: kind, documentKindSource: 'PERSON', version: { increment: 1 } },
       });
       const record = await this.prisma.expenseReceipt.findFirst({ where: { id, organizationId, deletedAt: null } });
       if (!record) return { kind: 'not_found' };
@@ -7623,6 +7649,13 @@ async function replaceCategories(tx: Tx, organizationId: string, preset: readonl
  * inbox-entry delete commit or roll back together.
  */
 /** The row as the port types it: the two JSON columns carry `ReceiptSuggestion` / `ApprovedReceiptFields` (validated on the way in). */
+/** MUT-1421: the reader's document kind into the column, unless a person said it (their value is never overwritten). */
+async function syncReaderKind(prisma: Pick<PrismaClient, 'expenseReceipt'>, id: string, suggested: ReceiptSuggestion): Promise<void> {
+  const kind = readerKindOf(suggested);
+  if (!kind) return;
+  await prisma.expenseReceipt.updateMany({ where: { id, OR: [{ documentKindSource: null }, { documentKindSource: 'READER' }] }, data: { documentKind: kind, documentKindSource: 'READER' } });
+}
+
 export function toExpenseReceipt(row: Prisma.ExpenseReceiptGetPayload<object>): ExpenseReceiptRecord {
   // MUT-1335: the stored invoice date is the library list's only (ReceiptLibraryItem), not every record's.
   const rest: Omit<typeof row, 'invoiceOn'> & { invoiceOn?: unknown } = { ...row };
@@ -7633,6 +7666,9 @@ export function toExpenseReceipt(row: Prisma.ExpenseReceiptGetPayload<object>): 
     source: row.source as ReceiptSource,
     // MUT-1332: closed in code (READY | FAILED | UNSUPPORTED | TOO_LARGE).
     thumbnailStatus: row.thumbnailStatus as ReceiptThumbnailStatus | null,
+    // MUT-1421: closed in code.
+    documentKind: row.documentKind as ReceiptDocumentKind | null,
+    documentKindSource: row.documentKindSource as ReceiptDocumentKindSource | null,
     suggested: row.suggested as unknown as ReceiptSuggestion | null,
     approved: row.approved as unknown as ApprovedReceiptFields | null,
     readIdentifiers: row.readIdentifiers as unknown as ReadIdentifiers | null,

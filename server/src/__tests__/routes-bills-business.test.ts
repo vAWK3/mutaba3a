@@ -282,3 +282,20 @@ describe('MUT-1486: Supplier and Date filters are the server\'s', () => {
     expect((await now()).period).toMatchObject({ kind: 'MONTHLY', startDate: '2026-11-01', endDate: '2026-11-30' });
   });
 });
+
+describe('MUT-1421: a bill\'s own document never clears Needs receipt', () => {
+  it('a receipt attached to a paid expense counts as proof, unless its kind is BILL (a חשבון עסקה)', async () => {
+    const { store, needs, addBill, pay, attach } = await setup();
+    const bill = await addBill();
+    const paid = await pay(bill.body.id, '585.00');
+    const expenseId = paid.body.allocations[0].postedExpenseId as string;
+    expect(await needs()).toContain(expenseId);
+    expect((await attach(expenseId)).status).toBe(200);
+    expect(await needs()).not.toContain(expenseId);
+    const receipts = (store as unknown as { expReceipts: Map<string, { expenseId: string | null; documentKind?: string }> }).expReceipts;
+    for (const r of receipts.values()) if (r.expenseId === expenseId) r.documentKind = 'BILL';
+    expect(await needs()).toContain(expenseId);
+    for (const r of receipts.values()) if (r.expenseId === expenseId) r.documentKind = 'RECEIPT';
+    expect(await needs()).not.toContain(expenseId);
+  });
+});

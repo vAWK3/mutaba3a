@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type ReviewItem } from '../api/client';
+import { api, type ReceiptDocumentKind, type ReviewItem } from '../api/client';
 import { useMeOrNull, profileKey } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { directionOfView, type ReviewView } from './reviewRows';
@@ -52,6 +52,14 @@ export function useConfirmItems(profileId: string) {
   const refresh = useRefresh(profileId);
   return useMutation({
     mutationFn: (items: ReviewItem[]) => api.reviewConfirm(profileId, items.map((i) => ({ id: i.id, version: i.version })), newKey()),
+    onSettled: refresh,
+  });
+}
+
+export function useSetDocumentKind(profileId: string) {
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: ({ item, documentKind }: { item: ReviewItem; documentKind: ReceiptDocumentKind }) => api.setReceiptDocumentKind(profileId, item.opens.id, item.version, documentKind),
     onSettled: refresh,
   });
 }

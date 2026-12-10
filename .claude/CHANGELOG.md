@@ -3,7 +3,7 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-10 — Portal Settings: one list behind the You island, language first (MUT-1577, epic MUT-1404, contract 2.74.0)
+## 2026-12-10 — Portal Settings: one list behind the You island, language first (MUT-1577, epic MUT-1404, contract 2.78.0)
 **Why:** a watched user could not find how to leave Arabic (3 clicks, behind the word "App"). Basel picked A (2026-12-09). The ADR (next free number, overriding MUT-682 D2) is written with MUT-1626.
 - Routes: `/p/:id/settings[/<group>]` and `/settings[/<group>]` (`SETTINGS_GROUPS`, `settingsPath`, `legacyYouRedirect`, `isSettingsPath` in `youRoutes.ts`); every old `/you/<part>` path replaces to its group with the search kept; `youPath` now returns Settings addresses. The island opens Settings (name Settings) and the chip stays hidden there.
 - `pages/settings/`: `SettingsPage` (list: person, Language, Get started, groups, Help, Sign out or close; pane beside it at 760 px and up, own route with a back link below), `SettingsPanes` (security, plan, privacy, ways, about), `settingsRows.ts` (each person setting once). `pages/you/YouPage|YouAccount|YouApp` removed.
@@ -12,6 +12,22 @@
 - Events: `language_changed` gains `from`, `source` and the phone; `settings_opened`, `setting_info_opened`; 2.74.0 pinned.
 - QA: `qa/features/portal/settings.yaml` and `settings.spec.ts` written, not recorded; `qa/support/you.ts` remapped to Settings; MUT-897 had no axe entry to remove. Old you.spec flows that click rows by their old tab (Billing, Your data under Account) need QA to remap their group.
 - ar/he strings are drafts for the copy pass.
+## 2026-12-10 — Books check covers expenses: R10, R11, R12 (MUT-1422, epic MUT-1402)
+**Why:** what a person skipped or left open should come back: "How was it paid? · Later", a bill past its due date, a paid bill with no קבלה.
+- Rules in `server/src/books-check/rules/`: **R10** an expense on a business profile with `paidWith` null, not posted by a bill payment, entered on or after `BOOKS_CHECK_PAID_WITH_SINCE` (unset = off); action `ANSWER_PAID_WITH` (the expense's own How was it paid? choice; Not paid yet makes it a bill). **R11** an OPEN bill whose due day passed; `PAY_BILL`. **R12** a SETTLED bill with no proof of payment 3+ days after its last payment (a receipt, tax-invoice receipt or card slip counts; a BILL or tax invoice kind does not; an unclassified receipt counts); `ADD_BILL_RECEIPT`. **R13** (cheque with no image) is a dark stub until MUT-1443's model. R4 is unchanged.
+- Snapshot gains `bills` (every OPEN bill and every one paid in the window, with its last payment day) and the receipts' `documentKind`; bill findings carry what the row draws in `actionArgs` (no subjects change). Engine version 3. `BooksCheckRule` and `BooksCheckAction` gain the new values.
+- Portal: four groups (paywith, billdue, billproof, cheque) with their causes and one-tap actions (the expense drawer, the bill's Pay drawer or the bill); ar/he drafts. Contract 2.77.0 (`books_check_fix_opened` rules r10-r13). API 1.356.0-mut1422.
+- Not in this branch: apply-side fixes for accountants on a client book (R10-R12 open the person's own drawers; the server has nothing to apply), the QA scenarios in `qa/features/portal/books-check.yaml`, MUT-1443's cheque rule body, the cutoff value (a release step).
+- Tests: `r10-r12-expenses.test.ts`, `routes-books-check-expenses.test.ts`, `booksCheckRules.test.ts`.
+
+## 2026-12-10 — Business customers: kind, contact name, Attn on documents, offer to email after issuing (server, MUT-1621, epic MUT-1400, API 1.353.0, contract 2.75.0, ADR-492)
+**Why:** the server half of MUT-1582: a customer is a person or a business, a business has a contact name that prints on its documents, and a profile can ask clients to open Send right after issuing.
+- Migration `20261210120000_mut1621_customer_kind` (additive): `customers.kind` (PERSON default, backfilled BUSINESS for company numbers 51/52/58), `customers.contactName`, `issuer_details.offerSendAfterIssue` (false).
+- `POST/PATCH /v1/customers` and every customer read carry `kind` and `contactName` (422 `FIELD_NOT_FOR_KIND` for a contact on a person; switching to PERSON clears it). Records export and local mode (snapshot format 33) carry both.
+- PDFs print «لعناية» / «לידי» / "Attn" and the contact under the customer name (document snapshot `contactName`); no line without a contact.
+- `PUT /v1/issuer/defaults` saves `offerSendAfterIssue`; `GET /v1/issuer` reads it; `GET /v1/me` profiles show it only with DOCUMENT_SEND (new `issuing.offerSendOrganizationIds`, one read for all profiles).
+- Analytics: `client_created` gains `kind` (portal and phone send it with MUT-1582 / MUT-1439).
+- Files: `server/prisma/schema.prisma`, `server/src/routes/{customers,issuing,me}.ts`, `server/src/issuing/pdf/*`, `server/src/repositories/*`, `server/src/schemas.ts`, `src/hosted/local/migrations/index.ts`, tests `routes-customer-kind.test.ts`, `paymentAccounts.test.ts` (L7).
 
 ## 2026-12-10 — The "?" Help drawer on every page and record drawer (MUT-1243, epic MUT-1404, contract 2.73.0, API 1.352.0)
 **Why:** help for the feature a person is on, from the existing guide content (help pattern MUT-1445, option A).
@@ -32,6 +48,15 @@
 - `ClientNumbers`: the first-run row (six default ranges, Edit, Keep) and the ranges drawer (`?ranges=1`, header button Client numbers). The server does not say whether ranges were saved, so Keep is also remembered per browser.
 - Telemetry (contract 2.72.0): `client_drawer_opened`, `client_details_opened`, `client_number_set {source}`, `tax_identity_edited {by}`, `value_copied {field}`. No approve, confirm, chip, stamp or toast anywhere.
 - Not here: the ranges under You › Account (the desk header button opens them), an Arabic and Hebrew copy pass (drafts), Flutter copy of events.json (MUT-1438).
+
+## 2026-12-10 — Document kind: the reader says whether a scan is a bill or a receipt (MUT-1421, epic MUT-1402), server
+**Why:** a חשבון עסקה is a request to pay, a קבלה is proof of payment; Needs receipt and To review must tell them apart.
+- Migration `20261210100000_mut1421_document_kind` (additive): `expense_receipts.documentKind` (RECEIPT, BILL, TAX_INVOICE, TAX_INVOICE_RECEIPT, CARD_SLIP, OTHER; VARCHAR, CHECKed, null = not read) and `documentKindSource` (READER | PERSON); no backfill.
+- Classifier `receipts/extract/document-kind.ts` (pure): title words in Hebrew, Arabic and English in the first 8 rows, longest first, a tie says nothing, a card slip is a masked number beside an approval word; saved on the suggestion as `documentKind`, mirrored to the column when a read finishes (`receipts/document-kind-field.ts`; a PERSON value is never overwritten). The AI fallback's tool takes the same enum. `books-check/subjects.ts documentKindOf` reads the stored kind first, then the older filename words.
+- `PATCH /v1/receipts/{id}` `{documentKind}` (If-Match) sets it as the person's; `POST /v1/review/{id}/route {kind: RECEIPT|BILL|TAX_INVOICE}` on a receipt is that field edit (no move); the To review row's `kind` is BILL, TAX_INVOICE or RECEIPT; a BILL never confirms in bulk (opens its review) and its document never clears Needs receipt.
+- `server/scripts/bench-document-kind.ts <samples.json>`: per-kind precision/recall (the MUT-1007 and accountant samples stay out of the repo; the run is pending their path). Records export leaves the two columns on the server, like the reading state.
+- Portal: a kind chip (a native menu of the six kinds; `pages/review/DocumentKindChip.tsx`) on a To review receipt row that has a kind; a pick calls `PATCH /v1/receipts/{id}` and sends `receipt_kind_corrected {from, to}` (contract 2.75.0). `ReviewItem.documentKind` carries it. Not yet: the chip on the expense receipt pane (ReceiptReview), the Bill proposal in the review (Bills createBill with the receipt), the `portal.review.document-kind` QA feature and its fixtures.
+- API 1.354.0-mut1421. Tests: `document-kind.test.ts` (table), `routes-review-actions.test.ts`, `routes-bills-business.test.ts`.
 
 ## 2026-12-10 — Issue a document before or after the income, both orders proven, and Card on the income forms (MUT-1414, epic MUT-1401, contract 2.70.0)
 **Why:** accountants issue a document regardless of money, or record income first and issue later; neither may count twice. The server already supported both (ADR-260 d4, d9), so this proves it and adds Card to the income forms.
