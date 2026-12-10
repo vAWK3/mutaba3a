@@ -192,6 +192,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.84.0': '50d5b56b09f590db738cde6ca4e99897753225ba2135268f350e05328b865757',
   // MUT-1554: entries_sheet_opened.from gains swipe, chip and a11y_action (the feed sheet from the Capture bar, the Saved chip).
   '2.85.0': '6518c3e304ee66ca0c91f346f8b249852b194c6e3bfe6693714955586f903555',
+  // MUT-1651: needs_receipt_month_waived, needs_receipt_unwaived and no_receipt_bucket_opened (document-first money pages).
+  '2.86.0': 'ec298d6d055beac81612c041b5fabb12c22d359c6aeb802db024e7339cb548ab',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -408,6 +410,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       review_undo: ['portal', 'ios', 'android'],
       // MUT-1421: a person corrected a To-review receipt's document kind.
       receipt_kind_corrected: ['portal'],
+      needs_receipt_month_waived: ['portal', 'ios', 'android'],
+      needs_receipt_unwaived: ['portal', 'ios', 'android'],
+      no_receipt_bucket_opened: ['portal', 'ios', 'android'],
       issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
       business_details_answered: ['portal', 'ios', 'android'],
       payment_account_print_mark_moved: ['portal', 'ios', 'android'],
@@ -670,6 +675,15 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('plan_change_undone')).toEqual({});
     expect(shape('onboarding_plan_shown')).toEqual({});
     expect(shape('onboarding_plan_chosen')).toEqual({ choice: ['solo', 'starter'] });
+  });
+
+  it('2.86.0: the document-first events carry a count bucket, a source or a direction, never an amount or a vendor (MUT-1651)', () => {
+    const shape = (event: string) =>
+      Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
+    expect(shape('needs_receipt_month_waived')).toEqual({ count_bucket: ['one', 'two_to_five', 'six_to_twenty', 'over_twenty'] });
+    expect(shape('needs_receipt_unwaived')).toEqual({ source: ['undo', 'bucket'] });
+    expect(shape('no_receipt_bucket_opened')).toEqual({ direction: ['expense', 'income'] });
+    for (const event of ['needs_receipt_month_waived', 'needs_receipt_unwaived', 'no_receipt_bucket_opened']) expect(contract.events?.[event]?.emitters).toEqual(['portal', 'ios', 'android']);
   });
 
   it('is pinned under its version, so a content change needs a version bump (R2)', () => {

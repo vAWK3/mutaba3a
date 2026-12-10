@@ -5934,16 +5934,38 @@ export interface ExpenseRepository {
    */
   moveToProfile(params: MoveExpenseParams): Promise<MoveExpenseResult>;
   /**
-   * MUT-1135 (epic MUT-790), widened by MUT-1448 (ADR-480): Needs receipt. Live, not rejected expenses with no live
-   * READY receipt and not marked "No receipt" that are paid money a receipt is expected for: made by a statement
-   * Confirm, posted by a bill payment, or (a direct expense) entered at or after `rule.directSince` (null = no direct
-   * expense counts, so old cash expenses never flood it). A bill's own document sits on the bill, so it never counts.
+   * MUT-1135 (epic MUT-790), widened by MUT-1448 (ADR-480) and MUT-1651 (ADR-495, D3): Needs receipt. On a business
+   * profile only (never a personal one, D5): live, not rejected expenses with no live READY proof-of-payment receipt
+   * and not marked "No receipt": every one, whoever made it (a statement Confirm, a bill payment, or by hand, whenever
+   * it was entered: there is no start date). A bill's own document sits on the bill, so it never counts.
    * By month (the statement's month, else the month of the expense's date; newest first), then date (newest first),
-   * then id. A receipt attached or matched later takes the row off by this query alone.
+   * then id. A receipt attached or matched later takes the row off by this query alone. This is the one rule body:
+   * the counts, the month waive, the Books check's R4 and the desk's count all read it.
    */
-  needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }, rule?: NeedsReceiptRule, filter?: NeedsReceiptFilter): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
+  needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }, filter?: NeedsReceiptFilter): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
   /** MUT-1402: the same rows `needsReceipt` lists, counted per currency over all of them, not one page: most first, ties by currency code. */
-  needsReceiptCounts(organizationId: string, rule?: NeedsReceiptRule): Promise<Array<{ currency: string; count: number }>>;
+  needsReceiptCounts(organizationId: string): Promise<Array<{ currency: string; count: number }>>;
+  /** MUT-1651 (D10, D2): the ids of every row `needsReceipt` lists whose own date is in the filter's range, unpaged: Books check R4 reads this. */
+  needsReceiptIds(organizationId: string, filter?: NeedsReceiptFilter): Promise<string[]>;
+  /** MUT-1651 (D10): per profile, how many rows `needsReceipt` lists. A profile with none is absent. One query whatever the number of profiles. */
+  needsReceiptTotals(organizationIds: readonly string[]): Promise<Map<string, number>>;
+  /**
+   * MUT-1651 (D6): marks every row `needsReceipt` lists under `month` (YYYY-MM: the statement's month, else the month of
+   * the expense's date) "No receipt", in one transaction, each version + 1. Returns their ids (empty when none, and on a
+   * personal profile). No month-close check: like the single mark it changes no money.
+   */
+  waiveNeedsReceiptMonth(organizationId: string, month: string, at: Date): Promise<string[]>;
+  /** MUT-1651 (D6): clears "No receipt" on the live expenses of `ids` that carry it (at most 500), each version + 1. Returns the ids it changed. */
+  unwaiveReceipts(organizationId: string, ids: readonly string[], at: Date): Promise<string[]>;
+  /**
+   * MUT-1651 (D7, D8): the Without receipt bucket of each profile: business, live, not rejected, marked "No receipt", and
+   * no live READY proof-of-payment receipt. Per currency (ADR-004: never summed across currencies) the total, the count,
+   * and the categories (largest first, uncategorised last; ties by category id). A profile with none is absent. Currencies
+   * most rows first, ties by code. One query whatever the number of profiles; `from`/`to` bound the expense's own date.
+   */
+  withoutReceiptSummaries(organizationIds: readonly string[], filter?: WithoutReceiptFilter): Promise<Map<string, WithoutReceiptCurrency[]>>;
+  /** MUT-1651: the rows of that bucket, newest date first then id (the Without receipt drawer). */
+  withoutReceiptItems(organizationId: string, page: { limit: number; cursor: ExpenseCursor | null }, filter?: WithoutReceiptFilter): Promise<{ items: ExpenseRecord[]; nextCursor: ExpenseCursor | null }>;
   /**
    * MUT-1468: sets how it was paid (null clears it) on a live expense at `expectedVersion`, outside the month close: it
    * changes no money (inbox decision mut-1420-1208135934-2; from-expense.ts `PAID_ANSWER_IN_CLOSED_MONTH`). The version
@@ -5959,10 +5981,19 @@ export interface ExpenseRepository {
   setReceiptWaived(organizationId: string, id: string, waived: boolean, at: Date): Promise<{ record: ExpenseRecord; changed: boolean } | null>;
 }
 
-/** MUT-1448: which direct expenses (not a statement's, not a bill payment's) Needs receipt lists. */
-export interface NeedsReceiptRule {
-  /** Entered at or after this instant (NEEDS_RECEIPT_SINCE); null or absent = none. */
-  directSince: Date | null;
+/** MUT-1651: the expense's own date between `from` and `to` inclusive, for the Without receipt bucket. */
+export interface WithoutReceiptFilter {
+  from?: IsoDate;
+  to?: IsoDate;
+}
+
+/** MUT-1651: one currency of the Without receipt bucket. */
+export interface WithoutReceiptCurrency {
+  currency: string;
+  totalMinor: bigint;
+  count: number;
+  /** Largest first, uncategorised (`categoryId` null) last. */
+  categories: Array<{ categoryId: string | null; totalMinor: bigint; count: number }>;
 }
 
 /** MUT-1486: narrows the listed page only (never the counts, which stay the profile's totals): this supplier, the expense's own date between `from` and `to` inclusive. */

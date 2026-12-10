@@ -6157,3 +6157,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 
 ## Help drawer (MUT-1243)
 `src/content/guides/__tests__/{topics,guideSchema}.test.ts` (features, search folding, reviewedAt), `src/hosted/help/__tests__/HelpDrawer.test.tsx` (page head, guide round trip, Ask door, gap once, search), `scripts/__tests__/phone-guides.test.ts` (format 2, sha), server `context-pack.test.ts` (feature). QA specs `portal.help.*` written, not recorded.
+
+## Document-first money pages, server (MUT-1651, ADR-495)
+- `server/src/repositories/__tests__/store-contract-document-first.ts` (run by `store-memory-document-first.test.ts` and `store-prisma-document-first.test.ts`): Needs receipt has no start date and skips personal profiles, the month waive marks one month's rows and bumps versions, unwaive clears only marked live rows of the profile, the bucket sums per currency with the category order and range filter.
+- `server/src/__tests__/routes-document-first.test.ts` (waive-month, unwaive, bucket, validation, PROFILE_MISMATCH, submitter and accountant 403, desk aggregates), `routes-income-without-document.test.ts` (income bucket, paging, attach clears, To attach), `routes-documents-due.test.ts` (T22 and MUT-1314 now ATTACH), `routes-bills-business.test.ts` and `routes-bank-statement-confirm.test.ts` (no start date).
+- `server/src/auth/__tests__/accountant-store-guard.test.ts` (no row without a receipt reaches an accountant), `accountant-route-matrix.test.ts`, `server/src/books-check/__tests__/engine.test.ts` (R4 reads `needsReceiptIds`), `scripts/__tests__/analytics-taxonomy.test.ts` (2.86.0 events, sha pin).
+- Not covered: a closed-month waive (it takes the single mark's guard: none), Postgres `FOR UPDATE` contention.

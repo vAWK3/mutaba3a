@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.360.0-mut1631
+  version: 1.361.0-mut1651
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2737,6 +2737,17 @@ components:
               nullable: true
               minimum: 0
               description: "MUT-1197: the client’s live OPEN bills past their due date, as of the client’s own today (0 on a profile without bills). Null for an ended or locked row. Additive since 1.294.0-mut1197."
+            withoutReceipt:
+              type: array
+              nullable: true
+              items:
+                $ref: "#/components/schemas/WithoutBucketCurrency"
+              description: "MUT-1651 (D10): expenses the owner marked No receipt, per currency (never summed across currencies) with the category shares; no rows (ADR-258). Empty when none; null for an ended or locked row. Additive since 1.361.0-mut1651."
+            needsReceiptCount:
+              type: integer
+              nullable: true
+              minimum: 0
+              description: "MUT-1651 (D10): how many expenses the owner’s Needs receipt lists. Null for an ended or locked row. Additive since 1.361.0-mut1651."
             clientNumber:
               type: integer
               nullable: true
@@ -2818,6 +2829,8 @@ components:
             - receiptsSince
             - receiptsCantClaim
             - overdueBills
+            - withoutReceipt
+            - needsReceiptCount
             - viaPartnerLink
     LastFiledPeriod:
       type: object
@@ -2853,6 +2866,57 @@ components:
         - lastMonth
         - endDate
       description: "MUT-762: the latest VAT period you confirmed as filed (by period end); null when none, and for an ended or locked row."
+    WithoutBucketCurrency:
+      type: object
+      properties:
+        currency:
+          type: string
+          enum:
+            - ILS
+            - USD
+            - EUR
+            - JOD
+        totalMinor:
+          type: string
+          pattern: ^\d{1,18}$
+        total:
+          type: string
+          description: The same total as a canonical decimal amount.
+        count:
+          type: integer
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              categoryId:
+                type: string
+                nullable: true
+                format: uuid
+                description: "Null: uncategorised, listed last."
+              totalMinor:
+                type: string
+                pattern: ^\d{1,18}$
+                description: Minor units of the currency, as a decimal string.
+              count:
+                type: integer
+              share:
+                type: integer
+                minimum: 0
+                maximum: 100
+                description: Whole percent of the currency’s total, the way the portal’s category bars round it.
+            required:
+              - categoryId
+              - totalMinor
+              - count
+              - share
+          description: Largest first, uncategorised last. Empty for income.
+      required:
+        - currency
+        - totalMinor
+        - total
+        - count
+        - categories
     BusinessType:
       type: string
       nullable: true
@@ -9518,6 +9582,75 @@ components:
         - notes
         - version
         - statementMonth
+    WaiveNeedsReceiptMonthResponse:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: The expenses it marked, for the undo.
+      required:
+        - ids
+    WaiveNeedsReceiptMonthRequest:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+          description: The profile the request is on; 422 PROFILE_MISMATCH when it names another.
+        month:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+          description: "YYYY-MM, the month group as Needs receipt lists it: a statement’s month, else the month of the expense’s date."
+      required:
+        - month
+      additionalProperties: false
+    UnwaiveReceiptsResponse:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: The expenses that carried the mark and no longer do.
+      required:
+        - ids
+    UnwaiveReceiptsRequest:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 500
+      required:
+        - ids
+      additionalProperties: false
+    WithoutReceiptBucket:
+      type: object
+      properties:
+        currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/WithoutBucketCurrency"
+          description: Per currency, most rows first; never summed across currencies. Empty when nothing is marked. Identical on every page.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Expense"
+          description: The marked expenses, newest date first, then id. A page of them.
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - currencies
+        - items
+        - nextCursor
     VatPeriodNow:
       type: object
       properties:
@@ -9566,6 +9699,58 @@ components:
       required:
         - waived
       additionalProperties: false
+    WithoutDocumentBucket:
+      type: object
+      properties:
+        currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/WithoutBucketCurrency"
+          description: Per currency, most rows first; never summed across currencies. Empty when nothing is marked. Identical on every page.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WithoutDocumentItem"
+          description: Newest day first, then id. A page of them.
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - currencies
+        - items
+        - nextCursor
+    WithoutDocumentItem:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - received
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        amount:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The day the money was received.
+      required:
+        - kind
+        - id
+        - number
+        - customerId
+        - amount
+        - currency
+        - date
     BooksCheckRunResponse:
       type: object
       properties:
@@ -17343,6 +17528,12 @@ components:
           description: The Owed’s posting date or the Received’s date
         issuable:
           type: boolean
+        action:
+          type: string
+          enum:
+            - ISSUE
+            - ATTACH
+          description: "MUT-1651 (D9): ISSUE where the profile issues its documents here; ATTACH where it issues them in another system (the item is an invoice made there, still to attach: scan, photo, file, PDF or email). Attaching it clears the item. Additive since 1.361.0-mut1651."
         reason:
           $ref: "#/components/schemas/DueReason"
         appliesToDocumentId:
@@ -17363,6 +17554,7 @@ components:
         - currency
         - date
         - issuable
+        - action
         - reason
         - appliesToDocumentId
         - shareOf
@@ -41468,7 +41660,7 @@ paths:
       tags:
         - Expenses
       summary: Paid expenses that still need a receipt (MUT-1135, MUT-1448)
-      description: "Paid expenses with no receipt attached and not marked No receipt, grouped by month (newest first): those a statement’s Confirm made, those a bill payment posted (the bill’s own document never counts), and (since 1.330.0-mut1448) direct expenses entered since the switch date. Rejected expenses never list. Attaching a receipt (MUT-436 `target {kind:'expense'}`) or a receipt matched later takes a row off. Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter."
+      description: "Paid expenses with no receipt attached and not marked No receipt, grouped by month (newest first): those a statement’s Confirm made, those a bill payment posted (the bill’s own document never counts), and direct expenses (since 1.330.0-mut1448 those entered since a switch date; since 1.361.0-mut1651 every one, whenever it was entered). Business profiles only: a personal profile lists nothing. Rejected expenses never list. Attaching a receipt (MUT-436 `target {kind:'expense'}`) or a receipt matched later takes a row off. Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter."
       security:
         - session: []
         - deviceSession: []
@@ -41515,6 +41707,174 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NeedsReceiptPage"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expenses/needs-receipt/waive-month:
+    post:
+      tags:
+        - Expenses
+      summary: Mark every Needs receipt row of one month No receipt (MUT-1651)
+      description: "Marks every row Needs receipt lists under `month` `receiptWaived`, in one transaction, and answers their ids so the caller can undo it with POST /v1/expenses/needs-receipt/unwaive. One audit entry for the call, not one per row. The same guard as the single mark: it changes no money, so a closed month does not refuse it. Business profiles only: a personal profile answers no ids. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.361.0-mut1651."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WaiveNeedsReceiptMonthRequest"
+      responses:
+        "200":
+          description: The ids it marked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WaiveNeedsReceiptMonthResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expenses/needs-receipt/unwaive:
+    post:
+      tags:
+        - Expenses
+      summary: Clear No receipt on several expenses at once (MUT-1651)
+      description: "Clears `receiptWaived` on the live expenses of `ids` (1 to 500) that carry it: the undo of the month mark, and a single row’s Needs a receipt. An id that is not marked, not live or not this profile’s is left out of the answer. One audit entry for the call. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.361.0-mut1651."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnwaiveReceiptsRequest"
+      responses:
+        "200":
+          description: The ids it cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnwaiveReceiptsResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expenses/without-receipt:
+    get:
+      tags:
+        - Expenses
+      summary: "The Without receipt bucket: marked No receipt, by currency and category (MUT-1651)"
+      description: "Business expenses marked No receipt that still have no proof-of-payment receipt (rejected ones never count): per currency the total, the count and the category shares (largest first, uncategorised last), never summed across currencies (ADR-004), plus a page of the rows, newest date first. `from` and `to` bound the expense’s own date. A personal profile answers empty. Not offered to an accountant (ADR-258): the desk’s client row carries the totals. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.361.0-mut1651."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: The profile the request is on; 422 PROFILE_MISMATCH when it names another.
+          required: false
+          description: The profile the request is on; 422 PROFILE_MISMATCH when it names another.
+          name: profileId
+          in: query
+        - schema:
+            type: string
+            description: Only expenses dated on or after this day (YYYY-MM-DD, inclusive).
+          required: false
+          description: Only expenses dated on or after this day (YYYY-MM-DD, inclusive).
+          name: from
+          in: query
+        - schema:
+            type: string
+            description: Only expenses dated on or before this day (YYYY-MM-DD, inclusive).
+          required: false
+          description: Only expenses dated on or before this day (YYYY-MM-DD, inclusive).
+          name: to
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+            maxLength: 512
+          required: false
+          name: cursor
+          in: query
+      responses:
+        "200":
+          description: The bucket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithoutReceiptBucket"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -41622,6 +41982,88 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income/without-document:
+    get:
+      tags:
+        - Issuing
+      summary: "The Without document bucket: income marked not for invoice (MUT-1651)"
+      description: Money received marked not for invoice that has no issued document and no invoice from another system attached, per currency (total and count, never summed across currencies), plus a page of the rows, newest day first. `from` and `to` bound the day received. Attaching an outside invoice (MUT-647) takes a row off. 404 unless invoicing is on. Since 1.361.0-mut1651.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: The profile the request is on; 422 PROFILE_MISMATCH when it names another.
+          required: false
+          description: The profile the request is on; 422 PROFILE_MISMATCH when it names another.
+          name: profileId
+          in: query
+        - schema:
+            type: string
+            description: Only money received on or after this day (YYYY-MM-DD, inclusive).
+          required: false
+          description: Only money received on or after this day (YYYY-MM-DD, inclusive).
+          name: from
+          in: query
+        - schema:
+            type: string
+            description: Only money received on or before this day (YYYY-MM-DD, inclusive).
+          required: false
+          description: Only money received on or before this day (YYYY-MM-DD, inclusive).
+          name: to
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+            maxLength: 512
+          required: false
+          name: cursor
+          in: query
+      responses:
+        "200":
+          description: The bucket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithoutDocumentBucket"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:

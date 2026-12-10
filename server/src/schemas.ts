@@ -1,4 +1,5 @@
 import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
+import { WithoutBucketCurrencySchema } from './routes/without-bucket.js';
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
 import { PLAN_NAMES } from './billing/plans.js';
 import { OPT_OUT_MAILS } from './email/unsubscribe.js';
@@ -1907,6 +1908,8 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   receiptsSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: live expenses with a ready receipt dated after the end of `lastFiled` (from the start when none). Null for an ended or locked row.' }),
   receiptsCantClaim: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row.' }),
   overdueBills: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-1197: the client’s live OPEN bills past their due date, as of the client’s own today (0 on a profile without bills). Null for an ended or locked row. Additive since 1.294.0-mut1197.' }),
+  withoutReceipt: z.array(WithoutBucketCurrencySchema).nullable().openapi({ description: 'MUT-1651 (D10): expenses the owner marked No receipt, per currency (never summed across currencies) with the category shares; no rows (ADR-258). Empty when none; null for an ended or locked row. Additive since 1.361.0-mut1651.' }),
+  needsReceiptCount: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-1651 (D10): how many expenses the owner’s Needs receipt lists. Null for an ended or locked row. Additive since 1.361.0-mut1651.' }),
   clientNumber: z.number().int().nullable().optional().openapi({ description: 'MUT-1407: your number for this client (PUT /v1/clients/{profileId}/record); only you see it. Present only while CLIENT_IDENTITY is on, and for a readable row.' }),
   notes: z.string().nullable().optional().openapi({ description: 'MUT-1407: your private notes on this client. Same presence as clientNumber.' }),
   numberOutOfRange: z.boolean().optional().openapi({ description: 'MUT-1407: your number lies outside the range of the client’s current category (its business type changed, or you changed the ranges); the number stays until you save another.' }),
@@ -7758,6 +7761,7 @@ export const DueItemSchema = z
     currency: CurrencySchema,
     date: IsoDateSchema.openapi({ description: 'The Owed’s posting date or the Received’s date' }),
     issuable: z.boolean(),
+    action: z.enum(['ISSUE', 'ATTACH']).openapi({ description: 'MUT-1651 (D9): ISSUE where the profile issues its documents here; ATTACH where it issues them in another system (the item is an invoice made there, still to attach: scan, photo, file, PDF or email). Attaching it clears the item. Additive since 1.361.0-mut1651.' }),
     reason: DueReasonSchema.nullable(),
     appliesToDocumentId: uuid.nullable().openapi({ description: 'A receipt: the tax invoice it pays' }),
     shareOf: uuid.nullable().openapi({ description: 'MUT-85 (ADR-372): one transfer that paid several Owed entries is due one document per entry; this is the Owed whose share of the Received the item is (null otherwise). A Received may then have several items. Since 1.234.0-mut85.' }),

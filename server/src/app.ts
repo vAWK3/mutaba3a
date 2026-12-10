@@ -211,6 +211,7 @@ import { INCOME_INVOICE_READ_JOB_PATH, incomeInvoiceRoutes } from './routes/inco
 import { invoiceCopiesRoutes } from './routes/invoice-copies.js';
 import { invoiceCopiesUpkeep, type InvoiceCopiesDeps } from './email/inbound/invoice-copies.js';
 import { needsReceiptRoutes } from './routes/needs-receipt.js';
+import { incomeWithoutDocumentRoutes } from './routes/income-without-document.js';
 import { BOOKS_CHECK_ENDPOINTS, booksCheckRoutes } from './routes/books-check.js';
 import { REVIEW_ENDPOINTS } from './routes/review.js';
 import { REVIEW_ACTION_ENDPOINTS, reviewActionRoutes } from './routes/review-actions.js';
@@ -351,8 +352,6 @@ export interface AppDependencies {
   planCheckout?: boolean;
   /** MUT-731 (Basel Q7): SOLO_TRIAL_OFFER_SINCE; accounts created from it are offered the one-time Solo trial. Absent = off. */
   soloTrialOfferSince?: Date | null;
-  /** MUT-1448 (ADR-480): NEEDS_RECEIPT_SINCE; direct expenses entered from it list on Needs receipt. Absent = none do. */
-  needsReceiptSince?: Date | null;
   /** MUT-1013 (epic MUT-1006, RECEIPT_AI): AI receipt reading runs here. Absent = off. */
   receiptAi?: boolean;
   /**
@@ -755,7 +754,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.360.0-mut1631';
+export const API_VERSION = '1.361.0-mut1651';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1170,7 +1169,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   };
   // MUT-1135, MUT-1448 (ADR-480): Needs receipt, on whatever BANK_STATEMENTS says, before the expenses routes so
   // `needs-receipt` is never read as an expense id.
-  app.route('/', needsReceiptRoutes(store, { directSince: deps.needsReceiptSince ?? null }));
+  app.route('/', needsReceiptRoutes(store));
+  // MUT-1651 (ADR-495): Income's Without document bucket, before the income routes so `without-document` is never read as an income id.
+  app.route('/', incomeWithoutDocumentRoutes(store));
   // MUT-1060: the books check's report, always in the contract; the dark-launch table answers 404 while BOOKS_CHECK is off.
   // FX rates are read and cached on the store beneath the guard.
   app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger, scanning: scanOn, clientIdentity: Boolean(deps.clientIdentity), paidWithSince: deps.booksCheck?.paidWithSince ?? null }));

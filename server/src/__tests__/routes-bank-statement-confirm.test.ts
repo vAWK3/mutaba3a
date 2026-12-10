@@ -235,10 +235,12 @@ describe('needs receipt (MUT-1135 AC7)', () => {
     expect(((await read(await needsReceipt(h, on))) as Loose).needsInvoice).toEqual([expect.objectContaining({ notes: 'Refund from store' })]);
   });
 
-  it('a hand-entered expense is never listed', async () => {
+  it('MUT-1651 (ADR-495, D3): a hand-entered expense on a business profile is listed too, under the month of its date', async () => {
     const { h, on } = await opened();
     expect((await h.app.request('/v1/expenses', json({ amount: '4.50', currency: 'USD', occurredOn: '2026-11-03', title: 'Mine' }, { ...on, ...idem() }))).status).toBe(201);
-    expect(((await read(await needsReceipt(h, on))) as Loose).groups).toEqual([]);
+    const groups = ((await read(await needsReceipt(h, on))) as Loose).groups;
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ statementMonth: '2026-11', items: [expect.objectContaining({ title: 'Mine' })] });
   });
 });
 

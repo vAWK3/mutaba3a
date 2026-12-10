@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../errors.js';
 import { MemoryLedgerStore } from '../../repositories/memory.js';
 import type { AppEnv } from '../middleware.js';
-import { ACCOUNTANT_EXTRA_READS, PROFILE_FEED_READS, STORE_ACCESS, accountantStoreGuard, requestScopedStore, shareLinkStoreGuard, unguarded, type MethodAccess } from '../store-guard.js';
+import { ACCOUNTANT_EXTRA_READS, ACCOUNTANT_REFUSED_READS, PROFILE_FEED_READS, STORE_ACCESS, accountantStoreGuard, requestScopedStore, shareLinkStoreGuard, unguarded, type MethodAccess } from '../store-guard.js';
 import { accountantMayRead, accountantScopes } from '../writability.js';
 
 /**
@@ -37,7 +37,7 @@ describe('accountantStoreGuard (MUT-559 D2)', () => {
     const guard = accountantStoreGuard();
     for (const [repo, methods] of Object.entries(STORE_ACCESS)) {
       for (const [method, access] of Object.entries(methods as Record<string, MethodAccess>)) {
-        if (isRead(access) || ACCOUNTANT_EXTRA_READS.has(`${repo}.${method}`)) {
+        if ((isRead(access) || ACCOUNTANT_EXTRA_READS.has(`${repo}.${method}`)) && !ACCOUNTANT_REFUSED_READS.has(`${repo}.${method}`)) {
           expect(() => guard.assertCanCall(repo, method), `${repo}.${method}`).not.toThrow();
         } else {
           let thrown: unknown;
@@ -67,6 +67,22 @@ describe('accountantStoreGuard (MUT-559 D2)', () => {
     // The accountant's own client-book reads run on the base store, never under a profile guard.
     for (const method of ['listForAccountant', 'dismiss']) expect(() => accountantStoreGuard().assertCanCall('accountantGrants', method)).toThrow(ApiError);
     expect(() => accountantStoreGuard().assertCanCall('entries', 'clientActivity')).toThrow(ApiError);
+  });
+
+  it('MUT-1651 (ADR-258, D10): no expense row without a receipt reaches an accountant: the bucket’s rows are refused, its totals and the Needs receipt count pass, marking is a write', () => {
+    const guard = accountantStoreGuard();
+    expect([...ACCOUNTANT_REFUSED_READS]).toEqual(['expenses.withoutReceiptItems']);
+    let thrown: unknown;
+    try {
+      guard.assertCanCall('expenses', 'withoutReceiptItems');
+    } catch (err) {
+      thrown = err;
+    }
+    expect(thrown).toBeInstanceOf(ApiError);
+    expect((thrown as ApiError).code).toBe('READ_ONLY_PROFILE');
+    // Aggregates: totals per currency and category, and a count. No row comes back from either.
+    for (const method of ['withoutReceiptSummaries', 'needsReceiptTotals', 'needsReceiptIds']) expect(() => guard.assertCanCall('expenses', method), method).not.toThrow();
+    for (const method of ['waiveNeedsReceiptMonth', 'unwaiveReceipts', 'setReceiptWaived']) expect(() => guard.assertCanCall('expenses', method), method).toThrow(ApiError);
   });
 
   it('throws on an unclassified method rather than guess', () => {

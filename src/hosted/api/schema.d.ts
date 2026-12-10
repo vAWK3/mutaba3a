@@ -13025,7 +13025,7 @@ export interface paths {
         };
         /**
          * Paid expenses that still need a receipt (MUT-1135, MUT-1448)
-         * @description Paid expenses with no receipt attached and not marked No receipt, grouped by month (newest first): those a statement’s Confirm made, those a bill payment posted (the bill’s own document never counts), and (since 1.330.0-mut1448) direct expenses entered since the switch date. Rejected expenses never list. Attaching a receipt (MUT-436 `target {kind:'expense'}`) or a receipt matched later takes a row off. Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         * @description Paid expenses with no receipt attached and not marked No receipt, grouped by month (newest first): those a statement’s Confirm made, those a bill payment posted (the bill’s own document never counts), and direct expenses (since 1.330.0-mut1448 those entered since a switch date; since 1.361.0-mut1651 every one, whenever it was entered). Business profiles only: a personal profile lists nothing. Rejected expenses never list. Attaching a receipt (MUT-436 `target {kind:'expense'}`) or a receipt matched later takes a row off. Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
          */
         get: {
             parameters: {
@@ -13052,6 +13052,248 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["NeedsReceiptPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expenses/needs-receipt/waive-month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark every Needs receipt row of one month No receipt (MUT-1651)
+         * @description Marks every row Needs receipt lists under `month` `receiptWaived`, in one transaction, and answers their ids so the caller can undo it with POST /v1/expenses/needs-receipt/unwaive. One audit entry for the call, not one per row. The same guard as the single mark: it changes no money, so a closed month does not refuse it. Business profiles only: a personal profile answers no ids. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.361.0-mut1651.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WaiveNeedsReceiptMonthRequest"];
+                };
+            };
+            responses: {
+                /** @description The ids it marked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WaiveNeedsReceiptMonthResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expenses/needs-receipt/unwaive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear No receipt on several expenses at once (MUT-1651)
+         * @description Clears `receiptWaived` on the live expenses of `ids` (1 to 500) that carry it: the undo of the month mark, and a single row’s Needs a receipt. An id that is not marked, not live or not this profile’s is left out of the answer. One audit entry for the call. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.361.0-mut1651.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnwaiveReceiptsRequest"];
+                };
+            };
+            responses: {
+                /** @description The ids it cleared */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnwaiveReceiptsResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expenses/without-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Without receipt bucket: marked No receipt, by currency and category (MUT-1651)
+         * @description Business expenses marked No receipt that still have no proof-of-payment receipt (rejected ones never count): per currency the total, the count and the category shares (largest first, uncategorised last), never summed across currencies (ADR-004), plus a page of the rows, newest date first. `from` and `to` bound the expense’s own date. A personal profile answers empty. Not offered to an accountant (ADR-258): the desk’s client row carries the totals. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.361.0-mut1651.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The profile the request is on; 422 PROFILE_MISMATCH when it names another. */
+                    profileId?: string;
+                    /** @description Only expenses dated on or after this day (YYYY-MM-DD, inclusive). */
+                    from?: string;
+                    /** @description Only expenses dated on or before this day (YYYY-MM-DD, inclusive). */
+                    to?: string;
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The bucket */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WithoutReceiptBucket"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -13259,6 +13501,99 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/income/without-document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Without document bucket: income marked not for invoice (MUT-1651)
+         * @description Money received marked not for invoice that has no issued document and no invoice from another system attached, per currency (total and count, never summed across currencies), plus a page of the rows, newest day first. `from` and `to` bound the day received. Attaching an outside invoice (MUT-647) takes a row off. 404 unless invoicing is on. Since 1.361.0-mut1651.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The profile the request is on; 422 PROFILE_MISMATCH when it names another. */
+                    profileId?: string;
+                    /** @description Only money received on or after this day (YYYY-MM-DD, inclusive). */
+                    from?: string;
+                    /** @description Only money received on or before this day (YYYY-MM-DD, inclusive). */
+                    to?: string;
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The bucket */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WithoutDocumentBucket"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -54124,6 +54459,10 @@ export interface components {
             receiptsCantClaim: number | null;
             /** @description MUT-1197: the client’s live OPEN bills past their due date, as of the client’s own today (0 on a profile without bills). Null for an ended or locked row. Additive since 1.294.0-mut1197. */
             overdueBills: number | null;
+            /** @description MUT-1651 (D10): expenses the owner marked No receipt, per currency (never summed across currencies) with the category shares; no rows (ADR-258). Empty when none; null for an ended or locked row. Additive since 1.361.0-mut1651. */
+            withoutReceipt: components["schemas"]["WithoutBucketCurrency"][] | null;
+            /** @description MUT-1651 (D10): how many expenses the owner’s Needs receipt lists. Null for an ended or locked row. Additive since 1.361.0-mut1651. */
+            needsReceiptCount: number | null;
             /** @description MUT-1407: your number for this client (PUT /v1/clients/{profileId}/record); only you see it. Present only while CLIENT_IDENTITY is on, and for a readable row. */
             clientNumber?: number | null;
             /** @description MUT-1407: your private notes on this client. Same presence as clientNumber. */
@@ -54164,6 +54503,27 @@ export interface components {
             /** @example 2026-10-31 */
             endDate: string;
         } | null;
+        WithoutBucketCurrency: {
+            /** @enum {string} */
+            currency: "ILS" | "USD" | "EUR" | "JOD";
+            totalMinor: string;
+            /** @description The same total as a canonical decimal amount. */
+            total: string;
+            count: number;
+            /** @description Largest first, uncategorised last. Empty for income. */
+            categories: {
+                /**
+                 * Format: uuid
+                 * @description Null: uncategorised, listed last.
+                 */
+                categoryId: string | null;
+                /** @description Minor units of the currency, as a decimal string. */
+                totalMinor: string;
+                count: number;
+                /** @description Whole percent of the currency’s total, the way the portal’s category bars round it. */
+                share: number;
+            }[];
+        };
         /** @enum {string|null} */
         BusinessType: "LICENSED" | "EXEMPT" | "COMPANY" | "PARTNERSHIP" | "NONPROFIT" | null;
         /** @enum {string} */
@@ -56737,6 +57097,33 @@ export interface components {
             version: number;
             statementMonth: string;
         };
+        WaiveNeedsReceiptMonthResponse: {
+            /** @description The expenses it marked, for the undo. */
+            ids: string[];
+        };
+        WaiveNeedsReceiptMonthRequest: {
+            /**
+             * Format: uuid
+             * @description The profile the request is on; 422 PROFILE_MISMATCH when it names another.
+             */
+            profileId?: string;
+            /** @description YYYY-MM, the month group as Needs receipt lists it: a statement’s month, else the month of the expense’s date. */
+            month: string;
+        };
+        UnwaiveReceiptsResponse: {
+            /** @description The expenses that carried the mark and no longer do. */
+            ids: string[];
+        };
+        UnwaiveReceiptsRequest: {
+            ids: string[];
+        };
+        WithoutReceiptBucket: {
+            /** @description Per currency, most rows first; never summed across currencies. Empty when nothing is marked. Identical on every page. */
+            currencies: components["schemas"]["WithoutBucketCurrency"][];
+            /** @description The marked expenses, newest date first, then id. A page of them. */
+            items: components["schemas"]["Expense"][];
+            nextCursor: string | null;
+        };
         VatPeriodNow: {
             period: {
                 periodKey: string;
@@ -56754,6 +57141,26 @@ export interface components {
         };
         ReceiptWaivedRequest: {
             waived: boolean;
+        };
+        WithoutDocumentBucket: {
+            /** @description Per currency, most rows first; never summed across currencies. Empty when nothing is marked. Identical on every page. */
+            currencies: components["schemas"]["WithoutBucketCurrency"][];
+            /** @description Newest day first, then id. A page of them. */
+            items: components["schemas"]["WithoutDocumentItem"][];
+            nextCursor: string | null;
+        };
+        WithoutDocumentItem: {
+            /** @enum {string} */
+            kind: "received";
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: uuid */
+            customerId: string | null;
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** @description The day the money was received. */
+            date: string;
         };
         BooksCheckRunResponse: {
             run: components["schemas"]["BooksCheckRun"];
@@ -59917,6 +60324,11 @@ export interface components {
             /** @description The Owed’s posting date or the Received’s date */
             date: string;
             issuable: boolean;
+            /**
+             * @description MUT-1651 (D9): ISSUE where the profile issues its documents here; ATTACH where it issues them in another system (the item is an invoice made there, still to attach: scan, photo, file, PDF or email). Attaching it clears the item. Additive since 1.361.0-mut1651.
+             * @enum {string}
+             */
+            action: "ISSUE" | "ATTACH";
             reason: components["schemas"]["DueReason"];
             /**
              * Format: uuid
