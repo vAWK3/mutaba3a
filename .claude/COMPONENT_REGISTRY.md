@@ -2950,3 +2950,5 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ### Business details: transfer (MUT-1578)
 `Unfold` (height + opacity in place, inert closed, reduced motion = cross-fade); `InfoToggleHint` (an (i) button beside a switch row and its one `role="note"` line; MUT-1577 reuses it); `ElsewhereSwitchRow` (the issues-elsewhere switch with its (i), three places); `TransferDetailsFields` (bank list + Other bank, branch, account, holder, "+ IBAN"; checks as the server via `server/src/banking`; `fixedBank` + `tail` for a saved account; MUT-1580's issue drawer reuses it); `TransferQuestion` (Yes/No, fields under Yes) with `useTransferDraft`; `TransferGroup` (Business details › Bank transfer). Pure: `data/transferRules.ts`, `lib/banking/legacyBankText.ts`.
+
+- **SendDocumentDrawer** (MUT-1411, `src/hosted/components/SendDocumentDrawer.tsx`): send an issued document to a customer's email with the consent box and `saveToCustomer`; the iPhone and Android sheet is MUT-1439. Props: profile, document, customerEmail, online, onClose, onSent.

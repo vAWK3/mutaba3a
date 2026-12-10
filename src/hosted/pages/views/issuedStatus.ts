@@ -18,6 +18,8 @@ export interface DeliveryFact {
   state: 'SENT' | 'SHARED' | 'NOT_SENT';
   at: string | null;
   to: string | null;
+  /** MUT-1435: what the mail provider says of the latest send; BOUNCED reads "Bounced", DELIVERED "Delivered". */
+  emailState: IssuedDocument['delivery']['emailState'];
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -48,7 +50,7 @@ export function statusOf(doc: Pick<IssuedDocument, 'docType' | 'settlement' | 'o
  * person may issue), else no row (a phone share is the only way out, so "not sent" would mislead).
  */
 export function deliveryOf(doc: Pick<IssuedDocument, 'delivery'>, canSend: boolean): DeliveryFact | null {
-  const { state, at, to } = doc.delivery;
-  if (state === 'NOT_SENT') return canSend ? { state, at: null, to: null } : null;
-  return { state, at, to };
+  const { state, at, to, emailState } = doc.delivery;
+  if (state === 'NOT_SENT') return emailState === 'BOUNCED' ? { state, at: null, to: null, emailState } : canSend ? { state, at: null, to: null, emailState } : null;
+  return { state, at, to, emailState };
 }

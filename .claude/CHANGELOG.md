@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Send an issued document by email, and the customer's Details card, portal (MUT-1411, flag DOCUMENT_SEND)
+**Why:** the issued document's Send slot (MUT-1584) now works, and the customer page shows who the customer is.
+- `SendDocumentDrawer`: To (prefilled from the customer, LTR), the consent box only while no consent is on record for that address (`GET /v1/issuing/document-consents`), then `POST /v1/issued-documents/{id}/send` with one Idempotency-Key per attempt. A customer with no email is asked for it and it is saved (`saveToCustomer`). Failures: 409 consent (box shown), 502 "Not sent. Try again.", 429 too many; offline disables Send. Telemetry `document_sent { channel }` (contract 2.67.0).
+- The issued page's main button and Actions menu wire `send` and `send_again` (only with `document_actions` and `document_send`, for who may issue); the Delivery row reads Sent, Delivered or Bounced (`delivery.emailState`), and "Not sent" shows while MTB3A can send.
+- `ClientBusinessDetails` is the Details card: name, VAT file or company number (Basel's one label), email ("No email yet"), phone, address, edited in place. Hebrew says לקוח.
+- `serverErrorCodes.ts` gains DIGITAL_CONSENT_REQUIRED and SEND_FAILED. QA features `document-send-email`, `document-send-ask-email`, `document-send-consent`, `customer-details-card` (manual until the epic's QA round). Arabic and Hebrew strings are drafts for the copy pass.
+- Files: src/hosted/components/{SendDocumentDrawer,ClientBusinessDetails}.tsx, pages/views/{IssuedDocuments.tsx,issuedStatus.ts}, data/issuedQueries.ts, api/client.ts, analytics/documentSent.ts, i18n, docs/analytics/events.json.
+
 ## 2026-12-10 — Send an issued document to a customer by email, server (MUT-1435, flag DOCUMENT_SEND)
 **Why:** a business owner sends an issued document to the customer in one call, recorded on the document and covered by the customer's digital-document consent (MUT-1184).
 - `POST /v1/issued-documents/{id}/send` `{ channel: EMAIL, to, consent?, saveToCustomer? }` (Idempotency-Key, owners and bookkeepers who may issue, 60 an hour per profile): records the SEND copy, mails `issued-document` (the document's language, reply-to the issuer, subject = type + number + business, no amount, a 30-day signed link, no attachment). No consent: 409 `DIGITAL_CONSENT_REQUIRED`, nothing recorded or sent. Mail failure: copy kept as FAILED, 502 `SEND_FAILED`, the same key resends (and never sends twice once it went out). Metered `DOCUMENT_SENT_EMAIL`, no cap.

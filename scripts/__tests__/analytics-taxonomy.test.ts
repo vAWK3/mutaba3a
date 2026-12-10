@@ -158,6 +158,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.65.0': '9b179ef6dcbe0cc32d9a39acbe4e5e04029c4f373b8603aa7a1ebb94e0f44157',
   // MUT-1578 (epic MUT-1404, plan mut-1580-1578): issues_elsewhere_info_opened, business_details_answered, payment_account_print_mark_moved (portal, ios, android).
   '2.66.0': '47835150a1020ef9e3dcaabee6fbfea29101a4b9acf5fcdd47092993e135b8fc',
+  // MUT-1411 (epic MUT-1400): document_sent (portal, ios, android): channel.
+  '2.67.0': '2bf272441423b5ab2ea2dd9388b7494304177ae63b34ced815712a66846f51d2',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -353,6 +355,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       invoice_inbox_opened: ['ios', 'android'],
       issue_document_started: ['ios', 'android'],
       issued_document_action: ['portal', 'ios', 'android'],
+      // MUT-1411 (contract 2.67.0): an issued document sent to a customer.
+      document_sent: ['portal', 'ios', 'android'],
       // MUT-1489 (contract 2.65.0): To review.
       review_opened: ['portal', 'ios', 'android'],
       review_item_opened: ['portal', 'ios', 'android'],

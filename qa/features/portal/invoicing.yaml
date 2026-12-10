@@ -570,6 +570,65 @@ features:
       - The drawer opens with what is owed in the amount; saving closes it and the status line reads Partly paid, then Paid
       - A toast names the receipt with Show, which opens it
       - The payment request gets the invoice-receipt that refers to it
+  - id: document-send-email
+    title: Send an issued document to the customer's email in one action; the document shows it sent and then delivered (MUT-1411, MUT-1435)
+    tier: secondary
+    tickets: [MUT-1411]
+    # Behind DOCUMENT_ACTIONS and DOCUMENT_SEND. The spec is owed until the epic's QA round (the sprint of 2026-12-09 builds first).
+    manual: true
+    paths:
+      - src/hosted/components/SendDocumentDrawer.tsx
+      - src/hosted/analytics/documentSent.ts
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - With document_actions and document_send on, open an unpaid tax invoice for a customer that has an email and a consent on record
+      - Click Send, then Send in the drawer
+    expect:
+      - The drawer opens with To prefilled and no consent box; Send closes it with a toast naming the address
+      - The Delivery row reads Sent, then Delivered once the mail provider says so, and Actions holds Send again
+  - id: document-send-ask-email
+    title: A customer with no email is asked for it when sending, and it is saved on the customer (MUT-1411)
+    tier: secondary
+    tickets: [MUT-1411]
+    manual: true
+    paths:
+      - src/hosted/components/SendDocumentDrawer.tsx
+    steps:
+      - Open an unpaid tax invoice for a customer with no email and click Send
+      - Type an address, tick the consent box and click Send
+      - Open the customer's page, Details
+    expect:
+      - Send stays disabled until the address is valid
+      - The customer's Details now show that email
+  - id: document-send-consent
+    title: The consent box shows only while no consent is on record for the address, and a refusal or a failure says so (MUT-1411, MUT-1184)
+    tier: secondary
+    tickets: [MUT-1411]
+    manual: true
+    paths:
+      - src/hosted/components/SendDocumentDrawer.tsx
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Open the Send drawer for an address with no consent and leave the box unticked
+      - Tick it and send, then send again to the same address from another document
+    expect:
+      - Send is disabled until the box is ticked
+      - The second send shows no consent box
+      - A failed send shows "Not sent. Try again." and Send again sends once
+  - id: customer-details-card
+    title: The customer's Details card shows name, number, email, phone and address and edits them in place (MUT-1411)
+    tier: secondary
+    tickets: [MUT-1411]
+    manual: true
+    paths:
+      - src/hosted/components/ClientBusinessDetails.tsx
+      - src/hosted/data/customerQueries.ts
+    steps:
+      - Open a customer's page, Details, for one with no email
+      - Click Add details, enter an email and a phone, and save
+    expect:
+      - The card reads "No email yet" before, and the email and phone after
+      - The number's label reads "VAT file or company number"
   - id: settings-elsewhere-info
     title: The (i) beside «I issue my invoices in another program» in Invoices settings opens one line and closes it (MUT-1578)
     tier: secondary
