@@ -2354,6 +2354,8 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     liveExternal: async (organizationId, entryKind, entryIds) =>
       entryIds.length === 0 ? [] : (await this.prisma.externalInvoice.findMany({ where: { organizationId, entryKind, entryId: { in: [...entryIds] }, removedAt: null } })).map(toExternal),
+    listExternalBetween: async (organizationId, from, to, limit) =>
+      (await this.prisma.externalInvoice.findMany({ where: { organizationId, removedAt: null, documentDate: { gte: from, lte: to } }, orderBy: [{ documentDate: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toExternal),
     getExternal: async (organizationId, id) => {
       const row = await this.prisma.externalInvoice.findFirst({ where: { id, organizationId } });
       return row ? toExternal(row) : null;

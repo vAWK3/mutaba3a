@@ -20,6 +20,7 @@ import { PAYROLL_FEATURE } from '../employees/employeeRules';
 import { useEmployees } from '../../data/payrollQueries';
 import { useMe } from '../../session/me';
 import { useBooksCheckAccess } from '../../data/booksCheckQueries';
+import { ClientDocumentsGallery } from './ClientDocumentsGallery';
 import { ClientInvoices } from './ClientInvoices';
 import { ClientPayables } from './ClientPayables';
 import { ClientReceiptPane } from './ClientReceiptPane';
@@ -145,6 +146,11 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
     setTarget(DESK_PAGE);
     setSearch({ ...withoutPeriod(search), ...periodSearch(next) });
   };
+  const gallery = search.layout === 'gallery';
+  const setLayout = (layout: 'table' | 'gallery') => {
+    void trackPortal('client_documents_opened', { layout });
+    update({ layout: layout === 'gallery' ? 'gallery' : undefined, entry: undefined, doc: undefined });
+  };
   const openRow = (row: EntryRow) => row.receiptRef && update({ entry: row.receiptRef });
 
   return (
@@ -175,7 +181,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
       <div className="hp-client-book-body">
         <aside className="hp-client-book-side" aria-label={t('hosted.clientBooks.filters.label')}>
           <PeriodFilter period={period} current={current} onChange={setPeriod} />
-          <TypeFilter search={search} onChange={(patch) => update({ ...patch, entry: undefined })} />
+          {!gallery && <TypeFilter search={search} onChange={(patch) => update({ ...patch, entry: undefined })} />}
           <section className="hp-client-book-totals" aria-label={t('hosted.clientBooks.totals.label', { period: periodLabel(period.from, period.to, language) })}>
             {totals.isPending ? (
               <Skeleton rows={2} />
@@ -214,6 +220,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
               options={(['entries', ...(hasInvoices ? (['invoices'] as const) : []), ...(hasPayroll ? (['payroll'] as const) : [])] as const).map((value) => ({ value, label: t(`hosted.clientBooks.views.${value}`) }))}
             />
           )}
+          {!showPayroll && !showInvoices && !gallery && <LayoutControl gallery={false} onChange={setLayout} />}
           {showPayroll ? (
             <ClientPayroll
               profileId={profileId}
@@ -225,6 +232,20 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
             />
           ) : showInvoices ? (
             <ClientInvoices profileId={profileId} period={period} openId={search.invoice} onOpen={(invoice) => update({ invoice })} />
+          ) : gallery ? (
+            <>
+              <LayoutControl gallery onChange={setLayout} />
+              <ClientDocumentsGallery
+                key={`${period.from}…${period.to}`}
+                profileId={profileId}
+                period={period}
+                kind={search.kind}
+                openKey={search.doc}
+                onKind={(kind) => update({ kind, doc: undefined })}
+                onOpen={(doc) => update({ doc })}
+                onGone={onGone}
+              />
+            </>
           ) : entries.isError && !goneError ? (
             <Unreachable onRetry={() => void entries.refetch()} />
           ) : entries.isPending ? (
@@ -252,6 +273,19 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
       </div>
       {search.entry && <ClientReceiptPane profileId={profileId} expenseId={search.entry} onClose={() => update({ entry: undefined })} onGone={onGone} />}
     </div>
+  );
+}
+
+/** MUT-1451: Entries as the table (default) or the gallery of the client's documents. */
+function LayoutControl({ gallery, onChange }: { gallery: boolean; onChange: (layout: 'table' | 'gallery') => void }) {
+  const { t } = useLanguage();
+  return (
+    <SegmentedControl<'table' | 'gallery'>
+      ariaLabel={t('hosted.clientBooks.gallery.layout.label')}
+      value={gallery ? 'gallery' : 'table'}
+      onChange={onChange}
+      options={(['table', 'gallery'] as const).map((value) => ({ value, label: t(`hosted.clientBooks.gallery.layout.${value}`) }))}
+    />
   );
 }
 
