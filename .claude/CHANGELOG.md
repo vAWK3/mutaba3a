@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Business customers on the portal, multi-recipient Send drawer, send after issuing (MUT-1582, epic MUT-1400, contract 2.83.0)
+**Why:** the portal could only add a person as a customer and send a document to one address. A business needs its own details and a contact, and a send often goes to several people.
+- `CustomerForm`, `ClientBusinessDetails`, `customerFormValues.ts`: customer is a person or a business (business: number, contact person); used by `AddClientDrawer`, `ClientPicker` and `ClientDetailPage`.
+- `SendDocumentDrawer`: up to five addresses; contact line from the customer; opens by itself after issuing when the profile offers to email after issuing (`InvoicingSteps`, `IssuedDocuments`).
+- Events (contract 2.83.0): `document_sent` gains `recipients`; new `customer_saved`, `send_after_issue_opened`, `send_after_issue_closed` (`analytics/customerSaved.ts`, `documentSent.ts`, `docs/analytics/events.json`).
+- `serverErrorCodes.ts`: `SMS_NOT_CONFIGURED` added to the portal's copy of the server's error codes.
+- Tests: `documentSent.test.ts` (recipients), `serverErrorCodes.test.ts`, `ClientBusinessDetails`, `ClientPicker`, `SendDocumentDrawer`, `InvoicingSteps`, `AddClientDrawer`, `IssuedDocumentPage`, analytics taxonomy.
+- QA: `qa/features/portal/invoicing.yaml` updated; not recorded (builder sprint, QA after merge).
+- ar/he strings are drafts for the copy pass.
 ## 2026-12-10 — Portal Settings: one list behind the You island, language first (MUT-1577, epic MUT-1404, contract 2.80.0)
 **Why:** a watched user could not find how to leave Arabic (3 clicks, behind the word "App"). Basel picked A (2026-12-09). The ADR (next free number, overriding MUT-682 D2) is written with MUT-1626.
 - Routes: `/p/:id/settings[/<group>]` and `/settings[/<group>]` (`SETTINGS_GROUPS`, `settingsPath`, `legacyYouRedirect`, `isSettingsPath` in `youRoutes.ts`); every old `/you/<part>` path replaces to its group with the search kept; `youPath` now returns Settings addresses. The island opens Settings (name Settings) and the chip stays hidden there.
