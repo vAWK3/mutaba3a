@@ -7351,6 +7351,8 @@ export const ExternalInvoiceListQuerySchema = z.object({
     .openapi({ description: 'Comma-separated entry ids (at most 100): the page of Owed or Received on screen' })
     .transform((v) => (v ?? '').split(',').map((id) => id.trim()).filter(Boolean))
     .pipe(z.array(z.string().uuid()).max(100)),
+  from: IsoDateSchema.optional().openapi({ description: 'MUT-1451: with `to` and no entry ids, every live invoice whose document date is in the range (the client book gallery); newest first, at most 500. Since 1.359.0-mut1451.' }),
+  to: IsoDateSchema.optional().openapi({ description: 'MUT-1451: see `from`.' }),
 });
 export const AttachExternalInvoiceQuerySchema = z.object({
   entryKind: ExternalEntryKindSchema,

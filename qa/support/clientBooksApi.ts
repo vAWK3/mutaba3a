@@ -62,6 +62,22 @@ export interface StubInvoice {
   line: string;
 }
 
+/** MUT-1451: a library receipt as GET /v1/receipts lists it (`undated` = no invoice date; `thumb` = a server-made preview exists). */
+export interface StubDocReceipt {
+  id: string;
+  filename: string;
+  mimeType: string;
+  day: number;
+  undated?: boolean;
+  unfiled?: boolean;
+}
+/** MUT-1451: an invoice issued elsewhere as GET /v1/issuing/external-invoices lists it. */
+export interface StubDocElsewhere {
+  id: string;
+  number: string;
+  day: number;
+}
+
 export interface StubClient {
   profileId: string;
   name: string;
@@ -77,6 +93,8 @@ export interface StubClient {
   invoicesSince?: number;
   receiptsSince?: number;
   receiptsCantClaim?: number;
+  /** MUT-1451: the receipts library and the invoices issued elsewhere the gallery reads; absent = both answer empty. */
+  documents?: { receipts: StubDocReceipt[]; elsewhere?: StubDocElsewhere[] };
   /** The issued invoices the owner's `invoicing` feature lets the accountant read; absent = the read answers 404. */
   invoices?: StubInvoice[];
   /** MUT-1408 (CLIENT_IDENTITY on): the accountant's number for this client and its tax identity as the desk row carries them; `idNumber` is the full number the digest lookup finds. */
@@ -493,6 +511,19 @@ export class ClientBooksApi {
     if (this.revoked || !client || client.status === 'ended') {
       if (this.revoked && client) client.status = 'ended';
       return error(404, 'PROFILE_NOT_FOUND');
+    }
+    // MUT-1451: the documents gallery's three reads
+    if (key === 'GET /v1/receipts') {
+      const undated = url.searchParams.get('invoice') === 'none';
+      const rows = (client.documents?.receipts ?? []).filter((r) => (r.undated ?? false) === undated);
+      const items = rows.map((r) => ({ id: r.id, filename: r.filename, mimeType: r.mimeType, sizeBytes: 68, status: 'READY', receivedOn: thisMonthDay(r.day), invoiceOn: r.undated ? null : thisMonthDay(r.day), source: 'upload', filingStatus: r.unfiled ? 'TO_REVIEW' : 'FILED', hasThumbnail: false, expense: null, reading: 'done' }));
+      return json({ items, nextCursor: null, matchingCount: items.length });
+    }
+    if (key === 'GET /v1/issuing/external-invoices') {
+      return json({ items: (client.documents?.elsewhere ?? []).map((x) => ({ id: x.id, entryKind: 'OWED', entryId: x.id, number: x.number, documentDate: thisMonthDay(x.day), attachmentId: x.id, filename: `${x.number}.png`, mimeType: 'image/png', createdAt: ago(1), part: false, docType: null })) });
+    }
+    if (key.startsWith('GET ') && /^\/v1\/(receipts|issuing\/external-invoices)\/[^/]+\/(download|file)$/.test(url.pathname)) {
+      return json({ url: `${STORAGE}/receipts/rent.png?disposition=inline`, expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(), filename: 'file.png', mimeType: 'image/png' });
     }
     if (key === 'GET /v1/profile-entries') {
       const kinds = url.searchParams.getAll('kinds');

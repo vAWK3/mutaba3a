@@ -1,10 +1,11 @@
-import { useCallback } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo } from 'react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '../../lib/i18n/core';
 import { api, ApiError, type ReceiptDisposition } from '../api/client';
 import { ME_KEY, profileKey } from '../session/me';
 import { DESK_PAGE, feedBounds, feedKinds, firstDay, lastDay, type KindFilter, type Period } from '../pages/client-books/clientBooksRules';
 import { useCursorList } from './queries';
+import { DOCUMENTS_PAGE, externalDocument, issuedDocument, mergeDocumentsByDate, nextSourceToRead, onSide, receiptDocument, sideOf, type ClientDocument, type DocumentSource } from '../pages/client-books/clientDocumentsRules';
 import { expenseCategoriesKey } from './expenseQueries';
 
 /**
@@ -175,4 +176,132 @@ export function useClientIdLookup(idNumber: string | null) {
     staleTime: STALE_MS,
     retry: false,
   });
+}
+
+// ---- MUT-1451: the documents gallery -------------------------------------------------------------------------------
+
+/** The library (404/503) or invoicing (404/403) is off for this client: that source is empty, never an error on screen. */
+const isSourceOff = (error: unknown) => error instanceof ApiError && (error.status === 404 || error.status === 403 || error.status === 503);
+
+/** The client's READY receipts in a period: by invoice date, or (`undated`) the ones with no invoice date, by upload day. Paged by the server. */
+function useClientReceiptSource(profileId: string, period: Period, undated: boolean, enabled: boolean) {
+  const from = firstDay(period.from);
+  const to = lastDay(period.to);
+  return useInfiniteQuery({
+    queryKey: profileKey(profileId, 'clientBook', 'documents', 'receipts', undated ? 'undated' : 'dated', from, to),
+    enabled,
+    queryFn: async ({ pageParam }) => {
+      const range = undated ? { invoice: 'none' as const, uploadedFrom: from, uploadedTo: to } : { invoiceFrom: from, invoiceTo: to, sort: 'invoice_desc' as const };
+      try {
+        return await api.listReceipts(profileId, { limit: DOCUMENTS_PAGE, ...range, ...(pageParam ? { cursor: pageParam } : {}) });
+      } catch (error) {
+        if (isSourceOff(error)) return { items: [], nextCursor: null, matchingCount: 0 };
+        throw error;
+      }
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    staleTime: STALE_MS,
+    retry: false,
+  });
+}
+
+/** Every issued document in the period (pages of 50 read until the end). */
+function useClientIssuedSource(profileId: string, period: Period, enabled: boolean) {
+  return useQuery({
+    queryKey: profileKey(profileId, 'clientBook', 'documents', 'issued', period.from, period.to),
+    enabled,
+    queryFn: async ({ signal }) => {
+      const items = [];
+      let cursor: string | null | undefined;
+      try {
+        do {
+          const page = await api.issuedDocuments(profileId, { from: firstDay(period.from), to: lastDay(period.to), cursor }, signal);
+          items.push(...page.items);
+          cursor = page.nextCursor;
+        } while (cursor);
+      } catch (error) {
+        if (isSourceOff(error)) return [];
+        throw error;
+      }
+      return items;
+    },
+    staleTime: STALE_MS,
+    retry: false,
+  });
+}
+
+/** Every invoice issued elsewhere dated in the period. */
+function useClientExternalSource(profileId: string, period: Period, enabled: boolean) {
+  return useQuery({
+    queryKey: profileKey(profileId, 'clientBook', 'documents', 'external', period.from, period.to),
+    enabled,
+    queryFn: async ({ signal }) => {
+      try {
+        return (await api.externalInvoicesBetween(profileId, { from: firstDay(period.from), to: lastDay(period.to) }, signal)).items;
+      } catch (error) {
+        if (isSourceOff(error)) return [];
+        throw error;
+      }
+    },
+    staleTime: STALE_MS,
+    retry: false,
+  });
+}
+
+/**
+ * MUT-1451: a client's documents for a period and side, newest first, `target` of them (the gallery adds a page at a
+ * time). Receipts are read page by page, the newest-bounded source first, until `target` documents can no longer be
+ * preceded by an unread one. `counts` are the period's whole numbers (the server's matching counts for receipts).
+ */
+export function useClientDocuments(profileId: string, period: Period, kind: KindFilter | undefined, target: number) {
+  const side = sideOf(kind);
+  const wantsReceipts = side !== 'income';
+  const wantsIncome = side !== 'expenses';
+  const dated = useClientReceiptSource(profileId, period, false, wantsReceipts);
+  const undated = useClientReceiptSource(profileId, period, true, wantsReceipts);
+  const issued = useClientIssuedSource(profileId, period, wantsIncome);
+  const external = useClientExternalSource(profileId, period, wantsIncome);
+
+  const sources = useMemo<DocumentSource[]>(() => {
+    const paged = (query: typeof dated): DocumentSource => ({ items: (query.data?.pages ?? []).flatMap((page) => page.items).map(receiptDocument), exhausted: wantsReceipts ? query.isSuccess && !query.hasNextPage : true });
+    return [
+      paged(dated),
+      paged(undated),
+      { items: (issued.data ?? []).map(issuedDocument), exhausted: true },
+      { items: (external.data ?? []).map(externalDocument), exhausted: true },
+    ];
+  }, [dated, undated, issued.data, external.data, wantsReceipts]);
+
+  const merged = useMemo(() => mergeDocumentsByDate(sources), [sources]);
+  const items = useMemo(() => onSide(merged.items, side), [merged.items, side]);
+  const safe = useMemo(() => onSide(merged.items.slice(0, merged.safe), side).length, [merged, side]);
+
+  const shown: ClientDocument[] = items.slice(0, Math.min(target, safe));
+  const next = nextSourceToRead(sources);
+  const nextQuery = next === 0 ? dated : next === 1 ? undated : null;
+  const reading = dated.isFetching || undated.isFetching;
+  const ready = [wantsReceipts ? dated.isSuccess && undated.isSuccess : true, wantsIncome ? issued.isSuccess && external.isSuccess : true].every(Boolean);
+  useEffect(() => {
+    if (ready && !reading && safe < target && nextQuery?.hasNextPage) void nextQuery.fetchNextPage();
+  }, [ready, reading, safe, target, nextQuery]);
+
+  const queries = [wantsReceipts && dated, wantsReceipts && undated, wantsIncome && issued, wantsIncome && external].filter(Boolean) as { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown }[];
+  const failed = queries.find((q) => q.isError);
+  const counts = {
+    expenses: (dated.data?.pages[0]?.matchingCount ?? 0) + (undated.data?.pages[0]?.matchingCount ?? 0),
+    income: (issued.data?.length ?? 0) + (external.data?.length ?? 0),
+  };
+  return {
+    items: shown,
+    all: items,
+    isPending: queries.some((q) => q.isPending),
+    isError: failed !== undefined,
+    error: failed?.error,
+    refetch: () => queries.forEach((q) => void q.refetch()),
+    hasMore: items.length > shown.length || (nextQuery?.hasNextPage ?? false),
+    isFetchingMore: reading,
+    counts,
+    sources,
+  };
 }

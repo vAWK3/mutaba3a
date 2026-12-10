@@ -14,7 +14,7 @@ vi.mock('../../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../api/client')>();
   return { ...real, api: { ...real.api, mailPreference: hoisted.mailPreference, offerMailPreference: hoisted.offerMailPreference, categoryMailPreference: hoisted.categoryMailPreference } };
 });
-vi.mock('../../../components/Brand', () => ({ LanguageSwitch: () => null, Wordmark: () => null }));
+vi.mock('../../../components/Brand', () => ({ LanguageControl: () => null, Wordmark: () => null }));
 
 function show(language: 'en' | 'ar' = 'en') {
   localStorage.setItem(PORTAL_LANGUAGE_KEY, language);

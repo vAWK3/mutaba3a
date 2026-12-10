@@ -2425,6 +2425,12 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     liveExternal: async (organizationId, entryKind, entryIds) =>
       [...this.externalInvoiceMap.values()].filter((x) => x.organizationId === organizationId && x.entryKind === entryKind && entryIds.includes(x.entryId) && !x.removedAt).map((x) => ({ ...x })),
+    listExternalBetween: async (organizationId, from, to, limit) =>
+      [...this.externalInvoiceMap.values()]
+        .filter((x) => x.organizationId === organizationId && !x.removedAt && x.documentDate >= from && x.documentDate <= to)
+        .sort((a, b) => b.documentDate.localeCompare(a.documentDate) || b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id))
+        .slice(0, limit)
+        .map((x) => ({ ...x })),
     getExternal: async (organizationId, id) => {
       const x = this.externalInvoiceMap.get(id);
       return x && x.organizationId === organizationId ? { ...x } : null;

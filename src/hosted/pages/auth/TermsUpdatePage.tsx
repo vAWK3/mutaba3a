@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { BlockingDialog } from '../../../components/ui/BlockingDialog';
 import { ApiError, api, type Me } from '../../api/client';
-import { LanguageSwitch, Wordmark } from '../../components/Brand';
+import { LanguageControl, Wordmark } from '../../components/Brand';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { ME_KEY } from '../../session/me';
 import { useSignOut } from '../../session/useSignOut';
@@ -23,9 +23,9 @@ import { TermsEnglishNote } from '../../components/TermsEnglishNote';
 export function TermsUpdatePage({ version }: { version: string }) {
   return (
     <div className="hp-signin">
-      <div className="hp-signin-top">
-        <LanguageSwitch />
-      </div>
+      <header className="hp-signin-top">
+        <LanguageControl source="first_run" />
+      </header>
       <main className="hp-signin-body">
         <Wordmark />
         <div className="hp-card hp-signin-card">

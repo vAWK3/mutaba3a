@@ -394,7 +394,7 @@ describe('E3 on the sign-in page', () => {
     announcer.postMessage('signed_out');
     await new Promise((resolve) => setTimeout(resolve, 100));
     // Any re-render after the announcement (here a language switch) must still find a settled session check.
-    await user.click(screen.getByRole('button', { name: 'عربي' }));
+    await user.click(screen.getByRole('radio', { name: 'العربية' }));
     expect(await screen.findByLabelText('البريد الإلكتروني', {}, { timeout: 1500 })).toBeInTheDocument();
     expect(screen.queryByRole('status')).toBeNull();
     announcer.close();
