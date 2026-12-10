@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.358.0-mut1443
+  version: 1.360.0-mut1631
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -32818,12 +32818,16 @@ components:
       properties:
         ranges:
           $ref: "#/components/schemas/NumberingRanges"
+        saved:
+          type: boolean
+          description: "MUT-1631: the accountant has saved ranges (Edit or Keep), so the desk no longer offers them. Since 1.360.0-mut1631."
         defaults:
           allOf:
             - $ref: "#/components/schemas/NumberingRanges"
             - description: "What every accountant starts with (the jurisdiction pack’s): companies 100s, licensed dealers 200s, exempt dealers 300s, partnerships 400s, nonprofits 500s, other 600s; 700 and above are free."
       required:
         - ranges
+        - saved
         - defaults
     NumberingRanges:
       type: object
@@ -49766,7 +49770,7 @@ paths:
       tags:
         - Issuing
       summary: The invoices issued elsewhere attached to these entries
-      description: "MUT-647: one request for the page of Owed or Received on screen (at most 100 ids); entries without one are left out. MUT-507: an entry made from a day’s walk-in sales lists each original (`part`); `docType` says what each is. Also with invoicing off where the invoice inbox is on."
+      description: "MUT-647: one request for the page of Owed or Received on screen (at most 100 ids); entries without one are left out. MUT-1451: or, with `from` and `to` and no ids, every one dated in that range. MUT-507: an entry made from a day’s walk-in sales lists each original (`part`); `docType` says what each is. Also with invoicing off where the invoice inbox is on."
       security:
         - session: []
         - deviceSession: []
@@ -49786,6 +49790,22 @@ paths:
           required: false
           description: "Comma-separated entry ids (at most 100): the page of Owed or Received on screen"
           name: entryIds
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: "MUT-1451: with `to` and no entry ids, every live invoice whose document date is in the range (the client book gallery); newest first, at most 500. Since 1.359.0-mut1451."
+          required: false
+          description: "MUT-1451: with `to` and no entry ids, every live invoice whose document date is in the range (the client book gallery); newest first, at most 500. Since 1.359.0-mut1451."
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: "MUT-1451: see `from`."
+          required: false
+          description: "MUT-1451: see `from`."
+          name: to
           in: query
       responses:
         "200":

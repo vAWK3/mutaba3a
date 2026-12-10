@@ -7851,6 +7851,8 @@ export interface IssuingRepository {
   attachExternal(input: AttachExternalInvoiceInput, file: ExternalInvoiceFileInput | null): Promise<{ kind: 'attached'; record: ExternalInvoiceRecord } | { kind: 'exists'; record: ExternalInvoiceRecord }>;
   /** The live external invoices of these entries (one whole row per entry at most, MUT-507: or a daily total's parts). */
   liveExternal(organizationId: string, entryKind: ExternalEntryKind, entryIds: readonly string[]): Promise<ExternalInvoiceRecord[]>;
+  /** MUT-1451: the live external invoices whose document date is in `from`…`to` (inclusive), newest first, at most `limit`; the accountant's gallery of a client's income documents. */
+  listExternalBetween(organizationId: string, from: string, to: string, limit: number): Promise<ExternalInvoiceRecord[]>;
   getExternal(organizationId: string, id: string): Promise<ExternalInvoiceRecord | null>;
   /**
    * Marks it removed and its file's attachment deleted (both rows stay); null when there is no live one with that id.

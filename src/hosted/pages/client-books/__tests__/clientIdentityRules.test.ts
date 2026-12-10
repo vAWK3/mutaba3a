@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changedByClientOf, rangesAreDefault, registrationOf, sortRows } from '../clientIdentityRules';
+import { changedByClientOf, registrationOf, sortRows } from '../clientIdentityRules';
 
 const client = (over: Record<string, unknown> = {}) => over as never;
 
@@ -26,12 +26,5 @@ describe('clientIdentityRules (MUT-1412)', () => {
     expect(sortRows(rows, 'number').map((r) => r.name)).toEqual(['Ann', 'Bee', 'Cat', 'Zed']);
     expect(sortRows(rows, 'name').map((r) => r.name)).toEqual(['Ann', 'Bee', 'Cat', 'Zed']);
     expect(sortRows(rows, 'urgency').map((r) => r.name)).toEqual(['Zed', 'Bee', 'Ann', 'Cat']);
-  });
-
-  it('knows when the ranges in force are the defaults', () => {
-    const r = (s: number) => ({ start: s, end: s + 99 });
-    const ranges = { COMPANY: r(100), LICENSED: r(200), EXEMPT: r(300), PARTNERSHIP: r(400), NONPROFIT: r(500), OTHER: r(600) };
-    expect(rangesAreDefault({ ranges, defaults: ranges })).toBe(true);
-    expect(rangesAreDefault({ ranges: { ...ranges, OTHER: r(700) }, defaults: ranges })).toBe(false);
   });
 });

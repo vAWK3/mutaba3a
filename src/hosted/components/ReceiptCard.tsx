@@ -30,6 +30,8 @@ export interface ReceiptCardProps {
   showAmount?: boolean;
   /** MUT-1333: the Receipts page's selection; absent (home), the card is only a link. */
   select?: CardSelection;
+  /** MUT-1451: the card opens something in place (the client book's preview) instead of following `to`; a modified click still follows it. */
+  onOpen?: () => void;
 }
 
 /** MUT-1333: `selecting` = a click picks instead of opening; `onPick` gets the modifier (Shift extends a range). */
@@ -83,7 +85,7 @@ export function ImageThumb({ profileId, item }: { profileId: string; item: Recei
   );
 }
 
-export function ReceiptCard({ profileId, item, to, actions, leaving = false, showAmount = true, select }: ReceiptCardProps) {
+export function ReceiptCard({ profileId, item, to, actions, leaving = false, showAmount = true, select, onOpen }: ReceiptCardProps) {
   const { t, language } = useLanguage();
   const isPdf = item.mimeType === 'application/pdf';
   const hasThumb = item.hasThumbnail === true;
@@ -107,6 +109,11 @@ export function ReceiptCard({ profileId, item, to, actions, leaving = false, sho
           if (select && (select.selecting || event.metaKey || event.ctrlKey)) {
             event.preventDefault();
             select.onPick(event.shiftKey);
+            return;
+          }
+          if (onOpen && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+            event.preventDefault();
+            onOpen();
             return;
           }
           trackReceiptPreviewOpened(isPdf ? 'pdf' : 'image', hasThumb);

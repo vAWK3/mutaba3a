@@ -5,7 +5,7 @@ export function trackDocumentSent(channel: 'email', recipients = 1): void {
   void trackPortal('document_sent', { channel, recipients });
 }
 
-/** MUT-1582 (contract 2.83.0): the Send drawer opened by itself after issuing (the profile's "Offer to email after issuing"). */
+/** MUT-1582 (contract 2.84.0): the Send drawer opened by itself after issuing (the profile's "Offer to email after issuing"). */
 export function trackSendAfterIssueOpened(): void {
   void trackPortal('send_after_issue_opened', {});
 }

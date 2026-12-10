@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link, Navigate } from '@tanstack/react-router';
-import { PrivacyIcon } from '../../../components/icons/generated';
+import { BellIcon, PrivacyIcon } from '../../../components/icons/generated';
 import { useT } from '../../../lib/i18n/core';
 import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import type { HostedProfile } from '../../api/client';
@@ -167,6 +167,10 @@ function GroupLink({ group, profileId, profile, kept, current }: { group: (typeo
         group === 'privacy' ? (
           <span className="hp-you-row-icon" aria-hidden="true">
             <PrivacyIcon size={22} />
+          </span>
+        ) : group === 'notifications' ? (
+          <span className="hp-you-row-icon" aria-hidden="true">
+            <BellIcon size={22} />
           </span>
         ) : undefined
       }

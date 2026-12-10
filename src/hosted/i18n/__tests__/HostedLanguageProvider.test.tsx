@@ -56,6 +56,18 @@ describe('HostedLanguageProvider', () => {
     expect(screen.getByTestId('lang')).toHaveTextContent('en');
   });
 
+  it('updates the account to a choice made before signing in, and leaves a matching account alone (MUT-1626)', async () => {
+    const changeLocale = vi.spyOn(api, 'changeLocale').mockResolvedValue({ locale: 'en' });
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+    mount();
+    await act(async () => screen.getByText('adopt-ar').click());
+    expect(changeLocale).toHaveBeenCalledWith('en');
+    expect(localStorage.getItem(PORTAL_ACCOUNT_LOCALE_KEY)).toBe('en');
+    changeLocale.mockClear();
+    await act(async () => screen.getByText('adopt-en').click());
+    expect(changeLocale).not.toHaveBeenCalled();
+  });
+
   it('persists an explicit switch, and the default alone never persists', () => {
     mount();
     expect(localStorage.getItem(PORTAL_LANGUAGE_KEY)).toBeNull();

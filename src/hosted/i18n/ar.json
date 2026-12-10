@@ -3826,6 +3826,48 @@
       },
       "free": "{readable} من {freeLimit} دفاتر عملاء مجانية",
       "needsPlan": "يحتاج برنامج المحاسب",
+      "gallery": {
+        "layout": {
+          "label": "العرض",
+          "table": "جدول",
+          "gallery": "معرض"
+        },
+        "side": {
+          "label": "المستندات",
+          "all": "الكل",
+          "income": "الدخل",
+          "expenses": "المصاريف"
+        },
+        "count": {
+          "zero": "{count} مستند",
+          "one": "مستند واحد",
+          "two": "مستندان",
+          "few": "{count} مستندات",
+          "many": "{count} مستندًا",
+          "other": "{count} مستند"
+        },
+        "countAll": {
+          "zero": "{count} مستند · {income} دخل · {expenses} مصاريف",
+          "one": "مستند واحد · {income} دخل · {expenses} مصاريف",
+          "two": "مستندان · {income} دخل · {expenses} مصاريف",
+          "few": "{count} مستندات · {income} دخل · {expenses} مصاريف",
+          "many": "{count} مستندًا · {income} دخل · {expenses} مصاريف",
+          "other": "{count} مستند · {income} دخل · {expenses} مصاريف"
+        },
+        "empty": "لا مستندات في هذه الفترة.",
+        "emptyIncome": "لا مستندات دخل في هذه الفترة.",
+        "emptyExpenses": "لا إيصالات مصاريف في هذه الفترة.",
+        "elsewhere": "صادرة من مكان آخر",
+        "listLabel": "المستندات",
+        "title": "المستند",
+        "close": "إغلاق",
+        "download": "تنزيل",
+        "downloading": "جارٍ التحضير…",
+        "position": "{index} من {count}",
+        "previous": "السابق",
+        "next": "التالي",
+        "failed": "تعذّر تحميل الملف."
+      },
       "needsPlanTitle": "«{profile}» يحتاج برنامج المحاسب",
       "subscribeAria": "اشترك في برنامج المحاسب لتقرأ «{profile}»",
       "planPrompt": "قراءة حتى {count} دفاتر عملاء مجانية. اشترك في برنامج المحاسب لتقرأ المزيد.",
@@ -5527,7 +5569,8 @@
           "no": "الرقم",
           "type": "النوع",
           "reg": "الهوية / رقم الشركة",
-          "wh": "ملف الخصومات"
+          "wh": "ملف الخصومات",
+          "phone": "الهاتف"
         },
         "details": "التفاصيل",
         "openAria": "فتح تفاصيل {profile}",

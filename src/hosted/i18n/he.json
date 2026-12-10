@@ -3683,6 +3683,40 @@
       },
       "free": "{readable} מתוך {freeLimit} כרטסות לקוחות חינמיות",
       "needsPlan": "דורש מסלול רואה חשבון",
+      "gallery": {
+        "layout": {
+          "label": "תצוגה",
+          "table": "טבלה",
+          "gallery": "גלריה"
+        },
+        "side": {
+          "label": "מסמכים",
+          "all": "הכל",
+          "income": "הכנסות",
+          "expenses": "הוצאות"
+        },
+        "count": {
+          "one": "מסמך אחד",
+          "other": "{count} מסמכים"
+        },
+        "countAll": {
+          "one": "מסמך אחד · {income} הכנסות · {expenses} הוצאות",
+          "other": "{count} מסמכים · {income} הכנסות · {expenses} הוצאות"
+        },
+        "empty": "אין מסמכים בתקופה הזו.",
+        "emptyIncome": "אין מסמכי הכנסה בתקופה הזו.",
+        "emptyExpenses": "אין קבלות הוצאה בתקופה הזו.",
+        "elsewhere": "הופק במקום אחר",
+        "listLabel": "מסמכים",
+        "title": "מסמך",
+        "close": "סגירה",
+        "download": "הורדה",
+        "downloading": "מכין…",
+        "position": "{index} מתוך {count}",
+        "previous": "הקודם",
+        "next": "הבא",
+        "failed": "לא ניתן לטעון את הקובץ."
+      },
       "needsPlanTitle": "{profile} דורש מסלול רואה חשבון",
       "subscribeAria": "הירשמו למסלול רואה חשבון כדי לקרוא את {profile}",
       "planPrompt": "קריאה של עד {count} כרטסות לקוחות היא חינם. הירשמו למסלול רואה חשבון כדי לקרוא יותר.",
@@ -5313,7 +5347,8 @@
           "no": "מס׳",
           "type": "סוג",
           "reg": "ת.ז. / ח.פ.",
-          "wh": "תיק ניכויים"
+          "wh": "תיק ניכויים",
+          "phone": "טלפון"
         },
         "details": "פרטים",
         "openAria": "פתיחת הפרטים של {profile}",

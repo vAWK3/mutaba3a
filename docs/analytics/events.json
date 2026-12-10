@@ -1,5 +1,5 @@
 {
-  "version": "2.83.0",
+  "version": "2.84.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1081,6 +1081,27 @@
         "has_thumb": { "type": "boolean", "description": "Its card showed a server-made thumbnail." }
       }
     },
+    "client_documents_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1451 (epic MUT-1400, contract 2.83.0): the accountant switched the client book's Entries between Table and Gallery. Never the client or a document.",
+      "properties": {
+        "layout": { "type": "enum", "values": ["table", "gallery"], "description": "The layout switched to." }
+      }
+    },
+    "client_document_previewed": {
+      "emitters": ["portal"],
+      "description": "MUT-1451 (contract 2.83.0): a document opened or stepped to in the client book's gallery preview. Never its name, number or amount.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["receipt", "issued", "external"], "description": "receipt = an expense receipt; issued = a document issued here; external = an invoice issued elsewhere." }
+      }
+    },
+    "client_documents_filtered": {
+      "emitters": ["portal"],
+      "description": "MUT-1451 (contract 2.83.0): the gallery's All / Income / Expenses control changed, sent once the person stops changing it.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["all", "income", "expenses"], "description": "The side shown." }
+      }
+    },
     "receipts_filtered": {
       "emitters": ["portal"],
       "description": "MUT-1334 (epic MUT-1331, contract 2.43.0): the Receipts page's filters or sort changed, sent once the person stops changing them. Which filters are on, never a date.",
@@ -1319,12 +1340,12 @@
       "description": "MUT-1411 (epic MUT-1400, contract 2.69.0): an issued document was sent to a customer, once the server accepted it. Never an address, an amount or a document.",
       "properties": {
         "channel": { "type": "enum", "values": ["email", "sms"], "description": "How it was sent. MUT-1436 (contract 2.78.0): sms added; clients send it with their SMS channel (MUT-1411 / MUT-1439). The server never emits." },
-        "recipients": { "type": "integer", "description": "MUT-1582 (contract 2.83.0): how many addresses the send went to (1 to 5); the portal sends it, the phone follows." }
+        "recipients": { "type": "integer", "description": "MUT-1582 (contract 2.84.0): how many addresses the send went to (1 to 5); the portal sends it, the phone follows." }
       }
     },
     "customer_saved": {
       "emitters": ["portal"],
-      "description": "MUT-1582 (epic MUT-1400, contract 2.83.0): a customer was created or changed on the portal, once the server accepted it. Never a name, a number, an address or a contact.",
+      "description": "MUT-1582 (epic MUT-1400, contract 2.84.0): a customer was created or changed on the portal, once the server accepted it. Never a name, a number, an address or a contact.",
       "properties": {
         "kind": { "type": "enum", "values": ["person", "business"], "description": "Whether the customer is a person or a business." },
         "created": { "type": "boolean", "description": "True when it was created, false when an existing customer was changed." },
@@ -1334,11 +1355,11 @@
     },
     "send_after_issue_opened": {
       "emitters": ["portal"],
-      "description": "MUT-1582 (contract 2.83.0): the Send drawer opened by itself after a document was issued, because the profile's \"Offer to email after issuing\" is on. Once per issued document."
+      "description": "MUT-1582 (contract 2.84.0): the Send drawer opened by itself after a document was issued, because the profile's \"Offer to email after issuing\" is on. Once per issued document."
     },
     "send_after_issue_closed": {
       "emitters": ["portal"],
-      "description": "MUT-1582 (contract 2.83.0): that drawer was closed. Tells whether the setting helps.",
+      "description": "MUT-1582 (contract 2.84.0): that drawer was closed. Tells whether the setting helps.",
       "properties": {
         "sent": { "type": "boolean", "description": "True when at least one address was sent to before it closed." }
       }

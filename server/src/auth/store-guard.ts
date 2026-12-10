@@ -671,6 +671,7 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-647: invoices issued elsewhere.
     attachExternal: { write: 'issuing' },
     liveExternal: { read: 'issuing' },
+    listExternalBetween: { read: 'issuing' },
     getExternal: { read: 'issuing' },
     removeExternal: { write: 'issuing' },
   },

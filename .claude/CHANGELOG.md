@@ -3,15 +3,35 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-10 — Business customers on the portal, multi-recipient Send drawer, send after issuing (MUT-1582, epic MUT-1400, contract 2.83.0)
+## 2026-12-10 — Business customers on the portal, multi-recipient Send drawer, send after issuing (MUT-1582, epic MUT-1400, contract 2.84.0)
 **Why:** the portal could only add a person as a customer and send a document to one address. A business needs its own details and a contact, and a send often goes to several people.
 - `CustomerForm`, `ClientBusinessDetails`, `customerFormValues.ts`: customer is a person or a business (business: number, contact person); used by `AddClientDrawer`, `ClientPicker` and `ClientDetailPage`.
 - `SendDocumentDrawer`: up to five addresses; contact line from the customer; opens by itself after issuing when the profile offers to email after issuing (`InvoicingSteps`, `IssuedDocuments`).
-- Events (contract 2.83.0): `document_sent` gains `recipients`; new `customer_saved`, `send_after_issue_opened`, `send_after_issue_closed` (`analytics/customerSaved.ts`, `documentSent.ts`, `docs/analytics/events.json`).
+- Events (contract 2.84.0; 2.83.0 went to MUT-1451 first): `document_sent` gains `recipients`; new `customer_saved`, `send_after_issue_opened`, `send_after_issue_closed` (`analytics/customerSaved.ts`, `documentSent.ts`, `docs/analytics/events.json`).
 - `serverErrorCodes.ts`: `SMS_NOT_CONFIGURED` added to the portal's copy of the server's error codes.
 - Tests: `documentSent.test.ts` (recipients), `serverErrorCodes.test.ts`, `ClientBusinessDetails`, `ClientPicker`, `SendDocumentDrawer`, `InvoicingSteps`, `AddClientDrawer`, `IssuedDocumentPage`, analytics taxonomy.
 - QA: `qa/features/portal/invoicing.yaml` updated; not recorded (builder sprint, QA after merge).
 - ar/he strings are drafts for the copy pass.
+## 2026-12-10 — Client desk, part 2 (MUT-1631, epic MUT-1400, API 1.360.0-mut1631)
+**Why:** MUT-1412 left gaps: the old columns beside the identity ones, no Settings door for Client numbers, "Keep" remembered per browser, search hints repeating a column, no line of business in the drawer.
+- Server: `GET/PUT /v1/clients/numbering` answers `saved` (the accountant has saved ranges: any override row). No migration.
+- Portal: with client identity on, the desk is the plan's table (No., Client, Type, ID / Company no., Withholding file, Phone, plus the VAT status, payslips and action columns of their own features); Invoices, Receipts, Contact email and Last filed stay on the old desk. A match on a column lights its cell and adds no hint under the name (`ON_IDENTITY_COLUMN`); the phone list keeps its hints. The ranges row shows until the server says `saved`; `RANGES_KEPT_KEY` and `rangesAreDefault` are gone. Settings › Sign-in & security › Client numbers (`clientNumbers` in `SETTINGS_ROWS`) opens `/client-books?ranges=true`; the desk's header button stays. The client drawer shows Line of business.
+- QA: manual features `client-numbers-settings-row`, `desk-identity-columns`; first-run feature text updated. No new events.
+- Decision to confirm: Status (VAT) and Payslips columns kept, as the plan's list names neither.
+
+## 2026-12-10 — Client books: gallery of a client's documents (MUT-1451, epic MUT-1400, API 1.359.0-mut1451, contract 2.83.0)
+**Why:** an accountant checks a client's documents card by card (Basel picked A, 2026-12-09).
+- Server: `GET /v1/issuing/external-invoices` also answers `from`/`to` (no ids): every live invoice issued elsewhere dated in the range, newest first, at most 500 (`issuing.listExternalBetween` in ports, memory and Prisma; store guard `read: issuing`). The only list there was by entry ids. Same route, same scope, accountant-readable as before. No migration, no local format change.
+- Portal: `ClientBookPage` Table / Gallery control (`?layout=gallery`), `ClientDocumentsGallery` (All / Income / Expenses = the table's `kind`, count line, 48 a page), `ClientDocumentPreview` (drawer, `?doc=kind:id`, ‹ › and arrow keys mirrored in RTL, touch swipe, flick down closes, download-only tile for files that can't be drawn), `clientDocumentsRules.ts` (merge by date with the safe-prefix rule, tested), `useClientDocuments` (receipts paged: invoice-dated and no-invoice-date sources; issued and elsewhere read whole). `ReceiptCard` gains `onOpen`.
+- Events (contract 2.83.0): `client_documents_opened {layout}`, `client_document_previewed {kind}`, `client_documents_filtered {kind}`.
+- QA: five features `client-books.documents-*` and specs written (stub routes in `qa/support/clientBooksApi.ts`), not recorded. ar/he strings are drafts for the copy pass.
+- Not done: 1:1 finger-following drag and slide animation in the preview (a threshold swipe instead); issued documents' PDF thumbnails (tiles only, as planned).
+## 2026-12-10 — Language control on the first screens, portal (MUT-1626, epic MUT-1404, ADR-494)
+**Why:** a person in the wrong language must be able to switch before signing in; overrides MUT-682 D2 (phone part in mutaba3a-flutter).
+- `LanguageControl` (`source: first_run`) replaces `LanguageSwitch` in a `<header>` on `AuthLayout`, WelcomePage, TwoPanelLayout, ShareLinkView, TermsUpdatePage, AccountClosingPage and SoloTrialStep; `LanguageSwitch` and `.hp-lang` removed.
+- `HostedLanguageProvider.adoptAccountLocale`: a choice made before sign-in sets the account's locale when it differs (ADR-376 section 8).
+- `portalSignIn` axe known list emptied (closes MUT-941). ADR-494; MUT-682 ux D2 marked overridden.
+- Tests: `AuthLayout.test.tsx`, `HostedLanguageProvider.test.tsx`, `Brand.test.tsx`. QA: `signin-language-header` (manual). The usability check with 3 to 5 people stays manual (MUT-1626 AC9).
 ## 2026-12-10 — Portal Settings: one list behind the You island, language first (MUT-1577, epic MUT-1404, contract 2.80.0)
 **Why:** a watched user could not find how to leave Arabic (3 clicks, behind the word "App"). Basel picked A (2026-12-09). The ADR (next free number, overriding MUT-682 D2) is written with MUT-1626.
 - Routes: `/p/:id/settings[/<group>]` and `/settings[/<group>]` (`SETTINGS_GROUPS`, `settingsPath`, `legacyYouRedirect`, `isSettingsPath` in `youRoutes.ts`); every old `/you/<part>` path replaces to its group with the search kept; `youPath` now returns Settings addresses. The island opens Settings (name Settings) and the chip stays hidden there.

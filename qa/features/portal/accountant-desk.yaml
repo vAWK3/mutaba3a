@@ -290,5 +290,29 @@ features:
       - Open the desk as an accountant who never saved ranges
       - Tap Keep, then open Client numbers and change one range
     expect:
-      - One row reads the six ranges with Edit and Keep, and Keep saves the defaults and removes the row
+      - One row reads the six ranges with Edit and Keep, and Keep saves the defaults and removes the row, also on a second browser (the server's `saved`, no local memory; MUT-1631)
       - Client numbers opens the ranges and saves PUT /v1/clients/numbering
+  - id: client-numbers-settings-row
+    title: Client numbers is a row in Settings › Sign-in & security for an accountant (MUT-1631)
+    tier: secondary
+    tickets: [MUT-1631]
+    manual: true
+    paths:
+      - src/hosted/pages/settings/SettingsPanes.tsx
+    steps:
+      - Open Settings › Sign-in & security as an accountant with client identity on
+      - Choose Client numbers
+    expect:
+      - The row is there only for an accountant with client identity on, and opens the desk's number ranges drawer
+  - id: desk-identity-columns
+    title: The identity desk shows No., Client, Type, ID / Company no., Withholding file and Phone only (MUT-1631)
+    tier: secondary
+    tickets: [MUT-1631]
+    manual: true
+    paths:
+      - src/hosted/pages/client-books/ClientBooksPage.tsx
+    steps:
+      - Open the desk with client identity on, search a client number and a company number
+    expect:
+      - No Invoices, Receipts, Contact or Last filed column; the matching cell is lit and no hint repeats it under the name
+      - The client drawer shows the line of business
