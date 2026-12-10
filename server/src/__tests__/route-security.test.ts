@@ -130,6 +130,8 @@ const INCOME_INVOICE_OPERATIONS = [
   'GET /v1/invoice-copies/emails',
   // MUT-1489: To review's list and count.
   'GET /v1/review', 'GET /v1/review/counts',
+  // MUT-1490: re-route and bulk confirm.
+  'POST /v1/review/{itemId}/route', 'POST /v1/review/confirm',
 ];
 
 /** MUT-1456 (ADR-475): bring back, delete and entries are a person's; PATCH and archive stay open to the key too. */
