@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Audit rows commit with their money writes; stale conversion edit is 409 (MUT-881, MUT-456, MUT-294, epic MUT-1372)
+**Why:** an audit appended after the write commits could fail and leave a reversal, credit or currency move with no record (and a 5xx for a write that landed); undo read "who reversed it" from whichever row came first; a stale conversion edit answered a field error instead of 409.
+- Store: `payments.reverse` and `receivables.credit` take `{ auditFor }` and write its rows in the write's own transaction (Prisma `writeAudit(tx)`; memory builds the rows before any write). `reverse` returns `allocationsUndone`, counted inside the transaction. `expenses.update` and `conversions.update` take the same option (written only when the update applied); `conversions.update` now runs in one transaction.
+- Routes: reverse, credits, `PATCH /v1/expenses/{id}` (ADR-096's `expense.updated` with the currency move) and `PATCH /v1/conversions/{id}` pass `auditFor` instead of appending afterwards. Undo's "who reversed it" reads every `payment.reversed` row (order-independent). Conversions PATCH compares the version before parsing (ADR-096 #3).
+- Tests: store contracts (memory + Prisma) for reverse/credit/conversion update with a throwing `auditFor` (nothing written) and the in-transaction count; route tests for the stale conversion 409 and one `conversion.updated` per edit.
+- Not in this branch: the other routes' post-write audits (payment record, allocate, correct, income edit, inbox, expenses' other writes) — follow-up ticket.
+
 ## 2026-12-10 — Portal To review, part 2: wide review drawer, Home dot, Invoices redirect, motion (MUT-1630, epic MUT-1402)
 **Why:** MUT-1491's first cut listed and confirmed in place; what was left of MUT-1444's layout A (refined) is the drawer that walks the list, the Home signal, and retiring Income › Invoices. All behind `review_inbox`.
 - `ReviewDrawer.tsx` (URL key `?item=<id>`; `review` is the shell's own key): wide (1040) beside the original for a receipt, narrow for the rest; ‹ "i of n" › and J/K walk the list in the page's order, Enter confirms a clean item and the drawer moves to the next (the previous at the end); a route strip answers Kind (receipts), Income or Expense, and Profile through `POST /v1/review/{id}/route`, and the drawer follows the item to its new record. Pure walk in `data/reviewRows.ts` (`walkTo`, `placeInWalk`, `afterConfirm`). Statements keep their own page; invoice copies open the invoice review as before.

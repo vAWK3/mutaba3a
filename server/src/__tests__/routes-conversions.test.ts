@@ -335,6 +335,28 @@ describe('PATCH /v1/conversions/{id} (MUT-194)', () => {
     expect((await read(await h.app.request(`/v1/conversions/${created.id}`, { headers: p.as(a.org.id) }))).notes).toBe('one');
   });
 
+  // MUT-294 (ADR-096 #3): a stale edit shaped for the old currencies is a 409, never a field error.
+  it('answers 409, not 422, to a stale edit after another device moved a leg\'s currency', async () => {
+    const { h, a, p, create } = await setup();
+    const created = await read(await create({ amount: '13.456', currency: 'JOD' }));
+    expect((await patch(h, created.id, { amount: '20.00', currency: 'USD' }, { ...p.as(a.org.id), 'if-match': '1' })).status).toBe(200);
+    const staleAmount = await patch(h, created.id, { amount: '13.457' }, { ...p.as(a.org.id), 'if-match': '1' });
+    expect(staleAmount.status).toBe(409);
+    expect((await read(staleAmount)).error).toMatchObject({ code: 'CONFLICT', details: { reason: 'VERSION_MISMATCH', currentVersion: 2 } });
+    const staleLeg = await patch(h, created.id, { toAmount: '20.00', toCurrency: 'USD' }, { ...p.as(a.org.id), 'if-match': '1' });
+    expect(staleLeg.status).toBe(409);
+  });
+
+  // MUT-881: the update's audit row is written in the same store call.
+  it('writes conversion.updated once per edit, never for a refused one', async () => {
+    const { h, a, p, create } = await setup();
+    const created = await read(await create({}));
+    expect((await patch(h, created.id, { notes: 'one' }, { ...p.as(a.org.id), 'if-match': '1' })).status).toBe(200);
+    expect((await patch(h, created.id, { notes: 'two' }, { ...p.as(a.org.id), 'if-match': '1' })).status).toBe(409);
+    const rows = (await h.store.audit.list(a.org.id, { entityType: 'conversion', entityId: created.id, action: 'conversion.updated' }, { limit: 10, cursor: null })).items;
+    expect(rows.map((r: Loose) => r.metadata)).toEqual([{ fields: ['notes'], version: 2 }]);
+  });
+
   it('refuses a missing If-Match with 422', async () => {
     const { h, a, p, create } = await setup();
     const created = await read(await create({}));

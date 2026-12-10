@@ -1785,8 +1785,11 @@ export interface ReceivableRepository {
   listEligible(organizationId: string, customerId: string, currency: string): Promise<ReceivableRecord[]>;
   /** OPEN receivables with outstanding > 0 on the project (archive guard). */
   countOutstandingByProject(organizationId: string, projectId: string): Promise<number>;
-  /** Appends a credit and moves credited_minor / status atomically; throws InsufficientCapacity if it exceeds the outstanding (M4). */
-  credit(organizationId: string, receivableId: string, input: CreditInput, at: Date): Promise<{ receivable: ReceivableRecord; credit: CreditRecord } | null>;
+  /**
+   * Appends a credit and moves credited_minor / status atomically; throws InsufficientCapacity if it exceeds the outstanding (M4).
+   * MUT-456: `auditFor`'s rows are written in the same transaction, so a credit never commits without its record.
+   */
+  credit(organizationId: string, receivableId: string, input: CreditInput, at: Date, options?: { auditFor?: (result: { receivable: ReceivableRecord; credit: CreditRecord }) => AuditEventInput[] }): Promise<{ receivable: ReceivableRecord; credit: CreditRecord } | null>;
   listCredits(organizationId: string, receivableId: string): Promise<CreditRecord[]>;
   /**
    * MUT-1199: the credits whose `effectiveDate` falls in [from, to] on this profile's live receivables, with the VAT
@@ -2072,8 +2075,12 @@ export interface PaymentRepository {
   allocate(organizationId: string, paymentId: string, allocations: AllocationInput[], at: Date, clientRequestKey?: string | null): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] } | null>;
   /** MUT-1015 (ADR-373): the rows an earlier attempt of the same apply wrote (its `clientRequestKey`), oldest first. */
   allocationsByRequestKey(organizationId: string, clientRequestKey: string): Promise<AllocationRecord[]>;
-  /** Undoes every allocation, zeroes allocated_minor, marks REVERSED. `changed` is false when it already was. */
-  reverse(organizationId: string, paymentId: string, reason: string, at: Date): Promise<{ payment: PaymentRecord; changed: boolean } | null>;
+  /**
+   * Undoes every allocation, zeroes allocated_minor, marks REVERSED. `changed` is false when it already was.
+   * MUT-456: `allocationsUndone` is counted inside the reversal's transaction, and `auditFor`'s rows are written in it
+   * (only when something changed), so a reversal never commits without its record.
+   */
+  reverse(organizationId: string, paymentId: string, reason: string, at: Date, options?: { auditFor?: (result: { payment: PaymentRecord; allocationsUndone: number }) => AuditEventInput[] }): Promise<{ payment: PaymentRecord; changed: boolean; allocationsUndone: number } | null>;
   /**
    * MUT-443 (ADR-225): reverses a POSTED payment and records its replacement in one transaction, or writes nothing.
    * The replacement may re-pay what the original paid (its capacity counts what the reversal releases). It is stamped
@@ -5910,7 +5917,8 @@ export interface ExpenseRepository {
   getById(organizationId: string, id: string, options?: { withReceipt?: boolean } & OwnRows): Promise<ExpenseRecord | null>;
   list(organizationId: string, filter: ExpenseFilter, page: { limit: number; cursor: ExpenseCursor | null }): Promise<ExpensePage>;
   /** MUT-305: under `own`, another person's expense is `not_found` and nothing changes. */
-  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpensePatch, at: Date, own?: OwnRows): Promise<UpdateResult<ExpenseRecord>>;
+  /** MUT-881: `auditFor`'s rows are written in the update's transaction, only when it updated. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpensePatch, at: Date, own?: OwnRows, options?: { auditFor?: (record: ExpenseRecord) => AuditEventInput[] }): Promise<UpdateResult<ExpenseRecord>>;
   /**
    * Null for an id the organization never had; `changed: false` when it was already deleted.
    * In the same transaction, the expense's receipts (MUT-255): with `'unlink'` (where the receipts library is on:
@@ -6115,7 +6123,8 @@ export interface ConversionRepository {
   /** Live conversions only; a deleted one reads null. */
   getById(organizationId: string, id: string): Promise<ConversionRecord | null>;
   list(organizationId: string, filter: ConversionFilter, page: { limit: number; cursor: ConversionCursor | null }): Promise<ConversionPage>;
-  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateConversionPatch, at: Date): Promise<UpdateResult<ConversionRecord>>;
+  /** MUT-881: `auditFor`'s rows are written in the update's transaction, only when it updated. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: UpdateConversionPatch, at: Date, options?: { auditFor?: (record: ConversionRecord) => AuditEventInput[] }): Promise<UpdateResult<ConversionRecord>>;
   /** Null for an id the organization never had; `changed: false` when it was already deleted. */
   softDelete(organizationId: string, id: string, at: Date): Promise<{ record: ConversionRecord; changed: boolean } | null>;
 }

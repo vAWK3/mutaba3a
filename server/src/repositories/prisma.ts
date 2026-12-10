@@ -4545,11 +4545,16 @@ export class PrismaLedgerStore implements LedgerStore {
       const rows = await this.prisma.receivable.findMany({ where: { organizationId, customerId, currency, status: 'OPEN', deletedAt: null }, orderBy: [{ dueDate: 'asc' }, { postingDate: 'asc' }, { id: 'asc' }] });
       return rows.filter((r) => r.grossMinor - r.paidMinor - r.creditedMinor > 0n);
     },
-    credit: async (organizationId, receivableId, input: CreditInput, at) => {
+    credit: async (organizationId, receivableId, input: CreditInput, at, options) => {
       // MUT-568 (review fix 2): a document's Owed is corrected only by a credit note, never credited here.
       const exists = await this.prisma.receivable.findFirst({ where: { id: receivableId, organizationId, deletedAt: null, origin: { not: 'ISSUED_DOCUMENT' } }, select: { id: true } });
       if (!exists) return null;
-      return this.prisma.$transaction((tx) => creditTx(tx, organizationId, receivableId, input, at));
+      return this.prisma.$transaction(async (tx) => {
+        const result = await creditTx(tx, organizationId, receivableId, input, at);
+        // MUT-456: the audit row commits with the credit, or neither does.
+        if (result && options?.auditFor) await writeAudit(tx, options.auditFor(result), at);
+        return result;
+      });
     },
     // MUT-1199: one query; credits that take VAT off a live receivable, by their own effective date.
     creditsIn: async (organizationId, from, to) => {
@@ -4719,16 +4724,19 @@ export class PrismaLedgerStore implements LedgerStore {
         throw asLockConflict(err);
       });
     },
-    reverse: async (organizationId, paymentId, reason, at) => {
+    reverse: async (organizationId, paymentId, reason, at, options) => {
       const exists = await this.prisma.payment.findFirst({ where: { id: paymentId, organizationId } });
       if (!exists) return null;
       return this.prisma.$transaction(async (tx) => {
-        if (!(await markReversedTx(tx, paymentId, null, reason, null, at))) return { payment: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }), changed: false };
+        if (!(await markReversedTx(tx, paymentId, null, reason, null, at))) return { payment: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }), changed: false, allocationsUndone: 0 };
         await assertNoRefundTx(tx, paymentId);
+        // MUT-456: read after markReversedTx locked the payment's row, so a concurrent allocate can't change the count.
         const allocations = await tx.paymentAllocation.findMany({ where: { paymentId, releasedAt: null } });
         await lockReceivablesInIdOrder(tx, allocations.map((a) => a.receivableId));
         await releaseAllocationsTx(tx, allocations);
-        return { payment: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }), changed: true };
+        const payment = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
+        if (options?.auditFor) await writeAudit(tx, options.auditFor({ payment, allocationsUndone: allocations.length }), at);
+        return { payment, changed: true, allocationsUndone: allocations.length };
       }).catch((err: unknown) => {
         throw asLockConflict(err);
       });
@@ -4934,7 +4942,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { occurredOn: last.occurredOn, id: last.id } : null };
     },
-    update: (organizationId, id, expectedVersion, patch, at, own) =>
+    update: (organizationId, id, expectedVersion, patch, at, own, options) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           const data: Prisma.ExpenseUncheckedUpdateManyInput = { version: { increment: 1 }, updatedAt: at };
@@ -4947,7 +4955,10 @@ export class PrismaLedgerStore implements LedgerStore {
           const { count } = await tx.expense.updateMany({ where: { id, organizationId, deletedAt: null, version: expectedVersion, ...ownWhere(own) }, data });
           const record = await tx.expense.findFirst({ where: { id, organizationId, deletedAt: null, ...ownWhere(own) } });
           if (!record) return { kind: 'not_found' as const };
-          return count === 1 ? { kind: 'updated' as const, record } : { kind: 'stale' as const, record };
+          if (count !== 1) return { kind: 'stale' as const, record };
+          // MUT-881: the audit row commits with the edit, or neither does.
+          if (options?.auditFor) await writeAudit(tx, options.auditFor(record), at);
+          return { kind: 'updated' as const, record };
         }),
       ),
     // MUT-1468: no month-close check (a paid answer changes no money); the version check is the update's own.
@@ -5337,14 +5348,20 @@ export class PrismaLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { occurredOn: last.occurredOn, id: last.id } : null };
     },
-    update: async (organizationId, id, expectedVersion, patch, at) => {
-      const data: Prisma.ConversionUncheckedUpdateManyInput = { version: { increment: 1 }, updatedAt: at };
-      for (const [k, v] of Object.entries(patch)) if (v !== undefined) (data as Record<string, unknown>)[k] = v;
-      const { count } = await translate(() => this.prisma.conversion.updateMany({ where: { id, organizationId, deletedAt: null, version: expectedVersion }, data }));
-      const record = await this.prisma.conversion.findFirst({ where: { id, organizationId, deletedAt: null } });
-      if (!record) return { kind: 'not_found' };
-      return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
-    },
+    update: (organizationId, id, expectedVersion, patch, at, options) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const data: Prisma.ConversionUncheckedUpdateManyInput = { version: { increment: 1 }, updatedAt: at };
+          for (const [k, v] of Object.entries(patch)) if (v !== undefined) (data as Record<string, unknown>)[k] = v;
+          const { count } = await tx.conversion.updateMany({ where: { id, organizationId, deletedAt: null, version: expectedVersion }, data });
+          const record = await tx.conversion.findFirst({ where: { id, organizationId, deletedAt: null } });
+          if (!record) return { kind: 'not_found' as const };
+          if (count !== 1) return { kind: 'stale' as const, record };
+          // MUT-881: the audit row commits with the edit, or neither does.
+          if (options?.auditFor) await writeAudit(tx, options.auditFor(record), at);
+          return { kind: 'updated' as const, record };
+        }),
+      ),
     softDelete: async (organizationId, id, at) => {
       const { count } = await this.prisma.conversion.updateMany({ where: { id, organizationId, deletedAt: null }, data: { deletedAt: at } });
       const record = await this.prisma.conversion.findFirst({ where: { id, organizationId } });
