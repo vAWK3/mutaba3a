@@ -260,7 +260,7 @@ export const CreateOrganizationRequestSchema = z
       .regex(/^[a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])?$/, 'lowercase letters, digits and hyphens')
       .optional(),
     defaultCurrency: CurrencySchema,
-    timezone: z.string().min(1),
+    timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }),
   })
   .openapi('CreateOrganizationRequest');
 

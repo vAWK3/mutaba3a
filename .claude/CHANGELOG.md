@@ -3,6 +3,10 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — A bad timezone is refused at organization creation; reconcile isolates failures per organization (MUT-813, TD-091, epic MUT-1372)
+**Why:** `CreateOrganizationRequest.timezone` was any non-empty string, and one organization with an invalid zone made `reconcileAll` throw, stopping installments and retainer charges for every organization after it.
+- `schemas.ts`: the request's timezone takes the same `isValidTimezone` refine as the other timezone fields (422). `scripts/reconcile.ts`: each organization runs in its own try/catch; a failure becomes a line with `error`, the rest still run, and the CLI logs it and exits 1.
+- Tests: `scripts/__tests__/reconcile.test.ts`. No API contract change.
 ## 2026-12-10 — Pilot: ₪5,000+ tax invoices take a typed allocation number, with one line that automatic numbers are coming (MUT-1642, epic MUT-566, API 1.363.0-mut1642, contract 2.87.0)
 **Why:** every pilot tester issues tax invoices before MTB3A's Tax Authority registration (MUT-567) and SHAAM production (MUT-638).
 - Server: the preview's `allocation.automaticAvailable` (false while the server has no Tax Authority connection). Route test pins the boundary: ₪4,999.99 no step, ₪5,000.00 asks for the number.
