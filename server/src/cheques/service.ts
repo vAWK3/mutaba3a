@@ -4,7 +4,7 @@ import { validationError } from '../agreements/compose.js';
 import type { IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { formatMoney, type Currency } from '../money.js';
-import type { ChequeRecord, ChequeState, JsonObject, LedgerStore, NewCheque, PaymentMethod } from '../repositories/ports.js';
+import type { ChequeRecord, ChequeState, IssuedCheque, JsonObject, LedgerStore, NewCheque, PaymentMethod } from '../repositories/ports.js';
 import { checkedChequeFields, isPostDated, type ChequeFieldsInput } from './rules.js';
 import { isToClear } from './states.js';
 
@@ -98,4 +98,28 @@ export async function auditCheque(
   if (extra.fields) metadata.fields = extra.fields;
   if (extra.owedId) metadata.owedId = extra.owedId;
   await store.audit.append({ organizationId, actorType: 'USER', actorId: userId, action, entityType: 'cheque', entityId: cheque.id, metadata, requestId: c.get('requestId') });
+}
+
+/**
+ * MUT-1443 AC 6: the cheque an issued document prints. Issuing from a Received takes the cheque recorded with it; a
+ * typed payment line's `cheque` is checked as on recording (FEATURE_OFF while CHEQUES is off, CHEQUE only). Undefined
+ * when there is none (a CHEQUE line without one is then refused by `assertIssuablePaymentMethod`).
+ */
+export async function issuedChequeOf(
+  c: Context<AppEnv>,
+  store: LedgerStore,
+  organizationId: string,
+  payment: { method: PaymentMethod; receivedOn: IsoDate } | null,
+  source: { fromPaymentId: string | null; typed: Omit<ChequeFieldsInput, 'drawerName' | 'payeeName'> | undefined },
+): Promise<IssuedCheque | undefined> {
+  if (source.fromPaymentId) {
+    if (payment?.method !== 'CHEQUE') return undefined;
+    const recorded = (await store.cheques.forPayments(organizationId, [source.fromPaymentId])).get(source.fromPaymentId);
+    return recorded ? { number: recorded.number, bankCode: recorded.bankCode, branch: recorded.branch, account: recorded.account, maturityOn: recorded.maturityOn } : undefined;
+  }
+  if (!source.typed || !payment) return undefined;
+  assertChequesOn(c);
+  if (payment.method !== 'CHEQUE') throw validationError('CHEQUE_METHOD_MISMATCH', 'Cheque details go with the CHEQUE method', { field: 'payment.cheque' });
+  const { number, bankCode, branch, account, maturityOn } = checkedChequeFields(source.typed, payment.receivedOn);
+  return { number, bankCode, branch, account, maturityOn };
 }

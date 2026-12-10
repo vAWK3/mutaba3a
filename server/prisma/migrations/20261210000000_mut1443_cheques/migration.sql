@@ -46,7 +46,8 @@ ALTER TABLE "cheques" ADD CONSTRAINT "cheques_paymentId_fkey" FOREIGN KEY ("paym
 ALTER TABLE "cheques" ADD CONSTRAINT "cheques_billPaymentId_fkey" FOREIGN KEY ("billPaymentId") REFERENCES "bill_payments"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "cheques" ADD CONSTRAINT "cheques_expenseId_fkey" FOREIGN KEY ("expenseId") REFERENCES "expenses"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Exactly one owner, on the side its direction names; digits only where the cheque prints digits; a positive amount.
+-- Exactly one owner, on the side its direction names; digits only, no wider than the uniform file's D120 fields
+-- (number N10, account N15); a positive amount.
 ALTER TABLE "cheques" ADD CONSTRAINT "cheques_one_owner" CHECK (
     ("direction" = 'RECEIVED' AND "paymentId" IS NOT NULL AND "billPaymentId" IS NULL AND "expenseId" IS NULL)
     OR ("direction" = 'ISSUED' AND "paymentId" IS NULL AND (("billPaymentId" IS NULL) <> ("expenseId" IS NULL)))
@@ -56,7 +57,7 @@ ALTER TABLE "cheques" ADD CONSTRAINT "cheques_state_fits_direction" CHECK (
     OR ("direction" = 'ISSUED' AND "state" IN ('ISSUED', 'CLEARED', 'RETURNED'))
 );
 ALTER TABLE "cheques" ADD CONSTRAINT "cheques_digits" CHECK (
-    "number" ~ '^[0-9]{1,12}$' AND "bankCode" ~ '^[0-9]{1,3}$' AND "branch" ~ '^[0-9]{1,5}$' AND "account" ~ '^[0-9]{1,20}$'
+    "number" ~ '^[0-9]{1,10}$' AND "bankCode" ~ '^[0-9]{1,3}$' AND "branch" ~ '^[0-9]{1,5}$' AND "account" ~ '^[0-9]{1,15}$'
 );
 ALTER TABLE "cheques" ADD CONSTRAINT "cheques_amount_positive" CHECK ("amountMinor" > 0);
 

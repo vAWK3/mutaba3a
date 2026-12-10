@@ -9305,7 +9305,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       notes: input.notes,
       // Review fix 5: a receipt keeps the invoice it pays.
       originalId: input.originalId ?? input.appliesToDocumentId,
-      paymentDetails: input.payment ? { ...input.payment } : Prisma.DbNull,
+      paymentDetails: input.payment ? ({ ...input.payment } as unknown as Prisma.InputJsonObject) : Prisma.DbNull,
       allocationNumber,
       allocationSource,
       receivableId,

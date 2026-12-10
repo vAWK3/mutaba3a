@@ -186,6 +186,26 @@ describe('buildUniformFile', () => {
     expect(signed(field(out[2]!, 104, 15))).toBe(signed(field(out[1]!, 348, 15)));
   });
 
+  it('MUT-1443: a cheque receipt writes 1307 bank, 1308 branch, 1309 account, 1310 number and 1311 the cheque’s date', () => {
+    const cheque = { number: '123', bankCode: '12', branch: '600', account: '987654321', maturityOn: '2026-05-15' };
+    const out = lines(buildUniformFile(input([doc('RECEIPT', 6, { paymentDetails: { method: 'CHEQUE', reference: null, receivedOn: '2026-03-10', cheque } })])).bkmv);
+    const d120 = out[2]!;
+    expect(code(d120)).toBe('D120');
+    expect(field(d120, 50, 1)).toBe('2');
+    expect(field(d120, 51, 10)).toBe('0000000012');
+    expect(field(d120, 61, 10)).toBe('0000000600');
+    expect(field(d120, 71, 15)).toBe('000000987654321');
+    expect(field(d120, 86, 10)).toBe('0000000123');
+    expect(field(d120, 96, 8)).toBe('20260515');
+    expect(d120.length).toBe(222);
+  });
+
+  it('MUT-1443: other methods leave 1307–1310 empty and 1311 the payment date', () => {
+    const out = lines(buildUniformFile(input([doc('RECEIPT', 7, { paymentDetails: { method: 'BANK', reference: null, receivedOn: '2026-03-09' } })])).bkmv);
+    expect(field(out[2]!, 51, 45)).toBe('0'.repeat(45));
+    expect(field(out[2]!, 96, 8)).toBe('20260309');
+  });
+
   it('an invoice-receipt has item lines and a bank-transfer payment line', () => {
     const out = lines(buildUniformFile(input([doc('TAX_INVOICE_RECEIPT', 8)])).bkmv);
     expect(out.map(code)).toEqual(['A100', 'C100', 'D110', 'D120', 'B110', 'M100', 'Z900']);

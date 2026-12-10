@@ -1032,7 +1032,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     issuer: d.issuer as Record<string, unknown>,
     notes: d.notes,
     originalId: d.originalId,
-    paymentDetails: d.paymentDetails ? { method: d.paymentDetails.method, reference: d.paymentDetails.reference, receivedOn: d.paymentDetails.receivedOn } : null,
+    paymentDetails: d.paymentDetails ? { method: d.paymentDetails.method, reference: d.paymentDetails.reference, receivedOn: d.paymentDetails.receivedOn, ...(d.paymentDetails.cheque ? { cheque: { ...d.paymentDetails.cheque } } : {}) } : null,
     allocationNumber: d.allocationNumber,
     allocationSource: d.allocationSource,
     receivableId: d.receivableId,

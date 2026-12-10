@@ -129,6 +129,8 @@ describe('MUT-1448: CARD and CHEQUE', () => {
 
   it('an issued receipt refuses a CHEQUE payment line until the cheque carries its details (CHEQUE_DETAILS_REQUIRED)', () => {
     expect(() => assertIssuablePaymentMethod('CHEQUE')).toThrow(expect.objectContaining({ code: 'VALIDATION_FAILED', details: expect.objectContaining({ reason: 'CHEQUE_DETAILS_REQUIRED' }) }));
+    // MUT-1443: with them it is issuable.
+    expect(() => assertIssuablePaymentMethod('CHEQUE', { number: '1', bankCode: '12', branch: '600', account: '1', maturityOn: '2026-12-08' })).not.toThrow();
     for (const method of ['CASH', 'BANK', 'CARD', null, undefined] as const) expect(() => assertIssuablePaymentMethod(method)).not.toThrow();
   });
 });

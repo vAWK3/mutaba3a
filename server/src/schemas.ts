@@ -4955,10 +4955,10 @@ const CHEQUES_SINCE = 'Since 1.348.0-mut1443, while CHEQUES is on (`cheques` in 
 
 export const ChequeInputSchema = z
   .object({
-    number: z.string().min(1).max(20).openapi({ description: 'The cheque number: 1 to 12 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.', example: '000123' }),
+    number: z.string().min(1).max(20).openapi({ description: 'The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.', example: '000123' }),
     bankCode: z.string().min(1).max(5).openapi({ description: 'The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.', example: '12' }),
     branch: z.string().min(1).max(8).openapi({ description: 'The branch, 1 to 5 digits; else 422 BRANCH_INVALID.', example: '600' }),
-    account: z.string().min(1).max(30).openapi({ description: 'The whole account number, 1 to 20 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.', example: '123456' }),
+    account: z.string().min(1).max(30).openapi({ description: 'The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.', example: '123456' }),
     maturityOn: IsoDateSchema.openapi({ description: 'The date written on the cheque: not more than six months before the payment’s date nor three years after it (422 MATURITY_INVALID). After the payment’s date it is post-dated.' }),
     drawerName: z.string().max(80).nullable().optional().openapi({ description: 'Who signed it (a received cheque: the client or someone else).' }),
     payeeName: z.string().max(80).nullable().optional().openapi({ description: 'The written “pay to” (a cheque you paid with: the supplier).' }),
@@ -7416,7 +7416,19 @@ export const IssueDocumentRequestSchema = z
           'MUT-643 (ADR-276): a credit note reaching past what is still owed into what the client already paid says what happens to that part (the preview\'s `creditNote.paid`). KEEP leaves it with the client as unallocated money; REFUND records it going back (not before the credit note\'s date). Without it such a credit note is 422 ORIGINAL_PAID with `details.paid`. Only on a credit note. Since 1.137.0-mut643.',
       }),
     appliesToDocumentId: uuid.optional().openapi({ description: 'A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted).' }),
-    payment: z.object({ method: PaymentMethodSchema, reference: z.string().max(100).nullable().optional(), receivedOn: IsoDateSchema }).optional().openapi({ description: 'An invoice-receipt or a receipt: how the money came in. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED until a cheque carries its number, bank, branch and maturity date (MUT-1443).' }),
+    payment: z
+      .object({
+        method: PaymentMethodSchema,
+        reference: z.string().max(100).nullable().optional(),
+        receivedOn: IsoDateSchema,
+        cheque: z
+          .object({ number: ChequeInputSchema.shape.number, bankCode: ChequeInputSchema.shape.bankCode, branch: ChequeInputSchema.shape.branch, account: ChequeInputSchema.shape.account, maturityOn: IsoDateSchema })
+          .strict()
+          .optional()
+          .openapi({ description: 'MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.348.0-mut1443.' }),
+      })
+      .optional()
+      .openapi({ description: 'An invoice-receipt or a receipt: how the money came in. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it.' }),
     discount: AmountSchema.optional().openapi({ description: 'A discount on the whole document, in the document\'s terms (VAT included or not)' }),
     pricesIncludeVat: z.boolean().optional().openapi({ description: 'V1-a: whether the prices typed include VAT; default from the business details' }),
     fromEntry: z
@@ -7528,7 +7540,14 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   issuer: z.record(z.string(), z.unknown()),
   notes: z.string().nullable(),
   originalId: uuid.nullable(),
-  paymentDetails: z.object({ method: z.string(), reference: z.string().nullable(), receivedOn: IsoDateSchema }).nullable(),
+  paymentDetails: z
+    .object({
+      method: z.string(),
+      reference: z.string().nullable(),
+      receivedOn: IsoDateSchema,
+      cheque: z.object({ number: z.string(), bankCode: z.string(), branch: z.string(), account: z.string(), maturityOn: IsoDateSchema }).optional().openapi({ description: 'MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.348.0-mut1443.' }),
+    })
+    .nullable(),
   allocationNumber: z.string().nullable(),
   allocationSource: z.enum(['API', 'MANUAL']).nullable().openapi({ description: 'MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.' }),
   receivableId: uuid.nullable(),

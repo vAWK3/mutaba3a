@@ -9,9 +9,10 @@ import { daysBetween, type IsoDate } from '../dates.js';
  * and nothing logs, audits or sends it to analytics.
  */
 
-export const CHEQUE_NUMBER_MAX = 12;
+/** The uniform file's widths (D120 1310 N10, 1309 N15): nothing longer can be reported. */
+export const CHEQUE_NUMBER_MAX = 10;
 export const BRANCH_MAX = 5;
-export const ACCOUNT_MAX = 20;
+export const ACCOUNT_MAX = 15;
 export const NAME_MAX = 80;
 /** A cheque dated this long before its payment can no longer be deposited (Israeli practice: six months). */
 export const MATURITY_PAST_DAYS = 183;

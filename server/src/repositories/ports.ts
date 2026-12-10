@@ -7417,6 +7417,20 @@ export interface IssuedPaymentDetails {
   method: PaymentMethod;
   reference: string | null;
   receivedOn: IsoDate;
+  /**
+   * MUT-1443 (ADR-490, §5(ב)): a cheque's details as the document prints them and the uniform file writes them
+   * (1307–1311). Present only on a CHEQUE payment line; absent on every document issued before.
+   */
+  cheque?: IssuedCheque;
+}
+
+/** MUT-1443: what a receipt prints of a cheque. */
+export interface IssuedCheque {
+  number: string;
+  bankCode: string;
+  branch: string;
+  account: string;
+  maturityOn: IsoDate;
 }
 
 /** MUT-1184: one row of the digital-document consent log. Never updated or deleted. */
