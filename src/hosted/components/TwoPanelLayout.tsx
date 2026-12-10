@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { LanguageSwitch, Wordmark } from './Brand';
+import { LanguageControl, Wordmark } from './Brand';
 import { Scene, type SceneName } from './Scene';
 
 /**
@@ -14,7 +14,7 @@ export function TwoPanelLayout({ context, children, wide = false, scene = 'share
     <div className={`hp-two-panel${wide ? ' hp-two-panel-wide' : ''}`}>
       <header className="hp-two-panel-top">
         <Wordmark markSize={32} />
-        <LanguageSwitch />
+        <LanguageControl source="first_run" />
       </header>
       <div className="hp-two-panel-body">
         <aside className="hp-two-panel-context">

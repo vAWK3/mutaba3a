@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useT } from '../../../lib/i18n/core';
 import { Button } from '../../../components/ui/Button';
-import { LanguageSwitch, Wordmark } from '../../components/Brand';
+import { LanguageControl, Wordmark } from '../../components/Brand';
 import { localBackend } from '../../api/client';
 import { countWelcomeChoice, type WelcomeChoice } from '../../analytics/portalAnalytics';
 import { useContinueOnThisDevice } from '../../session/continueOnThisDevice';
@@ -74,7 +74,7 @@ export function WelcomePage({ variant, onRetry, retrying = false }: WelcomePageP
     <div className="hp-welcome" data-testid="welcome" data-variant={variant}>
       <header className="hp-welcome-top">
         <Wordmark />
-        <LanguageSwitch />
+        <LanguageControl source="first_run" />
       </header>
       <main className="hp-welcome-main">
         <WelcomeArt label={t('hosted.welcome.illustration')} />

@@ -61,8 +61,8 @@ export function setPortalSignedIn(value: boolean): void {
   signedIn = value;
 }
 
-async function rememberOnAccount(language: Language): Promise<void> {
-  if (!signedIn) return;
+async function rememberOnAccount(language: Language, alreadySignedIn = false): Promise<void> {
+  if (!signedIn && !alreadySignedIn) return;
   try {
     await api.changeLocale(language);
     persist(PORTAL_ACCOUNT_LOCALE_KEY, language);
@@ -100,7 +100,14 @@ export function HostedLanguageProvider({ children, linkedLanguage = null }: { ch
     // The flag is off: an account's `he` counts as absent
     if (!isPortalLanguage(locale)) return;
     persist(PORTAL_ACCOUNT_LOCALE_KEY, locale);
-    if (storedChoice() === null) setLanguageState(sendsLanguage(locale));
+    const choice = storedChoice();
+    if (choice === null) {
+      setLanguageState(sendsLanguage(locale));
+      return;
+    }
+    // MUT-1626 (ADR-494): a choice made before signing in (ADR-376 §8) becomes the account's language
+    // when it differs; a failed call leaves the account as it was, and the device's choice stands.
+    if (choice !== locale) void rememberOnAccount(choice, true);
   }, []);
 
   return (

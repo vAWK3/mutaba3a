@@ -44,3 +44,22 @@ features:
       - After the reload the page is on "Check your email" for the same address, the code field empty
       - No second code is mailed (the outbox holds one)
       - The code signs you in
+  - id: signin-language-header
+    title: A person in the wrong language switches it from the sign-in screen, before signing in, and the choice survives sign-in and sign-up (MUT-1626, overrides MUT-682 D2)
+    tier: secondary
+    tickets: [MUT-1626]
+    manual: true
+    paths:
+      - src/hosted/pages/auth/AuthLayout.tsx
+      - src/hosted/pages/auth/WelcomePage.tsx
+      - src/hosted/components/TwoPanelLayout.tsx
+      - src/hosted/components/Brand.tsx
+      - src/hosted/i18n/HostedLanguageProvider.tsx
+    steps:
+      - Open the sign-in page in Arabic and press English in the header
+      - Sign in with an account whose language is Arabic
+      - Open the sign-up page and press עברית (Hebrew on), then finish sign-up
+    expect:
+      - The header holds the globe and the endonyms; one press switches the page and focus stays on the control
+      - After sign-in the portal stays in English and the account's language is English
+      - A new account is created in the chosen language

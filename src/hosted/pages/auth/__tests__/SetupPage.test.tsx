@@ -307,7 +307,7 @@ describe('the terms (MUT-324)', () => {
     const { api, user, password } = await openForm();
     await user.type(password, PASSWORD);
     await user.click(screen.getByRole('checkbox', { name: /terms of service/ }));
-    await user.click(screen.getByRole('button', { name: 'عربي' }));
+    await user.click(screen.getByRole('radio', { name: 'العربية' }));
     const terms = await screen.findByRole('checkbox', { name: /شروط الخدمة/ });
     expect(terms).not.toBeChecked();
     await user.click(screen.getByRole('button', { name: 'احفظ وسجّل الدخول' }));

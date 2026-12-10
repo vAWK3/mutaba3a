@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { api, type Me } from '../../api/client';
-import { LanguageSwitch, Wordmark } from '../../components/Brand';
+import { LanguageControl, Wordmark } from '../../components/Brand';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { useToast } from '../../components/Toast';
 import { closingDayLabel } from '../../data/closeAccount';
@@ -43,9 +43,9 @@ export function AccountClosingPage({ me }: { me: Me }) {
 
   return (
     <div className="hp-signin">
-      <div className="hp-signin-top">
-        <LanguageSwitch />
-      </div>
+      <header className="hp-signin-top">
+        <LanguageControl source="first_run" />
+      </header>
       <main className="hp-signin-body">
         <Wordmark />
         <div className="hp-card hp-signin-card">
