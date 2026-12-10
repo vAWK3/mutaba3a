@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, Navigate } from '@tanstack/react-router';
 import { PrivacyIcon } from '../../../components/icons/generated';
 import { useT } from '../../../lib/i18n/core';
+import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import type { HostedProfile } from '../../api/client';
 import { trackSettingsOpened } from '../../analytics/settingsAnalytics';
 import { LanguageControl } from '../../components/Brand';
@@ -21,6 +22,8 @@ import { YouNotifications } from './YouNotifications';
 import { AboutPane, PlanPane, PrivacyPane, SecurityPane, WaysPane, useBillingRowText } from './SettingsPanes';
 import { LOCAL_GROUPS as LOCAL_GROUP_LIST } from './settingsRows';
 
+const NARROW_QUERY = '(max-width: 759px)';
+
 /** The groups the list names, in order (Get started, Help and Sign out have their own places in it). */
 const LIST_GROUPS = ['security', 'plan', 'notifications', 'privacy', 'ways', 'about'] as const satisfies readonly SettingsGroup[];
 
@@ -39,6 +42,8 @@ export function SettingsPage({ group, profile, search }: { group: SettingsGroup 
   // MUT-1384 (AC14): the Help row carries the island's reply dot
   const helpDot = useDotPhase(useSupportUnread());
   const hasSteps = !local && (steps.data?.steps?.length ?? 0) > 0;
+  // Below 760 px a group is its own page with a back link; beside the list there is nothing to go back to.
+  const narrow = useMediaQuery(NARROW_QUERY);
   const shown: SettingsGroup = group ?? (local ? 'privacy' : 'security');
   const kept = { ...(search.from ? { from: search.from } : {}), ...(search.back ? { back: search.back } : {}) };
 
@@ -81,9 +86,11 @@ export function SettingsPage({ group, profile, search }: { group: SettingsGroup 
         )}
       </nav>
       <section className="hp-settings-pane" aria-labelledby="hp-settings-pane-title">
-        <Link className="hp-link-button hp-settings-back" to={settingsPath(profileId)} search={kept}>
-          {t('hosted.settings.back')}
-        </Link>
+        {narrow && (
+          <Link className="hp-link-button hp-settings-back" to={settingsPath(profileId)} search={kept}>
+            {t('hosted.settings.back')}
+          </Link>
+        )}
         <h1 id="hp-settings-pane-title" className="hp-settings-pane-title">
           {titleOf(shown, t)}
         </h1>

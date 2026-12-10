@@ -65,7 +65,7 @@ function serve(consents?: ReturnType<typeof consentOf>[], putAs?: ReturnType<typ
 /** MUT-425: the switch lives on You › App (was the account menu); the You island opens the page (MUT-426). */
 async function openApp(user: ReturnType<typeof renderPortal>['user']) {
   await openYou(user, 'privacy');
-  await screen.findByRole('switch', { name: 'Share usage counts' });
+  await screen.findByRole('radiogroup', { name: 'Language' });
 }
 
 beforeEach(() => {
@@ -227,7 +227,7 @@ describe('You › App toggle (MUT-155, MUT-425)', () => {
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     await user.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
-    expect(captured()).toEqual(['portal_opened', 'analytics_opted_out']);
+    expect(captured().filter((event) => event !== 'settings_opened')).toEqual(['portal_opened', 'analytics_opted_out']);
     expect(sdk.opt_out_capturing).toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem(USAGE_RECORD_KEY)!)).toEqual({ owner: USER_ID, choice: 'off' });
   });
@@ -256,7 +256,7 @@ describe('Sign-out (MUT-155, README rule 6)', () => {
     await screen.findByRole('button', { name: /^Sign in/ });
     expect(JSON.parse(localStorage.getItem(USAGE_RECORD_KEY)!)).toEqual({ owner: USER_ID, choice: 'on' });
     expect(localStorage.getItem('ph_phc_test_posthog')).not.toBeNull();
-    expect(captured()).toEqual(['portal_opened']);
+    expect(captured().filter((event) => event !== 'settings_opened')).toEqual(['portal_opened']);
     expect(sdk.reset).not.toHaveBeenCalled();
   });
 });

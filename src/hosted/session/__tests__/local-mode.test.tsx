@@ -267,9 +267,10 @@ describe('the shell signed out', () => {
   it('shows "On this device", never the placeholder email', async () => {
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
-    await openYou(user);
-    const page = screen.getByRole('main');
+    await openYou(user, 'app');
+    const page = screen.getByRole('navigation', { name: 'Settings' });
     expect(within(page).getByText('On this device')).toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveTextContent('local@device.invalid');
     expect(page).not.toHaveTextContent('local@device.invalid');
   });
 
@@ -301,7 +302,7 @@ describe('the shell signed out', () => {
     const server = stubApi({});
     const { user, router } = renderPortal(`/p/${ORG_A}`);
     const page = await openAccount(user);
-    await user.click(within(page).getByRole('button', { name: 'Sign in' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByLabelText('Email')).toBeInTheDocument();
     expect(locationOf(router)).toBe('/sign-in');
     // No bounce (no /v1/me). Only the server's public doors are asked (MUT-368 D1): the person chose the server. You › Account

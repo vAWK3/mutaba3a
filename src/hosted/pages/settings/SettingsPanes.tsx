@@ -159,6 +159,7 @@ function BillingSub({ profile }: { profile: HostedProfile | null }) {
 }
 
 /** The plan row's value, also shown beside Plan on the list. */
+// eslint-disable-next-line react-refresh/only-export-components -- a hook shared by the pane and the list
 export function useBillingRowText(row: BillingRow | null): string | null {
   const t = useT();
   const tp = useTp();
