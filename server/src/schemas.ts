@@ -6056,6 +6056,7 @@ export const ListExpensesQuerySchema = z.object({
   groupId: uuid.optional().openapi({ description: 'MUT-267: only this group\'s members (or, with groupMembership=excluded, its left-out expenses dated inside its window). 404 for a group this profile does not have.' }),
   groupMembership: z.enum(['member', 'excluded']).optional().openapi({ description: 'Requires groupId (422 GROUP_ID_REQUIRED without it). Default `member`.' }),
   approval: ExpenseApprovalSchema.optional().openapi({ description: 'MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307.' }),
+  receipt: z.enum(['with']).optional().openapi({ description: 'MUT-1652 (MUT-1650 D1): `with` lists only expenses with a READY, live receipt or bill document on them: the document-first Expenses list of a business profile. Absent = every expense. Since 1.364.0-mut1652.' }),
 });
 
 export const ExpenseIdParamSchema = z.object({ expenseId: uuid });

@@ -34,6 +34,8 @@ import { mayOpenPath } from '../../data/roleAccess';
 import { SecondWayIn } from '../../components/SecondWayIn';
 import { NoMatch, PageHeader, ShowMore } from './shared';
 import { ExpensesNav } from '../expenses/ExpensesNav';
+import { WithoutReceipt } from '../../components/documentFirst/WithoutReceipt';
+import { isDocumentFirst } from '../../data/documentFirst';
 import type { Language } from '../../../lib/i18n/types';
 
 /**
@@ -94,7 +96,9 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   // MUT-361: a read-only profile lists and opens expenses, but offers nothing to record, change or delete.
   const { writable } = useWriteGate();
   const { t, language } = useLanguage();
-  const list = useExpenses(profile.id, filters);
+  // MUT-1652 (MUT-1650 D1, D5): a business profile lists only expenses with their document; a personal one lists them all.
+  const documentFirst = isDocumentFirst(profile);
+  const list = useExpenses(profile.id, filters, documentFirst);
   const categoriesQuery = useExpenseCategories(profile.id);
   const customers = useCustomerDirectory(profile.id);
   const me = useMe();
@@ -124,7 +128,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   const ids = useMemo(() => (listInError ? [] : rows?.map((r) => r.id) ?? []), [rows, listInError]);
   const anchored = useAnchoredList(filters, setFilters, list.error);
   // The list's own filters only: opening the drawer is not a filter change.
-  const filtersKey = JSON.stringify({ ...filters, expense: undefined, newExpense: undefined });
+  const filtersKey = JSON.stringify({ ...filters, expense: undefined, newExpense: undefined, withoutReceipt: undefined });
   const flashed = useSavedFlashRows('hosted-expenses', ids, {
     isLoading: !rows && !queries.some((q) => q.isError),
     isFetching: queries.some((q) => q.isFetching),
@@ -216,7 +220,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   const nothingWaiting = useExpenseViewFacts().toReview === 0;
   const emptyAction = writable && nothingWaiting ? <WaysToLog onType={openTyped} facts={ways} /> : recordButton;
   // MUT-1432: the guide row sits under the ways to act while they are what the page shows (loaded, nothing in it, no filter, nothing waiting).
-  const narrowed = isNarrowed(filters, { newExpense: undefined, expense: undefined, moveExpense: undefined });
+  const narrowed = isNarrowed({ ...filters, withoutReceipt: undefined }, { newExpense: undefined, expense: undefined, moveExpense: undefined });
   const guideState: EmptyGuideState = !rows || narrowed || queries.some((q) => q.isPending || q.isError) ? 'unknown' : rows.length > 0 ? 'data' : writable && nothingWaiting ? 'empty' : 'unknown';
   // A `?newExpense` link on a read-only profile opens nothing (review R4).
   const creating = Boolean(filters.newExpense) && writable;
@@ -247,7 +251,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
         data={anchored.staleAnchor ? undefined : rows}
         isEmpty={(r) => r.length === 0}
         empty={
-          isNarrowed(filters, { newExpense: undefined, expense: undefined, moveExpense: undefined }) ? (
+          isNarrowed({ ...filters, withoutReceipt: undefined }, { newExpense: undefined, expense: undefined, moveExpense: undefined }) ? (
             <NoMatch onClear={() => setFilters({})} />
           ) : (
             <Empty title={t('hosted.expenses.empty.title')} action={emptyAction} />
@@ -268,6 +272,14 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           </>
         )}
       </QueryView>
+      {/* MUT-1652 (D7): the list's last row, for the same period; it hides itself when empty. */}
+      <WithoutReceipt
+        period={{ from: filters.from, to: filters.to }}
+        enabled={documentFirst}
+        open={filters.withoutReceipt === true}
+        onOpen={() => setFilters({ ...filters, withoutReceipt: true, expense: undefined, newExpense: undefined })}
+        onClose={() => setFilters({ ...filters, withoutReceipt: undefined })}
+      />
       <EmptyGuide page="expenses" state={guideState} />
       <SavedNotice kind="expense" message={t('hosted.savedFlash.expenseSaved')} profileId={profile.id} onShow={anchored.show} anchor={filters.anchor} filtersKey={filtersKey} listInError={listInError} preset={saveFeedbackPreset(profile)} />
       {(creating || filters.expense) && (

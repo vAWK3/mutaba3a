@@ -170,10 +170,16 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
         </Link>
       ) : null}
       {/* MUT-660: an Owed recorded here, with no document of MTB3A's, can be marked not for invoice. */}
-      {canIssue && !r.issuedHere && <NotForInvoiceAction kind="owed" id={r.id} version={r.version} marked={r.notForInvoice} client={r.client} />}
+      {canIssue && !r.issuedHere ? (
+        <NotForInvoiceAction kind="owed" id={r.id} version={r.version} marked={r.notForInvoice} client={r.client} />
+      ) : r.notForInvoice ? (
+        // MUT-1652 (D14): the No document chip shows wherever the mark is, with Needs a document for whoever may write
+        // (also while the profile issues elsewhere: the entry goes to To attach).
+        <NotForInvoiceAction kind="owed" id={r.id} version={r.version} marked client={r.client} chipOnly={!(writable && elsewhere && !r.issuedHere)} />
+      ) : null}
       </>
     ),
-    [canIssue, finishSetup, profile.id, setupHint.step, t, nextOf],
+    [canIssue, finishSetup, profile.id, setupHint.step, t, nextOf, writable, elsewhere],
   );
   const external = useExternalInvoiceColumn('OWED', rows, grossOf, takesExternal, issueOffer);
   const columns = useMemo<Column<ReceivableRow>[]>(

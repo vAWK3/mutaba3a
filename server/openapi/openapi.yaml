@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.365.0-mut1635
+  version: 1.366.0-mut1652
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -45864,6 +45864,15 @@ paths:
           required: false
           description: "MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307."
           name: approval
+          in: query
+        - schema:
+            type: string
+            enum:
+              - with
+            description: "MUT-1652 (MUT-1650 D1): `with` lists only expenses with a READY, live receipt or bill document on them: the document-first Expenses list of a business profile. Absent = every expense. Since 1.364.0-mut1652."
+          required: false
+          description: "MUT-1652 (MUT-1650 D1): `with` lists only expenses with a READY, live receipt or bill document on them: the document-first Expenses list of a business profile. Absent = every expense. Since 1.364.0-mut1652."
+          name: receipt
           in: query
       responses:
         "200":

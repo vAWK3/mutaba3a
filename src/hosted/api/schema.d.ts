@@ -18362,6 +18362,8 @@ export interface paths {
                     groupMembership?: "member" | "excluded";
                     /** @description MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307. */
                     approval?: components["schemas"]["ExpenseApproval"] & unknown;
+                    /** @description MUT-1652 (MUT-1650 D1): `with` lists only expenses with a READY, live receipt or bill document on them: the document-first Expenses list of a business profile. Absent = every expense. Since 1.364.0-mut1652. */
+                    receipt?: "with";
                 };
                 header?: never;
                 path?: never;

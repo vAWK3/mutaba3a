@@ -15,6 +15,9 @@
 .hp-stmt-mismatch { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-label); }
 .hp-stmt-section { margin-block-end: var(--space-6); }
 .hp-stmt-section h3 { font-size: var(--text-label); margin: 0 0 var(--space-2); }
+/* MUT-1652 (D6): a month's heading with its No receipt for this month. */
+.hp-needs-month-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-block-end: var(--space-2); }
+.hp-needs-month-head h3 { margin: 0; }
 .hp-stmt-count { color: var(--muted); font-weight: 400; margin-inline-start: var(--space-1); }
 .hp-stmt-desc { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); min-inline-size: 12rem; }
 .hp-stmt-desc .input { min-inline-size: 10rem; }

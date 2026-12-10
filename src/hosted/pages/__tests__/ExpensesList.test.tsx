@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ORG_A, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { C1, CUSTOMERS, page } from './fixtures';
@@ -116,6 +117,75 @@ describe('ExpensesList', () => {
     portal(`/p/${ORG_A}`);
     const nav = await screen.findByRole('navigation', { name: 'Sections' });
     expect(within(nav).getByRole('link', { name: 'Expenses' })).toHaveAttribute('href', `/p/${ORG_A}/expenses`);
+  });
+});
+
+describe('ExpensesList: document-first (MUT-1652, MUT-1650 D1/D5/D7/D8)', () => {
+  const BUSINESS = profile({ writerOfRecord: null, owned: true, type: 'BUSINESS', access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' } });
+  const PERSONAL = profile({ writerOfRecord: null, owned: true, type: 'PERSONAL', access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' } });
+  const W1 = 'f0000000-0000-4000-8000-000000000001';
+  const bucket = {
+    currencies: [
+      { currency: 'ILS', totalMinor: '18000', total: '180.00', count: 1, categories: [{ categoryId: 'cat-1', totalMinor: '18000', count: 1, share: 100 }] },
+      { currency: 'USD', totalMinor: '1599', total: '15.99', count: 1, categories: [{ categoryId: null, totalMinor: '1599', count: 1, share: 100 }] },
+    ],
+    items: [expense({ id: W1, title: 'Paz', amount: '180.00', occurredOn: '2026-12-02' })],
+    nextCursor: null,
+  };
+
+  it('a business profile lists only expenses with their document, and the Without receipt row comes last', async () => {
+    const { api } = portal(`/p/${ORG_A}/expenses?view=receipts`, {
+      'GET /v1/me': () => ok(me([BUSINESS])),
+      'GET /v1/expenses': () => ok(page([expense()])),
+      'GET /v1/expenses/without-receipt': () => ok(bucket),
+    });
+    const row = await screen.findByTestId('bucket-row-expense');
+    expect(row).toHaveTextContent('Without receipt');
+    expect(row).toHaveTextContent('2 expenses');
+    expect(row).toHaveTextContent('₪180.00');
+    expect(row).toHaveTextContent('$15.99');
+    const list = api.calls.find((c) => c.url.pathname === '/v1/expenses');
+    expect(list?.url.searchParams.get('receipt')).toBe('with');
+  });
+
+  it('a personal profile keeps the plain list: no receipt filter, no bucket (D5)', async () => {
+    const { api } = portal(`/p/${ORG_A}/expenses?view=receipts`, { 'GET /v1/me': () => ok(me([PERSONAL])), 'GET /v1/expenses': () => ok(page([expense()])) });
+    await screen.findByRole('table', { name: 'Expenses' });
+    expect(api.calls.find((c) => c.url.pathname === '/v1/expenses')?.url.searchParams.get('receipt')).toBeNull();
+    expect(api.calls.some((c) => c.url.pathname === '/v1/expenses/without-receipt')).toBe(false);
+    expect(screen.queryByTestId('bucket-row-expense')).toBeNull();
+  });
+
+  it('the row opens the drawer from the URL: a currency switch, categories with %, and Needs a receipt takes the mark off', async () => {
+    const unwaived: unknown[] = [];
+    const { router } = portal(`/p/${ORG_A}/expenses?view=receipts`, {
+      'GET /v1/me': () => ok(me([BUSINESS])),
+      'GET /v1/expenses': () => ok(page([expense()])),
+      'GET /v1/expenses/without-receipt': () => ok(bucket),
+      'POST /v1/expenses/needs-receipt/unwaive': ({ body }) => {
+        unwaived.push(body);
+        return ok({ ids: [W1] });
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId('bucket-row-expense'));
+    await waitFor(() => expect(locationOf(router)).toContain('withoutReceipt'));
+    const drawer = await screen.findByTestId('bucket-drawer');
+    expect(within(drawer).getByRole('tab', { name: 'USD' })).toBeTruthy();
+    expect(drawer).toHaveTextContent('Software');
+    expect(drawer).toHaveTextContent('100%');
+    await user.click(within(screen.getByTestId(`bucket-expense-${W1}`)).getByRole('button', { name: 'Needs a receipt' }));
+    await waitFor(() => expect(unwaived).toEqual([{ ids: [W1] }]));
+  });
+
+  it('the row hides itself when the bucket is empty', async () => {
+    portal(`/p/${ORG_A}/expenses?view=receipts`, {
+      'GET /v1/me': () => ok(me([BUSINESS])),
+      'GET /v1/expenses': () => ok(page([expense()])),
+      'GET /v1/expenses/without-receipt': () => ok({ currencies: [], items: [], nextCursor: null }),
+    });
+    await screen.findByRole('table', { name: 'Expenses' });
+    expect(screen.queryByTestId('bucket-row-expense')).toBeNull();
   });
 });
 

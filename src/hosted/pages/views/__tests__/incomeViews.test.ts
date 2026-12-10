@@ -21,8 +21,8 @@ describe('incomeChipsFor', () => {
     expect(incomeChipsFor({ ...base, invoices: { toReview: 9 } })[1]).toEqual({ value: 'invoices', key: 'invoicesCount', count: 9 });
   });
 
-  it('while the profile issues elsewhere: Invoices first, no To issue (MUT-1296)', () => {
-    expect(keys({ invoices: { toReview: 9 }, issuing: true, issuesElsewhere: true })).toEqual(['invoicesCount', 'owed', 'received', 'documents']);
+  it('while the profile issues elsewhere: Invoices first, and To issue is To attach (MUT-1296, MUT-1652 D9)', () => {
+    expect(keys({ invoices: { toReview: 9 }, issuing: true, issuesElsewhere: true })).toEqual(['invoicesCount', 'owed', 'received', 'toAttach', 'documents']);
   });
 });
 
@@ -37,7 +37,7 @@ describe('incomeChipTarget', () => {
 describe('incomeViewAvailable', () => {
   it('sends To issue to Documents where the profile does not issue here', () => {
     expect(incomeViewAvailable('to-issue', { issuing: false, issuesElsewhere: false })).toBe('documents');
-    expect(incomeViewAvailable('to-issue', { issuing: true, issuesElsewhere: true })).toBe('documents');
+    expect(incomeViewAvailable('to-issue', { issuing: true, issuesElsewhere: true })).toBe('to-issue');
     expect(incomeViewAvailable('to-issue', { issuing: true, issuesElsewhere: false })).toBe('to-issue');
     expect(incomeViewAvailable('received', { issuing: false, issuesElsewhere: false })).toBe('received');
   });

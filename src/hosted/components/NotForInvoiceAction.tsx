@@ -10,8 +10,12 @@ import { useToast } from './Toast';
  * beside Attach (invoicing profiles only, where that column shows). A visible text action, never hidden in a menu. A
  * marked row shows a neutral badge. An entry with a tax document is refused by the server: the toast says a credit note
  * comes first. Undo puts the mark back as it was.
+ *
+ * MUT-1652 (MUT-1650 D14): a marked row shows the neutral «بلا مستند» / No document chip and offers Needs a document,
+ * which takes the mark off (the entry goes back to To issue, or To attach where the profile issues elsewhere).
+ * `chipOnly` shows the chip alone, for a reader who may not change it.
  */
-export function NotForInvoiceAction({ kind, id, version, marked, client }: { kind: 'owed' | 'received'; id: string; version: number; marked: boolean; client: string }) {
+export function NotForInvoiceAction({ kind, id, version, marked, client, chipOnly = false }: { kind: 'owed' | 'received'; id: string; version: number; marked: boolean; client: string; chipOnly?: boolean }) {
   const { t } = useLanguage();
   const toast = useToast();
   const profile = useProfile();
@@ -25,9 +29,15 @@ export function NotForInvoiceAction({ kind, id, version, marked, client }: { kin
         onError: (error) => toast(markRefusal(error) === 'HAS_TAX_DOCUMENT' ? t('hosted.documentsDue.creditNoteFirst') : t('hosted.documentsDue.markFailed')),
       },
     );
+  const chip = marked ? (
+    <Badge variant="neutral" data-testid={`no-document-${id}`}>
+      {t('hosted.documentFirst.noDocument')}
+    </Badge>
+  ) : null;
+  if (chipOnly) return chip;
   return (
     <span className="hp-row-actions">
-      {marked && <Badge variant="neutral">{t('hosted.documentsDue.notForInvoice')}</Badge>}
+      {chip}
       <Button
         variant="ghost"
         size="sm"
@@ -40,7 +50,7 @@ export function NotForInvoiceAction({ kind, id, version, marked, client }: { kin
           flip(!marked, version);
         }}
       >
-        {marked ? t('hosted.documentsDue.back') : t('hosted.documentsDue.notForInvoice')}
+        {marked ? t('hosted.documentFirst.needsDocument') : t('hosted.documentsDue.notForInvoice')}
       </Button>
     </span>
   );

@@ -9549,6 +9549,8 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 8. **Events (contract 2.87.0, minor).** `needs_receipt_month_waived {count_bucket}`, `needs_receipt_unwaived {source: undo|bucket}`, `no_receipt_bucket_opened {direction: expense|income}`; emitters portal, ios, android; no amounts, vendors or months. The server sends none (ADR-024); the portal and phone do. The Flutter copy of `events.json` is a separate change.
 9. **Contract.** API 1.363.0-mut1651, additive: three routes, two desk fields, `DueItem.action`. The read endpoints are additive and need no flag; the since-date change takes effect with the release (check the release notes: every business profile's Needs receipt grows to its old direct expenses).
 
+10. **Portal (MUT-1652, 2026-12-10, addendum).** The document-first Expenses list needs the server to filter: `GET /v1/expenses?receipt=with` maps to the existing `ExpenseFilter.withReceipt` (a READY, live receipt of any kind, a bill's own document included), additive, API 1.364.0-mut1652. The portal sends it only on a business profile (D5). On an issue-elsewhere profile the portal shows the To issue view as To attach. Option A (quiet row) is the layout: `BucketRow` + `BucketDrawer` (DESIGN.md "Bucket rows").
+
 **Consequences:** `NeedsReceiptRule` and the `rule` argument of `needsReceipt` / `needsReceiptCounts` are gone. `loadSnapshot`'s store needs `expenses.needsReceiptIds`. R4 keeps its `billPosted` exclusion (D13) on top of the shared query.
 
 ## ADR-498: Issued documents are kept for 7 full tax years after the end of the year they were issued (MUT-1450, epic MUT-566; overrides ADR-277 D1 as amended 2026-11-25 and the issuing-retention rule "7 years from each document's date"), 2026-12-10
