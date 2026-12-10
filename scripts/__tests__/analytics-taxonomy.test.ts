@@ -192,6 +192,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.84.0': '50d5b56b09f590db738cde6ca4e99897753225ba2135268f350e05328b865757',
   // MUT-1554: entries_sheet_opened.from gains swipe, chip and a11y_action (the feed sheet from the Capture bar, the Saved chip).
   '2.85.0': '6518c3e304ee66ca0c91f346f8b249852b194c6e3bfe6693714955586f903555',
+  // MUT-1622 (epic MUT-1400): customer_saved, send_after_issue_opened, send_after_issue_closed gain the phone (ios, android). 2.85.0 is MUT-1554's.
+  '2.86.0': '63928492ff2a3d5775b2cec56f92dbd63e6ad5b2cb8b0fef6bf9bbcb4c1872bc',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -390,9 +392,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1411 (contract 2.67.0): an issued document sent to a customer.
       document_sent: ['portal', 'ios', 'android'],
       // MUT-1582 (contract 2.84.0): business customers and the send after issuing.
-      customer_saved: ['portal'],
-      send_after_issue_opened: ['portal'],
-      send_after_issue_closed: ['portal'],
+      customer_saved: ['portal', 'ios', 'android'],
+      send_after_issue_opened: ['portal', 'ios', 'android'],
+      send_after_issue_closed: ['portal', 'ios', 'android'],
       // MUT-1412 (contract 2.71.0): the accountant's client drawer and Full details.
       client_drawer_opened: ['portal', 'ios', 'android'],
       client_details_opened: ['portal', 'ios', 'android'],
