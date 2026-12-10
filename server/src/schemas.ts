@@ -8187,12 +8187,19 @@ export const PeriodStatusResponseSchema = z
     /** True only for the person's most recently signed-in live phone session: one phone plans the system reminders (cap per person). */
     schedulesReminders: z.boolean(),
     reminderDefaults: ReminderDefaultsSchema,
+    cheques: z
+      .object({
+        toDeposit: z.array(z.object({ on: IsoDateSchema, count: z.number().int().positive() })).openapi({ description: 'Received cheques still in hand, by the day they can be deposited (one already due counts today), the next 60 days. Counts only. The phone plans one "Deposit the cheque" reminder per day under the caps (kind `cheques`).' }),
+      })
+      .nullable()
+      .optional()
+      .openapi({ description: 'MUT-1443 AC 7: while CHEQUES is on; null otherwise. Since 1.348.0-mut1443.' }),
   })
   .openapi('PeriodStatusResponse');
 
 export const ReminderPrefsSchema = z
   .object({
-    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean(), streak: z.boolean().openapi({ description: 'MUT-1193: the logging-streak reminder (personal books only, on the phone). Off by default (opt-in, MUT-608). Additive since 1.297.0-mut1193.' }) }),
+    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean(), streak: z.boolean().openapi({ description: 'MUT-1193: the logging-streak reminder (personal books only, on the phone). Off by default (opt-in, MUT-608). Additive since 1.297.0-mut1193.' }), cheques: z.boolean().openapi({ description: 'MUT-1443: "Deposit the cheque" on a received cheque\'s date (period-status `cheques.toDeposit`). On by default. Additive since 1.348.0-mut1443.' }) }),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])),
     tips: z.boolean().openapi({ description: 'MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null). Since MUT-1224 it mirrors `tipsLevel !== off`.' }),
@@ -8205,7 +8212,7 @@ export const ReminderPrefsSchema = z
 
 export const UpdateReminderPrefsRequestSchema = z
   .object({
-    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean(), streak: z.boolean() }).partial().strict().optional(),
+    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean(), streak: z.boolean(), cheques: z.boolean() }).partial().strict().optional(),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']).optional(),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])).max(7).optional(),
     tips: z.boolean().optional().openapi({ description: 'Old apps: true keeps the Tips level unless it is off (then normal); false is off. tipsLevel wins when both are sent.' }),

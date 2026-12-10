@@ -249,3 +249,23 @@ describe('MUT-1443: switched off, and private', () => {
     expect(await store.cheques.toDepositByDay(firm.id, '2026-12-08', '2027-02-06')).toEqual([{ on: '2026-12-08', count: 1 }, { on: '2026-12-20', count: 2 }]);
   });
 });
+
+describe('MUT-1443 AC 7: the deposit reminder feed', () => {
+  async function owned(cheques: boolean) {
+    const w = await setup({ cheques });
+    const { 'x-mutaba3a-profile': _drop, ...cookie } = w.as;
+    void _drop;
+    const profile = await read(await w.app.request('/v1/profiles', json({ name: 'Own shop', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, { ...cookie, ...idem() })));
+    const on = { ...cookie, 'x-mutaba3a-profile': profile.id as string };
+    return { ...w, on, profileId: profile.id as string };
+  }
+
+  it('period-status carries the cheques in hand by deposit day while CHEQUES is on, null while off', async () => {
+    const w = await owned(true);
+    await w.app.request('/v1/income', json({ kind: 'received', amount: '10.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: cheque({ maturityOn: '2026-12-20' }) }, { ...w.on, ...idem() }));
+    const status = await read(await w.app.request(`/v1/profiles/${w.profileId}/period-status`, { headers: w.on }));
+    expect(status.cheques).toEqual({ toDeposit: [{ on: '2026-12-20', count: 1 }] });
+    const off = await owned(false);
+    expect((await read(await off.app.request(`/v1/profiles/${off.profileId}/period-status`, { headers: off.on }))).cheques).toBeNull();
+  });
+});
