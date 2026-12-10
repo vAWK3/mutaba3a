@@ -6,7 +6,7 @@ import { accountantHarness, businessOf, idem, json, person, read, shared, type A
 import { PEPPER } from './helpers/payroll.js';
 
 /**
- * MUT-1416 (epic MUT-1401, ADR-489): a business profile's line of business. Services until changed; one more registration
+ * MUT-1416 (epic MUT-1401, ADR-490): a business profile's line of business. Services until changed; one more registration
  * field (owner or accountant, recorded in fieldChanges, absent keeps, never cleared); never asked at setup; it moves no
  * document set (the business type still does).
  */

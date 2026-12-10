@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.348.0-mut1416
+  version: 1.350.0-mut1416
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -15368,13 +15368,21 @@ components:
             paymentAccountId:
               type: string
               format: uuid
-              description: A live BANK account of the profile.
+              description: "A live BANK account of the profile. Left out: `details` name the account for this document alone (MUT-1620)."
             iban:
               type: boolean
               description: "Print the IBAN too. Omitted: yes on an English document, when the account has one."
             details:
               type: object
               properties:
+                bankCode:
+                  type: string
+                  nullable: true
+                  maxLength: 8
+                bankName:
+                  type: string
+                  nullable: true
+                  maxLength: 200
                 branchCode:
                   type: string
                   nullable: true
@@ -15391,10 +15399,8 @@ components:
                   type: string
                   nullable: true
                   maxLength: 50
-              description: "For an account that is not the one printed on invoices: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. The number must end with the account's last 4 digits."
-          required:
-            - paymentAccountId
-          description: "MUT-1607 (ADR-488, BUSINESS_DETAILS; 422 VALIDATION_FAILED reason FEATURE_OFF while off): the account this tax invoice or payment request asks to be paid into. Omitted: the profile's printed account when its customers pay by transfer (older clients land here); null: none. Frozen on the document at issue (`issuer.transfer`). 422 reason TRANSFER_ACCOUNT_INVALID (not a live bank account of the profile, or no details), TRANSFER_DETAILS_REQUIRED, DETAILS_NOT_NEEDED, TRANSFER_NOT_FOR_TYPE (any other type, receipts included), and the bank-detail checks (BANK_DETAILS_INVALID, IBAN_INVALID, IBAN_MISMATCH, TAIL_MISMATCH, never echoing a value). Since 1.345.0-mut1607."
+              description: "For an account that is not the one printed on invoices, or for no saved account: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. With `paymentAccountId` the number must end with that account's last 4 digits and a bank named here must be the account's; without it a bank (`bankCode` or `bankName`) and the account number are required. Never saved, logged or audited. Since 1.350.0-mut1416."
+          description: "MUT-1607 (ADR-488, BUSINESS_DETAILS; 422 VALIDATION_FAILED reason FEATURE_OFF while off): the account this tax invoice or payment request asks to be paid into. Omitted: the profile's printed account when its customers pay by transfer (older clients land here); null: none. Frozen on the document at issue (`issuer.transfer`). 422 reason TRANSFER_ACCOUNT_INVALID (not a live bank account of the profile, or no details), TRANSFER_DETAILS_REQUIRED, DETAILS_NOT_NEEDED, TRANSFER_NOT_FOR_TYPE (any other type, receipts included), and the bank-detail checks (BANK_DETAILS_INVALID, IBAN_INVALID, IBAN_MISMATCH, TAIL_MISMATCH, never echoing a value). MUT-1620: `details` alone (no saved account) types one invoice's account. Since 1.345.0-mut1607."
         withoutAllocation:
           type: object
           properties:
@@ -15595,11 +15601,22 @@ components:
           type: string
           nullable: true
           description: The address MTB3A sent it to; null for a share and when NOT_SENT
+        emailState:
+          type: string
+          nullable: true
+          enum:
+            - SENT
+            - DELIVERED
+            - BOUNCED
+            - FAILED
+            - null
+          description: "MUT-1435: what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435."
       required:
         - state
         - at
         - channel
         - to
+        - emailState
     IssuedDocumentBase:
       type: object
       properties:
@@ -15912,6 +15929,53 @@ components:
         - method
         - wordingVersion
         - source
+      additionalProperties: false
+    SentIssuedDocument:
+      type: object
+      properties:
+        copyIndex:
+          type: integer
+        to:
+          type: string
+        deliveryState:
+          type: string
+          enum:
+            - PENDING
+            - SENT
+            - DELIVERED
+            - BOUNCED
+          description: "SENT: the mail provider accepted it. DELIVERED and BOUNCED follow from its webhook."
+        sentAt:
+          type: string
+          format: date-time
+        linkExpiresAt:
+          type: string
+          format: date-time
+      required:
+        - copyIndex
+        - to
+        - deliveryState
+        - sentAt
+        - linkExpiresAt
+    SendIssuedDocumentRequest:
+      type: object
+      properties:
+        channel:
+          type: string
+          enum:
+            - EMAIL
+        to:
+          type: string
+          minLength: 3
+          maxLength: 254
+        consent:
+          $ref: "#/components/schemas/InlineConsent"
+        saveToCustomer:
+          type: boolean
+          description: Store the address on the document's customer when it has none; never overwrites.
+      required:
+        - channel
+        - to
       additionalProperties: false
     ExternalInvoiceReading:
       type: object
@@ -47438,6 +47502,154 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "MUT-641: nothing was sent. SIGNING_UNAVAILABLE: signing failed for now (KMS or the time-stamp authority); try again shortly (a produced original stays owed). SIGNING_NOT_CONFIGURED: this server has no signer, or its certificate needs fixing (details.reason: CERTIFICATE_NOT_VALID, KEY_MISMATCH, CHAIN_INVALID, KEY_ALGORITHM, SIGNATURE_TOO_LARGE)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/send:
+    post:
+      tags:
+        - Issuing
+      summary: Send an issued document to a customer by email
+      description: "MUT-1435 (flag DOCUMENT_SEND). Records a SEND copy (the first copy ever produced is the original) covered by the address's digital-document consent (MUT-1184): none on record and none inline is 409 DIGITAL_CONSENT_REQUIRED, and nothing is recorded or sent. The mail is in the document's language, replies go to the issuer's address, the subject names the document and the business and never an amount, and it carries a signed link to the PDF that works for 30 days. A mail the provider did not take leaves the copy recorded as FAILED and answers 502 SEND_FAILED; the same Idempotency-Key sends again, and sends once when it already went out. `saveToCustomer` stores the address on the customer only when it has none. 60 sends an hour per profile. Owners and bookkeepers who may issue; accountants get 403. Metered as DOCUMENT_SENT_EMAIL (no cap). Additive since 1.347.0-mut1435."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendIssuedDocumentRequest"
+      responses:
+        "200":
+          description: Sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SentIssuedDocument"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: DIGITAL_CONSENT_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "502":
+          description: "SEND_FAILED: the mail provider did not take it; the copy is recorded as FAILED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: MAILER_NOT_CONFIGURED, or the signing outage as on the copy route
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/document-links/{organizationId}/{documentId}/{copyIndex}/{expires}/{signature}:
+    get:
+      tags:
+        - Issuing
+      summary: "A document a business sent: its PDF"
+      description: MUT-1435. Public; the signed path is the credential and works until its expiry (30 days from the send). An unknown, forged or expired link is 404. Additive since 1.347.0-mut1435.
+      security: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: organizationId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: integer
+            nullable: true
+            minimum: 0
+          required: false
+          name: copyIndex
+          in: path
+        - schema:
+            type: integer
+            nullable: true
+            minimum: 0
+          required: false
+          name: expires
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 64
+          required: true
+          name: signature
+          in: path
+      responses:
+        "200":
+          description: The PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:

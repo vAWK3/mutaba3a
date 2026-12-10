@@ -13,11 +13,12 @@ import { customersPayByTransferOf } from '../serializers.js';
 
 /** What the request says (the schema's `transfer`): absent = the profile's default, null = none. */
 export interface TransferRequest {
-  paymentAccountId: string;
+  /** Left out: `details` name the account for this document alone (MUT-1620). */
+  paymentAccountId?: string | undefined;
   /** Print the IBAN too; omitted: when the document is in English (customer country isn't known to MTB3A). */
   iban?: boolean | undefined;
   /** For an account that isn't the printed one: this document only, never saved on the account. */
-  details?: { branchCode?: string | null | undefined; accountNumber?: string | null | undefined; holderName?: string | null | undefined; iban?: string | null | undefined } | undefined;
+  details?: { bankCode?: string | null | undefined; bankName?: string | null | undefined; branchCode?: string | null | undefined; accountNumber?: string | null | undefined; holderName?: string | null | undefined; iban?: string | null | undefined } | undefined;
 }
 
 /** Tax invoices and payment requests print a transfer block; every other type refuses `transfer` (Q6). */
@@ -44,13 +45,30 @@ function ofPrintedAccount(account: PaymentAccountRecord): Frozen {
 
 /** Another saved account, with the details typed for this document: checked like an account's own, and the number must be this account's. */
 function ofTypedDetails(account: PaymentAccountRecord, details: NonNullable<TransferRequest['details']>): Frozen {
-  const check = validateTransferDetails({ bankCode: account.bankCode, bankName: account.bankName, ...details });
+  // MUT-1620: a bank typed here must be the account's own (the bank comes from the account).
+  const typedCode = details.bankCode?.trim() || null;
+  const typedName = details.bankName?.trim() || null;
+  if ((typedCode !== null && !(account.bankCode !== null && sameCode(typedCode, account.bankCode))) || (typedName !== null && typedName !== account.bankName)) throw refused('BANK_DETAILS_INVALID', 'The bank is the account’s own', 'transfer.details.bankCode');
+  const check = validateTransferDetails({ bankCode: account.bankCode, bankName: account.bankName, branchCode: details.branchCode, accountNumber: details.accountNumber, holderName: details.holderName, iban: details.iban });
   if (!check.ok) throw refused(check.reason, 'Check the bank account’s details', `transfer.details.${check.field}`);
   const frozen = check.value;
   if (!printable(frozen)) throw refused('TRANSFER_DETAILS_REQUIRED', 'Printing needs the account number and the bank', 'transfer.details.accountNumber');
   if (tailOf(frozen.accountNumber as string) !== account.tail) throw refused('TAIL_MISMATCH', 'The account number must end with the last 4 digits', 'transfer.details.accountNumber');
   return { ...frozen };
 }
+
+/** MUT-1620: details typed for this document with no saved account: a bank (code or name) and the number, checked as an account write. */
+function ofTypedAlone(details: NonNullable<TransferRequest['details']>): Frozen {
+  const bankCode = details.bankCode?.trim() || null;
+  if (bankCode !== null && !/^\d{1,3}$/.test(bankCode)) throw refused('BANK_DETAILS_INVALID', 'Check the bank’s code', 'transfer.details.bankCode');
+  const check = validateTransferDetails({ ...details, bankCode });
+  if (!check.ok) throw refused(check.reason, 'Check the bank account’s details', `transfer.details.${check.field}`);
+  const frozen = check.value;
+  if (!printable(frozen)) throw refused('TRANSFER_DETAILS_REQUIRED', 'Printing needs the account number and the bank', 'transfer.details.accountNumber');
+  return { ...frozen };
+}
+
+const sameCode = (a: string, b: string) => a.replace(/^0+(?=\d)/, '') === b.replace(/^0+(?=\d)/, '');
 
 /** The IBAN is printed only when asked for (or, unasked, on an English document), and only when the account has one. */
 function withIbanChoice(frozen: Frozen, ask: boolean | undefined, language: string): Frozen {
@@ -76,6 +94,10 @@ export async function resolveTransfer(
     const printed = (await store.paymentAccounts.list(organization.id, { includeArchived: false })).find((a) => a.onDocuments && a.kind === 'BANK');
     if (!printed || !printable(printed)) return null;
     return withIbanChoice(ofPrintedAccount(printed), undefined, language);
+  }
+  if (transfer.paymentAccountId === undefined) {
+    if (!transfer.details) throw refused('TRANSFER_DETAILS_REQUIRED', 'Type this account’s details for this document', 'transfer.details');
+    return withIbanChoice(ofTypedAlone(transfer.details), transfer.iban, language);
   }
   const account = await store.paymentAccounts.getById(organization.id, transfer.paymentAccountId);
   if (!account || account.kind !== 'BANK' || account.archivedAt !== null) throw invalid('Choose one of the profile’s bank accounts');

@@ -38,3 +38,24 @@ export function suppressionsFrom(event: unknown, fromDomain: string): Suppressio
     .filter(isPlainAddress)
     .map((email) => ({ email, reason }));
 }
+
+/**
+ * MUT-1435 (AC7): what a verified event says about a mail we sent: `email.delivered` -> DELIVERED; `email.bounced` and
+ * `email.complained` -> BOUNCED. Matched by `data.email_id`, the id Resend gave when it took the mail. Only our own domain's.
+ */
+export interface DeliveryIntent {
+  messageId: string;
+  state: 'DELIVERED' | 'BOUNCED';
+}
+
+export function deliveryIntentFrom(event: unknown, fromDomain: string): DeliveryIntent | null {
+  if (typeof event !== 'object' || event === null) return null;
+  const { type, data } = event as { type?: unknown; data?: unknown };
+  if (typeof data !== 'object' || data === null) return null;
+  const { from, email_id: messageId } = data as { from?: unknown; email_id?: unknown };
+  if (typeof from !== 'string' || addressOf(from).split('@').pop() !== fromDomain.toLowerCase()) return null;
+  if (typeof messageId !== 'string' || messageId.length === 0 || messageId.length > 128) return null;
+  if (type === 'email.delivered') return { messageId, state: 'DELIVERED' };
+  if (type === 'email.bounced' || type === 'email.complained') return { messageId, state: 'BOUNCED' };
+  return null;
+}

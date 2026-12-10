@@ -11,6 +11,18 @@
 - Tests: `server/src/__tests__/routes-income-both-orders.test.ts` (document first per type, income first via fromEntry for Owed and Received, receipt first then tax invoice, To issue, one numbering sequence, Card receipt), `IncomeCaptureDrawer.test.tsx`, `incomeForm.test.ts`. QA: `portal.income.issue-document-first`, `record-then-issue`, `received-card` (specs written, not run); `add-received` needs a re-record (method row).
 - Deviation from the plan: the both-orders proof is a server route test, not a local-mode test, because issuing is not mounted in the signed-out local app. No server or API change.
 - Stacked on feature/mut-1416-line-of-business (contract 2.67.0).
+## 2026-12-10 — Transfer details typed for one invoice with no saved account (MUT-1620)
+**Why:** MUT-1607 already took typed details for another saved account (bf6b7ba8a); the gap was an invoice-only account with no saved row (Add with Save for next off, a similar document whose source account is gone) and a bank typed or named with the details. API 1.349.0-mut1620.
+- `transfer: { details }` without `paymentAccountId`: `bankCode` (1-3 digits) or `bankName`, branch, number, holder, IBAN, checked as an account write (`BANK_DETAILS_INVALID`, `IBAN_INVALID`, `IBAN_MISMATCH`, `TRANSFER_DETAILS_REQUIRED`); frozen in `issuer.transfer`, written nowhere else. With an account id a typed bank must be the account's own (`BANK_DETAILS_INVALID`). `transfer: {}` is a 422. `branchCode` was already in the log redaction list.
+- Files: `server/src/issuing/transfer.ts`, `server/src/schemas.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `server/src/__tests__/routes-issuing-transfer.test.ts`.
+
+## 2026-12-10 — Send an issued document to a customer by email, server (MUT-1435, flag DOCUMENT_SEND)
+**Why:** a business owner sends an issued document to the customer in one call, recorded on the document and covered by the customer's digital-document consent (MUT-1184).
+- `POST /v1/issued-documents/{id}/send` `{ channel: EMAIL, to, consent?, saveToCustomer? }` (Idempotency-Key, owners and bookkeepers who may issue, 60 an hour per profile): records the SEND copy, mails `issued-document` (the document's language, reply-to the issuer, subject = type + number + business, no amount, a 30-day signed link, no attachment). No consent: 409 `DIGITAL_CONSENT_REQUIRED`, nothing recorded or sent. Mail failure: copy kept as FAILED, 502 `SEND_FAILED`, the same key resends (and never sends twice once it went out). Metered `DOCUMENT_SENT_EMAIL`, no cap.
+- `GET /v1/document-links/{profile}/{document}/{copy}/{expires}/{signature}`: public, the HMAC signature (session pepper) is the credential; serves the sent copy's PDF; forged or expired is 404.
+- Delivery truth: new mutable table `issued_document_deliveries` (the copy row is INSERT-only, so the plan's `deliveryState` column became its own table). Resend's webhook (`email.delivered`, `email.bounced`, `email.complained`, matched by message id) moves SENT to DELIVERED or BOUNCED; a bounce wins. `delivery.emailState` is new on every issued document read; a bounced or failed send is not counted as SENT.
+- Flag `DOCUMENT_SEND` (Terraform `document_send`, default false): off = the send route answers 404 and `/v1/me` does not name `document_send`. Links already mailed keep working.
+- Migration `20261209220000_mut1435_issued_document_deliveries` (additive). API 1.348.0-mut1435. Arabic and Hebrew mail copy are drafts for the copy pass.
 
 ## 2026-12-09 — The business's details in the portal: the (i), the transfer question, Bank transfer in Business details (MUT-1578)
 **Why:** invoices need the business's receiving account (ADR-488), asked once at setup; and the issues-elsewhere switch was not understood. Plan `mut-1580-1578`; copy approved by Basel as drafted (ux.md §5).
@@ -21,7 +33,7 @@
 - Analytics contract 2.66.0 (three events, pinned). QA: 10 features and specs (signup-path, profiles, invoicing), the live selfservice API runs with `BUSINESS_DETAILS=true` and the three flows that cross the business step press Later; `qa/features/portal/invoicing.yaml` had unquoted titles with colons (invalid YAML since MUT-1589/1590), quoted.
 - Not here: the accountant's own read of the group (the group is in the owner's Business details drawer only); the guide `invoices-issued-elsewhere` still names the old label.
 - Files: `src/hosted/components/{Unfold,InfoToggleHint,ElsewhereSwitchRow,TransferDetailsFields,TransferQuestion,TransferGroup}.tsx`, `src/hosted/data/{transferRules,useTransferDraft}.ts`, `src/lib/banking/legacyBankText.ts`, `SignupBusinessStep.tsx`, `ProfileCreateDrawer.tsx`, `BusinessDetailsDrawer.tsx`, `IssuesElsewhereSection.tsx`, locales ar/en/he, `hosted.css`, `docs/analytics/events.json`.
-## 2026-12-09 — A business profile's line of business, server + portal (MUT-1416, epic MUT-1401, ADR-489, API 1.348.0-mut1416, contract 2.67.0)
+## 2026-12-09 — A business profile's line of business, server + portal (MUT-1416, epic MUT-1401, ADR-490, API 1.350.0-mut1416, contract 2.67.0)
 **Why:** the directives pick the bookkeeping appendix by main activity and the accountant and the ledger's chart template need it; the business type (legal and VAT form) is a different answer.
 - `profile_tax_identities.activity` (`ProfileActivity` SERVICES | LIBERAL_PROFESSION, default SERVICES); migration `20261209240000_mut1416_line_of_business` (additive). Registration field in `fieldChanges`, the owner's changed marker and the owner mail (`activity` label in ar/en/he).
 - `tax-identity/`: `PROFILE_ACTIVITIES`, plan-write, service, schemas; both repositories; the desk's `ClientIdentity.activity`; OpenAPI + `schema.d.ts` regenerated.
@@ -29,7 +41,6 @@
 - Portal: `TaxIdentityForm` gets one select "Line of business" (`taxIdentity.activity.*` in ar/en/he, ar/he drafts for the copy pass); `tax_identity_answered` gains `field` (events.json 2.67.0, pinned).
 - QA: `portal.profiles.business-details-activity` (feature + spec); `qa/support/identityStub.ts` carries it.
 - Tests: `routes-tax-identity-activity.test.ts` (default, owner, accountant, setup, flag, document set pinned), store contract, `report-activity.test.ts`, `BusinessType.test.tsx`, `taxIdentityRules.test.ts`.
-- Re-pin note: MUT-1578 also takes contract 2.67.0 and a minor API bump; whichever merges second renumbers (events.json, the pinned hash, `API_VERSION`).
 ## 2026-12-09 — Digital-document consent per customer contact, and SEND copies, server (MUT-1184, §18ב)
 **Why:** a document handed to a customer by SMS, WhatsApp or email needs that contact's consent on record (epic MUT-1175; MUT-1435 sends through it).
 - `POST /v1/issuing/document-consents` (Idempotency-Key, owners) and `GET /v1/issuing/document-consents?phone|email|customerId`: append-only log per contact (E.164 phone or lowercased email), withdrawing is a new row; audited `document_consent.recorded|withdrawn`.
@@ -55,7 +66,7 @@
 - `server/src/review/`: `ReviewItem` and the adapter interface (`types.ts`), one adapter per source (`sources/receipts|income-invoices|bank-statements|inbox.ts`), the keyset merge across sources (`merge.ts`, `cursor.ts`: each source gets a cursor translated into the merged order, so rows sharing an instant page without a gap or repeat), `gaps.ts` (`missing` = what the source's approval refuses).
 - `GET /v1/review`, `GET /v1/review/counts` (`routes/review.ts`, in `PORTAL_ROUTES`: signed out every source is closed, so empty and zero); accountants excluded; flag `REVIEW_INBOX` (Terraform `review_inbox`, `review_inbox` in /v1/me features); no migration.
 - `incomeInvoices.directionCounts` (memory, Postgres, store guard): To-review copies by direction from `edited ?? read`.
-- Analytics contract 2.67.0: `review_opened`, `review_item_opened`, `review_item_confirmed`, `review_item_rerouted`, `review_item_dismissed`, `review_undo`. API 1.345.0-mut1489.
+- Analytics contract 2.65.0: `review_opened`, `review_item_opened`, `review_item_confirmed`, `review_item_rerouted`, `review_item_dismissed`, `review_undo`. API 1.345.0-mut1489.
 - Tests: `server/src/__tests__/routes-review.test.ts`, route-security, writability, portal coverage, analytics taxonomy, local `review.test.ts`.
 
 ## 2026-12-09 — Suite green after the MUT-1584 merge (fix/mut-1584-suite)
