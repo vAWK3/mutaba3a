@@ -415,7 +415,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
                   <Controller
                     name="dueDate"
                     control={control}
-                    render={({ field }) => <DateInput id="hosted-income-due" className="input" min={occurredOn || undefined} {...field} />}
+                    render={({ field }) => <DateInput id="hosted-income-due" className="input" min={occurredOn || undefined} max={moneyDateCeiling(today)} {...field} />}
                   />
                   <p className="form-hint">{t('hosted.income.dueDateHint')}</p>
                   {fieldError('dueDate')}

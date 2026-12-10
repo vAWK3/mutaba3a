@@ -165,6 +165,84 @@ describe('issued documents: search, sort and month over the routes (MUT-1635)', 
   });
 });
 
+describe('send many documents at once (MUT-1636)', () => {
+  const post = (h: AccountantHarness, w: World, body: unknown, key: string | null = idem()['idempotency-key']) =>
+    h.app.request('/v1/issued-documents/send-batch', json(body, { ...w.on, ...(key ? { 'idempotency-key': key } : {}) }));
+  async function customerWith(h: AccountantHarness, w: World, name: string, email: string | null, consent: boolean) {
+    const c = await read(await h.app.request('/v1/customers', json({ name, ...(email ? { email } : {}) }, { ...w.on, ...idem() })));
+    if (email && consent) expect((await h.app.request('/v1/issuing/document-consents', json({ contact: { email }, state: 'GIVEN', ...CONSENT }, { ...w.on, ...idem() }))).status).toBe(201);
+    return c.id as string;
+  }
+
+  it('dry run counts what would go, skipped with reasons and what was sent before, and writes nothing', async () => {
+    const h = harness();
+    const w = await world(h);
+    const ok = await w.issue({ customerId: await customerWith(h, w, 'Dana', 'dana@example.com', true) });
+    const noConsent = await w.issue({ customerId: await customerWith(h, w, 'Omar', 'omar@example.com', false) });
+    const noEmail = await w.issue({});
+    const missing = '3f2b8a52-6d0e-4c3a-9a55-0d6f3c1b2a11';
+    expect((await sendEmail(h, w, ok.id)).status).toBe(200);
+    const res = await post(h, w, { ids: [ok.id, noConsent.id, noEmail.id, missing], dryRun: true }, null);
+    expect(res.status).toBe(200);
+    const body = await read(res);
+    expect(body).toMatchObject({ toSend: 1, capped: false, rateLimited: null });
+    expect(body.skipped).toEqual(expect.arrayContaining([{ id: noConsent.id, reason: 'NO_CONSENT' }, { id: noEmail.id, reason: 'NO_EMAIL' }, { id: missing, reason: 'NOT_FOUND' }]));
+    expect(body.alreadySent).toEqual([expect.objectContaining({ id: ok.id, to: 'dana@example.com', number: ok.number })]);
+    expect((await list(h, w, '')).find((d) => d.id === ok.id)!.delivery).toMatchObject({ sendCount: 1 });
+  });
+
+  it('sends the sendable ones, skips the rest, sends again what went before, and a replay sends nothing new', async () => {
+    const h = harness();
+    const w = await world(h);
+    const dana = await customerWith(h, w, 'Dana', 'dana@example.com', true);
+    const a = await w.issue({ customerId: dana });
+    const b = await w.issue({ customerId: dana });
+    const noEmail = await w.issue({});
+    const key = idem()['idempotency-key'];
+    const first = await read(await post(h, w, { ids: [a.id, b.id, noEmail.id] }, key));
+    expect(first.sent.map((s: { id: string }) => s.id).sort()).toEqual([a.id, b.id].sort());
+    expect(first.sent[0]).toMatchObject({ channel: 'EMAIL', to: 'dana@example.com' });
+    expect(first.skipped).toEqual([{ id: noEmail.id, reason: 'NO_EMAIL' }]);
+    const replay = await post(h, w, { ids: [a.id, b.id, noEmail.id] }, key);
+    expect(replay.headers.get('Idempotent-Replayed')).toBe('true');
+    const docs = await list(h, w, '');
+    expect(docs.find((d) => d.id === a.id)!.delivery).toMatchObject({ state: 'SENT', sendCount: 1 });
+    // Confirmed again with a new key: sent again.
+    const again = await read(await post(h, w, { ids: [a.id] }));
+    expect(again.sent).toHaveLength(1);
+    expect((await list(h, w, '')).find((d) => d.id === a.id)!.delivery).toMatchObject({ sendCount: 2 });
+  });
+
+  it('the hourly allowance cuts the batch: it sends what fits and skips the rest with retryAt; the dry run says so first', async () => {
+    const h = harness({ limit: 2 });
+    const w = await world(h);
+    const dana = await customerWith(h, w, 'Dana', 'dana@example.com', true);
+    const ids = [(await w.issue({ customerId: dana })).id, (await w.issue({ customerId: dana })).id, (await w.issue({ customerId: dana })).id];
+    const dry = await read(await post(h, w, { ids, dryRun: true }, null));
+    expect(dry.rateLimited).toMatchObject({ now: 2 });
+    expect(dry.toSend).toBe(3);
+    const done = await read(await post(h, w, { ids }));
+    expect(done.sent).toHaveLength(2);
+    expect(done.skipped).toEqual([expect.objectContaining({ reason: 'RATE_LIMITED' })]);
+    expect(done.retryAt).toEqual(expect.any(String));
+  });
+
+  it('a filter over 50 is 422 TOO_MANY with the count; more than 50 ids is refused; a key is needed unless dry; sending off is 404', async () => {
+    const h = harness();
+    const w = await world(h);
+    for (let i = 0; i < 51; i += 1) await w.issue({});
+    const over = await post(h, w, { filter: { state: 'unpaid' } });
+    expect(over.status).toBe(422);
+    expect((await read(over)).error).toMatchObject({ code: 'TOO_MANY', details: { count: 51, max: 50 } });
+    expect(await read(await post(h, w, { filter: {}, dryRun: true }, null))).toMatchObject({ capped: true });
+    expect((await post(h, w, { ids: Array.from({ length: 51 }, () => '3f2b8a52-6d0e-4c3a-9a55-0d6f3c1b2a11') })).status).toBe(422);
+    expect((await post(h, w, { ids: ['3f2b8a52-6d0e-4c3a-9a55-0d6f3c1b2a11'] }, null)).status).toBe(422);
+    const off = harness({ documentSend: false });
+    const wo = await world(off);
+    expect((await post(off, wo, { ids: ['3f2b8a52-6d0e-4c3a-9a55-0d6f3c1b2a11'], dryRun: true }, null)).status).toBe(404);
+  });
+});
+
 describe('one send action writes every SEND copy (MUT-1641, M4)', () => {
   it('over the hourly allowance: 429 with Retry-After and retryAt, nothing recorded', async () => {
     const h = harness({ limit: 1 });

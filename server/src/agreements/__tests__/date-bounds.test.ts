@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../errors.js';
-import { assertNotAbsurdDate, assertNotTooOld, DAYS_IN_FUTURE_LIMIT, DAYS_IN_PAST_LIMIT } from '../compose.js';
+import { assertNotAbsurdDate, assertNotTooOld, boundedDate, DAYS_IN_FUTURE_LIMIT, DAYS_IN_PAST_LIMIT, toInstallmentSpecs } from '../compose.js';
 
 /** MUT-227: the ten-year floor on money dates, and the `bound` both ends of the range now report. */
 
@@ -44,5 +44,24 @@ describe('assertNotTooOld (MUT-227)', () => {
 describe('assertNotAbsurdDate reports the future bound (MUT-227)', () => {
   it('refuses a date more than ten years ahead with bound future', () => {
     expect(detailsOf(() => assertNotAbsurdDate('2036-10-30', today, 'receivedOn'))).toEqual({ reason: 'DATE_INVALID', field: 'receivedOn', bound: 'future' });
+  });
+});
+
+describe('boundedDate and installment dates (MUT-232)', () => {
+  it('accepts the floor day, today and the ceiling day; refuses floor − 1, 0001-01-01 and 9999-12-31', () => {
+    expect(boundedDate(floor, today, 'effectiveDate')).toBe(floor);
+    expect(boundedDate(today, today, 'effectiveDate')).toBe(today);
+    expect(detailsOf(() => boundedDate('2016-10-03', today, 'effectiveDate'))).toEqual({ reason: 'DATE_INVALID', field: 'effectiveDate', bound: 'past' });
+    expect(detailsOf(() => boundedDate('0001-01-01', today, 'effectiveDate'))).toMatchObject({ bound: 'past' });
+    expect(detailsOf(() => boundedDate('9999-12-31', today, 'effectiveDate'))).toEqual({ reason: 'DATE_INVALID', field: 'effectiveDate', bound: 'future' });
+  });
+
+  const spec = (trigger: { type: 'DATE'; date: string }, dueDate?: string) => [{ label: 'x', amount: '100.00', trigger, ...(dueDate ? { dueDate } : {}) }];
+  it('bounds an installment trigger date and its due date', () => {
+    expect(() => toInstallmentSpecs(spec({ type: 'DATE', date: '2026-11-01' }, '2026-12-01'), 'ILS', today)).not.toThrow();
+    expect(detailsOf(() => toInstallmentSpecs(spec({ type: 'DATE', date: '0001-01-01' }), 'ILS', today))).toEqual({ reason: 'DATE_INVALID', field: 'installments[0].trigger.date', bound: 'past' });
+    expect(detailsOf(() => toInstallmentSpecs(spec({ type: 'DATE', date: '2016-10-03' }), 'ILS', today))).toMatchObject({ bound: 'past' });
+    expect(detailsOf(() => toInstallmentSpecs(spec({ type: 'DATE', date: '9999-12-31' }), 'ILS', today))).toMatchObject({ bound: 'future' });
+    expect(detailsOf(() => toInstallmentSpecs(spec({ type: 'DATE', date: '2026-11-01' }, '9999-12-31'), 'ILS', today))).toEqual({ reason: 'DATE_INVALID', field: 'installments[0].dueDate', bound: 'future' });
   });
 });

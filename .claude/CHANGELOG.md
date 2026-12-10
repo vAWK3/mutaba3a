@@ -12,6 +12,13 @@
 - Analytics 2.90.0: `profile_settings_opened` (section, entry) and `more_item_opened` (item; emitted by MUT-1660/1661).
 - Server: the accountant-accepted mail links the Accountant section.
 - QA: `qa/features/portal/profile.yaml` (7), `qa/specs/portal/profile.spec.ts` (written, not recorded). Tests: `profileSections.test.ts`, updated suites for the moved addresses.
+## 2026-12-10 — Bulk send: many documents through the one send action (MUT-1636 part 1, epic MUT-1585, API 1.366.0-mut1636)
+**Why:** the documents list's "Send {n}" (MUT-1595, MUT-1637) needs one request, a dry run for its confirmation dialog, and no second send path.
+- `POST /v1/issued-documents/send-batch` (flag DOCUMENT_SEND, `issuing:write`; accountants 403): `ids` (1 to 50) or the list's `filter` (over 50 matches is 422 `TOO_MANY {count, max}`). Each document goes through `sendIssuedDocument` to the customer's email on record (never from the request); bulk never records consent. Skipped, not errors: NO_EMAIL, NO_CONSENT, CANCELLED, NOT_FOUND, RATE_LIMITED (sends what fits, `retryAt`), FAILED. Sent-before documents are sent again. At most 4 run at once. Audit `issued_document.batch_sent {count, skipped}`; each send writes its own `issued_document.sent`.
+- `dryRun: true` needs no key, writes nothing and answers `{toSend, skipped, alreadySent[{id, docType, number, to, at}], capped, rateLimited}`; `RateLimiter.peek` reads the hourly room without using it.
+- A replay with the same Idempotency-Key answers the first result; each document's own key derives from it.
+- Not in this change: the zip (`POST /v1/issued-documents/zip-ticket`, selection type `issued`), still to build under MUT-1636.
+- Files: `server/src/issuing/send-batch.ts`, `server/src/routes/issuing.ts`, `server/src/schemas.ts`, `server/src/rate-limit.ts`, `server/src/errors.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`. Tests: four route tests in `routes-issuing-states.test.ts` (dry run, send/skip/replay/resend, hourly cut, TOO_MANY and guards).
 ## 2026-12-10 — Document-first Expenses and Income in the portal (MUT-1652, epic MUT-1650, option A; API 1.364.0-mut1652)
 **Why:** Basel's D1-D14: the money pages list documented money first; what has no document is a gap (Needs receipt, To issue / To attach) or a totals row with its own drawer.
 - Expenses (business profiles only, D5): the list asks `GET /v1/expenses?receipt=with` (new, additive query param on the server; `ExpenseFilter.withReceipt` already existed) and ends with the **Without receipt** row (`BucketRow`), hidden when empty, for the same period. `?withoutReceipt=1` opens `BucketDrawer`: currency switch, big total and count, `CategoryBars` with %, the rows with Attach receipt / Needs a receipt (`POST /v1/expenses/needs-receipt/unwaive`).
@@ -37,6 +44,11 @@
 **Why:** the export paged through the data across separate reads, so a write between pages could give a file that mixes two moments.
 - Store: `RecordsExportRepository.snapshot()` (ports). Prisma opens a read-only REPEATABLE READ transaction pinned with `SELECT 1`, 10-minute timeout, at most 2 open per instance (others wait); memory returns itself. `profileExportPages` reads every page from it and closes it in `finally`. `store-guard` lists `snapshot` as sessionOnly. No API contract change.
 - Tests: `store-prisma-records-export-snapshot.test.ts` (test:db: a write between pages is not seen; the slot is released), plus the parity, records-file and routes-records-export tests.
+## 2026-12-10 — Credit dates on an API key and installment dates are bounded to ten years either way (MUT-232, ADR-086, epic MUT-1372, API 1.365.0-mut232)
+**Why:** three hosted dates still went through `assertIsoDate` only, so `0001-01-01` could back-date a credit or an installment trigger.
+- Server: `boundedDate` (`agreements/compose.ts`) = valid date, ten-year floor and ceiling, 422 DATE_INVALID with `details.bound`. Used for a receivable credit's `effectiveDate` on an API key (a person's stays `pastMoneyDate`), an installment's `trigger.date` and `dueDate` (`toInstallmentSpecs` now takes `today`) and a supplement's `newInstallment.trigger.date`. An Owed's `dueDate` was already bounded through `occurredOn` (not before it, ten years ahead).
+- Portal: the income drawer's due-date input gets `max` (`moneyDateCeiling`). Open: the phone's due-date picker (not changed here).
+- Tests: `agreements/__tests__/date-bounds.test.ts`. ADR-086 consequences updated.
 ## 2026-12-10 — A bad timezone is refused at organization creation; reconcile isolates failures per organization (MUT-813, TD-091, epic MUT-1372)
 **Why:** `CreateOrganizationRequest.timezone` was any non-empty string, and one organization with an invalid zone made `reconcileAll` throw, stopping installments and retainer charges for every organization after it.
 - `schemas.ts`: the request's timezone takes the same `isValidTimezone` refine as the other timezone fields (422). `scripts/reconcile.ts`: each organization runs in its own try/catch; a failure becomes a line with `error`, the rest still run, and the CLI logs it and exits 1.
