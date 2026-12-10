@@ -197,6 +197,8 @@ const PINNED_VERSIONS: Record<string, string> = {
 
   // MUT-1651: needs_receipt_month_waived, needs_receipt_unwaived and no_receipt_bucket_opened (document-first money pages).
   '2.87.0': '01be4030b1d55628e6c8f4749ddee798bd6f73e5b99f83d3804ebe3cc17a988e',
+  // MUT-1642
+  '2.88.0': '501b3a319aeda6bb2e6a0049b180553ac4b71167ad70df9678cd278c1e437440',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -416,6 +418,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       needs_receipt_month_waived: ['portal', 'ios', 'android'],
       needs_receipt_unwaived: ['portal', 'ios', 'android'],
       no_receipt_bucket_opened: ['portal', 'ios', 'android'],
+      allocation_manual_entered: ['portal', 'ios', 'android'],
+      allocation_step_abandoned: ['portal', 'ios', 'android'],
       issues_elsewhere_info_opened: ['portal', 'ios', 'android'],
       business_details_answered: ['portal', 'ios', 'android'],
       payment_account_print_mark_moved: ['portal', 'ios', 'android'],

@@ -40,6 +40,10 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
       from the start date, agree the assistant's sweep days (Tue/Thu proposed). The internal pilot offer now says one working
       day; the terms and the privacy policy still say 2 working days and change only on his word (a new terms version is a
       re-accept). After ten log rows, share the sheet in MUT-1238.
+- [ ] **MUT-1642 (API 1.363.0-mut1642, contract 2.87.0), pilot: keep `TAX_AUTHORITY_ENV` unset on the production API**
+      until the software registration (MUT-567) and SHAAM production (MUT-638) are done. Unset = every ₪5,000+ tax invoice
+      takes a typed allocation number, the setup's Tax Authority step offers no Connect, and the issue panel says automatic
+      numbers are coming. No migration, no flag.
 - [ ] **MUT-1436 (API 1.357.0-mut1436, ADR-493), dark: flag `document_sms` (Terraform), needs `document_send`. No migration.**
       Before turning it on: open the SMS provider account (Israeli provider) and register sender id `MTB3A`; add a version to
       the secrets `mutaba3a-api-sms-provider-api-key` and `mutaba3a-api-sms-dlr-secret`; set `sms_provider_url`; give the
