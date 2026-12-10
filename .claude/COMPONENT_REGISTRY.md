@@ -2959,3 +2959,7 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 `TransferLine` (MUT-1580): the issue drawer's transfer line (closed line, Change list, number fields for another account, the print-next switch); `data/transferLineRules.ts` holds the choice, the `transfer` request, the event state. Embeds `TransferDetailsFields`.
 
 - **SendDocumentDrawer** (MUT-1411, `src/hosted/components/SendDocumentDrawer.tsx`): send an issued document to a customer's email with the consent box and `saveToCustomer`; the iPhone and Android sheet is MUT-1439. Props: profile, document, customerEmail, online, onClose, onSent.
+
+### Profile settings page (MUT-1657)
+`pages/profile/ProfilePage.tsx` (one page per profile; Gone state), `pages/profile/profileSections.ts` (`profilePageRows`, `sectionIdsOf`, `markRepeatsName`, `parseProfilePageSearch`); `shell/youRoutes.ts` `PROFILE_SECTIONS`, `profilePagePath`, `isProfilePagePath`; `analytics/profileSettingsAnalytics.ts` (`trackProfileSettingsOpened`, `trackMoreItemOpened`). Reuse props: `ProfileEditForm place`, `BusinessDetailsPane`, `ScheduleBody`, `embedded` on `SharingPage`/`EmployeesPage`/`InvoicingSetupPage`; `useSupportDrawers().openAsk({ subject: 'owners' })`.
+

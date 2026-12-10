@@ -1,0 +1,78 @@
+app: portal
+area: profile
+title: One page per profile, behind its chip (MUT-1657, You area Y1)
+tier: secondary
+paths:
+  - src/hosted/pages/profile/**
+  - src/hosted/analytics/profileSettingsAnalytics.ts
+  - src/hosted/shell/ProfileDrawers.tsx
+  - src/hosted/components/ScheduleDrawer.tsx
+  - src/hosted/components/BusinessDetailsDrawer.tsx
+features:
+  - id: profile-owners-two-clicks-from-sheet
+    title: Owners of the current profile from its settings page
+    tier: secondary
+    tickets: [MUT-1657, MUT-1658]
+    steps:
+      - Open a business profile's settings page
+      - Press Owners
+    expect:
+      - Owners is the third row, under Details and Business details
+      - The owners are listed with Main owner and You
+  - id: owners-invites-off-ask-topic
+    title: With owner invites off, adding a partner opens Ask with its subject written
+    tier: secondary
+    tickets: [MUT-1657]
+    steps:
+      - Open Owners of a business profile on a server without owner invites
+      - Press To add a partner, message us
+    expect:
+      - The Ask drawer opens on Something else with the message starting Add an owner
+  - id: owners-invites-on-invite
+    title: With owner invites on, the main owner invites a partner from the Owners section
+    tier: secondary
+    tickets: [MUT-1657]
+    steps:
+      - Open Owners of a business profile with owner invites on
+      - Invite a partner by email
+    expect:
+      - The pending row appears in place and the seats line updates
+  - id: profile-page-no-chip-heading-names-profile
+    title: A profile's settings page names the profile and shows no chip
+    tier: secondary
+    tickets: [MUT-1657]
+    steps:
+      - Open another profile's settings page from Clients of the work profile
+    expect:
+      - The heading is that profile's name with its mark
+      - There is no profile chip in the top bar
+      - Back returns to Clients of the work profile, which is still the open profile
+  - id: profile-settings-legacy-redirects
+    title: The old addresses land in their section
+    tier: secondary
+    tickets: [MUT-1657]
+    steps:
+      - Open /you/sharing, /you/invoicing, /you/employees, ?editProfile, ?schedule and ?businessDetails
+    expect:
+      - Each lands on the matching section of the profile's settings page, the search kept
+  - id: profile-settings-narrow
+    title: On a phone-width screen the list is the page and a section opens with a back link naming the profile
+    tier: secondary
+    tickets: [MUT-1657]
+    steps:
+      - Open a profile's settings page at 375 px
+      - Press Owners
+      - Press the back link
+    expect:
+      - The sections list fills the page
+      - Owners opens with the profile's name above its title and as the back link
+      - Back returns to the list
+  - id: profile-member-readonly
+    title: A firm bookkeeper sees Details read-only and Firm
+    tier: secondary
+    tickets: [MUT-1657]
+    steps:
+      - Open the settings page of a firm where you are the bookkeeper
+    expect:
+      - Details reads Managed by the firm with the name and currency, nothing to save
+      - The rows are Details and Firm only

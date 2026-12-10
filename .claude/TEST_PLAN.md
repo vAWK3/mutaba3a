@@ -6163,3 +6163,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Stores: `store-contract-issued-states.ts` (memory and Prisma: every state × notSent × two todays, paging, counts = list totals, the log); `store-prisma-issued-states.test.ts` (`test:db`: view vs `deriveStates` on every fixture; 5,000 documents under 300 ms, no seq scan on copies, the paging index).
 - Routes: `routes-issuing-states.test.ts` (filters, counts, Asia/Jerusalem midnight, sending off, the log, accountant redaction, 429 `retryAt`, replay and missing consent, the SEND-writer source scan); existing `routes-issuing-send`/`-sms`/`-pdf` unchanged; `route-security.test.ts` lists the two routes.
 - QA: no screen; recorded by MUT-1594, MUT-1595, MUT-1598.
+
+## Profile settings page (MUT-1657)
+- Pure: `src/hosted/pages/profile/__tests__/profileSections.test.ts` (role matrix: business owner, Personal, bookkeeper, submitter, Malafat firm, switches off, signed out, lapsed).
+- Updated for the moved addresses: Sharing, Employees, Invoicing, ProfileEditForm, ProfileOwnersSection, Business details suites; `analytics-taxonomy` pins 2.87.0; `destinations.routes` lists `profiles`; server `routes-accountant-accepted-mail`.
+- QA: `portal.profile.*` (7) written, not recorded.
+

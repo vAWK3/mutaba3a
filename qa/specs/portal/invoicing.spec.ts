@@ -12,7 +12,9 @@ import { openProfileSheet } from '../../support/you';
  */
 const LOGO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../fixtures/invoicing/logo.png');
 const EXTERNAL_PDF = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../fixtures/invoicing/external-invoice.pdf');
-const setupPath = `/p/${OFFICE_A}/you/invoicing`;
+// MUT-1657: Invoicing is a section of the profile's settings page; the old /you/invoicing address redirects to it.
+const setupPath = `/p/${OFFICE_A}/profiles/${OFFICE_A}/invoicing`;
+const oldSetupPath = `/p/${OFFICE_A}/you/invoicing`;
 const C1 = customer(0).id;
 const iso = (text: string) => `⁨${text}⁩`;
 
@@ -35,7 +37,8 @@ test('set up issuing: three cards, then each step saved on its own until the let
     await expect(entry).toContainText('Set up issuing tax invoices and receipts');
     await entry.click();
     await expect(page).toHaveURL(new RegExp(`${setupPath}$`));
-    await expect(page.getByRole('heading', { level: 1, name: `Invoicing · ${iso('Nour Studio')}` })).toBeVisible();
+    await expect(page.getByTestId('profile-page').getByRole('heading', { level: 1, name: 'Nour Studio' })).toBeVisible();
+    await expect(page.getByTestId('profile-page').getByRole('link', { name: /^Invoicing/ })).toHaveAttribute('aria-current', 'page');
   });
 
   await step('The introduction: what is issued, issued documents are final, allocation numbers; Begin setup', async () => {
@@ -112,7 +115,8 @@ test('set up issuing: three cards, then each step saved on its own until the let
   await step('In Arabic the page reads right to left and the regions are named الخطوة 1 … 5', async () => {
     await api.open(page, setupPath, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('heading', { level: 1, name: `الفوترة · ${iso('Nour Studio')}` })).toBeVisible();
+    await expect(page.getByTestId('profile-page').getByRole('heading', { level: 1, name: 'Nour Studio' })).toBeVisible();
+    await expect(page.getByTestId('profile-page').getByRole('link', { name: /^الفوترة/ })).toHaveAttribute('aria-current', 'page');
     for (const [n, title] of [
       [1, 'بيانات المصلحة'],
       [2, 'الشعار'],
@@ -135,10 +139,11 @@ test('only a business profile whose owner issues documents has the way in', { ta
     await expect(page.getByRole('link', { name: /^Invoicing/ })).toHaveCount(0);
   });
 
-  await step("Open the invoicing page's address directly: back to the profile", async () => {
+  await step("Open the invoicing page's old address directly: the profile's page, with no Invoicing row", async () => {
     const off = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
-    await off.open(page, setupPath);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
+    await off.open(page, oldSetupPath);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}$`));
+    await expect(page.getByTestId('profile-page').getByRole('link', { name: /^Invoicing/ })).toHaveCount(0);
   });
 });
 
@@ -1032,7 +1037,7 @@ test('saving a shekel income while the setup is incomplete says Finish setting u
 
   await step('AC1 Set up opens the invoicing setup at the first missing step: Numbering', async () => {
     await toast.getByRole('button', { name: 'Set up' }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/invoicing\\?step=numbering`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/invoicing\\?step=numbering`));
     await expect(page.getByRole('heading', { level: 2, name: 'Numbering' })).toBeVisible();
   });
 
@@ -1608,7 +1613,7 @@ test('a bookkeeper picks or removes the account and types another’s number, wi
 test('Style and defaults asks no payment terms and no bank box, and the preview has no bank line', { tag: '@portal.invoicing.defaults-no-terms-bank' }, async ({ page, step }) => {
   const api = transferWorld();
   await step('Open the profile chip’s sheet › Invoicing › Style and defaults', async () => {
-    await api.open(page, `/p/${OFFICE_A}/you/invoicing`);
+    await api.open(page, setupPath);
     await page.getByRole('heading', { level: 2, name: 'Style and defaults' }).click();
   });
   await step('No payment terms and no bank details field', async () => {

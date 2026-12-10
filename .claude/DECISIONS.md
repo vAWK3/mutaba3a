@@ -9527,3 +9527,19 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 **Rejected:** stored state columns (about 20 Owed write paths, each a missed update); the in-memory scan with a cap (counts that lie past it); a log table (a second record of the same facts that can drift).
 
 **Consequences:** two runtimes of one rule held together by a test. Overdue needs no job. At 5,000 documents a profile the counts and a filtered page run well under 300 ms (asserted in `test:db`); MUT-1638 (materialise the view) stays the fallback if list p95 passes 300 ms.
+
+## ADR-498: You is only the person; a profile's settings live on one page behind its chip (MUT-1657, epic MUT-1404; amends ADR-494 and the You pages of MUT-425/MUT-1389), 2026-12-10
+
+**Context:** after ADR-494 Settings held only the person, yet a profile's Sharing, Invoicing and Employees were still You pages, and its details, schedule and business details were drawers over any page.
+
+**Decision:**
+1. One page per profile: `/p/<work>/profiles/<id>[/<section>]`. `<work>` stays the open profile (opening another profile's page never switches); the page shows no chip and its heading is the profile's name.
+2. Sections in this order, each shown only where it applies: Details, Business details, Owners, Accountant, Invoicing, Employees, Categories, the firm page (a link), Members. The rules live in one pure function (`profilePageRows`).
+3. The old addresses redirect, search kept: `/you/sharing` → `accountant`, `/you/invoicing`, `/you/employees`; `?editProfile`/`?schedule`/`?businessDetails` → `details`/`accountant`/`business`.
+4. Adding a partner while owner invites are off goes through Ask (category Something else, the message starting «إضافة مالك: »), not a mail link. No new support category: it would need a migration for one topic.
+5. `profile_settings_opened {section, entry}` on every section shown.
+
+**Rejected:** keeping the drawers over the page (two homes for one setting); a page per section (lost the profile's overview); a new `OWNERS` support category (migration for one prefilled topic).
+
+**Consequences:** entry rows elsewhere may keep linking the old addresses; the redirects carry them. MUT-1658 adds the chip's door and gear and owns `?manageProfiles`.
+

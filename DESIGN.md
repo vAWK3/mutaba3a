@@ -148,6 +148,7 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
 
 ### Sharing page
 
+- **A profile's settings page** (`/p/<work>/profiles/<id>`, MUT-1657, ADR-498): `.hp-settings` grid like Settings, list on the start side (back link, `ProfileLogo` + the name as h1 + its mark, then `RowNavLink`s), the section in the pane; at 760 px the list is the page and a section shows the profile name above its title and as the back link. Sections embed their former pages (`embedded`) and forms (`place="page"`); actions sit in `.hp-page-actions`, never in a drawer footer. Sharing is now its Accountant section.
 - **One profile's Sharing page** (`/p/:id/you/sharing`, MUT-561 layout B): a back link to You › Profiles, the title and a one-line scope note, then two columns (Accountants, Links with a PIN) that become one at 760 px. Each column has its own `QueryView`, so one failing never blanks the other. Rows follow `.hp-profile-row` with one visible action each; Stop, Cancel and Turn off confirm in place (`InPlaceConfirm appearance="row"`). Invite and Create link open side drawers by URL key. The four access points are always `AccessScopeList`.
 
 ### Press feedback

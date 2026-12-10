@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — One settings page per profile, behind its chip (MUT-1657, You area Y1, epic MUT-1404, ADR-498, contract 2.87.0)
+**Why:** You is only the person (ADR-494); a profile's settings were spread over three You pages and four drawers. One page per profile, named for it, holds them all.
+- Route `/p/<work>/profiles/<id>[/<section>]` (`ProfilePage.tsx`, rows from `profileSections.ts`): Details, Business details, Owners (third), Accountant, Invoicing, Employees, Categories, the firm link, Members, by role and switch. Wide: list and pane; under 760 px the list is the page and a section opens with a back link naming the profile. No chip on the page; a profile that is no longer yours reads so with a way back.
+- Redirects: `/you/sharing` → `accountant`, `/you/invoicing`, `/you/employees` (search kept); `?editProfile`, `?schedule`, `?businessDetails` → `details`, `accountant`, `business`. `?manageProfiles` stays for MUT-1658.
+- Owners with invites off: «لإضافة شريك، راسلنا» opens Ask with the subject written (`askSubject=owners`, category Something else); the mailto and `partnerMail.ts` are gone.
+- Reused in place: `ProfileEditForm place="page"`, `BusinessDetailsPane`, `ScheduleBody`, `SharingPage`/`EmployeesPage`/`InvoicingSetupPage` `embedded`.
+- Analytics 2.87.0: `profile_settings_opened` (section, entry) and `more_item_opened` (item; emitted by MUT-1660/1661).
+- Server: the accountant-accepted mail links the Accountant section.
+- QA: `qa/features/portal/profile.yaml` (7), `qa/specs/portal/profile.spec.ts` (written, not recorded). Tests: `profileSections.test.ts`, updated suites for the moved addresses.
 ## 2026-12-10 — Portal To review, part 2: wide review drawer, Home dot, Invoices redirect, motion (MUT-1630, epic MUT-1402)
 **Why:** MUT-1491's first cut listed and confirmed in place; what was left of MUT-1444's layout A (refined) is the drawer that walks the list, the Home signal, and retiring Income › Invoices. All behind `review_inbox`.
 - `ReviewDrawer.tsx` (URL key `?item=<id>`; `review` is the shell's own key): wide (1040) beside the original for a receipt, narrow for the rest; ‹ "i of n" › and J/K walk the list in the page's order, Enter confirms a clean item and the drawer moves to the next (the previous at the end); a route strip answers Kind (receipts), Income or Expense, and Profile through `POST /v1/review/{id}/route`, and the drawer follows the item to its new record. Pure walk in `data/reviewRows.ts` (`walkTo`, `placeInWalk`, `afterConfirm`). Statements keep their own page; invoice copies open the invoice review as before.

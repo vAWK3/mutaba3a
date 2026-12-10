@@ -32,12 +32,17 @@ const LIVE: StubShareLink = { id: 'b1000001-0000-4000-8000-000000000000', period
 const LOCKED: StubShareLink = { ...LIVE, id: 'b1000002-0000-4000-8000-000000000000', period: 'WHOLE_PROFILE', from: null, to: '2026-11-01', status: 'locked', endedAt: ago(0.2), lastOpenedAt: null, viewers: 0 };
 const ENDED: StubShareLink = { ...LIVE, id: 'b1000003-0000-4000-8000-000000000000', period: 'LAST_1_MONTH', from: '2026-09-01', to: '2026-09-30', status: 'expired', endedAt: ago(0.5), viewers: 3 };
 const linkRow = (page: Page, text: string | RegExp) => page.getByRole('table', { name: 'Links with a PIN' }).getByRole('row').filter({ hasText: text });
-const sharingPath = `/p/${OFFICE_B}/you/sharing`;
+// MUT-1657: Sharing is the Accountant section of the profile's settings page; the old /you/sharing address redirects to it.
+const sharingPath = `/p/${OFFICE_B}/profiles/${OFFICE_B}/accountant`;
+const oldSharingPath = `/p/${OFFICE_B}/you/sharing`;
+const profilePage = (page: Page) => page.getByTestId('profile-page');
+const profileName = (page: Page, name: string) => profilePage(page).getByRole('heading', { level: 1, name });
 const row = (page: Page, text: string) => page.locator('.hp-sharing-item', { hasText: text });
 
 async function openSharing(page: Page, api: FakeApi, language: 'en' | 'ar' = 'en') {
   await api.open(page, sharingPath, language);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(profilePage(page)).toBeVisible();
+  await expect(page.locator('.hp-sharing')).toBeVisible();
 }
 
 test('only an owner, with accountant access on, sees the way into Sharing', { tag: '@portal.sharing.entry' }, async ({ page, step }) => {
@@ -48,18 +53,25 @@ test('only an owner, with accountant access on, sees the way into Sharing', { ta
     await expect(entry).toContainText('Studio');
     await entry.click();
     await expect(page).toHaveURL(new RegExp(`${sharingPath}$`));
-    await expect(page.getByRole('heading', { level: 1, name: `Sharing ${iso('Studio')}` })).toBeVisible();
+    await expect(profileName(page, 'Studio')).toBeVisible();
+    await expect(profilePage(page).getByRole('link', { name: /^Accountant/ })).toHaveAttribute('aria-current', 'page');
   });
 
-  await step('Back to Profiles, open Manage profiles and edit Studio: its Sharing row opens the same page', async () => {
-    // The Sharing page lights the You island, so its own back link returns to the profile with the chip’s sheet open
-    await page.getByRole('main').getByRole('link', { name: /Profiles/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}\\?profiles=1$`));
+  await step('Back, open Manage profiles and choose Studio: its Accountant row opens the same section', async () => {
+    await profilePage(page).getByRole('link', { name: /Back/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}$`));
+    await openProfileSheet(page);
     await youRow(page, 'Manage profiles').click();
     await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /^Studio/ }).click();
-    await page.getByRole('dialog', { name: 'Studio' }).getByRole('link', { name: /^Sharing/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/profiles/${OFFICE_B}/details$`));
+    await profilePage(page).getByRole('link', { name: /^Accountant/ }).click();
     await expect(page).toHaveURL(new RegExp(`${sharingPath}$`));
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  await step('The old Sharing address lands on the same section', async () => {
+    await page.goto(oldSharingPath);
+    await expect(page).toHaveURL(new RegExp(`${sharingPath}$`));
   });
 
   await step("Open the profile chip’s sheet on a firm profile you're only a member of", async () => {
@@ -69,7 +81,8 @@ test('only an owner, with accountant access on, sees the way into Sharing', { ta
     await expect(youRow(page, 'Manage profiles')).toBeVisible();
     await expect(page.getByRole('link', { name: /Share with your accountant/ })).toHaveCount(0);
     await page.goto(`/p/${FIRM}/you/sharing`);
-    await expect(page).toHaveURL(new RegExp(`/p/${FIRM}$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/profiles/${FIRM}$`));
+    await expect(profilePage(page).getByRole('link', { name: /^Accountant/ })).toHaveCount(0);
   });
 
   await step('Open the profile chip’s sheet as an owner without the accountant_access feature (MUT-577)', async () => {
@@ -78,8 +91,9 @@ test('only an owner, with accountant access on, sees the way into Sharing', { ta
     await openProfileSheet(page);
     await expect(youRow(page, 'Manage profiles')).toBeVisible();
     await expect(page.getByRole('link', { name: /Share with your accountant/ })).toHaveCount(0);
-    await page.goto(sharingPath);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}$`));
+    await page.goto(oldSharingPath);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/profiles/${OFFICE_B}$`));
+    await expect(profilePage(page).getByRole('link', { name: /^Accountant/ })).toHaveCount(0);
   });
 
   await step('Open the profile chip’s sheet on a server with accountant access off', async () => {
@@ -88,15 +102,16 @@ test('only an owner, with accountant access on, sees the way into Sharing', { ta
     await openProfileSheet(page);
     await expect(youRow(page, 'Manage profiles')).toBeVisible();
     await expect(page.getByRole('link', { name: /Share with your accountant/ })).toHaveCount(0);
-    await page.goto(sharingPath);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}$`));
+    await page.goto(oldSharingPath);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/profiles/${OFFICE_B}$`));
+    await expect(profilePage(page).getByRole('link', { name: /^Accountant/ })).toHaveCount(0);
   });
 });
 
 test("the Accountants column shows each accountant's state and one action", { tag: '@portal.sharing.accountants-list' }, async ({ page, step }) => {
   await step('Open Sharing on Studio, which has an active, a pending and an expired accountant', async () => {
     await openSharing(page, seeded());
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Sharing ${iso('Studio')}`);
+    await expect(profileName(page, 'Studio')).toBeVisible();
 
     const sami = row(page, 'Sami Khoury');
     await expect(sami).toContainText('Active');
@@ -232,7 +247,9 @@ test('Arabic at 375px is one column with no sideways scroll; desktop passes axe'
     await page.setViewportSize(PHONE);
     await openSharing(page, seeded(undefined, [LIVE, LOCKED]), 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`مشاركة «${iso('Studio')}»`);
+    // At 375px the open section shows alone: its name and the profile's, not the list's heading
+    await expect(page.getByRole('heading', { level: 2, name: 'المحاسب' })).toBeVisible();
+    await expect(page.locator('.hp-profile-page-eyebrow')).toHaveText('Studio');
     await expect(row(page, 'sami@khoury-cpa.com').locator('bdi')).toHaveAttribute('dir', 'ltr');
     await expectNoHorizontalOverflow(page, 'Sharing, Arabic, 375px');
   });
