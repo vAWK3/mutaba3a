@@ -2718,7 +2718,22 @@ export class FakeApi {
     const { method } = e;
     const pdf = { status: 200, contentType: 'application/pdf', body: '%PDF-1.4 qa' };
     // MUT-662: a payment request carries its derived status and its PR-0007 number, as the server's serializer does.
-    const withFacts = (d: Record<string, Json>) => {
+    // MUT-1605 / MUT-1641: every issued document carries its state (settlement, outstanding, due date, delivery),
+    // as the server's serializer does; a seed that sets any of them keeps its own value.
+    const stateOf = (d: Record<string, Json>): Record<string, Json> => {
+      const owed = typeof d.receivableId === 'string' ? state.owed.get(d.receivableId) : undefined;
+      const settlement = d.cancellation ? 'CANCELLED' : owed ? (owed.outstanding === 0 ? 'PAID' : owed.outstanding < owed.gross ? 'PARTLY_PAID' : 'OPEN') : null;
+      return {
+        settled: owed ? toDecimal(owed.gross - owed.outstanding) : null,
+        settlement,
+        outstanding: owed ? toDecimal(owed.outstanding) : null,
+        dueDate: null,
+        overdue: false,
+        delivery: { state: 'NOT_SENT', at: null, channel: null, to: null, emailState: null, sendCount: 0 },
+      };
+    };
+    const withFacts = (raw: Record<string, Json>) => {
+      const d = { ...stateOf(raw), ...raw };
       const displayNumber = d.docType === 'PAYMENT_REQUEST' ? `PR-${String(d.number).padStart(4, '0')}` : String(d.number);
       if (d.docType !== 'PAYMENT_REQUEST') return { ...d, displayNumber, paymentRequest: null };
       const linked = state.docs.filter((x) => x.originalId === d.id && (x.docType === 'TAX_INVOICE_RECEIPT' || x.docType === 'RECEIPT')).reverse();
@@ -2749,6 +2764,11 @@ export class FakeApi {
       const creditNote = facts ? { outstanding: toDecimal(facts.outstanding), paid: toDecimal(facts.paid), maximum: toDecimal(facts.maximum) } : null;
       const automatic = this.automaticAllocation(String(e.headers['x-mutaba3a-profile']));
       return json({ ...totals, creditNote, allocation: this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
+    }
+    if (method === 'GET' && id === 'counts') {
+      const all = state.docs.map(withFacts);
+      const by = (v: string) => all.filter((d) => d.settlement === v).length;
+      return json({ all: all.length, unpaid: by('OPEN') + by('PARTLY_PAID'), overdue: 0, paid: by('PAID'), cancelled: by('CANCELLED'), notSent: all.length });
     }
     if (method === 'GET' && id && !sub) {
       const d = state.docs.find((x) => x.id === id);
