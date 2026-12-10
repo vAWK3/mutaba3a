@@ -76,3 +76,57 @@ features:
       - Open the empty Expenses page in Arabic in the dark theme
     expect:
       - The row reads الإيصالات بالبريد with إخفاء الدليل at the left, 44 px square
+  - id: page-help
+    title: The "?" in Expenses' head opens Help with the page's guides; a guide opens over it and goes back to it; closing Help leaves Expenses as it was (MUT-1243)
+    tier: secondary
+    tickets: [MUT-1243]
+    paths:
+      - src/hosted/help/**
+      - src/content/guides/features.ts
+      - src/content/guides/topics.ts
+      - src/hosted/pages/views/shared.tsx
+    steps:
+      - Open Expenses and press the ? in the head
+      - Press the Receipts by email row
+      - Press back in the guide
+      - Close Help
+    expect:
+      - Help for Expenses opens over the page with the Receipts by email guide and Ask for help
+      - The guide opens over Help, and closing it returns to Help
+      - Closing Help returns to Expenses unchanged
+  - id: drawer-help
+    title: The "?" in the New expense drawer opens Help over it, and closing Help leaves the drawer open with what was typed (MUT-1243)
+    tier: secondary
+    tickets: [MUT-1243]
+    steps:
+      - Open Record expense and type an amount
+      - Press the ? in the drawer head
+      - Close Help
+    expect:
+      - Help for the expense lists its portal guides, such as Receipts by email, and Ask for help
+      - Escape closes only Help; the drawer is still open with the amount
+  - id: help-search
+    title: Searching Help for a word finds the guide whose title or lead holds it, in the current language (MUT-1243)
+    tier: secondary
+    tickets: [MUT-1243]
+    steps:
+      - Open Help on Expenses and type co-owner
+    expect:
+      - Add a co-owner is listed, with Ask for help below it
+  - id: help-gap
+    title: A page with no guide shows only Ask for help (MUT-1243)
+    tier: secondary
+    tickets: [MUT-1243]
+    steps:
+      - Open Customers and press the ?
+    expect:
+      - Only the Ask for help row is listed
+  - id: ask-from-page
+    title: Ask for help in Help opens Ask over the page, and its context line carries the page (MUT-1243)
+    tier: secondary
+    tickets: [MUT-1243]
+    steps:
+      - Open Help on Expenses and press Ask for help
+      - Open the context line
+    expect:
+      - Ask opens with the Expenses screen and the expenses feature in what is attached

@@ -64,6 +64,14 @@ describe('searchGuides', () => {
 
 describe('resultsBucket', () => {
   it('buckets the count, never the words', () => {
-    expect([0, 1, 2, 5, 6, 40].map(resultsBucket)).toEqual(['0', '1', '2_5', '2_5', '6_plus', '6_plus']);
+    expect([0, 1, 2, 5, 6, 40].map(resultsBucket)).toEqual(['none', 'one', 'few', 'few', 'many', 'many']);
+  });
+});
+
+describe('HELP_FEATURES', () => {
+  it('holds every page the empty-page row names (MUT-1432 shares the table)', async () => {
+    const { HELP_FEATURES } = await import('../features');
+    const { EMPTY_GUIDE_PAGES } = await import('../../../hosted/components/emptyGuide/pageGuides');
+    for (const page of EMPTY_GUIDE_PAGES) expect(HELP_FEATURES).toContain(page);
   });
 });

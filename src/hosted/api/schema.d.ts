@@ -63338,7 +63338,7 @@ export interface components {
             category: components["schemas"]["SupportCategory"];
             /** @description Plain text; rendered as text everywhere, never as HTML. */
             body: string;
-            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
+            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
             context?: {
                 [key: string]: unknown;
             } | null;
@@ -63391,7 +63391,7 @@ export interface components {
             body: string;
             /** @enum {string} */
             locale?: "ar" | "en" | "he";
-            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
+            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId, feature. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
             context?: {
                 [key: string]: unknown;
             } | null;

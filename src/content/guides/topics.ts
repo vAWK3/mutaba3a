@@ -59,5 +59,5 @@ export function searchGuides(guides: readonly Guide[], query: string, language: 
 }
 
 /** `help_search_used` reports how many results, never the words. */
-export type ResultsBucket = '0' | '1' | '2_5' | '6_plus';
-export const resultsBucket = (count: number): ResultsBucket => (count === 0 ? '0' : count === 1 ? '1' : count <= 5 ? '2_5' : '6_plus');
+export type ResultsBucket = 'none' | 'one' | 'few' | 'many';
+export const resultsBucket = (count: number): ResultsBucket => (count === 0 ? 'none' : count === 1 ? 'one' : count <= 5 ? 'few' : 'many');
