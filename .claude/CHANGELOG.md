@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-10 — Two portal tests red on main fixed (MUT-1435, MUT-1296 follow-ups)
+**Why:** both failed on mac-main 498dee519, found by MUT-1627's full run.
+- `src/hosted/api/serverErrorCodes.ts`: adds `DIGITAL_CONSENT_REQUIRED` and `SEND_FAILED` (MUT-1435's server codes) to the portal's copy.
+- `src/hosted/i18n/ar.json` `hosted.invoicing.elsewhere.info`: «متابعة» in place of "MTB3A" (Arabic copy names the product in Arabic, MUT-400).
+
 ## 2026-12-10 — Code steps survive leaving the page or the app for ten minutes (MUT-1627, ADR-491), portal + phone
 **Why:** a code page vanished as soon as the person left to read the code (a phone browser or Chrome's Memory Saver reloads a background tab; on the phone App Lock rebuilds the screen and the system may close the app). Basel: keep it, for ten minutes, sensitive changes included.
 - **Portal:** `src/hosted/session/keptStep.ts` (new): one kept step per sessionStorage key, ten minutes from the last time the page was left (`useKeepWhileAway` re-keeps on `visibilitychange` hidden and `pagehide`), checked shape, own-window check, fail-soft storage. Used by: the sign-in's emailed-code step (`pages/auth/signInResume.ts`: the address and when its code was sent; `SignInCodeStep` `sentAt` opens on the code field and asks for no new code, `onSent` reports each send) and second step (the challenge while live); You › Two-step sign-in's change pane (`twoFactor/confirmResume.ts`: the action and its challenge, given to the challenge query as `initialData`, so the email method mails no second code); the setup step (`enrolmentResume.ts` rebuilt on it, three minutes to ten). Never the digits or the password. Leaving a step (Use my password instead, Back to sign in, Cancel, close, signing in) drops it.
