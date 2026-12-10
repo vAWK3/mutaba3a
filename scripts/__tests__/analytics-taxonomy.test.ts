@@ -188,6 +188,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.82.0': 'f2e6bfa94061b2ed7aff151990f827cf4e0a0f700932360ca28642820485ca36',
   // MUT-1451 (epic MUT-1400): client_documents_opened (layout), client_document_previewed (kind), client_documents_filtered (kind).
   '2.83.0': 'e01e75b06e02d6e875ff042c849bbaa1c52b73c7831c3a515eb2db9775482f06',
+  // MUT-1554: entries_sheet_opened.from gains swipe, chip and a11y_action (the feed sheet from the Capture bar, the Saved chip).
+  '2.84.0': '83db9386040782869fc85d35f602df2d9c41c48879dcd75cf52bfb41ee08db3d',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

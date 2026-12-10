@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+
+## 2026-12-10 — The feed sheet's openings in the contract (MUT-1554, contract 2.84.0)
+**Why:** MUT-1554 opens What you logged as a sheet from the phone's Capture bar: by a swipe up, from the Saved chip after a save, and by the bar's VoiceOver action.
+- `entries_sheet_opened.from` gains `swipe`, `chip` and `a11y_action`. Version 2.84.0, sha pinned. No server, portal or API change.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
 ## 2026-12-10 — Client desk, part 2 (MUT-1631, epic MUT-1400, API 1.360.0-mut1631)
 **Why:** MUT-1412 left gaps: the old columns beside the identity ones, no Settings door for Client numbers, "Keep" remembered per browser, search hints repeating a column, no line of business in the drawer.
 - Server: `GET/PUT /v1/clients/numbering` answers `saved` (the accountant has saved ranges: any override row). No migration.
