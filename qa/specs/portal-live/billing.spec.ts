@@ -86,8 +86,11 @@ test('Subscribe to Solo in shekels from Israel on Starter, pay with a test card,
     await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
     await expect(page.getByText(/39\.00/).first()).toBeVisible();
   });
-  await step('Fill in the test card and an Israeli address', async () => {
-    await fillStripeCheckout(page, { name: 'Rana Saleh', country: 'IL' });
+  // Payment goes through Stripe's API below (its page blocks automated payment, TD-201), so the page is read, not typed in
+  await step('Stripe’s page sells MTB3A Solo at ₪39.00 a month, VAT added for Israel', async () => {
+    await expect(page.getByText(/MTB3A Solo/).first()).toBeVisible();
+    await expect(page.getByText('₪39.00').first()).toBeVisible();
+    await expect(page.getByText(/VAT/).first()).toBeVisible();
   });
   await step('Pay (through Stripe’s API: its page blocks automated payment, TD-201)', async () => {
     await payCheckoutByApi(page, person, 'solo_list_monthly_ils');
@@ -110,9 +113,11 @@ test('Subscribe to Solo yearly in dollars from the Emirates on Starter', { tag: 
     await expect(plans.getByRole('radio', { name: /^Solo · \$/ })).toBeChecked();
     await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeEnabled();
   });
-  await step('Fill in Stripe’s page with the test card', async () => {
+  await step('Continue to Stripe’s page: it sells MTB3A Solo, yearly, in dollars', async () => {
     await page.getByRole('button', { name: 'Continue to payment' }).click();
-    await fillStripeCheckout(page, { name: 'Rana Saleh', country: 'AE' });
+    await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
+    await expect(page.getByText(/MTB3A Solo/).first()).toBeVisible();
+    await expect(page.getByText(/\$\d/).first()).toBeVisible();
   });
   await step('Pay (through Stripe’s API: its page blocks automated payment, TD-201)', async () => {
     await payCheckoutByApi(page, person, 'solo_list_yearly_usd');
