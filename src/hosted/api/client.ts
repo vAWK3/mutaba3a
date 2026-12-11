@@ -1756,6 +1756,14 @@ export const api = {
   setUpOffice: (body: { profileId: string } | { name: string; defaultCurrency: string; timezone: string }) =>
     request<{ office: { profileId: string; role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER' } }>('PUT', '/v1/accountant-office', { body }),
   reassignClientManagers: (body: { fromUserId: string; toUserId: string | null }) => request<{ moved: number }>('POST', '/v1/clients/manager-reassign', { body }),
+  // MUT-1730 (server MUT-1726, MUT-1727): bill clients. 404 on billing = CLIENT_FEES off (or no office).
+  clientBilling: (signal?: AbortSignal) => request<Schemas['ClientBilling']>('GET', '/v1/clients/billing', { signal }),
+  clientFee: (profileId: string, signal?: AbortSignal) => request<Schemas['ClientFeeView']>('GET', `/v1/clients/${encodeURIComponent(profileId)}/fee`, { signal }),
+  setClientFee: (profileId: string, body: Schemas['SetClientFeeRequest']) => request<Schemas['ClientFeeView']>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/fee`, { body }),
+  addClientCharge: (profileId: string, body: Schemas['AddClientChargeRequest'], idempotencyKey: string) =>
+    request<Schemas['ClientCharge']>('POST', `/v1/clients/${encodeURIComponent(profileId)}/charges`, { body, idempotencyKey }),
+  setClientCustomerLink: (profileId: string, customerId: string | null) =>
+    request<Schemas['ClientCustomerLink']>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/customer-link`, { body: { customerId } }),
   // MUT-762 (desk v2): the accountant's own phone note for a client, and the person's own phone. Both answer 422 VALIDATION_FAILED for a bad number.
   setClientContactPhone: (profileId: string, contactPhone: string | null) =>
     request<{ contactPhone: string | null }>('PATCH', `/v1/clients/${encodeURIComponent(profileId)}`, { body: { contactPhone } }),

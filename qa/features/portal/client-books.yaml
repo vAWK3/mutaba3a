@@ -8,6 +8,7 @@ tier: secondary
 paths:
   - src/hosted/pages/client-books/**
   - src/hosted/data/clientBooksQueries.ts
+  - src/hosted/data/clientFeesQueries.ts
   - src/hosted/components/EntriesTable.tsx
 features:
   - id: list
@@ -256,41 +257,40 @@ features:
       - The owner sees "Added by Dar Accounting" on each, and the audit names the office
       - With writing off, the office's next save is refused and the client book is read-only again
   - id: customer-link
-    title: Each client book is billed as a customer on the office's books, linked by itself and changeable (MUT-1726, scenario 7 link part)
+    title: Each client book is billed as a customer on the office's books; the office relinks or unlinks it and opens it from the customer (MUT-1726, MUT-1730, scenario 7 link part)
     tier: secondary
-    tickets: [MUT-1726]
-    # Server only in MUT-1726 (accountant_client_records.customerId, auto-link at office set-up and at accept,
-    # PUT /v1/clients/{id}/customer-link, desk rows' customerId and officeOwed, customers' clientBook). The Bill clients
-    # page (MUT-1730) automates this in the portal. Proven on the API by server/src/__tests__/routes-client-customer-link.test.ts.
-    manual: true
+    tickets: [MUT-1726, MUT-1730]
+    # Server: MUT-1726 (PUT /v1/clients/{id}/customer-link, desk rows' customerId and officeOwed, customers' clientBook),
+    # proven by server/src/__tests__/routes-client-customer-link.test.ts. The portal part is MUT-1730's Fees tab.
+    paths:
+      - src/hosted/pages/views/ClientDetailPage.tsx
     steps:
-      - With ACCOUNTANT_OFFICE on, as an accountant with two client books (one with a company number that an office customer already has), set up the office
-      - Open the office's Customers and each client's row on Client books
-      - Take on a new client book through an invite
-      - Record owed income on the office for a linked client's customer
-      - Link one client to another office customer, then unlink it; set up the office again
+      - As an office with CLIENT_FEES on, open Client books and see the office's owed amount on a linked client's row
+      - Open the Fees tab; the client with no customer says «Not linked»
+      - Open that client, press Link and pick a customer of the office
+      - Open a linked client and press Unlink
+      - Open the office's customer page for a client book
     expect:
-      - The client with the matching number is linked to that customer; the other to a new Business customer named as the client
-      - The new client book gets its own new customer at accept
-      - The office customer shows its client book; the desk row shows the office's owed amount for that client, per currency
-      - The relinked client shows the other customer; unlinked it shows none, the customer stays, and set-up does not link it again
+      - The desk row shows the amount owed to the office with its currency, never a total
+      - Only the unlinked client is marked in the table
+      - The client is linked to the picked customer
+      - Unlinked, the client shows the link action again and the customer stays
+      - The customer page shows "Client book ›", which opens the client's book
   - id: client-fees
-    title: An office bills each client its fee (monthly, every two months, yearly) and one-off services as owed income (MUT-1727)
+    title: An office sets each client a fee (monthly, every two months, yearly) and adds one-off charges from Fees (MUT-1727, MUT-1730, scenarios 7 and 8)
     tier: secondary
-    tickets: [MUT-1727]
-    # Server only in MUT-1727 (agreements.intervalMonths and officeClientId, GET|PUT /v1/clients/{id}/fee,
-    # POST /v1/clients/{id}/charges, GET /v1/clients/billing, CLIENT_FEES). The Bill clients page (MUT-1730) automates
-    # this in the portal. Proven on the API by server/src/__tests__/routes-client-fees.test.ts.
-    manual: true
+    tickets: [MUT-1727, MUT-1730]
+    # Server: MUT-1727 (GET|PUT /v1/clients/{id}/fee, POST /v1/clients/{id}/charges, GET /v1/clients/billing, CLIENT_FEES),
+    # proven by server/src/__tests__/routes-client-fees.test.ts.
     steps:
-      - With ACCOUNTANT_OFFICE and CLIENT_FEES on, as an office with a linked client, set the client a monthly fee that started two months ago
-      - Set the same fee again; then a new amount from the month the current fee already covers, then from the next one
-      - Set another client a fee every two months and a third a yearly fee; open billing
-      - Charge a client for a one-off service
-      - Stop a fee
+      - As an office with a linked client, open Fees and see the client's fee, next billing date and what it owes, per currency
+      - Open the client, choose Every 2 months, type an amount and Save
+      - Save a fee while the office has no VAT rate
+      - Add a one-off charge with a description and an amount
+      - Open Fees in Arabic at 375 px
     expect:
-      - The months already due are owed once each by the client's customer on the office's books; no document is issued
-      - The same fee changes nothing; the covered month is refused with the first month it can start; the new amount is owed from that month while earlier months keep theirs
-      - Billing lists each client with its fee, next billing date and owed per currency
-      - The service is owed by the client's customer
-      - After stopping, no later month is charged and posted months stay
+      - The row shows the amount and cadence, the next date and the owed amounts per currency, with no totals
+      - The fee goes to the server with its cadence, start month, billing day and currency
+      - A banner at the top of the drawer asks to set a VAT rate first, and the drawer stays open
+      - The charge goes to the server and the form clears
+      - The table reads right to left with no horizontal overflow

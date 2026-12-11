@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A } from '../../support/portal';
-import { BAKERY, ClientBooksApi, RANA, RENT, STUDIO, type StubClient, type StubInvoice } from '../../support/clientBooksApi';
+import { BAKERY, ClientBooksApi, OFFICE_PROFILE, RANA, RENT, STUDIO, type StubClient, type StubInvoice } from '../../support/clientBooksApi';
 
 /**
  * MUT-562 (layout C): the accountant's Client books desk on MUT-575's routes, over an in-memory API. The list, the
@@ -418,5 +418,134 @@ test('Office staff open on My clients and cannot reassign', { tag: '@portal.clie
     await page.locator(`[data-client-row="${STUDIO}"]`).getByTestId('client-open-drawer').click();
     await expect(page.getByTestId('client-manager').getByRole('combobox')).toHaveCount(0);
     await expect(page.getByTestId('client-manager')).toContainText('Nour Haddad');
+  });
+});
+
+/**
+ * MUT-1730 (epic MUT-1368, wireframe A): Bill clients. The office's Fees tab, the fee drawer (link, fee, one-off) and
+ * "Client book ›" on the office customer. MUT-1726's link and MUT-1727's fee and charge routes are served by a small
+ * in-spec stub over the desk's; the server's rules are proven in server/src/__tests__/routes-client-fees.test.ts.
+ */
+const ZEITOUN = '77777777-0000-4000-8000-777777777770';
+const AMAL = '77777777-0000-4000-8000-777777777771';
+const CUST_ZEITOUN = 'c1111111-1111-4111-8111-111111111111';
+const CUST_AMAL = 'c2222222-2222-4222-8222-222222222222';
+const stubCustomer = (id: string, name: string) => ({ id, name, email: null, phone: null, notes: null, vatTreatment: 'STANDARD_RATED', taxId: null, address: null, documentsPreference: null, kind: 'BUSINESS', contactName: null, status: 'ACTIVE', archivedAt: null, externalReference: null, version: 1, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' });
+const FEE = { agreementId: 'ag1', amount: '1500.00', currency: 'ILS', cadence: 'BIMONTHLY', startMonth: '2026-11', billingDay: 5, pricingBasis: 'VAT_EXCLUSIVE', nextBillingDate: '2027-01-05' };
+
+function feesApi(over: { vatRateMissing?: boolean } = {}) {
+  const links: Record<string, string | null> = { [ZEITOUN]: CUST_ZEITOUN, [AMAL]: null };
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  const refuse = (reason: string) => json({ error: { code: 'VALIDATION_FAILED', message: reason, details: { reason }, requestId: 'qa' } }, 422);
+  const clients: StubClient[] = [
+    { ...RANA, profileId: ZEITOUN, name: 'Zeitoun Restaurant', ownerName: 'Rami Zeitoun', ownerEmail: null, customerId: CUST_ZEITOUN, officeOwed: [{ currency: 'ILS', balance: '3000.00' }, { currency: 'USD', balance: '40.00' }] },
+    { ...RANA, profileId: AMAL, name: 'Amal Charity', ownerName: 'Amal Board', ownerEmail: null, customerId: null, officeOwed: null },
+  ];
+  const api = new ClientBooksApi({
+    clients,
+    office: { role: 'OWNER', members: TEAM, managers: {} },
+    extend: (method, path, _url, body) => {
+      const key = `${method} ${path}`;
+      if (key === 'GET /v1/clients/billing') {
+        return json({ clients: [
+          { profileId: ZEITOUN, name: 'Zeitoun Restaurant', customerId: links[ZEITOUN], fee: links[ZEITOUN] ? FEE : null, owed: [{ currency: 'ILS', balance: '3000.00' }, { currency: 'USD', balance: '40.00' }] },
+          { profileId: AMAL, name: 'Amal Charity', customerId: links[AMAL], fee: null, owed: links[AMAL] ? [] : null },
+        ] });
+      }
+      if (key === 'GET /v1/customers') return json({ items: [stubCustomer(CUST_ZEITOUN, 'Zeitoun Restaurant'), stubCustomer(CUST_AMAL, 'Amal')], nextCursor: null });
+      const id = /^\/v1\/clients\/([0-9a-f-]{36})\/(fee|charges|customer-link)$/.exec(path);
+      if (id && id[2] === 'customer-link' && method === 'PUT') {
+        links[id[1]!] = (body?.customerId as string | null) ?? null;
+        return json({ profileId: id[1], customerId: links[id[1]!] });
+      }
+      if (id && id[2] === 'fee' && method === 'PUT') return over.vatRateMissing ? refuse('VAT_RATE_MISSING') : json({ profileId: id[1], fee: FEE });
+      if (id && id[2] === 'charges' && method === 'POST') return json({ receivableId: 'r1', profileId: id[1], amount: body?.amount, currency: 'ILS', label: body?.label, date: '2026-12-12' }, 201);
+      const customerPage = new RegExp(`^/v1/customers/${CUST_ZEITOUN}$`).test(path);
+      if (customerPage && method === 'GET') return json({ ...stubCustomer(CUST_ZEITOUN, 'Zeitoun Restaurant'), clientBook: { profileId: ZEITOUN } });
+      return null;
+    },
+  });
+  return api;
+}
+
+test('The office links a client to a customer, unlinks it, and opens the client book from the customer', { tag: '@portal.client-books.customer-link' }, async ({ page, step }) => {
+  const api = feesApi();
+
+  await step('Open Client books and read the office’s owed amount on a linked client', async () => {
+    await api.open(page, '/client-books');
+    const row = page.locator(`[data-client-row="${ZEITOUN}"]`);
+    await expect(row.getByTestId('desk-office-owed')).toContainText('3,000.00');
+    await expect(row.getByTestId('desk-office-owed')).toContainText('40.00');
+  });
+
+  await step('Open Fees: only the unlinked client is marked', async () => {
+    await page.getByTestId('fees-tab-button').click();
+    const table = page.getByRole('table', { name: 'Fees' });
+    await expect(table.getByTestId('fee-unlinked')).toHaveCount(1);
+    await expect(table.getByRole('row').filter({ hasText: 'Amal Charity' }).getByTestId('fee-unlinked')).toHaveText('Not linked');
+  });
+
+  await step('Link Amal Charity to a customer of the office', async () => {
+    await page.locator(`[data-fee-row="${AMAL}"]`).getByRole('button', { name: 'Amal Charity' }).click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByTestId('fee-link-link').click();
+    await drawer.getByRole('button', { name: 'Amal', exact: true }).click();
+    await expect.poll(() => api.calls('PUT', `/v1/clients/${AMAL}/customer-link`)[0]?.body).toEqual({ customerId: CUST_AMAL });
+    await expect(drawer.getByTestId('fee-linked-name')).toHaveText('Amal');
+  });
+
+  await step('Unlink it again', async () => {
+    const drawer = page.getByRole('dialog');
+    await drawer.getByTestId('fee-link-unlink').click();
+    await expect.poll(() => api.calls('PUT', `/v1/clients/${AMAL}/customer-link`)[1]?.body).toEqual({ customerId: null });
+    await expect(drawer.getByTestId('fee-link-link')).toBeVisible();
+  });
+
+  await step('Open the office’s customer page and go to the client book', async () => {
+    await page.goto(`/p/${OFFICE_PROFILE}/clients/${CUST_ZEITOUN}`);
+    await page.getByTestId('client-book-link').click();
+    await expect(page).toHaveURL(new RegExp(`/client-books/${ZEITOUN}`));
+  });
+});
+
+test('The office sets a client’s fee, is told to set a VAT rate first, and adds a one-off charge', { tag: '@portal.client-books.client-fees' }, async ({ page, step }) => {
+  const api = feesApi({ vatRateMissing: true });
+
+  await step('Open Fees and read the fee, the next date and the owed amounts per currency', async () => {
+    await api.open(page, '/client-books?view=fees');
+    const row = page.locator(`[data-fee-row="${ZEITOUN}"]`);
+    await expect(row.getByTestId('fee-cell')).toContainText('1,500.00');
+    await expect(row.getByTestId('fee-cell')).toContainText('Every 2 months');
+    await expect(row).toContainText('Jan 5, 2027');
+    await expect(row.getByTestId('fee-owed')).toContainText('40.00');
+    await expect(page.getByRole('table', { name: 'Fees' })).not.toContainText(/total/i);
+  });
+
+  await step('Choose Every 2 months, type the amount and Save while the office has no VAT rate', async () => {
+    await page.locator(`[data-fee-row="${ZEITOUN}"]`).getByRole('button', { name: 'Zeitoun Restaurant' }).click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByRole('radio', { name: 'Every 2 months' }).click();
+    await drawer.getByTestId('fee-amount').fill('1,800.50');
+    await drawer.getByTestId('fee-save').click();
+    await expect.poll(() => api.calls('PUT', `/v1/clients/${ZEITOUN}/fee`)[0]?.body).toEqual({ fee: { amount: '1800.50', currency: 'ILS', cadence: 'BIMONTHLY', startMonth: '2026-11', billingDay: 5 } });
+    await expect(drawer.getByRole('alert')).toContainText('Set a VAT rate first');
+  });
+
+  await step('Add a one-off charge', async () => {
+    const drawer = page.getByRole('dialog');
+    await drawer.getByTestId('charge-label').fill('Annual report');
+    await drawer.getByTestId('charge-amount').fill('300');
+    await drawer.getByTestId('charge-add').click();
+    await expect.poll(() => api.calls('POST', `/v1/clients/${ZEITOUN}/charges`)[0]?.body).toEqual({ label: 'Annual report', amount: '300.00', currency: 'ILS' });
+    await expect(drawer.getByTestId('charge-label')).toHaveValue('');
+  });
+
+  await step('Open Fees in Arabic at 375 px', async () => {
+    await page.setViewportSize(PHONE);
+    const arabic = feesApi();
+    await arabic.open(page, '/client-books?view=fees', 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('table', { name: 'الأتعاب' })).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Fees, Arabic, 375');
   });
 });
