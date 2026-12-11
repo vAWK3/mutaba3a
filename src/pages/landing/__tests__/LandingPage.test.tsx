@@ -98,7 +98,7 @@ describe('LandingPage structure', () => {
   it('leads with the two-beat headline', () => {
     renderLanding('en');
     const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1).toHaveTextContent('Share it. Done.');
+    expect(h1).toHaveTextContent("Share a receipt. It's filed.");
   });
 
   it('gives each chapter its own heading', () => {
@@ -341,7 +341,7 @@ describe('LandingPage language', () => {
     renderLanding('ar');
     expect(document.documentElement.dir).toBe('rtl');
     const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1).toHaveTextContent('شاركه. انتهى.');
+    expect(h1).toHaveTextContent('شارك الإيصال. يُحفظ في دفاترك.');
   });
 
   it.each(['en', 'ar'] as const)('shows no raw translation keys (%s)', (language) => {
@@ -392,10 +392,10 @@ describe('LandingPage header button (MUT-77)', () => {
 describe('LandingPage title (MUT-77)', () => {
   it('follows the active language', () => {
     renderLanding('en');
-    expect(document.title).toBe('MTB3A — Share it. Done.');
+    expect(document.title).toBe("MTB3A — Share a receipt. It's filed.");
 
     fireEvent.click(screen.getByRole('button', { name: /Switch language/ }));
-    expect(document.title).toBe('متابعة | شاركه. انتهى.');
+    expect(document.title).toBe('متابعة | شارك الإيصال. يُحفظ.');
   });
 });
 
@@ -585,7 +585,7 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
   it('says Starter is free in the hero and Get it, and the buttons say Start free', async () => {
     await renderWith({ signup: true, starterPlan: true });
     expect(part('hero')).toHaveTextContent('Starter is free.');
-    expect(part('hero')).toHaveTextContent('Skip the typing.');
+    expect(part('hero')).toHaveTextContent('straight into your books');
     expect(within(part('hero')).getByRole('link', { name: /^Start free/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
     expect(document.querySelector('[data-part="header-cta"]')).toHaveTextContent('Start free');
     expect(part('get-it')).toHaveTextContent('Start on Starter, free. Move to Solo, Business or Firm when you need more.');
@@ -760,7 +760,7 @@ describe('LandingPage refresh chapters (2026-11)', () => {
     renderLanding('en');
     const section = part('chapter-receipts');
     expect(within(section).getByRole('heading', { level: 2 })).toHaveTextContent('Ten receipts, one share.');
-    expect(section).toHaveTextContent('From Photos, Files or any app.');
+    expect(section).toHaveTextContent("A week's receipts in one go.");
     expect(within(section).getByRole('img', { name: 'Review receipt' })).toBeInTheDocument();
   });
 

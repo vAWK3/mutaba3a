@@ -2,7 +2,7 @@
   "landing": {
     "skipToContent": "Skip to main content",
     "meta": {
-      "title": "MTB3A — Share it. Done.",
+      "title": "MTB3A — Share a receipt. It's filed.",
       "description": "Share a receipt from any app, or forward the email, and it's filed. Tax invoices from your phone, and your accountant sees them."
     },
     "header": {
@@ -17,10 +17,10 @@
       "label": "Switch language"
     },
     "hero": {
-      "headlineLine1": "Share it.",
-      "headlineLine2": "Done.",
-      "subheadline": "Skip the typing.",
-      "subheadlineStarter": "Skip the typing.",
+      "headlineLine1": "Share a receipt.",
+      "headlineLine2": "It's filed.",
+      "subheadline": "From Photos, Files or any app, straight into your books.",
+      "subheadlineStarter": "From Photos, Files or any app, straight into your books.",
       "ctaRequest": "Request an account",
       "ctaCreate": "Create an account",
       "ctaSignIn": "Sign in",
@@ -44,7 +44,7 @@
       },
       "receipts": {
         "title": "Ten receipts, one share.",
-        "body": "From Photos, Files or any app."
+        "body": "A week's receipts in one go."
       },
       "forward": {
         "title": "Forward the email. Filed.",
