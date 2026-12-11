@@ -58,12 +58,14 @@ Three faces, from `src/styles/brand/fonts.css`, bundled and served unmodified (s
 | Token | Size / weight | Where |
 |---|---|---|
 | `--text-display` | 56 / 700 | the website hero only |
-| `--text-title` | 32 / 700 | page titles (`h1`, `h2`) |
-| `--text-headline` | 20 / 500 | section titles (`h3`, `h4`), a confirm's heading |
+| `--text-title` | 32 / 700 | marketing titles: the `.h1`, `.h2` classes (landing, legal, help) |
+| `--text-headline` | 20 / 700 | the app's page and section titles (`h1`, `h2` elements); marketing's `.h3`, `.h4`; a confirm's heading |
 | `--text-body` | 16 / 400 | body, banners, drawer titles (semibold); never smaller for body text |
 | `--text-figure` | 40 / 500, mono | hero figures; `--text-figure-fluid` scales it down to a 375 px phone (Reports) |
 | `--text-label` | 13 / 400 | small words: secondary lines, hints, the "or" divider, text buttons |
 | `--text-micro` | 11 / 500 | counters, step dots and pills such as `.hp-kept`; never body copy |
+
+**One heading scale, two steps** (MUT-943). Marketing uses the `.h1`–`.h6` classes (theme.css): title 32, headline 20, body 16 for h1/h2, h3/h4, h5/h6. The app's bare `h1`–`h6` elements (index.css) are the same scale one step down: h1/h2 headline 20, h3–h6 body 16, for dense screens. Every heading is weight 700 (`--weight-bold`), the only heading weight the Thmanyah files ship; never `--weight-semibold` on a heading, it computes 600 and draws 700. A new heading takes a role from this table, never a size between steps.
 
 Thmanyah ships 400/500/700 and Plex 400/500, so `--weight-semibold` (600) renders with the Bold file; `font-synthesis-weight: none` stops a fake bold. Legacy `.text-xs`…`.text-2xl` map onto this scale; don't add sizes between steps.
 

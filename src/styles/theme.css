@@ -377,7 +377,8 @@ html:lang(he) {
    dir attribute works in both languages (MUT-109, TD-048 direction half). A :lang() rule would
    match every element and beat the attribute. */
 
-/* Headings: Thmanyah Serif Display 700 */
+/* Headings: Thmanyah Serif Display 700. The marketing step of the one heading scale (MUT-943): the element
+   selectors in index.css are its dense app step, one size down. DESIGN.md › Type has the table. */
 h1, h2, h3, h4, h5, h6,
 .h1, .h2, .h3, .h4, .h5, .h6 {
   font-family: var(--font-heading);

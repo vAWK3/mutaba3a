@@ -44,7 +44,7 @@
 
 .privacy-policy-section h2 {
   font-size: var(--text-body);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   color: var(--text);
   margin: 0 0 var(--space-2);
 }

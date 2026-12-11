@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — One heading scale, real heading weights (MUT-943, TD-079)
+- App headings (`index.css` h1–h6) and every heading rule in the app, landing and help CSS now ask for 700 (`--weight-bold`), the weight the Thmanyah files draw (600 computed but drew 700); three small headings that asked 500 from the Serif face (which ships 400/700) now say 400. No pixel changes.
+- One documented scale, two densities (DESIGN.md › Type, comments in `theme.css` and `index.css`): marketing `.h1`–`.h6` classes (32 / 20 / 16), the app's bare elements one step down (h1/h2 20, h3–h6 16). DESIGN.md's table no longer claims h1/h2 are 32 in the app or that headline is 500.
+- Files: `src/index.css`, `src/styles/theme.css`, `src/hosted/hosted.css`, `ErrorBoundary.css`, `PrivacyPolicyPage.css`, `PricingSection.css`, `uniform-file.css`, `DESIGN.md`; guard in `src/styles/__tests__/brand.test.ts` (no heading rule may ask for a weight its face does not ship).
+
 ## 2026-12-11 — Account-menu axe leftover closed (MUT-897, TD-142)
 - The account menu and its Language row went with the You page (MUT-425), so `aria-required-children` no longer has that source: removed from `KNOWN_AXE_VIOLATIONS.portalSignedIn` (`qa/support/axe.ts`, now `[]`). The one remaining way to trip it, the empty «Add to group» panel (a `role="menu"` with no items), is now a plain note without the menu role.
 - Files: `src/hosted/components/groups/InGroupsLine.tsx`, `qa/support/axe.ts`, test `groups/__tests__/InGroupsLine.menu.test.tsx`. Not run: a Playwright axe pass (no QA recordings in this sprint); the refile menu's search box inside its `role="menu"` is unchanged.
