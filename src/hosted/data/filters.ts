@@ -31,6 +31,11 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | und
   return typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : undefined;
 }
 
+/** MUT-901: how a page writes its filters; `push` adds a history entry (Back restores the filters before it). */
+export interface SearchWriteOptions {
+  push?: boolean;
+}
+
 function id(value: unknown): string | undefined {
   const v = text(value);
   return v && UUID.test(v) ? v : undefined;
@@ -136,7 +141,8 @@ export const parseExpenses = (raw: Raw): ExpenseFilters =>
     currency: oneOf(raw.currency, CURRENCIES),
     from: day(raw.from),
     to: day(raw.to),
-    anchor: id(raw.anchor),
+    // Lowercased: the saved-flash store compares ids exactly, and the server's are lowercase (MUT-901).
+    anchor: id(raw.anchor)?.toLowerCase(),
   });
 
 /** The expense drawer's own URL state: `?expense=<id>` to edit, `?newExpense=1` to create, `?moveExpense=<id>` to move (MUT-589). */
@@ -195,7 +201,8 @@ export const parseConversions = (raw: Raw): ConversionFilters =>
     currency: oneOf(raw.currency, CURRENCIES),
     from: day(raw.from),
     to: day(raw.to),
-    anchor: id(raw.anchor),
+    // Lowercased: the saved-flash store compares ids exactly, and the server's are lowercase (MUT-901).
+    anchor: id(raw.anchor)?.toLowerCase(),
   });
 
 /** The conversions drawer's own URL state: `?conversion=<id>` to edit (MUT-194), `?newConversion=1` to create. */

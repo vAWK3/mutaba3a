@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — After-save notice corner cases (MUT-901, TD-128)
+- Toast overlap: `ToastProvider` publishes the height of the toast that is up as `--hp-toast-lift`; the notice and its «Saved» flash (`.hp-toast--notice`) stack above it, on desktop, phone and with a drawer open. Show pushes a history entry (`SearchWriteOptions.push`, plumbed through `useReplaceSearch`, `ExpensesPage` and both lists), so Back restores the filters. Show on a list already exactly `{ anchor }` re-arms the save and refetches instead of navigating nowhere. Show latest moves focus to the page heading. Anchors are lowercased in `parseExpenses` / `parseConversions`. The lists pass `listInError && !staleAnchor`, so a stale-anchor 404 flashes no notice.
+- Tests: `anchoredList.test.tsx` (push, same-filters re-arm, heading focus, stale anchor, lowercase), `SavedNotice.test.tsx` (rearm after a failed list, no notice during a stale anchor), `Toast.test.tsx` (lift published and cleared). Not run: the portal Playwright after-save specs (no QA recordings this sprint).
+- Files: `data/anchoredList.ts`, `data/filters.ts`, `router.tsx`, `pages/expenses/ExpensesPage.tsx`, `pages/views/{ExpensesList,ConversionsList}.tsx`, `components/{Toast,SavedNotice}.tsx`, `hosted.css`.
+
 ## 2026-12-11 — Field and card borders reach 3:1 (MUT-942, TD-080)
 - New tokens `--border-control` (`line` 40% / `ink2` 60%) and `--border-control-hover` (20% / 80%) in `theme.css`. `--input-border` and `.card`'s border use them; hover is darker than rest (it was `--border-strong`, lighter than the new edge). Light: field edge `#E6E2ED` (1.18:1 on the page) → `#8C869B` (3.2:1 page, 3.4 surface, 3.1 field); dark: `#4B435A` (1.78:1) → `#8B849B` (4.7:1 page, 4.0 surface, 3.4 field). `--border` (dividers, row groups) and `--border-strong` are unchanged. `--border-strong` alone reaches only 1.9:1 light / 2.9:1 dark, so it could not be the pick.
 - Pairs asserted for all four theme states in `src/styles/__tests__/brand.test.ts`. DESIGN.md: new "Control edges" row. Before/after swatch for Basel: `side-session-notes/…/mut-942-before-after.html`.

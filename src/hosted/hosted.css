@@ -207,6 +207,8 @@ body:has(.drawer) .hp-toast { inset-inline-end: auto; inset-inline-start: var(--
 .hp-toast.hp-toast-info .hp-banner-icon { color: var(--success); }
 /* MUT-91's after-save notice shares that look; its Show button sits on the text's line. */
 .hp-toast-info { align-items: center; }
+/* MUT-901: it shares the slot too, so it stacks above a toast that is up (Toast.tsx sets --hp-toast-lift), never under it. */
+.hp-toast--notice { inset-block-end: calc(var(--space-5) + var(--hp-toast-lift, 0px)); }
 
 /* Above a list started at a saved record (MUT-91 anchor). */
 .hp-anchored {
@@ -896,6 +898,8 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
   .hp-toast { inset-inline: var(--hp-gutter); inset-block-end: var(--hp-chrome-bottom); max-width: none; }
   /* The drawer fills the phone, footer included: the toast sits under its header instead (header: 32px close + 2 x space-4). */
   body:has(.drawer) .hp-toast { inset-inline: var(--hp-gutter); inset-block-end: auto; inset-block-start: calc(var(--space-4) * 2 + 32px + var(--space-2)); }
+  .hp-toast--notice { inset-block-end: calc(var(--hp-chrome-bottom) + var(--hp-toast-lift, 0px)); }
+  body:has(.drawer) .hp-toast--notice { inset-block-end: auto; inset-block-start: calc(var(--space-4) * 2 + 32px + var(--space-2) + var(--hp-toast-lift, 0px)); }
 }
 
 /* eng C2: Arabic's four words beside the island fit 320 px; labels tighten, never truncate */

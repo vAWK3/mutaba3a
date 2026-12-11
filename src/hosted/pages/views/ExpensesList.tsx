@@ -20,7 +20,7 @@ import { hasOtherProfiles, useExpenseMovedToast } from '../../components/useMove
 import type { HostedProfile } from '../../api/client';
 import { AnchoredNote, SavedNotice } from '../../components/SavedNotice';
 import { useSavedFlashRows } from '../../../lib/useSavedFlash';
-import { isNarrowed, type ExpensesPageSearch } from '../../data/filters';
+import { isNarrowed, type ExpensesPageSearch, type SearchWriteOptions } from '../../data/filters';
 import { useCustomerDirectory } from '../../data/queries';
 import { useAnchoredList } from '../../data/anchoredList';
 import { useExpenseCategories, useExpenses } from '../../data/expenseQueries';
@@ -92,7 +92,7 @@ function shape(
 
 export interface ExpensesListProps {
   filters: ExpensesPageSearch;
-  setFilters: (next: ExpensesPageSearch) => void;
+  setFilters: (next: ExpensesPageSearch, options?: SearchWriteOptions) => void;
 }
 
 export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
@@ -130,7 +130,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   // A list in error shows no rows (QueryView), so its stale rows can't claim a save either.
   const listInError = queries.some((q) => q.isError);
   const ids = useMemo(() => (listInError ? [] : rows?.map((r) => r.id) ?? []), [rows, listInError]);
-  const anchored = useAnchoredList(filters, setFilters, list.error);
+  const anchored = useAnchoredList(filters, setFilters, list.error, () => void list.refetch());
   // The list's own filters only: opening the drawer is not a filter change.
   const filtersKey = JSON.stringify({ ...filters, expense: undefined, newExpense: undefined, withoutReceipt: undefined });
   const flashed = useSavedFlashRows('hosted-expenses', ids, {
@@ -292,7 +292,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
         onClose={() => setFilters({ ...filters, withoutReceipt: undefined })}
       />
       <EmptyGuide page="expenses" state={guideState} />
-      <SavedNotice kind="expense" message={t('hosted.savedFlash.expenseSaved')} profileId={profile.id} onShow={anchored.show} anchor={filters.anchor} filtersKey={filtersKey} listInError={listInError} preset={saveFeedbackPreset(profile)} />
+      <SavedNotice kind="expense" message={t('hosted.savedFlash.expenseSaved')} profileId={profile.id} onShow={anchored.show} anchor={filters.anchor} filtersKey={filtersKey} listInError={listInError && !anchored.staleAnchor} preset={saveFeedbackPreset(profile)} />
       {(creating || filters.expense) && (
         <ExpenseDrawer
           profileId={profile.id}

@@ -245,3 +245,25 @@ describe('Toast drain bar (MUT-665, motion-statement-link)', () => {
     });
   });
 });
+
+describe('toast lift (MUT-901)', () => {
+  it('publishes the height of a toast that is up, so the after-save notice stacks above it, and clears it when it goes', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(52);
+    const root = document.documentElement.style;
+    function Fire() {
+      const toast = useToast();
+      return <button onClick={() => toast('Could not save')}>fire</button>;
+    }
+    const { unmount } = render(
+      <ToastProvider>
+        <Fire />
+      </ToastProvider>,
+    );
+    expect(root.getPropertyValue('--hp-toast-lift')).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'fire' }));
+    expect(root.getPropertyValue('--hp-toast-lift')).toBe('60px');
+    unmount();
+    expect(root.getPropertyValue('--hp-toast-lift')).toBe('');
+    height.mockRestore();
+  });
+});
