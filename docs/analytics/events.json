@@ -1978,6 +1978,14 @@
         "days": { "type": "integer", "description": "The trial's length in days (30)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
+    },
+    "client_alert_routed": {
+      "description": "MUT-1550 (epic MUT-1368, ADR-512 d4): a client alert reached its responsible person. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile, no profile id.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["message_reply", "period_ready"], "description": "Which alert: a client's reply in a conversation, or a VAT period marked ready." },
+        "to": { "type": "enum", "values": ["manager", "owner", "holder"], "description": "manager = the client's account manager; owner = an office owner (no manager); holder = the accountant with no office, as before." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
     }
   }
 }
