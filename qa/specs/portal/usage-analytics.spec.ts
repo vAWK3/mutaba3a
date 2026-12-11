@@ -87,7 +87,8 @@ test('declining sends nothing and is not asked again; an answer from the phone i
 
   await step('Reload: the ask stays away and nothing is sent', async () => {
     await page.reload();
-    await expect(page.getByRole('link', { name: /^You/ })).toBeVisible();
+    // MUT-1577: the island is the Settings link; the page has loaded once it shows
+    await expect(page.getByRole('link', { name: /^Settings/ })).toBeVisible();
     await page.waitForTimeout(2_000);
     await expect(page.getByRole('complementary', { name: PROMPT })).toHaveCount(0);
     expect(analytics.requestCount()).toBe(0);
