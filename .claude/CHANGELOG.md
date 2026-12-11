@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Our own DateField replaces every native date and month input (MUT-588)
+- New `DateField` (`components/ui/DateField.tsx`, `.css`) over pure `lib/dateGrid.ts`: typed or picked, `YYYY-MM-DD` / `YYYY-MM` values, Levantine months and Latin digits via `getLocale`, right-to-left aware keyboard grid, Saturday week start in Arabic, min/max disable cells (typing is never blocked), Today / This month / optional Clear, touch opens the panel without the keyboard. `DateInput` is now an event-shaped adapter over it (about 20 call sites unchanged; `date-input*` class names kept for the QA direction spec). `DateInput.css` removed.
+- Native month inputs in `ClientBookPage`, `OperatorProductNews`, `EmployeePayslips` became `DateField mode="month"`. ESLint `DATE_LOCALE_SYNTAX` now also refuses `type="month"`. `OperatorSupportCalls` keeps `datetime-local` (a time picker, out of scope).
+- i18n: `common.dateField.*` in en/ar/he (Arabic draft until reviewed).
+- Tests: `DateField.test.tsx`, `dateGrid.test.ts`, rewritten `DateInput.test.tsx`, guard `noNativeDateInputs.test.ts`. Not run: the portal Playwright direction spec and screen-reader/phone checks; not looked at in a browser.
+- Files: `components/ui/{DateField,DateInput}.tsx`, `DateField.css`, `lib/dateGrid.ts`, three pages above, `eslint.config.js`, `hosted/i18n/{en,ar,he}.json`.
+
 ## 2026-12-11 — After-save notice corner cases (MUT-901, TD-128)
 - Toast overlap: `ToastProvider` publishes the height of the toast that is up as `--hp-toast-lift`; the notice and its «Saved» flash (`.hp-toast--notice`) stack above it, on desktop, phone and with a drawer open. Show pushes a history entry (`SearchWriteOptions.push`, plumbed through `useReplaceSearch`, `ExpensesPage` and both lists), so Back restores the filters. Show on a list already exactly `{ anchor }` re-arms the save and refetches instead of navigating nowhere. Show latest moves focus to the page heading. Anchors are lowercased in `parseExpenses` / `parseConversions`. The lists pass `listInError && !staleAnchor`, so a stale-anchor 404 flashes no notice.
 - Tests: `anchoredList.test.tsx` (push, same-filters re-arm, heading focus, stale anchor, lowercase), `SavedNotice.test.tsx` (rearm after a failed list, no notice during a stale anchor), `Toast.test.tsx` (lift published and cleared). Not run: the portal Playwright after-save specs (no QA recordings this sprint).

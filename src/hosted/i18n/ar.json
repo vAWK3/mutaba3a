@@ -1,5 +1,16 @@
 {
   "common": {
+    "dateField": {
+      "openDay": "اختيار التاريخ",
+      "openMonth": "اختيار الشهر",
+      "prevMonth": "الشهر السابق",
+      "nextMonth": "الشهر التالي",
+      "prevYear": "السنة السابقة",
+      "nextYear": "السنة التالية",
+      "today": "اليوم",
+      "thisMonth": "هذا الشهر",
+      "clear": "مسح"
+    },
     "clearSearch": "مسح البحث",
     "search": "بحث...",
     "save": "حفظ",

@@ -1,64 +1,28 @@
-import { forwardRef, useState, type ChangeEvent, type InputHTMLAttributes, type MouseEvent } from 'react';
-import { formatDay, isCalendarDate } from '../../lib/dates';
-import { CalendarIcon } from '../icons/generated';
-import { useLanguage } from '../../lib/i18n/core';
-import './DateInput.css';
+import { forwardRef, useState, type ChangeEvent, type InputHTMLAttributes } from 'react';
+import { DateField } from './DateField';
 
 /** `dir` is left out on purpose: the shown date follows the page's direction like any other text. */
 export type DateInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'dir'>;
 
-/** Opens the browser's own calendar where it can; a browser without `showPicker` keeps its native behaviour. */
-function openPicker(input: HTMLInputElement): void {
-  if (input.disabled || input.readOnly) return;
-  try {
-    input.showPicker?.();
-  } catch {
-    // Not allowed here (no user gesture, cross-origin frame): the native control still works.
-  }
-}
-
 /**
- * The portal's one date field. A native `<input type="date">` writes its text in the browser's own
- * language ("2026 Nov 24" in an Arabic page), whatever the page says. This keeps the native control
- * (value `YYYY-MM-DD`, calendar, keyboard, form libraries, labels) and hides its text behind a face
- * that shows the same day through `formatDay` in the person's language. The browser also places its
- * own calendar icon by its own language (Chrome ignores CSS `direction` there), so that icon is
- * stretched invisibly over the whole field and ours sits at the field's inline end.
+ * The event-shaped door to DateField (MUT-588), for what is written like a native input: `value` / `defaultValue`,
+ * `onChange(event)` reading `event.target.value` (`YYYY-MM-DD`), a ref to the field, react-hook-form's `{...field}`.
+ * It is no native `<input type="date">` any more: the calendar and the text are DateField's. New code that is not
+ * handed an input's props should use DateField directly (`onValueChange(value)`).
  */
-export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function DateInput(
-  { value, defaultValue, onChange, onClick, className = 'input', ...rest },
-  ref
-) {
-  const { language } = useLanguage();
+export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function DateInput({ value, defaultValue, onChange, name, ...rest }, ref) {
   const controlled = value !== undefined;
   const [uncontrolledValue, setUncontrolledValue] = useState(() => String(defaultValue ?? ''));
   const current = controlled ? String(value ?? '') : uncontrolledValue;
-  const face = isCalendarDate(current) ? formatDay(current, language) : '';
 
-  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    if (!controlled) setUncontrolledValue(event.target.value);
-    onChange?.(event);
-  };
-  const handleClick = (event: MouseEvent<HTMLInputElement>) => {
-    onClick?.(event);
-    if (!event.defaultPrevented) openPicker(event.currentTarget);
+  const handle = (next: string) => {
+    if (!controlled) setUncontrolledValue(next);
+    // What a native input's change event carries to a handler: the new value and the field's name.
+    const target = { value: next, name: name ?? '', id: rest.id ?? '' };
+    onChange?.({ target, currentTarget: target, type: 'change' } as unknown as ChangeEvent<HTMLInputElement>);
   };
 
-  return (
-    <span className="date-input">
-      {/* eslint-disable-next-line no-restricted-syntax -- the one native date input; everything else uses this component. */}
-      <input type="date"
-        ref={ref}
-        className={`${className} date-input-native`}
-        {...(controlled ? { value } : { defaultValue })}
-        onChange={handleChange}
-        onClick={handleClick}
-        {...rest}
-      />
-      <span className="date-input-face" aria-hidden="true" data-testid="date-input-face">
-        {face}
-      </span>
-      <CalendarIcon size={16} className="date-input-icon" />
-    </span>
-  );
+  return <DateField {...rest} ref={ref} name={name} value={current} onValueChange={handle} min={asText(rest.min)} max={asText(rest.max)} />;
 });
+
+const asText = (bound: string | number | undefined) => (bound === undefined ? undefined : String(bound));

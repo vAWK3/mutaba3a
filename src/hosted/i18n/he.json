@@ -1,5 +1,16 @@
 {
   "common": {
+    "dateField": {
+      "openDay": "בחירת תאריך",
+      "openMonth": "בחירת חודש",
+      "prevMonth": "החודש הקודם",
+      "nextMonth": "החודש הבא",
+      "prevYear": "השנה הקודמת",
+      "nextYear": "השנה הבאה",
+      "today": "היום",
+      "thisMonth": "החודש הזה",
+      "clear": "ניקוי"
+    },
     "clearSearch": "ניקוי החיפוש",
     "search": "חיפוש...",
     "save": "שמירה",

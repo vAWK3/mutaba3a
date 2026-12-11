@@ -1,0 +1,199 @@
+/*
+ * DateField (MUT-588): a text field, a face in the person's language over it while it is not being edited, a calendar
+ * button at the inline end and a month-grid panel. The wrapper keeps DateInput's old class names (`date-input*`).
+ */
+
+.date-input {
+  position: relative;
+  display: block;
+  min-inline-size: 0;
+}
+
+/* The ISO text is for editing: hidden behind the face until the field has focus. */
+.date-input > .date-input-native {
+  position: relative;
+  padding-inline-end: calc(var(--space-3) + 2rem);
+  text-align: start;
+  color: transparent;
+  caret-color: var(--text);
+}
+.date-input > .date-input-native::placeholder {
+  color: transparent;
+}
+.date-input > .date-input-native:focus {
+  color: var(--text);
+}
+.date-input > .date-input-native:focus ~ .date-input-face {
+  opacity: 0;
+}
+
+.date-input-face {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0 calc(var(--space-3) + 2rem);
+  display: flex;
+  align-items: center;
+  padding-inline-start: var(--space-3);
+  overflow: hidden;
+  font-size: var(--text-body);
+  color: var(--text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.date-input-icon {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--space-1);
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.date-input-icon:focus-visible {
+  outline: 2px solid var(--m-focus);
+  outline-offset: -2px;
+}
+.date-input > .date-input-native:disabled ~ .date-input-face,
+.date-input > .date-input-native:disabled ~ .date-input-icon {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.date-field-panel {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-start: 0;
+  z-index: 30;
+  inline-size: min(20rem, calc(100vw - 2 * var(--space-4)));
+  max-inline-size: 100%;
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  color: var(--text);
+}
+@media (min-width: 480px) {
+  .date-field-panel {
+    max-inline-size: none;
+  }
+}
+
+.date-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+}
+.date-field-title {
+  font-weight: var(--weight-bold);
+  font-size: var(--text-body);
+  text-align: center;
+}
+.date-field-nav {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.date-field-nav:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.date-field-nav:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+/* The chevron points to the inline end; "previous" is its mirror, and both flip in right-to-left. */
+.date-field-chevron-prev {
+  scale: -1 1;
+}
+:dir(rtl) .date-field-chevron {
+  scale: -1 1;
+}
+:dir(rtl) .date-field-chevron-prev {
+  scale: 1 1;
+}
+.date-field-nav:focus-visible,
+.date-field-cell:focus-visible {
+  outline: 2px solid var(--m-focus);
+  outline-offset: -2px;
+}
+
+.date-field-grid {
+  inline-size: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.date-field-grid th {
+  padding-block: var(--space-1);
+  font-size: var(--text-label);
+  font-weight: var(--weight-normal);
+  color: var(--text-secondary);
+}
+.date-field-grid td {
+  padding: 0;
+  text-align: center;
+}
+.date-field-months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-1);
+}
+
+.date-field-cell {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-body);
+  cursor: pointer;
+}
+.date-field-months .date-field-cell {
+  min-block-size: 2.75rem;
+}
+.date-field-cell:hover:not(:disabled):not(.is-selected) {
+  background: var(--surface-hover);
+}
+.date-field-cell.is-muted {
+  color: var(--text-secondary);
+}
+.date-field-cell.is-today {
+  border-color: var(--border-control);
+}
+.date-field-cell.is-selected {
+  background: var(--accent-solid);
+  color: var(--on-accent);
+}
+.date-field-cell:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.date-field-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-start: var(--space-2);
+}

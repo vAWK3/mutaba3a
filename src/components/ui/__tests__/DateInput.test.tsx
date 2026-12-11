@@ -35,10 +35,10 @@ describe('DateInput', () => {
     expect(face().textContent).toBe('Nov 24, 2026');
   });
 
-  it('keeps the native date control and its YYYY-MM-DD value, hiding the face from assistive tech', () => {
+  it('keeps the YYYY-MM-DD value in a field of its own (no native date control), hiding the face from assistive tech', () => {
     render(<DateInput aria-label="Date" value="2026-11-24" onChange={noop} />, { wrapper: inLanguage('ar') });
     const input = screen.getByLabelText('Date') as HTMLInputElement;
-    expect(input.type).toBe('date');
+    expect(input.type).toBe('text');
     expect(input.value).toBe('2026-11-24');
     expect(input).toHaveClass('input', 'date-input-native');
     expect(face()).toHaveAttribute('aria-hidden', 'true');
@@ -68,7 +68,7 @@ describe('DateInput', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the browser calendar on click, and not when disabled', () => {
+  it('opens our calendar on click, and not when disabled', () => {
     render(
       <>
         <DateInput aria-label="Open" value="2026-01-05" onChange={noop} />
@@ -76,26 +76,20 @@ describe('DateInput', () => {
       </>,
       { wrapper: inLanguage('en') },
     );
-    const open = screen.getByLabelText('Open') as HTMLInputElement;
-    const closed = screen.getByLabelText('Closed') as HTMLInputElement;
-    open.showPicker = vi.fn();
-    closed.showPicker = vi.fn();
-    fireEvent.click(open);
-    fireEvent.click(closed);
-    expect(open.showPicker).toHaveBeenCalledTimes(1);
-    expect(closed.showPicker).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('Closed'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Open'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('survives a browser that refuses showPicker', () => {
-    render(<DateInput aria-label="Date" value="2026-01-05" onChange={noop} />, { wrapper: inLanguage('en') });
-    const input = screen.getByLabelText('Date') as HTMLInputElement;
-    input.showPicker = () => {
-      throw new DOMException('not allowed', 'NotAllowedError');
-    };
-    expect(() => fireEvent.click(input)).not.toThrow();
+  it('hands onChange the new value and the field\'s name, as a native change event would (react-hook-form reads target.value)', () => {
+    const onChange = vi.fn();
+    render(<DateInput aria-label="Date" name="due" defaultValue="" onChange={onChange} />, { wrapper: inLanguage('en') });
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-04-09' } });
+    expect(onChange.mock.calls[0][0].target).toMatchObject({ value: '2026-04-09', name: 'due' });
   });
 
-  it('forwards its ref to the native input', () => {
+  it('forwards its ref to the field', () => {
     const ref = { current: null as HTMLInputElement | null };
     render(<DateInput ref={ref} aria-label="Date" value="2026-01-05" onChange={noop} />, { wrapper: inLanguage('en') });
     expect(ref.current).toBe(screen.getByLabelText('Date'));
@@ -106,9 +100,9 @@ describe('Input type="date"', () => {
   it('renders a DateInput behind its label, error and hint', () => {
     render(<Input type="date" label="Due" id="due" value="2026-11-24" onChange={noop} error="Required" />, { wrapper: inLanguage('ar') });
     const input = screen.getByLabelText('Due') as HTMLInputElement;
-    expect(input.type).toBe('date');
+    expect(input.type).toBe('text');
     expect(input).toHaveClass('input-error', 'date-input-native');
-    expect(input).toHaveAttribute('aria-describedby', 'due-error');
+    expect(input.getAttribute('aria-describedby')).toContain('due-error');
     expect(strip(face().textContent)).toBe('24/11/2026');
   });
 

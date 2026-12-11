@@ -1,5 +1,16 @@
 {
   "common": {
+    "dateField": {
+      "openDay": "Choose a date",
+      "openMonth": "Choose a month",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "prevYear": "Previous year",
+      "nextYear": "Next year",
+      "today": "Today",
+      "thisMonth": "This month",
+      "clear": "Clear"
+    },
     "clearSearch": "Clear search",
     "search": "Search...",
     "save": "Save",
