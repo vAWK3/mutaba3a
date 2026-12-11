@@ -484,7 +484,8 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
   });
 
   await step('AC5 Another request, cancelled with a reason: Cancelled, CX-0001, and the list says so', async () => {
-    await page.getByRole('link', { name: 'Issued documents' }).click();
+    // MUT-1653: PR-0001 is open in the side panel over the list; close it to issue another
+    await page.getByRole('dialog', { name: 'Payment request PR-0001' }).getByRole('button', { name: 'Close' }).click();
     await page.getByTestId('issue-open').click();
     await drawer.getByLabel('Client').fill('Client 1');
     await page.getByRole('option', { name: /Client 1/ }).click();
