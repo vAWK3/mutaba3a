@@ -1,0 +1,87 @@
+app: portal
+area: accountant-threads
+title: Accountant conversations, client and accountant (MUT-1712; MUT-1427 S2, epic MUT-1403)
+tier: secondary
+# Alternative A: the profile chip is the client's door («من محاسبك»), the conversation opens in the ?thread= drawer;
+# the accountant has Conversations, the first subtab of Client books › Messages, and a row in the client's drawer.
+# In-memory API: qa/support/conversationsStub.ts mounted with `conversations`, `messages`, `businessProfile` and
+# `features: ['accountant_threads']`. The server's own rules (flag off = 404, desk never lists these threads) are server tests.
+paths:
+  - src/hosted/conversations/**
+  - src/hosted/support/SupportDrawers.tsx
+  - src/hosted/support/ReplyComposer.tsx
+  - src/hosted/shell/ProfileSheet.tsx
+  - src/hosted/shell/ProfileChip.tsx
+  - src/hosted/pages/client-books/messages/MessagesTab.tsx
+  - src/hosted/pages/client-books/ClientDrawer.tsx
+  - src/hosted/pages/profile/ProfilePage.tsx
+  - src/hosted/pages/you/AccountantMessagesPage.tsx
+features:
+  - id: reply-reaches-accountant
+    title: A client's reply shows unread in the accountant's Conversations; opening it clears the dot
+    tier: secondary
+    tickets: [MUT-1712]
+    steps:
+      - The client opens the profile chip and presses From your accountant (one conversation opens straight)
+      - The client types a reply and presses Reply
+      - The accountant opens Client books › Messages › Conversations
+      - The accountant presses the row
+    expect:
+      - The client's reply is in the thread at once
+      - The row has an unread dot, and the conversation shows the reply; the dot is gone after it opens
+  - id: mute-keeps-thread
+    title: Muting from the conversation's menu keeps the conversation
+    tier: secondary
+    tickets: [MUT-1712]
+    steps:
+      - The client opens the conversation and opens its menu
+      - The client turns off Notifications and email
+    expect:
+      - The switch is off and the messages are still in the thread
+  - id: block-stops-writes
+    title: Blocking is at once with Undo; the accountant's composer is replaced by one line
+    tier: secondary
+    tickets: [MUT-1712]
+    steps:
+      - The client opens the conversation, its menu, and presses Block
+      - The accountant opens the same conversation
+    expect:
+      - A toast says the messages were blocked, with Undo, and the client's composer is replaced by the blocked line and Unblock
+      - The accountant sees Your messages don't reach this client and no composer
+  - id: after-21-defers
+    title: A message written in quiet hours says when push and email go
+    tier: secondary
+    tickets: [MUT-1712]
+    steps:
+      - The client writes at night (the API answers a deferral to 08:30)
+    expect:
+      - The client's bubble carries Push and email go at 08:30 until then
+  - id: old-messages-migrated
+    title: Earlier broadcast messages show in the conversation, labelled on the accountant's side only
+    tier: secondary
+    tickets: [MUT-1712]
+    steps:
+      - The client opens a conversation that holds two earlier messages from the accountant
+      - The accountant opens the same conversation
+    expect:
+      - The client reads both messages with no broadcast label
+      - The accountant sees Sent to several clients under a broadcast message
+  - id: grant-ends-client-keeps
+    title: When the accountant's access ends the client keeps a read-only conversation and the accountant's list drops it
+    tier: secondary
+    tickets: [MUT-1712]
+    steps:
+      - The accountant's access has ended; the client opens the conversation
+      - The accountant opens Conversations
+    expect:
+      - The client reads it with Access ended and no composer
+      - The accountant's list does not show it
+  - id: support-list-clean
+    title: Help › Your questions never lists an accountant conversation
+    tier: secondary
+    manual: true
+    tickets: [MUT-1712]
+    steps:
+      - Open You › Help › Your questions with an accountant conversation present
+    expect:
+      - Only support questions are listed (server test: the desk's queries ignore the accountant kind)

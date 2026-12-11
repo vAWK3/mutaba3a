@@ -6290,3 +6290,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `routes-accountant-threads.test.ts`: the switch (404 before auth, Me feature), open/write/read both ways with co-owners, stranger/other accountant 404, grant ended (accountant 404, client 409 THREAD_ENDED), block (403, grant kept, unblock), client 20/h (429 + Retry-After), cadence of starters, quiet hours both ways (`deferredUntil`), client→accountant APP only, accountant thread message push/mail, **send push and mail equal with the switch off and on** (each owner's own row id), old routes from threads (shape, legacy id, read, Me count, send view read).
 - `support.test.ts`: operator routes and the person's Help on a conversation id are 404; the queue lists none.
 - Not covered here: release-QA flows (none in S1: no UI; S2/S3 write `qa/features/portal|ios/accountant-threads.yaml`).
+
+## MUT-1712 portal conversations (written, not yet run: builder sprint)
+- Unit: `src/hosted/conversations/__tests__/conversationRules.test.ts` (filters, counts, door target). Server: `channels.test.ts` (a mute now skips push and email).
+- Release-QA: `qa/features/portal/accountant-threads.yaml` + `qa/specs/portal/accountant-threads.spec.ts` (reply-reaches-accountant, mute-keeps-thread, block-stops-writes, after-21-defers, old-messages-migrated, grant-ends-client-keeps; support-list-clean is manual).
+- Owed: component tests for `ConversationDrawer` states (blocked, ended, 429), `routes-accountant-threads.test.ts` cases for `lastFrom`, `blocked`, `youBlocked`, `broadcast`; the existing support thread, You row, and Settings tests must still pass.

@@ -3,6 +3,7 @@ import type { Page, Request, Route } from '@playwright/test';
 import { OFFICE_A, QA_TERMS_VERSION, meBody, office, openSignedInPortal, type StubProfile, type StubRoles } from './portal';
 import { STORAGE } from './portalApi';
 import type { MessagesStub } from './messagesStub';
+import type { ConversationsStub } from './conversationsStub';
 
 /**
  * MUT-562: an in-memory API for the accountant's side of sharing (MUT-559/560/575's routes): the Client books desk,
@@ -198,6 +199,10 @@ export interface ClientBooksOptions {
   roles?: StubRoles;
   /** MUT-982/983/984: the accountant message routes (qa/support/messagesStub.ts); absent = the switch is off and they answer 404. */
   messages?: MessagesStub;
+  /** MUT-1712: the conversation routes (qa/support/conversationsStub.ts); pair with `features: ['accountant_threads']` and `businessProfile`. */
+  conversations?: ConversationsStub;
+  /** MUT-1712: the person's own profile is a Business one (the conversation door never shows on a Personal profile). */
+  businessProfile?: boolean;
   /** MUT-996 (epic MUT-989): the operator-granted features on /v1/me's `user.features` (`payroll` names the Payroll part and the desk's payslip column). */
   features?: string[];
   /** MUT-996: another stub's routes (qa/support/payrollApi.ts) answered before this one's; null = not theirs. */
@@ -247,7 +252,7 @@ export class ClientBooksApi {
   }
 
   private profiles(): StubProfile[] {
-    return [{ ...office(OFFICE_A, 'Sami Khoury'), type: 'PERSONAL' }];
+    return [this.options.businessProfile ? office(OFFICE_A, 'Sami Khoury') : { ...office(OFFICE_A, 'Sami Khoury'), type: 'PERSONAL' }];
   }
 
   private me(language: 'en' | 'ar') {
@@ -257,6 +262,7 @@ export class ClientBooksApi {
       ...base,
       user: { ...base.user, phone: this.ownPhone, ...(this.options.features ? { features: this.options.features } : {}) },
       clients: this.clients.map((c) => this.clientRow(c)),
+      ...(this.options.conversations ? { accountantUnread: this.options.conversations.unreadByProfile() } : {}),
       ...(this.options.freeBooksUsed ? { clientBooks: { count: 3, freeLimit: 3, cap: this.planActive ? 50 : 3, readable: 3, plan } } : {}),
     };
   }
@@ -345,6 +351,10 @@ export class ClientBooksApi {
     if (key === 'POST /v1/sessions') {
       this.signedIn = true;
       return json(this.me(language));
+    }
+    // MUT-1712: accountant-client conversations; 404 while no stub is mounted (ACCOUNTANT_THREADS off)
+    if (path.startsWith('/v1/threads') || path.startsWith('/v1/me/accountant-message-blocks') || path === '/v1/clients/threads' || /^\/v1\/clients\/[\w-]+\/threads/.test(path)) {
+      return this.options.conversations?.answer(method, path, url, body) ?? error(404, 'NOT_FOUND');
     }
     // MUT-984: the email's mute page (public); 404 while no stub is mounted
     if (key === 'POST /v1/mail-preferences/accountant-messages') return this.options.messages ? this.options.messages.byLink(body) : error(404, 'NOT_FOUND');
