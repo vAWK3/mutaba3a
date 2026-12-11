@@ -46,6 +46,32 @@ test('A connected Claude lists my profiles and finds an expense I already record
   });
 });
 
+test('Claude suggests the profile for each line from where I filed that vendor before', { tag: '@portal-selfservice.mcp.suggest-profiles' }, async ({ page, step }) => {
+  const me = await person(page, { agentAccess: true });
+  await grantCoverage(me.id);
+  const accessToken = await connect(page);
+  const origin = liveState().origin;
+  let rana = '';
+  await step('Record an expense for a vendor in the business profile "Rana Studio"', async () => {
+    const created = await page.request.post(`${origin}/v1/profiles`, {
+      headers: { origin, 'idempotency-key': `qa-mcp-${randomUUID()}` },
+      data: { name: 'Rana Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    rana = ((await created.json()) as { id: string }).id;
+    const res = await page.request.post(`${origin}/v1/expenses`, {
+      headers: { origin, 'x-mutaba3a-profile': rana, 'idempotency-key': `qa-mcp-${randomUUID()}` },
+      data: { occurredOn: '2026-10-20', amount: '30.00', currency: 'ILS', vendor: 'Carmel Print' },
+    });
+    expect(res.status(), await res.text()).toBe(201);
+  });
+  await step('Claude asks for a profile suggestion for two lines, that vendor and an unknown one', async () => {
+    const out = (await mcpCall(accessToken, 'tools/call', { name: 'suggest_profiles', arguments: { lines: [{ vendor: 'Carmel Print', amount: '12.00', currency: 'ILS', date: '2026-10-22' }, { vendor: 'Nobody Ltd', amount: '9.00', currency: 'ILS', date: '2026-10-22' }] } })).result?.structuredContent as { lines: Array<Record<string, unknown>> };
+    expect(out.lines[0]).toMatchObject({ suggestedProfileId: rana, suggestedProfileName: 'Rana Studio', reason: 'vendor_history' });
+    expect(out.lines[1]).toMatchObject({ suggestedProfileId: null, reason: 'none' });
+  });
+});
+
 /** One tools/call as the agent: the structured result, or the error text. */
 async function callTool(accessToken: string, name: string, args: Record<string, unknown>) {
   const { result } = await mcpCall(accessToken, 'tools/call', { name, arguments: args });

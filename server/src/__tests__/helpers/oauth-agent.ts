@@ -1,5 +1,5 @@
 import { expect, vi } from 'vitest';
-import pino from 'pino';
+import pino, { type Logger } from 'pino';
 import { createApp } from '../../app.js';
 import type { AttachmentStorage } from '../../attachments/storage.js';
 import { s256Challenge } from '../../oauth/protocol.js';
@@ -64,6 +64,8 @@ export function harness(
     malafatSignIn?: MalafatSignInConfig;
     /** MUT-596: OAUTH_CLIENT_LOCAL_HTTP. */
     oauthClientLocalHttp?: boolean;
+    /** MUT-1390: a logger that records, to read the `mcp_tool_called` lines. */
+    logger?: Logger;
   } = {},
 ) {
   const store = new MemoryLedgerStore();
@@ -72,7 +74,7 @@ export function harness(
   const fetchMetadata = vi.fn();
   const app = createApp({
     store,
-    logger: pino({ level: 'silent' }),
+    logger: options.logger ?? pino({ level: 'silent' }),
     rateLimiter: new SlidingWindowRateLimiter(1_000_000),
     adminToken: ADMIN['x-admin-token'],
     keyEnvironment: 'test',

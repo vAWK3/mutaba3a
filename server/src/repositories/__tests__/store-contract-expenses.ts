@@ -412,5 +412,23 @@ export function describeLedgerStoreExpensesContract(name: string, makeStore: () 
       const cleared = await store.expenses.update(w.a.id, e.id, 2, { vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, at(4));
       expect(cleared).toMatchObject({ kind: 'updated', record: { vatTreatment: null, netMinor: null } });
     });
+
+    // MUT-1390: the person's own vendor filings per profile, the profile suggestion's only input.
+    it('lists the profiles a person filed a vendor in, by name key: only their own, live, recent filings', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const { user: other } = await store.users.create({ email: `o-${unique()}@firm.ps`, displayName: 'Other', passwordHash: 'x', locale: 'en', organizationId: w.a.id, personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) });
+      const key = 'carmel print';
+      const link = async (organizationId: string, name: string) => (await store.vendors.resolve({ organizationId, name }, at(0)))!;
+      const inA = await link(w.a.id, 'Carmel Print');
+      const inB = await link(w.b.id, 'Carmel Print');
+      const old = await link(w.a.id, 'Old Vendor');
+      await store.expenses.create(w.expense({ organizationId: w.a.id, vendor: 'Carmel Print', vendorId: inA.id }), at(1));
+      await store.expenses.create(w.expense({ organizationId: w.b.id, vendor: 'Carmel Print', vendorId: inB.id, createdByUserId: other.id }), at(2));
+      await store.expenses.create(w.expense({ organizationId: w.a.id, vendor: 'Old Vendor', vendorId: old.id, occurredOn: '2020-01-01' }), at(3));
+      const found = await store.expenses.vendorFilingsBy({ userId: w.user.id, profileIds: [w.a.id, w.b.id], vendorKeys: [key, 'old vendor'], since: '2025-01-01' });
+      expect(found).toEqual([{ profileId: w.a.id, vendorKey: key }]);
+      expect(await store.expenses.vendorFilingsBy({ userId: w.user.id, profileIds: [], vendorKeys: [key], since: '2025-01-01' })).toEqual([]);
+    });
   });
 }

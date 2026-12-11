@@ -552,6 +552,7 @@ describe('the MCP agent guard (MUT-435)', () => {
       'expenses.create',
       'expenses.getById',
       'expenses.list',
+      'expenses.vendorFilingsBy',
       'idempotency.claim',
       'idempotency.complete',
       'idempotency.fail',

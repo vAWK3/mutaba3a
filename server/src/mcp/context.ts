@@ -10,6 +10,7 @@ import type { OAuthScope } from '../oauth/protocol.js';
 import type { ErrorReporter } from '../observability/reporter.js';
 import { isMalafatFirm, ownedOrCoOwnedProfilesOf, ownsProfile } from '../personal-profile.js';
 import type { LedgerStore, MembershipRole, Organization } from '../repositories/ports.js';
+import type { McpTelemetry, McpToolCalledEvent } from './telemetry.js';
 
 /**
  * MUT-435: what every MCP tool runs with, for one /mcp request. `store` is the request-scoped (guarded) store: every
@@ -25,6 +26,8 @@ export interface McpContext {
   reporter: ErrorReporter;
   now: () => Date;
   requestId: string;
+  /** MUT-1390: where `mcp_tool_called` goes; absent in tests that don't look. */
+  telemetry?: McpTelemetry | undefined;
 }
 
 export function hasScope(ctx: McpContext, scope: OAuthScope): boolean {
@@ -114,13 +117,32 @@ export function toolError(ctx: McpContext, tool: string, err: unknown): CallTool
  * Runs one tool call. The result is checked against the tool's own output schema here, before the SDK checks it again,
  * so drift between data and schema reaches Sentry instead of only the agent (the SDK reports nothing).
  */
-export async function runTool(ctx: McpContext, tool: string, output: z.ZodRawShape, run: () => Promise<Record<string, unknown>>): Promise<CallToolResult> {
+export async function runTool(
+  ctx: McpContext,
+  tool: string,
+  output: z.ZodRawShape,
+  run: () => Promise<Record<string, unknown>>,
+  /** MUT-1390: what the telemetry event says about a successful result (a finer outcome, counts). */
+  describe?: (result: Record<string, unknown>) => Omit<McpToolCalledEvent, 'tool'>,
+): Promise<CallToolResult> {
+  const record = (event: Omit<McpToolCalledEvent, 'tool'>) => {
+    try {
+      ctx.telemetry?.toolCalled({ tool, ...event });
+    } catch {
+      // Telemetry never fails a tool call.
+    }
+  };
   try {
     const result = await run();
     const checked = z.object(output).safeParse(result);
-    if (!checked.success) return internalError(ctx, tool, new Error(`${tool} result does not match its output schema: ${checked.error.message}`));
+    if (!checked.success) {
+      record({ outcome: 'error' });
+      return internalError(ctx, tool, new Error(`${tool} result does not match its output schema: ${checked.error.message}`));
+    }
+    record(describe ? describe(result) : { outcome: 'ok' });
     return toolResult(result);
   } catch (err) {
+    record({ outcome: 'error' });
     return toolError(ctx, tool, err);
   }
 }

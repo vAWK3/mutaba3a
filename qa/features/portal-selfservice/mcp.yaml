@@ -10,6 +10,8 @@ paths:
   - server/src/expenses/similarity.ts
   - server/src/auth/store-guard.ts
   - server/src/inbox/file-expense.ts
+  - server/src/expenses/profile-suggestion.ts
+  - server/src/expenses/writable-profiles.ts
 features:
   - id: read-tools
     title: A connected Claude lists my profiles and finds an expense I already recorded
@@ -116,3 +118,17 @@ features:
     expect:
       - Claude gets both expenses back as look-alikes, Aroma first, and nothing is recorded
       - Expenses still lists only the two 18.00 expenses
+  - id: suggest-profiles
+    title: Claude suggests the profile for each line from where I filed that vendor before
+    tier: secondary
+    # MUT-1390 (ADR-503): one rule shared with the statements' per-row profile.
+    paths:
+      - server/src/mcp/read-tools.ts
+      - server/src/expenses/profile-suggestion.ts
+      - server/src/expenses/writable-profiles.ts
+    steps:
+      - Record an expense for a vendor in the business profile "Rana Studio"
+      - Claude asks for a profile suggestion for two lines, that vendor and an unknown one
+    expect:
+      - The known vendor's line gets Rana Studio as the suggestion
+      - The unknown vendor's line gets none
