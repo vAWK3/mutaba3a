@@ -37,21 +37,24 @@ export async function checkNotBlocked(store: Pick<LedgerStore, 'accountantMessag
 }
 
 /**
- * When a thread's direct accountant messages started a conversation, in order: each one with a client message (or nothing)
- * since the accountant's previous message. The log's first row may be the thread's last message before the window.
+ * When a thread's direct accountant messages started a conversation, in order: the accountant's first, and each one with
+ * no client message since the accountant's previous message. The log's first row may be the thread's last message before
+ * the window.
  */
 export function startersOf(rows: readonly Pick<ConversationLogRow, 'authorKind' | 'sendId' | 'createdAt'>[]): Date[] {
   const starts: Date[] = [];
-  let clientSinceAccountant = true;
+  let accountantWrote = false;
+  let clientSince = false;
   for (const row of rows) {
     if (row.authorKind === 'person') {
-      clientSinceAccountant = true;
+      clientSince = true;
       continue;
     }
     if (row.authorKind !== 'accountant') continue;
     // A broadcast counts through its send (cadenceOf); it still makes the next direct message a new start.
-    if (clientSinceAccountant && row.sendId === null) starts.push(row.createdAt);
-    clientSinceAccountant = false;
+    if ((!accountantWrote || !clientSince) && row.sendId === null) starts.push(row.createdAt);
+    accountantWrote = true;
+    clientSince = false;
   }
   return starts;
 }

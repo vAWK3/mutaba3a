@@ -333,6 +333,18 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/me/accountant-messages/{id}/read',
   'GET /v1/me/accountant-message-mutes',
   'PUT /v1/me/accountant-message-mutes/{accountantUserId}',
+  // MUT-1711 (ADR-508): accountant-client conversations (session-only, no profile).
+  'GET /v1/threads',
+  'GET /v1/threads/{id}',
+  'POST /v1/threads/{id}/messages',
+  'POST /v1/threads/{id}/seen',
+  'POST /v1/me/accountant-message-blocks/{accountantUserId}',
+  'DELETE /v1/me/accountant-message-blocks/{accountantUserId}',
+  'GET /v1/clients/threads',
+  'GET /v1/clients/{profileId}/threads',
+  'POST /v1/clients/{profileId}/threads',
+  'POST /v1/clients/{profileId}/threads/{id}/messages',
+  'POST /v1/clients/{profileId}/threads/{id}/seen',
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   'PUT /v1/profiles/{profileId}/reporting-rhythm',
   'GET /v1/profiles/{profileId}/period-status',
