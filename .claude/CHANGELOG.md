@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Bank and card statements on in the Hebrew portal (MUT-1706, release 0.15.0)
+- Basel 2026-12-11 overrides the ar + en-only call for statements (MUT-793, 2026-12-04): statements are on for everybody, Hebrew included, and the drafted Hebrew strings in `he.json` ship as they are, no review pass (native review filed as tech-debt MUT-1707).
+- `useStatementsAvailability` no longer returns `off` for `language === 'he'`; Statements tab, Needs receipt and the Home links follow the server's list answer in every language. The unused `useLanguage` import is gone. No other Hebrew-only hiding existed in `src/hosted`.
+- Files: `src/hosted/data/bankStatementQueries.ts`, new `src/hosted/data/__tests__/statementsAvailability.test.tsx` (he/ar/en on once the list loads; he off when the server says 404).
+- QA: `qa/features/portal/statements.yaml` has no Hebrew flow; none added (the specs seed and drive one language, a variant is not cheap).
+
 ## 2026-12-11 — Arabic "download" is «تحميل» everywhere (MUT-1703, epic MUT-1585)
 - Basel's pick: every Arabic download label and message says «تحميل» / «حمّل» (was «تنزيل» / «نزّل» in places, «تحميل» in others). Portal (`src/hosted/i18n/ar.json`, including the period download's done status «نزل» → «حمّل»), landing, the statement link page, email templates, the help article and the accountant-access guide (support bundle and phone bundle re-pinned), plus the phone app (`app_ar.arb`, same branch name in mutaba3a-flutter). The zip button stays «تحميل (zip)».
 - Not changed: published legal terms (versioned; a change is a new version with re-acceptance), past release notes, internal docs.

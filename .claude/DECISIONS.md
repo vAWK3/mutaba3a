@@ -7879,6 +7879,8 @@ See also ADR-376 (the locale, the flags and the default-language rule).
 3. Scope limits from MUT-682 stay: the landing page, legal pages and store listings wait for approved copy and a lawyer's review of the Hebrew terms and privacy policy (MUT-689).
 4. The portal's Hebrew copy is drafted from the MUT-682 glossary and must be covered by the missing-key test, so no Hebrew key is absent.
 
+**Override note (2026-12-11, MUT-1706):** the MUT-793 call "statements in ar + en only, the Hebrew UI hides them" (Basel, 2026-12-03/04) is replaced by statements on in every portal language; the drafted Hebrew strings ship unreviewed (native review: MUT-1707).
+
 **Consequences:** the portal's "Arabic and English only" constraint no longer applies. The project `CLAUDE.md` line and the portal's i18n notes are updated to match. Hebrew portal work now lands under MUT-686 and MUT-682.
 ## ADR-355: A Client's Statement Downloads as a CSV Built in the Browser From the Existing Statement Endpoint; the Drawer Shows the Period, the File Has One Block Per Currency (MUT-9)
 
