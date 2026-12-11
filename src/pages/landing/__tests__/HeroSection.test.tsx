@@ -72,6 +72,6 @@ describe('HeroSection visual', () => {
 describe('HeroSection headline', () => {
   it('leads with the two-beat line', () => {
     renderHero();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Log it before you forget it.');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Share it. Done.');
   });
 });
