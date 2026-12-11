@@ -9669,8 +9669,20 @@ Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboa
 - **Remembered per person on the server:** `users.booksCheckWindow`, set by `PATCH /v1/me/books-check-window` (beside `/v1/me/locale`), read by `latest` when `window` is absent. The accountant's client check page is the same component and the person's own preference.
 - **Contract:** API 1.378.0-mut1654 (additive: `window` query and field, one PATCH); events contract 2.101.0 `books_check_window_changed {window: month|m3|m12}`, portal only. The phone's picker and its copy of `events.json` are a separate change. Takes effect on existing runs at their next check (engine version 4): until then an old run holds R4 for 3 months only.
 
+## ADR-507: The website's prerender is React's server render, and the browser hydrates it (MUT-1043, epic MUT-1373; amends ADR-377)
 
-## ADR-507: Server Push for the Events the Phone Can't Know Offline: One Gate over `notifyUser`, Skipped Not Held, the Phone Drops Its Own Reminder (MUT-617, epic MUT-1222; builds on ADR-350..352, ADR-441, ADR-442)
+**Date:** 2026-12-11. **Status:** Accepted (builder's technical choice within the ticket's stated fix).
+
+**Override log:** ADR-377 (MUT-691) kept a headless-browser snapshot of `#root` and mounted over it with `createRoot`, so every load rebuilt the page. Replaced because the ticket asks for no re-render on load; the page registry, heads, 404s and checks of ADR-377 are unchanged.
+
+**Decisions:**
+1. `scripts/prerender-web.mjs` builds `src/entry-web-server.tsx` with `vite build --ssr` in web mode (into `dist-web-ssr/`, ignored), so every asset URL is the client build's, and writes `renderToString` of each page. Chromium still opens each page for its stylesheets and the off-origin check.
+2. `src/websiteApp.tsx` is the one website tree; `src/main.tsx` and the server entry render it, so the first browser render and the server render are the same page.
+3. `src/main.tsx` hydrates a prerendered page when `hydratesCleanly` says the first render matches: not on a root page for a visitor whose stored choice is English, nor on a legal page opened with `?lang` (both mount fresh, as before). Help pages always hydrate.
+4. The build fails when a written page does not hydrate (`#root[data-mount]` must read `hydrated`; React's recoverable error marks `mismatch`) or links a local file the build lacks (`missingLocalUrls`), since React leaves a mismatched attribute as served.
+5. The old Netlify host (`*.netlify.app`, also deploy previews) answers every page with `X-Robots-Tag: noindex` from the edge function `netlify/edge-functions/legacy-noindex.ts`; Netlify's `_headers` cannot match a host. The hosts `redirect` stage (DEPLOYMENT.md §5a) still waits for the carry-over; the function stays harmless after it.
+
+## ADR-508: Server Push for the Events the Phone Can't Know Offline: One Gate over `notifyUser`, Skipped Not Held, the Phone Drops Its Own Reminder (MUT-617, epic MUT-1222; builds on ADR-350..352, ADR-441, ADR-442)
 
 **Date:** 2026-12-11. **Status:** Accepted (builder's technical choices; the privacy line waits for Basel's read on the Review Desk). **Number:** 507 is the next after mac-main's ADR-506; QA renumbers if another branch took it.
 
