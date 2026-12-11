@@ -11,7 +11,7 @@ type Status = 'OPEN' | 'APPLIED' | 'DISMISSED' | 'UNDONE' | 'STALE';
 
 export interface StubFinding {
   id: string;
-  rule: 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R9';
+  rule: 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8' | 'R9';
   confidence: 'EXACT' | 'SUGGESTED';
   action: string;
   actionArgs: Wire;
@@ -19,6 +19,8 @@ export interface StubFinding {
   expenseIds: string[];
   candidates: Array<{ expenseId: string; score: number; amountMatch: 'exact' | 'conversion' | 'notes' | 'slip' | 'fx' }>;
   subjectOn: string | null;
+  /** MUT-1365 (R8): the profile holding the other copy and the sides the caller may keep. */
+  otherProfile?: { id: string; name: string | null; keepIn: Array<'here' | 'other'>; actionable: boolean };
 }
 
 export interface BooksCheckSeed {
@@ -30,6 +32,8 @@ export interface BooksCheckSeed {
   ran?: boolean;
   /** Findings whose apply answers 409 BOOKS_CHECK_STALE (records changed since the check). */
   changed?: string[];
+  /** Findings whose apply answers 409 NOT_OPEN (the other copy is gone). */
+  gone?: string[];
   /** A Fix all Undo that cannot take this finding back (it changed since). */
   notUndoable?: string[];
   /** What a batch summary says (GET /v1/books-check/batches/{id}). */
@@ -75,7 +79,7 @@ export class BooksCheckStub {
 
   private run() {
     const open = this.of('OPEN');
-    const byRule = Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R9'].map((r) => [r, this.seed.counts?.[r] ?? open.filter((f) => f.rule === r).length]));
+    const byRule = Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'].map((r) => [r, this.seed.counts?.[r] ?? open.filter((f) => f.rule === r).length]));
     return { id: RUN_ID, trigger: 'ON_DEMAND', status: 'DONE', startedAt: STAMP, finishedAt: STAMP, counts: { byRule, exact: open.filter((f) => f.confidence === 'EXACT').length, suggested: open.filter((f) => f.confidence === 'SUGGESTED').length } };
   }
 
@@ -152,6 +156,7 @@ export class BooksCheckStub {
     if (verb === 'apply') {
       if (status !== 'OPEN') return stale('NOT_OPEN');
       if (this.seed.changed?.includes(id)) return stale('CHANGED');
+      if (this.seed.gone?.includes(id)) return stale('NOT_OPEN');
       this.status.set(id, 'APPLIED');
       this.hooks.applied?.(f, (e.body as { expenseId?: string } | undefined)?.expenseId);
       return json({ finding: this.wire(f, 'APPLIED'), affected: { receipts: f.receiptIds, expenses: f.expenseIds } });
@@ -174,7 +179,7 @@ export class BooksCheckStub {
 }
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-export const BC = { aws: id(301), netlify: id(302), bezeq: id(303), detail: id(304), copy: id(305), pair: id(306), r: (n: number) => id(100 + n), e: (n: number) => id(200 + n) };
+export const BC = { aws: id(301), netlify: id(302), bezeq: id(303), detail: id(304), copy: id(305), pair: id(306), twin: id(307), twinGone: id(308), other: id(77), r: (n: number) => id(100 + n), e: (n: number) => id(200 + n) };
 
 const receipt = (n: number, vendorName: string, totalMinor: string, currency: string, date: string): Wire => ({ id: BC.r(n), vendorName, totalMinor, currency, date, time: null, documentNumber: null, filingStatus: 'TO_REVIEW', expenseId: null, kind: 'invoice', mimeType: 'application/pdf', hasPreview: false });
 const expense = (n: number, vendorName: string, amountMinor: string, occurredOn: string): Wire => ({ id: BC.e(n), vendorName, amountMinor, currency: 'ILS', occurredOn, occurredTime: null, categoryId: null, hasReceipt: false, postedByBill: false });
@@ -230,6 +235,23 @@ export function booksCheckReviewWorld(over: Partial<BooksCheckSeed> = {}): Books
       },
       expenses: { [BC.e(1)]: base.subjects.expenses[BC.e(1)]!, [BC.e(3)]: base.subjects.expenses[BC.e(3)]!, [BC.e(4)]: base.subjects.expenses[BC.e(4)]!, [BC.e(6)]: expense(6, 'AWS', '11152', '2026-11-06') },
     },
+    ...over,
+  };
+}
+
+/**
+ * MUT-1365 (R8): one profile's report with a pair of the same file also saved in «Personal» (Shufersal, both sides may
+ * be kept) and a pair of the same purchase whose other copy is gone by the time it is applied.
+ */
+export function booksCheckR8World(over: Partial<BooksCheckSeed> = {}): BooksCheckSeed {
+  const otherProfile = { id: BC.other, name: 'Personal', keepIn: ['here', 'other'] as Array<'here' | 'other'>, actionable: true };
+  return {
+    findings: [
+      { id: BC.twin, rule: 'R8', confidence: 'EXACT', action: 'KEEP_ONE_OF_PAIR', actionArgs: { otherProfileId: BC.other, thisReceiptId: BC.r(9), otherReceiptId: id(110) }, receiptIds: [BC.r(9)], expenseIds: [], candidates: [], subjectOn: '2026-11-05', otherProfile },
+      { id: BC.twinGone, rule: 'R8', confidence: 'SUGGESTED', action: 'KEEP_ONE_OF_PAIR', actionArgs: { otherProfileId: BC.other, thisExpenseId: BC.e(7), otherExpenseId: id(210) }, receiptIds: [], expenseIds: [BC.e(7)], candidates: [], subjectOn: '2026-11-06', otherProfile },
+    ],
+    subjects: { receipts: { [BC.r(9)]: receipt(9, 'Shufersal', '4500', 'ILS', '2026-11-05') }, expenses: { [BC.e(7)]: expense(7, 'AWS', '11152', '2026-11-06') } },
+    gone: [BC.twinGone],
     ...over,
   };
 }
