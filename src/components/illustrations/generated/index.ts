@@ -226,6 +226,8 @@ import { PartnerEmptyScene } from './PartnerEmptyScene';
 import { PeriodConfirmedScene } from './PeriodConfirmedScene';
 import { PeriodUnsetScene } from './PeriodUnsetScene';
 import { PilotEndedScene } from './PilotEndedScene';
+import { PilotKeptRtlScene } from './PilotKeptRtlScene';
+import { PilotKeptScene } from './PilotKeptScene';
 import { PilotWelcome1RtlScene } from './PilotWelcome1RtlScene';
 import { PilotWelcome1Scene } from './PilotWelcome1Scene';
 import { PilotWelcome2RtlScene } from './PilotWelcome2RtlScene';
@@ -492,6 +494,8 @@ export const SCENE_ART = {
   'period-confirmed': PeriodConfirmedScene,
   'period-unset': PeriodUnsetScene,
   'pilot-ended': PilotEndedScene,
+  'pilot-kept-rtl': PilotKeptRtlScene,
+  'pilot-kept': PilotKeptScene,
   'pilot-welcome-1-rtl': PilotWelcome1RtlScene,
   'pilot-welcome-1': PilotWelcome1Scene,
   'pilot-welcome-2-rtl': PilotWelcome2RtlScene,

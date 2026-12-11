@@ -1,0 +1,97 @@
+app: portal
+area: documents-list
+title: The issued documents list — state chips, search, sort and month, the side panel, bulk send and zip, the empty page (MUT-1585)
+tier: secondary
+# Epic MUT-1585: MUT-1594 chips and counts, MUT-1596 search, sort and month, MUT-1593 the document beside the list,
+# MUT-1595 select, send in bulk and download as one zip. Documents › Issued, on a profile that issues.
+paths:
+  - src/hosted/pages/views/IssuedDocumentsTable.tsx
+  - src/hosted/pages/views/IssuedDocuments.tsx
+  - src/hosted/pages/views/issuedStatus.ts
+  - src/hosted/components/IssuedDocumentChips.tsx
+  - src/hosted/components/IssuedSelectionBar.tsx
+  - src/hosted/components/BulkSendDrawer.tsx
+  - src/hosted/components/stateLabel.ts
+  - src/hosted/data/issuedListQuery.ts
+  - src/hosted/data/issuedQueries.ts
+  - src/hosted/data/issuedBulkSend.ts
+  - src/hosted/data/issuedZip.ts
+  - src/hosted/data/documentsListMemory.ts
+features:
+  - id: chips
+    title: The state chips carry their counts and narrow the list; Not sent combines with any of them
+    tier: secondary
+    tickets: [MUT-1594]
+    steps:
+      - Open Documents › Issued on a profile with six documents
+      - Read the chips and each row's state and delivery
+      - Choose Unpaid, then Overdue, then Paid, then Cancelled
+      - Choose Unpaid and turn on Not sent
+      - Reload the page
+    expect:
+      - The chips read All 6, Unpaid 3, Overdue 1, Paid 2, Cancelled 1 and Not sent 3, and every row shows its state and delivery
+      - Each chip shows only its documents and the address carries the choice
+      - Unpaid with Not sent shows the unpaid documents that were never sent
+      - After the reload the same chips are still on
+  - id: search-sort-month
+    title: Search by number or client, sort by date or amount from the header or the menu, and narrow to a month
+    tier: secondary
+    tickets: [MUT-1596]
+    steps:
+      - Open Documents › Issued on a profile with six documents
+      - Search for a client's name, then a document number, then words that match nothing, then Clear filters
+      - Click the Amount header twice
+      - Narrow the window to 700 px and choose Oldest first in the Sort menu
+      - Choose November 2026 in the Month menu
+    expect:
+      - Search keeps the matching documents; no match says No documents match and Clear filters brings them back
+      - The Amount header shows a descending mark, then an ascending mark, and the rows follow
+      - The Sort menu, which takes the headers' place on a narrow window, orders the rows oldest first and the Date header shows the ascending mark
+      - Only the documents dated in November remain
+  - id: side-panel
+    title: A document opens beside the list without losing it, with previous and next, and the list keeps its place
+    tier: secondary
+    tickets: [MUT-1593]
+    steps:
+      - Open Documents › Issued with the Unpaid chip on
+      - Click a document's row
+      - Choose Next document, then Previous document
+      - Close the panel
+    expect:
+      - The panel opens over the list with the document's title and its status and facts, the address carries the document
+      - Next and Previous move through the filtered list and the first and last stop at their ends
+      - Closing returns to the same filtered list with the row still marked
+  - id: bulk-send
+    title: Select documents and send them together; the plan names what is skipped and what was sent before
+    tier: secondary
+    tickets: [MUT-1595, MUT-1636]
+    steps:
+      - Open Documents › Issued with document sending on
+      - Tick three documents, one never sent, one sent before and one whose client has no email
+      - Choose Send 3
+      - Read the plan, then choose Send 2, skip 1
+      - Choose Show them on the result
+    expect:
+      - The selection bar counts the three and offers Download and Send
+      - The plan names the document already sent and says one is skipped for having no email
+      - The result says 2 sent and 1 skipped; the sent rows now read Sent
+      - Show them lists only the skipped document with its reason, and the selection is cleared
+  - id: zip
+    title: Download the selected documents as one zip, or every document the filter matches
+    tier: secondary
+    tickets: [MUT-1595]
+    steps:
+      - Open Documents › Issued
+      - Tick the first row and choose Download
+      - Tick all documents and choose Download
+    expect:
+      - The browser receives a zip of the one document, named for its type and number
+      - The zip holds every listed document, one PDF each
+  - id: empty
+    title: A profile with no documents shows the drawing and Issue a document
+    tier: secondary
+    tickets: [MUT-1585]
+    steps:
+      - Open Documents › Issued on a profile that has issued nothing
+    expect:
+      - The page shows the empty-documents drawing, No documents yet and the Issue a document button, and no table

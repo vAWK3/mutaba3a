@@ -4,19 +4,22 @@
 //
 // Serves the dist on 127.0.0.1 (ADR-236: nothing sends telemetry off the production host), opens each registry
 // page in each of its languages in headless Chromium (Playwright, already used by release QA), and writes its
-// rendered #root into the built shell with the page's own head (scripts/prerender/lib.mjs). Fails the build when
-// a page renders no text, has other than one h1, or makes any request off the local origin. The client still
-// mounts with createRoot over the snapshot (no hydration; main.tsx loads the page chunk first).
+// stylesheets, and writes the page's #root as React renders it on the server (src/entry-web-server.tsx, loaded
+// through Vite) into the built shell with the page's own head (scripts/prerender/lib.mjs). Then it opens every
+// written page and checks the browser hydrates it without re-rendering (MUT-1043). Fails the build when a page
+// renders no text, has other than one h1, makes any request off the local origin, or does not hydrate.
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   PRERENDERED_ATTR,
   inBatches,
   isLocalRequest,
   loadDictionary,
   originFromRobots,
+  MOUNT_ATTR,
+  missingLocalUrls,
   prerenderPlan,
   prerenderedHtml,
   readHelpSeoPages,
@@ -24,6 +27,7 @@ import {
   renderedProblems,
 } from './prerender/lib.mjs';
 import { TYPES } from './prerender/serve-dist.mjs';
+import { build as viteBuild } from 'vite';
 import { SITE_LANGUAGES } from '../src/pages/landing/seo/languages.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,9 +60,36 @@ if (review.overrideUsed) console.warn(`help-review: OVERRIDE ${review.override} 
 if (!review.ok) fail(`help-review:\n  - ${review.failures.join('\n  - ')}\n(record the review in src/content/help/reviews.json, or set HELP_REVIEW_OVERRIDE=<ticket> for one urgent release)`);
 const plan = prerenderPlan({ termsVersions, origin, dictionaries, help });
 
-/** The dist as Netlify would serve it, except that a path with no file gets the shell (the snapshot needs the app). */
+// MUT-1043: the server render of each page, built in the same mode as the client so its asset URLs are the dist's
+const SSR_DIR = join(ROOT, 'dist-web-ssr');
+let renderWebsitePage;
+try {
+  await viteBuild({
+    root: ROOT,
+    mode: 'web',
+    logLevel: 'error',
+    publicDir: false,
+    build: { ssr: 'src/entry-web-server.tsx', outDir: SSR_DIR, emptyOutDir: true },
+  });
+  ({ renderWebsitePage } = await import(pathToFileURL(join(SSR_DIR, 'entry-web-server.js')).href));
+} catch (error) {
+  fail(`the server render did not build: ${error instanceof Error ? error.message : String(error)}`);
+}
+
+/** Pages already written, served as Netlify would serve their files during the hydration check. */
+const written = new Map();
+
+/**
+ * The dist as Netlify would serve it, except that a path with no file gets the shell (the snapshot needs the app)
+ * until its page is written.
+ */
 const server = createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url ?? '/', 'http://local').pathname);
+  if (written.has(path)) {
+    res.writeHead(200, { 'Content-Type': TYPES['.html'] });
+    res.end(written.get(path));
+    return;
+  }
   const file = resolve(DIST, `.${path}`);
   const inside = file === DIST || file.startsWith(DIST + sep);
   if (inside && existsSync(file) && statSync(file).isFile() && path !== '/index.html') {
@@ -105,16 +136,36 @@ try {
         undefined,
         { timeout: PAGE_TIMEOUT_MS },
       );
-      const { rootHtml, stylesheets } = await page.evaluate(() => ({
-        rootHtml: document.getElementById('root')?.innerHTML ?? '',
-        stylesheets: [...document.querySelectorAll('link[rel="stylesheet"]')].map((link) => new URL(link.href).pathname),
-      }));
+      const stylesheets = await page.evaluate(() =>
+        [...document.querySelectorAll('link[rel="stylesheet"]')].map((link) => new URL(link.href).pathname),
+      );
+      const rootHtml = renderWebsitePage(urlPath);
       for (const problem of renderedProblems(rootHtml)) problems.push(`${urlPath} ${problem}`);
+      for (const url of missingLocalUrls(rootHtml, (path) => existsSync(join(DIST, path)))) problems.push(`${urlPath} links ${url}, which the build does not have`);
+      const html = prerenderedHtml(shell, { rootHtml, stylesheets, head });
       const out = join(DIST, file);
       mkdirSync(dirname(out), { recursive: true });
-      writeFileSync(out, prerenderedHtml(shell, { rootHtml, stylesheets, head }));
+      writeFileSync(out, html);
+      written.set(urlPath, html);
     } catch (error) {
       problems.push(`${urlPath}: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      await context.close();
+    }
+  });
+  // MUT-1043: each written page as a first visitor gets it must hydrate, not re-render
+  await inBatches(plan.filter(({ urlPath }) => written.has(urlPath)), CONCURRENCY, async ({ urlPath, head }) => {
+    const context = await browser.newContext({ colorScheme: 'light', serviceWorkers: 'block', locale: head.language });
+    try {
+      await context.route('**/*', (route) => (isLocalRequest(route.request().url(), localOrigin) ? route.continue() : route.abort('blockedbyclient')));
+      const page = await context.newPage();
+      await page.goto(`${localOrigin}${urlPath}`, { waitUntil: 'networkidle', timeout: PAGE_TIMEOUT_MS });
+      const mount = await page
+        .waitForFunction((attr) => document.getElementById('root')?.getAttribute(attr), MOUNT_ATTR, { timeout: PAGE_TIMEOUT_MS })
+        .then((handle) => handle.jsonValue());
+      if (mount !== 'hydrated') problems.push(`${urlPath} did not hydrate (${mount})`);
+    } catch (error) {
+      problems.push(`${urlPath} hydration check: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       await context.close();
     }

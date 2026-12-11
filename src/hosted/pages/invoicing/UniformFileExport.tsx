@@ -5,6 +5,7 @@ import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { api, type HostedProfile } from '../../api/client';
 import { useToast } from '../../components/Toast';
+import { trackPortal } from '../../analytics/portalAnalytics';
 import { saveBlobAs } from '../../data/download';
 import { todayInZone } from '../../format/dates';
 import { UniformFileSend } from './UniformFileSend';
@@ -47,6 +48,7 @@ export function UniformFileExport({ profile }: { profile: HostedProfile }) {
     try {
       const file = await api.uniformFile(profile.id, { ...range, lang: language });
       saveBlobAs(file.blob, file.filename);
+      void trackPortal('uniform_file_downloaded', {});
       setOutcome({ kind: 'done', filename: file.filename, documents: file.documents, records: file.records });
     } catch {
       toast(t('hosted.invoicing.uniformFile.failed'), { action: { label: t('hosted.invoicing.uniformFile.retry'), onAction: () => void download() } });

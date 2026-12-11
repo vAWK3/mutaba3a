@@ -72,7 +72,7 @@ const ConfirmCountsSchema = z
     profiles: z
       .array(z.object({ profileId: z.string().uuid(), addedExpense: z.number().int(), addedIncome: z.number().int(), linked: z.number().int(), skipped: z.number().int() }).openapi('StatementProfileCounts'))
       .optional()
-      .openapi({ description: 'MUT-1358: the same counts per profile, present only when a row went to a profile other than the upload’s. Since 1.350.0-mut1358.' }),
+      .openapi({ description: 'MUT-1358: the same counts per profile, present only when a row went to a profile other than the upload’s. Since 1.379.0-mut1358.' }),
   })
   .openapi('StatementConfirmCounts');
 
@@ -132,7 +132,7 @@ const StatementChoiceSchema = z
     description: z.string().nullable(),
     occurredOn: z.string().nullable().openapi({ format: 'date' }),
     sign: z.enum(['IN', 'OUT']).nullable(),
-    targetProfileId: z.string().uuid().nullable().openapi({ description: 'MUT-1358: the profile the row goes to; null: the upload’s. Since 1.350.0-mut1358.' }),
+    targetProfileId: z.string().uuid().nullable().openapi({ description: 'MUT-1358: the profile the row goes to; null: the upload’s. Since 1.379.0-mut1358.' }),
     updatedAt: z.string().datetime(),
   })
   .openapi('StatementChoice');
@@ -143,7 +143,7 @@ const RowDecisionSchema = {
   matches: z.array(RowMatchSchema).openapi({ description: 'Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5.' }),
   choice: StatementChoiceSchema.nullable().openapi({ description: 'What the person chose; it wins over the suggestion. Null: they have not.' }),
   suggestedProfileId: z.string().uuid().nullable().openapi({
-    description: 'MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.350.0-mut1358.',
+    description: 'MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.379.0-mut1358.',
   }),
 };
 
@@ -208,7 +208,7 @@ const StatementReadSchema = z
       })
       .nullable(),
     targets: z.array(z.object({ id: z.string().uuid(), name: z.string() }).openapi('StatementTarget')).openapi({
-      description: 'MUT-1358: the profiles a row may go to: this one and the others where the person writes expenses. Show the picker only with 2 or more. Since 1.350.0-mut1358.',
+      description: 'MUT-1358: the profiles a row may go to: this one and the others where the person writes expenses. Show the picker only with 2 or more. Since 1.379.0-mut1358.',
     }),
     paymentAccountId: z.string().uuid().nullable().openapi({ description: 'MUT-1472: the card or bank account this statement is from: linked when the read finished (a live account of the reading’s kind with its last 4 digits), or by PATCH. Since 1.337.0-mut1472.' }),
     paymentAccount: PaymentAccountSummarySchema.nullable().openapi({ description: 'MUT-1472: that account (archived ones too). Since 1.337.0-mut1472.' }),
@@ -264,7 +264,7 @@ const ChoiceItemSchema = z
   .object({
     rowKey: z.string().min(1).max(64),
     choice: z.enum(CHOICES).nullable().optional().openapi({ description: 'Null puts the row back on its suggestion. Absent: only `targetProfileId` (MUT-1358): the row goes to that profile and its suggestion there decides.' }),
-    targetProfileId: z.string().uuid().optional().openapi({ description: 'MUT-1358 (ADR-504): send the row to another profile where the person writes expenses (an owned, co-owned or bookkept one); 422 TARGET_NOT_ALLOWED otherwise. Absent or the upload’s own profile: the upload’s. The category, client and link of the choice are checked against that profile. Since 1.350.0-mut1358.' }),
+    targetProfileId: z.string().uuid().optional().openapi({ description: 'MUT-1358 (ADR-504): send the row to another profile where the person writes expenses (an owned, co-owned or bookkept one); 422 TARGET_NOT_ALLOWED otherwise. Absent or the upload’s own profile: the upload’s. The category, client and link of the choice are checked against that profile. Since 1.379.0-mut1358.' }),
     categoryId: z.string().uuid().optional(),
     customerId: z.string().uuid().optional(),
     linkTo: EntryLinkSchema.optional(),

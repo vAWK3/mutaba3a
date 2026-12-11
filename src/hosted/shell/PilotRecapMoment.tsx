@@ -95,7 +95,7 @@ function Sheet({ sheet, billing, onClosed }: { sheet: NonNullable<ReturnType<typ
 }
 
 /** The recap's lines, counts first then the time; the count in each is set large when the sentence carries it as digits. */
-function Figures({ recap }: { recap: PilotRecap }) {
+export function Figures({ recap }: { recap: PilotRecap }) {
   const tp = useTp();
   const time = recapTimeOf(recap.minutesSaved);
   const lines = [
