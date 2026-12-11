@@ -430,7 +430,7 @@ import { pickOffice } from '../accountants/office.js';
  * 37 (MUT-960, ADR-512): `orgs` lost `firmEnabledAt`, `firmRequestedAt` and `firmRequestedByUserId` (the firm flag and
  *    its request are retired), so a build that still reads them refuses a newer file instead of misreading it.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 37;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 38;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
