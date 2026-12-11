@@ -132,10 +132,10 @@ test('The locked screen and the read-only banner read right to left in Arabic on
   const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
   await step('Look at the locked profile', async () => {
-    await expect(page.getByRole('heading', { name: 'اشترك أو نزّل سجلاتك' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'اشترك أو حمّل سجلاتك' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
     const subscribe = page.getByRole('button', { name: 'اشترك' });
-    const download = page.getByRole('button', { name: 'نزّل سجلاتي' });
+    const download = page.getByRole('button', { name: 'حمّل سجلاتي' });
     const [a, b] = [await subscribe.boundingBox(), await download.boundingBox()];
     expect(a && b && Math.abs(a.width - b.width) < 2 && a.y < b.y).toBe(true);
     expect(await noSideScroll()).toBe(true);
