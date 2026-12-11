@@ -4,7 +4,7 @@ import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
-import { ErrorIcon, StatementIcon } from '../../../components/icons/generated';
+import { ErrorIcon, GridIcon, NeedsReviewIcon, StatementIcon, TableIcon } from '../../../components/icons/generated';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { trackPortal } from '../../analytics/portalAnalytics';
@@ -72,7 +72,7 @@ export function StatementMark({ item }: { item: StatementListItem }) {
   if (attention === 'review') {
     return (
       <Badge variant="warning" size="sm">
-        {tp('hosted.statements.rowsToReview', item.rows ?? 0)}
+        <NeedsReviewIcon className="hp-stmt-mark-icon" aria-hidden="true" /> {tp('hosted.statements.rowsToReview', item.rows ?? 0)}
       </Badge>
     );
   }
@@ -213,8 +213,8 @@ export function StatementsArchive({ profileId, items, writable }: StatementsArch
           value={view}
           onChange={choose}
           options={[
-            { value: 'table', label: t('hosted.statements.table') },
-            { value: 'grid', label: t('hosted.statements.grid') },
+            { value: 'table', label: t('hosted.statements.table'), icon: <TableIcon aria-hidden="true" /> },
+            { value: 'grid', label: t('hosted.statements.grid'), icon: <GridIcon aria-hidden="true" /> },
           ]}
         />
       </div>
