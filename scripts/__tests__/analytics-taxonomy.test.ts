@@ -241,6 +241,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.111.0': '5e6a509de508685e702eb7e89951de3d84a176c3a4cf3460e1e8267975ac773a',
   // MUT-1726 (epic MUT-1368): `serverEvents` documents client_customer_linked (how).
   '2.112.0': 'af36162c7b5672e2e9c2de679f93625f3afc140fb9e7c4ca1dde332620bcd749',
+  // MUT-1727 (epic MUT-1368): `serverEvents` documents client_fee_set (cadence), client_fee_billed (cadence), client_charge_added.
+  '2.113.0': '634196b072f13b6e6545b7b1030354506d149c66a4f5d0ce2cd219c475e7a3b0',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

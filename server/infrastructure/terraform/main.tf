@@ -993,6 +993,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1727 (ADR-512): an office bills its clients' fees and services on its own books; off = every client-fee route 404.
+        dynamic "env" {
+          for_each = var.client_fees ? { CLIENT_FEES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-992 (ADR-395): payroll (employees and their documents); off = every payroll route answers 404.
         dynamic "env" {
           for_each = var.payroll ? { PAYROLL = "true" } : {}

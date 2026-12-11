@@ -252,3 +252,23 @@ features:
       - The new client book gets its own new customer at accept
       - The office customer shows its client book; the desk row shows the office's owed amount for that client, per currency
       - The relinked client shows the other customer; unlinked it shows none, the customer stays, and set-up does not link it again
+  - id: client-fees
+    title: An office bills each client its fee (monthly, every two months, yearly) and one-off services as owed income (MUT-1727)
+    tier: secondary
+    tickets: [MUT-1727]
+    # Server only in MUT-1727 (agreements.intervalMonths and officeClientId, GET|PUT /v1/clients/{id}/fee,
+    # POST /v1/clients/{id}/charges, GET /v1/clients/billing, CLIENT_FEES). The Bill clients page (MUT-1730) automates
+    # this in the portal. Proven on the API by server/src/__tests__/routes-client-fees.test.ts.
+    manual: true
+    steps:
+      - With ACCOUNTANT_OFFICE and CLIENT_FEES on, as an office with a linked client, set the client a monthly fee that started two months ago
+      - Set the same fee again; then a new amount from the month the current fee already covers, then from the next one
+      - Set another client a fee every two months and a third a yearly fee; open billing
+      - Charge a client for a one-off service
+      - Stop a fee
+    expect:
+      - The months already due are owed once each by the client's customer on the office's books; no document is issued
+      - The same fee changes nothing; the covered month is refused with the first month it can start; the new amount is owed from that month while earlier months keep theirs
+      - Billing lists each client with its fee, next billing date and owed per currency
+      - The service is owed by the client's customer
+      - After stopping, no later month is charged and posted months stay

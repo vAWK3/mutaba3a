@@ -354,7 +354,7 @@ export interface OfficeOwed {
 }
 
 /** MUT-1726: the office's balance with each of these customers, as of the office's own today; zero balances left out. */
-async function officeBalancesOf(store: LedgerStore, officeId: string, customerIds: ReadonlyArray<string | null>, at: Date): Promise<Map<string, OfficeOwed[]>> {
+export async function officeBalancesOf(store: LedgerStore, officeId: string, customerIds: ReadonlyArray<string | null>, at: Date): Promise<Map<string, OfficeOwed[]>> {
   const wanted = new Set(customerIds.filter((id): id is string => id !== null));
   const office = wanted.size > 0 ? await store.organizations.getById(officeId) : null;
   if (!office) return new Map();

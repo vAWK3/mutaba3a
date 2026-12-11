@@ -538,6 +538,11 @@ const envSchema = z.object({
    */
   ACCOUNTANT_WRITE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1727 (epic MUT-1368, ADR-512): an accountant office bills its clients' fees and one-off services as owed income
+   * on its own books (needs ACCOUNTANT_OFFICE). Ships dark: only "true" turns it on. Off: every client-fee route 404.
+   */
+  CLIENT_FEES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1060 (epic MUT-1055, ADR-432): the books check (its report routes, `booksCheck` in /v1/me, `checks` on receipts).
    * Ships dark: only "true" turns it on. Off: every books-check route answers 404.
    */

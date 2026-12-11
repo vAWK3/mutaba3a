@@ -4340,6 +4340,7 @@ export class PrismaLedgerStore implements LedgerStore {
           organizationId,
           ...(filter.projectId ? { projectId: filter.projectId } : {}),
           ...(filter.customerId ? { customerId: filter.customerId } : {}),
+          ...(filter.officeClientId ? { officeClientId: filter.officeClientId } : {}),
           ...(filter.status ? { status: filter.status } : {}),
           ...(filter.type ? { type: filter.type } : {}),
           ...cursorWhere(page),

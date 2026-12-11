@@ -1,5 +1,5 @@
 {
-  "version": "2.112.0",
+  "version": "2.113.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1982,6 +1982,26 @@
       "description": "MUT-1726 (epic MUT-1368, ADR-512, contract 2.112.0): an office client book was linked to a customer on the office's books: by itself when the office took the client on or was set up, or by hand. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile, no surface, locale or app_version; never a name, a number or an id.",
       "properties": {
         "how": { "type": "enum", "values": ["matched", "created", "manual"], "description": "matched = an office customer with the client's registration number or legal name; created = a new customer from the client's tax identity; manual = an office member picked it." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "client_fee_set": {
+      "description": "MUT-1727 (epic MUT-1368, ADR-512, contract 2.113.0): an accountant office set, changed or stopped a client's fee on its own books. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile, no surface, locale or app_version; never an amount, a name or an id.",
+      "properties": {
+        "cadence": { "type": "enum", "values": ["monthly", "bimonthly", "yearly", "none"], "description": "How often the fee is charged; none = the fee was stopped." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "client_fee_billed": {
+      "description": "MUT-1727 (contract 2.113.0): one period of a client's fee was posted as owed income on the office's books, seen when the office reads the fee or its billing (a charge another read posted first is not counted). Sent only from a production API (ADR-236). Never an amount, a name or an id.",
+      "properties": {
+        "cadence": { "type": "enum", "values": ["monthly", "bimonthly", "yearly"], "description": "How often the fee is charged." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "client_charge_added": {
+      "description": "MUT-1727 (contract 2.113.0): an accountant office charged a client for a one-off service, as owed income on its own books. Sent only from a production API (ADR-236). Never an amount, a label, a name or an id.",
+      "properties": {
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     }

@@ -16,11 +16,17 @@ export interface RetainerSpec {
   endMonth?: IsoMonth | undefined;
   cancelEffectiveMonth?: IsoMonth | undefined;
   finalMonth?: FinalMonth | undefined;
+  /** MUT-1727: months between charges; absent = 1 (monthly). */
+  intervalMonths?: number | undefined;
 }
 
-export type RetainerSpecError = { reason: 'BILLING_DAY_INVALID' } | { reason: 'START_MONTH_INVALID' } | { reason: 'END_MONTH_INVALID' } | { reason: 'END_BEFORE_START' };
+/** MUT-1727: a fee is charged every month, every two months or once a year. */
+export const INTERVAL_MONTHS = [1, 2, 12] as const;
+
+export type RetainerSpecError = { reason: 'INTERVAL_INVALID' } | { reason: 'BILLING_DAY_INVALID' } | { reason: 'START_MONTH_INVALID' } | { reason: 'END_MONTH_INVALID' } | { reason: 'END_BEFORE_START' };
 
 export function validateRetainerSpec(spec: RetainerSpec): RetainerSpecError | null {
+  if (spec.intervalMonths !== undefined && !(INTERVAL_MONTHS as readonly number[]).includes(spec.intervalMonths)) return { reason: 'INTERVAL_INVALID' };
   if (!Number.isInteger(spec.billingDay) || spec.billingDay < 1 || spec.billingDay > MAX_BILLING_DAY) return { reason: 'BILLING_DAY_INVALID' };
   if (!isIsoMonth(spec.startMonth)) return { reason: 'START_MONTH_INVALID' };
   if (spec.endMonth !== undefined) {
@@ -38,8 +44,9 @@ export function chargeDate(month: IsoMonth, billingDay: number): IsoDate {
 export function chargeMonths(spec: RetainerSpec, today: IsoDate): IsoMonth[] {
   const months: IsoMonth[] = [];
   const lastMonth = monthOf(today);
+  const step = spec.intervalMonths ?? 1;
   let month = spec.startMonth;
-  for (let i = 0; i < MAX_RETAINER_MONTHS && month <= lastMonth; i += 1, month = addMonths(month, 1)) {
+  for (let i = 0; i < MAX_RETAINER_MONTHS && month <= lastMonth; i += 1, month = addMonths(month, step)) {
     if (spec.endMonth !== undefined && month > spec.endMonth) break;
     if (spec.cancelEffectiveMonth !== undefined) {
       if (month > spec.cancelEffectiveMonth) break;

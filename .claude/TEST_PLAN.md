@@ -6325,6 +6325,13 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Updated: route-security (new owner route, delegated by its path's profile), store-guard (`officeEntries` classified; `note` operator-only), client-rows (`canWrite`), analytics-taxonomy (2.109.0 + 2.111.0 pins, funnel events).
 - Not covered: Prisma `office_entries` contract test against Postgres (CI test:db), createdBy on payments/receivables detail.
 
+## MUT-1727 — client fees and charges on the office's books (2026-12-11)
+- `server/src/__tests__/routes-client-fees.test.ts` (8): flags off → 404; a monthly fee posts each due month once to the linked customer, the same fee again and reads change nothing (events counted); every two months and yearly across the year boundary; a new amount refused for a covered month (START_MONTH_COVERED {from}) and owed from the next with earlier months unchanged; null stops the fee and posted months stay; 422 CLIENT_NOT_LINKED and 404 for a client the person does not open; a one-off charge is owed and billing lists fee, next billing and owed; no office → 404.
+- `server/src/retainers/__tests__/schedule.test.ts`: interval 2 across a year boundary, yearly on its billing day, cancellation with an interval, only 1/2/12 valid.
+- Store contract M5 (memory + Postgres): `intervalMonths` (default 1) and `officeClientId` kept; `agreements.list` filters by `officeClientId`.
+- Local mode: migration 37 → 38 (`migrations.test.ts`), fingerprint (`agrs` gained two fields; the fixture fills `officeClientId`); format pins in cheques, paymentAccounts and projects-v2 tests moved to 38.
+- Updated: route-security (four session-only routes; harness turns CLIENT_FEES on), terms and summaries fixtures, analytics-taxonomy (2.113.0 pin).
+
 ## MUT-1726 — each client book linked to an office customer (2026-12-11)
 - `server/src/__tests__/routes-client-customer-link.test.ts` (11): set-up backfill matches by company number (idempotent), by ID number, by exact legal name, else creates a BUSINESS customer from the tax identity; a customer billed for another client is passed over; accept links a client the office takes on, none with the flag off; PUT relink/unlink (customer stays, no relink at set-up), 422 CUSTOMER_NOT_FOUND, 409 CUSTOMER_LINKED, 404 stranger/flag off; desk rows `customerId` + `officeOwed` per currency; office customer reads `clientBook`, none with the flag off; events and audit.
 - Store contract (memory + Postgres): `setCustomerLink` unique per office, `customerLinkedAt` kept through an unlink, `clientsOfCustomers`, `customers.findByName`.

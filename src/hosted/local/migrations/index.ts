@@ -1,5 +1,5 @@
 import { CURRENT_STORE_SNAPSHOT_VERSION, type LocalSnapshotMaps } from '../../../../server/src/repositories/memory.js';
-import type { CreditRecord, CustomerRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, IntegrationRecord, MembershipRecord, Organization, PaymentAccountRecord, PaymentAccountTransferFields, PaymentRecord, ProjectRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
+import type { AgreementRecord, CreditRecord, CustomerRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, IntegrationRecord, MembershipRecord, Organization, PaymentAccountRecord, PaymentAccountTransferFields, PaymentRecord, ProjectRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
 import { backfillReceivableNumbers } from '../../../../server/src/payments/numbering.js';
 
 /**
@@ -409,6 +409,15 @@ export function dropFirmFields(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, orgs: new Map([...orgs].map(([id, o]) => [id, strip(o)])) } };
 }
 
+/**
+ * MUT-1727 (ADR-512), 37 → 38: an agreement gains `intervalMonths` and `officeClientId`. A device holds no office fee:
+ * every agreement is charged monthly (1) and bills no client book (null).
+ */
+export function addAgreementInterval(snapshot: StoredSnapshot): StoredSnapshot {
+  const agrs = snapshot.maps.agrs as Map<string, Omit<AgreementRecord, 'intervalMonths' | 'officeClientId'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, agrs: new Map([...agrs].map(([id, a]) => [id, { ...a, intervalMonths: 1, officeClientId: null }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -480,6 +489,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 34, to: 35, migrate: addPaymentAccountIssuer },
   { from: 35, to: 36, migrate: addBooksCheckWindow },
   { from: 36, to: 37, migrate: dropFirmFields },
+  { from: 37, to: 38, migrate: addAgreementInterval },
 ];
 
 /**
