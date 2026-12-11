@@ -230,6 +230,8 @@ const ISSUING_OPERATIONS = [
   'POST /v1/issued-documents/zip-ticket',
   'POST /v1/issued-documents/{documentId}/send',
   'POST /v1/issued-documents/preview/pdf',
+  // MUT-1615: the letterhead picker's preview PDF (a person's session; DOCUMENT_LOOK_V2).
+  'POST /v1/issuing/letterhead/preview/pdf',
   // MUT-662: cancelling a payment request (owner only).
   'POST /v1/issued-documents/{documentId}/cancel',
   // MUT-660: documents due, Issue all and the not-for-invoice marks.

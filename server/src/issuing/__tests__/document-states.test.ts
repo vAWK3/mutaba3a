@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countStates, matchesStatus, type StatusRow } from '../document-states.js';
+import { countMonths, countStates, matchesStatus, type StatusRow } from '../document-states.js';
 
 const row = (settlement: StatusRow['settlement'], delivery: StatusRow['delivery'] = 'NOT_SENT', overdue = false): StatusRow => ({ settlement, overdue, delivery });
 
@@ -41,5 +41,16 @@ describe('countStates (MUT-1641, M3)', () => {
   });
   it('notSent is absent while sending is off, and the toggle is ignored', () => {
     expect(countStates(rows, { notSent: true, withNotSent: false })).toEqual({ all: 5, unpaid: 2, overdue: 1, paid: 1, cancelled: 1, notSent: null });
+  });
+});
+
+describe('countMonths (MUT-1700)', () => {
+  it('groups document dates by month, newest first, and lists only months that have one', () => {
+    expect(countMonths(['2026-11-22', '2025-12-31', '2026-11-01', '2026-01-05', '2026-11-30'])).toEqual([
+      { month: '2026-11', count: 3 },
+      { month: '2026-01', count: 1 },
+      { month: '2025-12', count: 1 },
+    ]);
+    expect(countMonths([])).toEqual([]);
   });
 });

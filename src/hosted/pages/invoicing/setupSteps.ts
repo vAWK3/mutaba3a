@@ -1,3 +1,5 @@
+import type { AccentKey } from './letterheadAccents';
+
 /** MUT-646: the setup's five steps, in order; details and numbering are the two issuing waits for (S1-a). */
 export type SetupStep = 'details' | 'logo' | 'defaults' | 'numbering' | 'taxAuthority';
 export const SETUP_STEPS: readonly SetupStep[] = ['details', 'logo', 'defaults', 'numbering', 'taxAuthority'];
@@ -29,6 +31,10 @@ export interface PaperModel {
   footerNote: string;
   logoUrl: string | null;
   nextNumber: number;
+  /** MUT-1615: the picker's choices, over what is saved (null accent = the style's default). */
+  accent?: AccentKey | null;
+  signLine?: boolean;
+  signerName?: string;
 }
 
 /** A typed whole number (a document number, a count of days), or null when it is anything else. */

@@ -2633,6 +2633,17 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @keyframes hp-milestone-settle { from { scale: 1.06; } to { scale: 1; } }
 @keyframes hp-milestone-dot { from { scale: 0; } to { scale: 1; } }
 
+/* MUT-1697: the recap sheet. Numbers are the picture: each count in the figure type (Plex Mono, tabular), the sentence around it
+   in body. The drawer's own entrance stands for the pilot-sheet motion; the rows rise 14px and fade in (350ms spring) 50ms apart
+   from 180ms, the Welcome's step motion. Nothing moves after. Reduced motion: the final pose. */
+.hp-pilot-recap-sheet { display: grid; gap: var(--space-4); }
+.hp-pilot-recap-sheet-manager { margin: 0; color: var(--text-secondary); }
+.hp-pilot-figures { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.hp-pilot-figure-row { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: var(--space-2); font-size: var(--text-body); }
+.hp-pilot-figure { font-family: var(--font-mono); font-size: var(--text-figure); font-weight: var(--weight-medium); line-height: 1.1; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .hp-pilot-figure-row { animation: hp-pilot-step-rise 350ms var(--ease-spring) both; animation-delay: calc(180ms + var(--hp-row, 0) * 50ms); }
+}
 @keyframes hp-pilot-step-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes hp-pilot-nuqta-pop { from { transform: scale(0); } to { transform: scale(1); } }
 .hp-pick-business { display: grid; gap: var(--space-3); }
@@ -3369,6 +3380,7 @@ div.hp-msg-row-main { cursor: default; }
 .hp-pdf:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 2px; }
 .hp-pdf-page canvas { display: block; background: var(--qr-plate); border-radius: var(--radius-sm); box-shadow: var(--shadow-1); }
 .hp-pdf-skeleton { background: var(--qr-plate); border-radius: var(--radius-sm); box-shadow: var(--shadow-1); animation: hp-pdf-pulse 1.4s ease-in-out infinite; }
+.hp-pdf[data-stale] { opacity: 0.55; transition: opacity 120ms ease; }
 .hp-pdf-failed { cursor: default; justify-items: start; padding: var(--space-4); border: 1px solid var(--divider); border-radius: var(--radius-md); }
 .hp-pdf-title { margin: 0; font-weight: 600; }
 @keyframes hp-pdf-pulse { 50% { opacity: 0.6; } }

@@ -1,1 +1,2 @@
 .pdf-e2e/
+src/issuing/pdf/__tests__/__visual__/*.actual.png

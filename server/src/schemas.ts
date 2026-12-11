@@ -7494,6 +7494,21 @@ const IssueLineRequestSchema = z.object({
   vatExempt: z.boolean().optional().openapi({ description: 'No VAT on this line' }),
 });
 
+/** MUT-1615: the unsaved letterhead choices the preview PDF draws, on a fixed sample document. */
+export const LetterheadPreviewRequestSchema = z
+  .object({
+    style: z.enum(DOCUMENT_STYLES),
+    accent: z.enum(ACCENT_KEYS).nullable().optional().openapi({ description: 'null or absent = the style’s default' }),
+    language: DocumentLanguageSchema,
+    signLine: z.boolean().optional(),
+    signerName: z.string().trim().max(SIGNER_NAME_MAX_LENGTH).nullable().optional(),
+    sample: z.enum(['TAX_INVOICE', 'RECEIPT', 'PAYMENT_REQUEST']).optional().openapi({ description: 'The sample document type; default TAX_INVOICE' }),
+    logo: z.enum(['current', 'none']).optional().openapi({ description: 'current (default) prints the saved logo' }),
+    signature: z.enum(['current', 'none']).optional().openapi({ description: 'current (default) prints the saved signature image, under the signer name' }),
+    stamp: z.enum(['current', 'none']).optional().openapi({ description: 'current (default) prints the saved stamp image' }),
+  })
+  .openapi('LetterheadPreviewRequest');
+
 export const IssueDocumentRequestSchema = z
   .object({
     docType: IssuedDocTypeSchema,
@@ -7714,6 +7729,9 @@ export const IssuedDocumentCountsSchema = z
     paid: z.number().int(),
     cancelled: z.number().int(),
     notSent: z.number().int().nullable().openapi({ description: 'Null while sending documents is off (no Not sent filter).' }),
+    months: z
+      .array(z.object({ month: z.string().regex(/^\d{4}-\d{2}$/).openapi({ example: '2026-11' }), count: z.number().int() }))
+      .openapi({ description: 'MUT-1700: the months (YYYY-MM of the document date) that have a document under the same filters, never `from`/`to` or the chip, newest first; with notSent=true only documents not sent. The month menu lists these. Since 1.376.0-mut1700.' }),
   })
   .openapi('IssuedDocumentCounts', { description: 'MUT-1641: how many documents each status chip holds, for the same filters as the list. Counts only, never money (ADR-004). With notSent=true every count is of documents not sent. Since 1.362.0-mut1641.' });
 

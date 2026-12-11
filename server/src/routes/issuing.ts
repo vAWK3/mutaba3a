@@ -22,6 +22,7 @@ import { idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
 import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/compose.js';
 import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
+import { sampleDocument } from '../issuing/sample.js';
 import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { deriveStates } from '../issuing/derive-states.js';
@@ -47,6 +48,7 @@ import {
   CancelPaymentRequestSchema,
   ErrorEnvelopeSchema,
   IssueDocumentRequestSchema,
+  LetterheadPreviewRequestSchema,
   IssuedCopyRequestSchema,
   SendBatchDryRunSchema,
   SendBatchRequestSchema,
@@ -135,15 +137,19 @@ const issuerSnapshot = (issuer: IssuerDetailsRecord, setup: Pick<IssuingSetupRec
  * can't read (it passed the upload's checks but is broken inside) costs the logo, never the copy the customer is owed.
  * MUT-644: also the operator's archive of a closed profile (routes/issuing-retention.ts).
  */
-export async function renderIssuedWithLogo(store: LedgerStore, issuedPdf: IssuedPdf | null, render: IssuedPdfRenderer, doc: IssuedDocumentRecord, options: Omit<Parameters<IssuedPdfRenderer>[1], 'logo'>): Promise<Uint8Array> {
+export async function renderIssuedWithLogo(store: LedgerStore, issuedPdf: IssuedPdf | null, render: IssuedPdfRenderer, doc: IssuedDocumentRecord, options: Omit<Parameters<IssuedPdfRenderer>[1], 'logo' | 'signatureImage' | 'stampImage'>): Promise<Uint8Array> {
   const logoId = doc.issuer.logoId;
   const logo = typeof logoId === 'string' ? ((await store.issuing.getLogo(doc.organizationId, logoId))?.bytes ?? null) : null;
-  if (!logo) return render(doc, { ...options, logo: null });
+  // MUT-1618: the signature and stamp the snapshot names, never the profile's current ones.
+  const signImage = async (kind: 'signature' | 'stamp', id: unknown) => (typeof id === 'string' ? ((await store.issuing.getSignImage(doc.organizationId, kind, id))?.bytes ?? null) : null);
+  const signatureImage = await signImage('signature', doc.issuer.signatureId);
+  const stampImage = await signImage('stamp', doc.issuer.stampId);
+  if (!logo && !signatureImage && !stampImage) return render(doc, { ...options, logo: null, signatureImage: null, stampImage: null });
   try {
-    return await render(doc, { ...options, logo });
+    return await render(doc, { ...options, logo, signatureImage, stampImage });
   } catch (error) {
     issuedPdf?.logoFailed?.({ organizationId: doc.organizationId, documentId: doc.id, error });
-    return render(doc, { ...options, logo: null });
+    return render(doc, { ...options, logo: null, signatureImage: null, stampImage: null });
   }
 }
 
@@ -330,7 +336,7 @@ type IssueRequest = z.infer<typeof IssueDocumentRequestSchema>;
  * these routes in the browser, where Node's fonts and files don't exist: it passes none, and the PDF routes aren't
  * registered there (it has no issuing either). Typed here so the browser bundle never imports the renderer.
  */
-export type IssuedPdfRenderer = (doc: IssuedDocumentRecord, options: { mark: 'ORIGINAL' | 'COPY' | 'DRAFT'; originalNumber: number | string | null; logo: Uint8Array | null; cancelledAs?: number | null }) => Promise<Uint8Array>;
+export type IssuedPdfRenderer = (doc: IssuedDocumentRecord, options: { mark: 'ORIGINAL' | 'COPY' | 'DRAFT'; originalNumber: number | string | null; logo: Uint8Array | null; signatureImage?: Uint8Array | null; stampImage?: Uint8Array | null; cancelledAs?: number | null }) => Promise<Uint8Array>;
 export interface IssuedPdf {
   render: IssuedPdfRenderer;
   /**
@@ -582,7 +588,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     return expected;
   }
 
-  const renderPdf = (render: IssuedPdfRenderer, doc: IssuedDocumentRecord, options: Omit<Parameters<IssuedPdfRenderer>[1], 'logo'>) => renderIssuedWithLogo(store, issuedPdf, render, doc, options);
+  const renderPdf = (render: IssuedPdfRenderer, doc: IssuedDocumentRecord, options: Omit<Parameters<IssuedPdfRenderer>[1], 'logo' | 'signatureImage' | 'stampImage'>) => renderIssuedWithLogo(store, issuedPdf, render, doc, options);
 
   /** The request's shape rules per type, then the pure compose (both the preview and the issue run this). */
   /** A credit note's tax invoice: it credits at that invoice's rate and can't be dated before it (review fix 1). */
@@ -1233,8 +1239,17 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const q = c.req.valid('query');
       const withNotSent = c.get('documentSend');
-      const counts = await store.issuing.counts(organization.id, listFilterOf(q), { today: todayFor(organization, c.get('now')()), notSent: q.notSent === 'true', withNotSent });
-      return c.json(counts, 200);
+      const today = todayFor(organization, c.get('now')());
+      const filter = listFilterOf(q);
+      // MUT-1700: the month menu's months take every filter but the month itself (from/to) and the chip.
+      const { from, to, ...withoutMonth } = filter;
+      void from;
+      void to;
+      const [counts, months] = await Promise.all([
+        store.issuing.counts(organization.id, filter, { today, notSent: q.notSent === 'true', withNotSent }),
+        store.issuing.months(organization.id, withoutMonth, { today, notSent: withNotSent && q.notSent === 'true' }),
+      ]);
+      return c.json({ ...counts, months }, 200);
     },
   );
 
@@ -1492,6 +1507,42 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const paid = body.appliesToDocumentId ? await store.issuing.getById(organization.id, body.appliesToDocumentId) : null;
         const bytes = await renderPdf(renderIssuedDocumentPdf, draft, { mark: 'DRAFT', originalNumber: original?.number ?? paid?.number ?? null });
         return pdf(c, bytes, 'draft.pdf');
+      },
+    );
+
+    // MUT-1615: the letterhead picker's preview, the real renderer over a fixed sample. Registered with the other previews.
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: '/v1/issuing/letterhead/preview/pdf',
+        tags: ['Issuing'],
+        summary: 'The PDF a sample document prints like with these unsaved letterhead choices',
+        description: 'MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile\'s saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615.',
+        security: PERSON_OR_MALAFAT,
+        middleware: [requireScope('issuing:read')] as const,
+        request: { body: jsonBody(LetterheadPreviewRequestSchema) },
+        responses: { 200: pdfResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
+      }),
+      async (c) => {
+        if (!c.get('documentLook')) throw new ApiError('NOT_FOUND', 'Not found');
+        const organization = await issuingProfile(c, 'read');
+        const body = c.req.valid('json');
+        const setup = await store.issuing.getSetup(organization.id);
+        const draft = sampleDocument({
+          docType: body.sample ?? 'TAX_INVOICE',
+          language: body.language,
+          style: body.style,
+          accent: body.accent ?? null,
+          signLine: body.signLine ?? false,
+          signerName: body.signerName ?? null,
+          issuer: await store.issuing.getIssuer(organization.id),
+          logoId: body.logo === 'none' ? null : (setup?.logoId ?? null),
+          signatureId: body.signature === 'none' ? null : (setup?.signatureId ?? null),
+          stampId: body.stamp === 'none' ? null : (setup?.stampId ?? null),
+          organizationId: organization.id,
+          now: c.get('now')(),
+        });
+        return pdf(c, await renderPdf(renderIssuedDocumentPdf, draft, { mark: 'DRAFT', originalNumber: null }), 'preview.pdf');
       },
     );
 

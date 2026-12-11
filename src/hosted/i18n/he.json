@@ -4491,6 +4491,40 @@
         "offerSendAfterIssue": "להציע שליחה במייל אחרי הפקה",
         "documentsPreference": "מסמכים ללקוחות ללא העדפה"
       },
+      "design": {
+        "colour": "צבע",
+        "colours": {
+          "blue": "כחול",
+          "graphite": "גרפיט",
+          "green": "ירוק",
+          "violet": "סגול",
+          "wine": "בורדו",
+          "copper": "נחושת"
+        },
+        "default": "ברירת מחדל",
+        "signature": "חתימה",
+        "signatureImage": "תמונת חתימה",
+        "signerName": "שם החותם",
+        "signByHand": "שורה לחתימה ידנית",
+        "stampImage": "תמונת חותמת",
+        "choose": "בחירת קובץ",
+        "replace": "החלפה",
+        "remove": "הסרה",
+        "stampRemove": "הסרת החותמת",
+        "uploading": "בהעלאה…",
+        "preview": "תצוגה מקדימה",
+        "previewLabel": "תצוגה מקדימה, {style}, {colour}, {sample}",
+        "previewError": "התצוגה המקדימה לא נטענה",
+        "offline": "אין חיבור",
+        "retry": "לנסות שוב",
+        "sample": {
+          "inv": "חשבונית מס",
+          "rcpt": "קבלה",
+          "req": "דרישת תשלום"
+        },
+        "open": "פתיחת התצוגה המקדימה",
+        "close": "סגירה"
+      },
       "numbering": {
         "question": "האם כבר מפיקים מסמכים ממערכת אחרת?",
         "no": "לא, להתחיל מ-1",

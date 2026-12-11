@@ -44,6 +44,10 @@
 
 ## PdfPages (MUT-1610)
 `src/hosted/components/PdfPages.tsx`: `PdfPages({ queryKey, fetchPdf, label, onOpen })` draws every page of a PDF on the page (pdf.js, lazy chunk via `components/pdf/loadPdfjs.ts`, the only file that may import `pdfjs-dist`). Bytes cached for the session; states loading, failed + Retry, offline title-only. Reusable for bills and receipts. Test: `PdfPages.test.tsx`.
+MUT-1615 adds `keepPrevious` (the last page stays, dimmed with `data-stale`, while the next PDF loads), `thumbnail` (aria-hidden, no focus or click) and `fetchPdf(signal)` (aborted when the query is cancelled).
+
+## LetterheadPreview / LetterheadDesign (MUT-1615)
+`src/hosted/pages/invoicing/LetterheadPreview.tsx`: the real PDF for the unsaved letterhead choices (sample switch, 300 ms debounce, phone full-screen). `LetterheadDesign.tsx`: style cards, accent swatches, signature card (`ImagePlate` per image). Shared bits (`ACCENT_KEYS`, `previewBodyOf`, `useDebounced`, `documentLookOn`) in `letterheadAccents.ts`. Tests: `LetterheadDesign.test.tsx`.
 
 ## Invoice inbox (MUT-507, ADR-448)
 
@@ -2744,6 +2748,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 - `PilotBilling`: the Pilot panel's body (lines, plans with Expected prices, Write to us). Usage: `<PilotBilling billing={billing} pilot={billingPilotOf(billing)!} usage={usageLinesOf(billing)} />`.
 - `billingPilotOf`, `billingPilotEndedOf`, `pilotCurrencyOf`, `PILOT_LAST_DAYS` (`src/hosted/data/pilot.ts`).
 - `PilotWelcomeDrawer` (`src/hosted/components/PilotWelcomeDrawer.tsx`, MUT-755, ADR-331): the once-per-account Welcome, by URL key `pilotWelcome`; opened by `PilotWelcomeOpener` (`src/hosted/shell/`).
+- `PilotRecapMoment` (`src/hosted/shell/PilotRecapMoment.tsx`, MUT-1697, moments `notice.pilot_recap`): the recap sheet at 7 days, a drawer drawn only when the arbiter chose it; title from `usePilotNoticeText` (`components/usePilotNoticeText.ts`, the Home line's sentence), numbers in `--text-figure`; the detector is `pilotRecapSheetOf` (`data/pilotEnd.ts`). M2 (`notice.pilot_starter`) is not built.
 - `GuideDrawer` (`src/hosted/components/GuideDrawer.tsx`, MUT-674, ADR-341): a guide in a drawer by URL key `guide`, mounted by `AccountDrawers` on every page, both modes; loads `src/content/guides/<id>.json` through `loadGuide`. `GuideButton` (same folder) is the button a feature's screen carries: `<GuideButton guide="tax-authority" label="…" />`, it calls `useAccountDrawers().openGuide`. Placed (MUT-679, ADR-342) beside Connect in `TaxAuthorityStep` and in `ManualAllocationPanel` (label `hosted.invoicing.taxAuthority.guide`). Also placed (MUT-785, MUT-786): under the empty Issued list and in the invoicing setup's ready block (`hosted.issue.guide`), in the Sharing page's empty state and the Accountants column (`hosted.sharing.guide`).
 - `GetStartedCard` (`src/hosted/pages/home/GetStartedCard.tsx`, MUT-676, ADR-345): Home's progress card (title, `n / total`, bar, Hide, rows). `GetStartedRows` (`src/hosted/components/GetStartedRows.tsx`) is the row list the card and You › Get started (`pages/you/YouGetStarted.tsx`) share, on `RowButton`; `data/getStarted.ts` holds the pure rules (`progressOf`, `cardVisible`, `targetOf`, `GET_STARTED_GUIDES`), `data/getStartedQueries.ts` the read and the optimistic Hide.
 - `src/content/guides/` (MUT-674): the guide format (`types.ts`, `parseGuide` in `guideSchema.ts`), the lazy registry (`index.ts`: `GUIDE_IDS`, `isGuideId`, `loadGuide`) and the guide files. Shared by the portal now, the website and the phone later; it imports no portal code.
@@ -2976,3 +2981,6 @@ Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/P
 
 ## IssuedSelectionBar and BulkSendDrawer (MUT-1595, epic MUT-1585)
 - `IssuedSelectionBar`: the documents list's floating bar (count, Select all, Clear, Download, Send). `BulkSendDrawer`: the confirmation, progress and result of a bulk send. State in `IssuedDocumentsTable`; pure parts in `data/issuedBulkSend.ts` and `data/issuedZip.ts`. The selection is `useReceiptSelection`.
+
+## Issued-document look kit (MUT-1614, epic MUT-1611)
+`server/src/issuing/pdf/look.ts`: `palette`, `mixWithWhite`, `isolateNeutrals`, `lookKit` (text/head/num/label/row), `heading`, `businessBlock`, `customerBlock`, `fromBlock`, `metaTable`, `figuresStrip`, `linesTable`, `totalsPanel`, `labelledGrid`, `transferPanel`, `paymentPanel`, `notesBlock`, `noticeBox`, `signatureArea`, `background`, `footerOverBand`, `runningHeader`, `lookFrame`. Used by `styles.ts` when `DOCUMENT_LOOK_V2` is on; the letterhead preview (MUT-1615) renders through the same path. Tests: `pdf/__tests__/look.test.ts`.

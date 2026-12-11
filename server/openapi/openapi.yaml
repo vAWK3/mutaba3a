@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.375.0-mut1364
+  version: 1.377.0-mut1615
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -17203,6 +17203,21 @@ components:
           type: integer
           nullable: true
           description: Null while sending documents is off (no Not sent filter).
+        months:
+          type: array
+          items:
+            type: object
+            properties:
+              month:
+                type: string
+                pattern: ^\d{4}-\d{2}$
+                example: 2026-11
+              count:
+                type: integer
+            required:
+              - month
+              - count
+          description: "MUT-1700: the months (YYYY-MM of the document date) that have a document under the same filters, never `from`/`to` or the chip, newest first; with notSent=true only documents not sent. The month menu lists these. Since 1.376.0-mut1700."
       required:
         - all
         - unpaid
@@ -17210,6 +17225,7 @@ components:
         - paid
         - cancelled
         - notSent
+        - months
       description: "MUT-1641: how many documents each status chip holds, for the same filters as the list. Counts only, never money (ADR-004). With notSent=true every count is of documents not sent. Since 1.362.0-mut1641."
     IssuedDocumentEvents:
       type: object
@@ -17292,6 +17308,63 @@ components:
           type: string
           nullable: true
           maxLength: 300
+    LetterheadPreviewRequest:
+      type: object
+      properties:
+        style:
+          type: string
+          enum:
+            - PROFESSIONAL
+            - MODERN
+            - MINIMAL
+        accent:
+          type: string
+          nullable: true
+          enum:
+            - blue
+            - graphite
+            - green
+            - violet
+            - wine
+            - copper
+            - null
+          description: null or absent = the style’s default
+        language:
+          $ref: "#/components/schemas/DocumentLanguage"
+        signLine:
+          type: boolean
+        signerName:
+          type: string
+          nullable: true
+          maxLength: 80
+        sample:
+          type: string
+          enum:
+            - TAX_INVOICE
+            - RECEIPT
+            - PAYMENT_REQUEST
+          description: The sample document type; default TAX_INVOICE
+        logo:
+          type: string
+          enum:
+            - current
+            - none
+          description: current (default) prints the saved logo
+        signature:
+          type: string
+          enum:
+            - current
+            - none
+          description: current (default) prints the saved signature image, under the signer name
+        stamp:
+          type: string
+          enum:
+            - current
+            - none
+          description: current (default) prints the saved stamp image
+      required:
+        - style
+        - language
     IssuedCopyRequest:
       oneOf:
         - type: object
@@ -50970,6 +51043,60 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/IssueDocumentRequest"
+      responses:
+        "200":
+          description: The PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/letterhead/preview/pdf:
+    post:
+      tags:
+        - Issuing
+      summary: The PDF a sample document prints like with these unsaved letterhead choices
+      description: "MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LetterheadPreviewRequest"
       responses:
         "200":
           description: The PDF

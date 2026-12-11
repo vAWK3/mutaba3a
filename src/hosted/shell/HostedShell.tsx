@@ -23,6 +23,7 @@ import { PilotWelcomeOpener } from './PilotWelcomeOpener';
 import { SaveMomentHost } from '../components/SaveMoment/SaveMoment';
 import { TipSaveCardHost } from '../moments/TipCard';
 import { PilotMilestones } from './PilotMilestones';
+import { PilotRecapMoment } from './PilotRecapMoment';
 import { ProfileChip } from './ProfileChip';
 import { SpecialCorner } from './SpecialCorner';
 import { specialItems } from './specialItems';
@@ -178,6 +179,8 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
       {profile && !local && <PilotWelcomeOpener />}
       {/* Pilot milestones: the first scan and the first invoice. */}
       {!local && <PilotMilestones />}
+      {/* MUT-1697: the recap sheet at 7 days, once; nothing unless the arbiter chose it. */}
+      {profile && !local && <PilotRecapMoment />}
       {/* MUT-628: the save confirmation over the expense and income drawers (signed in or on this device). */}
       <SaveMomentHost />
       {/* MUT-1248: the tip card after a save (after main, so landmark navigation reaches it); nothing unless the arbiter chose a tip for after_save. */}
