@@ -6,7 +6,7 @@ import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { minorStringToDecimal } from '../../format/minor';
 import { DocumentKindChip } from './DocumentKindChip';
-import { actionOf, chipOf, isConfirmable, reviewPathOf } from '../../data/reviewRows';
+import { actionOf, chipLabel, chipOf, isConfirmable, reviewPathOf } from '../../data/reviewRows';
 import type { Currency } from '../../api/client';
 
 /**
@@ -24,6 +24,7 @@ export function ReviewRow({
   onRoute,
   onFile,
   onOpened,
+  onAlsoIn,
   onKind,
   leaving,
   onOpenDrawer,
@@ -37,6 +38,8 @@ export function ReviewRow({
   onRoute: (direction: 'IN' | 'OUT') => void;
   onFile: () => void;
   onOpened: () => void;
+  /** MUT-1365: Open on an «Also in» row: opens the drawer, where the notice is. */
+  onAlsoIn: () => void;
   onKind: (next: NonNullable<ReviewItem['documentKind']>) => void;
   /** Confirm is in flight: the row starts leaving on the tap frame and comes back if the server refuses. */
   leaving?: boolean;
@@ -72,7 +75,7 @@ export function ReviewRow({
       <div className="hp-review-amount">{amount ? <bdi>{amount}</bdi> : null}</div>
       <div className="hp-review-state">
         {item.documentKind && item.opens.kind === 'RECEIPT' && <DocumentKindChip kind={item.documentKind} disabled={busy} onChange={onKind} />}
-        {chip && <span className={`hp-review-chip hp-review-chip-${chip}`}>{t(`hosted.review.chip.${chip}`)}</span>}
+        {chip && <span className={`hp-review-chip hp-review-chip-${chip}`}>{chipLabel(t, item, chip)}</span>}
       </div>
       <div className="hp-review-act">
         {action === 'confirm' && (
@@ -102,7 +105,12 @@ export function ReviewRow({
             </Button>
           </>
         )}
-        {action === 'open' && target && (
+        {action === 'open' && item.alsoIn && (
+          <Button size="sm" variant="secondary" onClick={() => { onAlsoIn(); onOpenDrawer(); }} disabled={busy}>
+            {t('hosted.review.alsoIn.open')}
+          </Button>
+        )}
+        {action === 'open' && !item.alsoIn && target && (
           <Link to={target.to} {...(target.search ? { search: target.search } : {})} onClick={onOpened} className="hp-review-open">
             {t('hosted.review.action.open')}
           </Link>
