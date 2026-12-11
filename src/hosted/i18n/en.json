@@ -1973,6 +1973,7 @@
           }
         },
         "starter": {
+          "heading": "You're now on Starter",
           "title": "On Starter",
           "allocation_api": "Allocation numbers by hand",
           "businesses": "{used} businesses → {cap}",

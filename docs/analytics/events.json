@@ -1,5 +1,5 @@
 {
-  "version": "2.99.0",
+  "version": "2.101.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -20,6 +20,11 @@
       "type": "enum",
       "values": ["production", "development"],
       "description": "Where the build that sent the event runs (ADR-236): production only for a release build on a production host (the web) or a release build of the phone app. Analytics is off everywhere else unless POSTHOG_ENABLED=true forces it on to check the integration, and those events say development. Sent on every event."
+    },
+    "pilot_cohort": {
+      "type": "enum",
+      "values": ["dec_2026", "other"],
+      "description": "MUT-1694 (contract 2.100.0): the pilot cohort of a pilot tester, so any event can be split by tester group. Sent on every event only while GET /v1/billing shows the person on a pilot (running, in its grace, or co-owning a tester's profile); absent for everyone else. The operator's slug with dashes as underscores, or `other` when the contract does not list it; never the free-text slug."
     }
   },
   "events": {
@@ -557,6 +562,33 @@
       "properties": {
         "period": { "type": "enum", "values": ["last_1_month", "last_2_months", "last_3_months", "whole_profile"], "description": "The period the link shows, as share_link_created names it." }
       }
+    },
+    "document_issued": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1695 (contract 2.99.0, epic MUT-1101): a document was issued and the server accepted it. Once per document. Never the number, the client, an amount or a date.",
+      "properties": {
+        "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
+        "allocation": { "type": "enum", "values": ["api", "manual", "none"], "description": "Where its allocation number came from: api = MTB3A requested it, manual = the business entered it, none = the document took none." }
+      }
+    },
+    "document_issue_refused": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1695 (contract 2.99.0): issuing a document was refused by the server. Once per refusal. Never the message, the number or the client.",
+      "properties": {
+        "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"], "description": "The document's type." },
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "other"], "description": "The server's reason code, lower case; any reason not listed here is `other`. A new reason adds its value in a new minor." }
+      }
+    },
+    "receipt_filed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1695 (contract 2.99.0): a receipt file reached the profile: the upload was stored. Once per file. Never the file, its name or what it says. A receipt that arrives by a forwarded email is not counted here (the server sends no events).",
+      "properties": {
+        "to": { "type": "enum", "values": ["review", "expense"], "description": "review = into To review (a drop, the camera, a share); expense = onto an expense that already exists." }
+      }
+    },
+    "uniform_file_downloaded": {
+      "emitters": ["portal"],
+      "description": "MUT-1695 (contract 2.99.0): the Tax Authority's uniform file (movein) was downloaded from Invoicing. Once per download; never the range or the counts."
     },
     "period_downloaded": {
       "emitters": ["portal", "ios", "android"],
@@ -1803,6 +1835,16 @@
     "letterhead_preview_opened": {
       "emitters": ["portal"],
       "description": "MUT-1615 (epic MUT-1611, contract 2.94.0): the letterhead preview was opened full screen (phone width). Once per opening."
+    }
+  },
+  "serverEvents": {
+    "receipt_ai_read": {
+      "description": "MUT-1009 / MUT-1018, documented here by MUT-1695 (contract 2.99.0): the API's one PostHog event, sent only from a production API (ADR-236; anywhere else it is a log line). One per AI read of a receipt that reached an end. No person profile, and no surface, locale or app_version: it is not an app event. It also carries `reason` (the short code of a skipped, failed or retried read: cap, not_opted_in, timeout and so on), `model` (the last model id that answered) and `recheck` (the second look's outcome): codes the API picks from its own lists, never a word or an amount from the receipt.",
+      "properties": {
+        "outcome": { "type": "enum", "values": ["done", "skipped", "failed", "retry"], "description": "How the read ended." },
+        "filled_count": { "type": "integer", "description": "How many suggestion fields the AI wrote." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
     }
   }
 }

@@ -731,8 +731,8 @@ test('While the free Starter plan is on, the landing says it is free and the FAQ
   });
 
   await step('The invoices chapter shows, after receipts, only while Starter is on', async () => {
-    await expect(page.locator('main > [data-part]:nth-child(4)')).toHaveAttribute('data-part', 'chapter-receipts');
-    await expect(page.locator('main > [data-part]:nth-child(5)')).toHaveAttribute('data-part', 'chapter-invoices');
+    await expect(page.locator('main > [data-part]:nth-child(2)')).toHaveAttribute('data-part', 'chapter-receipts');
+    await expect(page.locator('main > [data-part]:nth-child(3)')).toHaveAttribute('data-part', 'chapter-invoices');
     await expect(page.locator('[data-part="chapter-invoices"]').getByRole('heading', { level: 2 })).toHaveText(en.landing.chapters.invoices.title);
     await page.locator('[data-part="chapter-invoices"]').scrollIntoViewIfNeeded();
     await attachScreenshot(page, 'starter-invoices-en');
@@ -785,8 +785,8 @@ test('"Just forward." with its address and art shows only while receipts by emai
     signupDoor!.set('receipts');
     await openLanding(page, 'en');
     await expect(block).toBeVisible();
-    await expect(page.locator('main > [data-part]:nth-child(4)')).toHaveAttribute('data-part', 'chapter-receipts');
-    await expect(page.locator('main > [data-part]:nth-child(5)')).toHaveAttribute('data-part', 'chapter-forward');
+    await expect(page.locator('main > [data-part]:nth-child(2)')).toHaveAttribute('data-part', 'chapter-receipts');
+    await expect(page.locator('main > [data-part]:nth-child(3)')).toHaveAttribute('data-part', 'chapter-forward');
     await expect(block.getByRole('heading', { level: 2 })).toHaveText(en.landing.chapters.forward.title);
     await expect(block.locator('.landing-forward-address')).toHaveText('receipts@mtb3a.cloud');
     await block.scrollIntoViewIfNeeded();
@@ -833,7 +833,7 @@ test('The Books check block with its promise line and art shows only while the b
     await openLanding(page, 'en');
     await expect(heroCta(page)).toContainText(en.landing.hero.ctaCreate);
     await expect(block).toHaveCount(0);
-    await expect(page.locator('main')).not.toContainText(/Books check|Accountant-ready/);
+    await expect(page.locator('main')).not.toContainText(/Books check|See what's missing/);
   });
 
   await step('With it published, the block shows in English: the headline, the promise line, the four finds and the plan chip', async () => {
@@ -914,10 +914,10 @@ test('The FAQ asks in the page order and answers receipts read, the accountant a
   });
 });
 
-/** The 2026-11 refresh: receipts, the accountant card, the Soon strip and the sign-in line, in both languages and at 375. */
+/** The 2026-11 refresh and MUT-1668: the share-first chapters, the accountant card, no Soon strip and the sign-in line, in both languages and at 375. */
 for (const language of ['en', 'ar'] as const) {
   test(
-    `${language === 'en' ? 'English' : 'Arabic'}: the receipts chapter, the accountant card, the Soon strip and the sign-in line read and fit`,
+    `${language === 'en' ? 'English' : 'Arabic'}: the receipts chapter, the accountant card, no Soon strip and the sign-in line read and fit`,
     { tag: '@web.landing.refresh-chapters' },
     async ({ page, step }) => {
       const dict = (language === 'ar' ? ar : en).landing;
@@ -938,14 +938,9 @@ for (const language of ['en', 'ar'] as const) {
         await expect(card.getByText(dict.chapters.accountant.body)).toBeVisible();
       });
 
-      await step('Scroll to Soon: one dashed card, bank and card statements, tagged Soon, with its picture', async () => {
-        const soon = page.locator('[data-part="soon"]');
-        await soon.scrollIntoViewIfNeeded();
-        await expect(soon.getByRole('heading', { level: 2 })).toHaveText(dict.soon.title);
-        await expect(soon.locator('.landing-soon-card')).toHaveCount(1);
-        await expect(soon.locator('.landing-soon-card .landing-chip', { hasText: dict.soon.tag })).toHaveCount(1);
-        await expect(soon.getByRole('img')).toHaveCount(1);
-        await attachScreenshot(page, `refresh-soon-${language}`);
+      await step('There is no Soon strip: nothing is announced before it is live', async () => {
+        await expect(page.locator('[data-part="soon"]')).toHaveCount(0);
+        await attachScreenshot(page, `refresh-no-soon-${language}`);
       });
 
       await step('The privacy band says the sign-in options once', async () => {
@@ -954,13 +949,11 @@ for (const language of ['en', 'ar'] as const) {
         await expect(band.getByText(dict.privacy.signIn)).toBeVisible();
       });
 
-      await step('At 375 px nothing overflows and the Soon card fits the width', async () => {
+      await step('At 375 px nothing overflows', async () => {
         await page.setViewportSize({ width: 375, height: 812 });
-        await page.locator('[data-part="soon"]').scrollIntoViewIfNeeded();
+        await page.locator('[data-part="privacy"]').scrollIntoViewIfNeeded();
         await expectNoHorizontalOverflow(page, `refresh 375 ${language}`);
-        const card = (await page.locator('.landing-soon-card').first().boundingBox())!;
-        expect(card.x + card.width).toBeLessThanOrEqual(375);
-        await attachScreenshot(page, `refresh-soon-${language}-375`);
+        await attachScreenshot(page, `refresh-privacy-${language}-375`);
       });
     },
   );

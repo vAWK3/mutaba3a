@@ -265,6 +265,7 @@ import type {
   ExpenseReceiptRepository,
   ReceiptReadStatus,
   ExpenseRecord,
+  VendorFiling,
   VendorRecord,
   VendorNameRecord,
   VendorRepository,
@@ -6076,6 +6077,18 @@ export class MemoryLedgerStore implements LedgerStore {
         counts[e.categoryId] = (counts[e.categoryId] ?? 0) + 1;
       }
       return counts;
+    },
+    vendorFilingsBy: async ({ userId, profileIds, vendorKeys, since }) => {
+      const profiles = new Set(profileIds);
+      const wanted = new Set(vendorKeys);
+      const pairs = new Map<string, VendorFiling>();
+      for (const e of this.exps.values()) {
+        if (e.deletedAt || e.createdByUserId !== userId || !profiles.has(e.organizationId) || e.vendorId === null || e.occurredOn < since) continue;
+        for (const n of this.vendorNames.values()) {
+          if (n.vendorId === e.vendorId && wanted.has(n.nameKey)) pairs.set(`${e.organizationId}:${n.nameKey}`, { profileId: e.organizationId, vendorKey: n.nameKey });
+        }
+      }
+      return [...pairs.values()];
     },
   };
 

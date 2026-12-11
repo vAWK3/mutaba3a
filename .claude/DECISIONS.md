@@ -7879,6 +7879,8 @@ See also ADR-376 (the locale, the flags and the default-language rule).
 3. Scope limits from MUT-682 stay: the landing page, legal pages and store listings wait for approved copy and a lawyer's review of the Hebrew terms and privacy policy (MUT-689).
 4. The portal's Hebrew copy is drafted from the MUT-682 glossary and must be covered by the missing-key test, so no Hebrew key is absent.
 
+**Override note (2026-12-11, MUT-1706):** the MUT-793 call "statements in ar + en only, the Hebrew UI hides them" (Basel, 2026-12-03/04) is replaced by statements on in every portal language; the drafted Hebrew strings ship unreviewed (native review: MUT-1707).
+
 **Consequences:** the portal's "Arabic and English only" constraint no longer applies. The project `CLAUDE.md` line and the portal's i18n notes are updated to match. Hebrew portal work now lands under MUT-686 and MUT-682.
 ## ADR-355: A Client's Statement Downloads as a CSV Built in the Browser From the Existing Statement Endpoint; the Drawer Shows the Period, the File Has One Block Per Currency (MUT-9)
 
@@ -9624,8 +9626,45 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 
 **Consequences:** the calendar is not integrated: no sync, no cancellation from Google. Quotas follow the desk's data, so the numbers can be set from the contact log without a release.
 
+## ADR-503: Profile suggestion from the person's own vendor history, one rule for the MCP tool and the statements (MUT-1390, epic MUT-432; shared with MUT-1358; amends ADR-201 P1 for the shared list only), 2026-12-11
+
+**Status:** Accepted (planner decision, MUT-1390).
+
+**Decision:**
+1. **One pure rule.** `suggestProfileForVendor(filings, vendorKey)` (`server/src/expenses/profile-suggestion.ts`): suggest profile P when this person filed that vendor only in P; filed in two or more profiles, never, or no vendor typed: no suggestion. The key is `vendorNameKey` (`vendors/keys.ts`); Arabic and Hebrew spellings are compared as typed after the existing fold, never translated. No LLM, no score.
+2. **Only the person's own filings.** The store port `expenses.vendorFilingsBy` returns distinct (profile, vendor key) pairs for expenses the person created in the given profiles in the last 24 months, live only. A co-owner's filings in a shared profile never count, and nothing from a profile outside the list is read.
+3. **One list of where a person writes expenses.** `writableExpenseProfiles(store, userId)` (`server/src/expenses/writable-profiles.ts`): owned or co-owned profiles and profiles where they are BOOKKEEPER; never an accountant's read-only book, a firm SUBMITTER role or a Malafat firm. MUT-1358's targets call the same function.
+4. **The MCP tool stays inside what the agent may act on.** `suggest_profiles` intersects that list with `agentProfiles` (owned or co-owned, ADR-200 P1) and with the profile's writer of record (`assertAgentMayWrite`), so it never names a profile `add_expense` would refuse. `agentProfiles()` itself is not widened to bookkeeper profiles here: that changes what every write tool may reach and waits for Basel's decision (inbox item).
+5. **The agent still asks.** `add_expense` keeps requiring `destination`; the tool description tells the agent to propose the suggestion and ask once for the whole set. Look-alikes use `findLookAlikes` (MUT-437) unchanged and carry the profile's name.
+6. **Telemetry.** `mcp_tool_called {tool, outcome, lines?, suggested?}` for every MCP tool through a structured log sink (`mcp/telemetry.ts`, the `receipts/ai/telemetry.ts` pattern): counts and enums only, never a vendor, amount or name. Usage metering stays with MUT-885.
+
+**Consequences:** read-only, no migration, no OpenAPI change, no flag. The history query reads the `(organizationId, vendorId)` index on expenses.
+
+## ADR-505: The pilot cohort rides on every event of a pilot tester (MUT-1694, epic MUT-1101; amends ADR-298 D1, ADR-388, MUT-1663), 2026-12-11
+
+Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboard (PostHog 1200002) still cannot split any other event (documents issued, receipts, accountant use) by tester group, so testers mix with everyone else who opted in. MUT-1644 and MUT-1694 name this as the blocker for the per-tester and per-platform tiles.
+
+1. **A fifth shared property, `pilot_cohort`** (enum `dec_2026`, `other`; contract 2.100.0), stamped on every event by the guard while the person is on a pilot (a running pilot, its grace, or a co-owner of a tester's profile), absent otherwise. Same closed list and mapping as `cohort` on the pilot events (`pilotCohortOf`); the free-text slug is never sent.
+2. **Memory only.** The portal reads the cohort from the billing read and keeps it in a module variable (`setTesterCohort`); nothing is stored on the device, no `identify`, no person profile (ADR-090 rules 2 and 3 stand). It is stamped by `guardEvent`, not registered as an SDK super property.
+3. **Events before the billing read, and everyone off a pilot, carry none.** "No `pilot_cohort`" in PostHog means not a known tester.
+4. **Per tester** stays the random install id (PostHog distinct id); **per platform** is the shared `surface`. Basel's own accounts are a separate series only if the operator gives them their own cohort value (a new value adds a minor), otherwise they read as `dec_2026` or `other`.
+5. **Phone:** the same property on the phone's events from its copy of this contract (the Flutter builder).
+
+**Override log:** README rule 2 said "no super properties beyond the four shared ones"; it now says five, with the reason above. ADR-298 D1 ("the cohort is never sent") was already amended for the pilot events (ADR-388, MUT-1663); this extends the amendment to every event, for a pilot tester only. Basel to confirm: this widens what an opted-in tester's events disclose (their cohort), not who they are.
+
+
+
+## ADR-506: The "now on Starter" sheet is detected from the grace's end and kept to once by the ledger, not by the first-seen call (MUT-1697 M2, epic MUT-1101; builds on ADR-440, ADR-443)
+
+**Date:** 2026-12-11. **Status:** Accepted (builder's technical choice, dark behind `PILOT_END`).
+
+**Decisions:**
+1. `notice.pilot_starter` is due while `pilotEnded.stage` is `grace_over` (shown 30 days) with no running pilot, not only on the one load where `POST /v1/billing/pilot-dropped-seen` answers `first: true`: a first call whose sheet is then lost (another sheet took the tab's one slot) would otherwise never come back. The server's once-per-person ledger (`ONCE_MOMENTS`) keeps it to one showing across devices.
+2. The portal still reports the grace's end (one call per page load, from the engine only) and sends `pilot_dropped_to_starter` on `first: true`, as ADR-440 asks.
+3. After the grace the grant no longer covers anyone (`source: STARTER`), so `usePilot` does not read billing for them. `usePilotStarter` reads it for an owner whose profiles are all on Starter, only with the moments engine on. A free user who never had a pilot costs one cached GET /v1/billing per session; a server-side hint in `/v1/me` would remove it (tech debt).
+4. Creators only: a co-owner's billing read carries no `pilotEnded`, and the server records nothing for them.
 ### ADR-497 addendum (MUT-1654, 2026-12-10): the Books check period picker replaces D4's fixed window (Basel, MUT-1650 comment 16814, D11)
 - **Override log:** replaces plan D4 of MUT-1055 (a fixed window, R4 at 3 months) and ADR-497 decision 2's "stays 3 full months". Why: the person decides how far back the check looks. Date and who: 2026-12-10, Basel.
 - **Decision:** one period for every rule, `MONTH | M3 | M12` (this month; the last 3 full months and this one; the last 12 and this one), applied to each finding's own day (`subjectOn`; a finding about no day is in every window). Default M3. The run stores the widest window (R4's `needsReceiptIds` ask for 12 months); `GET /v1/books-check/latest?window=` filters. The stored `run.counts` are M3's: Home's count, the Expenses tab and the reminder always read M3, so changing the picker never moves them. Dismissals and fingerprints are unchanged. R4 still drops bill payments (D13).
 - **Remembered per person on the server:** `users.booksCheckWindow`, set by `PATCH /v1/me/books-check-window` (beside `/v1/me/locale`), read by `latest` when `window` is absent. The accountant's client check page is the same component and the person's own preference.
-- **Contract:** API 1.378.0-mut1654 (additive: `window` query and field, one PATCH); events contract 2.99.0 `books_check_window_changed {window: month|m3|m12}`, portal only. The phone's picker and its copy of `events.json` are a separate change. Takes effect on existing runs at their next check (engine version 4): until then an old run holds R4 for 3 months only.
+- **Contract:** API 1.378.0-mut1654 (additive: `window` query and field, one PATCH); events contract 2.101.0 `books_check_window_changed {window: month|m3|m12}`, portal only. The phone's picker and its copy of `events.json` are a separate change. Takes effect on existing runs at their next check (engine version 4): until then an old run holds R4 for 3 months only.

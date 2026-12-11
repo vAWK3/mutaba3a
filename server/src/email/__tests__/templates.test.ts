@@ -332,7 +332,7 @@ describe('templates', () => {
         expect(mail.text).toContain(EXPORT);
       }
     }
-    expect(renderMail('trial-ended', 'ar', SAMPLE['trial-ended']).text).toContain('نزّل سجلاتي');
+    expect(renderMail('trial-ended', 'ar', SAMPLE['trial-ended']).text).toContain('حمّل سجلاتي');
     expect(renderMail('trial-ended', 'en', SAMPLE['trial-ended']).subject).toBe('Your MTB3A account is read-only');
   });
 });

@@ -1217,6 +1217,8 @@ export const api = {
   setActiveBusinesses: (organizationIds: string[]) => request<Schemas['ActiveBusinesses']>('PUT', '/v1/billing/active-businesses', { body: { organizationIds } }),
   /** MUT-755 (ADR-296): the pilot Welcome was closed (Later, its action or ✕); idempotent, the first instant is kept. */
   pilotWelcomeSeen: () => request<Schemas['PilotWelcomeSeen']>('POST', '/v1/billing/pilot-welcome'),
+  /** MUT-1215 (ADR-440): a client saw the grace end; the first call answers `first: true` (that client sends `pilot_dropped_to_starter`), later ones `false`. */
+  pilotDroppedSeen: () => request<Schemas['PilotDroppedSeen']>('POST', '/v1/billing/pilot-dropped-seen'),
   /** MUT-777 (ADR-333): the tester's one yes to watched sessions; idempotent, the first yes is kept. */
   pilotWatchConsent: () => request<Schemas['PilotWatchConsent']>('POST', '/v1/billing/pilot-watch-consent'),
   /** MUT-734: what a change to `plan` would do (the amount charged now, or the date and the businesses to keep). */

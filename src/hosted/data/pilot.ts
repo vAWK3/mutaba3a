@@ -50,6 +50,17 @@ export function mayBeOnPilot(me: Pick<Me, 'profiles' | 'user'>): boolean {
   return me.profiles.some((p) => p.owned === true && p.billing?.source === 'OPERATOR' && p.billing.until !== null);
 }
 
+/**
+ * MUT-1697 (M2): whether this person may have a pilot that just ended, from /v1/me alone. Once the grace is over the
+ * grant no longer covers anyone (the profile reads `STARTER`), so only a free owner can be one; `GET /v1/billing`
+ * (`pilotEnded`, shown for 30 days) says whether they are.
+ */
+export function mayHaveEndedPilot(me: Pick<Me, 'profiles' | 'user'>): boolean {
+  if (me.user.status !== undefined && me.user.status !== 'ACTIVE') return false;
+  const owned = me.profiles.filter((p) => p.owned === true);
+  return owned.length > 0 && owned.every((p) => p.billing?.source === 'STARTER');
+}
+
 /** MUT-755 (design review 3B): the Welcome opens once per account: a pilot runs and it was never closed. */
 export function pilotWelcomeDue(billing: Partial<Pick<BillingOverview, 'pilot'>> | null | undefined): boolean {
   const pilot = billingPilotOf(billing);

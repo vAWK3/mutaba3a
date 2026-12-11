@@ -2030,6 +2030,7 @@
           }
         },
         "starter": {
+          "heading": "עברת למסלול התחלה",
           "title": "במסלול התחלה",
           "allocation_api": "מספרי הקצאה ידנית",
           "businesses": "{used} עסקים ← {cap}",

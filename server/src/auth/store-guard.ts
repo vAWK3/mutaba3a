@@ -462,6 +462,8 @@ export const STORE_ACCESS: StoreAccess = {
     softDelete: { write: 'expenses' },
     totalsByCurrency: { read: 'expenses' },
     countsByCategory: { read: 'expenses' },
+    // MUT-1390: the person's own vendor filings per profile (profile suggestion); ids and keys, no amounts.
+    vendorFilingsBy: { read: 'expenses' },
     // MUT-589: to another of the person's profiles (the route checks they may write it).
     moveToProfile: { write: 'expenses' },
     // MUT-1135: Needs receipt reads like the list; "No receipt" is a write (an accountant reads, never marks).
@@ -1377,6 +1379,7 @@ export const AGENT_STORE_METHODS: ReadonlySet<string> = new Set([
   'vendors.search',
   'inboxEntries.list',
   'expenses.list',
+  'expenses.vendorFilingsBy',
   // MUT-436 write tools: add_expense (profile: compose + vendors + audit; inbox: create) and their idempotency claims.
   'idempotency.claim',
   'idempotency.complete',
