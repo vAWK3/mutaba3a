@@ -348,6 +348,10 @@ async function main() {
       // MUT-581: the partner program, so a referral's first paid invoice can be followed to PAYING.
       PARTNER_PROGRAM: 'true',
       SELF_SIGNUP_ENABLED: 'true',
+      // As production (production.tfvars): Starter on and Subscribe sells Solo, Business and Firm (MUT-702 Part B). The
+      // Freelancer flows that still assume a trial are rewritten under MUT-1734.
+      STARTER_PLAN: 'true',
+      PLAN_CHECKOUT: 'true',
       EMAIL_DOMAIN_CHECKER: 'fixture',
       TRUSTED_PROXY_HOPS: '1',
       SIGNUP_RESPONSE_FLOOR_MS: '100',
