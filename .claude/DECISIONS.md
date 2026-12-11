@@ -9610,3 +9610,16 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 7. **Contract.** API 1.366.0-mut1245, additive: three operator routes, one person route, `calls[]` on both thread views, `call` on a message, `callAllowance` and `callSlotSuggestions` on the operator thread, `callAllowance` in settings.
 
 **Consequences:** the calendar is not integrated: no sync, no cancellation from Google. Quotas follow the desk's data, so the numbers can be set from the contact log without a release.
+
+## ADR-502: The pilot cohort rides on every event of a pilot tester (MUT-1694, epic MUT-1101; amends ADR-298 D1, ADR-388, MUT-1663), 2026-12-11
+
+Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboard (PostHog 1200002) still cannot split any other event (documents issued, receipts, accountant use) by tester group, so testers mix with everyone else who opted in. MUT-1644 and MUT-1694 name this as the blocker for the per-tester and per-platform tiles.
+
+1. **A fifth shared property, `pilot_cohort`** (enum `dec_2026`, `other`; contract 2.96.0), stamped on every event by the guard while the person is on a pilot (a running pilot, its grace, or a co-owner of a tester's profile), absent otherwise. Same closed list and mapping as `cohort` on the pilot events (`pilotCohortOf`); the free-text slug is never sent.
+2. **Memory only.** The portal reads the cohort from the billing read and keeps it in a module variable (`setTesterCohort`); nothing is stored on the device, no `identify`, no person profile (ADR-090 rules 2 and 3 stand). It is stamped by `guardEvent`, not registered as an SDK super property.
+3. **Events before the billing read, and everyone off a pilot, carry none.** "No `pilot_cohort`" in PostHog means not a known tester.
+4. **Per tester** stays the random install id (PostHog distinct id); **per platform** is the shared `surface`. Basel's own accounts are a separate series only if the operator gives them their own cohort value (a new value adds a minor), otherwise they read as `dec_2026` or `other`.
+5. **Phone:** the same property on the phone's events from its copy of this contract (the Flutter builder).
+
+**Override log:** README rule 2 said "no super properties beyond the four shared ones"; it now says five, with the reason above. ADR-298 D1 ("the cohort is never sent") was already amended for the pilot events (ADR-388, MUT-1663); this extends the amendment to every event, for a pilot tester only. Basel to confirm: this widens what an opted-in tester's events disclose (their cohort), not who they are.
+

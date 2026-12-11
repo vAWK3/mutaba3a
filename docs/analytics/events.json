@@ -1,5 +1,5 @@
 {
-  "version": "2.95.0",
+  "version": "2.96.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -20,6 +20,11 @@
       "type": "enum",
       "values": ["production", "development"],
       "description": "Where the build that sent the event runs (ADR-236): production only for a release build on a production host (the web) or a release build of the phone app. Analytics is off everywhere else unless POSTHOG_ENABLED=true forces it on to check the integration, and those events say development. Sent on every event."
+    },
+    "pilot_cohort": {
+      "type": "enum",
+      "values": ["dec_2026", "other"],
+      "description": "MUT-1694 (contract 2.96.0): the pilot cohort of a pilot tester, so any event can be split by tester group. Sent on every event only while GET /v1/billing shows the person on a pilot (running, in its grace, or co-owning a tester's profile); absent for everyone else. The operator's slug with dashes as underscores, or `other` when the contract does not list it; never the free-text slug."
     }
   },
   "events": {

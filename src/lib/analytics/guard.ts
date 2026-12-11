@@ -1,4 +1,4 @@
-import { eventSpecFor, isValidPropertyValue, type AnalyticsLocale, type AnalyticsSurface } from './contract';
+import { ANALYTICS_CONTRACT, eventSpecFor, isValidPropertyValue, type AnalyticsLocale, type AnalyticsSurface } from './contract';
 import type { TelemetryEnvironment } from '../telemetry/telemetryGate';
 
 /**
@@ -33,6 +33,8 @@ export interface GuardContext {
    * cookieless way. It may send only `COOKIELESS_PORTAL_EVENTS`, with the fields PostHog's daily hash reads.
    */
   cookieless?: boolean;
+  /** MUT-1694: the pilot cohort of a pilot tester (the contract's `pilot_cohort`), stamped on every event; absent for everyone else. */
+  pilotCohort?: string;
 }
 
 /**
@@ -144,6 +146,7 @@ export function guardEvent(capture: AnalyticsCapture | null, ctx: GuardContext):
   properties.app_version = ctx.appVersion;
   properties.locale = ctx.locale;
   properties.environment = ctx.environment;
+  if (!ctx.cookieless && ctx.pilotCohort !== undefined && isValidPropertyValue(ANALYTICS_CONTRACT.sharedProperties.pilot_cohort, ctx.pilotCohort)) properties.pilot_cohort = ctx.pilotCohort;
   properties.$geoip_disable = true;
 
   const guarded: AnalyticsCapture = { uuid: capture.uuid, event: capture.event, properties };

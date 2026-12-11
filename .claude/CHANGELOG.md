@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — The pilot cohort on every event of a pilot tester (MUT-1694, epic MUT-1101, contract 2.96.0, ADR-502)
+- New shared property `pilot_cohort` (`dec_2026` | `other`), stamped by `guardEvent` on every portal event while the billing read shows the person on a pilot (running, grace, or a co-owner's shared pilot); absent otherwise. Kept in memory (`setTesterCohort`, `TesterCohort` in the shell), never stored; not an SDK super property.
+- README rule 2 and ADR-502 record the widening (was "four shared properties"). Basel to confirm.
+- Phone: the same property from the phone's copy of the contract (Flutter builder); until then phone events carry none and PostHog reads portal and phone apart.
+- Files: `docs/analytics/events.json`, `docs/analytics/README.md`, `src/lib/analytics/{contract,guard}.ts`, `src/hosted/analytics/portalAnalytics.ts`, `data/pilotEnd.ts`, `shell/TesterCohort.tsx`, `shell/HostedShell.tsx`, tests, `.claude/DECISIONS.md`.
+
 ## 2026-12-11 — Events for the pilot read: document issued, refusals by code, receipt filed, uniform file; receipt_ai_read defined (MUT-1695, epic MUT-1101, contract 2.95.0)
 - New events (portal, and the phone where the flow exists): `document_issued` (`doc_type`, `allocation` api|manual|none), `document_issue_refused` (`doc_type`, `code` from a closed list of server reasons, else `other`), `receipt_filed` (`to` review|expense; a receipt that arrives by email is the server's and is not counted), `uniform_file_downloaded` (portal only).
 - `serverEvents` (new top-level key) documents `receipt_ai_read`, which the API already sent (MUT-1018, production API only). It is not an app event: `events` still refuses a server emitter (ADR-090). The test holds the documented fields to the API's sender.

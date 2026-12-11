@@ -143,6 +143,16 @@ export function pilotRecapSheetOf(billing: BillingOverview | null | undefined, m
   return null;
 }
 
+/**
+ * MUT-1694: the operator slug of the pilot this person is on, if any, for the `pilot_cohort` stamped on every event:
+ * a running pilot, one in its grace or just ended, or the shared pilot a co-owner's profile sits under. Null for everyone else.
+ */
+export function testerCohortSlugOf(billing: BillingOverview | null | undefined): string | null {
+  if (!billing) return null;
+  const shared = (billing.sharedPilotRecap ?? null) as Schemas['BillingSharedPilotRecap'] | null;
+  return billingPilotOf(billing)?.cohort ?? billingPilotEndedOf(billing)?.cohort ?? shared?.cohort ?? null;
+}
+
 // ---- Hiding the Home line for 3 days --------------------------------------------------------------------------
 
 const HIDE_STORE = 'mutaba3a-pilot-line-hidden';

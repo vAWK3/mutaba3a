@@ -201,6 +201,12 @@ interface PostHogLike {
 }
 
 let sdk: PostHogLike | null = null;
+/** MUT-1694 (contract 2.96.0): the pilot tester's cohort, kept in memory only (never stored) and stamped on every event by the guard. */
+let testerCohort: string | undefined;
+/** The billing read shows a pilot (running, in its grace, or a co-owner's): its operator slug becomes the contract's `pilot_cohort`; null clears it. */
+export function setTesterCohort(slug: string | null): void {
+  testerCohort = slug === null ? undefined : pilotCohortOf(slug);
+}
 let loading: Promise<PostHogLike | null> | null = null;
 let openedCounted = false;
 /** True once this page has opted out: turning it on again starts a fresh ID. */
@@ -215,7 +221,7 @@ function loadSdk(): Promise<PostHogLike | null> {
       const posthog = sdkModule.default as unknown as PostHogLike;
       posthog.init(
         POSTHOG_KEY,
-        posthogInitOptions(() => ({ surface: 'portal', appVersion: APP_VERSION, locale: documentLocale() })),
+        posthogInitOptions(() => ({ surface: 'portal', appVersion: APP_VERSION, locale: documentLocale(), ...(testerCohort ? { pilotCohort: testerCohort } : {}) })),
       );
       sdk = posthog;
       return posthog;
@@ -666,6 +672,7 @@ export function resetPortalUsageForTests() {
   offersShown.clear();
   planEventsCounted.clear();
   sdk = null;
+  testerCohort = undefined;
   loading = null;
   welcomeLoading = null;
   openedCounted = false;

@@ -210,6 +210,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.94.0': '3cb04b36397123995405ac9d4a18f27e58463dab9a5e23f2dfe5fe7b9b75477a',
   // MUT-1695 (epic MUT-1101): document_issued, document_issue_refused, receipt_filed, uniform_file_downloaded; `serverEvents` documents receipt_ai_read.
   '2.95.0': 'f67954fb29a7f12c314ef910c3698d740bd9d3d0f4d7ce4d5eb38d3b40c48394',
+  // MUT-1694 (epic MUT-1101): the shared property `pilot_cohort`, stamped on every event of a pilot tester.
+  '2.96.0': '26b0fb76a79e407075e5073ca1e14756c6e50fca236c6d4801c1c403fa26be53',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -221,7 +223,7 @@ const FORBIDDEN_EMITTERS = ['server', 'web', 'desktop'];
 const PROPERTY_TYPES = ['enum', 'boolean', 'integer', 'currency', 'semver'];
 const CURRENCY_CODE = /^[A-Z]{3}$/;
 const POSTHOG_BUILT_INS = ['$pageview'];
-const SHARED_PROPERTIES = ['surface', 'app_version', 'locale', 'environment'];
+const SHARED_PROPERTIES = ['surface', 'app_version', 'locale', 'environment', 'pilot_cohort'];
 /** `semver` is a version number, never a way to smuggle digits: only the build version may use it. */
 const SEMVER_PROPERTIES = ['app_version'];
 const CONTRACT_KEYS = ['version', 'currencies', 'sharedProperties', 'events', 'serverEvents'];
@@ -366,6 +368,7 @@ function validContract(): Contract {
       app_version: { type: 'semver' },
       locale: { type: 'enum', values: ['ar', 'en'] },
       environment: { type: 'enum', values: ['production', 'development'] },
+      pilot_cohort: { type: 'enum', values: ['dec_2026', 'other'] },
     },
     events: {
       income_recorded: {
@@ -763,6 +766,14 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
   });
 });
 
+describe('MUT-1694: the pilot cohort on every event', () => {
+  it('is a shared property with the same closed list as the pilot events', () => {
+    const shared = (contract.sharedProperties ?? {}) as Record<string, Property>;
+    expect(shared.pilot_cohort).toMatchObject({ type: 'enum', values: ['dec_2026', 'other'] });
+    expect(contract.events?.pilot_recap_viewed?.properties?.cohort?.values).toEqual(shared.pilot_cohort.values);
+  });
+});
+
 describe('contract rules', () => {
   it('accepts the valid base contract, including a property named paid', () => {
     expect(contractProblems(validContract())).toEqual([]);
@@ -787,7 +798,7 @@ describe('contract rules', () => {
     expect(contractProblems({ ...base, sharedProperties: shared })).toContain(`shared property "${name}" is missing`);
   });
 
-  it('refuses a fourth shared property', () => {
+  it('refuses a sixth shared property', () => {
     const base = validContract();
     const sharedProperties = { ...base.sharedProperties, theme: { type: 'enum', values: ['dark'] } };
     expect(contractProblems({ ...base, sharedProperties })).toContain('shared property "theme" is not allowed');
