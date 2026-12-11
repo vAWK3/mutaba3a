@@ -1,5 +1,5 @@
 {
-  "version": "2.109.0",
+  "version": "2.110.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -244,6 +244,14 @@
       "description": "MUT-565: the Accountant plan was offered: the 4th-client card on the invite, a locked client's prompt, or the plan's line in Billing. Once per view per place. Never amounts, ids or the address.",
       "properties": {
         "place": { "type": "enum", "values": ["invite", "client_books", "billing"], "description": "invite = the accept page's 4th-client card; client_books = a locked client's prompt on the client list; billing = the Accountant plan line in Billing. Named place because surface is a shared property." }
+      }
+    },
+    "accountant_plan_subscribed": {
+      "emitters": ["portal"],
+      "description": "MUT-1724 (ADR-512 §13.3, contract 2.110.0): back from the Accountant plan's Stripe Checkout, GET /v1/billing showed the plan covering (sold at 0 during the pilot, no card). Once per Checkout. Never amounts, ids or the address.",
+      "properties": {
+        "place": { "type": "enum", "values": ["invite", "client_books", "billing"], "description": "Where the offer was: the invite's card, the client books prompt, or Billing (You › Plan)." },
+        "currency": { "type": "currency", "description": "The Checkout's currency code, from the billing country. Never the amount." }
       }
     },
     "desk_trial_given": {

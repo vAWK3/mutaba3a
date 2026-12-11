@@ -121,10 +121,10 @@ describe('mirrorOf (MUT-360)', () => {
     expect(mirrorOf(subscription({}, [legacyItem]), new Map())).toEqual({ error: 'NO_PERIOD' });
   });
 
-  it('keeps an organization id only when it is a UUID, and notes a firm subscription without one', () => {
+  it('keeps an organization id only when it is a UUID; a Firm subscription without one is the normal case (MUT-962)', () => {
     expect(mirrorOf(subscription({ metadata: { mutaba3a_organization_id: 'firm-42' } }), new Map())).toMatchObject({ ok: { organizationId: null }, notes: ['UNKNOWN_ORG'] });
     const firm = subscription({}, [item(product('prod_FIRM', 'firm'), 1)]);
-    expect(mirrorOf(firm, new Map())).toMatchObject({ ok: { tier: 'FIRM', organizationId: null }, notes: ['FIRM_WITHOUT_ORG'] });
+    expect(mirrorOf(firm, new Map())).toEqual({ ok: expect.objectContaining({ tier: 'FIRM', organizationId: null }), notes: [] });
   });
 
   it('accepts ILS and USD only', () => {

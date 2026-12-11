@@ -1,6 +1,5 @@
 import type Stripe from 'stripe';
 import type { BillingTier } from '../entitlement.js';
-import { planOfLookupKey } from '../plans.js';
 
 /**
  * MUT-360 (§2.2, ADR-165): one Stripe subscription → the fields `billing_subscriptions` mirrors. Pure; the sync
@@ -11,7 +10,7 @@ import { planOfLookupKey } from '../plans.js';
 /** The subscription can't be mirrored; the sync records the code and writes nothing. */
 export type MirrorError = 'UNKNOWN_TIER' | 'UNSUPPORTED_CURRENCY' | 'NO_PERIOD';
 /** Mirrored, with something the operator should look at. */
-export type MirrorNote = 'FIRM_WITHOUT_ORG' | 'UNKNOWN_ORG' | 'PAUSE_NOT_OURS' | 'ACCOUNTANT_ORG_IGNORED';
+export type MirrorNote = 'UNKNOWN_ORG' | 'PAUSE_NOT_OURS' | 'ACCOUNTANT_ORG_IGNORED';
 
 export interface MirrorFields {
   tier: BillingTier;
@@ -85,9 +84,8 @@ export function mirrorOf(sub: Stripe.Subscription, products: ReadonlyMap<string,
   const organizationId = tier === 'ACCOUNTANT' ? null : named;
   if (tier === 'ACCOUNTANT' && orgMeta !== null) notes.push('ACCOUNTANT_ORG_IGNORED');
   else if (orgMeta !== null && organizationId === null) notes.push('UNKNOWN_ORG');
-  // MUT-702 Part B: the Firm plan on sale covers the person's profiles; only a legacy per-profile Firm price names one.
-  const planKey = tieredItem.price.lookup_key ? planOfLookupKey(tieredItem.price.lookup_key) !== null : false;
-  if (tier === 'FIRM' && organizationId === null && orgMeta === null && !planKey) notes.push('FIRM_WITHOUT_ORG');
+  // MUT-962: Firm is a person's plan, so a Firm subscription naming no profile is the normal case. A named one is only a
+  // candidate tie: sync.ts keeps it for an owner-less operator firm and stores null otherwise.
   const pause = pauseOf(sub);
   if (pause.notOurs) notes.push('PAUSE_NOT_OURS');
 

@@ -238,10 +238,10 @@ describe('resolveEntitlement', () => {
       }
     });
 
-    it('an Accountant plan is still never a profile’s: it neither covers nor outranks', () => {
+    it('MUT-1724: an Accountant plan never covers the personal profile (it covers own Business profiles only)', () => {
       const accountant = { tier: 'ACCOUNTANT' as const };
-      expect(resolveEntitlement(BUSINESS, facts({ subscriptions: [sub(accountant)], grants: [grant(accountant)] }), NOW).source).toBe('NONE');
-      expect(resolveEntitlement(BUSINESS, facts({ subscriptions: [sub(accountant), sub({ tier: 'SOLO' })] }), NOW)).toMatchObject({ tier: 'SOLO' });
+      expect(resolveEntitlement(PERSONAL, facts({ subscriptions: [sub(accountant)], grants: [grant(accountant)] }), NOW).source).toBe('NONE');
+      expect(resolveEntitlement(PERSONAL, facts({ subscriptions: [sub(accountant), sub({ tier: 'SOLO' })] }), NOW)).toMatchObject({ tier: 'SOLO' });
     });
   });
 
@@ -305,5 +305,96 @@ describe('resolveEntitlement: a pause (MUT-532 §2.3: Stripe keeps the status ac
 
   it('Stripe\'s own `paused` status (a trial ended without a card) stays READ_ONLY with no pause flag', () => {
     expect(resolveEntitlement(PERSONAL, facts({ subscriptions: [sub({ status: 'paused' })] }), NOW)).toEqual({ state: 'READ_ONLY', source: 'STRIPE', tier: 'FREELANCER', until: null });
+  });
+});
+
+/**
+ * MUT-962 (ADR-512, brief Part II §13.4): Firm is a person's plan. A Firm subscription covers every profile its payer
+ * owns, like Solo and Business; a stored organization tie never widens or narrows that. The one compat branch left:
+ * an owner-less operator firm stays covered by the subscription tied to it (removed once every such firm has an owner).
+ */
+describe('MUT-962: the Firm plan is the person’s', () => {
+  const SECOND: ProfileFacts = { organizationId: 'org-business-2', ownerUserId: OWNER, malafatConnected: false };
+  const STRANGERS: ProfileFacts = { organizationId: 'org-strangers', ownerUserId: OTHER, malafatConnected: false };
+
+  it('a Firm subscriber with two businesses has both covered, and their personal profile too', () => {
+    const firm = sub({ tier: 'FIRM' });
+    for (const profile of [PERSONAL, BUSINESS, SECOND]) {
+      expect(resolveEntitlement(profile, facts({ subscriptions: [firm] }), NOW)).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'FIRM' });
+    }
+  });
+
+  it('a legacy tie to one of the payer’s businesses changes nothing: all their profiles stay covered', () => {
+    const tied = sub({ tier: 'FIRM', organizationId: BUSINESS.organizationId });
+    for (const profile of [PERSONAL, BUSINESS, SECOND]) {
+      expect(resolveEntitlement(profile, facts({ subscriptions: [tied] }), NOW)).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'FIRM' });
+    }
+  });
+
+  it('a tie never reaches a profile someone else owns, active or lapsed', () => {
+    for (const status of ['active', 'past_due', 'canceled']) {
+      const tied = sub({ tier: 'FIRM', organizationId: STRANGERS.organizationId, status });
+      expect(resolveEntitlement(STRANGERS, facts({ subscriptions: [tied] }), NOW).source).toBe('NONE');
+    }
+  });
+
+  it('compat: an owner-less operator firm stays covered by the subscription tied to it, and by nothing else', () => {
+    const tied = sub({ tier: 'FIRM', organizationId: FIRM_BY_OPERATOR.organizationId });
+    expect(resolveEntitlement(FIRM_BY_OPERATOR, facts({ subscriptions: [tied] }), NOW)).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'FIRM' });
+    expect(resolveEntitlement(FIRM_BY_OPERATOR, facts({ subscriptions: [sub({ tier: 'FIRM' })] }), NOW).source).toBe('NONE');
+  });
+
+  it('the Firm plan outranks Business across the payer’s profiles (best plan wins, as for every tier)', () => {
+    const subscriptions = [sub({ tier: 'BUSINESS' }), sub({ tier: 'FIRM', organizationId: BUSINESS.organizationId })];
+    expect(resolveEntitlement(SECOND, facts({ subscriptions }), NOW)).toMatchObject({ tier: 'FIRM' });
+  });
+});
+
+/**
+ * MUT-1724 (ADR-512, brief Part II §13.2–13.3): the Accountant plan reaches the subscriber's own Business profiles with
+ * the accountant limits row (amends ADR-251 d2). Never the personal profile, never a profile someone else owns. Only a
+ * covering subscription or a live grant counts: a lapsed ₪0 plan never makes books read-only (the profile falls through
+ * to the trial or Starter).
+ */
+describe('MUT-1724: the Accountant plan covers its subscriber’s own businesses', () => {
+  const OFFICE: ProfileFacts = { ...BUSINESS, business: true };
+  const STRANGERS: ProfileFacts = { organizationId: 'org-strangers', ownerUserId: OTHER, malafatConnected: false, business: true };
+  const accountant = { tier: 'ACCOUNTANT' as const };
+
+  it('a live Accountant subscription covers an owned Business profile: ACTIVE, STRIPE, ACCOUNTANT', () => {
+    expect(resolveEntitlement(OFFICE, facts({ subscriptions: [sub(accountant)] }), NOW)).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'ACCOUNTANT' });
+    expect(resolveEntitlement(OFFICE, facts({ subscriptions: [sub({ ...accountant, status: 'past_due' })] }), NOW)).toMatchObject({ state: 'GRACE', tier: 'ACCOUNTANT' });
+  });
+
+  it('an operator ACCOUNTANT grant on the person covers their businesses too', () => {
+    expect(resolveEntitlement(OFFICE, facts({ grants: [grant(accountant)] }), NOW)).toMatchObject({ state: 'ACTIVE', source: 'OPERATOR', tier: 'ACCOUNTANT' });
+  });
+
+  it('never a business someone else owns', () => {
+    expect(resolveEntitlement(STRANGERS, facts({ subscriptions: [sub(accountant)], grants: [grant(accountant)] }), NOW).source).toBe('NONE');
+  });
+
+  it('outranks Firm (ACCOUNTANT ≥ FIRM): an accountant who also pays Firm resolves to ACCOUNTANT', () => {
+    expect(resolveEntitlement(OFFICE, facts({ subscriptions: [sub({ tier: 'FIRM' }), sub(accountant)] }), NOW)).toMatchObject({ tier: 'ACCOUNTANT' });
+  });
+
+  it('a lapsed or paused Accountant plan is not a lapse: the business falls through to its trial or Starter', () => {
+    const lapsed = facts({ subscriptions: [sub({ ...accountant, status: 'canceled', endedAt: daysFromNow(-3) })] });
+    expect(resolveEntitlement(OFFICE, lapsed, NOW).source).toBe('NONE');
+    expect(resolveEntitlement(OFFICE, lapsed, NOW, { starter: true })).toMatchObject({ state: 'ACTIVE', source: 'STARTER' });
+    const paused = facts({ subscriptions: [sub({ ...accountant, pausedFrom: daysFromNow(-1), pauseResumesAt: null })] });
+    expect(resolveEntitlement(OFFICE, paused, NOW, { starter: true })).toMatchObject({ source: 'STARTER' });
+    const old = facts({ subscriptions: [sub({ ...accountant, currentPeriodEnd: daysFromNow(-PERIOD_GRACE_DAYS - 1) })] });
+    expect(resolveEntitlement(OFFICE, old, NOW, { starter: true })).toMatchObject({ source: 'STARTER' });
+  });
+
+  it('a lapsed Accountant plan beside a lapsed Business one: the Business lapse still decides', () => {
+    const subscriptions = [sub({ ...accountant, status: 'canceled' }), sub({ tier: 'BUSINESS', status: 'unpaid' })];
+    expect(resolveEntitlement(OFFICE, facts({ subscriptions }), NOW)).toMatchObject({ state: 'READ_ONLY', source: 'STRIPE', tier: 'BUSINESS' });
+  });
+
+  it('a revoked or expired ACCOUNTANT grant covers nothing', () => {
+    expect(resolveEntitlement(OFFICE, facts({ grants: [grant({ ...accountant, revokedAt: daysFromNow(-1) })] }), NOW).source).toBe('NONE');
+    expect(resolveEntitlement(OFFICE, facts({ grants: [grant({ ...accountant, expiresAt: daysFromNow(-1) })] }), NOW).source).toBe('NONE');
   });
 });

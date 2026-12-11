@@ -168,9 +168,11 @@ export function createStripeSync(deps: StripeSyncDependencies): StripeSync {
   }
 
   /**
-   * The profiles a subscription reaches, for its audit: the payer's own, plus its organization where the read-time rule
-   * (D8/D9) lets it cover, never a stranger's profile. Codes an organization id that names nothing, or one the payer
-   * doesn't own (stored as typed, it covers nothing until they do).
+   * The profiles a subscription reaches, for its audit, and the tie to store. MUT-962 (ADR-512): every tier covers its
+   * payer's own profiles, so a tie to an owned profile is never stored. Compat (to remove once every operator firm has
+   * an owner): a tie to an owner-less operator firm is kept, and reaches it. Codes an organization id that names
+   * nothing, or a profile a stranger owns (never a profile of the payer's, never for an unlinked payer: linking is the
+   * fix there).
    */
   async function reachedProfiles(payer: string | null, organizationId: string | null, codes: SyncCode[], knownPayerProfiles: string[] | null) {
     const payerProfiles = payer === null ? [] : (knownPayerProfiles ?? (await ownedProfilesOf(store, payer)).map((p) => p.id));
@@ -181,10 +183,9 @@ export function createStripeSync(deps: StripeSyncDependencies): StripeSync {
       codes.push('UNKNOWN_ORG');
       return { profileIds, organizationId: null };
     }
-    if (profileOwnerOf(organization) === null || payerProfiles.includes(organizationId)) profileIds.push(organizationId);
-    // With no linked payer yet, linking is the fix (it shows as unlinked), not the metadata.
-    else if (payer !== null) codes.push('ORG_NOT_OWNED_BY_PAYER');
-    return { profileIds, organizationId };
+    if (profileOwnerOf(organization) === null) return { profileIds: [...profileIds, organizationId], organizationId };
+    if (payer !== null && !payerProfiles.includes(organizationId)) codes.push('ORG_NOT_OWNED_BY_PAYER');
+    return { profileIds, organizationId: null };
   }
 
   /**

@@ -4178,6 +4178,7 @@
     "accountantPlan": {
       "name": "برنامج المحاسب · دفاتر عملاء بلا حد",
       "price": "{price} شهرياً",
+      "line": "المحاسب · {price}",
       "country": "الدولة",
       "pickCountry": "اختر دولتك",
       "subscribe": "اشتراك",
@@ -5559,7 +5560,8 @@
         "business": "تجاري",
         "firm": "مؤسسة",
         "starter": "البداية",
-        "freelancer": "البرنامج السابق"
+        "freelancer": "البرنامج السابق",
+        "accountant": "المحاسب"
       },
       "starter": {
         "includes": "ملف تجاري واحد وملفك الشخصي",

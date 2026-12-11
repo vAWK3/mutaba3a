@@ -6306,3 +6306,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - Server: `coverage-ending.test.ts` (closing / cancelling / lapsing / continuing, Accountant plan ignored, one mail per co-owner and day, none to the creator or on profiles they only belong to); mail templates in the three `email/__tests__` suites.
 - Portal: `CoverageEndingLine.test.tsx`; QA `portal.coverage-ending.line`.
 - Not covered: the closure route and the Stripe-sync hook end to end (both call the tested functions; best effort, never change their answer).
+## MUT-1724: the Accountant plan at 0 (epic MUT-1368, ADR-512)
+- Server unit: `billing/__tests__/entitlement.test.ts` (ACCOUNTANT covers its subscriber's own Business profiles only: active, grace, operator grant; never personal, never a stranger's; outranks Firm; lapsed/paused/period over fall to Starter; revoked or expired grants), `plans.test.ts` (tier, rank 4, `currentPlanOf`, Firm's features, enforced caps), `accountant-plan.test.ts` (client books never capped), `checkout.test.ts` (pilot keys, `if_required`, metadata, refusals: yearly, already subscribed, covered by grant, prices not set).
+- Server routes: `routes-accountant-plan.test.ts` (no cap on accept, a lapsed plan locks nothing, `/v1/me` cap null; the office's GET /v1/billing reads `accountant`; a client's owner is not covered), and the cap tests in `routes-vat-periods`, `routes-client-tax-identity`, `routes-period-downloads` now assert no 402.
+- Portal: `BillingDrawer.mut1724.test.tsx` (line while ACTIVE/GRACE, offer to an approved accountant without it, nothing without access; the Checkout return counts `accountant_plan_subscribed` once, a profile plan's return counts nothing).
+- Release-QA: `portal-live.billing.accountant-plan-zero` (needs the ₪0 `accountant_pilot_monthly_ils` price in Stripe test).
+- Owed: the offer at the end of accountant set-up, when that set-up exists (MUT-1547); phone parsing of `accountant`.

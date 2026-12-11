@@ -246,7 +246,10 @@ export async function buildMe(
       : { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false };
   // MUT-704: the caller's own plan (over the profiles they created, as personPlanOf) decides how many owners their businesses may have.
   const createdByCaller = entitlements ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).flatMap(({ organization }) => entitlements.get(organization.id) ?? []) : [];
-  const planOwnerCap = entitlements && createdByCaller.length > 0 ? ownerCapForPlan(currentPlanOf(createdByCaller), store.billing.paidBusinessCaps, await limitsOf(store, planAt)) : null;
+  const ownerCapLimits = entitlements && createdByCaller.length > 0 ? await limitsOf(store, planAt) : null;
+  const planOwnerCap = ownerCapLimits ? ownerCapForPlan(currentPlanOf(createdByCaller), store.billing.paidBusinessCaps, ownerCapLimits) : null;
+  // MUT-1722 (ADR-512 B7): a Malafat-covered profile takes Firm's owner seats, whatever the creator's own plan.
+  const malafatOwnerCap = ownerCapLimits ? ownerCapForPlan('malafat', store.billing.paidBusinessCaps, ownerCapLimits) : null;
   // MUT-846: a profile someone else created and the caller co-owns: is its creator's plan ending? One read per creator.
   const creatorsToCheck = [...new Set(loaded.filter(({ organization }) => organization.ownerUserId !== null && organization.ownerUserId !== user.id && canCoOwn(organization)).map(({ organization }) => organization.ownerUserId as string))];
   const coverageByCreator = new Map(await Promise.all(creatorsToCheck.map(async (id) => [id, await coverageEndingOf(store, id, planAt)] as const)));
@@ -257,7 +260,7 @@ export async function buildMe(
     const entitlement = entitlements?.get(organization.id);
     const coverage = organization.ownerUserId ? coverageByCreator.get(organization.ownerUserId) : null;
     return {
-      ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, planOwnerCap),
+      ...hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatConnected ? malafatOwnerCap : planOwnerCap),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
       ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
       ...(businessDetailsOn ? { customersPayByTransfer: customersPayByTransferOf(organization) } : {}),

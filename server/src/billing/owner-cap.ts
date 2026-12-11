@@ -5,12 +5,12 @@ import { ownedProfilesOf } from '../personal-profile.js';
 import { personPlanOf } from '../usage/plan-of.js';
 import { stockLimitOf } from '../usage/caps.js';
 import type { UsagePlan } from '../usage/kinds.js';
-import type { LedgerStore } from '../repositories/ports.js';
+import type { LedgerStore, Organization } from '../repositories/ports.js';
 
 /**
  * MUT-704 (amends ADR-163 and ADR-387): how many owners a business may have follows its creator's plan, from the plan
  * limits as data (MUT-950): the creator plus the plan's `partners` (Starter and Solo 0, Business and Firm 2). Null is
- * the legacy cap (`MAX_PROFILE_OWNERS`): PAID_BUSINESS_CAPS off, a creator with no plan row (legacy Freelancer, Malafat,
+ * the legacy cap (`MAX_PROFILE_OWNERS`): PAID_BUSINESS_CAPS off, a creator with no plan row (legacy Freelancer,
  * none), and a profile with no creator (a firm an operator made). Only a new invite is checked against it; owners a
  * profile already has are never removed, and an accept or an operator grant keeps the legacy cap, so a seat a pending
  * invite already holds can't be taken back by a later plan change.
@@ -31,12 +31,41 @@ export async function creatorOwnerCap(store: OwnerCapStore, userId: string, now:
 }
 
 /**
+ * MUT-1722 (ADR-512 B7): the owner seats of one profile. A Malafat-covered profile takes Firm's (Malafat is its plan);
+ * every other follows its creator's plan (`creatorOwnerCap`).
+ */
+export async function profileOwnerCap(store: OwnerCapStore, organization: Pick<Organization, 'id'>, creatorUserId: string, now: Date): Promise<{ cap: number | null; plan: UsagePlan }> {
+  const malafat = (await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT'))?.status === 'CONNECTED';
+  if (!malafat) return creatorOwnerCap(store, creatorUserId, now);
+  return { cap: ownerCapForPlan('malafat', store.billing.paidBusinessCaps, await limitsOf(store, now)), plan: 'malafat' };
+}
+
+/**
  * MUT-834: the businesses `userId`'s plan allows where a cap is enforced (MUT-731 Starter; MUT-734 the paid plans with
  * PAID_BUSINESS_CAPS on), else null. POST /v1/profiles refuses a new business at it, and a handover refuses to make
  * them the main owner of one more (409 PLAN_LIMIT, limit businesses), so the shared books never lapse to read-only.
+ * MUT-1722 (ADR-512 B7): `uncounted` is how many of their businesses Malafat covers; those never count toward the cap,
+ * so a count of owned profiles subtracts them (and a store-side count adds them to the cap).
  */
-export async function businessCapFor(store: Parameters<typeof personPlanOf>[0] & Parameters<typeof limitsOf>[0] & Pick<LedgerStore, 'billing'>, userId: string, now: Date): Promise<{ plan: UsagePlan; cap: number } | null> {
+export async function businessCapFor(
+  store: Parameters<typeof personPlanOf>[0] & Parameters<typeof limitsOf>[0] & Pick<LedgerStore, 'billing'>,
+  userId: string,
+  now: Date,
+): Promise<{ plan: UsagePlan; cap: number; uncounted: number } | null> {
   const plan = await personPlanOf(store, userId, now);
   const cap = stockLimitOf(plan, 'businesses', await limitsOf(store, now));
-  return plan && cap !== null && enforcedBusinessCapsOf(store.billing.paidBusinessCaps).has(plan) ? { plan, cap } : null;
+  if (!(plan && cap !== null && enforcedBusinessCapsOf(store.billing.paidBusinessCaps).has(plan))) return null;
+  return { plan, cap, uncounted: await malafatBusinessesOf(store, userId) };
+}
+
+/** MUT-1722: the businesses `userId` created that Malafat covers (a CONNECTED integration); never their personal profile. */
+export async function malafatBusinessesOf(store: Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations'>, userId: string): Promise<number> {
+  const businesses = (await ownedProfilesOf(store, userId)).filter((p) => p.personalOwnerUserId === null);
+  const connected = await Promise.all(businesses.map(async (p) => (await store.integrations.findByOrganizationAndProvider(p.id, 'MALAFAT'))?.status === 'CONNECTED'));
+  return connected.filter(Boolean).length;
+}
+
+/** MUT-1722: the cap a store-side count of owned businesses is checked against (a handover): Malafat's are added back. */
+export function storeBusinessCapOf(cap: { cap: number; uncounted: number } | null): number | null {
+  return cap === null ? null : cap.cap + cap.uncounted;
 }

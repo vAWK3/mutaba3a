@@ -26,7 +26,7 @@ import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
 import { withOwnerTeamAccessOne } from '../firm.js';
 import { checkedBankCode, checkedLabel } from '../payment-accounts/rules.js';
 import { assertBusinessDetailsOn, checkedNewTransfer } from '../payment-accounts/transfer.js';
-import { businessCapFor, creatorOwnerCap } from '../billing/owner-cap.js';
+import { businessCapFor, profileOwnerCap } from '../billing/owner-cap.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 
 /**
@@ -83,7 +83,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       invitesAt ? store.ownerInvites.listFor([organization.id]) : null,
     ]);
     // MUT-704: the creator's plan decides how many owners the business may have (the legacy cap off the flag).
-    const planOwnerCap = profileOwnerOf(organization) === user.id ? (await creatorOwnerCap(store, user.id, invitesAt ?? new Date())).cap : null;
+    const planOwnerCap = profileOwnerOf(organization) === user.id ? (await profileOwnerCap(store, organization, user.id, invitesAt ?? new Date())).cap : null;
     // MUT-959: the owner's `team_access` (the profile's `team`).
     const profile = hostedProfileFor(await withOwnerTeamAccessOne(store, organization), null, user.id, membership, owners, logoIds.has(organization.id), invites && invitesAt ? { rows: invites, at: invitesAt } : null, planOwnerCap);
     // MUT-1606 (ADR-488): the transfer answer, while BUSINESS_DETAILS is on.
@@ -129,7 +129,8 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-734: the paid plans' counts too, with PAID_BUSINESS_CAPS on (MUT-834: one helper, shared with the handover).
       const businessCap = body.carriedOver ? null : await businessCapFor(store, user.id, now);
       if (businessCap) {
-        const businesses = (await store.organizations.countOwnedBy(user.id)) - 1;
+        // MUT-1722: a Malafat-covered business never counts.
+        const businesses = (await store.organizations.countOwnedBy(user.id)) - 1 - businessCap.uncounted;
         if (businesses >= businessCap.cap) throw planLimitError({ limit: 'businesses', plan: businessCap.plan, nextPlan: nextPlanFor(businessCap.plan), canUpgrade: c.get('planCheckout'), used: businesses, cap: businessCap.cap });
       }
       const cap = ownedProfileCap(c);

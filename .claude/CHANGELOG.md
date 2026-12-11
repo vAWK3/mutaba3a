@@ -7,11 +7,33 @@
 - Why: release QA (`web-built.help.promoted-guide-pages`) found four guides on the website with no art: add-a-client-and-read-a-statement, record-and-pay-a-bill, attach-a-receipt-on-the-portal and use-mtb3a-on-the-web (MUT-1523, MUT-1524, MUT-1455). Their scenes were drawn and generated but never added to `GuideScene`'s map, which only the portal's map had.
 - `src/pages/landing/help/GuideScene.tsx`: the 18 scenes (4 heroes, 14 steps); `guide-web-1` has one drawing for both directions.
 - Tests: `help/__tests__/guideScenes.test.tsx` renders every scene a web guide names (red before, green after).
+## 2026-12-11 — Pilot runbook: the Stripe catalogue is Solo, Business, Firm and Accountant; Freelancer gone (docs, MUT-1724)
+- `docs/operations/pilot-runbook.md`: the §1.5 grant example uses `--tier SOLO` and a plan's list price; §1.7 catalogue names `solo|business|firm|accountant` tiers; the legacy `freelancer_*` prices and campaign lines are gone; §1.11 says "paid plan"; §1.12 names the real Accountant product (sandbox `prod_Vn8T6dhIRBxo4W`, live `prod_Vn8XxtlOZ3DgiI`, tax code `txcd_10103001`) and says the ₪0 pilot prices exist in both; the release tier checklist lists the four tiers.
+- Why: Basel created the Accountant product and ₪0 prices in sandbox and live on 2026-12-11 and archived the unused live `mtb3a_freelancer` product (live had no subscriptions; `plan_checkout` is on in production). The code's legacy FREELANCER tier stays for now.
 
-## 2026-12-11 — Sign-up asks the transfer question again (MUT-1578 follow-up)
-- Why: release QA (`portal-selfservice.signup-path.*`, `signup.create`, `choose-plan.signup`) found the business step skipping "Do customers pay you by transfer?" for every real sign-up since MUT-1578. Setup sits outside the signed-in routes and read the account the sign-in answered, which `device-sessions.ts` builds with fewer feature flags than `GET /v1/me` (no `business_details`). Unit tests answered sign-in with the flag already in, so they passed.
-- `src/hosted/pages/auth/SignupBusinessStep.tsx`: reads `GET /v1/me` once (`meQuery`, staleTime 0); the cached answer stands in until it lands.
-- Tests: `SignupTransfer.test.tsx` adds the sign-in-without-the-flag case (red before, green after); the sign-up test fakes now answer `GET /v1/me` after sign-in, as the server does. Auth suites 274 passed. Server follow-up: MUT-1737.
+## 2026-12-11 — The Accountant plan at 0: covers the subscriber's own businesses at Firm's limits; client books uncapped (MUT-1724, epic MUT-1368, ADR-512)
+- Tier `ACCOUNTANT` (`billing/plans.ts`): usage plan `accountant` (the MUT-959 limits row, Firm's numbers), rank 4 (above Firm), Firm's features, soft documents/scans like Firm. `currentPlanOf` can now answer `accountant`.
+- Entitlement (`billing/entitlement.ts`, `coverage.ts`): an ACCOUNTANT subscription or live grant now covers the subscriber's own **Business** profiles (`ProfileFacts.business`), never a personal one, never a client's. Only the covering step: a lapsed or paused ₪0 plan never makes books read-only; they fall to the next rule (Starter).
+- Checkout (`billing/checkout.ts`): the Accountant plan sells `accountant_pilot_monthly_{ils,usd}` (0) with `payment_method_collection: if_required` (no card). Gate: `ACCOUNTANT_ACCESS` only (the `accountantPlanOn` option is gone).
+- Client books never capped: `clientCapOf` → null; `assertClientReadable` a no-op; env `ACCOUNTANT_PLAN`, `ACCOUNTANT_FREE_CLIENTS`, `ACCOUNTANT_PLAN_MAX_CLIENTS` retired (prod had it off). Plumbing removal: tech-debt MUT-1742.
+- Wire (API 1.385.0-mut1724, additive): `BillingTier` and the entitled tier gain `ACCOUNTANT`; `currentPlan`, `usage.plan` and `/v1/me` `plan.current` gain `accountant`.
+- Portal: You › Plan (Billing drawer) shows "Accountant · ₪0.00" while the plan covers, or the offer (place `billing`) to an approved accountant without it (`AccountantPlanBilling`). An Accountant Checkout return waits for `accountantPlan` and counts `accountant_plan_subscribed {place, currency}` once (analytics 2.110.0). i18n ar/en/he: `hosted.accountantPlan.line`, `hosted.plan.name.accountant`.
+- Files: server/src/billing/{plans,entitlement,coverage,checkout,accountant-plan}.ts, usage/{kinds,caps}.ts, schemas.ts, app.ts, config.ts, index.ts, auth/middleware.ts, routes/billing.ts; src/hosted/components/{AccountantPlanOffer,BillingDrawer}.tsx, analytics/portalAnalytics.ts, i18n; docs/analytics/events.json. Tests: billing entitlement/plans/accountant-plan/checkout, routes-accountant-plan, routes-vat-periods, routes-client-tax-identity, routes-period-downloads, BillingDrawer.mut1724. QA: portal-live.billing.accountant-plan-zero.
+
+## 2026-12-11 — Malafat covers only its connected profile, at Firm's limits (MUT-1722, epic MUT-1368, ADR-512)
+- `usage/caps.ts` `limitsPlanOf`: plan `malafat` reads the Firm row on every meter and stock (was: no caps, Business for emailed receipts only). Hard caps as Firm: AI reads, emailed receipts, accountant messages, SMS; documents and scans count, never refuse. AI reads now open on Malafat profiles, up to Firm's number.
+- The entitlement stays `MALAFAT`, `tier: null`: `currentPlanOf` never names Firm from it.
+- Businesses: `billing/owner-cap.ts` `businessCapFor` returns `uncounted` (the creator's Malafat-connected businesses); POST /v1/profiles subtracts them; handovers (operator and owner invite) pass `storeBusinessCapOf` (cap + uncounted) to the store's own count.
+- Owner seats: `profileOwnerCap` (owner invites, GET /v1/profiles/:id) and `/v1/me` give a Malafat-connected profile Firm's co-owners (3 + creator). Members: `firm-members.ts` `seatsOf` reads `stockLimitOf(plan, 'members')` (Malafat → 5).
+- No migration, no env var, no contract change (values only: `ownerLimit` and the usage limits a Malafat profile reports).
+- Files: server/src/usage/caps.ts, billing/owner-cap.ts, routes/{me,profiles,owner-invites,admin-users,firm-members,receipt-email}.ts. Tests: usage/pure.test.ts, starter-caps.test.ts, routes-owner-caps.test.ts, routes-receipt-email.test.ts, accountant-messages rules.test.ts. QA: portal-selfservice.usage.malafat-firm-caps.
+
+## 2026-12-11 — The Firm plan is the person's: a Firm subscription covers every profile its payer owns (MUT-962, epic MUT-1368, ADR-512)
+- `billing/entitlement.ts` `subscriptionCovers`: the payer's own profiles, for every tier; a stored tie counts only on an owner-less operator firm (compat). Coverage of every owned profile is unchanged (the old rule already reduced to "paid by the owner" there); the truth table is in `entitlement.test.ts` (MUT-962 block).
+- `billing/stripe/mirror.ts`: the `FIRM_WITHOUT_ORG` note is gone (Firm without a profile is the normal case). `stripe/sync.ts` `reachedProfiles`: stores the tie only for an owner-less operator firm, null otherwise; `ORG_NOT_OWNED_BY_PAYER` stays for a stranger's profile.
+- Migration `20261211210000_mut962_firm_person_plan` (data only, idempotent): records each tie to an owned profile as an audit row `billing.subscription_unbound` on that profile, then clears it. Rollback SQL in the migration's header.
+- `server/scripts/firm-bindings.sh` (read-only): every stored tie with what the migration does to it and coverage before/after, and every untied Firm subscription; exit 3 while an operator firm still holds a tie.
+- No API or contract change. Files: server/src/billing/{entitlement.ts,stripe/mirror.ts,stripe/sync.ts}, server/prisma/migrations/20261211210000_mut962_firm_person_plan, server/scripts/firm-bindings.sh. Tests: entitlement.test.ts, stripe/mirror.test.ts, stripe/sync.test.ts, repositories/migration-mut962.test.ts.
 
 ## 2026-12-11 — An accountant's conversation opens from its address (MUT-1712 follow-up)
 - Why: release QA (`portal.accountant-threads.block-stops-writes`) found `?talk=<profileId>` (a Conversations row, a mail link) and `?talks=<profileId>` opening nothing: `AccountDrawers` mounted `SupportDrawers` only for `?ask` and `?thread`, so the accountant side of MUT-1427 could not open a conversation in the portal. Unit tests rendered `SupportDrawers` directly and missed it.
@@ -59,6 +81,26 @@
 - `HostedProfile.team` (additive). `firm` unchanged until MUT-960.
 - Limits (B4): business.members 0→2, firm.partners 2→3, new `accountant` row (= Firm) last in LIMITED_PLANS; GET /v1/plans lists `PUBLIC_PLANS` (no accountant). Portal: the operator's Team switch sends `team_access_granted`.
 - Files: server/src/{firm,features,errors,serializers,schemas,app}.ts, auth/{firm-roles,middleware}.ts, billing/{plans,plan-limits}.ts, routes/{firm-members,me,profiles,plans}.ts, repositories/{prisma,memory,ports}.ts; src/hosted/i18n/*, OperatorFeaturesSection.tsx, portalAnalytics.ts; docs/analytics/events.json. Tests: team-access.test.ts, routes-firm-members.test.ts (MUT-959 block).
+
+## 2026-12-11 — The website's guide pages draw the new guides' pictures
+- Why: release QA (`web-built.help.promoted-guide-pages`) found four guides on the website with no art: add-a-client-and-read-a-statement, record-and-pay-a-bill, attach-a-receipt-on-the-portal and use-mtb3a-on-the-web (MUT-1523, MUT-1524, MUT-1455). Their scenes were drawn and generated but never added to `GuideScene`'s map, which only the portal's map had.
+- `src/pages/landing/help/GuideScene.tsx`: the 18 scenes (4 heroes, 14 steps); `guide-web-1` has one drawing for both directions.
+- Tests: `help/__tests__/guideScenes.test.tsx` renders every scene a web guide names (red before, green after).
+
+## 2026-12-11 — Sign-up asks the transfer question again (MUT-1578 follow-up)
+- Why: release QA (`portal-selfservice.signup-path.*`, `signup.create`, `choose-plan.signup`) found the business step skipping "Do customers pay you by transfer?" for every real sign-up since MUT-1578. Setup sits outside the signed-in routes and read the account the sign-in answered, which `device-sessions.ts` builds with fewer feature flags than `GET /v1/me` (no `business_details`). Unit tests answered sign-in with the flag already in, so they passed.
+- `src/hosted/pages/auth/SignupBusinessStep.tsx`: reads `GET /v1/me` once (`meQuery`, staleTime 0); the cached answer stands in until it lands.
+- Tests: `SignupTransfer.test.tsx` adds the sign-in-without-the-flag case (red before, green after); the sign-up test fakes now answer `GET /v1/me` after sign-in, as the server does. Auth suites 274 passed. Server follow-up: MUT-1737.
+
+## 2026-12-11 — An accountant's conversation opens from its address (MUT-1712 follow-up)
+- Why: release QA (`portal.accountant-threads.block-stops-writes`) found `?talk=<profileId>` (a Conversations row, a mail link) and `?talks=<profileId>` opening nothing: `AccountDrawers` mounted `SupportDrawers` only for `?ask` and `?thread`, so the accountant side of MUT-1427 could not open a conversation in the portal. Unit tests rendered `SupportDrawers` directly and missed it.
+- `src/hosted/shell/AccountDrawers.tsx`: `talk` and `talks` reach `SupportDrawers` too.
+- Tests: `conversations/__tests__/ConversationDeepLink.test.tsx` (red before, green after); conversations, support and shell suites 333 passed.
+
+## 2026-12-11 — Help pages published after the accountant's review (MUT-695, MUT-696, MUT-697)
+- Basel confirmed the accountant approved the December review packet (`docs/help/review/2026-12-accountant-review.md`). The 13 draft pages in `src/content/help/pages/` are now `published`.
+- `src/content/help/reviews.json` records the review (2026-12-11, reviewer `accountant`) for the 10 pages that cite tax rules, so `scripts/help-review` passes and their "last reviewed" date shows.
+- `forwardReceiptsByEmail.test.ts` now expects the page in the production build.
 
 ## 2026-12-11 — The client starts a conversation; the accountant hears of a client's message; conversations in Your data (MUT-1732 = MUT-1427 S2b, epic MUT-1403, ADR-508)
 - Branch carries MUT-1711 (server) and MUT-1712 (portal) merged; merge order 1711 → 1712 → 1732. API 1.382.0-mut1732, analytics contract 2.108.0. No migration.

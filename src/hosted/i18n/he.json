@@ -4012,6 +4012,7 @@
     "accountantPlan": {
       "name": "מסלול רואה חשבון · כרטסות לקוחות ללא הגבלה",
       "price": "{price} לחודש",
+      "line": "רואה חשבון · {price}",
       "country": "מדינה",
       "pickCountry": "בחרו מדינה",
       "subscribe": "הרשמה",
@@ -5336,7 +5337,8 @@
         "business": "עסקי",
         "firm": "Firm",
         "starter": "Starter",
-        "freelancer": "המסלול הקודם"
+        "freelancer": "המסלול הקודם",
+        "accountant": "רואה חשבון"
       },
       "starter": {
         "includes": "עסק אחד והפרופיל האישי שלכם",

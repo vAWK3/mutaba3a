@@ -41997,7 +41997,7 @@ export interface paths {
                 query?: {
                     /** @description YYYY-MM, the Asia/Jerusalem month; absent = this month. */
                     month?: string;
-                    plan?: "starter" | "solo" | "business" | "firm" | "freelancer" | "malafat" | "none";
+                    plan?: "starter" | "solo" | "business" | "firm" | "accountant" | "freelancer" | "malafat" | "none";
                     /** @description near: ≥80% of a cap and under it; capped: at it; over: past it. Absent: everyone with a counter. */
                     filter?: "near" | "capped" | "over";
                     limit?: number;
@@ -42229,7 +42229,7 @@ export interface paths {
                     view: "overview" | "people" | "routes";
                     /** @description YYYY-MM, the Asia/Jerusalem month; absent = this month. */
                     month?: string;
-                    plan?: "starter" | "solo" | "business" | "firm" | "freelancer" | "malafat" | "none";
+                    plan?: "starter" | "solo" | "business" | "firm" | "accountant" | "freelancer" | "malafat" | "none";
                     filter?: "near" | "capped" | "over";
                     /** @description YYYY-MM-DD, an Asia/Jerusalem day; both ends inclusive. Default: the last 7 days. */
                     from?: string;
@@ -55360,7 +55360,7 @@ export interface components {
             invitations?: components["schemas"]["MeFirmInvitation"][];
             plan?: {
                 /** @enum {string|null} */
-                current: "starter" | "solo" | "business" | "firm" | "freelancer" | null;
+                current: "starter" | "solo" | "business" | "firm" | "accountant" | "freelancer" | null;
                 businesses: {
                     cap: number;
                     active: string[];
@@ -55490,7 +55490,7 @@ export interface components {
                 /** @enum {string} */
                 source: "MALAFAT" | "OPERATOR" | "STRIPE" | "TRIAL" | "STARTER" | "NONE";
                 /** @enum {string|null} */
-                tier: "FREELANCER" | "SOLO" | "BUSINESS" | "FIRM" | "STARTER" | null;
+                tier: "FREELANCER" | "SOLO" | "BUSINESS" | "FIRM" | "ACCOUNTANT" | "STARTER" | null;
                 /** Format: date-time */
                 until: string | null;
                 paused?: boolean;
@@ -63079,7 +63079,7 @@ export interface components {
             comeback: components["schemas"]["BillingComeback"] | unknown;
             accountantPlan: components["schemas"]["BillingAccountantPlan"] | unknown;
             /** @enum {string|null} */
-            currentPlan: "starter" | "solo" | "business" | "firm" | "freelancer" | null;
+            currentPlan: "starter" | "solo" | "business" | "firm" | "accountant" | "freelancer" | null;
             usage: components["schemas"]["BillingUsage"];
             planNotices?: components["schemas"]["PlanNotice"][];
             starter?: {
@@ -63206,10 +63206,10 @@ export interface components {
              */
             resetsOn: string;
             /**
-             * @description The plan the limits are read from: the payer’s (`none` when nothing covers them).
+             * @description The plan the limits are read from: the payer’s (`none` when nothing covers them). `accountant` since 1.385.0-mut1724.
              * @enum {string}
              */
-            plan: "starter" | "solo" | "business" | "firm" | "freelancer" | "malafat" | "none";
+            plan: "starter" | "solo" | "business" | "firm" | "accountant" | "freelancer" | "malafat" | "none";
             meters: {
                 /** @enum {string} */
                 meter: "documents" | "scans";
@@ -65729,7 +65729,7 @@ export interface components {
             /** @enum {string} */
             source: "MALAFAT" | "OPERATOR" | "STRIPE" | "TRIAL" | "STARTER" | "NONE";
             /** @enum {string|null} */
-            tier: "FREELANCER" | "SOLO" | "BUSINESS" | "FIRM" | "STARTER" | null;
+            tier: "FREELANCER" | "SOLO" | "BUSINESS" | "FIRM" | "ACCOUNTANT" | "STARTER" | null;
             /** Format: date-time */
             until: string | null;
             paused: boolean;
@@ -65786,7 +65786,7 @@ export interface components {
             month: string;
             plans: {
                 /** @enum {string} */
-                plan: "starter" | "solo" | "business" | "firm" | "freelancer" | "malafat" | "none";
+                plan: "starter" | "solo" | "business" | "firm" | "accountant" | "freelancer" | "malafat" | "none";
                 /** @description Payers holding a counter this month. */
                 payers: number;
                 /** @description Of them, at 80% or more of a cap and under it. */
@@ -65813,7 +65813,7 @@ export interface components {
                 email: string | null;
                 name: string;
                 /** @enum {string} */
-                plan: "starter" | "solo" | "business" | "firm" | "freelancer" | "malafat" | "none";
+                plan: "starter" | "solo" | "business" | "firm" | "accountant" | "freelancer" | "malafat" | "none";
                 meters: components["schemas"]["UsageMeterView"][];
             }[];
             nextCursor: string | null;
@@ -65832,7 +65832,7 @@ export interface components {
             months: {
                 month: string;
                 /** @enum {string} */
-                plan: "starter" | "solo" | "business" | "firm" | "freelancer" | "malafat" | "none";
+                plan: "starter" | "solo" | "business" | "firm" | "accountant" | "freelancer" | "malafat" | "none";
                 meters: components["schemas"]["UsageMeterView"][];
             }[];
             profiles: {
