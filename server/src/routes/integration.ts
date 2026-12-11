@@ -3,12 +3,15 @@ import { keyAuth, requireScope, type AppEnv } from '../auth/middleware.js';
 import { canConnectToMalafat } from '../personal-profile.js';
 import { MALAFAT_OPTIONAL_SCOPES, MALAFAT_REQUIRED_SCOPES, missingScopes } from '../auth/scopes.js';
 import { ApiError } from '../errors.js';
+import { publicStepUpJwk, STEP_UP_KEY_OVERLAP_MS } from '../auth/malafat-step-up.js';
 import { idempotent } from '../idempotency.js';
 import { UniqueViolation } from '../repositories/memory.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import {
   SyncMembersRequestSchema,
   SyncMembersResponseSchema,
+  StepUpKeyRequestSchema,
+  StepUpKeyResponseSchema,
   ApiKeySummarySchema,
   BindIntegrationRequestSchema,
   BindIntegrationResponseSchema,
@@ -201,6 +204,43 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       });
 
       return c.json({ integration: serializeIntegration(integration), created: !existing }, 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/integration/step-up-key',
+      tags: ['Integration'],
+      summary: 'Register the key Malafat signs its two-step assertions with (MUT-1738)',
+      description:
+        'ADR-513 d3. Every delegated call that changes issuing carries `X-Malafat-Step-Up`: a compact JWS (ES256) signed with this key, header `{alg: ES256, kid}`, claims `{iss: <OAuth client id>, aud: "mtb3a-issuing", sub: <the token\'s MTB3A user id>, tid: <Malafat tenant id>, amr: ["otp"|"webauthn"], auth_time, iat, exp, jti}`; `exp - iat` at most 300 s, `auth_time` within 12 hours, each `jti` used once (a retry needs a new assertion). A miss is 403 TWO_FACTOR_SETUP_REQUIRED `details.reason: TWO_STEP_REQUIRED`. ' +
+        'Registering a new `kid` keeps the previous key valid for 24 hours (rotation). The same kid with the same key again changes nothing; with another key it is 409. Audited. Since 1.390.0-mut1738.',
+      security: [{ apiKey: [] }],
+      middleware: [requireScope('integration:write')] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: StepUpKeyRequestSchema } } } },
+      responses: {
+        200: { description: 'Registered', content: { 'application/json': { schema: StepUpKeyResponseSchema } } },
+        404: { description: 'This organization is not connected to Malafat', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        409: { description: 'CONFLICT reason KID_TAKEN: this kid names another key', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        422: { description: 'VALIDATION_FAILED reason STEP_UP_KEY_INVALID: not a public EC P-256 key', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const { organization, apiKey } = keyAuth(c);
+      const now = c.get('now')();
+      const parsed = publicStepUpJwk(c.req.valid('json').jwk);
+      if (!parsed) throw new ApiError('VALIDATION_FAILED', 'Send a public EC P-256 key with a kid', { field: 'jwk', reason: 'STEP_UP_KEY_INVALID' });
+      const integration = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
+      if (!integration || integration.status !== 'CONNECTED') throw new ApiError('NOT_FOUND', 'This organization is not connected to Malafat');
+      const retiresAt = new Date(now.getTime() + STEP_UP_KEY_OVERLAP_MS);
+      const audit = [{ organizationId: organization.id, actorType: 'API_KEY' as const, actorId: apiKey.id, action: 'integration.step_up_key_registered', entityType: 'integration', entityId: integration.id, metadata: { kid: parsed.kid }, requestId: c.get('requestId') }];
+      const before = await store.stepUp.usableKeys(integration.id, now);
+      const result = await store.stepUp.putKey({ integrationId: integration.id, kid: parsed.kid, jwk: parsed.jwk, at: now, retiresAt, audit });
+      if (result.kind === 'kid_taken') throw new ApiError('CONFLICT', 'This kid already names another key; register the new key under a new kid', { field: 'jwk.kid', reason: 'KID_TAKEN' });
+      const replaced = result.kind === 'created' && before.some((k) => k.retiredAt === null);
+      return c.json({ kid: parsed.kid, created: result.kind === 'created', previousValidUntil: replaced ? retiresAt.toISOString() : null }, 200);
     },
   );
 

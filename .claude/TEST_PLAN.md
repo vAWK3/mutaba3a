@@ -6344,3 +6344,7 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 ## MUT-725 Issuing on Malafat firms (MALAFAT_FIRM_ISSUING)
 - Server: `malafat-firm-issuing.test.ts`: switch off = 404; Partner and Bookkeeper issue a tax invoice on an Owed, a receipt (on captured money and on an invoice) and a credit note; Submitter 403 `READ_ONLY_PROFILE` reason ROLE on list, setup, issuer and issue; Bookkeeper refused setup; free-standing needs a matter of the document's client; `TWO_STEP_REQUIRED` reason; `invoicingOn` parity; a Malafat-only account (no password) turns two-step on and passes the gate; `firm_document_issued` and `issuing_refused` lines. Existing issuing suites unchanged (non-Malafat behaviour byte-identical).
 - Release-QA: none in this ticket (server only); the recorded flows come with MUT-727/728 (`portal.invoicing-malafat.*`).
+
+## MUT-1738 Malafat step-up assertion
+- Server: `malafat-issuing-step-up.test.ts`: key registration (public P-256 only, 422/409, audit, rotation keeps the old key 24 h); delegated Partner and Bookkeeper issue invoice, receipt, credit note; Submitter 403 ROLE; delegated reads need no assertion; switch off 404; refusals for missing header, unknown or foreign key, wrong aud/iss/sub/tid, bad amr, expired, over 300 s, auth_time over 12 h, replayed jti; delegated `PUT /v1/issuer` needs it; the pure verifier. Server contract only, no recorded flow.
+

@@ -12,6 +12,8 @@ import { parseAmount, todayFor, validationError } from '../agreements/compose.js
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { requireTwoFactor } from '../auth/two-factor-flow.js';
 import { roleCell } from '../auth/firm-roles.js';
+import { DELEGATED_AUDIT_VIA } from '../auth/delegation.js';
+import { delegatedIssuingStepUp } from '../auth/malafat-step-up-gate.js';
 import { countIssuingRefusals, SILENT_ISSUING_EVENTS, surfaceOf, type IssuingEvents } from '../issuing/issuing-events.js';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
@@ -404,9 +406,11 @@ export type IssuingAccess = 'read' | 'issue' | 'settings';
 export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, access: IssuingAccess): Promise<Organization> {
   const { organization, user, membershipRole, writerOfRecord, via, access: door } = sessionAuth(c);
   const off = () => new ApiError('NOT_FOUND', 'Not found');
-  // MUT-725 (ADR-513 d1): a firm Malafat syncs (or writes) issues only with MALAFAT_FIRM_ISSUING on; a delegated call waits for MUT-1738.
+  // MUT-725 (ADR-513 d1): a firm Malafat syncs (or writes) issues only with MALAFAT_FIRM_ISSUING on. MUT-1738: so does
+  // Malafat acting as the person (a delegated token reaches only its tenant's firm; its writes carry a step-up).
   const malafat = writerOfRecord === 'MALAFAT' || isMalafatFirm(organization);
-  if (via || (malafat && !c.get('malafatFirmIssuing'))) throw off();
+  if ((via && !c.get('malafatFirmIssuing')) || (malafat && !c.get('malafatFirmIssuing'))) throw off();
+  if (via && !malafat) throw off();
   if (!malafat && (!profileOwnerOf(organization) || profileTypeOf(organization) === 'PERSONAL')) throw off();
   if (!(await invoicingOn(store, organization, c.get('invoicingForAll'), c.get('malafatFirmIssuing')))) throw off();
   if (malafat) {
@@ -451,7 +455,8 @@ export interface DocumentSendDeps {
 export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null, events: IssuingEvents = SILENT_ISSUING_EVENTS): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   // MUT-725: a counted refusal on a Malafat firm sends `issuing_refused` (codes only).
-  for (const path of ['/v1/issued-documents', '/v1/issued-documents/*', '/v1/issuer', '/v1/issuer/*', '/v1/issuing/*']) app.use(path, countIssuingRefusals(events));
+  // MUT-1738: Malafat acting as the person changes nothing in issuing without a fresh step-up assertion.
+  for (const path of ['/v1/issued-documents', '/v1/issued-documents/*', '/v1/issuer', '/v1/issuer/*', '/v1/issuing/*']) app.use(path, countIssuingRefusals(events), delegatedIssuingStepUp(store));
 
   const issuingProfile = (c: Context<AppEnv>, access: IssuingAccess) => issuingProfileOf(store, c, access);
   /** The Tax Authority connection and the issued-elsewhere inbox keep their owner-only writes (MUT-1260 leaves them). */
@@ -623,8 +628,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   }
 
   function audit(c: Context<AppEnv>, action: string, entityType: string, entityId: string, metadata?: JsonObject) {
-    const { organization, user } = sessionAuth(c);
-    return store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action, entityType, entityId, ...(metadata ? { metadata } : {}), requestId: c.get('requestId') });
+    const { organization, user, via } = sessionAuth(c);
+    // MUT-1738 (ADR-513 d3): Malafat acting as the person: "(via Malafat)", and the two-step its assertion proved.
+    const stepUp = c.get('stepUp');
+    const delegated: JsonObject = via ? { via: DELEGATED_AUDIT_VIA, ...(stepUp ? { stepUp: { amr: stepUp.amr } } : {}) } : {};
+    const merged = metadata || via ? { ...(metadata ?? {}), ...delegated } : null;
+    return store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action, entityType, entityId, ...(merged ? { metadata: merged } : {}), requestId: c.get('requestId') });
   }
 
   async function mustIssuer(organizationId: string): Promise<IssuerDetailsRecord> {

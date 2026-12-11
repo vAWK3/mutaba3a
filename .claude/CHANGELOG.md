@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Malafat issues as the person, proven by a signed two-step assertion (MUT-1738)
+- Why: epic MUT-713 (ADR-513 d3). A delegated token carries no session, so MTB3A's two-step could never pass; a claim on the long-lived token would not prove a fresh two-step.
+- `PUT /v1/integration/step-up-key` (org API key, `integration:write`): Malafat registers a public EC P-256 JWK with a `kid`; a new kid keeps the previous key valid 24 h; a private key or another curve is 422 `STEP_UP_KEY_INVALID`; a kid naming another key is 409 `KID_TAKEN`. Audited `integration.step_up_key_registered`.
+- `server/src/auth/malafat-step-up.ts` (pure verifier, jose): ES256, registered kid, `aud mtb3a-issuing`, `iss` = the OAuth client, `sub` = the token's user, `tid` = the tenant, `exp - iat` ≤ 300 s, `auth_time` within 12 h, `amr` otp/webauthn, 30 s leeway. `malafat-step-up-gate.ts`: the `jti` is spent once (`step_up_jtis`); every delegated call to a route needing `issuing:write` passes it before idempotency (middleware on the issuing paths), and `requireTwoFactor` takes the same branch for delegated calls whatever TWO_FACTOR_ISSUING_GATE_ENABLED says. Any miss: 403 `TWO_FACTOR_SETUP_REQUIRED` `details.reason: TWO_STEP_REQUIRED` (`details.stepUp` names the check).
+- `issuingProfileOf` lets a delegated call through on its tenant's firm while MALAFAT_FIRM_ISSUING is on (role from the membership, the same matrix row); off, still 404. Delegated reads need no assertion.
+- Audit rows of issuing on a delegated call carry `metadata.via = malafat` and `metadata.stepUp.amr`; `firm_document_issued.surface = malafat`, `issuing_refused` counts the refusals.
+- Migration `20261212020000_mut1738_step_up` (two new tables). API 1.390.0-mut1738; OpenAPI and `schema.d.ts` regenerated.
+- Tests: `malafat-issuing-step-up.test.ts` (registration rules; delegated Partner invoice, receipt, credit note with audit; Bookkeeper; Submitter 403 ROLE; reads; switch off 404; missing header, wrong key, unknown kid, wrong aud/iss/sub/tid, bad amr, expired, 301 s lifetime, stale two-step, replay; rotation window; delegated `PUT /v1/issuer` needs it; the pure verifier).
+
 ## 2026-12-11 — Partners and Bookkeepers issue on Malafat firms, behind MALAFAT_FIRM_ISSUING; each document carries its matter (MUT-725)
 - Why: epic MUT-713 (ADR-513 d1-d4). Issuing was off on every firm Malafat syncs (MUT-568 D1); Basel settled who issues (Partners and Bookkeepers, 2026-12-11).
 - Switch: `MALAFAT_FIRM_ISSUING` (config, `app.ts`/`app-shell.ts` context `malafatFirmIssuing`, Terraform `malafat_firm_issuing`, default off). Off = 404 on a Malafat firm, as before.

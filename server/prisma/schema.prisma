@@ -1133,10 +1133,40 @@ model Integration {
   /// The operator who last turned it on.
   delegationEnabledBy String?             @db.Uuid
   updatedAt           DateTime            @updatedAt
+  /// MUT-1738 (ADR-513 d3): the public keys Malafat signs its step-up assertions with.
+  stepUpKeys          IntegrationStepUpKey[]
 
   @@unique([organizationId, provider])
   @@unique([provider, externalTenantId])
   @@map("integrations")
+}
+
+/// MUT-1738 (ADR-513 d3): a public EC P-256 key (JWK, never a private part) Malafat signs its X-Malafat-Step-Up
+/// assertions with. Registering a new kid retires the active one 24 hours later.
+model IntegrationStepUpKey {
+  id            String      @id @default(uuid()) @db.Uuid
+  integrationId String      @db.Uuid
+  integration   Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  kid           String      @db.VarChar(128)
+  jwk           Json
+  createdAt     DateTime
+  /// Null = active; else the key verifies until then.
+  retiredAt     DateTime?
+
+  @@unique([integrationId, kid])
+  @@map("integration_step_up_keys")
+}
+
+/// MUT-1738: spent step-up assertion ids (single use). Kept until the assertion expires; expired ones are dropped on
+/// the next claim for the same integration.
+model StepUpJti {
+  integrationId String   @db.Uuid
+  jti           String   @db.VarChar(128)
+  expiresAt     DateTime
+
+  @@id([integrationId, jti])
+  @@index([integrationId, expiresAt])
+  @@map("step_up_jtis")
 }
 
 /// Append-only. No update or delete path exists in the application layer

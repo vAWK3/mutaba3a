@@ -434,6 +434,31 @@ export interface IntegrationRepository {
   setDelegation(input: { id: string; enabled: boolean; by: string | null; at: Date; audit: AuditEventInput[] }): Promise<{ integration: IntegrationRecord; grantsRevoked: number } | null>;
 }
 
+// ---- MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids ------------------------------------
+
+/** A public EC P-256 key Malafat signs its step-up assertions with. Public only: never a `d`. */
+export interface StepUpKeyRecord {
+  id: string;
+  integrationId: string;
+  kid: string;
+  jwk: JsonObject;
+  createdAt: Date;
+  /** Null = the active key; else it verifies until then (24 h after the next key was registered). */
+  retiredAt: Date | null;
+}
+
+export interface StepUpRepository {
+  /**
+   * Registers `kid` for the integration, retiring every other active key at `retiresAt`, with `audit` in the same
+   * transaction. The same kid with the same key again is `unchanged`; the same kid with another key is `kid_taken`.
+   */
+  putKey(input: { integrationId: string; kid: string; jwk: JsonObject; at: Date; retiresAt: Date; audit: AuditEventInput[] }): Promise<{ kind: 'created' | 'unchanged'; key: StepUpKeyRecord } | { kind: 'kid_taken' }>;
+  /** The keys that still verify at `now`: the active one and those retired after `now`. */
+  usableKeys(integrationId: string, now: Date): Promise<StepUpKeyRecord[]>;
+  /** Spends an assertion id once; false when it was spent before (a replay). Drops the integration's expired ids. */
+  claimJti(input: { integrationId: string; jti: string; expiresAt: Date; now: Date }): Promise<boolean>;
+}
+
 // ---- MUT-594/595: Malafat seats (ADR-254 D2, D3, D4, D7) ------------------------------------------------------
 
 /** A person's role in Malafat, as its member sync and userinfo name it. */
@@ -3842,6 +3867,8 @@ export interface LedgerStore {
   /** MUT-235: one-time setup links. Operator-only below the routes; the two public setup routes run unguarded, like sign-in. */
   accountSetup: AccountSetupRepository;
   integrations: IntegrationRepository;
+  /** MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids. */
+  stepUp: StepUpRepository;
   /** MUT-594/595: Malafat seats. */
   externalIdentities: ExternalIdentityRepository;
   /** MUT-595: Sign in with Malafat round trips. */
