@@ -21,10 +21,10 @@ import type { Entitlement } from '../billing/entitlement.js';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { hasScope, isScope, type Scope } from './scopes.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
-import { accountantStoreGuard, principalStoreGuard, unguarded, type StoreGuard } from './store-guard.js';
+import { accountantStoreGuard, principalStoreGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
 import { withOwnerTeamAccessOne } from '../firm.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
-import { ACCOUNTANT_READ_POSTS, accountantMayRead, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
+import { ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
 
 /**
  * Two principals on /v1 (ADR-037 decisions 3–6):
@@ -66,6 +66,11 @@ export interface SessionAuth {
   firmRole?: FirmRole | null;
   /** MUT-559 (ADR-245): how the person reaches the profile: a membership, or an accountant grant (read-only). */
   access: 'member' | 'accountant';
+  /**
+   * MUT-1725 (ADR-512 d5): set only on accountant access when the grant can write and ACCOUNTANT_WRITE is on: the office
+   * the person writes for (its id, null for an office-of-one grant not yet keyed by an office) and its name. Absent = reads only.
+   */
+  writingFor?: { officeId: string | null; officeName: string | null };
 }
 
 /** What every organization-scoped route can read from the context. */
@@ -170,6 +175,8 @@ export type AppEnv = {
     accountantThreads: boolean;
     /** MUT-1547 (app-shell.ts, from ACCOUNTANT_OFFICE, ADR-512): client records and numbering ranges are keyed by the accountant's office. */
     accountantOffice: boolean;
+    /** MUT-1725 (app-shell.ts, from ACCOUNTANT_WRITE, ADR-512 d5): a writing grant records and amends in the client's books. */
+    accountantWrite: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */
@@ -352,16 +359,18 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   const gated = c.get('billingGate') === true;
   let grant: AccountantGrantRecord | null = null;
   let firmRole: FirmRole | null = null;
+  let officeWrite: OfficeWrite | null = null;
   if (endpoint && !options.organizationIndependent.has(endpoint)) {
     const selected = await selectProfile(c, identity, options);
     const { auth } = selected;
+    if (selected.grant) officeWrite = officeWriteOf(auth, selected.grant, identity.user.id);
     grant = selected.grant;
     c.set('auth', auth);
     profileWriter = auth.writerOfRecord;
     membershipRole = auth.membershipRole;
     firmRole = auth.firmRole ?? null;
     // MUT-559: an accountant's request is refused before the lapse gate, so a write is always 403, never 402.
-    if (grant) assertAccountantMayCall(c.req.method, endpoint, options.routeAccess().get(endpoint));
+    if (grant) assertAccountantMayCall(c.req.method, endpoint, options.routeAccess().get(endpoint), auth.writingFor ? auth.scopes : null);
     // MUT-565 (ADR-251): then the Accountant plan's door, still before any read of the client's records.
     if (grant) await assertClientReadable(options.store, options.accountantPlan, grant, identity.user.id, c.get('now')());
     if (gated) await gateSelectedProfile(c, auth, endpoint, options.store);
@@ -369,7 +378,7 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   } else if (endpoint && gated) {
     await gatePersonLevel(c, identity, endpoint, options.store);
   }
-  c.set('storeGuard', grant ? accountantStoreGuard() : principalStoreGuard('session', profileWriter, firmRole ? { role: firmRole, userId: identity.user.id } : null, membershipRole, identity.via != null));
+  c.set('storeGuard', grant ? accountantStoreGuard(officeWrite) : principalStoreGuard('session', profileWriter, firmRole ? { role: firmRole, userId: identity.user.id } : null, membershipRole, identity.via != null));
 }
 
 /**
@@ -420,9 +429,20 @@ function delegationEnded(): ApiError {
  * derived allowlist: a GET whose `requireScope` tags are all the accountant's, and at least one; an untagged GET (the
  * records export) is refused, and so are the few ACCOUNTANT_EXCLUDED_ROUTES. The third layer is the store guard (accountantStoreGuard).
  */
-function assertAccountantMayCall(method: string, endpoint: string, access: RouteAccess | undefined): void {
-  if (method !== 'GET' && method !== 'HEAD' && !ACCOUNTANT_READ_POSTS.has(endpoint)) throw accountantReadOnly();
+function assertAccountantMayCall(method: string, endpoint: string, access: RouteAccess | undefined, writeScopes: readonly Scope[] | null): void {
+  const reads = method === 'GET' || method === 'HEAD' || ACCOUNTANT_READ_POSTS.has(endpoint);
+  // MUT-1725 (ADR-512 d5): a writing office passes the same gate for a write whose every tag it holds (writability.ts).
+  if (!reads) {
+    if (writeScopes && accountantMayWrite(endpoint, access?.scopes ?? [], writeScopes)) return;
+    throw accountantReadOnly();
+  }
+  if (writeScopes && ACCOUNTANT_WRITE_ROUTES.has(endpoint)) return;
   if (!access || !accountantMayRead(endpoint, access.scopes)) throw accountantReadOnly();
+}
+
+/** MUT-1725: what the accountant store guard needs to let a writing office write, and to stamp what it wrote; null = reads only. */
+function officeWriteOf(auth: SessionAuth, grant: AccountantGrantRecord, userId: string): OfficeWrite | null {
+  return auth.writingFor ? { profileWriter: auth.writerOfRecord, clientId: grant.organizationId, officeId: auth.writingFor.officeId, userId, grantId: grant.id } : null;
 }
 
 /**
@@ -609,10 +629,32 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
   // MUT-374 D6: the reason tells a client the named profile itself is gone for this person (left, removed, never
   // theirs), not a record under it, so the phone re-reads /v1/me and drops it.
   if (!client) throw new ApiError('NOT_FOUND', 'Profile not found', { reason: 'PROFILE_NOT_FOUND' });
-  const { organization, grant } = client;
+  const { grant } = client;
+  // MUT-1725: the client owner's `team_access` too, so a writing office meets the same team gates (month close) as the owner.
+  const organization = await withOwnerTeamAccessOne(store, client.organization);
   const writerOfRecord = await profileWriterOf(store, organization.id);
-  const auth: SessionAuth = { kind: 'session', organization, user: identity.user, session: identity.session, via: null, scopes: accountantScopes(), writerOfRecord, membershipRole: null, access: 'accountant' };
+  // MUT-1725 (ADR-512 d5): a grant that can write, with ACCOUNTANT_WRITE on, adds the write scopes of the allowlisted areas.
+  const writing = c.get('accountantWrite') === true && grant.canWrite;
+  const writingFor = writing ? await officeNamed(store, grant.officeOrganizationId) : null;
+  const auth: SessionAuth = {
+    kind: 'session',
+    organization,
+    user: identity.user,
+    session: identity.session,
+    via: null,
+    scopes: accountantScopes(writing ? { profileWriter: writerOfRecord } : null),
+    writerOfRecord,
+    membershipRole: null,
+    access: 'accountant',
+    ...(writingFor ? { writingFor } : {}),
+  };
   return { auth, grant };
+}
+
+/** MUT-1725: the office a writing grant writes for, by id and name (one read; none for a grant not keyed by an office yet). */
+async function officeNamed(store: LedgerStore, officeId: string | null): Promise<{ officeId: string | null; officeName: string | null }> {
+  const office = officeId ? await store.organizations.getById(officeId) : null;
+  return { officeId: office?.id ?? null, officeName: office?.name ?? null };
 }
 
 /**

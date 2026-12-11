@@ -539,6 +539,11 @@ const envSchema = z.object({
    */
   ACCOUNTANT_OFFICE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1725 (ADR-512 d5, epic MUT-1368): an office whose grant can write records and amends in a client's books
+   * through the profile routes (an allowlist of areas). Off: an accountant only reads, exactly as before.
+   */
+  ACCOUNTANT_WRITE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1060 (epic MUT-1055, ADR-432): the books check (its report routes, `booksCheck` in /v1/me, `checks` on receipts).
    * Ships dark: only "true" turns it on. Off: every books-check route answers 404.
    */

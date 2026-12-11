@@ -6,6 +6,7 @@ import {
   accountantInviteUrl,
   clientBooksOf,
   clientOf,
+  withWriteLevel,
   grantAudit,
   grantStatusView,
   LEFT_LINE_DAYS,
@@ -49,6 +50,7 @@ import {
   ErrorEnvelopeSchema,
   InviteAccountantRequestSchema,
   ProfileIdParamSchema,
+  SetAccountantWriteRequestSchema,
 } from '../schemas.js';
 import { staleTerms, termsAcceptanceOf } from '../terms-acceptance.js';
 import { PERSON_OR_MALAFAT } from './security.js';
@@ -63,6 +65,7 @@ import { partnerLinkRefereesOf } from '../partners/view.js';
  *     POST   /v1/profiles/{profileId}/accountants             invite (mails the link)
  *     GET    /v1/profiles/{profileId}/accountants             pending, expired and active accountants
  *     DELETE /v1/profiles/{profileId}/accountants/{grantId}   revoke
+ *     PUT    /v1/profiles/{profileId}/accountants/{grantId}/write   the write switch (MUT-1725, ACCOUNTANT_WRITE)
  *   Accountant:
  *     POST   /v1/accountant-invites/check    public: what an invite is for (one 404 for unknown, used and revoked)
  *     POST   /v1/accountant-invites/accept   session: the invited address, or a colleague on its business domain (D4)
@@ -81,6 +84,7 @@ export const ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = n
   'POST /v1/profiles/:profileId/accountants',
   'GET /v1/profiles/:profileId/accountants',
   'DELETE /v1/profiles/:profileId/accountants/:grantId',
+  'PUT /v1/profiles/:profileId/accountants/:grantId/write',
   'POST /v1/accountant-invites/accept',
   'GET /v1/clients',
   'PATCH /v1/clients/:profileId',
@@ -170,7 +174,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
   const ownedBy = (user: UserRecord, profileId: string): Promise<Organization> => ownedProfileOf(store, user.id, profileId);
 
 
-  async function grantView(grant: AccountantGrantRecord, now: Date, officeOn = false) {
+  async function grantView(grant: AccountantGrantRecord, now: Date, officeOn = false, writeOn = false) {
     // An ACTIVE grant shows who really accepted (a colleague on the invited domain may have, D4); an invite, its address.
     const accountant = (grant.status === 'ACTIVE' || grant.status === 'LEFT') && grant.accountantUserId ? await store.users.getById(grant.accountantUserId) : null;
     // MUT-1548 (ADR-512 d4): the office that holds the access, by name; its staff are never named.
@@ -186,13 +190,14 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       lastViewedAt: grant.lastViewedAt?.toISOString() ?? null,
       ...(grant.status === 'LEFT' ? { leftAt: grant.revokedAt?.toISOString() ?? null } : {}),
       ...(office ? { office: { name: office.name } } : {}),
+      ...(writeOn ? { canWrite: grant.canWrite } : {}),
     };
   }
 
-  async function clientView(grant: AccountantGrantRecord) {
+  async function clientView(grant: AccountantGrantRecord, writeOn = false) {
     const client = await clientOf(store, grant);
     if (!client) throw inviteNotFound();
-    return client;
+    return withWriteLevel([client], writeOn)[0]!;
   }
 
   /** The public routes' guard (routes/invite-shared.ts): `nativeToo` for the check only, which changes nothing. */
@@ -274,12 +279,14 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
         at: now,
         expiresAt: new Date(now.getTime() + ACCOUNTANT_INVITE_TTL_MS),
         max: maxPerProfile,
+        // MUT-1725 (ADR-512 d5): the owner's write switch on the invite, on unless they turn it off.
+        canWrite: body.canWrite ?? true,
         auditFor: (grant) => [grantAudit(grant, 'accountant.invited', user.id, requestId)],
       });
       if (result.kind === 'already_invited') throw new ApiError('CONFLICT', 'This address is already invited to this profile', { reason: 'ALREADY_INVITED' });
       if (result.kind === 'limit') throw new ApiError('CONFLICT', `This profile already has ${result.count} accountants or invites, the most it can`, { reason: 'ACCOUNTANT_LIMIT', limit: maxPerProfile });
       await sendInvite(c, result.grant, token, user, organization);
-      return c.json(await grantView(result.grant, now), 201);
+      return c.json(await grantView(result.grant, now, false, c.get('accountantWrite')), 201);
     },
   );
 
@@ -305,7 +312,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const grants = await store.accountantGrants.listByOrganization(organization.id);
       // MUT-612: an accountant who left stays on the list for 30 days as a quiet line, never counted against the limit
       const left = await store.accountantGrants.listLeft(organization.id, new Date(now.getTime() - LEFT_LINE_DAYS * 86_400_000));
-      return c.json({ items: await Promise.all([...grants, ...left].map((g) => grantView(g, now, c.get('accountantOffice')))), limit: maxPerProfile }, 200);
+      return c.json({ items: await Promise.all([...grants, ...left].map((g) => grantView(g, now, c.get('accountantOffice'), c.get('accountantWrite')))), limit: maxPerProfile }, 200);
     },
   );
 
@@ -332,6 +339,36 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const revoked = await store.accountantGrants.revoke({ organizationId: organization.id, grantId, at: c.get('now')(), auditFor: (grant) => [grantAudit(grant, 'accountant.revoked', user.id, requestId)] });
       if (!revoked) throw new ApiError('NOT_FOUND', 'Accountant not found');
       return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/profiles/{profileId}/accountants/{grantId}/write',
+      tags: ['Profiles'],
+      summary: 'Let an accountant record and amend in this profile, or only read',
+      description:
+        'MUT-1725 (ADR-512 d5). On: the accountant’s office records and amends this profile’s expenses, receipts, income, owed and customers; never issuing, Sharing, members, billing or settings. Off: they only read. A pending invite keeps the switch for when it is accepted. Audited accountant.write_on / accountant.write_off. 404 while ACCOUNTANT_WRITE is off. Since 1.388.0-mut1725.',
+      security: PERSON_OR_MALAFAT,
+      request: { params: AccountantGrantParamSchema, body: jsonBody(SetAccountantWriteRequestSchema) },
+      responses: {
+        200: { description: 'The accountant, as listed', content: { 'application/json': { schema: AccountantGrantSchema } } },
+        403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER'),
+        404: errorResponse('No such profile, no pending or active grant with that id on it, or ACCOUNTANT_WRITE is off'),
+      },
+    }),
+    async (c) => {
+      if (!c.get('accountantWrite')) throw new ApiError('NOT_FOUND', 'Not found');
+      const { user } = c.get('identity');
+      const { profileId, grantId } = c.req.valid('param');
+      const { canWrite } = c.req.valid('json');
+      const organization = await ownedBy(user, profileId);
+      const now = c.get('now')();
+      const requestId = c.get('requestId');
+      const grant = await store.accountantGrants.setCanWrite({ organizationId: organization.id, grantId, canWrite, at: now, auditFor: (g) => [grantAudit(g, canWrite ? 'accountant.write_on' : 'accountant.write_off', user.id, requestId)] });
+      if (!grant) throw new ApiError('NOT_FOUND', 'Accountant not found');
+      return c.json(await grantView(grant, now, c.get('accountantOffice'), true), 200);
     },
   );
 
@@ -418,7 +455,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
         throw accountantPlanRequired({ freeLimit: planConfig.freeClients, active: accepted.active, inviteExpiresAt: grant.inviteExpiresAt.toISOString() });
       }
       await notifyOwnersAccepted({ store, mailer, logger, pepper: settings.pepper, portalOrigin: setupLinkOrigin(settings.portalOrigin, c.req.url) }, accepted.grant, user);
-      return c.json(await clientView(accepted.grant), 200);
+      return c.json(await clientView(accepted.grant, c.get('accountantWrite')), 200);
     },
   );
 
@@ -474,7 +511,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       if (result.kind === 'account_exists') throw accountExists();
       if (result.kind === 'unusable') throw inviteNotFound();
       await notifyOwnersAccepted({ store, mailer, logger, pepper: settings.pepper, portalOrigin: setupLinkOrigin(settings.portalOrigin, c.req.url) }, result.grant, result.user);
-      return c.json({ email: result.user.email, status: 'ACTIVE' as const, client: await clientView(result.grant) }, 201);
+      return c.json({ email: result.user.email, status: 'ACTIVE' as const, client: await clientView(result.grant, c.get('accountantWrite')) }, 201);
     },
   );
 
@@ -501,7 +538,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       if (idNumber !== undefined && (!c.get('clientIdentity') || !options.clientIdentityVault)) throw new ApiError('NOT_FOUND', 'Not found');
       const plan = await planOf(userId, now);
       const viaLink = (owners: readonly string[]) => partnerLinkRefereesOf(store, partnerConfig, userId, owners);
-      const rows = (await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now, viaLink, c.get('clientIdentity'), c.get('accountantOffice'))).rows;
+      const rows = withWriteLevel((await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now, viaLink, c.get('clientIdentity'), c.get('accountantOffice'))).rows, c.get('accountantWrite'));
       if (idNumber === undefined) return c.json({ items: rows }, 200);
       return c.json({ items: await rowsWithId(userId, idNumber, rows, now, c) }, 200);
     },

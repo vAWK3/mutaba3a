@@ -1,3 +1,4 @@
+import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { actorOf, keyAuth, lazyPostingOf, requireScope, type AppEnv } from '../auth/middleware.js';
 import { todayFor, validationError } from '../agreements/compose.js';
@@ -149,8 +150,10 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         { ...(q.status ? { status: q.status } : {}), ...(q.externalId ? { provider: q.provider, externalId: q.externalId } : {}) },
         toPageRequest(q),
       );
-      const refs = await referencesByEntity(store, organization.id, 'CUSTOMER', page.items.map((i) => i.id));
-      return c.json({ items: page.items.map((i) => serializeCustomer(i, refs.get(i.id))), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
+      const ids = page.items.map((i) => i.id);
+      // MUT-1725: "Added by ‹office›" on the customers an accountant's office made or changed.
+      const [refs, writers] = await Promise.all([referencesByEntity(store, organization.id, 'CUSTOMER', ids), officeWritersOf(store, organization.id, 'customer', ids)]);
+      return c.json({ items: page.items.map((i) => ({ ...serializeCustomer(i, refs.get(i.id)), ...officeWriterField(writers, i.id) })), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
     },
   );
 
@@ -168,8 +171,8 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { organization } = c.get('auth');
       const customer = await mustGet(store, organization.id, c.req.valid('param').customerId);
-      const refs = await referencesByEntity(store, organization.id, 'CUSTOMER', [customer.id]);
-      return c.json(serializeCustomer(customer, refs.get(customer.id)), 200);
+      const [refs, writers] = await Promise.all([referencesByEntity(store, organization.id, 'CUSTOMER', [customer.id]), officeWritersOf(store, organization.id, 'customer', [customer.id])]);
+      return c.json({ ...serializeCustomer(customer, refs.get(customer.id)), ...officeWriterField(writers, customer.id) }, 200);
     },
   );
 

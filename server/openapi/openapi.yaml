@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.393.0-mut713
+  version: 1.388.0-mut1725
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -973,6 +973,8 @@ components:
           nullable: true
           format: date-time
         needsPlan:
+          type: boolean
+        canWrite:
           type: boolean
       required:
         - profileId
@@ -2643,6 +2645,8 @@ components:
               type: string
           required:
             - name
+        canWrite:
+          type: boolean
       required:
         - id
         - email
@@ -2661,6 +2665,8 @@ components:
           format: email
         locale:
           $ref: "#/components/schemas/UserLocale"
+        canWrite:
+          type: boolean
       required:
         - email
     AccountantGrantList:
@@ -2676,6 +2682,14 @@ components:
       required:
         - items
         - limit
+    SetAccountantWriteRequest:
+      type: object
+      properties:
+        canWrite:
+          type: boolean
+      required:
+        - canWrite
+      additionalProperties: false
     AccountantInviteCheck:
       type: object
       properties:
@@ -9427,6 +9441,8 @@ components:
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+        createdBy:
+          $ref: "#/components/schemas/OfficeWriter"
       required:
         - id
         - occurredOn
@@ -9509,6 +9525,19 @@ components:
         - BOUNCED
         - ISSUED
         - RETURNED
+    OfficeWriter:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - office
+        name:
+          type: string
+          nullable: true
+      required:
+        - kind
+        - name
     FileAsExpenseRequest:
       type: object
       properties:
@@ -9799,6 +9828,8 @@ components:
             createdAt:
               type: string
               format: date-time
+            createdBy:
+              $ref: "#/components/schemas/OfficeWriter"
             createdByUserId:
               type: string
               nullable: true
@@ -9833,6 +9864,8 @@ components:
             createdAt:
               type: string
               format: date-time
+            createdBy:
+              $ref: "#/components/schemas/OfficeWriter"
             createdByUserId:
               type: string
               nullable: true
@@ -9881,6 +9914,8 @@ components:
             createdAt:
               type: string
               format: date-time
+            createdBy:
+              $ref: "#/components/schemas/OfficeWriter"
             createdByUserId:
               type: string
               nullable: true
@@ -9905,6 +9940,8 @@ components:
             createdAt:
               type: string
               format: date-time
+            createdBy:
+              $ref: "#/components/schemas/OfficeWriter"
             createdByUserId:
               type: string
               nullable: true
@@ -10922,6 +10959,8 @@ components:
         updatedAt:
           type: string
           format: date-time
+        createdBy:
+          $ref: "#/components/schemas/OfficeWriter"
       required:
         - id
         - name
@@ -37183,6 +37222,54 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such profile, or no pending or active grant with that id on it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/accountants/{grantId}/write:
+    put:
+      tags:
+        - Profiles
+      summary: Let an accountant record and amend in this profile, or only read
+      description: "MUT-1725 (ADR-512 d5). On: the accountant’s office records and amends this profile’s expenses, receipts, income, owed and customers; never issuing, Sharing, members, billing or settings. Off: they only read. A pending invite keeps the switch for when it is accepted. Audited accountant.write_on / accountant.write_off. 404 while ACCOUNTANT_WRITE is off. Since 1.388.0-mut1725."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: grantId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetAccountantWriteRequest"
+      responses:
+        "200":
+          description: The accountant, as listed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantGrant"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile, no pending or active grant with that id on it, or ACCOUNTANT_WRITE is off
           content:
             application/json:
               schema:

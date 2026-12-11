@@ -6362,3 +6362,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 ## MUT-727 Portal: issuing on a Malafat firm
 - Unit: `data/__tests__/malafatFirm.test.ts` (who asks, https-only links, first fix), `invoicingWorthAsking.test.ts` (Partner and Bookkeeper ask, Submitter never, `issuingEligible`), `components/__tests__/setupHint.test.ts` (Malafat hint names the first missing item).
 - Release-QA: `portal.invoicing-malafat.{setup-fix,issue-free-standing,drawer-missing,bookkeeper-missing,submitter-none}` (FakeApi `malafatIssuing`).
+
+## MUT-1725 — the office writes in its clients' books (2026-12-11)
+- `server/src/__tests__/routes-accountant-write.test.ts` (10): record and amend an expense with createdBy on detail, list and the entries feed; owner entries carry none; a writing grant sees an expense without a receipt; income received and owed and a customer, each Added by the office; audit `accountant.recorded|amended|deleted` with area and officeId; month close and reopen by the office, the closed month refusing; issuing, conversions and move refused ACCOUNTANT_READ_ONLY; the write switch (default on, invite read-only, owner-only, read-only restores the narrow, desk row); flag off = read-only, no `canWrite`, switch route 404.
+- Updated: route-security (new owner route, delegated by its path's profile), store-guard (`officeEntries` classified; `note` operator-only), client-rows (`canWrite`), analytics-taxonomy (2.109.0 + 2.111.0 pins, funnel events).
+- Not covered: Prisma `office_entries` contract test against Postgres (CI test:db), createdBy on payments/receivables detail.

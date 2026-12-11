@@ -27,6 +27,7 @@ function grant(organizationId: string, over: Partial<AccountantGrantRecord> = {}
     dismissedAt: null,
     lastViewedAt: null,
     contactPhone: null,
+    canWrite: true,
     createdAt: at(1),
     ...over,
   };
@@ -45,7 +46,7 @@ describe('clientRows (MUT-575)', () => {
   it('an ACTIVE grant is an active row with the profile, owner and type', () => {
     const rows = clientRows([grant(A)], new Map([profile(A, 'Sader Studio', null, 'PERSONAL')]));
     expect(rows).toEqual([
-      { profileId: A, name: 'Sader Studio', ownerName: 'Owner of Sader Studio', profileType: 'personal', sharedSince: at(1).toISOString(), status: 'active', endedReason: null, endedAt: null, needsPlan: false },
+      { profileId: A, name: 'Sader Studio', ownerName: 'Owner of Sader Studio', profileType: 'personal', sharedSince: at(1).toISOString(), status: 'active', endedReason: null, endedAt: null, needsPlan: false, canWrite: true },
     ]);
   });
 

@@ -1,3 +1,5 @@
+import { MemoryOfficeEntries } from './memory-office-entries.js';
+import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import { MOMENT_EVENT_KINDS } from '../moments/budget.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, watermarkAfterReopen } from '../close/period.js';
 import { RECEIPT_AI_OFF, type ReceiptAiState } from '../receipts/ai/consent.js';
@@ -1346,7 +1348,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if ([...this.accountantGrantMap.values()].some((g) => g.tokenDigest === input.tokenDigest)) throw new UniqueViolation('accountant_grants.tokenDigest');
       const grant: AccountantGrantRecord = {
         id: randomUUID(), organizationId: input.organizationId, inviteEmail: input.inviteEmail, locale: input.locale, invitedByUserId: input.invitedByUserId,
-        accountantUserId: null, officeOrganizationId: null, status: 'PENDING', tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, acceptedAt: null, revokedAt: null, dismissedAt: null, lastViewedAt: null, contactPhone: null, createdAt: input.at,
+        accountantUserId: null, officeOrganizationId: null, status: 'PENDING', tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, acceptedAt: null, revokedAt: null, dismissedAt: null, lastViewedAt: null, contactPhone: null, canWrite: input.canWrite ?? true, createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
       this.pushEvents(input.auditFor({ ...grant }), input.at);
@@ -1380,6 +1382,15 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((g) => g.accountantUserId === accountantUserId && (g.status === 'ACTIVE' || (g.status === 'REVOKED' && g.dismissedAt === null)))
         .sort((a, b) => (a.acceptedAt?.getTime() ?? 0) - (b.acceptedAt?.getTime() ?? 0) || a.id.localeCompare(b.id))
         .map((g) => ({ ...g })),
+    setCanWrite: async ({ organizationId, grantId, canWrite, at, auditFor }) => {
+      const grant = this.accountantGrantMap.get(grantId);
+      if (!grant || grant.organizationId !== organizationId || (grant.status !== 'PENDING' && grant.status !== 'ACTIVE')) return null;
+      if (grant.canWrite !== canWrite) {
+        grant.canWrite = canWrite;
+        this.pushEvents(auditFor({ ...grant }), at);
+      }
+      return { ...grant };
+    },
     setContactPhone: async (accountantUserId, organizationId, phone) => {
       const grant = [...this.accountantGrantMap.values()].find((g) => g.organizationId === organizationId && g.accountantUserId === accountantUserId && g.status === 'ACTIVE');
       if (!grant) return false;
@@ -2050,6 +2061,7 @@ export class MemoryLedgerStore implements LedgerStore {
         dismissedAt: null,
         lastViewedAt: null,
         contactPhone: null,
+        canWrite: true,
         createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
@@ -7484,6 +7496,12 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   });
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
+  private readonly officeEntryRows = new MemoryOfficeEntries();
+  /** MUT-1725: the repository's own members only, as every guarded repository lists them (store-guard STORE_ACCESS). */
+  readonly officeEntries: OfficeEntryRepository = {
+    note: (input) => this.officeEntryRows.note(input),
+    listFor: (organizationId, entityType, entityIds) => this.officeEntryRows.listFor(organizationId, entityType, entityIds),
+  };
   readonly clientRecords: MemoryClientRecords = new MemoryClientRecords({ person: (userId) => this.people.has(userId), profile: (organizationId) => this.orgs.has(organizationId) });
   /** MUT-1224 (ADR-441): the moments ledger and switches. */
   readonly moments = new MemoryMoments();
@@ -7988,6 +8006,7 @@ export class MemoryLedgerStore implements LedgerStore {
       this.accountantMessageTemplates.forget(userId);
       // MUT-1407: their client records and numbering ranges.
       this.clientRecords.forgetPerson(userId);
+      this.officeEntryRows.forgetPerson(userId);
       // MUT-981: their sends and mutes, the messages they received or that went to a deleted profile; their name leaves the rest.
       this.accountantMessages.forget(userId, deleted);
       // MUT-992: who added an employee or set an item, on profiles that survive (plain ids, R14).

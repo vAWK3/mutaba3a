@@ -60,6 +60,8 @@ export interface ApiShellDependencies {
   accountantThreads?: boolean;
   /** MUT-1547 (ACCOUNTANT_OFFICE, ADR-512): an accountant's client records and ranges are read by their office. Absent = off. */
   accountantOffice?: boolean;
+  /** MUT-1725 (ACCOUNTANT_WRITE, ADR-512 d5): a writing grant records and amends in the client's books. Absent = off. */
+  accountantWrite?: boolean;
   /** MUT-565 (ACCOUNTANT_PLAN): the client-books cap. Absent = off, no cap. */
   accountantPlan?: AccountantPlanConfig;
   /** MUT-710 (D10, TWO_FACTOR_ISSUING_GATE_ENABLED): whether issuing needs two-step sign-in. Absent = off. */
@@ -131,6 +133,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('payroll', deps.payroll ?? false);
     c.set('clientIdentity', deps.clientIdentity ?? false);
     c.set('accountantOffice', deps.accountantOffice ?? false);
+    c.set('accountantWrite', deps.accountantWrite ?? false);
     c.set('booksCheck', deps.booksCheck ?? false);
     c.set('moments', deps.moments ?? false);
     c.set('invoiceInbox', deps.invoiceInbox ?? 'off');

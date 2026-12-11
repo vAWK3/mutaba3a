@@ -392,6 +392,28 @@
         "role": { "type": "enum", "values": ["owner", "bookkeeper", "submitter"], "description": "The role they joined with, in lower case." }
       }
     },
+    "accountant_entry_recorded": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1725 (contract 2.111.0, ADR-512 d5): the office recorded an entry in a client's books, when the server confirms it. No ids or amounts.",
+      "properties": {
+        "area": { "type": "enum", "values": ["expenses", "receipts", "income", "owed", "customers"], "description": "Which part of the client's books." }
+      }
+    },
+    "accountant_entry_amended": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1725 (contract 2.111.0): the office changed or deleted an entry in a client's books, when the server confirms it. No ids or amounts.",
+      "properties": {
+        "area": { "type": "enum", "values": ["expenses", "receipts", "income", "owed", "customers"], "description": "Which part of the client's books." },
+        "deleted": { "type": "boolean", "description": "true when the entry was deleted." }
+      }
+    },
+    "accountant_write_switched": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1725 (contract 2.111.0): a profile owner let their accountant write in the books or made it read-only again, when the server confirms it. No ids.",
+      "properties": {
+        "on": { "type": "boolean", "description": "true when the accountant may now write." }
+      }
+    },
     "client_search_used": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1408 (epic MUT-1400, contract 2.59.0): an accountant's search on the client books desk or in the send flow's Who step found a client; counted once per settled search. Never the query, a name or a number. MUT-1438 (contract 2.82.0): the phone sends it too; place is desk.",

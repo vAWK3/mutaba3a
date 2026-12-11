@@ -289,6 +289,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/profiles/{profileId}/accountants',
   'GET /v1/profiles/{profileId}/accountants',
   'DELETE /v1/profiles/{profileId}/accountants/{grantId}',
+  // MUT-1725: the owner lets the accountant write, or makes it read-only again.
+  'PUT /v1/profiles/{profileId}/accountants/{grantId}/write',
   'POST /v1/accountant-invites/accept',
   // MUT-575: the accountant's client books.
   'GET /v1/clients',

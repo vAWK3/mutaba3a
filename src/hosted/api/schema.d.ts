@@ -3993,6 +3993,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profileId}/accountants/{grantId}/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Let an accountant record and amend in this profile, or only read
+         * @description MUT-1725 (ADR-512 d5). On: the accountant’s office records and amends this profile’s expenses, receipts, income, owed and customers; never issuing, Sharing, members, billing or settings. Off: they only read. A pending invite keeps the switch for when it is accepted. Audited accountant.write_on / accountant.write_off. 404 while ACCOUNTANT_WRITE is off. Since 1.388.0-mut1725.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    grantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetAccountantWriteRequest"];
+                };
+            };
+            responses: {
+                /** @description The accountant, as listed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantGrant"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such profile, no pending or active grant with that id on it, or ACCOUNTANT_WRITE is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accountant-invites/check": {
         parameters: {
             query?: never;
@@ -56130,6 +56194,7 @@ export interface components {
             /** Format: date-time */
             endedAt: string | null;
             needsPlan: boolean;
+            canWrite?: boolean;
         };
         HandoverOffer: {
             /** Format: uuid */
@@ -56761,16 +56826,21 @@ export interface components {
             office?: {
                 name: string;
             };
+            canWrite?: boolean;
         };
         InviteAccountantRequest: {
             /** Format: email */
             email: string;
             locale?: components["schemas"]["UserLocale"];
+            canWrite?: boolean;
         };
         AccountantGrantList: {
             items: components["schemas"]["AccountantGrant"][];
             /** @description The most pending and active accountants one profile may have (409 ACCOUNTANT_LIMIT past it) */
             limit: number;
+        };
+        SetAccountantWriteRequest: {
+            canWrite: boolean;
         };
         AccountantInviteCheck: {
             profileName: string;
@@ -59396,6 +59466,7 @@ export interface components {
                 /** Format: date-time */
                 createdAt: string;
             } | null;
+            createdBy?: components["schemas"]["OfficeWriter"];
         };
         /** @description MUT-302: net, VAT and gross (= amount) at the frozen rate; null = no VAT recorded, never a guessed split. Since 1.92.0-mut302. */
         ExpenseVat: {
@@ -59422,6 +59493,11 @@ export interface components {
         ChequeDirection: "RECEIVED" | "ISSUED";
         /** @enum {string} */
         ChequeState: "IN_HAND" | "DEPOSITED" | "CLEARED" | "BOUNCED" | "ISSUED" | "RETURNED";
+        OfficeWriter: {
+            /** @enum {string} */
+            kind: "office";
+            name: string | null;
+        };
         FileAsExpenseRequest: {
             /** Format: uuid */
             categoryId?: string;
@@ -59552,6 +59628,7 @@ export interface components {
             profileId: string;
             /** Format: date-time */
             createdAt: string;
+            createdBy?: components["schemas"]["OfficeWriter"];
             /**
              * Format: uuid
              * @description Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
@@ -59568,6 +59645,7 @@ export interface components {
             profileId: string;
             /** Format: date-time */
             createdAt: string;
+            createdBy?: components["schemas"]["OfficeWriter"];
             /** Format: uuid */
             createdByUserId: string | null;
             /** @enum {string} */
@@ -59586,6 +59664,7 @@ export interface components {
             profileId: string;
             /** Format: date-time */
             createdAt: string;
+            createdBy?: components["schemas"]["OfficeWriter"];
             /** Format: uuid */
             createdByUserId: string | null;
             income: components["schemas"]["IncomeResponse"];
@@ -59596,6 +59675,7 @@ export interface components {
             profileId: string;
             /** Format: date-time */
             createdAt: string;
+            createdBy?: components["schemas"]["OfficeWriter"];
             /**
              * Format: uuid
              * @description Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
@@ -60004,6 +60084,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            createdBy?: components["schemas"]["OfficeWriter"];
         };
         /**
          * @description TAX_INVOICE_FIRST: a tax invoice when owed, then a receipt per payment. PAYMENT_REQUEST_FIRST: a payment request when owed, then an invoice-receipt per payment. ON_PAYMENT: an invoice-receipt per payment. NO_DOCUMENT: nothing is due (the income still counts, as Not for invoice).
