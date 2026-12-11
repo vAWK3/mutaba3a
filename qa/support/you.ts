@@ -9,8 +9,8 @@ import type { Step } from './qa';
  */
 
 /** MUT-1577 (ADR-49x): the You tabs are Settings groups. `app` is the list itself (Language sits there). */
-export type YouPart = 'account' | 'plan' | 'notifications' | 'app' | 'help';
-const PART_GROUP: Record<YouPart, string | null> = { account: 'security', plan: 'plan', notifications: 'notifications', app: null, help: 'help' };
+export type YouPart = 'account' | 'plan' | 'notifications' | 'privacy' | 'app' | 'help';
+const PART_GROUP: Record<YouPart, string | null> = { account: 'security', plan: 'plan', notifications: 'notifications', privacy: 'privacy', app: null, help: 'help' };
 
 /** MUT-1389, MUT-1658: the profile chip's sheet (switch profile, a gear on each other profile, the open profile's settings, New profile). Already open: left open. */
 export async function openProfileSheet(page: Page): Promise<void> {

@@ -296,7 +296,8 @@ test('Download my records, clear the site\'s data, restore the file, and every r
   });
 
   await step('Open Your data and download my records', async () => {
-    await openYou(page, 'account');
+    // MUT-1577: Your data is in Privacy & data; signed out there is no Sign-in & security group
+    await openYou(page, 'privacy');
     await youRow(page, 'Your data').click();
     const downloading = page.waitForEvent('download');
     await page.getByRole('dialog').getByRole('button', { name: 'Download my records' }).click();
@@ -317,7 +318,8 @@ test('Download my records, clear the site\'s data, restore the file, and every r
   });
 
   await step('Restore the downloaded file and replace: the payment is back', async () => {
-    await openYou(page, 'account');
+    // MUT-1577: Your data is in Privacy & data; signed out there is no Sign-in & security group
+    await openYou(page, 'privacy');
     await youRow(page, 'Your data').click();
     await page.getByTestId('your-data-file').setInputFiles(file);
     const confirm = page.getByRole('alertdialog');
@@ -521,7 +523,8 @@ test('Restore an older backup without receipt files: the confirm says which rece
   });
 
   await step('Keep only records.json from the download, as an older .json backup holds no receipt files', async () => {
-    await openYou(page, 'account');
+    // MUT-1577: Your data is in Privacy & data; signed out there is no Sign-in & security group
+    await openYou(page, 'privacy');
     await youRow(page, 'Your data').click();
     const downloading = page.waitForEvent('download');
     await page.getByRole('dialog').getByRole('button', { name: 'Download my records' }).click();
@@ -533,7 +536,8 @@ test('Restore an older backup without receipt files: the confirm says which rece
   await step('Clear this site\'s data and restore that .json', async () => {
     await clearSiteData(page);
     await page.goto('/');
-    await openYou(page, 'account');
+    // MUT-1577: Your data is in Privacy & data; signed out there is no Sign-in & security group
+    await openYou(page, 'privacy');
     await youRow(page, 'Your data').click();
     await page.getByTestId('your-data-file').setInputFiles(file);
   });
