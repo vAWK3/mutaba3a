@@ -52,3 +52,12 @@ Money going out, so use the outgoing direction the set already uses for expenses
 ## Motion
 
 None new. The guide drawer uses the existing entrance motion; give each step a still.
+
+## Correction after the first delivery (2026-12-11)
+
+The first delivery (35 files) was refused by `npm run illustrations:generate` and does not match the set. Redraw in the existing
+guide-scan / guide-record / guide-owed style and file format:
+
+- Plain SVG attributes only: no `<style>`, classes, `<title>`, `role`, or `prefers-color-scheme` block. Dark mode comes from theme tokens.
+- Three colours only: `#F4F2FB` (field), `#795DBA` (ink), `#E89960` (nuqta). Rounded 3 px strokes.
+- Same scene list, sizes (hero 120 x 96, steps 160 x 160) and `-rtl` twins as above; `guide-web-1` stays direction-neutral.
