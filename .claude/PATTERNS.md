@@ -3145,3 +3145,6 @@ When a person chooses how a printed document looks, draw the server's own PDF fo
 
 ## Visual baselines for PDFs (MUT-1616)
 A look that must not drift is rendered to PNG with pdfjs-dist and @napi-rs/canvas and compared with a committed baseline (`visual-diff.ts`, 24 per channel, 0.1% of pixels). Change a baseline only with `UPDATE_VISUAL=1` and look at the PNG in the diff before committing. No pixelmatch.
+
+## Retry a read once on a closed connection (MUTABA3A-API-4)
+The server's Prisma client is wrapped by `withReadRetry` (`repositories/prisma-read-retry.ts`, a `$extends` query extension): a read (`READ_OPERATIONS`) that fails with P1017 is asked again once after 50 ms; a write never is, because it may have committed. New read operations belong in `READ_OPERATIONS`; do not add a per-call retry. Sentry reports a Prisma request error as `<code>: <reason>` and fingerprints it by code (`prismaRequestFailure` in `observability/sentry-node.ts`).

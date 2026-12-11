@@ -1,4 +1,5 @@
 import { addBreadcrumb } from '@sentry/node-core/light';
+import { Prisma } from '@prisma/client';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NOOP_REPORTER, runScript, SHUTDOWN_FLUSH_TIMEOUT_MS, shutdownAndFlush, type ErrorReporter } from '../observability/reporter.js';
@@ -51,6 +52,47 @@ describe('createSentryReporter (MUT-148)', () => {
       environment: 'production',
       tags: { surface: 'api', request_id: 'req_91c2', route: '/v1/income/:id' },
       exception: { values: [{ type: 'Error', value: 'insert failed' }] },
+    });
+  });
+
+  describe('a Prisma error (MUTABA3A-API-4: Sentry showed an empty message and no code)', () => {
+    const prismaError = (code: string, message: string) => new Prisma.PrismaClientKnownRequestError(message, { code, clientVersion: '6.19.3' });
+
+    it('carries its code and reason in the message, though Prisma starts its message with a blank line', async () => {
+      const sink = capturing();
+      const reporter = reporterWith(sink.transport);
+      reporter.captureException(prismaError('P1017', '\nInvalid `prisma.session.findUnique()` invocation:\n\n\nServer has closed the connection.'));
+      await reporter.flush(1000);
+      const exception = sink.events[0]?.exception.values[0];
+      expect(exception.type).toBe('PrismaClientKnownRequestError');
+      expect(exception.value).toBe('P1017: Server has closed the connection.');
+    });
+
+    it('groups by code, so a dropped connection never joins an unrelated Prisma failure', async () => {
+      const sink = capturing();
+      const reporter = reporterWith(sink.transport);
+      reporter.captureException(prismaError('P1017', 'Server has closed the connection.'));
+      reporter.captureException(prismaError('P2002', 'Unique constraint failed on the fields: (`email`)'));
+      await reporter.flush(1000);
+      // The SDK finishes events asynchronously, so they can reach the transport in either order (MUT-1254).
+      expect(sink.events.map((e) => (e.fingerprint as string[]).join('|')).sort()).toEqual(['PrismaClientKnownRequestError|P1017', 'PrismaClientKnownRequestError|P2002']);
+    });
+
+    it('keeps the original stack frames', async () => {
+      const sink = capturing();
+      const reporter = reporterWith(sink.transport);
+      reporter.captureException(prismaError('P1017', 'Server has closed the connection.'));
+      await reporter.flush(1000);
+      expect(sink.events[0]?.exception.values[0].stacktrace.frames.length).toBeGreaterThan(0);
+    });
+
+    it('leaves an error that is not a Prisma request error as it was', async () => {
+      const sink = capturing();
+      const reporter = reporterWith(sink.transport);
+      reporter.captureException(new Error('insert failed'));
+      await reporter.flush(1000);
+      expect(sink.events[0]?.exception.values[0].value).toBe('insert failed');
+      expect(sink.events[0]?.fingerprint).toBeUndefined();
     });
   });
 

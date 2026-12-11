@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Reads retry once on a closed database connection; Sentry shows Prisma's code (MUTABA3A-API-4)
+- Why: on 2026-12-09 11:04 UTC Postgres closed an idle pooled connection and four requests in five seconds failed with Prisma P1017 ("Server has closed the connection") during the session lookup, then it recovered by itself. Cloud SQL had no restart or maintenance. Sentry showed an empty message and no code: Prisma's message starts with a blank line and the scrubber keeps only an exception's first line.
+- `PrismaLedgerStore.connect` wraps the client in `withReadRetry` (`server/src/repositories/prisma-read-retry.ts`): a Prisma query extension that retries a read (`find*`, `count`, `aggregate`, `groupBy`) once after 50 ms when it fails with P1017. Writes are never retried (the server may have committed before the connection closed). Any other error, and a second P1017, surface as before.
+- `sentry-node.ts`: a `PrismaClientKnownRequestError` is reported as `<code>: <last line of the message>` (a real `Error` copy with the original type and stack) and fingerprinted by `[type, code]`, so P1017 never groups with P2002. The scrub contract (`sentry-rules.json`, 1.6.0) is unchanged: no new tag.
+- Tests: `prisma-read-retry.test.ts` (new), four cases in `sentry-reporter.test.ts`; server `tsc`, eslint and the three affected suites clean. Not run against a real Postgres (`test:db`); the retry is unit-tested with stubbed queries.
+- Not done: a read inside an interactive transaction is retried too, and fails again because its transaction died with the connection (the error still surfaces). Source maps for the API release are not uploaded to Sentry (separate).
+
 ## 2026-12-11 — Arabic pass on the four new guides (MUT-672 follow-up)
 - `arabic-copy-pass` on `attach-a-receipt-on-the-portal`, `use-mtb3a-on-the-web`, `add-a-client-and-read-a-statement`, `record-and-pay-a-bill` (checker clean after the edits; every quoted label matches `ar.json`). Changed: «تحميل» everywhere for download (the portal's word, was نزّل/تنزيل); `فُوتِر عليه` → `فوترته له` (active verb, the product's own root); «تفضّل» as a question opener → «هل تفضّل»; «تسجيل دخل» → «تسجيل الدخل»; decorative tashkeel dropped. No phone guide changed, so the bundle and pins stay.
 - Not done: second pass from another model family (no `codex`), native review. Bills title renamed in all three languages (it said you pay the bill in MTB3A; the app records payments): «سجّل فاتورة مورّد ودفعاتها» / "Record a bill and its payments" / «רישום חשבונית ספק והתשלומים שלה». The guide id stays.
