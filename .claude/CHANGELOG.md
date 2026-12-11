@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — The statements archive in the portal: table and grid, thumbnails, preview drawer, Open file, Delete (MUT-1496, epic MUT-1493; ADR-510)
+- Spent › Statements lists every statement as a table (Issued · Period · Account · Total) or a grid of first-page cards, one choice per device. No Status column: a small mark shows only for a statement that is reading, failed or has rows to review; a confirmed one shows none. Each row or card has Open file (signed link, new tab) and Delete (in-place confirm; the entries made from it stay). A small thumbnail (lazy, `GET …/thumbnail`, plain tile when none) opens a preview drawer with the facts, Open statement, Open file and Delete.
+- Basel picked A + C on 2026-12-11 (wireframes `.claude/designs/mut-1496-statements-archive/`). The preview is drawer state, not a `?preview=` key (the page does not need a link to it). The toggle shows words until Claude Design delivers `table`; the "rows to review" mark has text only until `needs-review` is delivered (brief `MUT-1496-statements-table-grid`).
+- Contract 2.104.0 (renumbered from 2.103.0 onto the guides contract): `statement_view_changed {view}`, `statement_file_opened {place}`, `statement_preview_opened`, `statement_deleted {source}` (portal only until MUT-1497).
+- Files: `src/hosted/pages/statements/{StatementsArchive.tsx,statementList.ts,StatementsPage.tsx,statements.css}`, `src/hosted/data/bankStatementQueries.ts` (`useStatementThumbnail`, `useOpenStatementFile`), `src/hosted/api/client.ts`, `src/hosted/i18n/{en,ar,he}.json`, `docs/analytics/events.json`, `qa/`.
+
 ## 2026-12-11 — The prerender tests run under plain node again, and expect the guides' Hebrew (MUT-1709)
 - `npm run seo:test` (`node --test`) could not load `scripts/prerender`: `src/content/guides/guideSchema.ts` imported `./features` without its extension (MUT-1243, e478b6c8b). Now `./features.ts`, as the other modules the prerender loads.
 - `howto.test.mjs` still expected the invoicing and accountant guides in Arabic and English only; MUT-1454 (f0ab4c46a) gave every web guide Hebrew. The tests now expect ar, en and he and no Hebrew noindex. No content changed.

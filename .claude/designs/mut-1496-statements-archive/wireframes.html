@@ -53,7 +53,7 @@ td.num,th.num{text-align:end}
 .amt{font-family:"IBM Plex Mono",monospace;font-size:13px;white-space:nowrap}
 .amt b{display:block;font-weight:500}
 .sub{display:block;font-size:12px;color:var(--ink2)}
-.chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600;vertical-align:middle;margin-inline-start:6px}.chip svg{width:12px;height:12px}
 .c-warn{background:var(--butter);color:var(--butter-ink)}.c-err{background:var(--rose);color:var(--rose-ink)}.c-info{background:var(--lav);color:var(--lav-ink)}
 .link{border:0;background:none;color:var(--primary-h);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:0 6px;min-height:44px}
 .link.dng{color:var(--rose-ink)}[data-theme=dark] .link.dng{color:#FFA9B5}
@@ -143,13 +143,13 @@ const DATA=[
  {id:5,kind:'bank',tail:'0377',issued:[2026,10,31],from:[2026,10,1],to:[2026,10,31],total:'−912.40',cur:'€',status:'confirmed',file:false},
  {id:6,kind:'card',tail:'9012',issued:[2026,12,9],from:null,to:null,total:null,cur:'',status:'failed',file:true}
 ];
-let alt='A',lang='ar',theme='light';
+let alt='C',lang='ar',theme='light';
 const $=s=>document.querySelector(s);
 const d=(a,T)=>a?a[2]+' '+T.mo[a[1]-1]+' '+a[0]:'—';
 const dShort=(a,T)=>a?a[2]+' '+T.mo[a[1]-1]:'—';
 const per=(x,T)=>x.from?dShort(x.from,T)+' – '+d(x.to,T):'—';
 const acct=(x,T)=>(x.kind==='card'?T.card:T.bank)+' ••'+x.tail;
-const chip=(x,T)=>x.status==='confirmed'?'':x.status==='review'?`<span class="chip c-warn">${T.review(x.rows)}</span>`:x.status==='failed'?`<span class="chip c-err">${T.failed}</span>`:`<span class="chip c-info">${T.reading}</span>`;
+const chip=(x,T)=>x.status==='confirmed'?'':x.status==='review'?`<span class="chip c-warn">${T.review(x.rows)}</span>`:x.status==='failed'?`<span class="chip c-err">${ICON.error}${T.failed}</span>`:`<span class="chip c-info">${T.reading}</span>`;
 const money=x=>x.total?`<span class="amt"><bdi>${x.total} ${x.cur}</bdi></span>`:'<span class="amt">—</span>';
 const thumbSmall=x=>x.file?`<span class="th"><i></i><i></i><i></i></span>`:`<span class="th thplain">${ICON.statement}</span>`;
 const acts=(x,T)=>`${x.file?`<button class="link">${T.openFile}</button>`:''}<button class="link dng" data-del="${x.id}">${T.del}</button>`;
@@ -160,11 +160,11 @@ const confirmRow=(x,T,cols)=>`<tr><td colspan="${cols}" style="padding:0"><div c
 
 /* ---------- Alternative A: the ticket as written ---------- */
 function tableA(T,phone){
- if(phone) return `<ul class="list">${DATA.map(x=>`<li><div><span class="t"><bdi>${acct(x,T)}</bdi></span><span class="sub">${d(x.issued,T)} · ${per(x,T)}</span></div><div class="r">${money(x)}<br>${chip(x,T)}</div><div class="a">${acts(x,T)}</div></li>`).join('')}</ul>`;
- return `<table><thead><tr><th>${T.issued}</th><th>${T.period}</th><th>${T.account}</th><th class="num">${T.total}</th><th>${T.status}</th><th></th></tr></thead><tbody>${DATA.map(x=>`<tr class="row" data-row="${x.id}"><td>${d(x.issued,T)}</td><td>${per(x,T)}</td><td><bdi>${acct(x,T)}</bdi></td><td class="num">${money(x)}</td><td>${chip(x,T)}</td><td class="acts">${acts(x,T)}</td></tr>`).join('')}</tbody></table>`;
+ if(phone) return `<ul class="list">${DATA.map(x=>`<li><div><span class="t"><bdi>${acct(x,T)}</bdi> ${chip(x,T)}</span><span class="sub">${d(x.issued,T)} · ${per(x,T)}</span></div><div class="r">${money(x)}</div><div class="a">${acts(x,T)}</div></li>`).join('')}</ul>`;
+ return `<table><thead><tr><th>${T.issued}</th><th>${T.period}</th><th>${T.account}</th><th class="num">${T.total}</th><th></th></tr></thead><tbody>${DATA.map(x=>`<tr class="row" data-row="${x.id}"><td>${d(x.issued,T)}</td><td>${per(x,T)}</td><td><bdi>${acct(x,T)}</bdi> ${chip(x,T)}</td><td class="num">${money(x)}</td><td class="acts">${acts(x,T)}</td></tr>`).join('')}</tbody></table>`;
 }
 function cardsA(T,phone,group){
- const card=x=>`<div class="card"><div class="thumb">${x.file?`<div class="paper"><i></i><i></i><i></i><i></i><i></i><i></i></div>`:`<div class="plain">${ICON.statement}${T.noFile}</div>`}${x.status==='reading'?`<div class="reading">${T.reading}</div>`:''}</div><div class="cbody"><span class="t"><bdi>${acct(x,T)}</bdi></span><span class="sub">${per(x,T)}</span>${money(x)}<span>${chip(x,T)}</span></div><div class="cfoot">${acts(x,T)}</div></div>`;
+ const card=x=>`<div class="card"><div class="thumb">${x.file?`<div class="paper"><i></i><i></i><i></i><i></i><i></i><i></i></div>`:`<div class="plain">${ICON.statement}${T.noFile}</div>`}${x.status==='reading'?`<div class="reading">${T.reading}</div>`:''}</div><div class="cbody"><span class="t"><bdi>${acct(x,T)}</bdi> ${chip(x,T)}</span><span class="sub">${per(x,T)}</span>${money(x)}</div><div class="cfoot">${acts(x,T)}</div></div>`;
  return `<div class="grid">${DATA.map(card).join('')}</div>`;
 }
 function bodyA(T,phone,view){return header(T,view)+drop(T,true)+(view==='table'?tableA(T,phone):cardsA(T,phone));}
@@ -191,8 +191,8 @@ const ALL=DATA.slice();
 function bodyC(T,phone,view,open){
  let out=header(T,view)+drop(T,true);
  if(view==='grid') out+=cardsA(T,phone);
- else if(phone) out+=`<ul class="list">${DATA.map(x=>`<li><div class="cell">${thumbSmall(x)}<div><span class="t"><bdi>${acct(x,T)}</bdi></span><span class="sub">${per(x,T)}</span></div></div><div class="r">${money(x)}<br>${chip(x,T)}</div></li>`).join('')}</ul>`;
- else out+=`<table><thead><tr><th>${T.issued}</th><th>${T.period}</th><th>${T.account}</th><th class="num">${T.total}</th><th>${T.status}</th><th></th></tr></thead><tbody>${DATA.map(x=>`<tr class="row"><td><div class="cell">${thumbSmall(x)}${d(x.issued,T)}</div></td><td>${per(x,T)}</td><td><bdi>${acct(x,T)}</bdi></td><td class="num">${money(x)}</td><td>${chip(x,T)}</td><td class="acts"><button class="link">${T.preview}</button></td></tr>`).join('')}</tbody></table>`;
+ else if(phone) out+=`<ul class="list">${DATA.map(x=>`<li><div class="cell">${thumbSmall(x)}<div><span class="t"><bdi>${acct(x,T)}</bdi> ${chip(x,T)}</span><span class="sub">${per(x,T)}</span></div></div><div class="r">${money(x)}</div></li>`).join('')}</ul>`;
+ else out+=`<table><thead><tr><th>${T.issued}</th><th>${T.period}</th><th>${T.account}</th><th class="num">${T.total}</th><th></th></tr></thead><tbody>${DATA.map(x=>`<tr class="row"><td><div class="cell">${thumbSmall(x)}${d(x.issued,T)}</div></td><td>${per(x,T)}</td><td><bdi>${acct(x,T)}</bdi> ${chip(x,T)}</td><td class="num">${money(x)}</td><td class="acts"><button class="link">${T.preview}</button></td></tr>`).join('')}</tbody></table>`;
  const x=DATA[1];
  out+=`<div class="drawer"><div class="dh">${ICON.statement}<bdi>${acct(x,T)}</bdi><span class="sub" style="margin-inline-start:auto">?preview=${x.id}</span></div><div class="db"><div class="big"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="meta"><span>${d(x.issued,T)}</span><span>${per(x,T)}</span>${money(x)}<button class="btn sec" style="margin:0">${ICON.ext.replace('<svg','<svg style="width:16px;height:16px;vertical-align:-3px;margin-inline-end:6px"')}${T.openFile}</button><button class="btn" style="margin:0">${T.openStatement}</button><button class="link dng" style="text-align:start">${T.del}</button></div></div></div>`;
  return out;
@@ -200,12 +200,12 @@ function bodyC(T,phone,view,open){
 
 const BODY={A:bodyA,B:bodyB,C:bodyC};
 const NOTES={
- A:{en:`<b>A · Table, as the ticket says.</b> One table: Issued · Period · Account · Total · Status, nothing else; a status chip only when the statement is not Confirmed; Open file and Delete are always-visible text buttons at the row's end (they wrap under the meta on a phone). The toggle swaps in a grid of first-page cards with the same facts. Delete turns the row into the in-place confirm. The row opens the existing statement page.<span class="rec">Recommended</span><ul class="spec"><li>Fewest new parts: <code>HostedTable</code>, <code>Badge</code>, <code>InPlaceConfirm</code>, <code>SegmentedTabs</code>-style toggle.</li><li>Nothing to learn: the grid is the same list, drawn bigger.</li></ul>`,
-   ar:`<b>أ · جدول كما في التذكرة.</b> جدول واحد: تاريخ الكشف · الفترة · الحساب · المجموع · الحالة، ولا شيء غيرها. شارة الحالة لا تظهر إلا إن لم يكن الكشف مؤكَّدًا. «افتح الملف» و«احذف» زرّان نصّيان ظاهران دائمًا. التبديل يعرض شبكة بطاقات بالصفحة الأولى.`},
+ A:{en:`<b>A · Table, as the ticket says (the base of the pick).</b> One table: Issued · Period · Account · Total. There is no Status column: a small chip sits beside the account only when something needs attention (rows to review, reading, couldn't read); a confirmed statement shows nothing. Open file and Delete are always-visible text buttons at the row's end (under the row on a phone). The toggle swaps in a grid of first-page cards with the same facts.<span class="rec">Recommended</span>`,
+   ar:`<b>أ · جدول كما في التذكرة.</b> جدول واحد: تاريخ الكشف · الفترة · الحساب · المجموع. لا عمود للحالة: تظهر شارة صغيرة بجانب الحساب فقط حين يحتاج الكشف انتباهًا، والكشف المؤكَّد لا يظهر عليه شيء.`},
  B:{en:`<b>B · Grouped by month.</b> The same table or grid, under a heading per statement month with that month's totals, one per currency (like Needs receipt's month heads). Good once there are a year of statements; a little heavier with six. Adds a grouping rule the ticket does not ask for.<ul class="spec"><li>Totals per currency in the heading, never summed across currencies (ADR-004).</li><li>Newest month first, newest statement first inside it.</li></ul>`,
    ar:`<b>ب · مجمَّع حسب الشهر.</b> الجدول أو الشبكة نفسها تحت عنوان لكل شهر كشف مع مجاميعه، واحد لكل عملة. أنسب حين تتجمع كشوف سنة كاملة.`},
- C:{en:`<b>C · Thumbnail in the row, preview drawer.</b> Every row starts with a small first-page thumbnail; tapping it (or the row's Statement button) opens a side drawer by URL key (<code>?preview=</code>) with a larger first page, the facts, Open file, Open statement and Delete. Drawer-first, but it adds a second way into a statement and a drawer the ticket does not list; the row still opens the statement page.<ul class="spec"><li>Thumbnails load lazily, one signed link each, so a long table costs more requests.</li></ul>`,
-   ar:`<b>ج · صورة مصغّرة في الصف ودرج معاينة.</b> كل صف يبدأ بصورة صغيرة للصفحة الأولى، والنقر عليها يفتح درجًا بمعاينة أكبر وأزرار الفتح والحذف.`}
+ C:{en:`<b>A + C · Picked (Basel, 2026-12-11).</b> A's table with C's per-row thumbnail and preview drawer. Same table with no Status column, plus a small first-page thumbnail at the start of each row. Tapping the row's Statement button opens a drawer (<code>?preview=</code>) with a larger first page, the facts, Open file, Open statement and Delete. The attention chip appears only when needed.`,
+   ar:`<b>أ + ج · المختار.</b> الجدول نفسه بلا عمود حالة، مع صورة صغيرة للصفحة الأولى في بداية كل صف. زر «الكشف» يفتح درجًا بمعاينة أكبر وأزرار الفتح والحذف. الشارة لا تظهر إلا عند الحاجة.`}
 };
 function frame(cls,cap,html){return `<div class="frame ${cls}"><div class="cap">${cap}</div><div class="page" data-frame>${html}</div></div>`}
 const views={desk:'table',phone:'table'};
@@ -220,11 +220,11 @@ function render(){
  document.querySelectorAll('[data-frame]').forEach((f,i)=>{
   const key=i===0?'desk':i===1?'phone':null;if(!key)return;
   f.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{views[key]=b.dataset.v;render()});
-  f.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const tr=b.closest('tr,li,.card');if(tr.tagName==='TR'){tr.outerHTML=confirmRow(null,T,6)}else{const a=tr.querySelector('.a,.cfoot');tr.insertAdjacentHTML('beforeend',`<div class="confirm" style="grid-column:1/-1"><span>${T.confirmDel}</span><button class="btn sec" data-cancel>${T.cancel}</button><button class="btn dng" data-cancel>${T.del}</button></div>`);if(a)a.style.display='none'}f.querySelectorAll('[data-cancel]').forEach(c=>c.onclick=render)});
+  f.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const tr=b.closest('tr,li,.card');if(tr.tagName==='TR'){tr.outerHTML=confirmRow(null,T,5)}else{const a=tr.querySelector('.a,.cfoot');tr.insertAdjacentHTML('beforeend',`<div class="confirm" style="grid-column:1/-1"><span>${T.confirmDel}</span><button class="btn sec" data-cancel>${T.cancel}</button><button class="btn dng" data-cancel>${T.del}</button></div>`);if(a)a.style.display='none'}f.querySelectorAll('[data-cancel]').forEach(c=>c.onclick=render)});
  });
 }
 function seg(el,items,get,set){el.innerHTML=items.map(([v,l])=>`<button aria-pressed="${get()===v}" data-v="${v}">${l}</button>`).join('');el.querySelectorAll('button').forEach(b=>b.onclick=()=>{set(b.dataset.v);init()})}
-function init(){seg($('#alts'),[['A','A · Table'],['B','B · By month'],['C','C · Preview drawer']],()=>alt,v=>alt=v);seg($('#langs'),[['ar','العربية'],['en','English']],()=>lang,v=>lang=v);seg($('#themes'),[['light','Light'],['dark','Dark']],()=>theme,v=>theme=v);render()}
+function init(){seg($('#alts'),[['A','A · Table'],['C','A + C · Picked']],()=>alt,v=>alt=v);seg($('#langs'),[['ar','العربية'],['en','English']],()=>lang,v=>lang=v);seg($('#themes'),[['light','Light'],['dark','Dark']],()=>theme,v=>theme=v);render()}
 init();
 </script>
 </body>

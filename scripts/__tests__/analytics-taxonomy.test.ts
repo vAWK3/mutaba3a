@@ -222,6 +222,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.102.0': 'e1a7f074ed00baf006d674332edcc05284f802385fa15931a5026b26a58bbc23',
   // MUT-1523, MUT-1524, MUT-1455 (epic MUT-672): four guide ids in the guide enums; the empty Clients page joins the empty_guide events. Renumbered from 2.102.0 onto main's MUT-1358 contract.
   '2.103.0': 'df97498e2698434178654e3ed565c2613f3e744bbfdd3405ac7ff597be4c5a11',
+  // MUT-1496 (epic MUT-1493): statement_view_changed, statement_file_opened, statement_preview_opened, statement_deleted (portal only). Renumbered from 2.103.0 onto mac-main's guides contract.
+  '2.104.0': '47c260c77d666573609ce2dc7fab47e785a41d7ddaf9b3abaa6675f9f5aa86d1',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -615,6 +617,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       statement_confirmed: ['portal', 'ios', 'android'],
       // MUT-1358 (epic MUT-1369): rows sent to another profile in a statement's review.
       statement_rows_moved: ['portal'],
+      // MUT-1496 (epic MUT-1493): the statements archive, portal only until the phone follows (MUT-1497).
+      statement_view_changed: ['portal'],
+      statement_file_opened: ['portal'],
+      statement_preview_opened: ['portal'],
+      statement_deleted: ['portal'],
       // MUT-1384 (epic MUT-1238): the support desk's three client events.
       support_ask_opened: ['portal', 'ios', 'android'],
       support_message_sent: ['portal', 'ios', 'android'],
