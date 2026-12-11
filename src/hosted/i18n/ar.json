@@ -13,6 +13,13 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+    "localMarker": {
+      "text": "محفوظ على هذا الجهاز فقط، وليس على هاتفك",
+      "create": "أنشئ حسابًا",
+      "app": "حمّل التطبيق",
+      "signIn": "تسجيل الدخول",
+      "dismiss": "إغلاق"
+    },
     "profilePage": {
       "sections": {
         "details": "التفاصيل",

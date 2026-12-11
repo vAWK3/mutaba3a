@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Signed out, a bar says the records are on this device only and offers an account, the phone app and Sign in (MUT-289, epic MUT-1373, ADR-511, contract 2.105.0)
+- `src/hosted/shell/LocalMarker.tsx`: in the shell's main, only while signed out (`useIsLocalMode`, which follows the welcome's Try it on this device): "Saved on this device only, not on your phone", Create an account (/signup), Get the phone app (the get-the-app page, new tab; left out without one), Sign in (/sign-in), and a close. Dismiss is kept in `sessionStorage` (`mtb3a.localMarker.dismissed`), so it is back next session. Nothing is fetched until a link is followed.
+- Settings: the lone Sign in row is now `LocalOfferRows` (Create an account, Get the phone app, Sign in), so a dismissed bar is no dead end.
+- Analytics: `local_marker_clicked {action, place}` (portal), cookieless like `portal_welcome_choice` (ADR-511), `localMarkerCount.ts`.
+- Copy: `hosted.localMarker.*` in ar/en/he (draft on the Review Desk; Arabic through arabic-copy-pass by the brief's author). `hosted.settings.signIn` is no longer read.
+- Release-QA: `portal.local.marker` (qa/features/portal/local-mode.yaml, spec in qa/specs/portal/local-mode.spec.ts), written, not run (sprint: no recordings); `local.first-visit`'s Settings expectation names the new rows.
+- Files: `src/hosted/shell/{LocalMarker.tsx,localMarkerCount.ts,HostedShell.tsx}`, `src/hosted/pages/settings/SettingsPage.tsx`, `src/hosted/analytics/portalAnalytics.ts`, `src/hosted/hosted.css`, `src/hosted/i18n/{ar,en,he}.json`, `docs/analytics/events.json`, tests.
 ## 2026-12-11 — The statements archive in the portal: table and grid, thumbnails, preview drawer, Open file, Delete (MUT-1496, epic MUT-1493; ADR-510)
 - Spent › Statements lists every statement as a table (Issued · Period · Account · Total) or a grid of first-page cards, one choice per device. No Status column: a small mark shows only for a statement that is reading, failed or has rows to review; a confirmed one shows none. Each row or card has Open file (signed link, new tab) and Delete (in-place confirm; the entries made from it stay). A small thumbnail (lazy, `GET …/thumbnail`, plain tile when none) opens a preview drawer with the facts, Open statement, Open file and Delete.
 - Basel picked A + C on 2026-12-11 (wireframes `.claude/designs/mut-1496-statements-archive/`). The preview is drawer state, not a `?preview=` key (the page does not need a link to it). The toggle shows words until Claude Design delivers `table`; the "rows to review" mark has text only until `needs-review` is delivered (brief `MUT-1496-statements-table-grid`).

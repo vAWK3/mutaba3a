@@ -224,6 +224,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.103.0': 'df97498e2698434178654e3ed565c2613f3e744bbfdd3405ac7ff597be4c5a11',
   // MUT-1496 (epic MUT-1493): statement_view_changed, statement_file_opened, statement_preview_opened, statement_deleted (portal only). Renumbered from 2.103.0 onto mac-main's guides contract.
   '2.104.0': '47c260c77d666573609ce2dc7fab47e785a41d7ddaf9b3abaa6675f9f5aa86d1',
+  // MUT-289 (epic MUT-1373): local_marker_clicked (action, place), portal, cookieless while signed out (ADR-511).
+  '2.105.0': '2f34db55bbb129d8f46e128efb82d73abbe692a6b2f1988f616bf6a681cad3ea',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -509,6 +511,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       setup_passkey_not_now: ['portal'],
       setup_passkey_not_created: ['portal'],
       portal_welcome_choice: ['portal'],
+      local_marker_clicked: ['portal'],
       billing_offer_shown: ['portal'],
       billing_checkout_started: ['portal'],
       // MUT-1130: a firm owner invites; an invitee joins (portal and phone).

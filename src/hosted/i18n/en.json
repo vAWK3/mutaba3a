@@ -13,6 +13,13 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "localMarker": {
+      "text": "Saved on this device only, not on your phone",
+      "create": "Create an account",
+      "app": "Get the phone app",
+      "signIn": "Sign in",
+      "dismiss": "Dismiss"
+    },
     "profilePage": {
       "sections": {
         "details": "Details",
