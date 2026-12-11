@@ -71,7 +71,7 @@ test('You › App ends with Get the app: the iPhone and Android links name the p
 
   await step('Open You › App', async () => {
     await api.open(page, `/p/${OFFICE_A}/clients`);
-    await openYou(page, 'app');
+    await openYou(page, 'ways');
   });
 
   await step('"Get the iPhone app" opens the App Store in a new tab, saying it came from the portal', async () => {

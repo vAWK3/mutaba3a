@@ -579,8 +579,8 @@ test('A past month: one tap in the drawer, both end days in the file and the day
     const drawer = page.getByRole('dialog', { name: 'Statement' });
     if (last.year !== y) await drawer.getByRole('button', { name: 'Previous year' }).click();
     await drawer.getByRole('button', { name: MONTH_NAMES[last.month - 1]!, exact: true }).click();
-    await expect(drawer.getByLabel('From')).toHaveValue(first);
-    await expect(drawer.getByLabel('To')).toHaveValue(end);
+    await expect(drawer.getByRole('textbox', { name: /^From\b/ })).toHaveValue(first);
+    await expect(drawer.getByRole('textbox', { name: /^To\b/ })).toHaveValue(end);
   });
 
   await step('Download: the first and the last day are in the file, the day before is not', async () => {
@@ -620,8 +620,8 @@ test('A range across years, edited to exact days, and a start after the end is r
     await drawer.getByRole('button', { name: MONTH_NAMES[Number(today.slice(5, 7)) - 1]!, exact: true }).click();
     await drawer.getByRole('button', { name: 'Previous year' }).click();
     await drawer.getByRole('button', { name: 'October', exact: true }).click();
-    await expect(drawer.getByLabel('From')).toHaveValue(start);
-    await expect(drawer.getByLabel('To')).toHaveValue(today);
+    await expect(drawer.getByRole('textbox', { name: /^From\b/ })).toHaveValue(start);
+    await expect(drawer.getByRole('textbox', { name: /^To\b/ })).toHaveValue(today);
   });
 
   await step('Download: both end days are in the file, the day before the range is not', async () => {
@@ -637,9 +637,9 @@ test('A range across years, edited to exact days, and a start after the end is r
     await page.getByRole('button', { name: 'Statement' }).click();
     await pickSpreadsheet(page);
     const drawer = page.getByRole('dialog', { name: 'Statement' });
-    await drawer.getByLabel('From').fill(`${y - 1}-10-15`);
+    await drawer.getByRole('textbox', { name: /^From\b/ }).fill(`${y - 1}-10-15`);
     await expect(drawer.getByRole('alert')).toHaveCount(0);
-    await drawer.getByLabel('From').fill(daysAfter(today, 1));
+    await drawer.getByRole('textbox', { name: /^From\b/ }).fill(daysAfter(today, 1));
     await expect(drawer.getByRole('alert')).toHaveText('Start is after end');
     await expect(drawer.getByRole('button', { name: 'Download' })).toBeDisabled();
   });

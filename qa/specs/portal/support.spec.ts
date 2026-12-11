@@ -149,7 +149,7 @@ test('Remove sends the question with nothing attached; Undo brings the line back
   });
 });
 
-test('A team reply shows a dot on the You island and the Help tab; opening the thread clears it', { tag: '@portal.support.see-reply' }, async ({ page, step }) => {
+test('A team reply shows a dot on the Settings island and the Help row; opening the thread clears it', { tag: '@portal.support.see-reply' }, async ({ page, step }) => {
   const api = desk([seedThread(OPEN_ID)]);
   const island = page.locator('.hp-island');
 
@@ -162,10 +162,12 @@ test('A team reply shows a dot on the You island and the Help tab; opening the t
     await expect(island.locator('.hp-island-dot')).toBeVisible();
   });
 
-  await step('Open You › Help', async () => {
+  await step('Open Settings › Help: its row carries the dot', async () => {
     await island.click();
-    await page.getByRole('navigation', { name: 'أنت' }).getByRole('link', { name: 'مساعدة' }).click();
-    await expect(page.locator('.hp-section-tab-dot')).toBeVisible();
+    // MUT-1577: Help is a row of the Settings list
+    const help = page.locator('nav.hp-settings-list a[href*="/settings/help"]');
+    await expect(help.locator('.hp-section-tab-dot')).toBeVisible();
+    await help.click();
     const row = page.getByRole('region', { name: 'أسئلتك' }).getByRole('button', { name: /مبالغ لا تبدو صحيحة/ });
     await expect(row).toHaveClass(/hp-support-row--unread/);
     await expect(row).toContainText('ردّ دعم متابعة');

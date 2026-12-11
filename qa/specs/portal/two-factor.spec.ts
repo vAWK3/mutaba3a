@@ -26,7 +26,7 @@ test('issuing without two-step sign-in shows why, and Set up opens the two-step 
   });
   await step('Fill a client and a line and press Issue: the prompt says two-step sign-in is required, not "failed"', async () => {
     await issue.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await issue.getByLabel('Description').fill('Flutter development, sprint 3');
     await issue.getByLabel('Quantity').fill('40');
     await issue.getByRole('textbox', { name: 'Price', exact: true }).fill('450');

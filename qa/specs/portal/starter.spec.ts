@@ -66,7 +66,7 @@ test('At 3 of 3 the Issue drawer opens refused with the reset day and Upgrade to
 
   await step('Issue a tax invoice to Client 1', async () => {
     await drawer.getByLabel('Client').fill('Client 1');
-    await page.getByRole('option', { name: /Client 1/ }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByLabel('Description').fill('Sprint 3');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1000');
     await page.getByTestId('issue-submit').click();

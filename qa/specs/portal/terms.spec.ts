@@ -133,7 +133,7 @@ test('You › App and the sign-in page link the terms of service', { tag: '@port
   await step('You › App links the terms in a new tab', async () => {
     const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
     await api.open(page, `/p/${OFFICE_A}`, 'en');
-    await openYou(page, 'app');
+    await openYou(page, 'about');
     const item = page.getByRole('main').getByRole('link', { name: /^Terms of service/ });
     await expect(item).toHaveAttribute('href', /\/terms\?lang=en$/);
     await expect(item).toHaveAttribute('target', '_blank');

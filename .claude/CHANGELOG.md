@@ -27,6 +27,11 @@
 - Dispatcher: per-send write-through (the backfill function for that send) and a once-per-process catch-up while `ACCOUNTANT_THREADS` is on; push and mail carry the owner's own row (`contentId`), byte for byte as before (snapshot test); a block skips push. Old client routes `/v1/me/accountant-messages*` and Me's unread count answer from the threads when on (`accountant-messages/received-from-threads.ts`).
 - Flag `ACCOUNTANT_THREADS` (config, `index.ts`, Terraform `accountant_threads`, default false; needs `ACCOUNTANT_MESSAGES`). Nothing a person sees: no copy, no i18n, no portal or phone change (MUT-1712/1713 after Basel's pick). Data export of conversations moved to MUT-1712 (the records file is local mode's restore format).
 - Tests: `migration-mut1711.test.ts` (test:db: unread per owner equal before/after, no orphan delivery, second run no-op, CHECKs), `store-contract-accountant-threads.ts` (memory + Prisma), `routes-accountant-threads.test.ts`, a desk-isolation case in `support.test.ts`, analytics pin 2.107.0.
+## 2026-12-11 — Closing Help after a guide gives focus back to the ? (MUT-1243 follow-up)
+- Why: release QA (`portal.help.page-help`) found focus lost after Help → a guide → back → Esc. A guide replaces Help and Help is rebuilt on the way back, so each drawer's trigger was a button inside the drawer it replaced, gone by the time it closed.
+- `src/components/ui/drawer/useDrawerFocus.ts`: each open panel keeps a return chain (its trigger, then the chain of the drawer that held the trigger, at most 8). On close, focus goes to the first one still on the page. A trigger that is still there wins as before.
+- Tests: `DrawerFrame.test.tsx` (swapped drawers return focus to the first opener); drawer and Help suites 55 passed.
+
 ## 2026-12-11 — Date fields in Arabic and Hebrew keep the typed date clear of the calendar button (MUT-588 follow-up)
 - Why: release QA (`portal.direction.date-fields`) showed the calendar button over the first digits while a date was edited in Arabic. The field is `dir="ltr"` for the ISO digits, so its `padding-inline-end` room was on the right, while the button sits at the page's inline end, on the left in a right-to-left page.
 - `src/components/ui/DateField.css`: in a right-to-left page the field keeps the button's room on its left.

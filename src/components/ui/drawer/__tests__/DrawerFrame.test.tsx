@@ -340,6 +340,49 @@ describe('DrawerFrame', () => {
       await waitFor(() => expect(document.activeElement).toBe(open));
     });
 
+    it('returns focus to the first opener when a drawer was swapped for another and back (Help, a guide, back to Help)', async () => {
+      function Swapping() {
+        const [shown, setShown] = useState<'none' | 'help' | 'guide'>('none');
+        return (
+          <>
+            <button type="button" onClick={() => setShown('help')}>
+              ?
+            </button>
+            {shown === 'help' && (
+              <DrawerFrame title="Help" onClose={() => setShown('none')} closeLabel="Close Help">
+                <button type="button" onClick={() => setShown('guide')}>
+                  A guide
+                </button>
+              </DrawerFrame>
+            )}
+            {shown === 'guide' && (
+              <DrawerFrame title="Guide" onClose={() => setShown('help')} closeLabel="Back to Help">
+                <p>Steps</p>
+              </DrawerFrame>
+            )}
+          </>
+        );
+      }
+      render(<Swapping />);
+      const opener = screen.getByRole('button', { name: '?' });
+      opener.focus();
+      fireEvent.click(opener);
+      await waitFor(() => expect(screen.getByRole('dialog', { name: 'Help' })).toBeInTheDocument());
+
+      const row = screen.getByRole('button', { name: 'A guide' });
+      row.focus();
+      fireEvent.click(row);
+      await waitFor(() => expect(screen.getByRole('dialog', { name: 'Guide' })).toBeInTheDocument());
+      const back = screen.getByRole('button', { name: 'Back to Help' });
+      back.focus();
+      fireEvent.click(back);
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Help' })));
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      await waitFor(() => expect(document.activeElement).toBe(opener));
+    });
+
     it('does not take focus back from something that took it', async () => {
       render(<Harness onClose={() => screen.getByLabelText('Elsewhere').focus()} initiallyOpen={false} />);
       const open = screen.getByRole('button', { name: 'Open' });

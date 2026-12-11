@@ -226,7 +226,7 @@ async function soloWithAiReading(page: Page, step: Step): Promise<{ id: string; 
   await step('Under You › App, turn on "Read receipts with AI": none of this month\'s AI reads are used', async () => {
     // The grant came after sign-in: a reload reads /v1/me again, with the switch available.
     await page.reload();
-    await openYou(page, 'app');
+    await openYou(page, 'privacy');
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await toggle.click();
     // MUT-1253: turning it on needs a yes to the AI agreement first; it opens over the screen.
@@ -290,7 +290,7 @@ test('With AI reading on, a receipt OCR read no vendor or date from comes back w
     // The read is counted when the AI reads (server/src/receipts/ai/meter.ts). The portal keeps /v1/me for a minute
     // (ME_STALE_MS), so You › App is reloaded, as a person coming back to it later would see it.
     expect((await aiReadsUsed(page)).used).toBe(1);
-    await openYou(page, 'app');
+    await openYou(page, 'privacy');
     await page.reload();
     await expect(page.getByText(`1 of ${me.limit} this month`)).toBeVisible();
   });
@@ -334,7 +334,7 @@ test('With AI reading on, a receipt read completely gets a category from my own 
   });
   await step('This month\'s AI reads are still none: a category pick is not an AI read', async () => {
     expect((await aiReadsUsed(page)).used).toBe(0);
-    await openYou(page, 'app');
+    await openYou(page, 'privacy');
     await expect(page.getByText(`0 of ${me.limit} this month`)).toBeVisible();
   });
   const own = live.find((c) => c.id !== picked)!;
