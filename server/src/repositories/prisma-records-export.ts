@@ -56,7 +56,7 @@ const AGREEMENT = cols<AgreementRecord>()({
   vatRateBasisPoints: true, amountMinor: true, netMinor: true, vatMinor: true, grossMinor: true, agreementDate: true, description: true, paymentTerms: true,
   startMonth: true, billingDay: true, endMonth: true, finalMonth: true, cancelEffectiveMonth: true, cancelEffectiveDate: true, cancelledAt: true,
   commissionRateBasisPoints: true, upfrontTreatment: true, outcome: true, outcomeDate: true, outcomeNote: true, outcomeRecordedAt: true, awardedAmountMinor: true,
-  version: true, createdAt: true, updatedAt: true,
+  intervalMonths: true, officeClientId: true, version: true, createdAt: true, updatedAt: true,
 });
 const INSTALLMENT = cols<InstallmentRecord>()({
   id: true, organizationId: true, agreementId: true, position: true, label: true, amountMinor: true, netMinor: true, vatMinor: true, grossMinor: true,

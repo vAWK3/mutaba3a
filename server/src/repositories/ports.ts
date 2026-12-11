@@ -1322,6 +1322,10 @@ export interface AgreementRecord {
   outcomeNote: string | null;
   /** When the latest outcome (or correction) was written. */
   outcomeRecordedAt: Date | null;
+  /** MUT-1727: RECURRING only; months between charges (1, 2 or 12). */
+  intervalMonths: number;
+  /** MUT-1727: an accountant office's fee for this client book (its profile id); null otherwise. */
+  officeClientId: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -1366,6 +1370,10 @@ export interface CreateAgreementInput {
   /** CONTINGENCY only (MUT-100): both set on a contingency agreement, absent on every other type. */
   commissionRateBasisPoints?: number;
   upfrontTreatment?: UpfrontTreatment;
+  /** MUT-1727: RECURRING only; absent = 1. */
+  intervalMonths?: number;
+  /** MUT-1727: the client book an office fee bills; absent = null. */
+  officeClientId?: string | null;
   installments: CreateInstallmentInput[];
   /** M8: the PROPOSED proposal this agreement approves; moved to APPROVED with these figures in the same transaction, or the whole create is refused (StateConflict). */
   approveProposal?: ApproveProposalInput | null;
@@ -1629,6 +1637,8 @@ export type CorrectOutcomeResult = UpdateResult<{ agreement: AgreementRecord; in
 export interface AgreementFilter {
   projectId?: string;
   customerId?: string;
+  /** MUT-1727: an office's fee agreements for this client book. */
+  officeClientId?: string;
   status?: AgreementStatus;
   type?: AgreementType;
 }

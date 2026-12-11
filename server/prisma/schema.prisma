@@ -1412,6 +1412,10 @@ model Agreement {
   awardedAmountMinor        BigInt?
   outcomeNote               String?
   outcomeRecordedAt         DateTime?
+  /// MUT-1727: RECURRING only; months between charges (1, 2 or 12; a CHECK in the migration).
+  intervalMonths            Int                 @default(1)
+  /// MUT-1727: an accountant office's fee for this client book (profile id); null on every other agreement.
+  officeClientId            String?             @db.Uuid
   version                   Int                 @default(1)
   createdAt                 DateTime            @default(now())
   updatedAt                 DateTime            @default(now())
@@ -1424,6 +1428,7 @@ model Agreement {
   @@index([organizationId, projectId])
   @@index([organizationId, customerId])
   @@index([organizationId, createdAt, id])
+  @@index([organizationId, officeClientId])
   @@map("agreements")
 }
 

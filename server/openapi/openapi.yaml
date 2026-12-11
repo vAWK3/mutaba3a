@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.389.0-mut1726
+  version: 1.390.0-mut1727
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -34860,6 +34860,186 @@ components:
       required:
         - customerId
       additionalProperties: false
+    ClientFeeView:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        fee:
+          $ref: "#/components/schemas/ClientFee"
+      required:
+        - profileId
+        - fee
+    ClientFee:
+      type: object
+      nullable: true
+      properties:
+        agreementId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        cadence:
+          $ref: "#/components/schemas/ClientFeeCadence"
+        startMonth:
+          type: string
+        billingDay:
+          type: integer
+        pricingBasis:
+          type: string
+          enum:
+            - VAT_EXCLUSIVE
+            - VAT_INCLUSIVE
+        nextBillingDate:
+          type: string
+          nullable: true
+      required:
+        - agreementId
+        - amount
+        - currency
+        - cadence
+        - startMonth
+        - billingDay
+        - pricingBasis
+        - nextBillingDate
+    ClientFeeCadence:
+      type: string
+      enum:
+        - MONTHLY
+        - BIMONTHLY
+        - YEARLY
+    SetClientFeeRequest:
+      type: object
+      properties:
+        fee:
+          $ref: "#/components/schemas/ClientFeeInput"
+      required:
+        - fee
+      additionalProperties: false
+    ClientFeeInput:
+      type: object
+      nullable: true
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          $ref: "#/components/schemas/Currency"
+        cadence:
+          $ref: "#/components/schemas/ClientFeeCadence"
+        startMonth:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+          description: Calendar month, YYYY-MM
+        billingDay:
+          type: integer
+          minimum: 1
+          maximum: 28
+        pricingBasis:
+          type: string
+          enum:
+            - VAT_EXCLUSIVE
+            - VAT_INCLUSIVE
+      required:
+        - amount
+        - cadence
+        - startMonth
+        - billingDay
+      additionalProperties: false
+    ClientCharge:
+      type: object
+      properties:
+        receivableId:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        label:
+          type: string
+        date:
+          type: string
+      required:
+        - receivableId
+        - profileId
+        - amount
+        - currency
+        - label
+        - date
+    AddClientChargeRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          $ref: "#/components/schemas/Currency"
+        label:
+          type: string
+          minLength: 1
+          maxLength: 120
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        pricingBasis:
+          type: string
+          enum:
+            - VAT_EXCLUSIVE
+            - VAT_INCLUSIVE
+      required:
+        - amount
+        - label
+      additionalProperties: false
+    ClientBilling:
+      type: object
+      properties:
+        clients:
+          type: array
+          items:
+            type: object
+            properties:
+              profileId:
+                type: string
+                format: uuid
+              name:
+                type: string
+              customerId:
+                type: string
+                nullable: true
+                format: uuid
+              fee:
+                $ref: "#/components/schemas/ClientFee"
+              owed:
+                type: array
+                nullable: true
+                items:
+                  type: object
+                  properties:
+                    currency:
+                      $ref: "#/components/schemas/Currency"
+                    balance:
+                      type: string
+                  required:
+                    - currency
+                    - balance
+            required:
+              - profileId
+              - name
+              - customerId
+              - fee
+              - owed
+      required:
+        - clients
     ClientTaxIdentity:
       allOf:
         - $ref: "#/components/schemas/TaxIdentity"
@@ -72136,6 +72316,144 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: CUSTOMER_NOT_FOUND"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/fee:
+    get:
+      tags:
+        - Accountants
+      summary: A client’s fee
+      description: The fee the office charges this client, with charges that came due posted first; null when none. A client not linked to a customer is 422 VALIDATION_FAILED, details.reason CLIENT_NOT_LINKED. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The fee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientFeeView"
+        "404":
+          description: Not one of the office’s clients you open, or off on this server (CLIENT_FEES)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: CLIENT_NOT_LINKED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Accountants
+      summary: Set a client’s fee
+      description: Charged to the client’s customer on the office’s books from `startMonth` on `billingDay`, every month, every two months or once a year, as owed income (no document). Months already due post at once. The same fee again changes nothing; another one stops the current fee after its last charged month and must start after what that fee covered (422 VALIDATION_FAILED, details.reason START_MONTH_COVERED with details.from). null stops the fee; charges already posted stay. A client not linked to a customer is 422 VALIDATION_FAILED, details.reason CLIENT_NOT_LINKED. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetClientFeeRequest"
+      responses:
+        "200":
+          description: The fee now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientFeeView"
+        "404":
+          description: Not one of the office’s clients you open, or off on this server (CLIENT_FEES)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: CLIENT_NOT_LINKED, START_MONTH_COVERED, AMOUNT_INVALID, CURRENCY_MISMATCH"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/charges:
+    post:
+      tags:
+        - Accountants
+      summary: Charge a client for a service
+      description: A one-off service the client owes the office, as owed income on the client’s customer (no document), dated `date` (today when absent). A client not linked to a customer is 422 VALIDATION_FAILED, details.reason CLIENT_NOT_LINKED. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddClientChargeRequest"
+      responses:
+        "201":
+          description: Charged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientCharge"
+        "404":
+          description: Not one of the office’s clients you open, or off on this server (CLIENT_FEES)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: CLIENT_NOT_LINKED, AMOUNT_INVALID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/billing:
+    get:
+      tags:
+        - Accountants
+      summary: Billing across the office’s clients
+      description: "Every client on your office desk: its customer, its fee with the next billing date, and what it owes the office per currency (null when not linked). Fees that came due are posted first. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The clients
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientBilling"
+        "404":
+          description: No office, or off on this server (CLIENT_FEES)
           content:
             application/json:
               schema:

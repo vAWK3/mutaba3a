@@ -55452,6 +55452,223 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/{profileId}/fee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A client’s fee
+         * @description The fee the office charges this client, with charges that came due posted first; null when none. A client not linked to a customer is 422 VALIDATION_FAILED, details.reason CLIENT_NOT_LINKED. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The fee */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientFeeView"];
+                    };
+                };
+                /** @description Not one of the office’s clients you open, or off on this server (CLIENT_FEES) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: CLIENT_NOT_LINKED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Set a client’s fee
+         * @description Charged to the client’s customer on the office’s books from `startMonth` on `billingDay`, every month, every two months or once a year, as owed income (no document). Months already due post at once. The same fee again changes nothing; another one stops the current fee after its last charged month and must start after what that fee covered (422 VALIDATION_FAILED, details.reason START_MONTH_COVERED with details.from). null stops the fee; charges already posted stay. A client not linked to a customer is 422 VALIDATION_FAILED, details.reason CLIENT_NOT_LINKED. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetClientFeeRequest"];
+                };
+            };
+            responses: {
+                /** @description The fee now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientFeeView"];
+                    };
+                };
+                /** @description Not one of the office’s clients you open, or off on this server (CLIENT_FEES) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: CLIENT_NOT_LINKED, START_MONTH_COVERED, AMOUNT_INVALID, CURRENCY_MISMATCH */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Charge a client for a service
+         * @description A one-off service the client owes the office, as owed income on the client’s customer (no document), dated `date` (today when absent). A client not linked to a customer is 422 VALIDATION_FAILED, details.reason CLIENT_NOT_LINKED. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddClientChargeRequest"];
+                };
+            };
+            responses: {
+                /** @description Charged */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientCharge"];
+                    };
+                };
+                /** @description Not one of the office’s clients you open, or off on this server (CLIENT_FEES) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: CLIENT_NOT_LINKED, AMOUNT_INVALID */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Billing across the office’s clients
+         * @description Every client on your office desk: its customer, its fee with the next billing date, and what it owes the office per currency (null when not linked). Fees that came due are posted first. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The clients */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientBilling"];
+                    };
+                };
+                /** @description No office, or off on this server (CLIENT_FEES) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/{profileId}/tax-identity": {
         parameters: {
             query?: never;
@@ -69584,6 +69801,73 @@ export interface components {
              * @description A customer on the office’s books; null unlinks (the customer stays).
              */
             customerId: string | null;
+        };
+        ClientFeeView: {
+            /** Format: uuid */
+            profileId: string;
+            fee: components["schemas"]["ClientFee"];
+        };
+        ClientFee: {
+            /** Format: uuid */
+            agreementId: string;
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            cadence: components["schemas"]["ClientFeeCadence"];
+            startMonth: string;
+            billingDay: number;
+            /** @enum {string} */
+            pricingBasis: "VAT_EXCLUSIVE" | "VAT_INCLUSIVE";
+            nextBillingDate: string | null;
+        } | null;
+        /** @enum {string} */
+        ClientFeeCadence: "MONTHLY" | "BIMONTHLY" | "YEARLY";
+        SetClientFeeRequest: {
+            fee: components["schemas"]["ClientFeeInput"];
+        };
+        ClientFeeInput: {
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            currency?: components["schemas"]["Currency"];
+            cadence: components["schemas"]["ClientFeeCadence"];
+            /** @description Calendar month, YYYY-MM */
+            startMonth: string;
+            billingDay: number;
+            /** @enum {string} */
+            pricingBasis?: "VAT_EXCLUSIVE" | "VAT_INCLUSIVE";
+        } | null;
+        ClientCharge: {
+            /** Format: uuid */
+            receivableId: string;
+            /** Format: uuid */
+            profileId: string;
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            label: string;
+            date: string;
+        };
+        AddClientChargeRequest: {
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            currency?: components["schemas"]["Currency"];
+            label: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date?: string;
+            /** @enum {string} */
+            pricingBasis?: "VAT_EXCLUSIVE" | "VAT_INCLUSIVE";
+        };
+        ClientBilling: {
+            clients: {
+                /** Format: uuid */
+                profileId: string;
+                name: string;
+                /** Format: uuid */
+                customerId: string | null;
+                fee: components["schemas"]["ClientFee"];
+                owed: {
+                    currency: components["schemas"]["Currency"];
+                    balance: string;
+                }[] | null;
+            }[];
         };
         ClientTaxIdentity: components["schemas"]["TaxIdentity"] & {
             /** @description Registration fields the client changed since you last opened this client (POST …/seen clears them), else since you took the client on. The trade name never marks; your own edits never do. */

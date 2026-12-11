@@ -831,6 +831,12 @@ variable "accountant_write" {
   default     = false
 }
 
+variable "client_fees" {
+  description = "MUT-1727 (epic MUT-1368, ADR-512): sets CLIENT_FEES=true: an accountant office sets each client's fee (monthly, every two months or yearly) and one-off charges, posted as owed income on the office's books, never a document. Needs accountant_office and the MUT-1727 migration applied. false (default) = every client-fee route answers 404. Turn on only on Basel's command."
+  type        = bool
+  default     = false
+}
+
 variable "payroll" {
   description = "MUT-992 (epic MUT-989, ADR-395, ADR-396): sets PAYROLL=true: owners and their accountants keep employees and their documents. false (default) = every payroll route answers 404. Needs the MUT-992 migrations applied first; PAYROLL_PII_KEY is generated in payroll.tf. Turned on only at the release, on Basel's command (docs/operations/before-release.md, MUT-1000)."
   type        = bool

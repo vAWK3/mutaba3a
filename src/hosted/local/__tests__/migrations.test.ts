@@ -502,4 +502,15 @@ describe('local snapshot migrations', () => {
     expect([...after.maps.orgs.values()]).toEqual([...maps.orgs.values()]);
     expect([...before.maps.orgs.values()].every((o) => 'firmEnabledAt' in o)).toBe(true);
   });
+
+  it('38 → 39 (MUT-1727): agreements are charged monthly and bill no client book', () => {
+    const agreement = { id: 'a1', organizationId: 'o1', type: 'RECURRING', startMonth: '2026-10', billingDay: 1 };
+    const before = { formatVersion: 38, stateVersion: 4, savedAt: AT, maps: { ...new MemoryLedgerStore().snapshot().maps, agrs: new Map([['a1', agreement]]) } as unknown as StoredSnapshot['maps'] };
+
+    const after = migrate(before);
+
+    expect(after.formatVersion).toBe(LOCAL_FORMAT_VERSION);
+    expect(after.maps.agrs.get('a1')).toEqual({ ...agreement, intervalMonths: 1, officeClientId: null });
+    expect(before.maps.agrs.get('a1')).not.toHaveProperty('intervalMonths');
+  });
 });

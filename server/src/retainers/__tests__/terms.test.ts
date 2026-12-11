@@ -34,6 +34,8 @@ const agreement = (over: Partial<AgreementRecord> = {}): AgreementRecord => ({
   awardedAmountMinor: null,
   outcomeNote: null,
   outcomeRecordedAt: null,
+  intervalMonths: 1,
+  officeClientId: null,
   version: 1,
   createdAt: new Date(0),
   updatedAt: new Date(0),

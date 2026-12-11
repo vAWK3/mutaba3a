@@ -417,6 +417,11 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/accountant-office/members/{userId}/scope',
   // MUT-1726: the client's customer on the office's books (session-only).
   'PUT /v1/clients/{profileId}/customer-link',
+  // MUT-1727: client fees and charges on the office's books (session-only).
+  'GET /v1/clients/{profileId}/fee',
+  'PUT /v1/clients/{profileId}/fee',
+  'POST /v1/clients/{profileId}/charges',
+  'GET /v1/clients/billing',
   // MUT-1410: the accountant's door to a client's tax identity (session-only, the client named in the path).
   'GET /v1/clients/{profileId}/tax-identity',
   'PUT /v1/clients/{profileId}/tax-identity',
@@ -870,6 +875,7 @@ beforeAll(async () => {
     // MUT-1406: and the tax identity (CLIENT_IDENTITY), whose routes otherwise answer 404 first.
     clientIdentity: { vault: profileIdVault('route-security-profile-key-32-characters!', 'route-security-pepper-32-characters-long') },
     accountantOffice: true,
+    clientFees: true,
     // MUT-1060: the books check, so its doors are tested like the rest.
     booksCheck: { fx: null },
     // MUT-1489: To review's two reads.

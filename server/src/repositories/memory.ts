@@ -433,8 +433,9 @@ import { pickOffice } from '../accountants/office.js';
  * 36 (MUT-1654): `people` gained `booksCheckWindow`.
  * 37 (MUT-960, ADR-512): `orgs` lost `firmEnabledAt`, `firmRequestedAt` and `firmRequestedByUserId` (the firm flag and
  *    its request are retired), so a build that still reads them refuses a newer file instead of misreading it.
+ * 38 (MUT-1727, ADR-512): `agrs` gained `intervalMonths` (1 on every agreement a device holds) and `officeClientId` (null).
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 38;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 39;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -4930,7 +4931,7 @@ export class MemoryLedgerStore implements LedgerStore {
     create: async (input: CreateAgreementInput, at) => {
       const project = this.projs.get(input.projectId);
       if (!project || project.organizationId !== input.organizationId) throw new ForeignKeyViolation('agreements.projectId');
-      const { installments: specs, approveProposal, commissionRateBasisPoints, upfrontTreatment, ...rest } = input;
+      const { installments: specs, approveProposal, commissionRateBasisPoints, upfrontTreatment, intervalMonths, officeClientId, ...rest } = input;
       if (new Set(specs.map((x) => x.position)).size !== specs.length) throw new UniqueViolation('installments.agreementId_position');
       const agreement: AgreementRecord = {
         id: randomUUID(),
@@ -4947,6 +4948,8 @@ export class MemoryLedgerStore implements LedgerStore {
         awardedAmountMinor: null,
         outcomeNote: null,
         outcomeRecordedAt: null,
+        intervalMonths: intervalMonths ?? 1,
+        officeClientId: officeClientId ?? null,
         version: 1,
         createdAt: at,
         updatedAt: at,
@@ -4984,6 +4987,7 @@ export class MemoryLedgerStore implements LedgerStore {
             a.organizationId === organizationId &&
             (!filter.projectId || a.projectId === filter.projectId) &&
             (!filter.customerId || a.customerId === filter.customerId) &&
+            (!filter.officeClientId || a.officeClientId === filter.officeClientId) &&
             (!filter.status || a.status === filter.status) &&
             (!filter.type || a.type === filter.type),
         ),

@@ -333,6 +333,8 @@ async function fillEveryNullableField(store: MemoryLedgerStore, org: string, use
       organizationId: org, projectId: ids.project, customerId: ids.customer, type: 'FIXED', currency: 'ILS', pricingBasis: 'VAT_EXCLUSIVE',
       vatTreatment: 'OUT_OF_SCOPE', vatRateBasisPoints: 0, amountMinor: 10_000n, netMinor: 10_000n, vatMinor: 0n, grossMinor: 10_000n,
       agreementDate: '2026-10-01', description: null, paymentTerms: 'IMMEDIATE', startMonth: null, billingDay: null, endMonth: null,
+      // MUT-1727: a client book this agreement bills (the field only; a device never makes an office fee).
+      officeClientId: org,
       installments: [line(1, 10_000n, { triggerType: 'DATE', triggerDate: '2026-12-01', dueDateOverride: '2026-12-15' })],
     },
     AT,
