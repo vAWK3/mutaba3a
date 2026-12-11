@@ -90,6 +90,7 @@ export type BooksCheckEvent =
   | 'books_check_finding_dismissed'
   | 'books_check_teaser_seen'
   | 'books_check_upgrade_clicked'
+  | 'books_check_window_changed'
   | 'books_check_returned';
 export function trackBooksCheck(event: BooksCheckEvent, properties: Record<string, string> = {}): void {
   void trackPortal(event, properties);

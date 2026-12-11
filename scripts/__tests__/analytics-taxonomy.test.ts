@@ -216,6 +216,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.99.0': '0785c305503fe13397f395db2dd629471846cba6e8054ea363083e931910676c',
   // MUT-1694 (epic MUT-1101): the shared property `pilot_cohort`, stamped on every event of a pilot tester.
   '2.100.0': 'cfae4276d8266b6cabc5ac13859e12429fe6798b902f01a51e745483fe1351b3',
+  // MUT-1654 (epic MUT-1650): books_check_window_changed {window}, portal only.
+  '2.101.0': '00b2ca28f43f184f5770f8b434270ea48aeb68f6eb56a6e387c7e3667acfa542',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -659,6 +661,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       acct_msg_test_sent: ['portal'],
       client_acct_msg_opened: ['portal', 'ios', 'android'],
       client_acct_msg_muted: ['portal', 'ios', 'android'],
+      // MUT-1654: the period picker's event is the portal's alone until the phone has the picker.
+      books_check_window_changed: ['portal'],
       // MUT-1060 (epic MUT-1055): the books check (MUT-1062/1063 send them; MUT-1094 the fixes).
       ...Object.fromEntries(
         ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned'].map((e) => [e, ['portal', 'ios', 'android']]),

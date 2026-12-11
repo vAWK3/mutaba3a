@@ -49,7 +49,7 @@ const possible: BooksCheckFinding = {
 };
 
 function latest(over: Partial<BooksCheckLatest> = {}): BooksCheckLatest {
-  return { access: 'full', nextPlan: null, run, running: false, findings: [exactMatch(1, 1, 1), exactMatch(2, 2, 2), possible], dismissed: [], subjects, ...over };
+  return { access: 'full', window: 'M3', nextPlan: null, run, running: false, findings: [exactMatch(1, 1, 1), exactMatch(2, 2, 2), possible], dismissed: [], subjects, ...over };
 }
 
 function portal(path: string, world: { latest?: BooksCheckLatest | (() => BooksCheckLatest); booksCheck?: 'full' | 'counts' | null; role?: 'SUBMITTER' | 'OWNER' | null; routes?: Record<string, Handler>; writable?: boolean } = {}) {
@@ -151,6 +151,41 @@ describe('MUT-1306: no exact finding', () => {
     expect(screen.queryByText(/exact/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Fix/ })).toBeNull();
     expect(screen.getByRole('complementary')).toBeInTheDocument();
+  });
+});
+
+describe('MUT-1654: the period picker (ADR-497 D11)', () => {
+  const old = { ...exactMatch(9, 3, 3), id: uuid(390), subjectOn: '2026-07-01' };
+
+  it('shows the remembered period, switches it with one PATCH, and asks the report again', async () => {
+    let remembered: 'MONTH' | 'M3' | 'M12' = 'M3';
+    const { user, api } = portal(CHECK, {
+      latest: undefined,
+      routes: {
+        'GET /v1/books-check/latest': (request) => {
+          const window = (request.url.searchParams.get('window') ?? remembered) as 'MONTH' | 'M3' | 'M12';
+          return ok(latest({ window, findings: window === 'M12' ? [exactMatch(1, 1, 1), old] : [exactMatch(1, 1, 1)] }));
+        },
+        'PATCH /v1/me/books-check-window': (request) => {
+          remembered = (request.body as { window: 'MONTH' | 'M3' | 'M12' }).window;
+          return ok({ window: remembered });
+        },
+      },
+    });
+    const tabs = await screen.findByRole('tablist', { name: 'Period' });
+    expect(within(tabs).getByRole('tab', { name: 'Last 3 months' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['This month', 'Last 3 months', 'Last 12 months']);
+    await user.click(within(tabs).getByRole('tab', { name: 'Last 12 months' }));
+    await waitFor(() => expect(within(screen.getByRole('tablist', { name: 'Period' })).getByRole('tab', { name: 'Last 12 months' })).toHaveAttribute('aria-selected', 'true'));
+    expect(api.calls.find((c) => c.method === 'PATCH' && c.url.pathname === '/v1/me/books-check-window')?.body).toEqual({ window: 'M12' });
+    await waitFor(() => expect(screen.getByText('2 exact')).toBeInTheDocument());
+  });
+
+  it('Home\'s count and the tab always ask for M3, whatever the person chose', async () => {
+    const { api } = portal(`/p/${ORG_A}/expenses/groups`, { routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
+    await screen.findByRole('link', { name: /Books check/ });
+    await waitFor(() => expect(api.calls.some((c) => c.url.pathname === '/v1/books-check/latest')).toBe(true));
+    for (const call of api.calls.filter((c) => c.url.pathname === '/v1/books-check/latest')) expect(call.url.searchParams.get('window')).toBe('M3');
   });
 });
 

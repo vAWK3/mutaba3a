@@ -41,6 +41,7 @@ import {
   TrialPromptChangeSchema,
   TrialPromptSchema,
   UserLocaleChangeSchema,
+  BooksCheckWindowChangeSchema,
   TwoFactorFinishRequestSchema,
 } from '../schemas.js';
 import { resolveTrialPrompt } from '../billing/trial-prompt.js';
@@ -85,6 +86,7 @@ export const ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([
   'PATCH /v1/me/malafat-suggestions',
   'PATCH /v1/me/trial-prompt',
   'PATCH /v1/me/locale',
+  'PATCH /v1/me/books-check-window',
   'POST /v1/me/terms-acceptance',
   'DELETE /v1/sessions/current',
   'POST /v1/me/password',
@@ -349,6 +351,31 @@ export function sessionRoutes(options: SessionRouteOptions): OpenAPIHono<AppEnv>
       const { locale } = c.req.valid('json');
       const user = await store.users.setLocale(c.get('identity').user.id, locale, c.get('now')());
       return c.json({ locale: user?.locale ?? locale }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/v1/me/books-check-window',
+      tags: ['Sessions'],
+      summary: "Remember the person's Books check period (MUT-1654, D11)",
+      description:
+        'MONTH, M3 or M12: the period the Books check shows when `GET /v1/books-check/latest` is asked with no `window`. Per person, so every device and every profile (an accountant\'s client books too) opens on it. ' +
+        'Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Home\'s count and the reminder always read M3. Since 1.373.0-mut1654.',
+      security: [{ session: [] }, { deviceSession: [] }],
+      request: { body: { required: true, content: { 'application/json': { schema: BooksCheckWindowChangeSchema } } } },
+      responses: {
+        200: { description: 'The period now stored', content: { 'application/json': { schema: BooksCheckWindowChangeSchema } } },
+        422: errorResponse('Invalid body'),
+        401: errorResponse('No valid session'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST'),
+      },
+    }),
+    async (c) => {
+      const { window } = c.req.valid('json');
+      const user = await store.users.setBooksCheckWindow(c.get('identity').user.id, window, c.get('now')());
+      return c.json({ window: user?.booksCheckWindow ?? window }, 200);
     },
   );
 

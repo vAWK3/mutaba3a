@@ -109,7 +109,7 @@ describe('MUT-1060 a paid plan: the full report', () => {
     expect(await read(await h.app.request('/v1/me', { headers: p.me() }))).toMatchObject({ booksCheck: { access: 'full' } });
 
     const before = await read(await h.app.request('/v1/books-check/latest', { headers: p.as() }));
-    expect(before).toEqual({ access: 'full', nextPlan: null, run: null, running: false, findings: [], dismissed: [] });
+    expect(before).toEqual({ access: 'full', window: 'M3', nextPlan: null, run: null, running: false, findings: [], dismissed: [] });
 
     const ran = await run(h, p.as());
     expect(ran.status).toBe(201);
@@ -520,5 +520,63 @@ describe('MUT-1219 the report and receipt checks carry what the views draw', () 
     const a = await upload(off, q, 'a.pdf', read);
     const b = await upload(off, q, 'b.pdf', read);
     expect((await off.app.request(`/v1/receipts/${a}/approve`, json(approveBody({ fileWith: [b] }), q.as(idem())))).status).toBe(422);
+  });
+});
+
+describe('MUT-1654 the period picker (ADR-497 D11)', () => {
+  const byRule = { R1: 0, R2: 0, R3: 0, R4: 3, R5: 0, R6: 0, R7: 0, R8: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0 };
+  const r4 = (id: string, on: string | null) => ({ rule: 'R4' as const, confidence: 'SUGGESTED' as const, subjectKey: `R4:e:${id}`, dataFingerprint: 'f'.repeat(64), subjectOn: on, refs: { receiptIds: [], expenseIds: [], candidates: [] }, action: 'ADD_RECEIPT' as const, actionArgs: {} });
+
+  /** Clock 2026-12-03: this month starts 2026-12-01, 3 months back 2026-09-01, 12 months back 2025-12-01. */
+  async function seeded() {
+    const h = harness();
+    const p = await personOn(h, 'SOLO');
+    const { run } = await h.store.booksCheck.startRun({ organizationId: p.profileId, trigger: 'ON_DEMAND', uploadBatchId: null, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: h.clock.now }, new Date(0));
+    // Stored as the run keeps it: the widest window; its counts are the default window's (2 of the 3 here).
+    await h.store.booksCheck.finishRun(run.id, [r4('recent', '2026-12-02'), r4('autumn', '2026-09-15'), r4('old', '2026-01-10')], { byRule: { ...byRule, R4: 2 }, exact: 0, suggested: 2, fxSkipped: 0 }, h.clock.now);
+    return { h, p };
+  }
+  const latest = async (h: Harness, p: Awaited<ReturnType<typeof personOn>>, query = '') => read(await h.app.request(`/v1/books-check/latest${query}`, { headers: p.as() }));
+  const keys = (body: Loose) => (body.findings as Array<{ subjectOn: string }>).map((f) => f.subjectOn).sort();
+
+  it('defaults to M3; MONTH and M12 filter every finding by its own day, and the counts follow', async () => {
+    const { h, p } = await seeded();
+    const m3 = await latest(h, p);
+    expect(m3.window).toBe('M3');
+    expect(keys(m3)).toEqual(['2026-09-15', '2026-12-02']);
+    expect(m3.run.counts.byRule.R4).toBe(2);
+    const month = await latest(h, p, '?window=MONTH');
+    expect(keys(month)).toEqual(['2026-12-02']);
+    expect(month.run.counts.byRule.R4).toBe(1);
+    const year = await latest(h, p, '?window=M12');
+    expect(keys(year)).toEqual(['2026-01-10', '2026-09-15', '2026-12-02'].sort());
+    expect(year.run.counts.byRule.R4).toBe(3);
+    expect((await h.app.request('/v1/books-check/latest?window=M6', { headers: p.as() })).status).toBe(422);
+  });
+
+  it('the choice is remembered per person: absent `window` follows it, an explicit M3 (Home) never moves', async () => {
+    const { h, p } = await seeded();
+    const patch = await h.app.request('/v1/me/books-check-window', json({ window: 'M12' }, p.me(), 'PATCH'));
+    expect(patch.status).toBe(200);
+    expect(await read(patch)).toEqual({ window: 'M12' });
+    const remembered = await latest(h, p);
+    expect(remembered.window).toBe('M12');
+    expect(keys(remembered)).toHaveLength(3);
+    const home = await latest(h, p, '?window=M3');
+    expect(home.window).toBe('M3');
+    expect(keys(home)).toEqual(['2026-09-15', '2026-12-02']);
+    expect(home.run.counts.byRule.R4).toBe(2);
+    expect((await h.app.request('/v1/me/books-check-window', json({ window: 'WEEK' }, p.me(), 'PATCH'))).status).toBe(422);
+  });
+
+  it('the counts-only plan gets the window\'s counts and no finding', async () => {
+    const h = harness();
+    const p = await personOn(h, null);
+    const { run } = await h.store.booksCheck.startRun({ organizationId: p.profileId, trigger: 'ON_DEMAND', uploadBatchId: null, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: h.clock.now }, new Date(0));
+    await h.store.booksCheck.finishRun(run.id, [r4('recent', '2026-12-02'), r4('old', '2026-01-10')], { byRule: { ...byRule, R4: 1 }, exact: 0, suggested: 1, fxSkipped: 0 }, h.clock.now);
+    const year = await latest(h, p, '?window=M12');
+    expect(year.findings).toBeUndefined();
+    expect(year.run.counts.byRule.R4).toBe(2);
+    expect((await latest(h, p)).run.counts.byRule.R4).toBe(1);
   });
 });

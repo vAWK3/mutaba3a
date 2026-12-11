@@ -2005,6 +2005,7 @@ export class FakeApi {
       }
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
+    if (resource === 'me' && id === 'books-check-window' && method === 'PATCH' && this.booksCheck) return this.booksCheck.setWindow(e.body);
     if (resource === 'support' && id === 'threads') return this.supportAnswer(method, sub, subId, e.body);
     // MUT-676: the Get started steps and the person's Hide.
     if (resource === 'me' && id === 'consents' && sub === 'usage_analytics') return this.consentAnswer(method, e.body);

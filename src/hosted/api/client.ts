@@ -280,6 +280,8 @@ export type CreateReceiptUploadRequest = Schemas['CreateReceiptUploadRequest'];
 export type CreateReceiptUploadResponse = Schemas['CreateReceiptUploadResponse'];
 /** MUT-1062 (epic MUT-1055): the books check's report and its one-tap fixes. */
 export type BooksCheckLatest = Schemas['BooksCheckLatest'];
+/** MUT-1654 (ADR-497 D11): the Books check period: this month, the last 3 months (the default), the last 12. */
+export type BooksCheckWindow = Schemas['BooksCheckWindow'];
 export type BooksCheckRun = Schemas['BooksCheckRun'];
 export type BooksCheckFinding = Schemas['BooksCheckFinding'];
 export type BooksCheckRule = Schemas['BooksCheckRule'];
@@ -1509,7 +1511,10 @@ export const api = {
   approveReceipt: (profileId: string, receiptId: string, body: ApproveReceiptRequest, idempotencyKey: string) =>
     request<ApproveReceiptResponse>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/approve`, { profileId, body, idempotencyKey }),
   // The books check (MUT-1062 over MUT-1060/1061/1094/1219): session-only; 404 with the server switch off, 403 for a firm's submitter.
-  booksCheckLatest: (profileId: string, signal?: AbortSignal) => request<BooksCheckLatest>('GET', '/v1/books-check/latest', { profileId, signal }),
+  // `window` absent = the person's remembered period (the report's own page); Home's count asks for M3 so it never moves.
+  booksCheckLatest: (profileId: string, signal?: AbortSignal, window?: BooksCheckWindow) =>
+    request<BooksCheckLatest>('GET', '/v1/books-check/latest', { profileId, signal, ...(window ? { query: { window } } : {}) }),
+  setBooksCheckWindow: (window: BooksCheckWindow) => request<{ window: BooksCheckWindow }>('PATCH', '/v1/me/books-check-window', { body: { window } }),
   booksCheckRun: (profileId: string) => request<{ run: BooksCheckRun }>('POST', '/v1/books-check/runs', { profileId }),
   booksCheckBatch: (profileId: string, batchId: string, signal?: AbortSignal) =>
     request<BooksCheckBatch>('GET', `/v1/books-check/batches/${encodeURIComponent(batchId)}`, { profileId, signal }),
