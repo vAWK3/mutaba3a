@@ -3,6 +3,16 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-12 — Portal: Bill clients, the office's Fees tab (MUT-1730)
+- Why: epic MUT-1368 (ADR-512, design §17.6; Basel picked wireframe A 2026-12-11). The office bills each client from one place, with the client book and the office customer linked both ways.
+- Desk: a Fees tab (`?view=fees`) while `GET /v1/clients/billing` answers (404 = CLIENT_FEES off or no office: no tab). Row: No., Client, customer in office books (only «Not linked» in rose), Fee · cadence, Next, Owed to the office per currency (never summed, no totals strip). A row opens the fee drawer (`?view=fees&fee=<profileId>`). The Clients table gains an «Owed to the office» column only while the rows carry `officeOwed`.
+- Fee drawer (`FeeDrawer.tsx`): customer link first (Link/Change/Unlink, search of the office's customers with exact name first, «New customer: client» creates and links, Open in office books ›), then Fee (Monthly / Every 2 months / Yearly / None, amount, starts, billing day 1–28; Save stays disabled until linked), then One-off service. Refusals are a banner at the top: VAT_RATE_MISSING, CLIENT_NOT_LINKED, START_MONTH_COVERED (names the month), CUSTOMER_LINKED, AMOUNT_INVALID, CURRENCY_MISMATCH.
+- Office customer page: «Client book ›» when the customer carries `clientBook`.
+- Files: `pages/client-books/{FeesTab,FeeDrawer,feesRules,feesFormat}`, `data/clientFeesQueries.ts`, `api/client.ts` (clientBilling, clientFee, setClientFee, addClientCharge, setClientCustomerLink), `filters.ts` (`view: 'fees'`, `fee`), `ClientBooksPage.tsx`, `ClientDetailPage.tsx`, i18n `hosted.fees.*` and `hosted.client.clientBook` (ar drafts for Basel's review).
+- Events: the server's (client_customer_linked, client_fee_set, client_fee_billed, client_charge_added); the portal sends none.
+- QA: `portal.client-books.customer-link` and `.client-fees` (were manual) automated; stub gains `customerId`/`officeOwed` on a client.
+- Gaps: no VAT-treatment control on the fee (the server defaults to VAT_EXCLUSIVE); «office owed» excludes fees that came due but are not yet posted (MUT-1727 hand-off).
+
 ## 2026-12-12 — Portal: issue documents on a Malafat firm, for Partners and Bookkeepers (MUT-727)
 - Why: epic MUT-713 (ADR-513; Basel 2026-12-11: layout A, Partners and Bookkeepers issue, branding comes from Malafat, missing items fixed in Malafat). Plan: `.claude/designs/mut-713-firm-invoicing.md`, `mut-713/ux.md`.
 - Who asks: `src/hosted/data/malafatFirm.ts` (`onMalafatFirm`, `mayAskOnMalafatFirm`: OWNER and BOOKKEEPER; `fixUrlOf`: https only). `invoicingWorthAsking`, `issuingEligible` (new), `invoicingAvailable`, the profile page's Invoicing row and `profilePageRows` let a Malafat firm's Partner or Bookkeeper ask the server; its 404 (MALAFAT_FIRM_ISSUING off) hides everything as before. A Submitter never asks.
