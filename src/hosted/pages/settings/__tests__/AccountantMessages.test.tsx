@@ -87,11 +87,11 @@ describe('From your accountant', () => {
   it('mutes one accountant from You > Notifications and says so to the server', async () => {
     const state = { read: new Set<string>(), muted: false };
     const { user } = portal(`/p/${ORG_A}/you/notifications`, state, { 'GET /v1/mail-prefs': () => ok({ accountantNotices: { on: true }, periodNotices: { on: true }, dailyCheckin: { on: true } }) });
-    const toggle = await screen.findByRole('switch', { name: 'Sami Khoury · Email and WhatsApp' });
+    const toggle = await screen.findByRole('switch', { name: 'Sami Khoury · Notifications and email' });
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     await user.click(toggle);
     await waitFor(() => expect(state.muted).toBe(true));
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Sami Khoury · Email and WhatsApp' })).toHaveAttribute('aria-checked', 'false'));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Sami Khoury · Notifications and email' })).toHaveAttribute('aria-checked', 'false'));
     expect(trackPortal).toHaveBeenCalledWith('client_acct_msg_muted', { source: 'settings' });
   });
 });

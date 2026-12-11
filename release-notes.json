@@ -1,4 +1,28 @@
 {
+  "0.15.0": {
+    "en": [
+      "Conversations: you and your accountant write to each other here, with notifications and email.",
+      "Documents in a new look, with a signature area. Choose your letterhead and see the document before you issue it.",
+      "Bank statements: confirmed statements are kept, as a table or thumbnails. Send a statement's rows to the right profile.",
+      "To review and Books check say when the same receipt is already in another of your profiles.",
+      "Books check: choose the period: this month, the last 3 months or the last 12 months.",
+      "A new date picker, in your language. The documents month menu shows only months with documents.",
+      "New guides, and a new website home page.",
+      "Pilot testers: a summary of your pilot, and an offer to stay.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "المحادثات: تراسَل مع محاسبك هنا، مع إشعارات وبريد إلكتروني.",
+      "مظهر جديد للمستندات، مع مكان للتوقيع. اختر ترويسة مستنداتك وشاهد المستند قبل إصداره.",
+      "كشوفات الحساب: تُحفظ الكشوفات المؤكدة، في جدول أو كصور مصغّرة. أرسل صفوف الكشف إلى الملف الصحيح.",
+      "«للمراجعة» و«فحص الدفاتر» يخبرانك عندما يكون الإيصال نفسه موجودًا في ملف آخر من ملفاتك.",
+      "فحص الدفاتر: اختر الفترة: هذا الشهر، أو آخر 3 أشهر، أو آخر 12 شهرًا.",
+      "منتقي تاريخ جديد بلغتك. قائمة الأشهر في المستندات تعرض فقط الأشهر التي فيها مستندات.",
+      "أدلة جديدة، وصفحة رئيسية جديدة للموقع.",
+      "المشاركون في التجربة: ملخص لتجربتك، وعرض للاستمرار.",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.14.0": {
     "en": [
       "Expenses and Income lead with their documents: Without receipt, Without document, and To attach.",
