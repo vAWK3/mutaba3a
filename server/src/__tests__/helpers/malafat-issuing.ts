@@ -42,10 +42,32 @@ export async function setUpFromMalafat(h: DelegatedHarness, firm: MalafatFirm, p
   return { conn, key };
 }
 
-/** The firm's address and contacts, as Malafat's brand pack brings them (MUT-1740), written beneath the routes. */
-export async function seedBrand(h: DelegatedHarness, firm: MalafatFirm, brand: { address: string; city: string; phone: string } = { address: 'Main St 1', city: 'Nazareth', phone: '0501234567' }) {
-  const current = await h.store.issuing.getIssuer(firm.organizationId);
-  expect(current).not.toBeNull();
-  const saved = await h.store.issuing.putIssuer(firm.organizationId, { ...current!, ...brand }, current!.version, h.now());
-  expect(saved.kind).not.toBe('stale');
+export const MALAFAT_LINKS = { brand: 'https://sader.malafat.app/admin/settings/firm-branding?tab={tab}&focus={field}', invoicing: 'https://sader.malafat.app/admin/settings/invoicing?focus={field}' };
+
+/** A brand pack as Malafat pushes it (MUT-1740); `over` replaces any part. */
+export function brandPack(over: Record<string, unknown> = {}) {
+  return {
+    version: '2026-10-25T08:00:00.000Z',
+    firmName: 'Sader Law Office',
+    address: 'Main St 1, Nazareth',
+    locales: { ar: { firmName: 'مكتب صادر للمحاماة', address: 'الشارع الرئيسي 1، الناصرة' }, he: { firmName: 'משרד עורכי דין סאדר', address: 'הרחוב הראשי 1, נצרת' } },
+    phone: '0501234567',
+    email: 'office@sader.law',
+    website: 'https://sader.law',
+    disclaimer: 'Thank you.',
+    letterheadStyle: 'modern',
+    links: MALAFAT_LINKS,
+    ...over,
+  };
+}
+
+/** Malafat pushes the firm's brand pack with the firm's key (MUT-1740). */
+export function pushBrand(h: DelegatedHarness, firm: MalafatFirm, body: Record<string, unknown> = brandPack(), key = firm.orgKey) {
+  return h.app.request('/v1/integration/brand-pack', json(body, { authorization: `Bearer ${key}` }, 'PUT'));
+}
+
+/** The firm's branding, pushed by Malafat (MUT-1740). */
+export async function seedBrand(h: DelegatedHarness, firm: MalafatFirm) {
+  const res = await pushBrand(h, firm);
+  expect(res.status, await res.clone().text()).toBe(200);
 }

@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.392.0-mut713
+  version: 1.393.0-mut713
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
-    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
+    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, firm:write.
 
     Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
@@ -5660,6 +5660,7 @@ components:
         - summaries:read
         - audit:read
         - expenses:read
+        - firm:write
     Integration:
       type: object
       nullable: true
@@ -5802,6 +5803,165 @@ components:
           description: "A public EC P-256 JWK: `kty` EC, `crv` P-256, `x`, `y` (base64url, 43 characters) and a `kid` (1-128 characters). A private key (`d`) or another curve is 422."
       required:
         - jwk
+    BrandPackResponse:
+      type: object
+      properties:
+        applied:
+          type: boolean
+          description: false when the push was not newer than the kept pack (nothing changed)
+        fields:
+          type: array
+          items:
+            type: string
+          description: What changed
+      required:
+        - applied
+        - fields
+    BrandPackRequest:
+      type: object
+      properties:
+        version:
+          type: string
+          format: date-time
+          description: "Malafat’s `updatedAt` for the pack; a push not newer than the kept one is ignored (200 `applied: false`)"
+        firmName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address:
+          type: string
+          nullable: true
+          maxLength: 300
+        locales:
+          type: object
+          properties:
+            ar:
+              type: object
+              properties:
+                firmName:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+                address:
+                  type: string
+                  nullable: true
+                  maxLength: 300
+            he:
+              type: object
+              properties:
+                firmName:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+                address:
+                  type: string
+                  nullable: true
+                  maxLength: 300
+            en:
+              type: object
+              properties:
+                firmName:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+                address:
+                  type: string
+                  nullable: true
+                  maxLength: 300
+          description: The name and address per document language; a language left out prints the defaults
+        phone:
+          type: string
+          nullable: true
+          maxLength: 40
+        email:
+          type: string
+          nullable: true
+          maxLength: 254
+          format: email
+        website:
+          type: string
+          nullable: true
+          maxLength: 200
+        logo:
+          type: object
+          nullable: true
+          properties:
+            png:
+              type: string
+              maxLength: 1000000
+              description: The image, base64 (PNG or JPEG; at most 256 KB decoded)
+            sha256:
+              type: string
+              pattern: ^[0-9a-f]{64}$
+              description: Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing
+          required:
+            - png
+            - sha256
+          description: "Absent or null: no logo"
+        signature:
+          type: object
+          nullable: true
+          properties:
+            png:
+              type: string
+              maxLength: 1000000
+              description: The image, base64 (PNG or JPEG; at most 256 KB decoded)
+            sha256:
+              type: string
+              pattern: ^[0-9a-f]{64}$
+              description: Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing
+            signatoryName:
+              type: string
+              nullable: true
+              maxLength: 120
+          required:
+            - png
+            - sha256
+          description: "Only when Malafat has the signature on; absent or null: none"
+        stamp:
+          type: object
+          nullable: true
+          properties:
+            png:
+              type: string
+              maxLength: 1000000
+              description: The image, base64 (PNG or JPEG; at most 256 KB decoded)
+            sha256:
+              type: string
+              pattern: ^[0-9a-f]{64}$
+              description: Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing
+          required:
+            - png
+            - sha256
+        disclaimer:
+          type: string
+          nullable: true
+          maxLength: 5000
+          description: Printed as the footer; over 300 characters it is not printed and `missing` names it (item footer, not required)
+        letterheadStyle:
+          type: string
+          nullable: true
+          maxLength: 32
+          description: classic | modern | prestige; mapped to MTB3A’s style where one matches, else the profile keeps its own
+        links:
+          type: object
+          properties:
+            brand:
+              type: string
+              maxLength: 500
+              format: uri
+            invoicing:
+              type: string
+              maxLength: 500
+              format: uri
+          required:
+            - brand
+            - invoicing
+          description: https templates with `{tab}` and `{field}`, for "Fix in Malafat"
+      required:
+        - version
+        - firmName
+        - links
     DisconnectIntegrationResponse:
       type: object
       properties:
@@ -16231,8 +16391,8 @@ components:
       properties:
         legalName:
           type: string
-          minLength: 1
           maxLength: 200
+          description: "The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language."
         vatId:
           type: string
           pattern: ^\d{9}$
@@ -16268,7 +16428,6 @@ components:
           type: boolean
           description: "V1-a: the default for new documents (default false)"
       required:
-        - legalName
         - vatId
         - dealerType
     IssuerDefaultsRequest:
@@ -16431,6 +16590,11 @@ components:
           items:
             type: string
           description: "MUT-740: the countries whose invoicing rules are live on this server; clients offer issuing only for these. Additive since 1.147.0-mut740."
+        missingItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssuingMissingItem"
+          description: "MUT-1740: on a firm managed in Malafat, what is missing to issue (and the footer, when too long). Since 1.392.0-mut1740."
         managedBy:
           type: string
           enum:
@@ -16448,6 +16612,34 @@ components:
         - country
         - countryLocked
         - liveJurisdictions
+    IssuingMissingItem:
+      type: object
+      properties:
+        item:
+          type: string
+          enum:
+            - firmName
+            - address
+            - vatId
+            - dealerType
+            - numbering
+            - footer
+        source:
+          type: string
+          enum:
+            - brand
+            - invoicing
+          description: brand = Malafat’s firm branding; invoicing = Malafat’s invoicing section
+        required:
+          type: boolean
+          description: false for what does not stop issuing (a footer too long to print)
+        fixUrl:
+          type: string
+          description: Malafat’s page for it; for a Partner only, when Malafat sent its link templates
+      required:
+        - item
+        - source
+        - required
     IssuingNumberingRequest:
       type: object
       properties:
@@ -40775,6 +40967,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/integration/brand-pack:
+    put:
+      tags:
+        - Integration
+      summary: Push the firm’s brand pack from Malafat (MUT-1740)
+      description: "ADR-513 d5. On connect and after every brand write. Needs the optional key scope `firm:write` (403 without). MTB3A keeps the copy and prints it on the next document; issued documents keep theirs. A push not newer than the kept `version` changes nothing (200 `applied: false`). Images over 256 KB or not PNG/JPEG are 422 naming the field. The name on a document is the registered name set in Malafat’s invoicing section, when filled, else `locales[lang].firmName`, else `firmName`; the address likewise. Audited. Since 1.392.0-mut1740."
+      security:
+        - apiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandPackRequest"
+      responses:
+        "200":
+          description: Kept
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandPackResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: This organization is not connected to Malafat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (an image too large or not PNG/JPEG, with its field)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/integration/disconnect:
     post:
       tags:
@@ -51454,11 +51697,31 @@ paths:
       tags:
         - Issuing
       summary: Where this profile stands in the invoicing setup
-      description: "MUT-646: the five steps; `canIssue` once the business details and the numbering answer are in (`missing` says which is not). The Tax Authority step stays `later` until the connection exists (MUT-571)."
+      description: "MUT-646: the five steps; `canIssue` once the business details and the numbering answer are in (`missing` says which is not). The Tax Authority step stays `later` until the connection exists (MUT-571). MUT-1740: on a firm managed in Malafat, `missingItems` names each missing item in `language` (default: the default document language) with its source and, for a Partner, `fixUrl` to its Malafat field; `returnTo` (a page of this portal) rides on each link."
       security:
         - session: []
         - deviceSession: []
         - delegated: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - ar
+              - he
+              - en
+            description: The document language `missingItems` is for; default the default document language
+          required: false
+          description: The document language `missingItems` is for; default the default document language
+          name: language
+          in: query
+        - schema:
+            type: string
+            maxLength: 2000
+            description: A page of this portal; added to each `fixUrl` so Malafat can send the person back
+          required: false
+          description: A page of this portal; added to each `fixUrl` so Malafat can send the person back
+          name: returnTo
+          in: query
       responses:
         "200":
           description: The setup

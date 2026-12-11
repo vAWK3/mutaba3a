@@ -86,6 +86,7 @@ import { SlidingWindowRateLimiter, type RateLimiter } from './rate-limit.js';
 import { ACCOUNTANT_THREAD_ENDPOINTS, THREAD_ORGANIZATION_INDEPENDENT_ROUTES, threadRoutes } from './routes/threads.js';
 import { ACCOUNTANT_MESSAGES_PER_HOUR, CLIENT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS } from './support/kinds/accountant-rules.js';
 import { loggedThreadEvents } from './support/kinds/events.js';
+import { loggedIssuingEvents } from './issuing/issuing-events.js';
 import { runDispatch } from './accountant-messages/dispatch.js';
 import { DEVICE_SIGNUP_POLICY } from './auth/sign-in-code.js';
 import type { LedgerStore, OAuthClientRecord } from './repositories/ports.js';
@@ -782,7 +783,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.392.0-mut713';
+export const API_VERSION = '1.393.0-mut713';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1174,7 +1175,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', momentRoutes({ store, settings: momentSettings, switches: momentSwitches, taxEnvironment: deps.taxAuthority?.client.environment ?? null }));
   app.route('/', meReminderRoutes({ store }));
   app.route('/', meDailyCheckinRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
-  app.route('/', integrationRoutes(store, deps.version));
+  app.route('/', integrationRoutes(store, deps.version, loggedIssuingEvents(deps.logger)));
   app.route('/', importRoutes(store));
   app.route('/', vatRoutes(store));
   app.route('/', feeProposalRoutes(store));

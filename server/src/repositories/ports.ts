@@ -4001,6 +4001,8 @@ export interface LedgerStore {
   periodPack: PeriodPackRepository;
   /** MUT-568 (ADR-260): issued documents, INSERT-only legal records, and the details printed on them. Session only. */
   issuing: IssuingRepository;
+  /** MUT-1740 (ADR-513 d5): Malafat's brand pack for a firm it syncs. */
+  brandPacks: BrandPackRepository;
   /** MUT-644 (ADR-277): closed profiles' issued documents: the retention sweep and the operator's archive. Operator only. */
   issuingRetention: IssuingRetentionRepository;
   /** MUT-643: refunds written by credit notes. */
@@ -7502,6 +7504,50 @@ export interface IssuingSetupRecord {
 }
 
 export type IssuingSetupMark = 'numberingAnsweredAt' | 'introSeenAt' | 'defaultsSavedAt';
+
+// ---- MUT-1740 (ADR-513 d5): Malafat's brand pack, as MTB3A keeps it ---------------------------------------------
+
+export type BrandLocale = 'ar' | 'he' | 'en';
+
+/** The firm's branding as Malafat last pushed it; issued documents snapshot it (ADR-260). */
+export interface BrandPackRecord {
+  organizationId: string;
+  /** Malafat's `updatedAt` for the pack; an older push is ignored. */
+  version: Date;
+  firmName: string;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  /** The disclaimer, printed as the footer (at most 300 characters; a longer one is kept out, `footerTooLong`). */
+  footerNote: string | null;
+  footerTooLong: boolean;
+  /** MTB3A's style for Malafat's letterhead style; null = keep the profile's own. */
+  documentStyle: string | null;
+  signatoryName: string | null;
+  /** Malafat's link templates for "Fix in Malafat": `{tab}` and `{field}` are filled in. */
+  links: { brand: string; invoicing: string };
+  locales: Array<{ locale: BrandLocale; firmName: string | null; address: string | null }>;
+  updatedAt: Date;
+}
+
+/** An image in a push: the slot is set to it, or (null) cleared; the same sha256 as the slot's image changes nothing. */
+export type BrandPackImage = { contentType: 'image/png' | 'image/jpeg'; bytes: Uint8Array; sha256: string } | null;
+
+export interface BrandPackRepository {
+  get(organizationId: string): Promise<BrandPackRecord | null>;
+  /**
+   * One push, in one transaction: ignored (`applied: false`) when `version` is not newer than the kept one; else the
+   * pack and its locales are replaced, and the logo, signature and stamp slots follow `images`. `fields` names what
+   * changed (for the audit row, written with it).
+   */
+  apply(input: {
+    pack: Omit<BrandPackRecord, 'updatedAt'>;
+    images: { logo: BrandPackImage; signature: BrandPackImage; stamp: BrandPackImage };
+    at: Date;
+    audit: (fields: string[]) => AuditEventInput[];
+  }): Promise<{ applied: false } | { applied: true; fields: string[] }>;
+}
 
 export interface IssuerLogoRecord {
   id: string;

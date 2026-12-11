@@ -66,6 +66,9 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-594: the firm's Malafat seats (also ON DELETE CASCADE).
   'external_identities',
   // MUT-646: where the invoicing setup stood (the details and logos it points at are kept, below).
+  // MUT-1740: Malafat's brand pack, with the profile.
+  'issuer_brand_locales',
+  'issuer_brand_packs',
   'issuing_setup',
   // MUT-647: invoices issued elsewhere (their files are the profile's attachments, deleted with it).
   'external_invoices',

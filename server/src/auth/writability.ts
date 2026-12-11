@@ -41,7 +41,7 @@ export interface MatrixRow {
 }
 
 export const WRITABILITY_MATRIX: readonly MatrixRow[] = [
-  { domain: 'integration', scopes: ['integration:read', 'integration:write'], routes: '/v1/integration*, /v1/api-keys/self/revoke', apiKey: 'read-write', session: 'none', writerOfRecord: null },
+  { domain: 'integration', scopes: ['integration:read', 'integration:write', 'firm:write'], routes: '/v1/integration*, /v1/api-keys/self/revoke', apiKey: 'read-write', session: 'none', writerOfRecord: null },
   { domain: 'customers', scopes: ['customers:read', 'customers:write'], routes: '/v1/customers*, /v1/import/*', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },
   { domain: 'projects', scopes: ['projects:read', 'projects:write'], routes: '/v1/projects*, /v1/import/*', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },
   { domain: 'agreements', scopes: ['agreements:read', 'agreements:write'], routes: '/v1/agreements*, /v1/installments/*, /v1/retainers* (except charges), /v1/fee-proposals*, /v1/vat-rates, /v1/settings/vat', apiKey: 'read-write', session: 'read', writerOfRecord: 'MALAFAT' },

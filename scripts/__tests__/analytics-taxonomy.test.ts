@@ -237,8 +237,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.110.0': '36b19d1f19877d640ccc13c7181b1c6737c36d2d2881402af4384881b6215527',
   // MUT-1368 merge: the epic's branches each claimed 2.110.0 for their own events; the union is 2.111.0 (accountant_plan_subscribed, coverage_ending_viewed, office_set_up, office_member_invited, office_member_joined, team_access_granted, client_alert_routed, trial_started).
   '2.111.0': 'f354c54a723d4c03716eb22c448238f971d9da0d4966d1014ab019c954102b2b',
-  // MUT-725, MUT-726, MUT-1739 (epic MUT-713, ADR-513): `serverEvents` documents firm_document_opened (doc_type, surface), firm_document_issued (doc_type, surface, managed_by), issuing_refused (reason, surface) and issuing_setup_changed (managed_by, field).
-  '2.112.0': '16b1d4ac912ebc0e8b160a390b8ff990b57a2edf405043bd70550ea2d9dd3134',
+  // MUT-725, MUT-726, MUT-1739, MUT-1740 (epic MUT-713, ADR-513): `serverEvents` documents firm_brand_synced (field_count, images_changed), firm_document_opened (doc_type, surface), firm_document_issued (doc_type, surface, managed_by), issuing_refused (reason, surface) and issuing_setup_changed (managed_by, field).
+  '2.112.0': '5753eb2a873dc64866f33f9350197a3760e7bf9ed97928f480579031488c5e20',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -9829,6 +9829,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/integration/brand-pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Push the firm’s brand pack from Malafat (MUT-1740)
+         * @description ADR-513 d5. On connect and after every brand write. Needs the optional key scope `firm:write` (403 without). MTB3A keeps the copy and prints it on the next document; issued documents keep theirs. A push not newer than the kept `version` changes nothing (200 `applied: false`). Images over 256 KB or not PNG/JPEG are 422 naming the field. The name on a document is the registered name set in Malafat’s invoicing section, when filled, else `locales[lang].firmName`, else `firmName`; the address likewise. Audited. Since 1.392.0-mut1740.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BrandPackRequest"];
+                };
+            };
+            responses: {
+                /** @description Kept */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BrandPackResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description This organization is not connected to Malafat */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (an image too large or not PNG/JPEG, with its field) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/integration/disconnect": {
         parameters: {
             query?: never;
@@ -24442,11 +24530,16 @@ export interface paths {
         };
         /**
          * Where this profile stands in the invoicing setup
-         * @description MUT-646: the five steps; `canIssue` once the business details and the numbering answer are in (`missing` says which is not). The Tax Authority step stays `later` until the connection exists (MUT-571).
+         * @description MUT-646: the five steps; `canIssue` once the business details and the numbering answer are in (`missing` says which is not). The Tax Authority step stays `later` until the connection exists (MUT-571). MUT-1740: on a firm managed in Malafat, `missingItems` names each missing item in `language` (default: the default document language) with its source and, for a Partner, `fixUrl` to its Malafat field; `returnTo` (a page of this portal) rides on each link.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The document language `missingItems` is for; default the default document language */
+                    language?: "ar" | "he" | "en";
+                    /** @description A page of this portal; added to each `fixUrl` so Malafat can send the person back */
+                    returnTo?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -57837,7 +57930,7 @@ export interface components {
             revokedAt: string | null;
         };
         /** @enum {string} */
-        Scope: "integration:read" | "integration:write" | "customers:read" | "customers:write" | "projects:read" | "projects:write" | "agreements:read" | "agreements:write" | "payments:read" | "payments:write" | "attachments:read" | "attachments:write" | "summaries:read" | "audit:read" | "expenses:read";
+        Scope: "integration:read" | "integration:write" | "customers:read" | "customers:write" | "projects:read" | "projects:write" | "agreements:read" | "agreements:write" | "payments:read" | "payments:write" | "attachments:read" | "attachments:write" | "summaries:read" | "audit:read" | "expenses:read" | "firm:write";
         Integration: {
             /** Format: uuid */
             id: string;
@@ -57897,6 +57990,72 @@ export interface components {
             /** @description A public EC P-256 JWK: `kty` EC, `crv` P-256, `x`, `y` (base64url, 43 characters) and a `kid` (1-128 characters). A private key (`d`) or another curve is 422. */
             jwk: {
                 [key: string]: unknown;
+            };
+        };
+        BrandPackResponse: {
+            /** @description false when the push was not newer than the kept pack (nothing changed) */
+            applied: boolean;
+            /** @description What changed */
+            fields: string[];
+        };
+        BrandPackRequest: {
+            /**
+             * Format: date-time
+             * @description Malafat’s `updatedAt` for the pack; a push not newer than the kept one is ignored (200 `applied: false`)
+             */
+            version: string;
+            firmName: string;
+            address?: string | null;
+            /** @description The name and address per document language; a language left out prints the defaults */
+            locales?: {
+                ar?: {
+                    firmName?: string | null;
+                    address?: string | null;
+                };
+                he?: {
+                    firmName?: string | null;
+                    address?: string | null;
+                };
+                en?: {
+                    firmName?: string | null;
+                    address?: string | null;
+                };
+            };
+            phone?: string | null;
+            /** Format: email */
+            email?: string | null;
+            website?: string | null;
+            /** @description Absent or null: no logo */
+            logo?: {
+                /** @description The image, base64 (PNG or JPEG; at most 256 KB decoded) */
+                png: string;
+                /** @description Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing */
+                sha256: string;
+            } | null;
+            /** @description Only when Malafat has the signature on; absent or null: none */
+            signature?: {
+                /** @description The image, base64 (PNG or JPEG; at most 256 KB decoded) */
+                png: string;
+                /** @description Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing */
+                sha256: string;
+                signatoryName?: string | null;
+            } | null;
+            stamp?: {
+                /** @description The image, base64 (PNG or JPEG; at most 256 KB decoded) */
+                png: string;
+                /** @description Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing */
+                sha256: string;
+            } | null;
+            /** @description Printed as the footer; over 300 characters it is not printed and `missing` names it (item footer, not required) */
+            disclaimer?: string | null;
+            /** @description classic | modern | prestige; mapped to MTB3A’s style where one matches, else the profile keeps its own */
+            letterheadStyle?: string | null;
+            /** @description https templates with `{tab}` and `{field}`, for "Fix in Malafat" */
+            links: {
+                /** Format: uri */
+                brand: string;
+                /** Format: uri */
+                invoicing: string;
             };
         };
         DisconnectIntegrationResponse: {
@@ -62040,7 +62199,8 @@ export interface components {
          */
         DealerType: "LICENSED" | "EXEMPT" | "COMPANY" | "NONPROFIT";
         IssuerDetailsRequest: {
-            legalName: string;
+            /** @description The name printed on documents (required). MUT-1740: on a firm managed in Malafat it is the optional registered name: empty or absent, documents print the firm name from Malafat’s brand pack in their language. */
+            legalName?: string;
             /** @description VAT file number or company number (ח.פ./ע.מ.), 9 digits. For an Israeli business the check digit must be right (422 VAT_ID_INVALID). */
             vatId: string;
             /** @description MUT-740: ISO 3166-1 alpha-2, the country whose invoicing rules the profile follows. Absent: the current country, or IL on first save. A country that is not live (see /v1/issuing/setup liveJurisdictions) is 422 JURISDICTION_NOT_LIVE; changing it after the first document is 409 COUNTRY_LOCKED. Additive since 1.147.0-mut740. */
@@ -62121,11 +62281,26 @@ export interface components {
             countryLocked: boolean;
             /** @description MUT-740: the countries whose invoicing rules are live on this server; clients offer issuing only for these. Additive since 1.147.0-mut740. */
             liveJurisdictions: string[];
+            /** @description MUT-1740: on a firm managed in Malafat, what is missing to issue (and the footer, when too long). Since 1.392.0-mut1740. */
+            missingItems?: components["schemas"]["IssuingMissingItem"][];
             /**
              * @description MUT-726 (ADR-513 d5): this firm’s invoicing setup is managed in Malafat (read-only here; Malafat’s Partner edits it). Absent elsewhere. Since 1.391.0-mut726.
              * @enum {string}
              */
             managedBy?: "MALAFAT";
+        };
+        IssuingMissingItem: {
+            /** @enum {string} */
+            item: "firmName" | "address" | "vatId" | "dealerType" | "numbering" | "footer";
+            /**
+             * @description brand = Malafat’s firm branding; invoicing = Malafat’s invoicing section
+             * @enum {string}
+             */
+            source: "brand" | "invoicing";
+            /** @description false for what does not stop issuing (a footer too long to print) */
+            required: boolean;
+            /** @description Malafat’s page for it; for a Partner only, when Malafat sent its link templates */
+            fixUrl?: string;
         };
         IssuingNumberingRequest: {
             alreadyIssuing: boolean;

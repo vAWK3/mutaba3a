@@ -14,6 +14,7 @@ import { requireTwoFactor } from '../auth/two-factor-flow.js';
 import { roleCell } from '../auth/firm-roles.js';
 import { DELEGATED_AUDIT_VIA } from '../auth/delegation.js';
 import { delegatedIssuingStepUp } from '../auth/malafat-step-up-gate.js';
+import { brandedIssuer, missingItems, withFixUrls, type MissingItem } from '../issuing/malafat-brand.js';
 import { assertBrandUnchanged, issuerFieldSources, managedByOf, managedInMalafat, type ManagedBy } from '../issuing/managed-by.js';
 import { countIssuingRefusals, SILENT_ISSUING_EVENTS, surfaceOf, type IssuingEvents, type SetupChangeField } from '../issuing/issuing-events.js';
 import { ApiError, signingFailureCause } from '../errors.js';
@@ -48,7 +49,7 @@ import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
 import { decodeSortedCursor, encodeSortedCursor } from '../pagination.js';
 import { canIssueOn, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
-import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, MembershipRole, Organization } from '../repositories/ports.js';
+import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentFilter, IssuedDocumentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, MembershipRole, Organization, BrandPackRecord } from '../repositories/ports.js';
 import {
   CancelPaymentRequestSchema,
   ErrorEnvelopeSchema,
@@ -75,6 +76,7 @@ import {
   IssuingRulesQuerySchema,
   IssuingRulesSchema,
   IssuingSetupSchema,
+  IssuingSetupQuerySchema,
   IssuingStylesSchema,
   IssuingSettingsSchema,
   DueSuggestionQuerySchema,
@@ -266,7 +268,7 @@ const UniformFileQuerySchema = z.object({
 /** MUT-646: a logo is a PNG or a JPEG of at most this size, told apart by its first bytes (never the header's word). */
 export const ISSUER_LOGO_MAX_BYTES = 256 * 1024;
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const logoTypeOf = (bytes: Uint8Array): 'image/png' | 'image/jpeg' | null => {
+export const logoTypeOf = (bytes: Uint8Array): 'image/png' | 'image/jpeg' | null => {
   const at = (i: number) => bytes[i] ?? -1;
   // A PNG: its signature, then an IHDR chunk with a width and height, and an IEND at the end.
   if (PNG_SIGNATURE.every((b, i) => at(i) === b)) {
@@ -493,8 +495,19 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const { user } = sessionAuth(c);
       const now = c.get('now')();
       // MUT-646 (S1-a): nothing is issued until the business details and the numbering answer are in.
-      const [current, setup] = await Promise.all([store.issuing.getIssuer(organization.id), store.issuing.getSetup(organization.id)]);
-      const missing = setupMissing(current, setup);
+      const [stored, setup] = await Promise.all([store.issuing.getIssuer(organization.id), store.issuing.getSetup(organization.id)]);
+      // MUT-1740 (ADR-513 d5): a managed firm prints Malafat's brand pack, in the document's language, over its details.
+      const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
+      const brandPack = managed ? await store.brandPacks.get(organization.id) : null;
+      if (managed) {
+        const items = missingItems(stored, setup, brandPack, body.language).filter((i) => i.required);
+        if (items.length > 0) {
+          const missing = [...new Set(items.map((i) => (i.item === 'numbering' ? 'NUMBERING' : 'DETAILS')))];
+          throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields: [], missingItems: await fixLinksFor(c, items, brandPack) });
+        }
+      }
+      const current = managed && stored ? brandedIssuer(stored, brandPack, body.language) : stored;
+      const missing = managed ? [] : setupMissing(current, setup);
       if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before issuing', { reason: 'ISSUING_SETUP_INCOMPLETE', missing, fields: detailsGaps(current) });
       // MUT-740 (ADR-287 D4): a country whose rules aren't live issues nothing.
       assertLive(c.get('invoicingJurisdictions'), current!.country);
@@ -624,6 +637,28 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           if (result.created && isMalafatFirm(organization)) events.issued({ doc_type: result.document.docType.toLowerCase() as Lowercase<IssuedDocType>, surface: surfaceOf(sessionAuth(c)), managed_by: 'malafat' });
           return result;
       }
+  }
+
+  /**
+   * MUT-1740 (Basel's refinement of A, 2026-12-11): a Partner gets each missing item's Malafat link; a Bookkeeper the
+   * same list without links (Malafat refuses them on those pages). `returnTo` rides along only when it is a page of
+   * this portal (the phone opens the same host).
+   */
+  async function fixLinksFor(c: Context<AppEnv>, items: readonly MissingItem[], pack: BrandPackRecord | null, returnTo: string | null = null): Promise<MissingItem[]> {
+    const { organization, user, membershipRole } = sessionAuth(c);
+    if (!ownsProfile(organization, user.id, membershipRole)) return items.map((i) => ({ item: i.item, source: i.source, required: i.required }));
+    return withFixUrls(items, pack?.links ?? null, portalPage(c, returnTo));
+  }
+
+  function portalPage(c: Context<AppEnv>, returnTo: string | null): string | null {
+    if (!returnTo) return null;
+    try {
+      const url = new URL(returnTo);
+      const allowed = [new URL(c.req.url).origin, ...(tax.portalOrigin ? [new URL(tax.portalOrigin).origin] : [])];
+      return allowed.includes(url.origin) ? url.toString() : null;
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -805,7 +840,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const issuer = await store.issuing.getIssuer(organization.id);
       if (!issuer) throw new ApiError('NOT_FOUND', 'No business details yet', { reason: 'ISSUER_DETAILS_REQUIRED' });
-      return c.json(withManagedBy(serializeIssuer(issuer), managedByOf(organization, c.get('malafatFirmIssuing'))), 200);
+      const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
+      // MUT-1740: what the next document prints in its default language (the brand pack over the invoicing items).
+      const shown = managed ? brandedIssuer(issuer, await store.brandPacks.get(organization.id), issuer.defaultLanguage) : issuer;
+      return c.json(withManagedBy(serializeIssuer(shown), managed), 200);
     },
   );
 
@@ -842,14 +880,20 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // Malafat's Partner sets only the invoicing items here, and a brand field may be sent only as it stands.
       const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
       const stored = managed ? (current ?? (await store.issuing.getIssuer(organization.id))) : null;
-      if (managed) assertBrandUnchanged({ address: body.address, city: body.city, phone: body.phone, email: body.email, website: body.website }, stored);
+      // MUT-1740: "as it stands" is what documents print now: the brand pack over the stored details.
+      const brandPack = managed ? await store.brandPacks.get(organization.id) : null;
+      const printed = stored ? brandedIssuer(stored, brandPack, stored.defaultLanguage) : null;
+      if (managed) assertBrandUnchanged({ address: body.address, city: body.city, phone: body.phone, email: body.email, website: body.website }, printed ?? (brandPack ? { address: brandPack.address, city: null, phone: brandPack.phone, email: brandPack.email, website: brandPack.website } : null));
       const brand = managed ? { address: stored?.address ?? null, city: stored?.city ?? null, phone: stored?.phone ?? null, email: stored?.email ?? null, website: stored?.website ?? null } : contact;
-      const input: IssuerDetailsInput = { ...kept, legalName: body.legalName, vatId, vatIdScheme: packFor(country).taxId.scheme, country, dealerType: body.dealerType, ...brand, pricesIncludeVat: body.pricesIncludeVat ?? current?.pricesIncludeVat ?? false };
+      const legalName = body.legalName?.trim() ?? '';
+      // MUT-1740: only a firm managed in Malafat may leave it empty (its brand pack names the firm).
+      if (!legalName && !managed) throw validationError('LEGAL_NAME_REQUIRED', 'Add the name printed on documents', { field: 'legalName' });
+      const input: IssuerDetailsInput = { ...kept, legalName, vatId, vatIdScheme: packFor(country).taxId.scheme, country, dealerType: body.dealerType, ...brand, pricesIncludeVat: body.pricesIncludeVat ?? current?.pricesIncludeVat ?? false };
       const result = await store.issuing.putIssuer(organization.id, input, expectedVersion, c.get('now')());
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No business details yet; send them without If-Match');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       await audit(c, 'issuer_details.saved', 'issuer_details', organization.id);
-      return c.json(withManagedBy(serializeIssuer(result.record), managed), 200);
+      return c.json(withManagedBy(serializeIssuer(managed ? brandedIssuer(result.record, brandPack, result.record.defaultLanguage) : result.record), managed), 200);
     },
   );
 
@@ -873,7 +917,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const current = await mustIssuer(organization.id);
       // MUT-726: on a managed firm the letterhead (style, ink, accent, footer, signer) comes from Malafat's brand pack.
       const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
-      if (managed) assertBrandUnchanged({ documentStyle: body.documentStyle, ink: body.ink, accent: body.accent, footerNote: body.footerNote, signLine: body.signLine, signerName: body.signerName }, current);
+      if (managed) assertBrandUnchanged({ documentStyle: body.documentStyle, ink: body.ink, accent: body.accent, footerNote: body.footerNote, signLine: body.signLine, signerName: body.signerName }, brandedIssuer(current, await store.brandPacks.get(organization.id), current.defaultLanguage));
       const details = { legalName: current.legalName, vatId: current.vatId, vatIdScheme: current.vatIdScheme, country: current.country, dealerType: current.dealerType, address: current.address, city: current.city, phone: current.phone, email: current.email, website: current.website };
       const input: IssuerDetailsInput = { ...details, documentStyle: body.documentStyle, ink: body.ink, defaultLanguage: body.defaultLanguage, pricesIncludeVat: body.pricesIncludeVat, paymentTermsDays: body.paymentTermsDays ?? null, bankDetails: body.bankDetails || null, footerNote: body.footerNote || null, offerAfterSave: body.offerAfterSave ?? current.offerAfterSave, offerSendAfterIssue: body.offerSendAfterIssue ?? current.offerSendAfterIssue, defaultDocumentsPreference: body.defaultDocumentsPreference ?? current.defaultDocumentsPreference, ...letterheadOf(body, current) };
       const now = c.get('now')();
@@ -1074,7 +1118,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     },
   );
 
-  async function setupOf(organization: Organization, live: readonly string[]) {
+  async function setupOf(organization: Organization, live: readonly string[], brand: { pack: BrandPackRecord | null; language: string } | null = null) {
     const organizationId = organization.id;
     const now = new Date();
     const [issuer, setup, connection, counters] = await Promise.all([store.issuing.getIssuer(organizationId), store.issuing.getSetup(organizationId), tax.deps ? store.issuing.getTaxConnection(organizationId) : null, store.issuing.counters(organizationId)]);
@@ -1082,13 +1126,18 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     // MUT-736: a connection kept on a plan without it (Starter, `suspended`) is not done either.
     const clearance = (issuer ? packFor(issuer.country) : defaultPack()).clearance;
     const connected = !!tax.deps && !!clearance && clearance.statusOf(connection, tax.deps.client.environment, now).state === 'connected' && (await taxPlanOf(organization, now)).allowed;
-    const missing = setupMissing(issuer, setup);
     const done = (ok: boolean) => (ok ? ('done' as const) : ('todo' as const));
+    // MUT-1740: a managed firm's details are complete when the brand pack and Malafat's invoicing items are in.
+    const items = brand ? missingItems(issuer, setup, brand.pack, brand.language) : null;
+    const required = items?.filter((i) => i.required) ?? null;
+    const missing = required ? [...new Set(required.map((i) => (i.item === 'numbering' ? ('NUMBERING' as const) : ('DETAILS' as const))))] : setupMissing(issuer, setup);
+    const detailsDone = required ? !required.some((i) => i.item !== 'numbering') : !!issuer && detailsGaps(issuer).length === 0;
     return {
-      steps: { details: done(!!issuer && detailsGaps(issuer).length === 0), logo: done(!!setup?.logoId), defaults: done(!!setup?.defaultsSavedAt), numbering: done(!!setup?.numberingAnsweredAt), taxAuthority: connected ? ('done' as const) : ('later' as const) },
+      ...(items ? { missingItems: items } : {}),
+      steps: { details: done(detailsDone), logo: done(!!setup?.logoId), defaults: done(!!setup?.defaultsSavedAt), numbering: done(!!setup?.numberingAnsweredAt), taxAuthority: connected ? ('done' as const) : ('later' as const) },
       canIssue: missing.length === 0,
       missing,
-      fields: detailsGaps(issuer),
+      fields: required ? [] : detailsGaps(issuer),
       introSeen: !!setup?.introSeenAt,
       hasLogo: !!setup?.logoId,
       hasSignature: !!setup?.signatureId,
@@ -1146,15 +1195,21 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       path: '/v1/issuing/setup',
       tags: ['Issuing'],
       summary: 'Where this profile stands in the invoicing setup',
-      description: 'MUT-646: the five steps; `canIssue` once the business details and the numbering answer are in (`missing` says which is not). The Tax Authority step stays `later` until the connection exists (MUT-571).',
+      description: 'MUT-646: the five steps; `canIssue` once the business details and the numbering answer are in (`missing` says which is not). The Tax Authority step stays `later` until the connection exists (MUT-571). MUT-1740: on a firm managed in Malafat, `missingItems` names each missing item in `language` (default: the default document language) with its source and, for a Partner, `fixUrl` to its Malafat field; `returnTo` (a page of this portal) rides on each link.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
+      request: { query: IssuingSetupQuerySchema },
       responses: { 200: json('The setup', IssuingSetupSchema), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
       const organization = await issuingProfile(c, 'read');
       const managed = managedByOf(organization, c.get('malafatFirmIssuing'));
-      return c.json({ ...(await setupOf(organization, c.get('invoicingJurisdictions'))), ...(managed ? { managedBy: managed } : {}) }, 200);
+      if (!managed) return c.json(await setupOf(organization, c.get('invoicingJurisdictions')), 200);
+      // MUT-1740: what is missing, in the language asked (else the default), each with its Malafat link for a Partner.
+      const [pack, issuer] = await Promise.all([store.brandPacks.get(organization.id), store.issuing.getIssuer(organization.id)]);
+      const query = c.req.valid('query');
+      const setup = await setupOf(organization, c.get('invoicingJurisdictions'), { pack, language: query.language ?? issuer?.defaultLanguage ?? 'he' });
+      return c.json({ ...setup, missingItems: await fixLinksFor(c, setup.missingItems ?? [], pack, query.returnTo ?? null), managedBy: managed }, 200);
     },
   );
 

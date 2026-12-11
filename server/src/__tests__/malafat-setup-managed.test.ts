@@ -81,12 +81,12 @@ describe('Malafat’s Partner sets the invoicing items (MUT-726 AC3)', () => {
     const ok = await f.h.app.request('/v1/issuer', json({ ...FIRM_ISSUER, legalName: 'Sader & Co. Law Office', vatId: '777777715' }, { ...(await f.fromMalafat()), 'if-match': String(issuer.version) }, 'PUT'));
     expect(ok.status, await ok.clone().text()).toBe(200);
     const saved = await read(ok);
-    expect(saved).toMatchObject({ legalName: 'Sader & Co. Law Office', vatId: '777777715', address: 'Main St 1', managedBy: 'MALAFAT' });
+    expect(saved).toMatchObject({ legalName: 'Sader & Co. Law Office', vatId: '777777715', address: 'הרחוב הראשי 1, נצרת', managedBy: 'MALAFAT' });
     const brand = await f.h.app.request('/v1/issuer', json({ ...FIRM_ISSUER, address: 'Elsewhere 9' }, { ...(await f.fromMalafat()), 'if-match': String(saved.version) }, 'PUT'));
     expect(brand.status).toBe(422);
     expect(await read(brand)).toMatchObject({ error: { details: { field: 'address', reason: 'FROM_BRAND_PACK' } } });
     // Sent as it stands, a brand field is fine.
-    expect((await f.h.app.request('/v1/issuer', json({ ...FIRM_ISSUER, address: 'Main St 1' }, { ...(await f.fromMalafat()), 'if-match': String(saved.version) }, 'PUT'))).status).toBe(200);
+    expect((await f.h.app.request('/v1/issuer', json({ ...FIRM_ISSUER, address: 'הרחוב הראשי 1, נצרת' }, { ...(await f.fromMalafat()), 'if-match': String(saved.version) }, 'PUT'))).status).toBe(200);
     expect(f.log.events('issuing_setup_changed')).toContainEqual(expect.objectContaining({ managed_by: 'malafat', field: 'details' }));
   });
 

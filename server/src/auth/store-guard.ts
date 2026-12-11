@@ -360,6 +360,8 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-1738 (ADR-513 d3): Malafat registers its step-up key with the firm's key; a delegated issuing call reads the keys
   // and spends its assertion id (bookkeeping of the check, like idempotency claims).
   stepUp: { putKey: { write: 'integration' }, usableKeys: 'read', claimJti: 'control' },
+  // MUT-1740 (ADR-513 d5): Malafat pushes the brand pack with the firm's key; issuing reads it to print.
+  brandPacks: { get: 'read', apply: { write: 'integration' } },
   audit: { append: 'control', listByOrganization: 'read', list: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).

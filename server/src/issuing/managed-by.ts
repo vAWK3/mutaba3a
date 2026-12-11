@@ -37,7 +37,7 @@ type BrandField = (typeof BRAND_DETAIL_FIELDS)[number] | (typeof BRAND_DEFAULT_F
  * A delegated write on a managed profile may send a brand field only unchanged: anything else is 422 FROM_BRAND_PACK.
  * `sent` holds what the request carries (undefined = not sent); empty strings count as null, as the routes store them.
  */
-export function assertBrandUnchanged(sent: Partial<Record<BrandField, unknown>>, current: Pick<IssuerDetailsRecord, BrandField> | null): void {
+export function assertBrandUnchanged(sent: Partial<Record<BrandField, unknown>>, current: Partial<Pick<IssuerDetailsRecord, BrandField>> | null): void {
   for (const [field, value] of Object.entries(sent) as Array<[BrandField, unknown]>) {
     if (value === undefined) continue;
     const before = current ? (current[field] ?? null) : null;
