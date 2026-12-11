@@ -31,6 +31,7 @@ import { ElsewhereSwitchRow } from './ElsewhereSwitchRow';
 import { TransferQuestion } from './TransferQuestion';
 import { businessDetailsOn } from '../data/transferRules';
 import { useTransferDraft } from '../data/useTransferDraft';
+import { ProfileFieldError } from './ProfileFieldError';
 import { RowGroup } from './YouRows';
 
 /**
@@ -153,14 +154,9 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
     void queryClient.invalidateQueries({ queryKey: ME_KEY });
   };
 
-  const fieldError = (field: keyof CreateProfileFormValues) => {
-    const message = formState.errors[field]?.message;
-    return message ? (
-      <p className="form-error" id={`${FORM_ID}-${field}-error`}>
-        {t(message)}
-      </p>
-    ) : null;
-  };
+  const fieldError = (field: keyof CreateProfileFormValues) => (
+    <ProfileFieldError message={formState.errors[field]?.message} id={`${FORM_ID}-${field}-error`} />
+  );
 
   return (
     <Drawer

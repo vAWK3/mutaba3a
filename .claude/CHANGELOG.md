@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-11 — Profile form leftovers (MUT-899, TD-136, epic MUT-1373)
+- `ProfileEditForm` guards Save with a synchronous `submitting` ref (as `ProfileCreateDrawer` does), so a double-click sends one PATCH, not two with the same version. A missing or non-numeric PROFILE_LIMIT `details.limit` now banners with the default cap (6) instead of an undefined count.
+- One edit-values type (`EditProfileValues`, inferred from the schema; `ProfileEditValues` is an alias) and one `ProfileFieldError` component for both profile forms.
+- Files: `src/hosted/components/{ProfileEditForm,ProfileCreateDrawer,ProfileFieldError,profileApiErrors,profileFormSchema}`, `src/hosted/data/profileRules.ts`; tests `ProfileEditSubmitGuard.test.tsx` (fails without the guard), `profileApiErrors.test.ts` ER1b.
+
 ## 2026-12-11 — Bank and card statements on in the Hebrew portal (MUT-1706, release 0.15.0)
 - Basel 2026-12-11 overrides the ar + en-only call for statements (MUT-793, 2026-12-04): statements are on for everybody, Hebrew included, and the drafted Hebrew strings in `he.json` ship as they are, no review pass (native review filed as tech-debt MUT-1707).
 - `useStatementsAvailability` no longer returns `off` for `language === 'he'`; Statements tab, Needs receipt and the Home links follow the server's list answer in every language. The unused `useLanguage` import is gone. No other Hebrew-only hiding existed in `src/hosted`.
