@@ -64,3 +64,8 @@ Findings fixed in the plan:
 4. MUT-1368 moves firms to the Business type. → every new check keys on `isMalafatFirm` (memberSyncAt), never on profile type.
 5. MUT-305 R2's shared `canIssueOn` path serves non-Malafat firms. → their behaviour stays byte-identical; MUT-725 runs the existing issuing tests unchanged.
 6. The role rule may change again. → one row (`FIRM_ROLE_MATRIX.issuing`) decides; no role logic elsewhere.
+
+## After Basel's pick (2026-12-11)
+- Layout **A**, with Basel's note: branding is read from Malafat's brand pack (MUT-1740, MAL-1670), missing items are fixed in Malafat by deep link (MAL-1671, `returnTo`). UX refinement in `mut-713/ux.md` (U1–U8, 44 states); wireframes v2 at https://claude.ai/artifact/Qbe4QWmJTruA25CN89AsTn.
+- Open with Basel (inbox, non-blocking, recommended options built): `mut-713-1211190844` name printed on documents (A: firm name, optional registered name wins); `mut-713-1211191233` refinements U6/U7 (keep).
+- Moments pass: no Claude Design asset. Reused: portal `.row-flash`, `DocIssuedArt`; phone row flash, `IssuedMoment`. Haptics (phone, MUT-728): selectionClick on issue for firm profiles; heavyImpact on a refused issue. Icons all exist (`ErrorIcon` for the "alert" slot).
