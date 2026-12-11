@@ -903,7 +903,8 @@ test('Operator › Usage shows this month per plan, and the Solo people near or 
   await step('Open Operator › Usage: this month, by plan', async () => {
     await page.goto('/operator/usage');
     await expect(page.getByRole('link', { name: 'Usage' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('textbox', { name: /^Month\b/ })).toHaveValue(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit' }).format(new Date()));
+    // Operator › Usage's month is a menu of months, not a date field
+    await expect(page.getByRole('combobox', { name: 'Month' })).toHaveValue(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit' }).format(new Date()));
   });
   await step('The Solo row counts the payers, who is near a cap and who is at one, and the documents', async () => {
     const solo = usageList(page, 'Usage by plan').getByRole('listitem', { name: 'Solo' });
