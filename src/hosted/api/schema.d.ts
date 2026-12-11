@@ -7969,7 +7969,70 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Start the conversation with one of your accountants (MUT-1732)
+         * @description For an owner of the profile, on an ACTIVE accountant grant whose accountant can read the books now (`startable` in GET /v1/threads); otherwise 404. One per profile and accountant: 201 when it was opened now (empty), 200 when it was there. Needs an Idempotency-Key. Since 1.382.0-mut1732.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartThreadRequest"];
+                };
+            };
+            responses: {
+                /** @description It was there */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadDetail"];
+                    };
+                };
+                /** @description Opened */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadDetail"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -8046,7 +8109,7 @@ export interface paths {
         put?: never;
         /**
          * Write to the accountant in a conversation (MUT-1711)
-         * @description In the accountant's app at once. Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
+         * @description In the accountant's app at once; their push and email at most once per 15 minutes per conversation, not in quiet hours (`deferredUntil`, since 1.382.0-mut1732). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
          */
         post: {
             parameters: {
@@ -57342,6 +57405,8 @@ export interface components {
         ThreadList: {
             threads: components["schemas"]["ThreadSummary"][];
             nextCursor: string | null;
+            /** @description MUT-1732: the profile's accountants with an ACTIVE grant and no conversation yet; empty after the first page. Since 1.382.0-mut1732. */
+            startable: components["schemas"]["StartableAccountant"][];
         };
         ThreadSummary: {
             /** Format: uuid */
@@ -57365,6 +57430,20 @@ export interface components {
             lastMessageAt: string;
             /** @description The other side wrote after the caller's last read. */
             unread: boolean;
+            /** @description The client's view only: the caller blocked this accountant. */
+            youBlocked?: boolean;
+            /** @description The accountant's view only: an owner of the profile blocked them, so a write answers 403 THREAD_BLOCKED. */
+            blocked?: boolean;
+            /** @description The client's view only, on the one conversation: the caller muted this accountant (no push or email; the app keeps every message). Since 1.382.0-mut1732. */
+            muted?: boolean;
+        };
+        StartableAccountant: {
+            /**
+             * Format: uuid
+             * @description The ACTIVE grant to start the conversation on (POST /v1/threads).
+             */
+            grantId: string;
+            accountantName: string | null;
         };
         ThreadDetail: components["schemas"]["ThreadSummary"] & {
             messages: components["schemas"]["ThreadMessage"][];
@@ -57384,6 +57463,17 @@ export interface components {
             body: string;
             /** Format: date-time */
             createdAt: string;
+            /** @description The accountant's own message came from a send to several client books. Only on the accountant's side; absent for a client. */
+            broadcast?: boolean;
+        };
+        StartThreadRequest: {
+            /** Format: uuid */
+            profileId: string;
+            /**
+             * Format: uuid
+             * @description An ACTIVE accountant grant on the profile (`startable[].grantId`).
+             */
+            grantId: string;
         };
         ThreadWriteResponse: {
             message: components["schemas"]["ThreadMessage"];
@@ -57414,6 +57504,11 @@ export interface components {
             /** Format: date-time */
             lastMessageAt: string;
             unread: boolean;
+            /**
+             * @description Who wrote last; accountant means waiting on the client.
+             * @enum {string}
+             */
+            lastFrom: "client" | "accountant";
         };
         ReportingRhythm: {
             kind: components["schemas"]["ReportingRhythmKind"];
@@ -63287,6 +63382,21 @@ export interface components {
             maps: {
                 [key: string]: unknown;
             };
+            /** @description MUT-1732: the profile's conversations with its accountants, for an owner while ACCOUNTANT_THREADS is on; absent otherwise. Beside `maps`: a restore ignores it. Since 1.382.0-mut1732. */
+            conversations?: {
+                /** Format: uuid */
+                profileId: string;
+                accountantName: string | null;
+                messages: {
+                    /** @enum {string} */
+                    from: "client" | "accountant";
+                    mine: boolean;
+                    authorName: string | null;
+                    body: string;
+                    /** Format: date-time */
+                    createdAt: string;
+                }[];
+            }[];
         };
         PeriodDownloadTicket: {
             /**

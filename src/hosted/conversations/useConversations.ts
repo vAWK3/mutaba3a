@@ -5,7 +5,8 @@ import { trackPortal, type AccountantThreadEvent } from '../analytics/portalAnal
 import { MESSAGES_KEY } from '../data/accountantMessageQueries';
 import { useMeOrNull, ME_KEY } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
-import { conversationsApi, type ConversationList } from './conversationsApi';
+import { conversationsApi, type Conversation, type ConversationList } from './conversationsApi';
+import { useConversationDrawers } from './useConversationDrawers';
 
 /**
  * MUT-1712 (MUT-1427 S2, ADR-508): the portal's conversation queries and the flag. `accountant_threads` is in the
@@ -51,7 +52,7 @@ export function useProfileConversations(profileId: string | null) {
       try {
         return await conversationsApi.list(profileId!, signal);
       } catch (error) {
-        if (error instanceof ApiError && error.status === 404) return { threads: [], nextCursor: null };
+        if (error instanceof ApiError && error.status === 404) return { threads: [], nextCursor: null, startable: [] };
         throw error;
       }
     },
@@ -80,6 +81,27 @@ export function useBlockAccountant() {
       void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
       void queryClient.invalidateQueries({ queryKey: [...MESSAGES_KEY, 'mutes'] });
       void queryClient.invalidateQueries({ queryKey: ME_KEY });
+    },
+  });
+}
+
+/** MUT-1732: where a client started a conversation (`accountant_thread_started`). */
+export type StartPlace = 'chip' | 'profile' | 'list';
+
+/**
+ * MUT-1732: the client starts the conversation with one accountant (by grant) and it opens, empty, with the composer.
+ * The server answers the one conversation of the pair, so a second tap opens the same.
+ */
+export function useStartConversation() {
+  const queryClient = useQueryClient();
+  const drawers = useConversationDrawers();
+  return useMutation({
+    mutationFn: ({ profileId, grantId }: { profileId: string; grantId: string; place: StartPlace }) => conversationsApi.start(profileId, grantId, crypto.randomUUID()),
+    onSuccess: (conversation: Conversation, { profileId, place }) => {
+      if (conversation.messages.length === 0) trackConversation('accountant_thread_started', { place });
+      queryClient.setQueryData(conversationKey(conversation.id), conversation);
+      void queryClient.invalidateQueries({ queryKey: profileConversationsKey(profileId) });
+      drawers.openThread(conversation.id, 'list');
     },
   });
 }

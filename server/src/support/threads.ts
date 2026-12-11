@@ -4,6 +4,9 @@ import type { Logger } from '../logger.js';
 import type { LedgerStore, NewThreadDelivery, UserLocale } from '../repositories/ports.js';
 import { ACCOUNTANT_POLICY, clientSideOf } from './kinds/accountant.js';
 import { accountantSideOf } from './kinds/accountant-side.js';
+import { nextSendableAt } from '../accountant-messages/rules.js';
+import { mailWanted } from '../email/unsubscribe.js';
+import { CLIENT_NOTICE_WINDOW_MS, clientNoticePlan, type NoticePlan } from './kinds/accountant-notices.js';
 import { checkNotBlocked, checkRate, checkStarterCadence, startsConversation, type ThreadLimiters } from './kinds/accountant-rules.js';
 import type { ThreadEvents } from './kinds/events.js';
 import type { ThreadAccess, ThreadSide } from './kinds/policy.js';
@@ -17,7 +20,7 @@ import type { ConversationThreadRecord, SupportChannel, SupportMessageRecord } f
  *   - Writing: in-app at once, always. An accountant's message gets delivery rows for every owner of the profile: APP
  *     SENT, PUSH and EMAIL decided as a broadcast's are (accountant-messages/channels.ts: devices, mute, mail choice, quiet
  *     hours 21:00-08:30), so the shipped `accountant_message` push and mail go out unchanged. A client's message gets the
- *     APP row for the accountant only (S1: its push and mail come with MUT-1712's approved copy).
+ *     accountant's APP row, and push and mail at most once per 15 minutes per conversation (MUT-1732, kinds/accountant-notices.ts).
  *   - Reading: per person (`support_thread_reads`), so co-owners keep their own unread.
  * Audit: ids and codes only, never the text (ADR-470 d7).
  */
@@ -53,6 +56,36 @@ export async function openPairThread(deps: ThreadDeps, input: { accountantUserId
   if (!(await accountantSideOf(deps.resolver, input.organizationId, input.now)).includes(input.accountantUserId)) throw new ApiError('NOT_FOUND', 'Not found');
   const opened = await deps.store.support.pairThread({ organizationId: input.organizationId, counterpartyUserId: input.accountantUserId, locale: input.locale, channel: input.channel, at: input.now });
   if (opened.created) await audit(deps, opened.thread, { action: 'thread.created', actorId: input.accountantUserId, requestId: input.requestId, metadata: { kind: 'accountant' } });
+  return opened;
+}
+
+/**
+ * MUT-1732: the accountants a client may start a conversation with on this profile: an ACTIVE grant whose holder is on
+ * the accountant side now (the book readable for them), with no conversation yet. By grant id: the client never learns
+ * the accountant's user id before a thread exists.
+ */
+export async function startableOf(deps: ThreadDeps, input: { organizationId: string; existing: readonly ConversationThreadRecord[]; now: Date }): Promise<Array<{ grantId: string; accountantName: string | null }>> {
+  const grants = (await deps.resolver.store.accountantGrants.listByOrganization(input.organizationId)).filter((g) => g.status === 'ACTIVE' && g.accountantUserId !== null);
+  if (grants.length === 0) return [];
+  const side = new Set(await accountantSideOf(deps.resolver, input.organizationId, input.now));
+  const talking = new Set(input.existing.filter((t) => t.kind === 'accountant').map((t) => t.counterpartyUserId));
+  const open = grants.filter((g) => side.has(g.accountantUserId!) && !talking.has(g.accountantUserId!));
+  const people = await Promise.all(open.map((g) => deps.resolver.store.users.getById(g.accountantUserId!)));
+  return open.map((g, i) => ({ grantId: g.id, accountantName: people[i]?.displayName ?? null }));
+}
+
+/**
+ * MUT-1732: a client (an owner of the profile) starts the conversation with one of its accountants: found or opened, as
+ * the accountant's own open. 404 unless the caller owns the profile, the grant is ACTIVE on it, and its holder is on the
+ * accountant side now.
+ */
+export async function clientOpensThread(deps: ThreadDeps, input: { userId: string; organizationId: string; grantId: string; locale: UserLocale; channel: SupportChannel; now: Date; requestId: string | null }): Promise<{ thread: ConversationThreadRecord; created: boolean }> {
+  const notFound = () => new ApiError('NOT_FOUND', 'Not found');
+  if (!(await ownedOrganizationsOf(deps.resolver.store, input.userId)).includes(input.organizationId)) throw notFound();
+  const grant = (await deps.resolver.store.accountantGrants.listByOrganization(input.organizationId)).find((g) => g.id === input.grantId && g.status === 'ACTIVE' && g.accountantUserId !== null);
+  if (!grant || !(await accountantSideOf(deps.resolver, input.organizationId, input.now)).includes(grant.accountantUserId!)) throw notFound();
+  const opened = await deps.store.support.pairThread({ organizationId: input.organizationId, counterpartyUserId: grant.accountantUserId!, locale: input.locale, channel: input.channel, at: input.now });
+  if (opened.created) await audit(deps, opened.thread, { action: 'thread.created', actorId: input.userId, requestId: input.requestId, metadata: { kind: 'accountant', by: 'client' } });
   return opened;
 }
 
@@ -97,14 +130,36 @@ async function accountantWrites(deps: ThreadDeps, thread: ConversationThreadReco
 async function clientWrites(deps: ThreadDeps, thread: ConversationThreadRecord, input: { userId: string; body: string; now: Date; requestId: string | null; retryAfter: (seconds: number) => void }): Promise<WriteResult> {
   await checkRate(deps.limiters, thread.id, 'client', input.now, input.retryAfter);
   const written = await append(deps, thread, { authorKind: 'person', authorUserId: input.userId, authorName: null, body: input.body, now: input.now });
-  // S1: the accountant side gets the in-app row only (their push and mail come with MUT-1712).
+  // MUT-1732: the accountant gets the app row, and push and mail at most once per 15 minutes per conversation, not in quiet hours.
   const side = (await accountantSideOf(deps.resolver, thread.organizationId, input.now)).filter((id) => id === thread.counterpartyUserId);
+  const plans = await Promise.all(side.map(async (recipientUserId) => ({ recipientUserId, plan: await noticePlanFor(deps, thread.id, recipientUserId, input.now) })));
   await deps.store.accountantMessages.recordDeliveries(
-    side.map((recipientUserId) => ({ messageId: written.message.id, recipientUserId, channel: 'APP' as const, status: 'SENT' as const, reason: null, notBefore: null })),
+    plans.flatMap(({ recipientUserId, plan }) => plan.rows.map((p) => ({ messageId: written.message.id, recipientUserId, channel: p.channel, status: p.status, reason: p.reason, notBefore: p.notBefore }))),
     input.now,
   );
-  await finish(deps, written, { side: 'client', actorId: input.userId, requestId: input.requestId, deferred: false });
-  return { ...written, deferredUntil: null };
+  const sendableAt = nextSendableAt(input.now);
+  const quiet = sendableAt.getTime() > input.now.getTime();
+  for (const { plan } of plans) {
+    for (const p of plan.rows) if (p.status === 'PENDING' && p.channel !== 'APP') deps.events.notice?.({ channel: p.channel === 'PUSH' ? 'push' : 'email', outcome: 'queued', deferred: p.notBefore !== null });
+    for (const c of plan.coalesced) deps.events.notice?.({ channel: c === 'PUSH' ? 'push' : 'email', outcome: 'coalesced', deferred: quiet });
+  }
+  // The writer's quiet-hours line: a notice (new or already waiting) goes at 08:30.
+  const notifies = plans.some(({ plan }) => plan.coalesced.length > 0 || plan.rows.some((p) => p.status === 'PENDING'));
+  const deferredUntil = quiet && notifies ? sendableAt : null;
+  await finish(deps, written, { side: 'client', actorId: input.userId, requestId: input.requestId, deferred: deferredUntil !== null });
+  return { ...written, deferredUntil };
+}
+
+/** MUT-1732: the accountant's channels for a client's message now (kinds/accountant-notices.ts), read beneath the guard. */
+async function noticePlanFor(deps: ThreadDeps, threadId: string, recipientUserId: string, now: Date): Promise<NoticePlan> {
+  const { store } = deps.resolver;
+  const [person, live, covered] = await Promise.all([
+    store.users.getById(recipientUserId),
+    deps.resolver.pushEnabled ? store.pushDevices.countLive(recipientUserId, now) : Promise.resolve(0),
+    deps.store.accountantMessages.coveredNotices({ threadId, recipientUserId, since: new Date(now.getTime() - CLIENT_NOTICE_WINDOW_MS) }),
+  ]);
+  const facts = { active: !!person && person.status === 'ACTIVE' && person.closure === null, hasPush: live > 0, mailWanted: !!person && mailWanted(person.mailPrefs, 'accountantNotices'), hasEmail: !!person && person.email.length > 0 };
+  return clientNoticePlan(facts, now, nextSendableAt(now), covered);
 }
 
 async function append(deps: ThreadDeps, thread: ConversationThreadRecord, input: { authorKind: 'accountant' | 'person'; authorUserId: string; authorName: string | null; body: string; now: Date }) {

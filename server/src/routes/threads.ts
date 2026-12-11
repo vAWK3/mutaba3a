@@ -14,7 +14,7 @@ import type { ThreadLimiters } from '../support/kinds/accountant-rules.js';
 import type { ThreadEvents } from '../support/kinds/events.js';
 import type { ThreadAccess } from '../support/kinds/policy.js';
 import type { ConversationThreadRecord, SupportChannel, SupportMessageRecord } from '../support/records.js';
-import { conversationAccess, findPairThread, markThreadSeen, openPairThread, ownedOrganizationsOf, setAccountantBlock, writeInThread, type ThreadDeps } from '../support/threads.js';
+import { clientOpensThread, conversationAccess, findPairThread, markThreadSeen, openPairThread, ownedOrganizationsOf, setAccountantBlock, startableOf, writeInThread, type ThreadDeps } from '../support/threads.js';
 import { PERSON } from './security.js';
 import {
   AccountantBlockParamSchema,
@@ -23,6 +23,7 @@ import {
   AccountantInboxSchema,
   ClientThreadMessageParamSchema,
   ClientThreadParamSchema,
+  StartThreadRequestSchema,
   ThreadDetailSchema,
   ThreadIdParamSchema,
   ThreadListQuerySchema,
@@ -35,7 +36,8 @@ import {
  * MUT-1711 (MUT-1427 S1, epic MUT-1403, ADR-508): accountant-client conversations, on the support thread model.
  *
  * The client (an owner of the profile; a person's session):
- *   GET  /v1/threads?profileId=&cursor=        the profile's conversations, latest first
+ *   GET  /v1/threads?profileId=&cursor=        the profile's conversations, latest first, and the accountants to start one with
+ *   POST /v1/threads                            start (or get) the conversation with one accountant, by grant (MUT-1732)
  *   GET  /v1/threads/{id}                       one, with its messages
  *   POST /v1/threads/{id}/messages              write (Idempotency-Key); 409 THREAD_ENDED once the accountant's access ended
  *   POST /v1/threads/{id}/seen                  read up to now (idempotent)
@@ -51,6 +53,7 @@ import {
  */
 export const THREAD_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([
   'GET /v1/threads',
+  'POST /v1/threads',
   'GET /v1/threads/:id',
   'POST /v1/threads/:id/messages',
   'POST /v1/threads/:id/seen',
@@ -154,7 +157,9 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     const messages = await store.support.messages(thread.id, { includeNotes: false });
     const youBlocked = access.side === 'client' && thread.counterpartyUserId ? (await baseStore.accountantMessages.blockedAmong(thread.counterpartyUserId, [userId])).has(userId) : undefined;
     const blocked = access.side === 'accountant' ? (await baseStore.accountantMessages.blockedAmong(userId, await clientSideOf(resolver, thread.organizationId))).size > 0 : undefined;
-    return { ...(await summaryOf(thread, access, userId, messages)), ...(blocked === undefined ? {} : { blocked }), ...(youBlocked === undefined ? {} : { youBlocked }), messages: messages.filter((m) => m.kind === 'message').map((m) => messageView(m, userId)) };
+    // MUT-1732: the client's own mute of this accountant (push and email), for the phone's switch.
+    const muted = access.side === 'client' && thread.counterpartyUserId ? (await baseStore.accountantMessages.mutedAmong(thread.counterpartyUserId, [userId])).has(userId) : undefined;
+    return { ...(await summaryOf(thread, access, userId, messages)), ...(blocked === undefined ? {} : { blocked }), ...(youBlocked === undefined ? {} : { youBlocked }), ...(muted === undefined ? {} : { muted }), messages: messages.filter((m) => m.kind === 'message').map((m) => messageView(m, userId)) };
   }
 
   const retryAfterOf = (c: Context<AppEnv>) => (seconds: number) => c.header('Retry-After', String(seconds));
@@ -183,7 +188,38 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       const page = rows.slice(0, limit);
       const threads = await Promise.all(page.map(async (t) => summaryOf(t, (await conversationAccess(deps, t.id, user.id, now)).access, user.id)));
       const last = page.at(-1);
-      return c.json({ threads, nextCursor: rows.length > page.length && last ? encodeCursor([last.lastMessageAt.toISOString(), last.id]) : null }, 200);
+      // MUT-1732: on the first page, the accountants the client may start a conversation with (no thread with them yet).
+      const startable = after ? [] : await startableOf(deps, { organizationId: profileId, existing: await store.support.listForProfile({ organizationId: profileId, limit: 100, after: null }), now });
+      return c.json({ threads, nextCursor: rows.length > page.length && last ? encodeCursor([last.lastMessageAt.toISOString(), last.id]) : null, startable }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/threads',
+      tags: ['Accountant threads'],
+      summary: 'Start the conversation with one of your accountants (MUT-1732)',
+      description:
+        'For an owner of the profile, on an ACTIVE accountant grant whose accountant can read the books now (`startable` in GET /v1/threads); otherwise 404. One per profile and accountant: 201 when it was opened now (empty), 200 when it was there. Needs an Idempotency-Key. Since 1.382.0-mut1732.',
+      security: PERSON,
+      middleware: [identityIdempotent(store, 'threads.start')] as const,
+      request: { body: jsonBody(StartThreadRequestSchema) },
+      responses: {
+        200: { description: 'It was there', content: { 'application/json': { schema: ThreadDetailSchema } } },
+        201: { description: 'Opened', content: { 'application/json': { schema: ThreadDetailSchema } } },
+        401: errorResponse('No valid session'),
+        404: errorResponse('Not found'),
+        422: errorResponse('VALIDATION_FAILED'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const { profileId, grantId } = c.req.valid('json');
+      const now = c.get('now')();
+      const { thread, created } = await clientOpensThread(deps, { userId: user.id, organizationId: profileId, grantId, locale: user.locale as UserLocale, channel: channelOf(c), now, requestId: c.get('requestId') });
+      const { access } = await conversationAccess(deps, thread.id, user.id, now);
+      return c.json(await detailOf(thread, access, user.id), created ? 201 : 200);
     },
   );
 
@@ -217,7 +253,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       tags: ['Accountant threads'],
       summary: 'Write to the accountant in a conversation (MUT-1711)',
       description:
-        'In the accountant\'s app at once. Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant\'s access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.',
+        'In the accountant\'s app at once; their push and email at most once per 15 minutes per conversation, not in quiet hours (`deferredUntil`, since 1.382.0-mut1732). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant\'s access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.',
       security: PERSON,
       middleware: [identityIdempotent(store, 'threads.message')] as const,
       request: { params: ThreadIdParamSchema, body: jsonBody(ThreadMessageRequestSchema) },
@@ -235,6 +271,8 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       const { user } = c.get('identity');
       const now = c.get('now')();
       const written = await writeInThread(deps, thread, access, { userId: user.id, body: c.req.valid('json').body, now, requestId: c.get('requestId'), retryAfter: retryAfterOf(c) });
+      // MUT-1732: the accountant's push and mail go at once (outside quiet hours).
+      options.dispatchSoon(now);
       return c.json({ message: messageView(written.message, user.id), deferredUntil: written.deferredUntil?.toISOString() ?? null }, 201);
     },
   );
@@ -309,16 +347,8 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       const books = await readableBooksOf(resolver, userId, c.get('now')());
       const rows = await store.support.listForAccountant({ accountantUserId: userId, organizationIds: books, limit: limit + 1, after });
       const page = rows.slice(0, limit);
-      const names = await Promise.all(page.map((r) => baseStore.organizations.getById(r.thread.organizationId)));
-      const lasts = await Promise.all(page.map((r) => store.support.messages(r.thread.id, { includeNotes: false })));
-      const threads = page.map((r, i) => ({
-        id: r.thread.id,
-        profileId: r.thread.organizationId,
-        profileName: names[i]?.name ?? '',
-        lastMessageAt: r.thread.lastMessageAt.toISOString(),
-        unread: r.unread,
-        lastFrom: lasts[i]!.findLast((m) => m.kind === 'message')?.authorKind === 'accountant' ? ('accountant' as const) : ('client' as const),
-      }));
+      // MUT-1732: the name and the last author come with the rows: no read per row, whatever the page size.
+      const threads = page.map((r) => ({ id: r.thread.id, profileId: r.thread.organizationId, profileName: r.profileName, lastMessageAt: r.thread.lastMessageAt.toISOString(), unread: r.unread, lastFrom: r.lastFrom }));
       const last = page.at(-1);
       return c.json({ threads, nextCursor: rows.length > page.length && last ? encodeCursor([last.unread, last.thread.lastMessageAt.toISOString(), last.thread.id]) : null }, 200);
     },

@@ -239,17 +239,7 @@ describe('quiet hours and deliveries (AC6, comments 17064 and 17066)', () => {
     expect(noon.deferredUntil).toBeNull();
   });
 
-  it("a client's message at 22:00 has no deferredUntil and reaches the accountant in the app only (S1)", async () => {
-    const d = await desk();
-    const thread = await open(d);
-    await call(d, 'POST', '/v1/push-devices', d.accountant, { platform: 'ios', token: 'acct-phone' });
-    d.h.setNow(new Date('2026-11-06T20:00:00Z'));
-    expect((await read(await clientWrites(d, d.owner, thread.id))).deferredUntil).toBeNull();
-    d.h.setNow(new Date('2026-11-07T07:00:00Z'));
-    await drain(d);
-    expect(d.sender.deliveries.filter((p) => p.token === 'acct-phone')).toHaveLength(0);
-    expect(d.h.transport.list({ to: d.accountant.email }).filter((m) => m.template === 'accountant-message')).toHaveLength(0);
-  });
+  // MUT-1732: a client's message now notifies the accountant (routes-accountant-threads-client.test.ts).
 
   it("the accountant's thread message reaches each owner with the shipped push and mail; a blocked owner gets neither", async () => {
     const d = await desk();
@@ -260,6 +250,8 @@ describe('quiet hours and deliveries (AC6, comments 17064 and 17066)', () => {
     const pushes = d.sender.deliveries.filter((p) => p.token === 'owner-phone');
     expect(pushes).toHaveLength(1);
     expect(pushes[0]!.data.messageId).toBe(sent.message.id);
+    // MUT-1732 (MUT-1713's ask): the push opens the conversation.
+    expect(pushes[0]!.data).toMatchObject({ threadId: thread.id, profileId: d.book });
     expect(pushes[0]!.body).not.toContain('Please send the receipts');
     const mails = d.h.transport.list({ to: d.coOwner.email }).filter((m) => m.template === 'accountant-message');
     expect(mails).toHaveLength(1);
@@ -292,7 +284,8 @@ describe('the accountant\'s push and mail stay byte for byte (AC8, comment 17064
     const rows = await d.store.accountantMessages.rowsOf(sendId);
     const own = (userId: string) => rows.find((r) => r.recipientUserId === userId)!.messageId;
     const roles = normalizer({ [own(d.owner.userId)]: 'OWNER_MESSAGE', [own(d.coOwner.userId)]: 'CO_OWNER_MESSAGE', [d.owner.userId]: 'OWNER', [d.coOwner.userId]: 'CO_OWNER', [d.accountant.userId]: 'ACCOUNTANT', [d.book]: 'BOOK', [sendId]: 'SEND', [d.accountant.email]: 'ACCOUNTANT_EMAIL', [d.coOwner.email]: 'CO_OWNER_EMAIL', [d.owner.email]: 'OWNER_EMAIL' });
-    const push = d.sender.deliveries.filter((p) => p.token === 'owner-phone').map((p) => ({ ...p, data: Object.fromEntries(Object.entries(p.data).map(([k, v]) => [k, roles(v)])) }));
+    // MUT-1732: the data also names the profile and (once on a thread) the conversation; the words are compared as before.
+    const push = d.sender.deliveries.filter((p) => p.token === 'owner-phone').map((p) => ({ ...p, data: Object.fromEntries(Object.entries(p.data).filter(([k]) => k !== 'threadId' && k !== 'profileId').map(([k, v]) => [k, roles(v)])) }));
     const mail = d.h.transport.list({ to: d.coOwner.email }).filter((m) => m.template === 'accountant-message');
     expect(mail).toHaveLength(1);
     expect(mail[0]!.idempotencyKey).toBe(createHash('sha256').update(`acct-msg:${own(d.coOwner.userId)}:EMAIL`).digest('hex'));

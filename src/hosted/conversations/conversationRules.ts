@@ -14,11 +14,15 @@ export function inboxCounts(items: readonly InboxItem[]): Record<InboxFilter, nu
   return { all: items.length, unread: items.filter((i) => i.unread).length, waiting: items.filter((i) => i.lastFrom === 'accountant').length };
 }
 
-/** The client door's target for a profile's conversations: nothing, straight to the one, or the list (2+ accountants). */
-export type DoorTarget = { kind: 'none' } | { kind: 'thread'; id: string } | { kind: 'list' };
+/**
+ * The client door's target for a profile: nothing, straight to the one conversation, start the one there could be
+ * (MUT-1732: an ACTIVE accountant with no conversation yet), or the list (two or more of either).
+ */
+export type DoorTarget = { kind: 'none' } | { kind: 'thread'; id: string } | { kind: 'start'; grantId: string } | { kind: 'list' };
 
-export function doorTarget(threads: readonly { id: string }[]): DoorTarget {
-  if (threads.length === 0) return { kind: 'none' };
+export function doorTarget(threads: readonly { id: string }[], startable: readonly { grantId: string }[] = []): DoorTarget {
+  if (threads.length + startable.length === 0) return { kind: 'none' };
+  if (threads.length + startable.length > 1) return { kind: 'list' };
   if (threads.length === 1) return { kind: 'thread', id: threads[0]!.id };
-  return { kind: 'list' };
+  return { kind: 'start', grantId: startable[0]!.grantId };
 }

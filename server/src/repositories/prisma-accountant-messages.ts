@@ -305,25 +305,29 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
       // written in a thread only carries the thread message, in the reader's language.
       const legacyIds = [...new Set(rows.flatMap((r) => (r.legacyMessageId ? [r.legacyMessageId] : [])))];
       const threadIds = [...new Set(rows.filter((r) => !r.legacyMessageId).map((r) => r.messageId))];
-      const [legacy, threadMessages, readers] = await Promise.all([
+      const movedIds = [...new Set(rows.filter((r) => r.legacyMessageId).map((r) => r.messageId))];
+      const [legacy, threadMessages, readers, moved] = await Promise.all([
         legacyIds.length ? client().accountantMessage.findMany({ where: { id: { in: legacyIds } } }) : [],
         threadIds.length ? client().supportMessage.findMany({ where: { id: { in: threadIds }, thread: { kind: { not: 'support' } } }, include: { thread: true } }) : [],
         threadIds.length ? client().user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.recipientUserId))] } }, select: { id: true, locale: true } }) : [],
+        // MUT-1732: a moved row's thread, for the push's `threadId` (a row written with the switch off names no thread).
+        movedIds.length ? client().supportMessage.findMany({ where: { id: { in: movedIds } }, select: { id: true, threadId: true } }) : [],
       ]);
       const legacyById = new Map(legacy.map((m) => [m.id, m]));
       const threadById = new Map(threadMessages.map((m) => [m.id, m]));
+      const threadOfMoved = new Map(moved.map((m) => [m.id, m.threadId]));
       const localeOf = new Map(readers.map((u) => [u.id, messageLocaleOf(u.locale)]));
       const claimed: ClaimedAccountantMessageDelivery[] = [];
       for (const r of rows) {
         const base = { messageId: r.messageId, recipientUserId: r.recipientUserId, channel: r.channel as ClaimedAccountantMessageDelivery['channel'], attempts: r.attempts, leaseUntil };
         const m = r.legacyMessageId ? legacyById.get(r.legacyMessageId) : undefined;
         if (m) {
-          claimed.push({ ...base, contentId: m.id, sendId: m.sendId, organizationId: m.organizationId, accountantUserId: m.accountantUserId, accountantName: m.accountantName, locale: m.locale as AccountantMessageLocale, body: m.body });
+          claimed.push({ ...base, contentId: m.id, sendId: m.sendId, organizationId: m.organizationId, accountantUserId: m.accountantUserId, accountantName: m.accountantName, locale: m.locale as AccountantMessageLocale, body: m.body, fromClient: false, threadId: threadOfMoved.get(r.messageId) ?? null });
           continue;
         }
         const t = r.legacyMessageId ? undefined : threadById.get(r.messageId);
         if (t && t.thread.organizationId) {
-          claimed.push({ ...base, contentId: t.id, sendId: t.sendId, organizationId: t.thread.organizationId, accountantUserId: t.authorUserId, accountantName: t.authorName ?? '', locale: localeOf.get(r.recipientUserId) ?? 'ar', body: t.body });
+          claimed.push({ ...base, contentId: t.id, sendId: t.sendId, organizationId: t.thread.organizationId, accountantUserId: t.authorUserId, accountantName: t.authorName ?? '', locale: localeOf.get(r.recipientUserId) ?? 'ar', body: t.body, fromClient: t.authorKind === 'person', threadId: t.threadId });
           continue;
         }
         // Its message went (the profile or the reader's row was deleted): nothing to send, never held again.
@@ -427,6 +431,15 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
     recordDeliveries: async (rows, at) => {
       if (rows.length === 0) return;
       await client().accountantMessageDelivery.createMany({ data: rows.map((d) => ({ ...d, legacyMessageId: null, updatedAt: at })), skipDuplicates: true });
+    },
+
+    coveredNotices: async ({ threadId, recipientUserId, since }) => {
+      const rows = await client().$queryRaw<Array<{ channel: string }>>`
+        SELECT DISTINCT d."channel" FROM "accountant_message_deliveries" d
+        JOIN "support_messages" m ON m."id" = d."messageId"
+        WHERE m."threadId" = ${threadId}::uuid AND d."recipientUserId" = ${recipientUserId}::uuid AND d."legacyMessageId" IS NULL
+          AND d."channel" IN ('PUSH', 'EMAIL') AND (d."status" = 'PENDING' OR (d."status" = 'SENT' AND d."updatedAt" >= ${since}))`;
+      return new Set(rows.map((r) => r.channel as 'PUSH' | 'EMAIL'));
     },
 
     blockedAmong: async (accountantUserId, recipientUserIds) => {

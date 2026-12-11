@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import type { Mailer } from '../email/ports.js';
-import { mailWanted } from '../email/unsubscribe.js';
+import { mailOffToken } from '../email/mail-off-token.js';
+import { mailWanted, unsubscribeHeaders } from '../email/unsubscribe.js';
 import type { Logger } from '../logger.js';
 import type { PushService } from '../push/service.js';
 import type { AccountantMessageDeliveryReason, AccountantMessageSendRecord, ClaimedAccountantMessageDelivery, LedgerStore, NewAccountantMessage, UsageStamp } from '../repositories/ports.js';
@@ -11,6 +12,7 @@ import { personPlanOf } from '../usage/plan-of.js';
 import { userSubjectKey } from '../usage/subject.js';
 import { muteLinks } from './mute-token.js';
 import { readableBooksOf, resolveBooks } from './recipients.js';
+import { accountantSideOf } from '../support/kinds/accountant-side.js';
 import type { ThreadEvents } from '../support/kinds/events.js';
 import { DELIVERIES_PER_RUN, DELIVERY_LEASE_MS, SENDS_PER_RUN, STALE_SEND_MS } from './rules.js';
 
@@ -167,22 +169,66 @@ async function deliver(deps: DispatchDeps, d: ClaimedAccountantMessageDelivery):
   return { status: 'SKIPPED', reason: 'NO_DEVICE', providerRef: null };
 }
 
+/** MUT-1732: the push's ids for the app (strings only): the profile always, the conversation once there is one. */
+function threadData(d: ClaimedAccountantMessageDelivery): Record<string, string> {
+  return { profileId: d.organizationId, ...(d.threadId ? { threadId: d.threadId } : {}) };
+}
+
+/** MUT-1732: a client's message reaches the accountant only while they are still on the profile's accountant side. */
+async function stillTheAccountant(deps: DispatchDeps, d: ClaimedAccountantMessageDelivery): Promise<boolean> {
+  const side = await accountantSideOf({ store: deps.store, ...(deps.accountantPlan ? { accountantPlan: deps.accountantPlan } : {}), pushEnabled: deps.push.enabled }, d.organizationId, deps.now);
+  return side.includes(d.recipientUserId);
+}
+
 async function deliverPush(deps: DispatchDeps, d: ClaimedAccountantMessageDelivery): Promise<Outcome> {
   // At most once: a hold taken before (a run that crashed mid-send) may have pushed already.
   if (d.attempts > 1) return { status: 'FAILED', reason: 'INTERRUPTED', providerRef: null };
   if (!deps.push.enabled) return { status: 'SKIPPED', reason: 'NO_DEVICE', providerRef: null };
+  if (d.fromClient) return deliverClientPush(deps, d);
   // MUT-1711: a client who blocked the accountant gets nothing outside the app (a block exists only with ACCOUNTANT_THREADS).
   if (d.accountantUserId && (await deps.store.accountantMessages.blockedAmong(d.accountantUserId, [d.recipientUserId])).has(d.recipientUserId)) return { status: 'SKIPPED', reason: 'MUTED', providerRef: null };
   // MUT-1712: a mute made after the send stops the push too.
   if (d.accountantUserId && (await deps.store.accountantMessages.mutedAmong(d.accountantUserId, [d.recipientUserId])).has(d.recipientUserId)) return { status: 'SKIPPED', reason: 'MUTED', providerRef: null };
   // `contentId`: the reader's own row while one exists, so the push is exactly what it was (MUT-1711 snapshot test).
-  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_message', vars: {}, data: { messageId: d.contentId }, momentId: 'push.accountant_message', eventKey: d.contentId }, deps.now);
+  // MUT-1732: the words unchanged; the data also names the profile and, once moved onto a thread, the conversation.
+  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_message', vars: {}, data: { messageId: d.contentId, ...threadData(d) }, momentId: 'push.accountant_message', eventKey: d.contentId }, deps.now);
+  return pushOutcome(result);
+}
+
+function pushOutcome(result: { sent: number; failed: number }): Outcome {
   if (result.sent > 0) return { status: 'SENT', reason: null, providerRef: null };
   if (result.failed > 0) return { status: 'FAILED', reason: 'PROVIDER_ERROR', providerRef: null };
   return { status: 'SKIPPED', reason: 'NO_DEVICE', providerRef: null };
 }
 
+/** MUT-1732: a client wrote to the accountant: the push says only that (no text, name or amount); its data opens the conversation. */
+async function deliverClientPush(deps: DispatchDeps, d: ClaimedAccountantMessageDelivery): Promise<Outcome> {
+  if (!(await stillTheAccountant(deps, d))) return { status: 'SKIPPED', reason: 'GRANT_ENDED', providerRef: null };
+  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_thread_reply', vars: {}, data: { messageId: d.contentId, ...threadData(d) } }, deps.now);
+  return pushOutcome(result);
+}
+
+/** MUT-1732: the accountant's mail for a client's message: the profile's name and one link to the conversation, never the text. */
+async function deliverClientEmail(deps: DispatchDeps, d: ClaimedAccountantMessageDelivery): Promise<Outcome> {
+  const { store } = deps;
+  const [accountant, organization] = await Promise.all([store.users.getById(d.recipientUserId), store.organizations.getById(d.organizationId)]);
+  if (!accountant || accountant.status !== 'ACTIVE' || accountant.closure !== null || !organization) return { status: 'SKIPPED', reason: 'INACTIVE', providerRef: null };
+  if (!(await stillTheAccountant(deps, d))) return { status: 'SKIPPED', reason: 'GRANT_ENDED', providerRef: null };
+  if (!mailWanted(accountant.mailPrefs, 'accountantNotices')) return { status: 'SKIPPED', reason: 'MAIL_OFF', providerRef: null };
+  const origin = deps.origin.replace(/\/+$/, '');
+  const result = await deps.mailer.send({
+    to: accountant.email,
+    template: 'client-message',
+    locale: accountant.locale,
+    vars: { profileName: organization.name, link: `${origin}/client-books?talk=${d.organizationId}`, offLink: `${origin}/mail-off?mail=accountant-notices#${mailOffToken(deps.pepper, accountant.id)}` },
+    headers: unsubscribeHeaders(origin, 'accountant-notices', deps.pepper, accountant.id),
+    idempotencyKey: `client-msg:${d.contentId}:${d.recipientUserId}:EMAIL`,
+  });
+  return mailOutcome(result);
+}
+
 async function deliverEmail(deps: DispatchDeps, d: ClaimedAccountantMessageDelivery): Promise<Outcome> {
+  if (d.fromClient) return deliverClientEmail(deps, d);
   const { store } = deps;
   const [person, accountant, muted] = await Promise.all([
     store.users.getById(d.recipientUserId),
@@ -205,6 +251,10 @@ async function deliverEmail(deps: DispatchDeps, d: ClaimedAccountantMessageDeliv
     headers,
     ...(accountant?.email ? { replyTo: accountant.email } : {}),
   });
+  return mailOutcome(result);
+}
+
+function mailOutcome(result: Awaited<ReturnType<Mailer['send']>>): Outcome {
   switch (result.status) {
     case 'sent':
       return { status: 'SENT', reason: null, providerRef: result.id.slice(0, 128) };

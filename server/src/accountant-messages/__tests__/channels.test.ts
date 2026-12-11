@@ -8,7 +8,7 @@ const plan = (over: Partial<RecipientFacts>, sendableAt = NOW) => Object.fromEnt
 
 describe('the channel matrix', () => {
   it('app with push (claimed): app and push, no email', () => {
-    expect(plan({})).toEqual({ APP: 'SENT', PUSH: 'SKIPPED MUTED', EMAIL: 'SKIPPED MUTED' });
+    expect(plan({})).toEqual({ APP: 'SENT', PUSH: 'PENDING', EMAIL: 'SKIPPED HAS_PUSH' });
   });
   it('app with no push: app and email', () => {
     expect(plan({ hasPush: false })).toEqual({ APP: 'SENT', PUSH: 'SKIPPED NO_DEVICE', EMAIL: 'PENDING' });

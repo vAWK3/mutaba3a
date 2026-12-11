@@ -48,6 +48,17 @@ export interface RecordsFileHeader {
   origin?: typeof HOSTED_EXPORT_ORIGIN;
 }
 
+/**
+ * MUT-1732: one of the profile's conversations with an accountant, as the hosted export writes it. It sits beside `maps`
+ * (like `origin`), so the format version stays, local mode's restore ignores it, and any build reads the file as before.
+ * Plain JSON: ISO dates, no tags. Never another person's address or id.
+ */
+export interface ExportedConversation {
+  profileId: string;
+  accountantName: string | null;
+  messages: Array<{ from: 'client' | 'accountant'; mine: boolean; authorName: string | null; body: string; createdAt: string }>;
+}
+
 /** One run of one field's entries; a field's pages arrive together, fields in `SNAPSHOT_FIELDS` order. */
 export interface RecordsFilePage {
   field: keyof LocalSnapshotMaps;
@@ -95,8 +106,14 @@ function headerJson(header: RecordsFileHeader): Record<string, unknown> {
 }
 
 /** The whole file in one string, from maps already in memory (a device's own download). */
-export function encodeRecordsFileText(header: RecordsFileHeader, maps: LocalSnapshotMaps): string {
-  return JSON.stringify({ ...headerJson(header), maps: encodeTagged(maps) });
+export function encodeRecordsFileText(header: RecordsFileHeader, maps: LocalSnapshotMaps, conversations?: readonly ExportedConversation[]): string {
+  return JSON.stringify({ ...headerJson(header), maps: encodeTagged(maps), ...(conversations && conversations.length > 0 ? { conversations } : {}) });
+}
+
+/** MUT-1732: a file's `conversations`, kept only when it is a list of objects (anything else reads as none). */
+export function conversationsOfFile(parsed: unknown): ExportedConversation[] {
+  const list = (parsed as { conversations?: unknown } | null)?.conversations;
+  return Array.isArray(list) ? list.filter((c): c is ExportedConversation => c !== null && typeof c === 'object' && Array.isArray((c as ExportedConversation).messages)) : [];
 }
 
 /**
@@ -106,7 +123,7 @@ export function encodeRecordsFileText(header: RecordsFileHeader, maps: LocalSnap
  * once, in `SNAPSHOT_FIELDS` order, an empty map for a field no page names; a
  * page for a field already passed is a bug and throws.
  */
-export async function* recordsFileChunks(header: RecordsFileHeader, pages: AsyncIterable<RecordsFilePage>): AsyncGenerator<string> {
+export async function* recordsFileChunks(header: RecordsFileHeader, pages: AsyncIterable<RecordsFilePage>, conversations?: () => Promise<readonly ExportedConversation[]>): AsyncGenerator<string> {
   const head = JSON.stringify(headerJson(header));
   yield `${head.slice(0, -1)},"maps":{`;
   let next = 0; // the first field not yet written
@@ -134,10 +151,12 @@ export async function* recordsFileChunks(header: RecordsFileHeader, pages: Async
 
   let tail = open ? ']}' : '';
   for (; next < SNAPSHOT_FIELDS.length; next++) tail += `${opening(next)}]}`;
-  yield `${tail}}}`;
+  // MUT-1732: the conversations after the maps, beside them; none written when there are none.
+  const talks = conversations ? await conversations() : [];
+  yield `${tail}}${talks.length > 0 ? `,"conversations":${JSON.stringify(talks)}` : ''}}`;
 }
 
 /** `recordsFileChunks`, pushed to `write` (tests, and callers with a sink rather than a reader). */
-export async function writeRecordsFile(write: (chunk: string) => Promise<void>, header: RecordsFileHeader, pages: AsyncIterable<RecordsFilePage>): Promise<void> {
-  for await (const chunk of recordsFileChunks(header, pages)) await write(chunk);
+export async function writeRecordsFile(write: (chunk: string) => Promise<void>, header: RecordsFileHeader, pages: AsyncIterable<RecordsFilePage>, conversations?: () => Promise<readonly ExportedConversation[]>): Promise<void> {
+  for await (const chunk of recordsFileChunks(header, pages, conversations)) await write(chunk);
 }

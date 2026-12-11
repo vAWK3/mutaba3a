@@ -981,6 +981,7 @@ export const STORE_ACCESS: StoreAccess = {
     // on the writer's own session; the old client routes read through the same session.
     toThreads: 'operator',
     recordDeliveries: 'sessionOnly',
+    coveredNotices: 'sessionOnly',
     blockedAmong: 'sessionOnly',
     setBlock: 'sessionOnly',
     markReadUpTo: 'sessionOnly',

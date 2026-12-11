@@ -43,6 +43,41 @@ test("A client's reply shows unread in Conversations and opening it clears the d
   });
 });
 
+test('A client with an active accountant and no messages starts the conversation; the accountant sees it unread', { tag: '@portal.accountant-threads.client-starts-conversation' }, async ({ page, step }) => {
+  const { conversations, api } = setup();
+  conversations.grantedProfiles.add(OFFICE_A);
+
+  await step('Open the chip and From your accountant: an empty conversation opens with the composer', async () => {
+    await api.open(page, `/p/${OFFICE_A}`);
+    await page.locator('#hp-profile-chip').click();
+    await page.getByRole('button', { name: /From your accountant/ }).click();
+    await expect(page.getByTestId('conversation-thread')).toBeVisible();
+    await expect(page.getByTestId('conversation-bubble')).toHaveCount(0);
+  });
+
+  await step('Write a message and press Reply: it is in the thread at once', async () => {
+    await page.getByRole('textbox').fill('Can you check March?');
+    await page.getByRole('button', { name: 'Reply' }).click();
+    await expect(page.getByTestId('conversation-bubble').filter({ hasText: 'Can you check March?' })).toBeVisible();
+  });
+
+  await step('The accountant opens Conversations: the row has an unread dot', async () => {
+    await page.goto('about:blank');
+    await api.open(page, '/client-books?view=messages&tab=conversations');
+    await expect(page.getByTestId('conversation-unread-dot')).toHaveCount(1);
+  });
+});
+
+test('Without an active accountant the sheet has no From your accountant row', { tag: '@portal.accountant-threads.no-grant-no-door' }, async ({ page, step }) => {
+  const { api } = setup();
+
+  await step('Open the chip: no From your accountant row', async () => {
+    await api.open(page, `/p/${OFFICE_A}`);
+    await page.locator('#hp-profile-chip').click();
+    await expect(page.getByRole('button', { name: /From your accountant/ })).toHaveCount(0);
+  });
+});
+
 test('Muting from the conversation menu keeps the conversation', { tag: '@portal.accountant-threads.mute-keeps-thread' }, async ({ page, step }) => {
   const { conversations, api } = setup();
   const thread = conversations.seed(OFFICE_A, [{ from: 'accountant', body: 'Office closed on the 25th.' }]);

@@ -9728,6 +9728,10 @@ export interface ClaimedAccountantMessageDelivery {
   accountantName: string;
   locale: AccountantMessageLocale;
   body: string;
+  /** MUT-1732: a client's message in a conversation, to the accountant (`accountantUserId` is then the client who wrote it). */
+  fromClient: boolean;
+  /** MUT-1732: the conversation the message is in, once it is a thread message (null for a row not moved onto a thread). */
+  threadId: string | null;
 }
 
 export interface AccountantMessageDeliveryRecord {
@@ -9850,6 +9854,11 @@ export interface AccountantMessageRepository {
   toThreads(input: { sendId: string | null }): Promise<number>;
   /** The delivery rows of a message written in a thread. */
   recordDeliveries(rows: readonly NewThreadDelivery[], at: Date): Promise<void>;
+  /**
+   * MUT-1732: the notice channels (PUSH, EMAIL) this person already has for this conversation's messages: one still waiting
+   * (PENDING), or one SENT at or after `since`. A client's next message within the window gets no row on those channels.
+   */
+  coveredNotices(input: { threadId: string; recipientUserId: string; since: Date }): Promise<Set<'PUSH' | 'EMAIL'>>;
   /** Of these readers, the ones who blocked this accountant. */
   blockedAmong(accountantUserId: string, recipientUserIds: readonly string[]): Promise<Set<string>>;
   /** Blocks or unblocks one accountant for one client: a block on a muted row keeps the mute; an unblock removes a row the block made. */

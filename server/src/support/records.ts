@@ -106,6 +106,10 @@ export interface ConversationMessageRow {
 export interface AccountantInboxRow {
   thread: ConversationThreadRecord;
   unread: boolean;
+  /** MUT-1732: the profile's name, read in the same query (no read per row). */
+  profileName: string;
+  /** MUT-1732: who wrote the thread's last message (`accountant` = waiting on the client); `client` for a thread with none yet. */
+  lastFrom: 'client' | 'accountant';
 }
 
 /** MUT-1711: a message of the accountant's conversations, for the cadence of conversation-starting messages (no text). */
@@ -290,6 +294,7 @@ export interface SupportRepository {
   /**
    * The accountant's inbox: their `accountant` threads on these profiles (the caller passes the readable ones, from the
    * grants), unread first (a client message after the accountant's last read), then latest message, then id; keyset.
+   * MUT-1732: each row carries the profile's name and who wrote last, so a page is a fixed number of queries.
    */
   listForAccountant(input: { accountantUserId: string; organizationIds: readonly string[]; limit: number; after: { unread: boolean; lastMessageAt: Date; id: string } | null }): Promise<AccountantInboxRow[]>;
   /** One transaction: the message (with its id when given), the thread's last-message time, and the writer's read. Null when the thread is gone. */

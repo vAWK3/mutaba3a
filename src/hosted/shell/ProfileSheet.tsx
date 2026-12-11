@@ -16,7 +16,7 @@ import type { ProfileSettingsEntry } from '../analytics/profileSettingsAnalytics
 import { useTp } from '../../lib/i18n/plural';
 import { doorTarget } from '../conversations/conversationRules';
 import { useConversationDrawers } from '../conversations/useConversationDrawers';
-import { useConversationsOn, useProfileConversations, useUnreadByProfile } from '../conversations/useConversations';
+import { useConversationsOn, useProfileConversations, useStartConversation, useUnreadByProfile } from '../conversations/useConversations';
 import { useDotPhase } from '../support/useSupport';
 
 /**
@@ -62,12 +62,15 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
   const conversations = useConversationDrawers();
   const conversationsOn = useConversationsOn();
   const unread = useUnreadByProfile();
-  // MUT-1712 (alternative A): «من محاسبك» with a count, only where this profile has a conversation, never on Personal.
-  const threads = useProfileConversations(active && conversationsOn && !active.isPersonalDefault && active.type !== 'PERSONAL' ? active.id : null).data?.threads ?? [];
-  const door = doorTarget(threads);
+  // MUT-1712 (alternative A): «من محاسبك» with a count, never on Personal. MUT-1732: also with an active accountant and no
+  // conversation yet; the one there could be starts empty, with the composer.
+  const listed = useProfileConversations(active && conversationsOn && !active.isPersonalDefault && active.type !== 'PERSONAL' ? active.id : null).data;
+  const door = doorTarget(listed?.threads ?? [], listed?.startable ?? []);
+  const start = useStartConversation();
   const openDoor = () => {
     if (!active) return;
     if (door.kind === 'thread') conversations.openThread(door.id, 'list');
+    else if (door.kind === 'start') start.mutate({ profileId: active.id, grantId: door.grantId, place: 'chip' });
     else if (door.kind === 'list') conversations.openList(active.id);
   };
   const [leaving, setLeaving] = useState(false);

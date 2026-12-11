@@ -31,10 +31,13 @@ export class MemorySupport implements SupportRepository {
   #settings: SupportSettingsRecord | null = null;
   readonly #person: (id: string) => UserRecord | undefined;
   readonly #people: () => Iterable<UserRecord>;
+  /** MUT-1732: a profile's name (the accountant's inbox rows carry it, as Postgres joins it). */
+  readonly #organizationName: (id: string) => string | undefined;
 
-  constructor(person: (id: string) => UserRecord | undefined, people: () => Iterable<UserRecord> = () => []) {
+  constructor(person: (id: string) => UserRecord | undefined, people: () => Iterable<UserRecord> = () => [], organizationName: (id: string) => string | undefined = () => undefined) {
     this.#person = person;
     this.#people = people;
+    this.#organizationName = organizationName;
   }
 
   createThread: SupportRepository['createThread'] = async ({ thread, message }) => {
@@ -314,7 +317,11 @@ export class MemorySupport implements SupportRepository {
       .sort((a, b) => (before(key(a), key(b)) ? 1 : before(key(b), key(a)) ? -1 : 0))
       .filter((r) => !anchor || before(key(r), anchor))
       .slice(0, limit)
-      .map((r) => ({ thread: copyConversation(r.t), unread: r.unread }));
+      .map((r) => ({ thread: copyConversation(r.t), unread: r.unread, profileName: this.#organizationName(r.t.organizationId) ?? '', lastFrom: this.#lastFrom(r.t.id) }));
+  };
+
+  #lastFrom(threadId: string): 'client' | 'accountant' {
+    return (this.#messages.get(threadId) ?? []).findLast((m) => m.kind === 'message')?.authorKind === 'accountant' ? 'accountant' : 'client';
   };
 
   appendConversationMessage: SupportRepository['appendConversationMessage'] = async ({ threadId, message, writerUserId }) => {

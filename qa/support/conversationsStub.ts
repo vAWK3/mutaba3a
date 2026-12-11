@@ -37,6 +37,8 @@ export class ConversationsStub {
   blocked = false;
   /** An ISO instant: writes answer `deferredUntil` with it (a night send). */
   holdUntil: string | null = null;
+  /** MUT-1732: profiles with an active accountant grant (`grant-<profileId>`) and no conversation yet: the client may start one. */
+  grantedProfiles = new Set<string>();
   private readonly profileNames: Record<string, string>;
 
   constructor(profileNames: Record<string, string> = {}) {
@@ -102,7 +104,17 @@ export class ConversationsStub {
   answer(method: string, path: string, url: URL, body: Record<string, unknown> | null): Answer | null {
     if (method === 'GET' && path === '/v1/threads') {
       const profileId = url.searchParams.get('profileId');
-      return json({ threads: this.threads.filter((t) => t.profileId === profileId).map((t) => ({ ...this.clientView(t), messages: undefined })), nextCursor: null });
+      const threads = this.threads.filter((t) => t.profileId === profileId);
+      const startable = profileId && this.grantedProfiles.has(profileId) && threads.length === 0 ? [{ grantId: `grant-${profileId}`, accountantName: 'Sami Khoury' }] : [];
+      return json({ threads: threads.map((t) => ({ ...this.clientView(t), messages: undefined })), nextCursor: null, startable });
+    }
+    // MUT-1732: the client starts the conversation by grant (404 without an active one).
+    if (method === 'POST' && path === '/v1/threads') {
+      const profileId = String(body?.profileId ?? '');
+      const existing = this.threads.find((t) => t.profileId === profileId);
+      if (existing) return json(this.clientView(existing), 200);
+      if (!this.grantedProfiles.has(profileId) || body?.grantId !== `grant-${profileId}`) return error(404, 'NOT_FOUND');
+      return json(this.clientView(this.seed(profileId, [])), 201);
     }
     const one = /^\/v1\/threads\/([\w-]+)(\/messages|\/seen)?$/.exec(path);
     if (one) {

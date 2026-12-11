@@ -6291,6 +6291,12 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `support.test.ts`: operator routes and the person's Help on a conversation id are 404; the queue lists none.
 - Not covered here: release-QA flows (none in S1: no UI; S2/S3 write `qa/features/portal|ios/accountant-threads.yaml`).
 
+## MUT-1732 client start, accountant notices, export (written; only light checks ran: builder sprint)
+- Server: `routes-accountant-threads-client.test.ts` (start 201/200/404, ended grant, flag off; one push and one mail per 15 min, 21:05 → 08:30, notice plan pure; inbox equal store calls for limit 1 and 4; records file `conversations` on/off).
+- Root: `recordsFile-conversations.test.ts` (server file → local decode, older file, Download zip restores), `conversationRules.test.ts` door `start`.
+- Release-QA: `portal.accountant-threads.client-starts-conversation`, `no-grant-no-door` (written, not run).
+- Not covered here: Prisma `coveredNotices` and `listForAccountant` SQL (test:db).
+
 ## MUT-1712 portal conversations (written, not yet run: builder sprint)
 - Unit: `src/hosted/conversations/__tests__/conversationRules.test.ts` (filters, counts, door target). Server: `channels.test.ts` (a mute now skips push and email).
 - Release-QA: `qa/features/portal/accountant-threads.yaml` + `qa/specs/portal/accountant-threads.spec.ts` (reply-reaches-accountant, mute-keeps-thread, block-stops-writes, after-21-defers, old-messages-migrated, grant-ends-client-keeps; support-list-clean is manual).

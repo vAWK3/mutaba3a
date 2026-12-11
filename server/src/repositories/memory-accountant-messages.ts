@@ -268,13 +268,14 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
       const base = { messageId: d.messageId, recipientUserId: d.recipientUserId, channel: d.channel as ClaimedAccountantMessageDelivery['channel'], attempts: d.attempts, leaseUntil };
       const m = d.legacyMessageId ? this.#messages.get(d.legacyMessageId) : undefined;
       if (m) {
-        claimed.push({ ...base, contentId: m.id, sendId: m.sendId, organizationId: m.organizationId, accountantUserId: m.accountantUserId, accountantName: m.accountantName, locale: m.locale, body: m.body });
+        const moved = await this.deps.support?.().getConversationMessage(d.messageId);
+        claimed.push({ ...base, contentId: m.id, sendId: m.sendId, organizationId: m.organizationId, accountantUserId: m.accountantUserId, accountantName: m.accountantName, locale: m.locale, body: m.body, fromClient: false, threadId: moved?.thread.id ?? null });
         continue;
       }
       const row = d.legacyMessageId ? null : await this.deps.support?.().getConversationMessage(d.messageId);
       if (row) {
         const locale = this.deps.personLocale?.(d.recipientUserId);
-        claimed.push({ ...base, contentId: row.message.id, sendId: row.message.sendId, organizationId: row.thread.organizationId, accountantUserId: row.message.authorUserId, accountantName: row.message.authorName ?? '', locale: locale === 'en' || locale === 'he' ? locale : 'ar', body: row.message.body });
+        claimed.push({ ...base, contentId: row.message.id, sendId: row.message.sendId, organizationId: row.thread.organizationId, accountantUserId: row.message.authorUserId, accountantName: row.message.authorName ?? '', locale: locale === 'en' || locale === 'he' ? locale : 'ar', body: row.message.body, fromClient: row.message.authorKind === 'person', threadId: row.thread.id });
         continue;
       }
       Object.assign(d, { status: 'SKIPPED', reason: 'INACTIVE', leaseUntil: null, updatedAt: now });
@@ -487,6 +488,16 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
       if (!this.deps.personExists(d.recipientUserId)) throw new ForeignKeyViolation('accountant_message_deliveries.recipientUserId');
       this.#deliveries.set(key, { ...(d satisfies NewThreadDelivery), legacyMessageId: null, leaseUntil: null, attempts: 0, providerRef: null, updatedAt: at });
     }
+  };
+
+  coveredNotices: AccountantMessageRepository['coveredNotices'] = async ({ threadId, recipientUserId, since }) => {
+    const covered = new Set<'PUSH' | 'EMAIL'>();
+    for (const d of this.#deliveries.values()) {
+      if (d.recipientUserId !== recipientUserId || d.legacyMessageId !== null || (d.channel !== 'PUSH' && d.channel !== 'EMAIL')) continue;
+      if (!(d.status === 'PENDING' || (d.status === 'SENT' && d.updatedAt.getTime() >= since.getTime()))) continue;
+      if ((await this.deps.support?.().getConversationMessage(d.messageId))?.thread.id === threadId) covered.add(d.channel);
+    }
+    return covered;
   };
 
   blockedAmong: AccountantMessageRepository['blockedAmong'] = async (accountantUserId, recipientUserIds) => new Set(recipientUserIds.filter((id) => !!this.#mutes.get(`${id}:${accountantUserId}`)?.blockedAt));

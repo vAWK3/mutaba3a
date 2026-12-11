@@ -29,12 +29,30 @@ export const ThreadSummarySchema = z
     unread: z.boolean().openapi({ description: "The other side wrote after the caller's last read." }),
     youBlocked: z.boolean().optional().openapi({ description: "The client's view only: the caller blocked this accountant." }),
     blocked: z.boolean().optional().openapi({ description: 'The accountant\'s view only: an owner of the profile blocked them, so a write answers 403 THREAD_BLOCKED.' }),
+    muted: z.boolean().optional().openapi({ description: "The client's view only, on the one conversation: the caller muted this accountant (no push or email; the app keeps every message). Since 1.382.0-mut1732." }),
   })
   .openapi('ThreadSummary');
 
 export const ThreadDetailSchema = ThreadSummarySchema.extend({ messages: z.array(ThreadMessageSchema) }).openapi('ThreadDetail');
 
-export const ThreadListSchema = z.object({ threads: z.array(ThreadSummarySchema), nextCursor: z.string().nullable() }).openapi('ThreadList');
+export const StartableAccountantSchema = z
+  .object({
+    grantId: Uuid.openapi({ description: 'The ACTIVE grant to start the conversation on (POST /v1/threads).' }),
+    accountantName: z.string().nullable(),
+  })
+  .openapi('StartableAccountant');
+
+export const ThreadListSchema = z
+  .object({
+    threads: z.array(ThreadSummarySchema),
+    nextCursor: z.string().nullable(),
+    startable: z.array(StartableAccountantSchema).openapi({ description: "MUT-1732: the profile's accountants with an ACTIVE grant and no conversation yet; empty after the first page. Since 1.382.0-mut1732." }),
+  })
+  .openapi('ThreadList');
+
+export const StartThreadRequestSchema = z
+  .object({ profileId: Uuid, grantId: Uuid.openapi({ description: 'An ACTIVE accountant grant on the profile (`startable[].grantId`).' }) })
+  .openapi('StartThreadRequest');
 
 export const ThreadListQuerySchema = z.object({
   profileId: Uuid.openapi({ param: { name: 'profileId', in: 'query' } }),

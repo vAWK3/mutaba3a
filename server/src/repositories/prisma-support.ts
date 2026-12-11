@@ -359,17 +359,23 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
       ).map(toConversation),
 
     // One query: the accountant's pair threads on the readable profiles, each with whether the client side wrote after
-    // their read (support_threads_counterpartyUserId_kind_lastMessageAt_idx, then support_messages_threadId_createdAt_idx).
+    // their read (support_threads_counterpartyUserId_kind_lastMessageAt_idx, then support_messages_threadId_createdAt_idx),
+    // MUT-1732: the profile's name and the last message's author in the same query; then the page's threads in one more.
     listForAccountant: async ({ accountantUserId, organizationIds, limit, after }) => {
       if (organizationIds.length === 0) return [];
-      const rows = await db().$queryRaw<Array<{ id: string; unread: boolean }>>`
-        SELECT x."id"::text AS "id", x."unread" FROM (
-          SELECT t."id", t."lastMessageAt", EXISTS (
+      const rows = await db().$queryRaw<Array<{ id: string; unread: boolean; profileName: string | null; lastAuthor: string | null }>>`
+        SELECT x."id"::text AS "id", x."unread", x."profileName", x."lastAuthor" FROM (
+          SELECT t."id", t."lastMessageAt", o."name" AS "profileName", EXISTS (
             SELECT 1 FROM "support_messages" m
             LEFT JOIN "support_thread_reads" r ON r."threadId" = t."id" AND r."userId" = ${accountantUserId}::uuid
             WHERE m."threadId" = t."id" AND m."authorKind" = 'person' AND (r."seenAt" IS NULL OR m."createdAt" > r."seenAt")
-          ) AS "unread"
+          ) AS "unread", (
+            SELECT l."authorKind"::text FROM "support_messages" l
+            WHERE l."threadId" = t."id" AND l."kind" = 'message'
+            ORDER BY l."createdAt" DESC, l."id" DESC LIMIT 1
+          ) AS "lastAuthor"
           FROM "support_threads" t
+          LEFT JOIN "organizations" o ON o."id" = t."organizationId"
           WHERE t."counterpartyUserId" = ${accountantUserId}::uuid AND t."kind" = 'accountant' AND t."organizationId" = ANY (${[...organizationIds]}::uuid[])
         ) x
         WHERE ${after === null} OR (x."unread"::int, x."lastMessageAt", x."id") < (${after ? (after.unread ? 1 : 0) : 0}::int, ${after?.lastMessageAt ?? new Date(0)}, ${after?.id ?? '00000000-0000-0000-0000-000000000000'}::uuid)
@@ -378,7 +384,7 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
       if (rows.length === 0) return [];
       const threads = await db().supportThread.findMany({ where: { id: { in: rows.map((r) => r.id) } } });
       const byId = new Map(threads.map((t) => [t.id, toConversation(t)]));
-      return rows.flatMap((r) => (byId.has(r.id) ? [{ thread: byId.get(r.id)!, unread: r.unread }] : []));
+      return rows.flatMap((r) => (byId.has(r.id) ? [{ thread: byId.get(r.id)!, unread: r.unread, profileName: r.profileName ?? '', lastFrom: r.lastAuthor === 'accountant' ? ('accountant' as const) : ('client' as const) }] : []));
     },
 
     appendConversationMessage: async ({ threadId, message, writerUserId }) =>

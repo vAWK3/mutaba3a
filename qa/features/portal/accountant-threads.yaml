@@ -29,6 +29,25 @@ features:
     expect:
       - The client's reply is in the thread at once
       - The row has an unread dot, and the conversation shows the reply; the dot is gone after it opens
+  - id: client-starts-conversation
+    title: A client with an active accountant and no messages starts the conversation; the accountant sees it unread
+    tier: secondary
+    tickets: [MUT-1732]
+    steps:
+      - The client opens the profile chip and presses From your accountant (no conversation yet)
+      - The empty conversation opens with the composer; the client types a message and presses Reply
+      - The accountant opens Client books › Messages › Conversations
+    expect:
+      - The client's message is in the thread at once
+      - The accountant's row has an unread dot
+  - id: no-grant-no-door
+    title: Without an active accountant the chip's sheet has no From your accountant row
+    tier: secondary
+    tickets: [MUT-1732]
+    steps:
+      - The client (no active accountant, no conversation) opens the profile chip
+    expect:
+      - No From your accountant row (the server's 404 on POST /v1/threads is a server test)
   - id: mute-keeps-thread
     title: Muting from the conversation's menu keeps the conversation
     tier: secondary

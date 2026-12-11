@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.381.0-mut1711
+  version: 1.382.0-mut1732
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -4466,9 +4466,15 @@ components:
         nextCursor:
           type: string
           nullable: true
+        startable:
+          type: array
+          items:
+            $ref: "#/components/schemas/StartableAccountant"
+          description: "MUT-1732: the profile's accountants with an ACTIVE grant and no conversation yet; empty after the first page. Since 1.382.0-mut1732."
       required:
         - threads
         - nextCursor
+        - startable
     ThreadSummary:
       type: object
       properties:
@@ -4502,6 +4508,15 @@ components:
         unread:
           type: boolean
           description: The other side wrote after the caller's last read.
+        youBlocked:
+          type: boolean
+          description: "The client's view only: the caller blocked this accountant."
+        blocked:
+          type: boolean
+          description: "The accountant's view only: an owner of the profile blocked them, so a write answers 403 THREAD_BLOCKED."
+        muted:
+          type: boolean
+          description: "The client's view only, on the one conversation: the caller muted this accountant (no push or email; the app keeps every message). Since 1.382.0-mut1732."
       required:
         - id
         - kind
@@ -4511,6 +4526,19 @@ components:
         - state
         - lastMessageAt
         - unread
+    StartableAccountant:
+      type: object
+      properties:
+        grantId:
+          type: string
+          format: uuid
+          description: The ACTIVE grant to start the conversation on (POST /v1/threads).
+        accountantName:
+          type: string
+          nullable: true
+      required:
+        - grantId
+        - accountantName
     ThreadDetail:
       allOf:
         - $ref: "#/components/schemas/ThreadSummary"
@@ -4546,6 +4574,9 @@ components:
         createdAt:
           type: string
           format: date-time
+        broadcast:
+          type: boolean
+          description: The accountant's own message came from a send to several client books. Only on the accountant's side; absent for a client.
       required:
         - id
         - from
@@ -4553,6 +4584,19 @@ components:
         - authorName
         - body
         - createdAt
+    StartThreadRequest:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        grantId:
+          type: string
+          format: uuid
+          description: An ACTIVE accountant grant on the profile (`startable[].grantId`).
+      required:
+        - profileId
+        - grantId
     ThreadWriteResponse:
       type: object
       properties:
@@ -4615,12 +4659,19 @@ components:
           format: date-time
         unread:
           type: boolean
+        lastFrom:
+          type: string
+          enum:
+            - client
+            - accountant
+          description: Who wrote last; accountant means waiting on the client.
       required:
         - id
         - profileId
         - profileName
         - lastMessageAt
         - unread
+        - lastFrom
     ReportingRhythm:
       type: object
       properties:
@@ -19373,6 +19424,48 @@ components:
           type: object
           additionalProperties:
             nullable: true
+        conversations:
+          type: array
+          items:
+            type: object
+            properties:
+              profileId:
+                type: string
+                format: uuid
+              accountantName:
+                type: string
+                nullable: true
+              messages:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    from:
+                      type: string
+                      enum:
+                        - client
+                        - accountant
+                    mine:
+                      type: boolean
+                    authorName:
+                      type: string
+                      nullable: true
+                    body:
+                      type: string
+                    createdAt:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - mine
+                    - authorName
+                    - body
+                    - createdAt
+            required:
+              - profileId
+              - accountantName
+              - messages
+          description: "MUT-1732: the profile's conversations with its accountants, for an owner while ACCOUNTANT_THREADS is on; absent otherwise. Beside `maps`: a restore ignores it. Since 1.382.0-mut1732."
       required:
         - kind
         - formatVersion
@@ -39286,6 +39379,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Accountant threads
+      summary: Start the conversation with one of your accountants (MUT-1732)
+      description: "For an owner of the profile, on an ACTIVE accountant grant whose accountant can read the books now (`startable` in GET /v1/threads); otherwise 404. One per profile and accountant: 201 when it was opened now (empty), 200 when it was there. Needs an Idempotency-Key. Since 1.382.0-mut1732."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartThreadRequest"
+      responses:
+        "200":
+          description: It was there
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "201":
+          description: Opened
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadDetail"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/threads/{id}:
     get:
       tags:
@@ -39326,7 +39464,7 @@ paths:
       tags:
         - Accountant threads
       summary: Write to the accountant in a conversation (MUT-1711)
-      description: In the accountant's app at once. Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
+      description: In the accountant's app at once; their push and email at most once per 15 minutes per conversation, not in quiet hours (`deferredUntil`, since 1.382.0-mut1732). Needs an Idempotency-Key. 409 THREAD_ENDED once the accountant's access ended (the conversation stays, read-only). 429 RATE_LIMITED (reason THREAD_RATE, Retry-After) past 20 an hour in a conversation. Since 1.381.0-mut1711.
       security:
         - session: []
         - deviceSession: []

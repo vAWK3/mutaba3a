@@ -335,6 +335,8 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/me/accountant-message-mutes/{accountantUserId}',
   // MUT-1711 (ADR-508): accountant-client conversations (session-only, no profile).
   'GET /v1/threads',
+  // MUT-1732: the client starts a conversation by grant.
+  'POST /v1/threads',
   'GET /v1/threads/{id}',
   'POST /v1/threads/{id}/messages',
   'POST /v1/threads/{id}/seen',
