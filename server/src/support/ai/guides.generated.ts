@@ -62,6 +62,72 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     }
   },
   {
+    "id": "add-a-client-and-read-a-statement",
+    "surfaces": [
+      "portal",
+      "web"
+    ],
+    "features": [
+      "customers",
+      "customer"
+    ],
+    "title": {
+      "ar": "أضف زبونًا واقرأ كشف حسابه",
+      "en": "Add a client and read their statement",
+      "he": "הוספת לקוח וקריאת דף החשבון שלו"
+    },
+    "lead": {
+      "ar": "أضف زبونًا، ثم حمّل كشف حساب بما فوترته له وما دفعه.",
+      "en": "Add a client, then download a statement of what they were billed and what they paid.",
+      "he": "הוסיפו לקוח, ואז הורידו דף חשבון עם מה שחויב ומה ששילם."
+    },
+    "hero": "guide-clients-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "افتح «الزبائن» واضغط «إضافة زبون».",
+          "en": "Open Clients and press Add client.",
+          "he": "פתחו «לקוחות» ולחצו «הוספת לקוח»."
+        },
+        "scene": "guide-clients-1"
+      },
+      {
+        "text": {
+          "ar": "افتح الزبون من القائمة.",
+          "en": "Open the client from the list.",
+          "he": "פתחו את הלקוח מהרשימה."
+        },
+        "scene": "guide-clients-2"
+      },
+      {
+        "text": {
+          "ar": "اضغط «كشف الحساب» واختر «الصيغة» والفترة.",
+          "en": "Press Statement and choose the Format and the period.",
+          "he": "לחצו «דף חשבון» ובחרו «פורמט» ותקופה."
+        },
+        "scene": "guide-clients-3"
+      },
+      {
+        "text": {
+          "ar": "اضغط «تحميل».",
+          "en": "Press Download.",
+          "he": "לחצו «הורדה»."
+        },
+        "scene": "guide-clients-4"
+      }
+    ],
+    "note": {
+      "ar": "يمكنك أيضًا إضافة زبون أثناء تسجيل الدخل: اختر «إضافة زبون» في حقل الزبون.",
+      "en": "You can also add a client while recording income: choose Add client in the Client field.",
+      "he": "אפשר גם להוסיף לקוח בזמן רישום הכנסה: בחרו «הוספת לקוח» בשדה הלקוח."
+    },
+    "ifStuck": {
+      "ar": "إن تعذّر تجهيز الكشف فاختر فترة أقصر.",
+      "en": "If the statement can't be prepared, choose a shorter period.",
+      "he": "אם אי אפשר להכין את דף החשבון, בחרו תקופה קצרה יותר."
+    }
+  },
+  {
     "id": "add-a-co-owner",
     "surfaces": [
       "portal",
@@ -117,6 +183,65 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "ar": "تنتهي الدعوة في التاريخ المعروض. اضغط «دعوة مجددًا» لإرسال دعوة جديدة.",
       "en": "An invitation ends on the date shown. Press Invite again to send a new one.",
       "he": "ההזמנה מסתיימת בתאריך המוצג. לחצו «הזמנה מחדש» כדי לשלוח הזמנה חדשה."
+    }
+  },
+  {
+    "id": "attach-a-receipt-on-the-portal",
+    "surfaces": [
+      "portal",
+      "web"
+    ],
+    "features": [
+      "expenses",
+      "expense-drawer",
+      "needs-receipt"
+    ],
+    "title": {
+      "ar": "أضف إيصالًا إلى مصروف",
+      "en": "Add a receipt to an expense",
+      "he": "הוספת קבלה להוצאה"
+    },
+    "lead": {
+      "ar": "أرفق الإيصال بالمصروف ليبقى محفوظًا معه.",
+      "en": "Attach the receipt to the expense so it stays with it.",
+      "he": "צרפו את הקבלה להוצאה כדי שתישמר איתה."
+    },
+    "hero": "guide-receipt-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "افتح «المصاريف» واضغط على المصروف الذي ينقصه إيصال.",
+          "en": "Open Expenses and press the expense that needs a receipt.",
+          "he": "פתחו «הוצאות» ולחצו על ההוצאה שחסרה לה קבלה."
+        },
+        "scene": "guide-receipt-1"
+      },
+      {
+        "text": {
+          "ar": "في «الإيصالات» اضغط «إضافة إيصال» واختر الملف.",
+          "en": "Under Receipts, press Add receipt and choose the file.",
+          "he": "תחת «קבלות» לחצו «הוספת קבלה» ובחרו את הקובץ."
+        },
+        "scene": "guide-receipt-2"
+      },
+      {
+        "text": {
+          "ar": "انتظر حتى يُرفع الملف، فيظهر في القائمة ويمكنك تحميله.",
+          "en": "Wait for the file to upload. It shows in the list and you can download it.",
+          "he": "המתינו שהקובץ יועלה. הוא יופיע ברשימה ואפשר להוריד אותו."
+        },
+        "scene": "guide-receipt-3"
+      }
+    ],
+    "note": {
+      "ar": "هل تفضّل إرسال الإيصالات بالبريد؟ افتح دليل «الإيصالات بالبريد».",
+      "en": "Rather send receipts by email? Open the Receipts by email guide.",
+      "he": "מעדיפים לשלוח קבלות במייל? פתחו את המדריך «קבלות בדוא״ל»."
+    },
+    "ifStuck": {
+      "ar": "إن تعذّر الرفع فتأكد أن الملف PDF أو JPEG أو PNG وأنه ليس فارغًا، ثم حاول مرة أخرى.",
+      "en": "If the upload fails, check the file is a PDF, JPEG or PNG and not empty, then try again.",
+      "he": "אם ההעלאה נכשלת, ודאו שהקובץ הוא PDF, JPEG או PNG ושאינו ריק, ונסו שוב."
     }
   },
   {
@@ -636,6 +761,73 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     }
   },
   {
+    "id": "record-and-pay-a-bill",
+    "surfaces": [
+      "portal",
+      "web"
+    ],
+    "features": [
+      "bills",
+      "bill-payment"
+    ],
+    "title": {
+      "ar": "سجّل فاتورة مورّد ودفعاتها",
+      "en": "Record a bill and its payments",
+      "he": "רישום חשבונית ספק והתשלומים שלה"
+    },
+    "lead": {
+      "ar": "سجّل ما تدين به لمورّد، ثم سجّل كل دفعة وإيصالها.",
+      "en": "Record what you owe a vendor, then record each payment and its receipt.",
+      "he": "רשמו מה שאתם חייבים לספק, ואז רשמו כל תשלום והקבלה שלו."
+    },
+    "hero": "guide-bill-hero",
+    "availability": "on-request",
+    "steps": [
+      {
+        "text": {
+          "ar": "افتح «فواتير الموردين» واضغط «إضافة فاتورة».",
+          "en": "Open Bills and press Add bill.",
+          "he": "פתחו «חשבוניות ספקים» ולחצו «הוספת חשבון»."
+        },
+        "scene": "guide-bill-1"
+      },
+      {
+        "text": {
+          "ar": "املأ «المورّد» و«المبلغ» و«تاريخ الاستحقاق»، ثم اضغط «حفظ الفاتورة».",
+          "en": "Fill in Vendor, Amount and Due date, then press Save bill.",
+          "he": "מלאו «ספק», «סכום» ו«לתשלום עד», ואז לחצו «שמירת חשבון»."
+        },
+        "scene": "guide-bill-2"
+      },
+      {
+        "text": {
+          "ar": "عند الدفع افتح الفاتورة، واملأ «المبلغ» و«التاريخ» و«طريقة الدفع»، ثم اضغط «تسجيل دفعة».",
+          "en": "When you pay, open the bill, fill in the Amount, Date and Method, then press Record payment.",
+          "he": "כששילמתם, פתחו את החשבון, מלאו «סכום», «תאריך» ו«אופן התשלום», ואז לחצו «רישום תשלום»."
+        },
+        "scene": "guide-bill-3"
+      },
+      {
+        "text": {
+          "ar": "تحقّق من الحالة: «مدفوعة جزئيًا» أو «مدفوعة».",
+          "en": "Check the state: Partly paid or Paid.",
+          "he": "בדקו את המצב: «שולמה חלקית» או «שולמה»."
+        },
+        "scene": "guide-bill-4"
+      }
+    ],
+    "note": {
+      "ar": "تحت «الإيصال» اضغط «رفع» لإضافة إيصال الدفعة.",
+      "en": "Under Receipt, press Upload to add the payment's receipt.",
+      "he": "תחת «קבלה» לחצו «העלאה» כדי להוסיף את קבלת התשלום."
+    },
+    "ifStuck": {
+      "ar": "بعد دفع جزء منها يُقفل المبلغ وتاريخ الفاتورة؛ سجّل الباقي دفعةً أخرى.",
+      "en": "Once a bill is partly paid, its amount and date are locked. Record the rest as another payment.",
+      "he": "אחרי תשלום חלקי הסכום ותאריך החשבון נעולים. רשמו את היתרה כתשלום נוסף."
+    }
+  },
+  {
     "id": "record-income-and-expenses",
     "surfaces": [
       "portal",
@@ -1015,6 +1207,55 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
         "en": "The Tax Authority's page",
         "he": "דף רשות המסים"
       }
+    }
+  },
+  {
+    "id": "use-mtb3a-on-the-web",
+    "surfaces": [
+      "phone",
+      "web"
+    ],
+    "title": {
+      "ar": "استخدم «متابعة» على الويب",
+      "en": "Use MTB3A on the web",
+      "he": "שימוש ב-MTB3A באינטרנט"
+    },
+    "lead": {
+      "ar": "افتح «متابعة» في المتصفح بالحساب نفسه الذي في الهاتف، للتقارير والمستندات وشاشة أكبر.",
+      "en": "Open MTB3A in a browser with the same account as the phone, for reports, documents and a bigger screen.",
+      "he": "פתחו את MTB3A בדפדפן עם אותו חשבון כמו בטלפון, לדוחות, למסמכים ולמסך גדול יותר."
+    },
+    "hero": "guide-web-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "على الحاسوب، افتح app.mtb3a.com في المتصفح.",
+          "en": "On your computer, open app.mtb3a.com in a browser.",
+          "he": "במחשב, פתחו את app.mtb3a.com בדפדפן."
+        },
+        "scene": "guide-web-1"
+      },
+      {
+        "text": {
+          "ar": "اكتب البريد وكلمة المرور نفسيهما اللذين في الهاتف، واضغط «تسجيل الدخول».",
+          "en": "Enter the same email and password as on the phone and press Sign in.",
+          "he": "הזינו את אותם דוא״ל וסיסמה כמו בטלפון ולחצו «התחברות»."
+        },
+        "scene": "guide-web-2"
+      },
+      {
+        "text": {
+          "ar": "اختر ملفًا لترى تقاريره ومستنداته.",
+          "en": "Choose a profile to see its reports and documents.",
+          "he": "בחרו פרופיל כדי לראות את הדוחות והמסמכים שלו."
+        },
+        "scene": "guide-web-3"
+      }
+    ],
+    "ifStuck": {
+      "ar": "نسيت كلمة المرور؟ اضغط «نسيت كلمة المرور؟» في صفحة الدخول.",
+      "en": "Forgot your password? Press Forgot your password? on the sign-in page.",
+      "he": "לא זוכרים את הסיסמה? לחצו «לא זוכרים את הסיסמה?» בעמוד ההתחברות."
     }
   }
 ] as const as unknown as readonly SupportGuide[];

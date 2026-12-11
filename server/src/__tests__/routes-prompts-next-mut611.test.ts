@@ -25,7 +25,7 @@ describe('GET /v1/me/prompts/next', () => {
     const { h, owner } = await setup(5);
     const res = await call(h, 'GET', '/v1/me/prompts/next?surface=portal', owner);
     expect(res.status).toBe(200);
-    expect(await read(res)).toEqual({ prompt: { id: 'scan', key: 'feature.scan', guideId: null } });
+    expect(await read(res)).toEqual({ prompt: { id: 'scan', key: 'feature.scan', guideId: 'attach-a-receipt-on-the-portal' } });
     expect(await next(h, owner, 'surface=phone&inAppCaptures=12&periodReviewedOnPhone=false')).toMatchObject({ id: 'scan' });
   });
 
