@@ -760,13 +760,13 @@ test('download the uniform file (מבנה אחיד) for this year: the zip, and 
     await api.open(page, setupPath);
     await expect(card).toBeVisible();
     await expect(card.getByRole('radio', { name: 'Last year' })).toBeChecked();
-    await expect(card.getByLabel('From')).toBeDisabled();
+    await expect(card.getByRole('textbox', { name: /^From\b/ })).toBeDisabled();
   });
 
   await step('Choose Other dates and put To before From: it is refused in place and nothing downloads', async () => {
     await card.getByRole('radio', { name: 'Other dates' }).click();
-    await card.getByLabel('From').fill('2026-12-01');
-    await card.getByLabel('To').fill('2026-11-01');
+    await card.getByRole('textbox', { name: /^From\b/ }).fill('2026-12-01');
+    await card.getByRole('textbox', { name: /^To\b/ }).fill('2026-11-01');
     await expect(card.getByText('“To” comes before “From”.')).toBeVisible();
     await expect(card.getByRole('button', { name: 'Download the file' })).toBeDisabled();
     expect(api.last('GET', /^\/v1\/issuing\/uniform-file$/)).toBeFalsy();
